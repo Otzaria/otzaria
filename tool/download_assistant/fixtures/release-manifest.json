@@ -379,6 +379,29 @@
       ]
     },
     {
+      "id": "otzaria-windows-full-arm64",
+      "name": "אוצריא ל-Windows עם ספרייה מלאה (ARM64)",
+      "description": "מתקין הכולל את התוכנה ואת הספרייה המלאה, למחשבי ARM64, בלי אינדקס חיפוש בנוי מראש.",
+      "type": "application-bundle",
+      "required": false,
+      "origin": "built",
+      "platform": "windows",
+      "architecture": "arm64",
+      "installOrder": 20,
+      "dependsOn": [],
+      "downloadSize": 1990,
+      "assets": [
+        {
+          "kind": "single",
+          "repository": "Otzaria/otzaria",
+          "releaseTag": "0.10.3+143",
+          "name": "otzaria-0.10.3-windows_arm64-full.exe",
+          "size": 1990,
+          "sha256": "8a6135e18e4a1cfd5f46f62a3b95a7b3b97c91b654be47e455577fa7f2fd4839"
+        }
+      ]
+    },
+    {
       "id": "otzaria-windows-full-indexed",
       "name": "אוצריא ל-Windows עם ספרייה מאונדקסת",
       "description": "מתקין קטן שמוריד בעת ההתקנה את הספרייה המלאה עם אינדקס החיפוש הבנוי מראש.",
@@ -410,8 +433,9 @@
       "origin": "built",
       "platform": "any",
       "installOrder": 30,
-      "dependsOn": [
-        "otzaria-windows-x64"
+      "dependsOn": [],
+      "installedBy": [
+        "otzaria-windows-full-indexed"
       ],
       "downloadSize": 3215,
       "assets": [
