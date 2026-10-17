@@ -60,6 +60,10 @@ class SettingsState extends Equatable {
   /// ברירת מחדל להצגת הטקסט ברצף (מצב "קריאה רציפה"). חלה בפתיחת ספר על
   /// ספרים שתומכים בכך בלבד (תנ"ך ותלמוד); בשאר הספרים אין לה השפעה.
   final bool defaultContinuousReadingMode;
+
+  /// ספרי המקרא במצב רצף: בלי חלוקת פרקים בגוף הטקסט; פרקים ופסוקים בגליון,
+  /// ופרשות ועליות בגליון שמנגד. false — כנדפס (כותרות פרק ומספרי פסוק בטקסט).
+  final bool mikraTraditionalLayout;
   final bool defaultSidebarOpen;
   final bool defaultCommentaryOpen;
   final double sidebarWidth;
@@ -71,6 +75,7 @@ class SettingsState extends Equatable {
   final double commentaryPaneWidth;
   final String copyWithHeaders;
   final String copyHeaderFormat;
+
   final String libraryViewMode;
   final bool libraryShowPreview;
 
@@ -176,6 +181,7 @@ class SettingsState extends Equatable {
     this.indexingResourceMode = IndexingResourceMode.automatic,
     this.indexPdfBooks = true,
     this.defaultContinuousReadingMode = false,
+    this.mikraTraditionalLayout = true,
     required this.defaultSidebarOpen,
     required this.defaultCommentaryOpen,
     required this.sidebarWidth,
@@ -250,6 +256,7 @@ class SettingsState extends Equatable {
       showExternalBooks: false,
       indexUpdateMode: IndexUpdateMode.all,
       defaultContinuousReadingMode: false,
+      mikraTraditionalLayout: true,
       defaultSidebarOpen: false,
       defaultCommentaryOpen: false,
       sidebarWidth: 300,
@@ -303,6 +310,7 @@ class SettingsState extends Equatable {
     bool? removeNikudFromTanach,
     bool? defaultRemovePunctuation,
     bool? defaultContinuousReadingMode,
+    bool? mikraTraditionalLayout,
     bool? defaultSidebarOpen,
     bool? defaultCommentaryOpen,
     double? sidebarWidth,
@@ -395,6 +403,8 @@ class SettingsState extends Equatable {
       indexPdfBooks: indexPdfBooks ?? this.indexPdfBooks,
       defaultContinuousReadingMode:
           defaultContinuousReadingMode ?? this.defaultContinuousReadingMode,
+      mikraTraditionalLayout:
+          mikraTraditionalLayout ?? this.mikraTraditionalLayout,
       defaultSidebarOpen: defaultSidebarOpen ?? this.defaultSidebarOpen,
       defaultCommentaryOpen:
           defaultCommentaryOpen ?? this.defaultCommentaryOpen,
@@ -502,6 +512,7 @@ class SettingsState extends Equatable {
     indexingResourceMode,
     indexPdfBooks,
     defaultContinuousReadingMode,
+    mikraTraditionalLayout,
     defaultSidebarOpen,
     defaultCommentaryOpen,
     sidebarWidth,

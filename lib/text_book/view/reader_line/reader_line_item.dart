@@ -7,6 +7,7 @@ import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_spec.dart';
+import 'package:otzaria/text_book/view/reader_line/reader_mikra_song.dart';
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
 import 'package:otzaria/utils/text/html_link_handler.dart';
 import 'package:otzaria/widgets/misc/inline_link_targets.dart';
@@ -82,6 +83,22 @@ Widget buildReaderMultiLineItem(
       if (line >= 0 && line < lineContext.lines.length)
         line: buildReaderLineSpec(line, lineContext),
   };
+  // צורת שירה במקרא: הפריט כולו הוא השירה, בשורות של תאים.
+  final song = itemLines.isEmpty
+      ? null
+      : lineContext.mikra?.songAt(itemLines.first);
+  if (song != null && itemLines.last == song.lastLine) {
+    return ReaderMikraSong(
+      song: song,
+      specs: specs,
+      lineContext: lineContext,
+      onTapUrl: onTapUrl,
+      onMiddleClickUrl: (url) =>
+          HtmlLinkHandler.openLinkInBackground(context, url),
+      onAnchorHover: onAnchorHover,
+      onAnchorExit: onAnchorExit,
+    );
+  }
   final theme = Theme.of(context);
   final children = <Widget>[];
   for (final part in readerItemParts(

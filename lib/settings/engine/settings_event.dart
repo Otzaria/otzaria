@@ -238,6 +238,15 @@ class UpdateDefaultContinuousReadingMode extends SettingsEvent {
   List<Object?> get props => [defaultContinuousReadingMode];
 }
 
+class UpdateMikraTraditionalLayout extends SettingsEvent {
+  final bool mikraTraditionalLayout;
+
+  const UpdateMikraTraditionalLayout(this.mikraTraditionalLayout);
+
+  @override
+  List<Object?> get props => [mikraTraditionalLayout];
+}
+
 class UpdateDefaultSidebarOpen extends SettingsEvent {
   final bool defaultSidebarOpen;
 
