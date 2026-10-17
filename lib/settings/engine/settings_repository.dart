@@ -54,6 +54,10 @@ class SettingsRepository {
   /// (ניקוד/תנ"ך/פיסוק/טעמים/שם הוי"ה) משוקפים ממנה לתאימות.
   static const String keyTextDisplayPolicy = 'key-text-display-policy';
   static const String keyContinuousReadingMode = 'key-continuous-reading-mode';
+
+  /// ספרי המקרא במצב רצף: בלי חלוקת פרקים בגוף הטקסט, פרקים ופסוקים בגליון.
+  static const String keyMikraTraditionalLayout =
+      'key-mikra-traditional-layout';
   static const String keyDefaultSidebarOpen = 'key-default-sidebar-open';
   static const String keyDefaultCommentaryOpen = 'key-default-commentary-open';
 
@@ -73,6 +77,7 @@ class SettingsRepository {
   static const String keyCalendarEvents = 'key-calendar-events';
   static const String keyCopyWithHeaders = 'key-copy-with-headers';
   static const String keyCopyHeaderFormat = 'key-copy-header-format';
+
   static const String keyIsFullscreen = 'key-is-fullscreen';
   static const String keyRestoreAllWindows = 'key-restore-all-windows';
   static const String keyLibraryViewMode = 'key-library-view-mode';
@@ -341,6 +346,7 @@ class SettingsRepository {
     keyDefaultRemovePunctuation,
     keyTextDisplayPolicy,
     keyContinuousReadingMode,
+    keyMikraTraditionalLayout,
     keyDefaultSidebarOpen,
     keyDefaultCommentaryOpen,
     keySelectedLinkTypes,
@@ -558,6 +564,10 @@ class SettingsRepository {
       'defaultContinuousReadingMode': _settings.getValue<bool>(
         keyContinuousReadingMode,
         defaultValue: false,
+      ),
+      'mikraTraditionalLayout': _settings.getValue<bool>(
+        keyMikraTraditionalLayout,
+        defaultValue: true,
       ),
       'defaultSidebarOpen': _settings.getValue<bool>(
         keyDefaultSidebarOpen,
@@ -955,6 +965,10 @@ class SettingsRepository {
 
   Future<void> updateDefaultContinuousReadingMode(bool value) async {
     await _settings.setValue(keyContinuousReadingMode, value);
+  }
+
+  Future<void> updateMikraTraditionalLayout(bool value) async {
+    await _settings.setValue(keyMikraTraditionalLayout, value);
   }
 
   Future<void> updateDefaultSidebarOpen(bool value) async {
@@ -1480,6 +1494,7 @@ class SettingsRepository {
     await updateIndexingResourceMode(IndexingResourceMode.automatic);
     await updateIndexPdfBooks(true);
     await _settings.setValue(keyContinuousReadingMode, false);
+    await _settings.setValue(keyMikraTraditionalLayout, true);
     await _settings.setValue(keyDefaultSidebarOpen, false);
     await _settings.setValue(keyDefaultCommentaryOpen, false);
     await _settings.setValue(keySidebarWidth, 300.0);

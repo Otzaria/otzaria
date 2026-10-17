@@ -92,6 +92,7 @@ String resolveHtmlTextForSelection({
 /// [plainTextOnly] — טקסט פשוט בלבד, בלי HTML מעוצב.
 /// [protection] — הגבלת המו"ל של מקור הטקסט; ברירת המחדל היא של
 /// [textBookState]. [segmentCount] — מספר שורות המקור שבבחירה, כשידוע.
+/// [plainTextFilter] — עיבוד אחרון של הטקסט הנבחר (במקרא: הסרת {פ} ו-{ס}).
 Future<void> copySelectedTextForBook({
   required String plainText,
   required int? selectedIndex,
@@ -112,6 +113,7 @@ Future<void> copySelectedTextForBook({
   bool plainTextOnly = false,
   BookProtection? protection,
   int? segmentCount,
+  String Function(String text)? plainTextFilter,
 }) async {
   if (!ensureCopyAllowed(
     protection ?? textBookState?.protection ?? BookProtection.none,
@@ -134,6 +136,7 @@ Future<void> copySelectedTextForBook({
     copyProfile: copyProfile,
     copyTarget: copyTarget,
     source: source,
+    plainTextFilter: plainTextFilter,
   );
   if (copyContent == null) return;
   final handler = debugSelectedTextCopyHandler;
@@ -170,6 +173,7 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
   TextDisplayProfile? copyProfile,
   TextTarget? copyTarget,
   SourceSelection? source,
+  String Function(String text)? plainTextFilter,
 }) async {
   var profile = copyProfile;
   if (profile == null && copyTarget != null && textBookState != null) {
@@ -186,6 +190,10 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
   }
   if (profile != null && !profile.showAnchorMarkers) {
     plainText = SourceSelection.forCopy(source, plainText);
+    if (plainText.trim().isEmpty) return null;
+  }
+  if (plainTextFilter != null) {
+    plainText = plainTextFilter(plainText);
     if (plainText.trim().isEmpty) return null;
   }
 
