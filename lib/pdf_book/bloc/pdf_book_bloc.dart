@@ -17,7 +17,6 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
-import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/utils/file/file_book_path_resolver.dart';
 import 'package:pdfrx/pdfrx.dart';
 
