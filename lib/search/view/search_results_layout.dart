@@ -23,6 +23,8 @@ import 'package:otzaria/theme/app_motion.dart';
 /// פקדים נוספים מפחיתים את התקציב בלי לשנות את סף הבוררים הקיימים.
 const double _kMenusCollapseWidth = 900;
 
+const double _kQuerySecondRowBelow = 600;
+
 /// פריסת מסך תוצאות החיפוש, משותפת לחיפוש הרגיל ולחיפוש החכם: סרגל עליון
 /// עם מילות החיפוש והמונים, חלונית הקטגוריות והתוצאות.
 class SearchResultsLayout extends StatefulWidget {
@@ -138,6 +140,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
           return _buildForSmallScreens(
             collapseMenus,
             separateActions: constraints.maxWidth < LayoutBreakpoints.compact,
+            queryOnSecondRow: constraints.maxWidth < _kQuerySecondRowBelow,
           );
         }
         return _buildForWideScreens(collapseMenus);
@@ -153,6 +156,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
   Widget _buildForSmallScreens(
     bool collapseMenus, {
     required bool separateActions,
+    required bool queryOnSecondRow,
   }) {
     return Container(
       clipBehavior: Clip.hardEdge,
@@ -163,6 +167,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
           _buildSearchTopBar(
             collapseMenus: collapseMenus,
             separateActions: separateActions,
+            queryOnSecondRow: queryOnSecondRow,
           ),
           ...widget.banners,
           Expanded(
@@ -294,15 +299,17 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
     required bool collapseMenus,
     bool isWideLayout = false,
     bool separateActions = false,
+    bool queryOnSecondRow = false,
   }) {
     final hasQuery = widget.hasQuery;
+    final secondRowQuery = hasQuery && queryOnSecondRow;
     final actions = hasQuery
         ? widget.extraTrailingItems?.call(collapseMenus) ??
               const <AppTopBarItem>[]
         : const <AppTopBarItem>[];
     final spacing = AppTopBar.itemSpacing(AppDensity.of(context).isCompact);
     return AppTopBar(
-      minCenterWidth: ReaderNavCenter.minTitleWidth,
+      minCenterWidth: secondRowQuery ? 0.0 : ReaderNavCenter.minTitleWidth,
       leadingItems: [
         AppTopBarItem(
           widget: ValueListenableBuilder<bool>(
@@ -314,7 +321,9 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
           ),
         ),
       ],
-      center: hasQuery
+      center: secondRowQuery
+          ? null
+          : hasQuery
           ? _buildQueryDisplay(showLabel: isWideLayout)
           : const SizedBox.shrink(),
       trailingItems: hasQuery
@@ -336,23 +345,37 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
           : const [],
       // השורה הנפרדת מייתרת את המפריד מן המונים; Wrap מקצה רוחב לפקדים
       // בלי Flexible, ששייך רק לשורה הראשית.
-      secondaryRow: separateActions && actions.isNotEmpty
-          ? Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppTopBar.horizontalPadding(
-                  AppDensity.of(context).isCompact,
-                ),
-              ),
-              child: Wrap(
-                spacing: spacing,
-                runSpacing: spacing,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [for (final action in actions) action.widget],
-              ),
+      secondaryRow: secondRowQuery || (separateActions && actions.isNotEmpty)
+          ? Column(
+              children: [
+                if (secondRowQuery) _buildQuerySecondRow(context),
+                if (separateActions && actions.isNotEmpty)
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: AppTopBar.horizontalPadding(
+                        AppDensity.of(context).isCompact,
+                      ),
+                    ),
+                    child: Wrap(
+                      spacing: spacing,
+                      runSpacing: spacing,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [for (final action in actions) action.widget],
+                    ),
+                  ),
+              ],
             )
           : null,
     );
   }
+
+  Widget _buildQuerySecondRow(BuildContext context) => Padding(
+    padding: EdgeInsets.symmetric(
+      horizontal: AppTopBar.horizontalPadding(AppDensity.of(context).isCompact),
+      vertical: 4,
+    ),
+    child: _buildQueryDisplay(showLabel: false, expand: true),
+  );
 
   /// לחצן עין לכיבוי/הפעלה קבועים של התצוגה המקדימה של תוצאות — כמו בספרייה.
   Widget _buildPreviewToggleButton() {
@@ -381,7 +404,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
 
   /// לחיצה על מילות החיפוש פותחת עריכה. התווית מוצגת בפריסה רחבה רק כשנותר
   /// לשדה עצמו הרוחב המזערי, אחרי מדידת המקום שהפקדים השאירו למרכז.
-  Widget _buildQueryDisplay({required bool showLabel}) {
+  Widget _buildQueryDisplay({required bool showLabel, bool expand = false}) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final labelStyle = TextStyle(
@@ -418,14 +441,14 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
               const SizedBox(width: AppTokens.spaceSM),
             ],
             Flexible(
+              fit: expand ? FlexFit.tight : FlexFit.loose,
               child: OtzariaSearchDisplayBar(
                 icon: FluentIcons.edit_24_regular,
                 tooltip: 'ערוך חיפוש',
                 onTap: widget.onEditSearch,
                 child: ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(
-                    context,
-                  ).copyWith(scrollbars: false),
+                  behavior: ScrollConfiguration.of(context)
+                      .copyWith(scrollbars: false),
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: SearchTermsDisplay(
