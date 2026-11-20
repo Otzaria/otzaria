@@ -582,6 +582,11 @@ const Map<String, PluginPermissionInfo> _permissionLabels = {
     icon: FluentIcons.color_24_regular,
     description: 'התוסף יקבל עדכון בכל פעם שאתה מחליף ערכת נושא',
   ),
+  'events.subscribe:ui.fullscreenChanged': PluginPermissionInfo(
+    label: 'אירועי מסך מלא',
+    icon: FluentIcons.full_screen_maximize_24_regular,
+    description: 'התוסף יקבל עדכון בכל פעם שהחלון נכנס למסך מלא או יוצא ממנו',
+  ),
   'events.subscribe:settings.changed': PluginPermissionInfo(
     label: 'אירועי הגדרות',
     icon: FluentIcons.settings_24_regular,
