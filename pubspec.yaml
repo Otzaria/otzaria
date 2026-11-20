@@ -181,6 +181,7 @@ dependencies:
   # נדרש ישירות עבור LinuxWebViewHostWindow (WebView בחלונות נוספים).
   flutter_inappwebview_linux: any
   wakelock_plus: ^1.8.2
+  share_plus: ^13.3.1
 
 dependency_overrides:
   # TODO: לחזור ל-pub.dev לאחר המעבר ל-Flutter 3.50 ואימות מנוע Windows.
