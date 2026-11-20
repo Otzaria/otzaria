@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/book_common/view/commentators_tab_top_bar.dart';
 import 'package:otzaria/book_common/view/commentary_search_pane.dart';
@@ -294,7 +295,8 @@ const double _kNavPaneWidth = 320;
 
 /// המקום המינימלי לתוכן כדי שחלונית הניווט תידחק ליד התוכן. מתחת לזה היא
 /// נפתחת כ-overlay.
-const double _kNavMinMainContentWidth = 400;
+final double _kNavMinMainContentWidth =
+    SidePaneSpecs.textCommentatorsTabNav.minMainContentWidth;
 
 class CommentatorsTabScreen extends StatefulWidget {
   final CommentatorsTab tab;
