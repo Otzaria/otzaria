@@ -1222,6 +1222,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         final location = displayText.startsWith(namePrefix)
             ? displayText.substring(namePrefix.length)
             : null;
+        final hasSubtitle = subtitle != null && subtitle.isNotEmpty;
+        var subtitleFits = true;
         final bool titleOverflows;
         var hasSeparateLocation = false;
         ElidedTitle? elided;
@@ -1249,6 +1251,17 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                 return !painter.didExceedMaxLines;
               });
             }
+          }
+          // המחבר נשאר מתחת לכותרת רק כששתי השורות נכנסות בגובה שהסרגל נותן
+          // (הוא קבוע, והגדלת הטקסט מגדילה את השורות). בלי מקום הוא נשאר ב-tooltip.
+          if (hasSubtitle && constraints.hasBoundedHeight) {
+            measure(displayText);
+            final titleHeight = painter.height;
+            painter
+              ..text = TextSpan(text: subtitle, style: authorStyle)
+              ..layout(maxWidth: constraints.maxWidth);
+            subtitleFits =
+                titleHeight + painter.height <= constraints.maxHeight;
           }
         } finally {
           painter.dispose();
@@ -1287,7 +1300,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             : _ElidedTitleSelection(elided: elided, child: title);
 
         // אם יש מחבר (או שם מהדורה), מציגים אותו מתחת לכותרת
-        final child = subtitle != null && subtitle.isNotEmpty
+        final child = hasSubtitle && subtitleFits
             ? Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1304,7 +1317,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               )
             : titleWidget;
 
-        if (titleOverflows) {
+        if (titleOverflows || (hasSubtitle && !subtitleFits)) {
           return Tooltip(
             message: subtitle != null ? '$displayText\n$subtitle' : displayText,
             child: child,
@@ -2259,7 +2272,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     );
     if (!mounted || !identical(widget.tab, tab)) return;
     if (target == null) {
-      UiSnack.show(TextBookMessages.pairedBookLocationNotFound);
+      UiSnack.showWarning(TextBookMessages.pairedBookLocationNotFound);
       return;
     }
     openBook(
