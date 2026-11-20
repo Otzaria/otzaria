@@ -128,6 +128,9 @@ class PluginHostShortcuts {
     for (final shortcut in [
       ...fixedShortcuts,
       if (includeFullscreenToolbarShortcut) 'f9',
+      // Cmd+1..9 מעבר לטאב ב-Mac, בנוסף ל-Ctrl+1..9 (ראו KeyboardShortcuts).
+      if (_treatCtrlAsMeta)
+        for (var digit = 1; digit <= 9; digit++) 'meta+$digit',
     ]) {
       final parsed = _parse('fixed:$shortcut', shortcut, ctrlIsMeta: false);
       if (parsed != null) result.add(parsed);
