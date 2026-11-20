@@ -2162,20 +2162,8 @@ class CommentaryListBaseState extends State<CommentaryListBase>
               if (!hasRelevantLinks) {
                 _orderedLinks = [];
                 if (state.linksLoading && !noCommentatorsAtAll) {
-                  return Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(
-                        AppDensity.of(context).spacing(AppTokens.spaceMD),
-                      ),
-                      child: Text(
-                        'טוען מפרשים...',
-                        style: TextStyle(
-                          fontSize: widget.fontSize * 0.7,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
+                  return const LoadingIndicator.compact(
+                    message: 'טוען מפרשים...',
                   );
                 }
                 if (notesWidget != null) {
