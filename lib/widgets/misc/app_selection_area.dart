@@ -36,9 +36,15 @@ class AppSelectionArea extends StatefulWidget {
     this.protection,
     this.renderedSelectionText,
     this.additionalActionsBuilder,
+    this.extraMenuEntries,
   });
 
   final Widget child;
+
+  /// פעולות של האזור עצמו שמופיעות בתפריט ההקשר לפני "העתק" (לחיצה ימנית,
+  /// לחיצה ארוכה, או Shift+F10). הפרמטר השני הוא נקודת הלחיצה הגלובלית.
+  final List<AppContextMenuEntry> Function(BuildContext, Offset)?
+  extraMenuEntries;
 
   /// הגבלת המו"ל של הטקסט שבאזור, כשהוא תוכן ספר.
   final Future<BookProtection> Function()? protection;
@@ -199,13 +205,22 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
               },
               menuBuilder: (menuContext, position) {
                 final text = _textToCopyAt(position);
+                final extras =
+                    widget.extraMenuEntries?.call(menuContext, position) ??
+                    const <AppContextMenuEntry>[];
+                final copyEntry = AppContextMenuEntry(
+                  label: context.settingsText('העתק'),
+                  icon: FluentIcons.copy_24_regular,
+                  enabled: text != null,
+                  onTap: () => _copy(text!),
+                );
+                // פעולות האזור הן העיקר; "העתק" של בחירה רק כשיש מה להעתיק.
                 return [
-                  AppContextMenuEntry(
-                    label: context.settingsText('העתק'),
-                    icon: FluentIcons.copy_24_regular,
-                    enabled: text != null,
-                    onTap: () => _copy(text!),
-                  ),
+                  ...extras,
+                  if (extras.isEmpty || text != null) ...[
+                    if (extras.isNotEmpty) const AppContextMenuEntry.divider(),
+                    copyEntry,
+                  ],
                   for (final action
                       in widget.additionalActionsBuilder?.call(context, text) ??
                           const <AppSelectionAction>[])
