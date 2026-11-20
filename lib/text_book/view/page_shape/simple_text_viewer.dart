@@ -2387,6 +2387,11 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         maxFontSize: widget.fontSize,
         onNavigate: (link) =>
             openLinkTarget(link, (tab) => widget.openBookCallback(tab)),
+        onOpenAll: (link, commentators) => openLinkTarget(
+          link,
+          (tab) => widget.openBookCallback(tab),
+          commentators: [state.book.title, ...commentators],
+        ),
       );
       if (sourceEntry != null) entries.add(sourceEntry);
       if (siblingEntry != null) entries.add(siblingEntry);
