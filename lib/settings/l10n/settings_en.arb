@@ -1941,5 +1941,7 @@
   "אין תוספים לבחירה": "No plugins to choose from",
   "בקבוצה: {name}": "In group: {name}",
   "מוסתר מלוח הכלים": "Hidden from the tools panel",
-  "ידית שינוי גודל — גרירה או חצים": "Resize handle — drag or use the arrow keys"
+  "ידית שינוי גודל — גרירה או חצים": "Resize handle — drag or use the arrow keys",
+  "עריכה": "Edit",
+  "בצע שוב": "Redo"
 }
