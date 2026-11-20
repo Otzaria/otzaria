@@ -530,20 +530,22 @@ class _PersonalNotesManagerScreenState
               ),
             ),
           ],
-          center: OtzariaSearchField(
-            controller: _searchController,
-            focusNode: _searchFocusNode,
-            icon: OtzariaIcons.search_in_notes_24_regular,
-            hintText: 'חפש בהערות...',
-            onSubmitted: (_) => requestKeyboardFocus(),
-            onChanged: (value) {
-              _searchQuery = value;
-              _scheduleSearch(debounce: true);
-            },
-            onClear: () {
-              _searchQuery = '';
-              _scheduleSearch();
-            },
+          center: AppTopBarField(
+            child: OtzariaSearchField(
+              controller: _searchController,
+              focusNode: _searchFocusNode,
+              icon: OtzariaIcons.search_in_notes_24_regular,
+              hintText: 'חפש בהערות...',
+              onSubmitted: (_) => requestKeyboardFocus(),
+              onChanged: (value) {
+                _searchQuery = value;
+                _scheduleSearch(debounce: true);
+              },
+              onClear: () {
+                _searchQuery = '';
+                _scheduleSearch();
+              },
+            ),
           ),
           trailingItems: [
             if (!narrow) AppTopBarItem(widget: _buildTagFilter(tagEntries)),
@@ -757,7 +759,6 @@ class _PersonalNotesManagerScreenState
     final exportSnapshot = await _completeSnapshot();
     if (!mounted || exportSnapshot == null) return;
     final selection = await showDialogUntilTornDown<NotesExportSelection>(
-
       context: context,
       builder: (context) => PersonalNotesExportDialog(
         allNotes: exportSnapshot,
@@ -1683,7 +1684,6 @@ class _PersonalNotesManagerScreenState
         .firstOrNull;
     if (current == null) return;
     await showDialogUntilTornDown<PersonalNoteEditorResult>(
-
       context: context,
       builder: (context) => PersonalNoteEditorDialog(
         title: 'ערוך הערה',
