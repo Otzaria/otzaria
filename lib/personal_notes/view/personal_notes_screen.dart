@@ -756,7 +756,8 @@ class _PersonalNotesManagerScreenState
     if (!mounted || !_canExportNotes) return;
     final exportSnapshot = await _completeSnapshot();
     if (!mounted || exportSnapshot == null) return;
-    final selection = await showDialog<NotesExportSelection>(
+    final selection = await showDialogUntilTornDown<NotesExportSelection>(
+
       context: context,
       builder: (context) => PersonalNotesExportDialog(
         allNotes: exportSnapshot,
@@ -942,7 +943,7 @@ class _PersonalNotesManagerScreenState
     final pickedPath = picked?.path;
     if (pickedPath == null) return;
 
-    final strategy = await showDialog<NotesImportConflictStrategy>(
+    final strategy = await showDialogUntilTornDown<NotesImportConflictStrategy>(
       context: context,
       builder: (context) => AppDialogFrame(
         // ארבע פעולות לא נכנסות בשורה אחת ברוחב small.
@@ -1681,7 +1682,8 @@ class _PersonalNotesManagerScreenState
         .where((value) => value.id == note.id)
         .firstOrNull;
     if (current == null) return;
-    await showDialog<PersonalNoteEditorResult>(
+    await showDialogUntilTornDown<PersonalNoteEditorResult>(
+
       context: context,
       builder: (context) => PersonalNoteEditorDialog(
         title: 'ערוך הערה',
@@ -1770,7 +1772,7 @@ class _PersonalNotesManagerScreenState
   Future<void> _deleteNote(PersonalNote note) async {
     final shouldDelete = await showConfirmationDialog(
       context: context,
-      title: 'מחיקת הערה',
+      title: 'למחוק את ההערה?',
       content: 'האם למחוק את ההערה לצמיתות?',
       confirmText: 'מחק',
       isDangerous: true,
