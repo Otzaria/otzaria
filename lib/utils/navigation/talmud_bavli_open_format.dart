@@ -177,6 +177,7 @@ Future<OpenedTab> buildLinkTargetTab(
     linkSelectedLine: textIndex,
     dedupeKey: dedupeKey,
     commentators: commentators,
+    openCommentaryPane: commentators != null,
     openLeftPane:
         (Settings.getValue<bool>('key-default-sidebar-open') ?? false),
   );
