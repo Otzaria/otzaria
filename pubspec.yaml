@@ -145,9 +145,9 @@ dependencies:
       ref: 3b7813842c7c4f1b7d019dcfe344fc8ddfdf6f7e
   logging: ^1.3.0
   sqlite3: ^3.9.2
-  super_clipboard: ^0.9.1
+  super_clipboard: ^0.10.0-dev.2
   # Dragging selected reader text via the already bundled native extension.
-  super_native_extensions: ^0.9.1
+  super_native_extensions: ^0.10.0-dev.2
   flutter_local_notifications: ^23.0.4
   timezone: ^0.11.2
   xml: ^7.0.1
@@ -222,16 +222,15 @@ dependency_overrides:
       url: https://github.com/Otzaria/core
       ref: b43bb2db167b01205bd6b57e458f2d25526eecd4
       path: pkgs/collection
-  # TODO: להסיר יחד עם ה-override של super_native_extensions כשתשוחרר 0.10 יציבה
-  # (native assets, תלויה ב-irondash ^0.6). עד אז הפורק Otzaria: 0.5.5 עם תיקון Cargokit
-  # ל-AGP 9 ו-Gradle 9 (irondash/irondash#95), תג irondash_engine_context-v0.5.5+otzaria.1.
+  # irondash native assets: בסיס upstream עם התאמת אילוצים ל-code_assets 2.2.
+  # TODO: להסיר את ה-override לאחר פרסום התאמה זו במקור.
   irondash_engine_context:
     git:
       url: https://github.com/Otzaria/irondash
-      ref: 4afdd8dc3ff29d119b9f9c4ddce3b001be961d51
+      ref: f7c3187d7c6ae744ee01ac5e2a409c3c715d6197
       path: engine_context/dart
-  # Windows clipboard history requires the CF_BITMAP reader patch; also Cargokit for
-  # AGP 9 / Gradle 9 (superlistapp/super_native_extensions#565). See UPSTREAM.md.
+  # Windows clipboard history and drag cancellation retain local fixes.
+  # Native assets use upstream 0.10.0-dev.2; see UPSTREAM.md for the remaining patches.
   super_native_extensions:
     path: packages/super_native_extensions
   # TODO: לחזור ל-pub.dev אחרי #2826, #2869–#2870 ו-#2872–#2874 ב-MaikuB/flutter_local_notifications.
