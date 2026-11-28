@@ -195,13 +195,11 @@ dependency_overrides:
       url: https://github.com/Y-PLONI/pdfrx
       ref: 0ec79a92f9466c64da902acda8c8ed599bf8b7e3
       path: packages/pdfium_flutter
-  # TODO: לחזור לגרסת timezone הרשמית אחרי מיזוג ה-PRים ב-dart-lang/labs
-  # ופרסום גרסה שכוללת את התיקונים.
-  # ענף codex/timezone-integrated-20261111. מוצמד לקומיט שעבר QA.
+  # TODO: לחזור לגרסה רשמית הכוללת את dart-lang/labs#386–392.
   timezone:
     git:
       url: https://github.com/Otzaria/labs.git
-      ref: f48be9ede26c06e433a186bd1aca2876fb4de143
+      ref: ce13b740535193182422f29013a5a8463be3db49
       path: pkgs/timezone
   # TODO: לחזור לגרסה הרשמית אחרי מיזוג ושחרור brendan-duncan/archive#438.
   archive:
