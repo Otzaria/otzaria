@@ -362,11 +362,12 @@ dependency_overrides:
       ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
       path: packages/file_picker_web
 
-  # TODO: לחזור לגרסה הרשמית לאחר מיזוג ושחרור תיקוני renggli/dart-xml.
+  # מבוסס על renggli/dart-xml@07f5ea6 עם תאימות Dart 3.13 ושיפור הסריקה #219.
+  # TODO: לחזור לגרסה הרשמית לאחר מיזוג #219 והתאמת גרסת ה-SDK.
   xml:
     git:
       url: https://github.com/Otzaria/dart-xml.git
-      ref: codex/integrated-xml-fixes
+      ref: 1a9c72b8043e84f0da1f8372b4c79009e659c3b0
   # TODO: להסיר לאחר שחרור petitparser שתומך ב-ParseIterator וב-ParseDecoderSink.
   petitparser:
     git:

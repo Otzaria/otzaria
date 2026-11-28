@@ -48,6 +48,19 @@ String _convertWordMl(String body) => wordXmlToText(_wordMl2003(body), 'ספר')
 
 void main() {
   group('קישורי OOXML', () {
+    test('מנרמל רווחי XML מילוליים ביעד קישור', () {
+      final result = _convertDocx(
+        '<w:p><w:hyperlink r:id="rId1"><w:r><w:t>קישור</w:t></w:r>'
+        '</w:hyperlink></w:p>',
+        links: {'rId1': 'https://example.test/a\tb\r\nc\rd'},
+      );
+
+      expect(
+        result,
+        contains('<a href="https://example.test/a b c d">קישור</a>'),
+      );
+    });
+
     test('שומר קישור חיצוני מ-relationship', () {
       final result = _convertDocx(
         '<w:p><w:hyperlink r:id="rId7"><w:r><w:t>אתר</w:t></w:r>'
@@ -134,6 +147,18 @@ void main() {
   });
 
   group('קישורי WordML 2003', () {
+    test('מנרמל רווחי XML מילוליים ביעד קישור', () {
+      final result = _convertWordMl(
+        '<w:p><w:hlink w:dest="https://example.test/a\tb\r\nc\rd">'
+        '<w:r><w:t>קישור</w:t></w:r></w:hlink></w:p>',
+      );
+
+      expect(
+        result,
+        contains('<a href="https://example.test/a b c d">קישור</a>'),
+      );
+    });
+
     test('w:hlink עם w:dest חיצוני נשמר', () {
       final result = _convertWordMl(
         '<w:p><w:hlink w:dest="https://example.test/wordml">'
