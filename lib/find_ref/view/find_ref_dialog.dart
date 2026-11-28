@@ -985,16 +985,10 @@ class _FindRefDialogState extends State<FindRefDialog> {
     );
   }
 
-  /// בודק אם מחרוזת היא קישור otzaria:// או zayit:// תקין וניתן לפענוח.
-  static bool _isDeepLinkText(String text) {
-    final trimmed = text.trim().toLowerCase();
-    if (!trimmed.startsWith('otzaria://') && !trimmed.startsWith('zayit://')) {
-      return false;
-    }
-    final uri = Uri.tryParse(text.trim());
-    if (uri == null) return false;
-    return ExternalUriRouter.parseUri(uri) != null;
-  }
+  /// בודק אם מחרוזת היא קישור נתמך וניתן לפענוח (otzaria://, zayit://,
+  /// kitveihakodeshapp://).
+  static bool _isDeepLinkText(String text) =>
+      ExternalUriRouter.isDeepLinkText(text);
 
   /// מנסה לטפל בקישור ישיר — מחזיר true אם הטיפול הצליח.
   /// השדה מנוקה ודיאלוג נסגר רק לאחר אימות הצלחת הטיפול.

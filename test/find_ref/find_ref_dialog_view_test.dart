@@ -892,6 +892,34 @@ void main() {
     expect(host.deepLinks, hasLength(1));
   });
 
+  testWidgets('קישור כתבי הקודש מנותב כקישור ספר של אוצריא', (tester) async {
+    final host = _FakeHost();
+    await _pumpDialog(tester, host: host);
+
+    await tester.enterText(
+      find.byType(TextField),
+      'kitveihakodeshapp://book/2236?index=5',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump(_pastDebounce);
+
+    expect(host.deepLinks, ['otzaria://open/book/2236?index=5']);
+  });
+
+  testWidgets('קישור כתבי הקודש לא תקין אינו מנותב', (tester) async {
+    final host = _FakeHost();
+    await _pumpDialog(tester, host: host);
+
+    await tester.enterText(
+      find.byType(TextField),
+      'kitveihakodeshapp://book/abc',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump(_pastDebounce);
+
+    expect(host.deepLinks, isEmpty);
+  });
+
   testWidgets('"פתח חיפוש טקסט" עובר דרך המסך הראשי ולא סוגר בעצמו', (
     tester,
   ) async {
