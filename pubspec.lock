@@ -1352,14 +1352,13 @@ packages:
     source: git
     version: "3.13.2"
   pdf_widget_wrapper:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: widget_wrapper
-      ref: fb1bcbd6a43a5510462b949fcdf2526cd8abe422
-      resolved-ref: fb1bcbd6a43a5510462b949fcdf2526cd8abe422
-      url: "https://github.com/Otzaria/dart_pdf"
-    source: git
-    version: "1.0.5"
+      name: pdf_widget_wrapper
+      sha256: c930860d987213a3d58c7ec3b7ecf8085c3897f773e8dc23da9cae60a5d6d0f5
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.4"
   pdfium_dart:
     dependency: "direct main"
     description:
