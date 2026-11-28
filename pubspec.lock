@@ -87,8 +87,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: eab19a79d6aff662e135b65c2d95cf6d00c1d600
-      resolved-ref: eab19a79d6aff662e135b65c2d95cf6d00c1d600
+      ref: e497165d006f5d7991b3d06d14d54b11b5b1d886
+      resolved-ref: e497165d006f5d7991b3d06d14d54b11b5b1d886
       url: "https://github.com/Otzaria/bidi"
     source: git
     version: "2.0.13"
