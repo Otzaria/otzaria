@@ -57,11 +57,11 @@ dependencies:
   pdfium_dart: ^0.4.4
   url_launcher: ^6.3.3
   # ליבה בלבד: החבילה המורחבת רושמת בעלייה plugins של וידאו/אודיו/WebView.
-  flutter_widget_from_html_core: ^0.17.4
+  flutter_widget_from_html_core: ^0.18.0-beta.1
   # פרסר ה-CSS של fwfh: מסלול הספאנים מפרש את style בדיוק כמוהו.
   csslib: ^1.0.2
-  fwfh_svg: ^0.16.1
-  fwfh_url_launcher: ^0.16.1
+  fwfh_svg: ^0.17.0-beta.1
+  fwfh_url_launcher: ^0.16.2-beta.1
   positioned_sliver_list: ^0.2.5
   flutter_svg: ^2.5.1
   fluentui_system_icons: ^1.1.273
@@ -257,12 +257,12 @@ dependency_overrides:
       url: https://github.com/Otzaria/bidi
       ref: e497165d006f5d7991b3d06d14d54b11b5b1d886
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור daohoangson/flutter_widget_from_html#1658, #1659,
-  # #1660, #1661, #1662, #1663 (מטמון CSS, מיזוג margins, מחרוזות debug עצלות, Flattener,
-  # FutureBuilder, צבע hex פגום).
+  # #1660, #1661, #1662, #1663. בסיס upstream ב-6e9da0e כבר כולל חמישה מהם.
+  # נותר #1660, כולל תנאי debug של גבולות.
   flutter_widget_from_html_core:
     git:
       url: https://github.com/Otzaria/flutter_widget_from_html
-      ref: 57080495ee8b89aeee156a4440b6de1c5e0f7ef2
+      ref: a4c447128f5b0753832dc00b857f3a3651938053
       path: packages/core
   # חבילות tools נשארות מוצמדות עד לפרסום גרסאות המכילות את כל התיקונים.
   # csslib: מעל upstream נשמרים clone עצמאי והשטחת כללים עליונים במעבר אחד.
