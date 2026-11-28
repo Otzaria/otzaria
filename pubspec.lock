@@ -1920,11 +1920,11 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/timezone"
-      ref: f48be9ede26c06e433a186bd1aca2876fb4de143
-      resolved-ref: f48be9ede26c06e433a186bd1aca2876fb4de143
+      ref: ce13b740535193182422f29013a5a8463be3db49
+      resolved-ref: ce13b740535193182422f29013a5a8463be3db49
       url: "https://github.com/Otzaria/labs.git"
     source: git
-    version: "0.11.2"
+    version: "0.11.3-wip"
   toml:
     dependency: transitive
     description:
