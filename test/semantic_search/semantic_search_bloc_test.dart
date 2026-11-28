@@ -79,6 +79,38 @@ void main() {
     );
   });
 
+  test('בקשת הורדה מסמנת טעינה מהלחיצה ועד סיום העבודה', () async {
+    installModelFiles(root);
+    final gate = Completer<void>();
+    final downloads = FakeDownloads()..gate = gate;
+    final bloc = SemanticSearchBloc(
+      repository: buildRepository(
+        root: root,
+        download: downloads.call,
+        locator: FakeLocator(releaseV30()),
+      ),
+    );
+    addTearDown(bloc.close);
+    bloc.add(const SemanticSearchStarted());
+    await waitFor(
+      () =>
+          bloc.state.availability.phase ==
+          SemanticAvailabilityPhase.needsDownload,
+    );
+    expect(bloc.state.isRequestingDownload, isFalse);
+
+    bloc.add(const SemanticDownloadRequested());
+    await waitFor(() => bloc.state.isRequestingDownload);
+    await waitFor(() => downloads.lastIsCancelled != null);
+    expect(bloc.state.isRequestingDownload, isTrue);
+
+    gate.complete();
+    await waitFor(
+      () => bloc.state.availability.phase == SemanticAvailabilityPhase.ready,
+    );
+    await waitFor(() => !bloc.state.isRequestingDownload);
+  });
+
   group('SemanticDataPanel', () {
     Widget app(Widget child) => MaterialApp(
       locale: const Locale('he', 'IL'),

@@ -10,6 +10,9 @@ class SemanticSearchState extends Equatable {
   final SemanticModelChoice activeModelChoice;
   final bool isRemoving;
 
+  /// בקשת הורדה או בדיקת עדכון של המשתמש רצה; כולל איתור ה-release שלפני ההורדה.
+  final bool isRequestingDownload;
+
   /// ה-filePath באינדקס של הספרים שיש להם וקטורים; `null` = לא ידוע.
   final Set<String>? coveredBookFilePaths;
 
@@ -19,6 +22,7 @@ class SemanticSearchState extends Equatable {
     this.modelChoice = SemanticModelChoice.meivin,
     this.activeModelChoice = SemanticModelChoice.meivin,
     this.isRemoving = false,
+    this.isRequestingDownload = false,
     this.coveredBookFilePaths,
   });
 
@@ -28,6 +32,7 @@ class SemanticSearchState extends Equatable {
     SemanticModelChoice? modelChoice,
     SemanticModelChoice? activeModelChoice,
     bool? isRemoving,
+    bool? isRequestingDownload,
     Set<String>? Function()? coveredBookFilePaths,
   }) => SemanticSearchState(
     availability: availability ?? this.availability,
@@ -35,6 +40,7 @@ class SemanticSearchState extends Equatable {
     modelChoice: modelChoice ?? this.modelChoice,
     activeModelChoice: activeModelChoice ?? this.activeModelChoice,
     isRemoving: isRemoving ?? this.isRemoving,
+    isRequestingDownload: isRequestingDownload ?? this.isRequestingDownload,
     coveredBookFilePaths: coveredBookFilePaths != null
         ? coveredBookFilePaths()
         : this.coveredBookFilePaths,
@@ -47,6 +53,7 @@ class SemanticSearchState extends Equatable {
     modelChoice,
     activeModelChoice,
     isRemoving,
+    isRequestingDownload,
     coveredBookFilePaths,
   ];
 }
