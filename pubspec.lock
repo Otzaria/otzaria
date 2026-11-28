@@ -315,10 +315,10 @@ packages:
     dependency: transitive
     description:
       name: cupertino_ui
-      sha256: c3eaf7f5bdfee36deb0b14a4cbf7602f1b6b8d8b8576b81f38fc08c25881c94c
+      sha256: e9dfe7fac704028f8928cbe4028a0be5e8a709498e8daf8247de99e99a32aef3
       url: "https://pub.dev"
     source: hosted
-    version: "1.1.7"
+    version: "1.0.2"
   dart_pre_commit:
     dependency: "direct dev"
     description:
@@ -771,11 +771,11 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/core"
-      ref: "57080495ee8b89aeee156a4440b6de1c5e0f7ef2"
-      resolved-ref: "57080495ee8b89aeee156a4440b6de1c5e0f7ef2"
+      ref: "5f505eb0bc8f25587724256780afffe3c5404b09"
+      resolved-ref: "5f505eb0bc8f25587724256780afffe3c5404b09"
       url: "https://github.com/Otzaria/flutter_widget_from_html"
     source: git
-    version: "0.17.4"
+    version: "0.18.0-beta.1"
   freezed_annotation:
     dependency: transitive
     description:
@@ -801,18 +801,18 @@ packages:
     dependency: "direct main"
     description:
       name: fwfh_svg
-      sha256: "2e6bb241179eeeb1a7941e05c8c923b05d332d36a9085233e7bf110ea7deb915"
+      sha256: "2068a5b1bafeb905d971de6ec4df9cda5df5c0457696733eb366b77a784db58c"
       url: "https://pub.dev"
     source: hosted
-    version: "0.16.1"
+    version: "0.17.0-beta.1"
   fwfh_url_launcher:
     dependency: "direct main"
     description:
       name: fwfh_url_launcher
-      sha256: c38aa8fb373fda3a89b951fa260b539f623f6edb45eee7874cb8b492471af881
+      sha256: f38bd25aa6118d3d5364c2b5390738ee48c04b085a4351ab2ef181c1789b6941
       url: "https://pub.dev"
     source: hosted
-    version: "0.16.1"
+    version: "0.16.2-beta.1"
   get_it:
     dependency: transitive
     description:
