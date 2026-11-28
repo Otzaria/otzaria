@@ -1086,7 +1086,10 @@ class _InlineBuilder {
         spans[i].$2,
         nowrap: spans[i].$1.props.nowrap,
         isFirst: false,
-        isLast: isLast,
+        isLast:
+            isLast ||
+            (i == spans.length - 1 &&
+                identical(spans[i].$1, trailingMetricTree)),
       );
       if (text.isNotEmpty) {
         texts[i] = text;
