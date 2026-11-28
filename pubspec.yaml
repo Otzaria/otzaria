@@ -262,7 +262,7 @@ dependency_overrides:
   flutter_widget_from_html_core:
     git:
       url: https://github.com/Otzaria/flutter_widget_from_html
-      ref: a651137853178de42e41c6aab41c1c8151e3f114
+      ref: 5f505eb0bc8f25587724256780afffe3c5404b09
       path: packages/core
   # חבילות tools נשארות מוצמדות עד לפרסום גרסאות המכילות את כל התיקונים.
   # csslib: מעל upstream נשמרים clone עצמאי והשטחת כללים עליונים במעבר אחד.
