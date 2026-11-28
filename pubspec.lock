@@ -771,8 +771,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/core"
-      ref: a4c447128f5b0753832dc00b857f3a3651938053
-      resolved-ref: a4c447128f5b0753832dc00b857f3a3651938053
+      ref: a651137853178de42e41c6aab41c1c8151e3f114
+      resolved-ref: a651137853178de42e41c6aab41c1c8151e3f114
       url: "https://github.com/Otzaria/flutter_widget_from_html"
     source: git
     version: "0.18.0-beta.1"
