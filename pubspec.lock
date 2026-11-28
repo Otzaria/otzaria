@@ -697,11 +697,11 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_local_notifications_windows
-      ref: "0943fb8a6ee58b2aaabc578835d0019e54b3133e"
-      resolved-ref: "0943fb8a6ee58b2aaabc578835d0019e54b3133e"
+      ref: "27e9abf2c4cfc1e1053bf06195850099a926a20b"
+      resolved-ref: "27e9abf2c4cfc1e1053bf06195850099a926a20b"
       url: "https://github.com/Otzaria/flutter_local_notifications"
     source: git
-    version: "4.0.0"
+    version: "4.0.1"
   flutter_localizations:
     dependency: "direct main"
     description: flutter
