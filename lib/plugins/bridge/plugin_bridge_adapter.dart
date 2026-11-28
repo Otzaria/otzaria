@@ -392,9 +392,8 @@ class PluginBridgeDependencies {
   /// מבקשת לפתוח את בורר החבילות של אוצריא. התשובה מציינת אם הבקשה התקבלה.
   final Future<bool> Function()? requestLocalPluginInstall;
 
-  /// פותח דיאלוג בחירת תיקייה ומחזיר את הנתיב שנבחר, או `null` אם המשתמש
-  /// ביטל. אופציונלי — אם לא סופק, האדפטר משתמש ב-[FilePicker.getDirectoryPath].
-  /// קיים בעיקר כדי לאפשר הזרקה בבדיקות (בחירת תיקייה אמיתית אינה זמינה בהן).
+  /// בוחר תיקייה דרך [FilePickerPlatform.getDirectoryPath]; ביטול מחזיר `null`.
+  /// ניתן להזריק מימוש בבדיקות, שבהן דיאלוג המערכת אינו זמין.
   final Future<String?> Function({String? title})? pickFolder;
 
   /// פותח דיאלוג בחירת קובץ ומחזיר את הנתיב שנבחר, או `null` אם המשתמש ביטל.
@@ -608,11 +607,10 @@ const int _pluginRawLinksMaxRecords = 10000;
 /// מספר הפריטים המרבי בקריאת `library.getLinkContent` אחת.
 const int _pluginLinkContentMaxItems = 25;
 
-typedef PluginRpcEventSink =
-    Future<void> Function(
-      String topic,
-      Map<String, dynamic> payload,
-    );
+typedef PluginRpcEventSink = Future<void> Function(
+  String topic,
+  Map<String, dynamic> payload,
+);
 
 class _PluginNetworkRequest {
   final Uri uri;
