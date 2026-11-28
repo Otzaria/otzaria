@@ -69,7 +69,7 @@ dependencies:
   fwfh_svg: ^0.16.1
   fwfh_url_launcher: ^0.16.1
   positioned_sliver_list: ^0.2.5
-  flutter_svg: ^2.3.2  
+  flutter_svg: ^2.5.1
   fluentui_system_icons: ^1.1.273
   # בעדכון ה-ref יש לרענן את רשימת האייקונים לתוספים
   # לפי הפקודה שב-docs/plugin-sdk/ICONS.md.
@@ -228,13 +228,6 @@ dependency_overrides:
       url: https://github.com/Otzaria/core
       ref: 3d7579e34b5df0b9fa8ed05d43b370475bb2a2a6
       path: pkgs/collection
-  # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור flutter/packages#13595–#13600.
-  # תיקוני סקירה חייבים להישמר גם בענף המשולב וגם בענפי ה-PRים באפסטרים.
-  flutter_svg:
-    git:
-      url: https://github.com/Otzaria/packages
-      ref: 1ffcf4a7842a39cf8d35ea16d39881f8edb8dea9
-      path: third_party/packages/flutter_svg
   # TODO: להסיר יחד עם ה-override של super_native_extensions כשתשוחרר 0.10 יציבה
   # (native assets, תלויה ב-irondash ^0.6). עד אז הפורק Otzaria: 0.5.5 עם תיקון Cargokit
   # ל-AGP 9 ו-Gradle 9 (irondash/irondash#95), תג irondash_engine_context-v0.5.5+otzaria.1.
