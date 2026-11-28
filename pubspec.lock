@@ -249,8 +249,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/collection"
-      ref: "b43bb2db167b01205bd6b57e458f2d25526eecd4"
-      resolved-ref: "b43bb2db167b01205bd6b57e458f2d25526eecd4"
+      ref: b43bb2db167b01205bd6b57e458f2d25526eecd4
+      resolved-ref: b43bb2db167b01205bd6b57e458f2d25526eecd4
       url: "https://github.com/Otzaria/core"
     source: git
     version: "1.20.0-wip"
@@ -1088,8 +1088,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/markdown"
-      ref: 9f2c1af535047d03be4f0a83b0d4ff62c6393782
-      resolved-ref: 9f2c1af535047d03be4f0a83b0d4ff62c6393782
+      ref: "9f2c1af535047d03be4f0a83b0d4ff62c6393782"
+      resolved-ref: "9f2c1af535047d03be4f0a83b0d4ff62c6393782"
       url: "https://github.com/Otzaria/tools"
     source: git
     version: "7.4.1-wip"
