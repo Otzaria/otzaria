@@ -2874,6 +2874,18 @@ extension BookAcronymRepository on SeforimRepository {
             .toList();
       }
 
+      // "חלק א" ← "חלק ראשון", רק כשאין כותרת עם האות עצמה. הסודר חייב לבוא
+      // אחרי המילה הקודמת בשאילתה, אחרת "ב" בודד היה תופס את "מעשר שני".
+      if (found.isEmpty && i > 0) {
+        final ordinals = hebrewOrdinalWords(token);
+        if (ordinals.isNotEmpty) {
+          final previous = tokens[i - 1];
+          found = searchScope
+              .where((e) => _followsWithOrdinal(e.ownTokens, previous, ordinals))
+              .toList();
+        }
+      }
+
       // "סימן מז" מול "שאלה מז", "כלל לה" מול "שער לה": רק בכותרת שבה גם
       // המספר שאחריו.
       if (found.isEmpty && isStructureWord(token) && i + 1 < tokens.length) {
@@ -2931,6 +2943,22 @@ extension BookAcronymRepository on SeforimRepository {
     }
 
     return (matches: currentMatches, complete: true);
+  }
+
+  /// "חלק ראשון" / "החלק הראשון": [ordinals] מיד אחרי [previous], בלי או עם ה' הידיעה.
+  static bool _followsWithOrdinal(
+    List<String> own,
+    String previous,
+    List<String> ordinals,
+  ) {
+    bool isWord(String t, String w) => t == w || t == 'ה$w';
+    for (var j = 1; j < own.length; j++) {
+      if (ordinals.any((o) => isWord(own[j], o)) &&
+          isWord(own[j - 1], previous)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// מחזיר את כל הצאצאים (ילדים, נכדים, ...) של [entry].

@@ -461,6 +461,54 @@ void main() {
     );
   });
 
+  // issue #5697
+  test('"חלק א" מגיע ל"חלק ראשון", והאות עצמה קודמת לסודר', () async {
+    const title = 'משפטי שבועות';
+    final seforim = await seferWithChildren(title, [
+      'פתח דבר',
+      'חלק ראשון',
+      'חלק שני',
+    ]);
+    Future<List<Object?>> refs(List<String> tokens) async => (await seforim
+        .getTocEntriesForReference(1, title, queryTokens: tokens))
+        .map((e) => e['reference'])
+        .toList();
+
+    expect(await refs(['חלק', 'א']), ['$title חלק ראשון']);
+    expect(await refs(['חלק', 'ב']), ['$title חלק שני']);
+
+    final definite = await seferWithChildren('ספר', ['שער הראשון', 'שער השני']);
+    expect(
+      (await definite.getTocEntriesForReference(
+        1,
+        'ספר',
+        queryTokens: ['שער', 'ב'],
+      )).map((e) => e['reference']),
+      ['ספר שער השני'],
+    );
+
+    // סודר שאינו אחרי המילה הקודמת בשאילתה אינו מספר.
+    final zeraim = await seferWithChildren('זרעים', ['מסכת מעשר שני']);
+    expect(
+      (await zeraim.getTocEntriesForReference(
+        1,
+        'זרעים',
+        queryTokens: ['ב'],
+      )).map((e) => e['reference']),
+      isNot(contains('זרעים מסכת מעשר שני')),
+    );
+
+    final literal = await seferWithChildren('ספר', ['חלק א', 'חלק ראשון']);
+    expect(
+      (await literal.getTocEntriesForReference(
+        1,
+        'ספר',
+        queryTokens: ['חלק', 'א'],
+      )).map((e) => e['reference']),
+      ['ספר חלק א'],
+    );
+  });
+
   test('כינוי שבלע מילת כותרת אינו בולע אותה שוב מהזנב', () async {
     ReferenceBookHit hit(String term, int rank) => ReferenceBookHit(
       bookId: 1,
