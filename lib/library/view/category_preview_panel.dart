@@ -81,10 +81,9 @@ class CategoryPreviewPanel extends StatelessWidget {
                 child: Text(
                   counts,
                   // שורת סיכום: קטנה, דקה ואפורה.
-                  style: AppTextStyles.settingTitle.copyWith(
-                    fontSize: AppTokens.fontSM,
+                  style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w300,
-                    color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                    color: cs.outline,
                   ),
                 ),
               ),

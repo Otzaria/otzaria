@@ -324,9 +324,6 @@
         {"scope":"_BookPreviewPanelState.build","fp":"a9c1e30c","n":1},
         {"scope":"_BookPreviewPanelState.build","fp":"adc1e958","n":1}
       ],
-      "lib/library/view/category_preview_panel.dart": [
-        {"scope":"CategoryPreviewPanel.build","fp":"2d3a28a0","n":1}
-      ],
       "lib/library/view/library_browser.dart": [
         {"scope":"_LibraryBrowserState._libraryListTitleStyle","fp":"8d9b7249","n":1}
       ],
