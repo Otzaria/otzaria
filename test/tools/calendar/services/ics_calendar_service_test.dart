@@ -92,6 +92,24 @@ END:VCALENDAR
       );
     });
 
+    test('שומר על קיזוז קובה ללא חזרה לשעון חורף בנובמבר 2026', () {
+      final local = tz.local;
+      addTearDown(() => tz.setLocalLocation(local));
+      tz.setLocalLocation(tz.UTC);
+      const ics = '''
+BEGIN:VCALENDAR
+BEGIN:VEVENT
+UID:evt-havana
+DTSTART;TZID=America/Havana:20261128T100000
+SUMMARY:אירוע קובה
+END:VEVENT
+END:VCALENDAR
+''';
+      final event = IcsCalendarService.parseIcs(ics).single;
+      expect(event.baseGregorianDate, DateTime(2026, 11, 28));
+      expect(event.eventTime, const TimeOfDay(hour: 14, minute: 0));
+    });
+
     test('מפענח RRULE שנתי עם UNTIL', () {
       const ics = '''
 BEGIN:VCALENDAR
