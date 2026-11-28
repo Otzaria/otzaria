@@ -216,11 +216,11 @@ dependency_overrides:
       ref: 599b39a57b80cd6ff096a041ebffd7b9a4b00155
       path: pkgs/characters
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור dart-lang/core#1046–#1062.
-  # ענף collection-integrated מוצמד לקומיט שעבר את בדיקות החבילה.
+  # בסיס upstream עם שאריות תיקוני collection; המימוש והבדיקות נשמרים ללא שינוי.
   collection:
     git:
       url: https://github.com/Otzaria/core
-      ref: 3d7579e34b5df0b9fa8ed05d43b370475bb2a2a6
+      ref: b43bb2db167b01205bd6b57e458f2d25526eecd4
       path: pkgs/collection
   # TODO: להסיר יחד עם ה-override של super_native_extensions כשתשוחרר 0.10 יציבה
   # (native assets, תלויה ב-irondash ^0.6). עד אז הפורק Otzaria: 0.5.5 עם תיקון Cargokit
