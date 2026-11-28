@@ -247,6 +247,18 @@ void main() {
   });
 
   group('קישורים', () {
+    test('מנרמל רווחי XML מילוליים ביעד קישור', () {
+      final out = _convert(
+        '<text:p><text:a xlink:href="https://example.test/a\tb\r\nc\rd">'
+        'קישור</text:a></text:p>',
+      );
+
+      expect(
+        out,
+        contains('<a href="https://example.test/a b c d">קישור</a>'),
+      );
+    });
+
     test('text:a הופך ל-<a href>', () {
       final out = _convert(
         '<text:p><text:a xlink:href="https://a.example">קישור</text:a>'

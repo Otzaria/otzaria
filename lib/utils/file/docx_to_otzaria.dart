@@ -41,7 +41,8 @@ import 'package:xml/xml.dart' as xml;
 /// v15: קישורי OOXML ו-WordML 2003 נשמרים כ-`<a href="…">` מאומתים,
 /// וסימניות יעד הופכות לעוגנים באותה שורת פלט — גם כשאינן כותרות.
 /// v16: גוף הערת שוליים שומר הדגשה, ומעבר פסקה/שורה בו הוא `<br>`.
-const int kOoxmlWordConverterVersion = 18;
+/// v19: נרמול רווחי XML מילוליים במאפיינים, כולל יעדי קישורים.
+const int kOoxmlWordConverterVersion = 19;
 
 // Windows-1255 Hebrew range: 0xC0–0xD8 and 0xE0–0xFA map to Unicode with offset 1264.
 // 0xE0 (224) + 1264 = 1488 = U+05D0 = א, ... 0xFA (250) + 1264 = 1514 = U+05EA = ת

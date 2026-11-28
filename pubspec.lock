@@ -2146,8 +2146,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "codex/integrated-xml-fixes"
-      resolved-ref: "87a1ea400e1b8f812a8216c6fb99844c57d6d8f1"
+      ref: "1a9c72b8043e84f0da1f8372b4c79009e659c3b0"
+      resolved-ref: "1a9c72b8043e84f0da1f8372b4c79009e659c3b0"
       url: "https://github.com/Otzaria/dart-xml.git"
     source: git
     version: "7.1.0"

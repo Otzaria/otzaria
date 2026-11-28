@@ -223,21 +223,24 @@ void main() {
   });
 
   group('epubToText - עיצוב inline', () {
-    test('strong/em ממופים ל-b/i, ותגיות שאינן נתמכות נשמטות אך תוכנן נשמר', () {
-      final epub = _buildEpub(
-        chapters: {
-          'ch1.xhtml': _xhtml(
-            '<p><strong>מודגש</strong> <em>נטוי</em> <span class="x">רגיל</span></p>',
-          ),
-        },
-      );
-      final result = epubToText(epub, 'ספר');
+    test(
+      'strong/em ממופים ל-b/i, ותגיות שאינן נתמכות נשמטות אך תוכנן נשמר',
+      () {
+        final epub = _buildEpub(
+          chapters: {
+            'ch1.xhtml': _xhtml(
+              '<p><strong>מודגש</strong> <em>נטוי</em> <span class="x">רגיל</span></p>',
+            ),
+          },
+        );
+        final result = epubToText(epub, 'ספר');
 
-      expect(result, contains('<b>מודגש</b>'));
-      expect(result, contains('<i>נטוי</i>'));
-      expect(result, contains('רגיל'));
-      expect(result, isNot(contains('<span')));
-    });
+        expect(result, contains('<b>מודגש</b>'));
+        expect(result, contains('<i>נטוי</i>'));
+        expect(result, contains('רגיל'));
+        expect(result, isNot(contains('<span')));
+      },
+    );
 
     test('תווי < > & בתוכן עוברים escape', () {
       final epub = _buildEpub(
@@ -485,6 +488,21 @@ void main() {
         RegExp(base64Encode(png)).allMatches(result).length,
         1,
       );
+    });
+
+    test('מנרמל רווחי XML במאפייני כריכה ב-OPF', () {
+      const png = [0x89, 0x50, 0x4E, 0x47, 0x01];
+      final epub = _buildEpub(
+        chapters: {'ch1.xhtml': _xhtml('<p>תוכן הספר</p>')},
+        binaryFiles: {'img/cover.png': png},
+        extraManifest:
+            '<item id="cimg" href="img/cover.png" '
+            'media-type="image/png" properties="\tcover-image\r\n"/>',
+      );
+      final result = epubToText(epub, 'ספר');
+
+      expect(result.split('\n')[1], startsWith('<img src="data:image/png'));
+      expect(RegExp(base64Encode(png)).allMatches(result), hasLength(1));
     });
 
     test('כריכה שכבר מופיעה בפרק אינה מוזרקת שוב (אין כפילות)', () {
