@@ -14,6 +14,7 @@ import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 import 'package:otzaria/book_common/utils/commentary_search_results.dart';
 import 'package:otzaria/book_common/utils/commentary_flat_items.dart';
 import 'package:otzaria/book_common/utils/commentary_plugin_menu_entries.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:flutter/material.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -1282,7 +1283,9 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   Widget _buildSearchBar() {
     return Padding(
-      padding: const EdgeInsets.all(8.0),
+      padding: EdgeInsets.all(
+        AppDensity.of(context).spacing(AppTokens.spaceSM),
+      ),
       child: _showSearchField ? _buildSearchFieldRow() : _buildButtonsRow(),
     );
   }
@@ -1493,7 +1496,9 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       _cancelSearchScroll();
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: EdgeInsets.all(
+            AppDensity.of(context).spacing(AppTokens.spaceMD),
+          ),
           child: Text(
             'טוען מפרשים...',
             style: TextStyle(
@@ -1513,7 +1518,9 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       if (widget.linksLoading) {
         return Center(
           child: Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: EdgeInsets.all(
+              AppDensity.of(context).spacing(AppTokens.spaceMD),
+            ),
             child: Text(
               'טוען מפרשים...',
               style: TextStyle(
@@ -1889,7 +1896,9 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     if (visibleContent == null) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: EdgeInsets.all(
+            AppDensity.of(context).spacing(AppTokens.spaceMD),
+          ),
           child: Text(
             'טוען קישורים...',
             style: TextStyle(
@@ -1906,7 +1915,9 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     if (relevantLinks.isEmpty && widget.linksLoading) {
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: EdgeInsets.all(
+            AppDensity.of(context).spacing(AppTokens.spaceMD),
+          ),
           child: Text(
             'טוען קישורים...',
             style: TextStyle(
@@ -2235,38 +2246,51 @@ class _PdfCommentaryGroupHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final density = AppDensity.of(context);
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        child: Row(
-          children: [
-            AnimatedRotation(
-              turns: isExpanded ? -0.25 : 0,
-              duration: AppMotion.duration(context, AppTokens.animPanelOpacity),
-              child: Icon(
-                FluentIcons.chevron_right_24_regular,
-                size: 20,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+      child: ConstrainedBox(
+        // הצמצום לא מוריד את יעד הלחיצה מתחת למינימום הפלטפורמה.
+        constraints: BoxConstraints(
+          minHeight: density.isCompact ? AppDensity.minTapTarget(context) : 0,
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: 16.0,
+            vertical: density.spacing(AppTokens.spaceSMD),
+          ),
+          child: Row(
+            children: [
+              AnimatedRotation(
+                turns: isExpanded ? -0.25 : 0,
+                duration: AppMotion.duration(
+                  context,
+                  AppTokens.animPanelOpacity,
+                ),
+                child: Icon(
+                  FluentIcons.chevron_right_24_regular,
+                  size: 20,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                _pdfCommentaryTitle(bookTitle, settingsState),
-                style: TextStyle(
-                  fontSize: settingsState.commentatorsFontSize - 2,
-                  fontWeight: FontWeight.bold,
-                  fontVariations: AppFonts.boldFontVariations(
-                    settingsState.commentatorsFontFamily,
-                  ),
-                  fontFamily: AppFonts.renderFontFamily(
-                    settingsState.commentatorsFontFamily,
+              SizedBox(width: density.spacing(AppTokens.spaceSM)),
+              Expanded(
+                child: Text(
+                  _pdfCommentaryTitle(bookTitle, settingsState),
+                  style: TextStyle(
+                    fontSize: settingsState.commentatorsFontSize - 2,
+                    fontWeight: FontWeight.bold,
+                    fontVariations: AppFonts.boldFontVariations(
+                      settingsState.commentatorsFontFamily,
+                    ),
+                    fontFamily: AppFonts.renderFontFamily(
+                      settingsState.commentatorsFontFamily,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -2309,17 +2333,19 @@ class _PdfCommentaryLinkItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final density = AppDensity.of(context);
+    final itemGap = density.spacing(AppTokens.spaceSM);
     return Listener(
       // מזהה על איזה מפרש לחץ המשתמש — ל-SelectionArea היחיד אין מידע
       // כזה, והוא נדרש לייחוס כותרת המקור בהעתקת מקלדת.
       onPointerDown: (_) => onLinkPointerDown?.call(link),
       child: Padding(
         key: getKeyForLink?.call(link), // Attach the key here for scrolling
-        padding: const EdgeInsets.only(
-          right: 32.0,
-          left: 16.0,
-          top: 8.0,
-          bottom: 8.0,
+        padding: EdgeInsetsDirectional.only(
+          start: 32.0,
+          end: 16.0,
+          top: itemGap,
+          bottom: itemGap,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2349,7 +2375,7 @@ class _PdfCommentaryLinkItem extends StatelessWidget {
                 );
               },
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: density.spacing(AppTokens.spaceXS)),
             AppContextMenuRegion(
               // ריחוף מקדים את טעינת קישורי קטע היעד, כדי שהתפריט
               // ייבנה עם נתונים מוכנים. הלחיצה מכסה מגע/עט (אין ריחוף).
