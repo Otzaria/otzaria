@@ -234,14 +234,12 @@ dependency_overrides:
   # AGP 9 / Gradle 9 (superlistapp/super_native_extensions#565). See UPSTREAM.md.
   super_native_extensions:
     path: packages/super_native_extensions
-  # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור MaikuB/flutter_local_notifications#2826 ו-#2869–#2874.
-  # עד אז: ענף Windows המשולב windows-worker-thread-lazy-library-23x (בסיס 4.0.0), מוצמד לקומיט.
-  # בהסרה: למחוק גם את core.longpaths מ-workflows של Windows - הוא נדרש
-  # רק בגלל הנתיב העמוק במונורפו הזה.
+  # TODO: לחזור ל-pub.dev אחרי #2826, #2869–#2870 ו-#2872–#2874 ב-MaikuB/flutter_local_notifications.
+  # שאריות worker/FFI מעל upstream; במעבר ל-pub.dev להסיר גם core.longpaths מ-workflows של Windows.
   flutter_local_notifications_windows:
     git:
       url: https://github.com/Otzaria/flutter_local_notifications
-      ref: 0943fb8a6ee58b2aaabc578835d0019e54b3133e
+      ref: 27e9abf2c4cfc1e1053bf06195850099a926a20b
       path: flutter_local_notifications_windows
   # TODO: לחזור ל-pub.dev (printing, pdf, pdf_widget_wrapper) אחרי מיזוג ושחרור DavBfr/dart_pdf#1976, #1984-#1988,
   # #1993-#1996, #2005, #2008-#2027. קומיט בענף otzaria/integration.
