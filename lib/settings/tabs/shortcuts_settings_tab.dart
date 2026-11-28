@@ -1095,13 +1095,13 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
             ),
             _ShortcutTile(
               settingKey: ShortcutValidator.findNextKey,
-              label: context.settingsText('תוצאת החיפוש הבאה (PDF)'),
+              label: context.settingsText('תוצאת החיפוש הבאה'),
               icon: FluentIcons.chevron_down_24_regular,
               allShortcuts: _shortcutsList,
             ),
             _ShortcutTile(
               settingKey: ShortcutValidator.findPreviousKey,
-              label: context.settingsText('תוצאת החיפוש הקודמת (PDF)'),
+              label: context.settingsText('תוצאת החיפוש הקודמת'),
               icon: FluentIcons.chevron_up_24_regular,
               allShortcuts: _shortcutsList,
             ),
