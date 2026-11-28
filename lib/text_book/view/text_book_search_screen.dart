@@ -1,10 +1,13 @@
 import 'dart:async';
+
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
 import 'package:otzaria/search/view/in_book_snippet_style.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
+
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
@@ -889,7 +892,8 @@ class TextBookSearchViewState extends State<TextBookSearchView>
     }
   }
 
-  void _moveBetweenResults(int offset) {
+  /// מעבר לתוצאה הבאה (offset חיובי) או הקודמת (שלילי); גם מקיצורי המקלדת.
+  void moveBetweenResults(int offset) {
     if (searchResults.isEmpty) {
       return;
     }
@@ -1294,9 +1298,9 @@ class TextBookSearchViewState extends State<TextBookSearchView>
         ),
       ],
       hintText: 'חפש כאן...',
-      onSubmitted: () => _moveBetweenResults(1),
-      onArrowDown: () => _moveBetweenResults(1),
-      onArrowUp: () => _moveBetweenResults(-1),
+      onSubmitted: () => moveBetweenResults(1),
+      onArrowDown: () => moveBetweenResults(1),
+      onArrowUp: () => moveBetweenResults(-1),
       onAdvancedSearch: () async {
         final book =
             (context.read<TextBookBloc>().state as TextBookLoaded).book;
@@ -1371,8 +1375,8 @@ class TextBookSearchViewState extends State<TextBookSearchView>
           total: searchResults.length,
           previousTooltip: 'התוצאה הקודמת',
           nextTooltip: 'התוצאה הבאה',
-          onPrevious: isAtFirstResult ? null : () => _moveBetweenResults(-1),
-          onNext: isAtLastResult ? null : () => _moveBetweenResults(1),
+          onPrevious: isAtFirstResult ? null : () => moveBetweenResults(-1),
+          onNext: isAtLastResult ? null : () => moveBetweenResults(1),
         ),
       ),
     );
