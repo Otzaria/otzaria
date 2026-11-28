@@ -74,7 +74,12 @@ class _SemanticDataCard extends StatelessWidget {
                           : 'ממתין לנתוני מייבין; החיפוש הנוכחי ממשיך להשתמש בפרדס.',
                     )
                   : _statusText(context, availability),
-              actions: _statusActions(context, bloc, availability),
+              actions: _statusActions(
+                context,
+                bloc,
+                availability,
+                isRequesting: state.isRequestingDownload,
+              ),
             ),
             if (bloc.repository.availableModels.length > 1)
               SettingsSegmentedTile<SemanticModelChoice>(
@@ -218,8 +223,9 @@ class _SemanticDataCard extends StatelessWidget {
   static List<Widget> _statusActions(
     BuildContext context,
     SemanticSearchBloc bloc,
-    SemanticAvailability availability,
-  ) {
+    SemanticAvailability availability, {
+    required bool isRequesting,
+  }) {
     return switch (availability.phase) {
       SemanticAvailabilityPhase.needsDownload => [
         ActionButton.recommended(
@@ -229,6 +235,7 @@ class _SemanticDataCard extends StatelessWidget {
                 ? SemanticSearchMessages.install
                 : 'הורד',
           ),
+          isLoading: isRequesting,
           onPressed: () => bloc.add(const SemanticDownloadRequested()),
         ),
       ],
@@ -242,6 +249,7 @@ class _SemanticDataCard extends StatelessWidget {
                 ? SemanticSearchMessages.downloadAgain
                 : 'נסה שוב',
           ),
+          isLoading: isRequesting,
           onPressed: () => bloc.add(const SemanticDownloadRequested()),
         ),
       ],
@@ -256,6 +264,7 @@ class _SemanticDataCard extends StatelessWidget {
         ActionButton.neutral(
           key: const ValueKey('semantic-data-update-now'),
           text: context.settingsText('בדוק עדכון'),
+          isLoading: isRequesting,
           onPressed: () => bloc.add(const SemanticDownloadRequested()),
         ),
       ],
