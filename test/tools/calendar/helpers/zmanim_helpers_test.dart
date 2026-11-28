@@ -78,6 +78,23 @@ void main() {
     }
   });
 
+  test('צאת הכוכבים בעלזא — 50 דקות שוות אחרי השקיעה, לא מוצג כברירת מחדל', () {
+    final definition = kZmanimRegistry.singleWhere(
+      (d) => d.id == 'tzeitBelz50Minutes',
+    );
+    final context = buildZmanimCalendarContext(summerDate, city)!;
+    final expected = context.zmanimCalendar.getSunset()!.add(
+      const Duration(minutes: 50),
+    );
+
+    expect(
+      calculateDailyTimes(summerDate, city)[definition.id],
+      formatZmanTime(expected, context.tzLocation),
+    );
+    expect(definition.defaultEnabled, isFalse);
+    expect(kDefaultEnabledZmanim, isNot(contains(definition.id)));
+  });
+
   group('הדלקת נרות — דקות לפי עיר', () {
     test('קורא את מספר הדקות מטבלת הערים המקומית', () {
       expect(getCandleLightingMinutes('אופקים'), 20);

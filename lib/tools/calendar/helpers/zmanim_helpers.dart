@@ -935,6 +935,14 @@ final List<ZmanDefinition> kZmanimRegistry = [
     explanation: '''צאת הכוכבים לפי חזון איש — 9.3° מתחת לאופק.''',
     compute: (c) => c.cal.getTzaisGeonim9Point3Degrees(),
   ),
+  ZmanDefinition(
+    id: 'tzeitBelz50Minutes',
+    title: 'צאת הכוכבים',
+    subtitle: 'בעלזא — 50 דק׳ (שוות)',
+    category: 'צאת הכוכבים',
+    explanation: '''צאת הכוכבים לפי מנהג בעלזא — 50 דקות קבועות אחרי השקיעה.''',
+    compute: (c) => c.cal.getSunset()?.add(const Duration(minutes: 50)),
+  ),
 
   // ── צאת הכוכבים לרבנו תם ────────────────────────────────────────────────
   ZmanDefinition(
