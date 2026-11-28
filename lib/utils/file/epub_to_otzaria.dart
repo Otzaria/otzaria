@@ -19,7 +19,8 @@ import 'package:otzaria/utils/file/text_encoding.dart'
 import 'package:otzaria/utils/file/toc_parser.dart' show kTocExcludeAttr;
 
 /// גרסת הממיר [epubToText]. יש להעלות אותה בכל שינוי בפלט כדי לפסול מטמון ישן.
-const int kEpubConverterVersion = 17;
+/// v18: נרמול רווחי XML במאפייני OPF/NCX לזיהוי כריכה וניווט.
+const int kEpubConverterVersion = 18;
 
 /// ממיר קובץ EPUB לפורמט הטקסט של אוצריא: שורת `<h1>` עם שם הספר, ואחריה
 /// שורה לכל בלוק (פסקה/כותרת/טבלה/תמונה) לפי סדר פרקי ה-spine.
