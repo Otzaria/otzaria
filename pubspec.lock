@@ -184,8 +184,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/characters"
-      ref: "3c153cc0a9bd4327331870b4d6ee0ca8a35435f1"
-      resolved-ref: "3c153cc0a9bd4327331870b4d6ee0ca8a35435f1"
+      ref: "599b39a57b80cd6ff096a041ebffd7b9a4b00155"
+      resolved-ref: "599b39a57b80cd6ff096a041ebffd7b9a4b00155"
       url: "https://github.com/Otzaria/core"
     source: git
     version: "1.4.2-wip"
