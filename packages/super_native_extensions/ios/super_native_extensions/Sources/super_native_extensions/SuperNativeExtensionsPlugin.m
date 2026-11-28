@@ -1,23 +1,66 @@
-#import "SuperNativeExtensionsPlugin.h"
+#import "./include/super_native_extensions/SuperNativeExtensionsPlugin.h"
 
 #include <objc/runtime.h>
+#include <stdbool.h>
+#include <dlfcn.h>
 
-extern void super_native_extensions_init(void);
-extern bool super_native_extensions_text_input_plugin_cut(void);
-extern bool super_native_extensions_text_input_plugin_copy(void);
-extern bool super_native_extensions_text_input_plugin_paste(void);
-extern bool super_native_extensions_text_input_plugin_select_all(void);
+typedef void (*SNEInitFunction)(void);
+typedef bool (*SNETextInputFunction)(void);
 
 static void swizzleTextInputPlugin();
 
-@implementation SuperNativeExtensionsPlugin
-
-+ (void)initialize {
-  super_native_extensions_init();
-  swizzleTextInputPlugin();
+static void *SNEOpenRustLibrary() {
+  static void *handle = NULL;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    handle = dlopen("@rpath/super_native_extensions_native.framework/"
+                    "super_native_extensions_native",
+                    RTLD_NOW | RTLD_LOCAL);
+    if (handle == NULL) {
+      NSLog(@"Failed to load super_native_extensions_native.framework: %s",
+            dlerror());
+    }
+  });
+  return handle;
 }
 
+static void *SNERustSymbol(const char *name) {
+  void *handle = SNEOpenRustLibrary();
+  if (handle == NULL) {
+    return NULL;
+  }
+
+  dlerror();
+  void *symbol = dlsym(handle, name);
+  const char *error = dlerror();
+  if (error != NULL) {
+    NSLog(@"Failed to resolve %s: %s", name, error);
+    return NULL;
+  }
+  return symbol;
+}
+
+static void SNEInitializeRustLibrary() {
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    SNEInitFunction init =
+        (SNEInitFunction)SNERustSymbol("super_native_extensions_init");
+    if (init != NULL) {
+      init();
+    }
+  });
+}
+
+static bool SNECallTextInputFunction(const char *name) {
+  SNETextInputFunction function = (SNETextInputFunction)SNERustSymbol(name);
+  return function != NULL && function();
+}
+
+@implementation SuperNativeExtensionsPlugin
+
 + (void)registerWithRegistrar:(NSObject<FlutterPluginRegistrar> *)registrar {
+  SNEInitializeRustLibrary();
+  swizzleTextInputPlugin();
 }
 
 @end
@@ -75,25 +118,28 @@ static void swizzleTextInputPlugin();
 @implementation SNETextInputPlugin
 
 - (void)cut_:(id)sender {
-  if (!super_native_extensions_text_input_plugin_cut()) {
+  if (!SNECallTextInputFunction("super_native_extensions_text_input_plugin_cut")) {
     [self cut_:sender];
   }
 }
 
 - (void)copy_:(id)sender {
-  if (!super_native_extensions_text_input_plugin_copy()) {
+  if (!SNECallTextInputFunction(
+          "super_native_extensions_text_input_plugin_copy")) {
     [self copy_:sender];
   }
 }
 
 - (void)paste_:(id)sender {
-  if (!super_native_extensions_text_input_plugin_paste()) {
+  if (!SNECallTextInputFunction(
+          "super_native_extensions_text_input_plugin_paste")) {
     [self paste_:sender];
   }
 }
 
 - (void)selectAll_:(id)sender {
-  if (!super_native_extensions_text_input_plugin_select_all()) {
+  if (!SNECallTextInputFunction(
+          "super_native_extensions_text_input_plugin_select_all")) {
     [self selectAll_:sender];
   }
 }

@@ -1,14 +1,49 @@
-#import "SuperNativeExtensionsPlugin.h"
+#import "./include/super_native_extensions/SuperNativeExtensionsPlugin.h"
 
-extern void super_native_extensions_init(void);
+#include <dlfcn.h>
+
+typedef void (*SNEInitFunction)(void);
+
+static void *SNEOpenRustLibrary() {
+  static void *handle = NULL;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    handle = dlopen("@rpath/super_native_extensions_native.framework/"
+                    "super_native_extensions_native",
+                    RTLD_NOW | RTLD_LOCAL);
+    if (handle == NULL) {
+      NSLog(@"Failed to load super_native_extensions_native.framework: %s",
+            dlerror());
+    }
+  });
+  return handle;
+}
+
+static void SNEInitializeRustLibrary() {
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    void *handle = SNEOpenRustLibrary();
+    if (handle == NULL) {
+      return;
+    }
+
+    dlerror();
+    SNEInitFunction init =
+        (SNEInitFunction)dlsym(handle, "super_native_extensions_init");
+    const char *error = dlerror();
+    if (error != NULL) {
+      NSLog(@"Failed to resolve super_native_extensions_init: %s", error);
+      return;
+    }
+
+    init();
+  });
+}
 
 @implementation SuperNativeExtensionsPlugin
 
-+ (void)initialize {
-  super_native_extensions_init();
-}
-
 + (void)registerWithRegistrar:(NSObject<FlutterPluginRegistrar> *)registrar {
+  SNEInitializeRustLibrary();
 }
 
 @end

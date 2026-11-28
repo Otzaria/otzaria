@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep the Dart/build/platform baseline exact while patching the Windows reader and Gradle 9 build."""
+"""Keep the upstream native-assets baseline exact outside the Windows reader/drag patches."""
 
 import argparse
 import hashlib
@@ -10,9 +10,12 @@ import tarfile
 import urllib.request
 
 
-ARCHIVE_URL = "https://pub.dev/api/archives/super_native_extensions-0.9.1.tar.gz"
-ARCHIVE_SHA256 = "b9611dcb68f1047d6f3ef11af25e4e68a21b1a705bbcc3eb8cb4e9f5c3148569"
+ARCHIVE_URL = "https://pub.dev/api/archives/super_native_extensions-0.10.0-dev.2.tar.gz"
+ARCHIVE_SHA256 = "cb633ce1150acb2c43e3457f2659a06a77f620f125bf73e15b9217483faf9ec3"
 PREFIX = "packages/super_native_extensions/"
+TOOLCHAIN = "rust/rust-toolchain.toml"
+UPSTREAM_TOOLCHAIN = b'channel = "1.97.1"\n'
+PATCHED_TOOLCHAIN = b'channel = "1.99.0"\n'
 PATCHED = {
     "rust/src/win32/reader.rs",
     # Recheck the primary button immediately before DoDragDrop; see UPSTREAM.md.
@@ -20,8 +23,6 @@ PATCHED = {
     # Honor cancelled preparation before sending the native start request.
     "lib/src/native/drag.dart",
     "rust/src/win32/image_conversion.rs",
-    # compileSdk "android-37.0" and Gradle 9 (no Project.exec); see UPSTREAM.md.
-    "cargokit/gradle/plugin.gradle",
 }
 ADDED = {"rust/src/win32/bitmap_reader_tests.rs", "UPSTREAM.md"}
 
@@ -42,7 +43,7 @@ def archive_sources(data):
                 raise ValueError(f"Duplicate archive entry: {name}")
             with archive.extractfile(member) as source:
                 sources[name] = ("100755" if member.mode & 0o111 else "100644", source.read())
-    if len(sources) != 247:
+    if len(sources) != 213:
         raise ValueError("Unexpected upstream file count")
     return sources
 
@@ -56,6 +57,8 @@ def verify_sources(upstream, local):
         local_mode, local_content = local[name]
         if mode != local_mode:
             raise ValueError(f"Upstream file mode changed: {name}")
+        if name == TOOLCHAIN:
+            content = content.replace(UPSTREAM_TOOLCHAIN, PATCHED_TOOLCHAIN, 1)
         if name not in PATCHED and content != local_content:
             raise ValueError(f"Unapproved upstream source change: {name}")
     for name in ADDED:
@@ -94,7 +97,7 @@ def main():
     upstream = archive_sources(data)
     root = Path(__file__).resolve().parent.parent
     verify_sources(upstream, tracked_sources(root))
-    print(f"Verified {len(upstream)} upstream files and modes; only the reviewed Windows reader/drag and Cargokit Gradle sources may differ.")
+    print(f"Verified {len(upstream)} upstream files and modes; only the reviewed Windows reader/drag sources and exact Rust toolchain pin may differ.")
 
 
 if __name__ == "__main__":
