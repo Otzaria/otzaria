@@ -281,10 +281,11 @@ dependency_overrides:
       url: https://github.com/Otzaria/tools
       ref: 0b20d2e165235071388861ff3f475d51fcd64c09
       path: pkgs/csslib
+  # html: בסיס upstream עם שאריות הפענוח, בוררי CSS ובדיקות Windows.
   html:
     git:
       url: https://github.com/Otzaria/tools
-      ref: fb818fb001686b2ca9819901e9c33b1d0cd20ffe
+      ref: 3ee1ef902470728b9972233edb874d9a60babe6c
       path: pkgs/html
   markdown:
     git:

@@ -897,8 +897,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/html"
-      ref: fb818fb001686b2ca9819901e9c33b1d0cd20ffe
-      resolved-ref: fb818fb001686b2ca9819901e9c33b1d0cd20ffe
+      ref: "3ee1ef902470728b9972233edb874d9a60babe6c"
+      resolved-ref: "3ee1ef902470728b9972233edb874d9a60babe6c"
       url: "https://github.com/Otzaria/tools"
     source: git
     version: "0.15.8-wip"
