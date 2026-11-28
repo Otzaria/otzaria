@@ -209,11 +209,11 @@ dependency_overrides:
       url: https://github.com/Otzaria/archive
       ref: 92343094ec6aa6279312877965c4b79e6d65c92f
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור dart-lang/core#1043, #1044.
-  # ענף characters-integrated כולל את כל התיקונים; מוצמד לקומיט שנבדק.
+  # בסיס upstream עם שני תיקונים שטרם התקבלו: גבולות characterAt וקיצורי טווחים.
   characters:
     git:
       url: https://github.com/Otzaria/core
-      ref: 3c153cc0a9bd4327331870b4d6ee0ca8a35435f1
+      ref: 599b39a57b80cd6ff096a041ebffd7b9a4b00155
       path: pkgs/characters
   # TODO: לחזור ל-pub.dev אחרי מיזוג ושחרור dart-lang/core#1046–#1062.
   # ענף collection-integrated מוצמד לקומיט שעבר את בדיקות החבילה.
