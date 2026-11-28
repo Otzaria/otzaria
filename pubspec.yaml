@@ -287,12 +287,12 @@ dependency_overrides:
       url: https://github.com/Otzaria/flutter_widget_from_html
       ref: 57080495ee8b89aeee156a4440b6de1c5e0f7ef2
       path: packages/core
-  # TODO: לחזור ל-csslib, ל-html ול-markdown מ-pub.dev אחרי מיזוג ושחרור dart-lang/tools#2826–#2836, #2838, #2842, #2843, #2845–#2850, #2852, #2853, #2856, #2857, #2861–#2863 ו-#2734.
-  # ענף main בפורק Otzaria/tools הוא הענף המשולב; תיקוני סקירה נדחפים אליו וגם לענפי ה-PRים.
+  # חבילות tools נשארות מוצמדות עד לפרסום גרסאות המכילות את כל התיקונים.
+  # csslib: מעל upstream נשמרים clone עצמאי והשטחת כללים עליונים במעבר אחד.
   csslib:
     git:
       url: https://github.com/Otzaria/tools
-      ref: fb818fb001686b2ca9819901e9c33b1d0cd20ffe
+      ref: 0b20d2e165235071388861ff3f475d51fcd64c09
       path: pkgs/csslib
   html:
     git:
