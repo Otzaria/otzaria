@@ -299,8 +299,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/csslib"
-      ref: fb818fb001686b2ca9819901e9c33b1d0cd20ffe
-      resolved-ref: fb818fb001686b2ca9819901e9c33b1d0cd20ffe
+      ref: "0b20d2e165235071388861ff3f475d51fcd64c09"
+      resolved-ref: "0b20d2e165235071388861ff3f475d51fcd64c09"
       url: "https://github.com/Otzaria/tools"
     source: git
     version: "1.0.3-wip"
