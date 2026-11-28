@@ -238,7 +238,7 @@ dependency_overrides:
       url: https://github.com/Otzaria/flutter_local_notifications
       ref: 27e9abf2c4cfc1e1053bf06195850099a926a20b
       path: flutter_local_notifications_windows
-  # TODO: לחזור ל-pub.dev (printing, pdf, pdf_widget_wrapper) אחרי מיזוג ושחרור DavBfr/dart_pdf#1976, #1984-#1988,
+  # TODO: לחזור ל-pub.dev (printing, pdf) אחרי מיזוג ושחרור DavBfr/dart_pdf#1976, #1984-#1988,
   # #1993-#1996, #2005, #2008-#2027. קומיט בענף otzaria/integration.
   printing:
     git:
@@ -250,11 +250,6 @@ dependency_overrides:
       url: https://github.com/Otzaria/dart_pdf
       ref: fb1bcbd6a43a5510462b949fcdf2526cd8abe422
       path: pdf
-  pdf_widget_wrapper:
-    git:
-      url: https://github.com/Otzaria/dart_pdf
-      ref: fb1bcbd6a43a5510462b949fcdf2526cd8abe422
-      path: widget_wrapper
   # TODO: לחזור ל-pub.dev כשמיפוי UTF-16 וסדר הניקוד הנדרש להדפסה נשמרים במהדורה.
   # ה-fork משמר גם מיפוי מקור תקין לליגטורות ולתווים משלימים.
   bidi:
