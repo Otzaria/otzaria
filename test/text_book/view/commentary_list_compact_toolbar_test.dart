@@ -205,12 +205,16 @@ void main() {
               );
               final search = find.byTooltip('חיפוש');
               final isMobile = mobile(tester);
+              // מצומצם בדסקטופ: כפתור בגודל כפתורי שורת החיפוש, בשורה בגובה
+              // 36 כדי שפתיחת החיפוש לא תזיז את הרשימה.
+              final desktopCompact = compact && !isMobile;
               final visualHeight = isMobile
                   ? 40.0
-                  : compact
-                  ? 36.0
+                  : desktopCompact
+                  ? OtzariaSearchActionSize.slim.button
                   : 40.0;
               final targetHeight = isMobile ? 48.0 : visualHeight;
+              final rowHeight = desktopCompact ? 36.0 : targetHeight;
               final searchRowHeight = compact ? 36.0 : 48.0;
               final content = find.textContaining('זהו פירוש לבדיקה');
               expect(content, findsOneWidget);
@@ -243,7 +247,7 @@ void main() {
               expect(style.shape, appStyle.shape);
               expect(style.overlayColor, appStyle.overlayColor);
               expect(style.foregroundColor, appStyle.foregroundColor);
-              expect(style.padding, appStyle.padding);
+              if (!desktopCompact) expect(style.padding, appStyle.padding);
               await tester.tap(search);
               await tester.pumpAndSettle();
               expect(
@@ -259,7 +263,7 @@ void main() {
               );
               expect(
                 tester.getTopLeft(content).dy - before,
-                searchRowHeight - targetHeight,
+                searchRowHeight - rowHeight,
               );
               await tester.tap(find.byTooltip('סגור חיפוש'));
               await tester.pumpAndSettle();
@@ -282,7 +286,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getSize(find.byTooltip('חיפוש')).height,
-        isMobile ? 40 : 36,
+        isMobile ? 40 : OtzariaSearchActionSize.slim.button,
       );
       await tester.tap(find.byTooltip('חיפוש'));
       await tester.pumpAndSettle();
