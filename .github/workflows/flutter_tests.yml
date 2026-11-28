@@ -48,7 +48,7 @@ jobs:
             exit 0
           fi
           shared='^(tool/(download_assistant|updater)/|tool/release/(download_assistant_selection|generate_release_manifest|semantic_release_components)\.dart$|installer/assistant_art\.pin\.json$|\.github/workflows/flutter_tests\.yml$)'
-          macos='^(lib/utils/file/native_sha256\.dart|test/utils/file/native_sha256_test\.dart|pubspec\.lock)$'
+          macos='^(packages/super_native_extensions/|test/dependencies/super_native_extensions_native_assets_test\.dart$|lib/utils/file/native_sha256\.dart$|test/utils/file/native_sha256_test\.dart$|pubspec\.lock$)'
           linux=false; mac=false
           grep -qE "$shared" <<< "$files" && linux=true && mac=true
           grep -qE "$macos" <<< "$files" && mac=true
@@ -101,6 +101,8 @@ jobs:
         run: flutter pub get --enforce-lockfile
       - name: Test native SHA-256 (macOS)
         run: flutter test test/utils/file/native_sha256_test.dart
+      - name: Test clipboard native asset loading (macOS)
+        run: flutter test --no-pub --concurrency=1 test/dependencies/super_native_extensions_native_assets_test.dart
 
   analyze:
     name: Analyze
@@ -530,10 +532,15 @@ jobs:
         timeout-minutes: 10
         working-directory: packages/super_native_extensions/rust
         run: |
-          rustfmt --edition 2021 --check src/win32/drag.rs src/win32/reader.rs src/win32/image_conversion.rs src/win32/bitmap_reader_tests.rs
+          rustup toolchain install 1.99.0 --profile minimal --component rustfmt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --locked bitmap_reader_tests -- --test-threads=1 --nocapture
+          rustup run 1.99.0 rustfmt --edition 2021 --check src/win32/drag.rs src/win32/reader.rs src/win32/image_conversion.rs src/win32/bitmap_reader_tests.rs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +1.99.0 test --locked bitmap_reader_tests -- --test-threads=1 --nocapture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test clipboard native asset loading (Windows)
+        run: flutter test --no-pub --concurrency=1 test/dependencies/super_native_extensions_native_assets_test.dart
 
       # זה הצעד שבגללו ה-job קיים: MSBuild, רישום התוספים הנייטיביים
       # וה-build hooks. debug ולא release — הוא מפעיל את אותה שרשרת נייטיבית

@@ -975,19 +975,19 @@ packages:
     dependency: "direct overridden"
     description:
       path: "engine_context/dart"
-      ref: "4afdd8dc3ff29d119b9f9c4ddce3b001be961d51"
-      resolved-ref: "4afdd8dc3ff29d119b9f9c4ddce3b001be961d51"
+      ref: f7c3187d7c6ae744ee01ac5e2a409c3c715d6197
+      resolved-ref: f7c3187d7c6ae744ee01ac5e2a409c3c715d6197
       url: "https://github.com/Otzaria/irondash"
     source: git
-    version: "0.5.5"
+    version: "0.6.0-dev.0"
   irondash_message_channel:
     dependency: transitive
     description:
       name: irondash_message_channel
-      sha256: b4101669776509c76133b8917ab8cfc704d3ad92a8c450b92934dd8884a2f060
+      sha256: "247e07d6b8694d9fd2c372832a6c5ef057298aa9a52ed4d74861c064096ee1ab"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.0"
+    version: "0.8.0-dev.0"
   is_ios_simulator:
     dependency: transitive
     description:
@@ -1165,6 +1165,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.19.6"
+  native_toolchain_rust:
+    dependency: transitive
+    description:
+      name: native_toolchain_rust
+      sha256: "17d083e9d2375d9371b7e23f950746d3dfacc512431f4418a5aa953a73af69a8"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.1.1"
   nested:
     dependency: transitive
     description:
@@ -1841,17 +1849,17 @@ packages:
     dependency: "direct main"
     description:
       name: super_clipboard
-      sha256: e73f3bb7e66cc9260efa1dc507f979138e7e106c3521e2dda2d0311f6d728a16
+      sha256: "9c6a698aa85258a9860123a30802ad5a5c82852008244c5e6c4f589559298da2"
       url: "https://pub.dev"
     source: hosted
-    version: "0.9.1"
+    version: "0.10.0-dev.2"
   super_native_extensions:
     dependency: "direct main"
     description:
       path: "packages/super_native_extensions"
       relative: true
     source: path
-    version: "0.9.1"
+    version: "0.10.0-dev.2"
   sync_http:
     dependency: transitive
     description:
@@ -1917,6 +1925,14 @@ packages:
       url: "https://github.com/Otzaria/labs.git"
     source: git
     version: "0.11.2"
+  toml:
+    dependency: transitive
+    description:
+      name: toml
+      sha256: "35a35f782228656a2af31e8c73d1353cc4ef3d683fd68af1111b44631879c05e"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.18.0"
   typed_data:
     dependency: transitive
     description:
