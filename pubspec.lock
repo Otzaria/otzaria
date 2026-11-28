@@ -1088,8 +1088,8 @@ packages:
     dependency: "direct main"
     description:
       path: "pkgs/markdown"
-      ref: fb818fb001686b2ca9819901e9c33b1d0cd20ffe
-      resolved-ref: fb818fb001686b2ca9819901e9c33b1d0cd20ffe
+      ref: 9f2c1af535047d03be4f0a83b0d4ff62c6393782
+      resolved-ref: 9f2c1af535047d03be4f0a83b0d4ff62c6393782
       url: "https://github.com/Otzaria/tools"
     source: git
     version: "7.4.1-wip"

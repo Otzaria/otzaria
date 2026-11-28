@@ -29,7 +29,7 @@ const Map<String, ({int version, String fingerprint})> _pinned = {
   'rtf': (version: 8, fingerprint: 'cfa322a43935a572'),
   'legacy-word': (version: 9, fingerprint: 'e39829bc7e2dd94f'),
   'epub': (version: 18, fingerprint: '6f3e13896d87f359'),
-  'markdown': (version: 9, fingerprint: 'ad247106734a7bbb'),
+  'markdown': (version: 10, fingerprint: 'ad247106734a7bbb'),
   'html': (version: 4, fingerprint: 'db93f8a61442b68b'),
 };
 

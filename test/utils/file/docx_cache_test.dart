@@ -7,6 +7,7 @@ import 'package:otzaria/migration/models/docx_text_cache_entry.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/utils/file/docx_cache.dart';
+import 'package:otzaria/utils/file/markdown_to_otzaria.dart';
 import 'package:path/path.dart' as path;
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -39,7 +40,7 @@ void main() {
     });
   });
 
-  test('ממיר מחדש Markdown שנשמר במטמון לפני תיקון הקישורים וההערות', () async {
+  test('ממיר מחדש Markdown שנשמר במטמון עם גרסת ממיר קודמת', () async {
     final root = await Directory.systemTemp.createTemp('markdown-cache-');
     final holder = CacheDatabaseHolder.instance;
     addTearDown(() async {
@@ -70,7 +71,7 @@ void main() {
         filePath: '${file.path}#markdown',
         fileSize: stat.size,
         lastModified: stat.modified.millisecondsSinceEpoch,
-        converterVersion: 8,
+        converterVersion: kMarkdownConverterVersion - 1,
         text:
             '<p><a href="https://example.com/%2540foo">קישור</a></p>\n'
             'תוכן שני\nתוכן ראשון',
@@ -86,12 +87,16 @@ void main() {
 
     // השמירה במטמון רצה ב-isolate אחרי החזרת הפלט.
     DocxTextCacheEntry? refreshed;
-    for (var i = 0; i < 250 && refreshed?.converterVersion != 9; i++) {
+    for (
+      var i = 0;
+      i < 250 && refreshed?.converterVersion != kMarkdownConverterVersion;
+      i++
+    ) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       refreshed = await repository.getDocxTextCacheEntry(
         '${file.path}#markdown',
       );
     }
-    expect(refreshed?.converterVersion, 9);
+    expect(refreshed?.converterVersion, kMarkdownConverterVersion);
   });
 }
