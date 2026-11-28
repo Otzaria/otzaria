@@ -77,10 +77,10 @@ dependencies:
     git:
       url: https://github.com/Otzaria/otzaria_icons
       ref: 252787989c3aa68684a4997af34c8c8c1d0ff7a3
-  file_picker_darwin: ^2.4.2
-  file_picker: ^13.3.2
+  file_picker_darwin: ^2.5.2
+  file_picker: ^13.4.1
   # FilePickerWindowsOptions: בעלים מפורש לדיאלוג (חלון Dart ולא החלון שבחזית).
-  windows_file_picker: ^2.0.1
+  windows_file_picker: ^2.0.2
   provider: ^6.1.5+1
   printing: ^5.15.1
   pdf: ^3.13.1
@@ -351,42 +351,27 @@ dependency_overrides:
       ref: d56dcc4ebe62de7d95ac3f5130ce60fbf906828d
       path: flutter_inappwebview_android
 
-  # TODO: להישאר במזלג עד שחרור V14 ב-pub.dev ואימות כיסוי כל השיפורים ובדיקות המעבר; 13.3.3 אינה מספיקה.
-  # לפני הסרת ה-overrides יש לאמת URI מלא באנדרואיד (#2316) וקריאה עצלה ב-Web שמייתרת הגבלת מקביליות (#2325–#2326).
-  file_picker:
-    git:
-      url: https://github.com/Otzaria/flutter_file_picker
-      ref: codex/integrated-fixes
-      path: packages/file_picker
-  file_picker_platform_interface:
-    git:
-      url: https://github.com/Otzaria/flutter_file_picker
-      ref: codex/integrated-fixes
-      path: packages/file_picker_platform_interface
+  # Retain platform behavior still missing from the stable upstream packages.
+  # Android URI/filter/sampling, Darwin/Linux errors, and Web lazy reads.
   android_file_picker:
     git:
       url: https://github.com/Otzaria/flutter_file_picker
-      ref: codex/integrated-fixes
+      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
       path: packages/file_picker_android
   file_picker_darwin:
     git:
       url: https://github.com/Otzaria/flutter_file_picker
-      ref: codex/integrated-fixes
+      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
       path: packages/file_picker_darwin
   file_picker_linux:
     git:
       url: https://github.com/Otzaria/flutter_file_picker
-      ref: codex/integrated-fixes
+      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
       path: packages/file_picker_linux
-  windows_file_picker:
-    git:
-      url: https://github.com/Otzaria/flutter_file_picker
-      ref: codex/integrated-fixes
-      path: packages/file_picker_windows
   file_picker_web:
     git:
       url: https://github.com/Otzaria/flutter_file_picker
-      ref: codex/integrated-fixes
+      ref: defe2a7000e0f56cabd133718e8426873ca0d6ee
       path: packages/file_picker_web
 
   # TODO: לחזור לגרסה הרשמית לאחר מיזוג ושחרור תיקוני renggli/dart-xml.
