@@ -1,6 +1,6 @@
 {
   "issue": 6308,
-  "status": "assigned_wip_peer_reviewed_final_test_delta_pending",
+  "status": "draft_fixture_delta_under_peer_review_manual_windows_word_gate",
   "assignee": "yom-chadash",
   "assignmentEventUtc": "2026-11-29T19:55:26Z",
   "issueUrl": "https://github.com/Otzaria/otzaria/issues/6308",
@@ -343,7 +343,7 @@
     ],
     "summary": "Live 95-PR filename map plus targeted hunks read. MainText replacements are class names only; existing source/menu/selection callbacks preserved. #5740 expands native platform/data formats and extracts selection callbacks for pen gestures; these are complementary unmerged changes requiring preservation at merge, not imported. New helper/test paths have no overlaps. Existing reader fixture changes are exact-type→subtype finders; external tests add distinct scenarios or AppSelectionArea/preview regions."
   },
-  "next": "Finish the final two-paragraph fixture review, refresh branch lease, publish Draft with run-ci, and verify actual CI.",
+  "next": "Verify CI gate and actual jobs on 98d7ee16; diagnose any failure before changes.",
   "rejectedDesigns": [
     {
       "approach": "Selective eager arena recognizer",
@@ -358,14 +358,14 @@
   ],
   "updatedAt": "2026-11-29 21:19:29 UTC",
   "backup": {
-    "head": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
-    "tree": "6c2090525d17512d55aa3a60738ab4af7c47c7ec",
+    "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+    "tree": "05355e655fde77f313a390f7a4804c878f307225",
     "base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
     "branch": "codex/6308-preserve-native-drag-selection-wip",
     "productionFiles": 4,
-    "pr": null,
+    "pr": 6348,
     "execution": false,
-    "remoteHead": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
+    "remoteHead": "6041926d58fd11fc6aaf005a691b722191b96c0b",
     "testFiles": 22
   },
   "peerReview": {
@@ -380,9 +380,9 @@
       "result": "clean static review; late-preparation name corrected"
     },
     "finalDelta": {
-      "agent": "worker_b",
+      "agent": "worker_a",
       "head": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
-      "status": "requested"
+      "result": "clean static review; pinned SDK concatenation/root offsets verified independently"
     }
   },
   "tests": {
@@ -401,5 +401,41 @@
       6334
     ],
     "note": "6334 is touch selection and explicitly excludes mouse drag; no duplicate 6308 PR found."
+  },
+  "pr": 6348,
+  "acceptanceGate": {
+    "comment": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038",
+    "author": "dudua99",
+    "requirement": "Full Flutter 3.47.9 CI plus Windows native drag to Word before Ready",
+    "provided": false
+  },
+  "externalDelta": {
+    "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+    "parent": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
+    "scope": "nine exact CI formatter outputs plus one redundant import removal",
+    "identicalToPreparedUnpublishedCommit": "8d426d494ac82bb18dd2c8b9f5f0b501b48946fd",
+    "treeEquality": true
+  },
+  "updated_at": "2026-11-29 22:03:20 UTC",
+  "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+  "unpublished_fixture_fix": "e55c1fb1d12a45686540de99efb5406472674153",
+  "ci": {
+    "flutter": 46313532318,
+    "qa": 46313532445,
+    "qa_result": "success",
+    "flutter_result": "failure",
+    "failed_jobs": [
+      141505139859,
+      141505139931
+    ],
+    "failed_assertions": 3,
+    "diagnosis": "SelectionArea exact-type ancestor misses subclass; two copy guard fixtures expected live selection loss, which this feature deliberately prevents. Candidate changes tests only and adds copy-limit notice plus actual range equality.",
+    "reviewer": "worker_b"
+  },
+  "manual_acceptance_gate": {
+    "comment": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038",
+    "required": "Windows native drag into Word before Ready",
+    "evidence": "not supplied",
+    "ci_is_not_hardware_evidence": true
   }
 }

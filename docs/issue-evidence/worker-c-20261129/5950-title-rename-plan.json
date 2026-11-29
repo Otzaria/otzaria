@@ -1,0 +1,36 @@
+{
+  "issue": 5950,
+  "assigned_at": "2026-11-29T21:26:10Z",
+  "status": "wip_app_production_source_rename_contract_under_review",
+  "app_head": "444cc666ce71b5323a0975a258aaf6c1ce503842",
+  "app_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
+  "app_branch": "codex/5950-responsa-title-compat-wip",
+  "source_path": "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/אחרונים/מהרם לובלין.txt",
+  "source_blob": "826fddc249a17e0d1e82f081929acdf5a490c44e",
+  "target_title": "שו״ת מהר״ם לובלין",
+  "book_id": 6292,
+  "tests": "not yet written or run",
+  "data_published": false,
+  "updated_at": "2026-11-29 22:03:20 UTC",
+  "source_display_title": "מהר״ם לובלין",
+  "proposed_source_filename": "שות מהרם לובלין.txt",
+  "source_findings": {
+    "packaged_dicta_blob": "826fddc249a17e0d1e82f081929acdf5a490c44e",
+    "first_heading": "מהרם לובלין",
+    "author": "רבי מאיר מלובלין",
+    "unchanged_contents_required": true,
+    "generator_head": "5e1945856c573989fecde0838367214ef699d98e",
+    "id_continuity": "Generator.registerBookAliases uses BookIdContinuity before allocation; unique matching content preserves ID. Existing aRenamedFileKeepsItsId test is more current than RenamedBookTitles documentation.",
+    "data_plan": "Still checking packaged source precedence, metadata/locks/link references and identity ledger; no data edits or PR.",
+    "negative_controls_required": [
+      "ambiguous content match",
+      "reused old title",
+      "wrong source or ID",
+      "intermediate catalog",
+      "notes migration cache from older application"
+    ]
+  },
+  "app_files": 4,
+  "app_review_requested": "worker_b; deferred behind6348",
+  "app_tests": "not yet written or run"
+}

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29 21:19:29 UTC",
+  "updated_at": "2026-11-29 22:03:20 UTC",
   "queue": [
     6194,
     6174,
@@ -1362,18 +1362,39 @@
     },
     "5950": {
       "issue": 5950,
-      "state": "open",
-      "assignees": [],
-      "title": "[דיווח מהתוכנה] שו\"ת מהר\"ם לובלין",
-      "url": "https://github.com/Otzaria/otzaria/issues/5950",
-      "comments": 2,
-      "outcome": "combined_source_and_app_compatibility_work_remaining",
-      "evidence": [
-        "https://github.com/Otzaria/otzaria/issues/5950#issuecomment-7242664640",
-        "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/data/official_book_title_renames.dart"
-      ],
-      "details": "Current metadata title מהר״ם לובלין and app alias מהרם לובלין→ID6292 confirmed. Prefix rename requires both canonical source and app compatibility for prior titles; not an independent one-file data change. Remains implementation candidate after current app CI, no partial PR.",
-      "checked_at": "2026-11-29T13:43:16.156Z"
+      "assigned_at": "2026-11-29T21:26:10Z",
+      "status": "wip_app_production_source_rename_contract_under_review",
+      "app_head": "444cc666ce71b5323a0975a258aaf6c1ce503842",
+      "app_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
+      "app_branch": "codex/5950-responsa-title-compat-wip",
+      "source_path": "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/אחרונים/מהרם לובלין.txt",
+      "source_blob": "826fddc249a17e0d1e82f081929acdf5a490c44e",
+      "target_title": "שו״ת מהר״ם לובלין",
+      "book_id": 6292,
+      "tests": "not yet written or run",
+      "data_published": false,
+      "updated_at": "2026-11-29 22:03:20 UTC",
+      "source_display_title": "מהר״ם לובלין",
+      "proposed_source_filename": "שות מהרם לובלין.txt",
+      "source_findings": {
+        "packaged_dicta_blob": "826fddc249a17e0d1e82f081929acdf5a490c44e",
+        "first_heading": "מהרם לובלין",
+        "author": "רבי מאיר מלובלין",
+        "unchanged_contents_required": true,
+        "generator_head": "5e1945856c573989fecde0838367214ef699d98e",
+        "id_continuity": "Generator.registerBookAliases uses BookIdContinuity before allocation; unique matching content preserves ID. Existing aRenamedFileKeepsItsId test is more current than RenamedBookTitles documentation.",
+        "data_plan": "Still checking packaged source precedence, metadata/locks/link references and identity ledger; no data edits or PR.",
+        "negative_controls_required": [
+          "ambiguous content match",
+          "reused old title",
+          "wrong source or ID",
+          "intermediate catalog",
+          "notes migration cache from older application"
+        ]
+      },
+      "app_files": 4,
+      "app_review_requested": "worker_b; deferred behind6348",
+      "app_tests": "not yet written or run"
     },
     "5984": {
       "issue": 5984,
@@ -2538,6 +2559,447 @@
         "https://github.com/Otzaria/otzaria/pull/6334",
         "https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951"
       ]
+    },
+    "6308": {
+      "issue": 6308,
+      "status": "draft_fixture_delta_under_peer_review_manual_windows_word_gate",
+      "assignee": "yom-chadash",
+      "assignmentEventUtc": "2026-11-29T19:55:26Z",
+      "issueUrl": "https://github.com/Otzaria/otzaria/issues/6308",
+      "research": "https://github.com/Otzaria/otzaria/issues/6308#issuecomment-7259984226",
+      "scope": "Preserve existing text selection through native mouse drag. Internal drops into search/find-ref remain a separate request; use Refs.",
+      "finding": "Raw pointer capture preserves text but Flutter's SelectableRegion can collapse its actual range before native drag. The implementation defers selection events at the public registrar boundary instead of reconstructing an arbitrary range.",
+      "proposedDesign": {
+        "kind": "root_selection_event_gate",
+        "description": "Subclass SelectableRegionState using public SelectionRegistrar.add/remove to register a forwarding Selectable proxy. Buffer clear/edge events only while a primary unmodified mouse press inside a live existing range is a native-drag candidate. Ordinary pointer-up replays events before Flutter tap-up; drag/cancel discards them after pointer routing. Word/paragraph and keyboard selection events relinquish the hold so Flutter's original TapAndPan tracker remains authoritative.",
+        "materialAdapter": "SelectionAreaState subclass preserves the SelectableRegion key and all Material defaults from super.build in the pinned Flutter SDK; integration tests must validate the public SelectionAreaState.selectableRegion contract.",
+        "status": "implemented and peer-reviewed against Flutter 3.47.9; runtime validation pending",
+        "risks": [
+          "ordinary tap-up ordering and cancellation microtask",
+          "double/triple click starting inside existing selection",
+          "focus/keyboard actions during candidate",
+          "content/root disposal while async native preparation is pending",
+          "existing exact-type finders may need subtype-safe queries"
+        ]
+      },
+      "sdkEvidence": {
+        "repo": "flutter/flutter",
+        "ref": "3.47.9",
+        "files": [
+          "packages/flutter/lib/src/widgets/selectable_region.dart",
+          "packages/flutter/lib/src/gestures/tap_and_drag.dart"
+        ],
+        "finding": "TapAndPan does not send onTapDown immediately in addAllowedPointer; eager competing recognizer can reject it before _startNewMouseSelectionGesture clears selection."
+      },
+      "requiredControls": [
+        "actual selected text and geometry before/during/after drag/cancel",
+        "ordinary click collapses normally",
+        "subsequent shift-selection",
+        "double/triple click",
+        "outside selection and capture denial",
+        "unmount during asynchronous preparation",
+        "no claim of physical Windows hardware validation"
+      ],
+      "overlap": {
+        "asOf": "2026-11-29 21:10:30 UTC",
+        "prs": [
+          5740,
+          6341,
+          6334,
+          6320,
+          6319,
+          6309,
+          6296,
+          6273,
+          6268,
+          6257,
+          6223,
+          6210,
+          5676,
+          5658,
+          3036,
+          2788,
+          6333,
+          6294,
+          6208,
+          6267
+        ],
+        "coverage": [
+          {
+            "path": "lib/text_book/view/selection/drag_preserving_selection.dart",
+            "prs": []
+          },
+          {
+            "path": "lib/text_book/view/selection/selected_text_drag.dart",
+            "prs": [
+              {
+                "n": 5740,
+                "sha": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3"
+              }
+            ]
+          },
+          {
+            "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
+            "prs": [
+              {
+                "n": 6341,
+                "sha": "7e816db9a6f7f024e4b51a6c88043ce2931e11fd"
+              },
+              {
+                "n": 6334,
+                "sha": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325"
+              },
+              {
+                "n": 6320,
+                "sha": "810a849b973ed2a805ab008b1e3e09cce59a1784"
+              },
+              {
+                "n": 6319,
+                "sha": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f"
+              },
+              {
+                "n": 6309,
+                "sha": "11f16e1e26fa7d9354c76a0dc1ce986b40b275ae"
+              },
+              {
+                "n": 6296,
+                "sha": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079"
+              },
+              {
+                "n": 6273,
+                "sha": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe"
+              },
+              {
+                "n": 6268,
+                "sha": "9365b985b4544af9e95fac9279d530256eae57b2"
+              },
+              {
+                "n": 6257,
+                "sha": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf"
+              },
+              {
+                "n": 6223,
+                "sha": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a"
+              },
+              {
+                "n": 6210,
+                "sha": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111"
+              },
+              {
+                "n": 5740,
+                "sha": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3"
+              },
+              {
+                "n": 5676,
+                "sha": "56420a954756b84a7fdf710f2f7a9f9b459bb9c4"
+              },
+              {
+                "n": 5658,
+                "sha": "38cb403281f00469b53f7921aeaadb2e64bf2405"
+              },
+              {
+                "n": 3036,
+                "sha": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af"
+              },
+              {
+                "n": 2788,
+                "sha": "cf9096007504d38de5e129a47f63f72991236157"
+              }
+            ]
+          },
+          {
+            "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+            "prs": [
+              {
+                "n": 6334,
+                "sha": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325"
+              },
+              {
+                "n": 6333,
+                "sha": "94d66a451692734bc421b70deb818d060600dbe5"
+              },
+              {
+                "n": 6320,
+                "sha": "810a849b973ed2a805ab008b1e3e09cce59a1784"
+              },
+              {
+                "n": 6309,
+                "sha": "11f16e1e26fa7d9354c76a0dc1ce986b40b275ae"
+              },
+              {
+                "n": 6296,
+                "sha": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079"
+              },
+              {
+                "n": 6294,
+                "sha": "2df2c07eca2aa385cf8954b5359ef7b04ba77ff1"
+              },
+              {
+                "n": 6273,
+                "sha": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe"
+              },
+              {
+                "n": 6268,
+                "sha": "9365b985b4544af9e95fac9279d530256eae57b2"
+              },
+              {
+                "n": 6257,
+                "sha": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf"
+              },
+              {
+                "n": 6223,
+                "sha": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a"
+              },
+              {
+                "n": 6210,
+                "sha": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111"
+              },
+              {
+                "n": 5740,
+                "sha": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3"
+              },
+              {
+                "n": 5676,
+                "sha": "56420a954756b84a7fdf710f2f7a9f9b459bb9c4"
+              },
+              {
+                "n": 5658,
+                "sha": "38cb403281f00469b53f7921aeaadb2e64bf2405"
+              },
+              {
+                "n": 3036,
+                "sha": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af"
+              },
+              {
+                "n": 2788,
+                "sha": "cf9096007504d38de5e129a47f63f72991236157"
+              }
+            ]
+          },
+          {
+            "path": "test/text_book/view/note_error_report_test.dart",
+            "prs": [
+              {
+                "n": 6309,
+                "sha": "11f16e1e26fa7d9354c76a0dc1ce986b40b275ae"
+              }
+            ]
+          },
+          {
+            "path": "test/text_book/view/commentary_list_notes_layout_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/text_book/view/selection/selection_after_jump_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/text_book/view/selection/text_mark_link_range_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/pdf_book/pdf_commentary_lazy_list_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/shortcuts/reader_arrow_routing_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/pdf_book/pdf_commentary_plugin_menu_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/text_book/view/commentary_list_plugin_menu_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/text_book/view/reader_search_footnote_selection_test.dart",
+            "prs": [
+              {
+                "n": 6208,
+                "sha": "2886544164ec4f8f70293cc3163ee822f4e8acf4"
+              }
+            ]
+          },
+          {
+            "path": "test/text_book/view/selection/selected_text_drag_protection_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/text_book/view/text_book_title_overflow_test.dart",
+            "prs": [
+              {
+                "n": 6267,
+                "sha": "fc739bc3d0f3dba50e5179b668a2c3cb0730ca1f"
+              }
+            ]
+          },
+          {
+            "path": "test/text_book/view/commentary_list_selection_sync_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/text_book/view/page_shape/page_shape_notes_column_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/text_book/view/commentary_right_click_selection_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/text_book/view/page_shape/simple_text_viewer_test.dart",
+            "prs": [
+              {
+                "n": 6257,
+                "sha": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf"
+              }
+            ]
+          },
+          {
+            "path": "test/text_book/view/combined_view/combined_book_screen_test.dart",
+            "prs": [
+              {
+                "n": 6257,
+                "sha": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf"
+              }
+            ]
+          },
+          {
+            "path": "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
+            "prs": [
+              {
+                "n": 6333,
+                "sha": "94d66a451692734bc421b70deb818d060600dbe5"
+              },
+              {
+                "n": 6223,
+                "sha": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a"
+              },
+              {
+                "n": 6210,
+                "sha": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111"
+              }
+            ]
+          },
+          {
+            "path": "test/text_book/view/selection/keep_selection_on_window_blur_panes_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/text_book/view/combined_view/commentary_card_nested_scroll_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/text_book/view/selection/selected_text_drag_region_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/text_book/view/selection/selected_text_drag_release_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/text_book/view/selection/selected_text_drag_preserves_selection_test.dart",
+            "prs": []
+          }
+        ],
+        "summary": "Live 95-PR filename map plus targeted hunks read. MainText replacements are class names only; existing source/menu/selection callbacks preserved. #5740 expands native platform/data formats and extracts selection callbacks for pen gestures; these are complementary unmerged changes requiring preservation at merge, not imported. New helper/test paths have no overlaps. Existing reader fixture changes are exact-type→subtype finders; external tests add distinct scenarios or AppSelectionArea/preview regions."
+      },
+      "next": "Verify CI gate and actual jobs on 98d7ee16; diagnose any failure before changes.",
+      "rejectedDesigns": [
+        {
+          "approach": "Selective eager arena recognizer",
+          "finding": "Rejecting the ancestor TapAndPan recognizer resets its consecutive-tap tracker; exempting the later clicks alone fails double/triple-click starting inside existing selection.",
+          "evidence": "flutter/flutter@3.47.9 tap_and_drag.dart rejectGesture/reset"
+        },
+        {
+          "approach": "Guard selection events in a child StaticSelectionContainerDelegate",
+          "finding": "Ancestor MultiSelectableSelectionContainerDelegate.handleClearSelection independently clears selection start/end indexes. Keeping child paint/range alone leaves root geometry/status none after native cancel; does not prove real selection preservation.",
+          "evidence": "flutter/flutter@3.47.9 selectable_region.dart handleClearSelection/getSelectionGeometry"
+        }
+      ],
+      "updatedAt": "2026-11-29 21:19:29 UTC",
+      "backup": {
+        "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+        "tree": "05355e655fde77f313a390f7a4804c878f307225",
+        "base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+        "branch": "codex/6308-preserve-native-drag-selection-wip",
+        "productionFiles": 4,
+        "pr": 6348,
+        "execution": false,
+        "remoteHead": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+        "testFiles": 22
+      },
+      "peerReview": {
+        "production": {
+          "agent": "worker_a",
+          "head": "f539eb2f274660e8655681b3ffe7e069e789938a",
+          "result": "clean static review; pinned SDK checked"
+        },
+        "tests": {
+          "agent": "worker_b",
+          "head": "090d7439de76f8da56589e7869d0f6efedb83059",
+          "result": "clean static review; late-preparation name corrected"
+        },
+        "finalDelta": {
+          "agent": "worker_a",
+          "head": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
+          "result": "clean static review; pinned SDK concatenation/root offsets verified independently"
+        }
+      },
+      "tests": {
+        "newPreservationCases": 12,
+        "nativeCopyAndCancelCases": 2,
+        "existingReaderChanges": "exact-type finders adapted to public subclasses; assertions retained",
+        "runtime": "not yet run"
+      },
+      "preflight": {
+        "issueState": "open",
+        "assignees": [
+          "yom-chadash"
+        ],
+        "dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "openPrSearch": [
+          6334
+        ],
+        "note": "6334 is touch selection and explicitly excludes mouse drag; no duplicate 6308 PR found."
+      },
+      "pr": 6348,
+      "acceptanceGate": {
+        "comment": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038",
+        "author": "dudua99",
+        "requirement": "Full Flutter 3.47.9 CI plus Windows native drag to Word before Ready",
+        "provided": false
+      },
+      "externalDelta": {
+        "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+        "parent": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
+        "scope": "nine exact CI formatter outputs plus one redundant import removal",
+        "identicalToPreparedUnpublishedCommit": "8d426d494ac82bb18dd2c8b9f5f0b501b48946fd",
+        "treeEquality": true
+      },
+      "updated_at": "2026-11-29 22:03:20 UTC",
+      "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+      "unpublished_fixture_fix": "e55c1fb1d12a45686540de99efb5406472674153",
+      "ci": {
+        "flutter": 46313532318,
+        "qa": 46313532445,
+        "qa_result": "success",
+        "flutter_result": "failure",
+        "failed_jobs": [
+          141505139859,
+          141505139931
+        ],
+        "failed_assertions": 3,
+        "diagnosis": "SelectionArea exact-type ancestor misses subclass; two copy guard fixtures expected live selection loss, which this feature deliberately prevents. Candidate changes tests only and adds copy-limit notice plus actual range equality.",
+        "reviewer": "worker_b"
+      },
+      "manual_acceptance_gate": {
+        "comment": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038",
+        "required": "Windows native drag into Word before Ready",
+        "evidence": "not supplied",
+        "ci_is_not_hardware_evidence": true
+      }
     }
   },
   "completed_pr": {
@@ -9655,6 +10117,42 @@
       "prior_pr": 5688,
       "closure_evidence": "https://github.com/Otzaria/otzaria/pull/5688#issuecomment-7256440426"
     },
+    "5950": {
+      "issue": 5950,
+      "assigned_at": "2026-11-29T21:26:10Z",
+      "status": "wip_app_production_source_rename_contract_under_review",
+      "app_head": "444cc666ce71b5323a0975a258aaf6c1ce503842",
+      "app_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
+      "app_branch": "codex/5950-responsa-title-compat-wip",
+      "source_path": "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/אחרונים/מהרם לובלין.txt",
+      "source_blob": "826fddc249a17e0d1e82f081929acdf5a490c44e",
+      "target_title": "שו״ת מהר״ם לובלין",
+      "book_id": 6292,
+      "tests": "not yet written or run",
+      "data_published": false,
+      "updated_at": "2026-11-29 22:03:20 UTC",
+      "source_display_title": "מהר״ם לובלין",
+      "proposed_source_filename": "שות מהרם לובלין.txt",
+      "source_findings": {
+        "packaged_dicta_blob": "826fddc249a17e0d1e82f081929acdf5a490c44e",
+        "first_heading": "מהרם לובלין",
+        "author": "רבי מאיר מלובלין",
+        "unchanged_contents_required": true,
+        "generator_head": "5e1945856c573989fecde0838367214ef699d98e",
+        "id_continuity": "Generator.registerBookAliases uses BookIdContinuity before allocation; unique matching content preserves ID. Existing aRenamedFileKeepsItsId test is more current than RenamedBookTitles documentation.",
+        "data_plan": "Still checking packaged source precedence, metadata/locks/link references and identity ledger; no data edits or PR.",
+        "negative_controls_required": [
+          "ambiguous content match",
+          "reused old title",
+          "wrong source or ID",
+          "intermediate catalog",
+          "notes migration cache from older application"
+        ]
+      },
+      "app_files": 4,
+      "app_review_requested": "worker_b; deferred behind6348",
+      "app_tests": "not yet written or run"
+    },
     "6288": {
       "issue": 6288,
       "status": "reviewed_wip_no_pr",
@@ -9744,7 +10242,7 @@
     },
     "6308": {
       "issue": 6308,
-      "status": "assigned_wip_peer_reviewed_final_test_delta_pending",
+      "status": "draft_fixture_delta_under_peer_review_manual_windows_word_gate",
       "assignee": "yom-chadash",
       "assignmentEventUtc": "2026-11-29T19:55:26Z",
       "issueUrl": "https://github.com/Otzaria/otzaria/issues/6308",
@@ -10087,7 +10585,7 @@
         ],
         "summary": "Live 95-PR filename map plus targeted hunks read. MainText replacements are class names only; existing source/menu/selection callbacks preserved. #5740 expands native platform/data formats and extracts selection callbacks for pen gestures; these are complementary unmerged changes requiring preservation at merge, not imported. New helper/test paths have no overlaps. Existing reader fixture changes are exact-type→subtype finders; external tests add distinct scenarios or AppSelectionArea/preview regions."
       },
-      "next": "Finish the final two-paragraph fixture review, refresh branch lease, publish Draft with run-ci, and verify actual CI.",
+      "next": "Verify CI gate and actual jobs on 98d7ee16; diagnose any failure before changes.",
       "rejectedDesigns": [
         {
           "approach": "Selective eager arena recognizer",
@@ -10102,14 +10600,14 @@
       ],
       "updatedAt": "2026-11-29 21:19:29 UTC",
       "backup": {
-        "head": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
-        "tree": "6c2090525d17512d55aa3a60738ab4af7c47c7ec",
+        "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+        "tree": "05355e655fde77f313a390f7a4804c878f307225",
         "base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
         "branch": "codex/6308-preserve-native-drag-selection-wip",
         "productionFiles": 4,
-        "pr": null,
+        "pr": 6348,
         "execution": false,
-        "remoteHead": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
+        "remoteHead": "6041926d58fd11fc6aaf005a691b722191b96c0b",
         "testFiles": 22
       },
       "peerReview": {
@@ -10124,9 +10622,9 @@
           "result": "clean static review; late-preparation name corrected"
         },
         "finalDelta": {
-          "agent": "worker_b",
+          "agent": "worker_a",
           "head": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
-          "status": "requested"
+          "result": "clean static review; pinned SDK concatenation/root offsets verified independently"
         }
       },
       "tests": {
@@ -10145,6 +10643,42 @@
           6334
         ],
         "note": "6334 is touch selection and explicitly excludes mouse drag; no duplicate 6308 PR found."
+      },
+      "pr": 6348,
+      "acceptanceGate": {
+        "comment": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038",
+        "author": "dudua99",
+        "requirement": "Full Flutter 3.47.9 CI plus Windows native drag to Word before Ready",
+        "provided": false
+      },
+      "externalDelta": {
+        "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+        "parent": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
+        "scope": "nine exact CI formatter outputs plus one redundant import removal",
+        "identicalToPreparedUnpublishedCommit": "8d426d494ac82bb18dd2c8b9f5f0b501b48946fd",
+        "treeEquality": true
+      },
+      "updated_at": "2026-11-29 22:03:20 UTC",
+      "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+      "unpublished_fixture_fix": "e55c1fb1d12a45686540de99efb5406472674153",
+      "ci": {
+        "flutter": 46313532318,
+        "qa": 46313532445,
+        "qa_result": "success",
+        "flutter_result": "failure",
+        "failed_jobs": [
+          141505139859,
+          141505139931
+        ],
+        "failed_assertions": 3,
+        "diagnosis": "SelectionArea exact-type ancestor misses subclass; two copy guard fixtures expected live selection loss, which this feature deliberately prevents. Candidate changes tests only and adds copy-limit notice plus actual range equality.",
+        "reviewer": "worker_b"
+      },
+      "manual_acceptance_gate": {
+        "comment": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038",
+        "required": "Windows native drag into Word before Ready",
+        "evidence": "not supplied",
+        "ci_is_not_hardware_evidence": true
       }
     },
     "6335": {
