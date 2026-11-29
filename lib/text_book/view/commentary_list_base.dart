@@ -2420,6 +2420,12 @@ class CommentaryListBaseState extends State<CommentaryListBase>
               onBack: _closeCommentatorsFilter,
               child: customSelection != null
                   ? CommentatorsSelectionPanel(
+                      sortOrder: context.select(
+                        (SettingsBloc bloc) => bloc.state.bookSortOrder,
+                      ),
+                      onSortOrderChanged: (order) => context
+                          .read<SettingsBloc>()
+                          .add(UpdateBookSortOrder(order)),
                       groups: groups,
                       // הבחירה המלאה משמרת גם את 'הערות' כשבוחרים מפרש אחר.
                       selectedCommentators: _allSelectedCommentators(state),

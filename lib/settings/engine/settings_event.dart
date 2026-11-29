@@ -1,3 +1,4 @@
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:otzaria/indexing/models/indexing_resource_policy.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
@@ -309,6 +310,15 @@ class UpdateCopyHeaderFormat extends SettingsEvent {
 
   @override
   List<Object?> get props => [copyHeaderFormat];
+}
+
+class UpdateBookSortOrder extends SettingsEvent {
+  final BookSortOrder order;
+
+  const UpdateBookSortOrder(this.order);
+
+  @override
+  List<Object?> get props => [order];
 }
 
 class UpdateLibraryViewMode extends SettingsEvent {

@@ -2450,6 +2450,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     }
 
     return buildCommentatorsContextMenuChildren(
+      sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
       getActiveCommentators: () => state.activeCommentators,
       availableCommentators: paragraphCommentators(
         availableCommentators: state.availableCommentators,

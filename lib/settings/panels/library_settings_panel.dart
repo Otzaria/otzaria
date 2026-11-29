@@ -1,3 +1,4 @@
+import 'package:otzaria/book_common/models/book_sort_order.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -44,6 +45,21 @@ class LibrarySettingsPanel extends StatefulWidget {
       tab: SettingsTab.library,
       cardId: 'library.display',
       keywords: ['תצוגה מקדימה', 'preview', 'מופעל', 'לא מופעל'],
+    ),
+    SettingsSearchEntry(
+      id: 'library.display.book_order',
+      title: 'מיון ספרים ומפרשים',
+      subtitle: 'המיון שומר על קבוצות הדורות. במיון כרונולוגי, ספרים ללא שנה מוכרת מופיעים בסוף המדף או הקבוצה.',
+      tab: SettingsTab.library,
+      cardId: 'library.display',
+      keywords: [
+        'דורות',
+        'מיון',
+        'מחבר',
+        'פטירה',
+        'כרונולוגי',
+        'chronological',
+      ],
     ),
     SettingsSearchEntry(
       id: 'library.display.find_ref_personal_order',
@@ -182,6 +198,27 @@ class _LibrarySettingsPanelState extends State<LibrarySettingsPanel> {
                     context.read<SettingsBloc>().add(
                       UpdateLibraryShowPreview(value),
                     );
+                  },
+                ),
+                SettingsDropdownTile<BookSortOrder>(
+                  title: context.settingsText('מיון ספרים ומפרשים'),
+                  subtitle: context.settingsText(
+                    'המיון שומר על קבוצות הדורות. במיון כרונולוגי, ספרים ללא שנה מוכרת מופיעים בסוף המדף או הקבוצה.',
+                  ),
+                  value: state.bookSortOrder,
+                  entries: [
+                    for (final order in BookSortOrder.values)
+                      AppMenuEntry(
+                        value: order,
+                        label: context.settingsText(order.label),
+                      ),
+                  ],
+                  onSelected: (order) {
+                    if (order != null) {
+                      context.read<SettingsBloc>().add(
+                        UpdateBookSortOrder(order),
+                      );
+                    }
                   },
                 ),
                 const FindRefPersonalOrderTile(),

@@ -27,6 +27,8 @@ import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
+import 'package:otzaria/book_common/models/book_sort_order.dart';
+import 'package:otzaria/book_common/repository/book_chronology_repository.dart';
 import 'package:otzaria/utils/text/ref_helper.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -114,6 +116,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       '__all_target_book_titles__';
 
   final TextBookRepository repository;
+  final BookChronologyRepository _chronologyRepository;
   final Future<String?> Function(
     String title,
     int currentLine, {
@@ -186,6 +189,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   bool _inlineNotesFullScanDone = false;
   Set<String> _hiddenCommentatorTitlesCache = const {};
   StreamSubscription<void>? _hiddenSelectionSubscription;
+  StreamSubscription<String>? _bookSortOrderSubscription;
   int _commentatorsLoadGeneration = 0;
   int _visibilityRefreshGeneration = 0;
 
@@ -241,6 +245,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     quickPreviewLoader,
     Future<BookProtection> Function(Book book)? protectionLoader,
     Future<BookNotes> Function(TextBook book)? bookNotesLoader,
+    BookChronologyRepository? chronologyRepository,
     required TextBookInitial initialState,
     this.readingPosition,
     int? linkSelectedLine,
@@ -254,6 +259,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
        _protectionLoader =
            protectionLoader ?? BookProtectionRepository.instance.forBook,
        _bookNotesLoader = bookNotesLoader ?? _loadBookNotes,
+       _chronologyRepository =
+           chronologyRepository ?? BookChronologyRepository.instance,
        super(initialState) {
     on<LoadContent>(_onLoadContent);
     on<UpdateResolvedBookId>(_onUpdateResolvedBookId);
@@ -306,6 +313,18 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     on<SetTabVisibility>(_onSetTabVisibility);
     _hiddenSelectionSubscription = const HiddenLibraryStore().visibilityChanges
         .listen((_) => add(const RefreshCommentatorVisibility()));
+    _bookSortOrderSubscription = Settings.changes
+        .where((key) => key == SettingsRepository.keyBookSortOrder)
+        .listen((_) {
+          final current = state;
+          if (!isClosed && current is TextBookLoaded) {
+            // רענון המידע בלבד: הבחירה השמורה אינה נטענת מחדש.
+            _loadCommentatorsInBackground(
+              current.book,
+              restoreSelection: false,
+            );
+          }
+        });
   }
 
   void _onSetTabVisibility(
@@ -2613,12 +2632,14 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     _releaseHighlightPattern?.call();
     _releaseHighlightPattern = null;
     final hiddenSelectionCancellation = _hiddenSelectionSubscription?.cancel();
+    final bookSortOrderCancellation = _bookSortOrderSubscription?.cancel();
 
     readingPosition?.removeListener(_onReadingPosition);
 
     final blocClosure = super.close();
     await Future.wait<void>([
       ?hiddenSelectionCancellation,
+      ?bookSortOrderCancellation,
       blocClosure,
     ]);
   }
@@ -3568,6 +3589,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         source: book.source,
         sourceByTitle: await repository.getExternalCommentatorSources(book),
         baseCommentators: baseCommentators,
+        sortOrder: BookSortOrder.fromName(
+          Settings.getValue<String>(SettingsRepository.keyBookSortOrder),
+        ),
+        chronologyRepository: _chronologyRepository,
       );
 
       if (isClosed ||

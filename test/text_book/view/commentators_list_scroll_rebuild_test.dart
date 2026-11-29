@@ -9,6 +9,7 @@ import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
@@ -18,6 +19,7 @@ import 'package:otzaria/widgets/lists/commentators_selection_panel.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 
 import '../../helpers/memory_settings_cache.dart';
+import '../../test_helpers/stub_settings_bloc.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
 
 class _RangeRepository extends TextBookRepository {
@@ -86,9 +88,14 @@ void main() {
       ),
     );
     addTearDown(bloc.close);
+    final settings = StubSettingsBloc();
+    addTearDown(settings.close);
     await tester.pumpWidget(
-      BlocProvider<TextBookBloc>.value(
-        value: bloc,
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<TextBookBloc>.value(value: bloc),
+          BlocProvider<SettingsBloc>.value(value: settings),
+        ],
         child: const MaterialApp(
           home: Directionality(
             textDirection: TextDirection.rtl,
@@ -153,9 +160,14 @@ void main() {
       ),
     );
     await applied;
+    final settings = StubSettingsBloc();
+    addTearDown(settings.close);
     await tester.pumpWidget(
-      BlocProvider<TextBookBloc>.value(
-        value: bloc,
+      MultiBlocProvider(
+        providers: [
+          BlocProvider<TextBookBloc>.value(value: bloc),
+          BlocProvider<SettingsBloc>.value(value: settings),
+        ],
         child: const MaterialApp(home: Scaffold(body: CommentatorsListView())),
       ),
     );

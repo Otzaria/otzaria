@@ -473,6 +473,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       ? PdfCommentaryVisibility.empty()
       : null;
   StreamSubscription<void>? _hiddenSelectionSubscription;
+  StreamSubscription<SettingsState>? _bookSortOrderSubscription;
   int _visibilityLoadGeneration = 0;
 
   /// סינון לפי סוג מפרש (תרגום/מדרש וכו׳). מצב מקומי ולא מוגדר: הצ׳יפים תלויים
@@ -585,6 +586,13 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     widget.typeSelection?.addListener(_onTypeSelectionChanged);
     _hiddenSelectionSubscription = const HiddenLibraryStore().visibilityChanges
         .listen((_) => _refreshVisibility());
+    final settings = context.read<SettingsBloc>();
+    var previousSortOrder = settings.state.bookSortOrder;
+    _bookSortOrderSubscription = settings.stream.listen((state) {
+      if (!mounted || previousSortOrder == state.bookSortOrder) return;
+      previousSortOrder = state.bookSortOrder;
+      _loadCommentatorGroups();
+    });
     _loadCommentatorGroups();
     _scrolledRangeKey = _currentRangeKey();
     _searchScopeKey = _currentLinksScopeKey();
@@ -689,8 +697,14 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     }
 
     await eraPreload;
+    if (!mounted || generation != _visibilityLoadGeneration) return;
+    final baseCommentators = await DefaultCommentators.getBaseCommentators(
+      widget.tab.book,
+    );
+    if (!mounted || generation != _visibilityLoadGeneration) return;
     final groups = await groupCommentatorsByEra(
       availableCommentators,
+      sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
       source: widget.tab.book.source,
       sourceByTitle: {
         for (final target
@@ -703,9 +717,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
         for (final link in visibleLinks)
           utils.getTitleFromPath(link.path2): link.targetSource,
       },
-      baseCommentators: await DefaultCommentators.getBaseCommentators(
-        widget.tab.book,
-      ),
+      baseCommentators: baseCommentators,
     );
     if (!mounted || generation != _visibilityLoadGeneration) return;
     setState(() {
@@ -803,6 +815,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     _listController.dispose();
     _commentarySelectionDelegate.dispose();
     _hiddenSelectionSubscription?.cancel();
+    _bookSortOrderSubscription?.cancel();
 
     _tabController.removeListener(_tabControllerListener);
     widget.openFilterRequest?.removeListener(_handleOpenFilterRequest);
@@ -1248,6 +1261,11 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
         });
       },
       child: CommentatorsSelectionPanel(
+        sortOrder: context.select(
+          (SettingsBloc bloc) => bloc.state.bookSortOrder,
+        ),
+        onSortOrderChanged: (order) =>
+            context.read<SettingsBloc>().add(UpdateBookSortOrder(order)),
         groups: _commentatorGroups,
         selectedCommentators: widget.tab.activeCommentators
             .where(availableTitles.contains)
