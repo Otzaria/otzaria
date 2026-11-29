@@ -94,6 +94,66 @@ Future<void> main() async {
 
   tearDown(LibraryProviderManager.instance.resetForTesting);
 
+  group('המפרש הבא ב־PDF (#6183)', () {
+    for (final collapsed in [false, true]) {
+      testWidgets('סדר מוצג, סינון וקבוצה אחרונה; collapsed=$collapsed', (
+        tester,
+      ) async {
+        Link.clearContentCache();
+        tester.view.physicalSize = const Size(360, 600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final tab = _tab(index2: collapsed ? 61831 : 61830);
+        tab.activeCommentators = {_title(5), _title(2), _title(8)};
+        final key = GlobalKey<PdfCommentaryPanelState>();
+        addTearDown(tab.dispose);
+        addTearDown(() async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        });
+        await tester.pumpWidget(
+          _wrap(
+            PdfCommentaryPanel(
+              key: key,
+              tab: tab,
+              linksCount: tab.links.length,
+              openBookCallback: (_) {},
+              fontSize: 18,
+              commentaryGroupsLoader: (links) async => [
+                for (final title in [_title(5), _title(2), _title(8)])
+                  LinkGroup(
+                    bookTitle: title,
+                    links: links.where((l) => l.path2 == '$title.txt').toList(),
+                  ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (collapsed) {
+          key.currentState!.toggleAllExpanded();
+          await tester.pumpAndSettle();
+        }
+        final next = find.byTooltip('המפרש הבא');
+        expect(next, findsOneWidget);
+        for (final title in [_title(2), _title(8)]) {
+          await tester.tap(next);
+          await tester.pumpAndSettle();
+          expect(find.byKey(ValueKey('h:$title')), findsOneWidget);
+          final content = find.byType(CommentaryContent);
+          expect(content, findsWidgets);
+        }
+        final button = find.ancestor(
+          of: next,
+          matching: find.byType(IconButton),
+        );
+        expect(tester.widget<IconButton>(button).onPressed, isNull);
+        expect(find.text(_title(1)), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
   group('חיפוש חיצוני לאחר שינוי קטע המפרשים', () {
     late PdfBookTab tab;
     late GlobalKey<PdfCommentaryPanelState> key;

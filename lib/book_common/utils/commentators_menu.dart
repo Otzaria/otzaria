@@ -43,6 +43,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
   ValueChanged<String>? onCommentatorPicked,
   BookSortOrder sortOrder = BookSortOrder.catalog,
   bool linksLoading = false,
+  String selectOnlyLabel = 'הצג רק מפרש אחד (נשמר לספר)',
   String showAllLabel = 'הצג את כל המפרשים על פסקה זו',
   bool keepPaneEntriesWithoutCommentators = false,
 }) {
@@ -135,6 +136,24 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
       },
     ),
   ];
+
+  entries.add(
+    AppContextMenuEntry(
+      label: selectOnlyLabel,
+      children: [
+        for (final title in availableSet)
+          AppContextMenuEntry(
+            key: ValueKey('select-only-commentator:$title'),
+            label: title,
+            isSelected: activeSet.length == 1 && activeSet.contains(title),
+            onTap: () {
+              onCommentatorsChanged([title], isAdding: true);
+              onCommentatorPicked?.call(title);
+            },
+          ),
+      ],
+    ),
+  );
 
   // הקבוצות מגיעות מה-BLoC כשהן כבר ממוינות לפי דורות; מפריד מתווסף רק לפני
   // קבוצה שיש בה מפרשים, כדי שקבוצה ריקה באמצע לא תדביק שתי קבוצות זו לזו.
