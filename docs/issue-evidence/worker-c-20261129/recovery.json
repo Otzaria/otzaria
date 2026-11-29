@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29T10:02:52.794Z",
+  "updated_at": "2026-11-29T10:23:21.333Z",
   "queue": [
     6194,
     6174,
@@ -736,12 +736,21 @@
       "title": "[דיווח מהתוכנה] קישור מהבית יוסף - לשלחן ערוך",
       "url": "https://github.com/Otzaria/otzaria/issues/6030",
       "comments": 3,
-      "outcome": "implementation_pending_executor",
+      "outcome": "draft_ci_running",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/6030#issuecomment-7242560755"
       ],
-      "details": "Implement BeitYosef–ShulchanArukh parallel part+siman RELATED links in generator, retaining existing point links. v41 mapping proved1701 unique simanim across four parts. Full chapter coverage, cross-part isolation and source/target anchor identities require generator tests and PR-overlap verification.",
-      "checked_at": "2026-11-29T09:54:13.908Z"
+      "details": "Focused structural part+siman matching for Beit Yosef and Shulchan Arukh; existing RELATED range/coverage writer reused. Nine new tests include full SefariaDirectImporter → SQLite, source/ID equality against no-link import, existing CSV point preservation, complete coverage on both sides. Remote content roundtrip verified. Local executor unavailable; no test execution claimed. Peer review requested from worker A before Draft PR; existing allTests workflow is intended verification.",
+      "checked_at": "2026-11-29T10:23:21.332Z",
+      "branch_url": "https://github.com/Otzaria/SeforimLibrary/tree/codex/6030-beit-yosef-parallel-simanim",
+      "head": "d7561b9926a8115e97cb02ceb404e83b5bb1f285",
+      "tree": "4a54d12bdea811c21dc1f2fca0aa09a916f596b0",
+      "pr_url": "https://github.com/Otzaria/SeforimLibrary/pull/166",
+      "peer_review": {
+        "reviewer": "worker_a",
+        "head": "d7561b9926a8115e97cb02ceb404e83b5bb1f285",
+        "outcome": "no_blocking_findings_code_review_only"
+      }
     },
     "6045": {
       "issue": 6045,
