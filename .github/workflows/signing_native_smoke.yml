@@ -314,6 +314,8 @@ jobs:
           bash tool/signing/scripts/new_openpgp_keys.sh --test --out "$RUNNER_TEMP/keys"
           primary=$(awk '/^primary key/{print $3}' "$RUNNER_TEMP/keys/fingerprints.txt")
           echo "TEST_PRIMARY=$primary" >>"$GITHUB_ENV"
+          # every line of the multi-line key is masked, as GitHub does for real secrets
+          while IFS= read -r line; do [ -z "$line" ] || echo "::add-mask::$line"; done <"$RUNNER_TEMP/keys/release-signing-subkey.secret.asc"
           # multi-line secret through the environment file
           {
             echo "LINUX_RPM_SIGNING_KEY<<__KEY_EOF__"

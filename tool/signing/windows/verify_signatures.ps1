@@ -78,3 +78,5 @@ if ($failures.Count -gt 0) {
   $failures | ForEach-Object { Write-Host "::error::$_" }
   exit 1
 }
+# $LASTEXITCODE is $null when no native command ran, and `$null -ne 0` is true: callers test it.
+exit 0

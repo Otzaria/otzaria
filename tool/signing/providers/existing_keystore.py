@@ -20,8 +20,11 @@ from ..common.provider import (
     register_provider,
 )
 
-_DIGEST = re.compile(r"^Signer #(\d+) certificate SHA-256 digest:\s*([0-9A-Fa-f: ]+?)\s*$", re.M)
-_DN = re.compile(r"^Signer #(\d+) certificate DN:\s*(.+?)\s*$", re.M)
+# Newer apksigner prints "Signer (minSdkVersion=24, maxSdkVersion=...)" for v3 signers
+# instead of "Signer #1"; accept both, keyed by position.
+_SIGNER = r"Signer (?:#\d+|\([^)]*\))"
+_DIGEST = re.compile(rf"^{_SIGNER} certificate SHA-256 digest:\s*([0-9A-Fa-f: ]+?)\s*$", re.M)
+_DN = re.compile(rf"^{_SIGNER} certificate DN:\s*(.+?)\s*$", re.M)
 _VERIFIED = re.compile(r"^Verifies\s*$", re.M)
 # The whole file is protected only by v2 or newer; a v1-only APK can be altered
 # outside META-INF without breaking its signature.
@@ -40,14 +43,14 @@ def parse_apksigner_output(output: str) -> list[SignerIdentity]:
         raise SigningError("apksigner did not report 'Verifies'")
     if not _SCHEME_V2_PLUS.search(output):
         raise SigningError("APK is not signed with signature scheme v2 or newer")
-    names = {int(n): dn for n, dn in _DN.findall(output)}
+    names = _DN.findall(output)
     signers = [
         SignerIdentity(
-            name=names.get(int(n), ""),
+            name=names[index] if index < len(names) else "",
             fingerprint=normalize_fingerprint(fp),
             algorithm="SHA-256",
         )
-        for n, fp in _DIGEST.findall(output)
+        for index, fp in enumerate(_DIGEST.findall(output))
     ]
     if not signers:
         raise SigningError("apksigner printed no signer certificate")
