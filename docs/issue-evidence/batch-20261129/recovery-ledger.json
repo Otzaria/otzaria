@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 11:26:49 UTC",
+  "as_of_utc": "2026-11-29 11:48:20 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
   "managed_prs": [
@@ -104,7 +104,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -206,7 +207,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -348,7 +350,8 @@
           "attempt": 1
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -440,7 +443,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -562,7 +566,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -704,7 +709,8 @@
           "attempt": 1
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -786,7 +792,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -878,7 +885,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -981,7 +989,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -1083,7 +1092,8 @@
           "attempt": 1
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "7f4d44383a976e19727ec19a3654920aa59bc56b"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -1175,7 +1185,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -1317,7 +1328,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -1409,7 +1421,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -1503,7 +1516,8 @@
           "attempt": 1
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -1595,7 +1609,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -1697,7 +1712,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -1789,7 +1805,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -1881,7 +1898,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -1983,7 +2001,8 @@
           "attempt": 1
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -2076,7 +2095,8 @@
           "attempt": 1
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -2158,7 +2178,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -2240,7 +2261,8 @@
           "attempt": 3
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -2547,7 +2569,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -2589,7 +2612,8 @@
           "attempt": 1
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089"
     },
     {
       "repo": "Otzaria/flutter-quill",
@@ -2709,7 +2733,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -2839,7 +2864,8 @@
           "attempt": 1
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -3064,7 +3090,8 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -3156,19 +3183,20 @@
           "attempt": 2
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c"
     },
     {
       "repo": "Otzaria/SeforimLibrary",
       "number": 164,
       "title": "fix(announce): השמעת ספרים חדשים לפני ספרים שהשתנו",
       "url": "https://github.com/Otzaria/SeforimLibrary/pull/164",
-      "head": "6758ee7d113fad081174c78b731640ff75480d3c",
+      "head": "34bcc730dca99624690125153f401d723cd97530",
       "branch": "codex/fix-5323-yemot-playback-order-20261129",
       "base": "otzaria",
-      "state": "open",
+      "state": "closed",
       "draft": false,
-      "merged": false,
+      "merged": true,
       "mergeable": true,
       "checks": 6,
       "pending": [],
@@ -3200,7 +3228,9 @@
           "attempt": 1
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "merge_commit": "74667de684c7a17066220508df3e91e35458bdc5",
+      "closed_at": "2026-11-29T11:45:09Z"
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -3263,7 +3293,8 @@
         }
       ],
       "unmapped": [],
-      "validation_status": "All four workflows and six new regression tests actually passed; owner verified logs."
+      "validation_status": "All four workflows and six new regression tests actually passed; owner verified logs.",
+      "baseSha": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089"
     },
     {
       "repo": "Otzaria/SeforimLibrary",
@@ -3293,7 +3324,8 @@
           "reason": "New pipeline fixture omitted required Tur and Darkhei Moshe source books; 1865 passed, 1 failed, 1 skipped."
         }
       ],
-      "validation_status": "Two workflows and six checks passed. allTests 1866 passed, 0 failed, 1 skipped; sefariasqlite:jvmTest actually ran. Fixture-only correction reviewed by A; local execution unavailable."
+      "validation_status": "Two workflows and six checks passed. allTests 1866 passed, 0 failed, 1 skipped; sefariasqlite:jvmTest actually ran. Fixture-only correction reviewed by A; local execution unavailable.",
+      "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -3369,7 +3401,8 @@
         }
       ],
       "mergeable": true,
-      "validation_status": "6workflows complete; Flutter46254573429 attempt1 ran five shards, Windows tests, both builds and goldens.55new tests verified by name. Lint and copy punctuation test expectation corrected; no local execution claim."
+      "validation_status": "6workflows complete; Flutter46254573429 attempt1 ran five shards, Windows tests, both builds and goldens.55new tests verified by name. Lint and copy punctuation test expectation corrected; no local execution claim.",
+      "baseSha": "adc66516073e2e2c85b8cb9cf78a07feb8bed2fa"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -3387,9 +3420,23 @@
       "merge_commit_sha": "d52b5b0b73bd0e4c9b7734a84f8af2f462383960",
       "checks": null,
       "pending": [
-        "Full current-head CI required"
+        {
+          "id": 46256755373,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "attempt": 2,
+          "status": "in_progress",
+          "conclusion": null
+        }
       ],
-      "bad": [],
+      "bad": [
+        {
+          "scope": "job",
+          "name": "Test (Windows)",
+          "reason": "main_window_attached_book_reveal_test hangs after 3746 successes; owner diagnosing runAsync/gate fixture. Workflow still in progress.",
+          "head": "066689c7a17d08ec5457d52c04ca9278bffb6bc9"
+        }
+      ],
       "related_issues": [
         6158
       ],
@@ -3400,7 +3447,7 @@
       "number": 6268,
       "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
       "url": "https://github.com/Otzaria/otzaria/pull/6268",
-      "head": "673cd624bdad806c8d85c614b689cc9d4eaad001",
+      "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
       "branch": "codex/2892-heading-section-links",
       "base": "dev",
       "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
@@ -3409,7 +3456,14 @@
       "merged": false,
       "checks": null,
       "pending": [
-        "Full current-head CI"
+        {
+          "id": 46257822878,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "attempt": 1,
+          "status": "in_progress",
+          "conclusion": null
+        }
       ],
       "bad": [],
       "related_issues": [
@@ -3425,17 +3479,74 @@
       "branch": "codex/fix-4172-category-description-20261129",
       "base": "main",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "checks": null,
-      "pending": [
-        "Original repository CI"
-      ],
+      "pending": [],
       "bad": [],
       "related_issues": [
         4172
-      ]
+      ],
+      "baseSha": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089"
+    },
+    {
+      "repo": "Otzaria/SeforimLibrary",
+      "number": 167,
+      "title": "ספריא: עיגון רמב״ן שבת קמא: ב לטווח הגמרא הנכון",
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/167",
+      "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
+      "branch": "codex/fix-4023-ramban-shabbat-link-20261129",
+      "base": "otzaria",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "checks": 6,
+      "pending": [],
+      "bad": [],
+      "related_issues": [
+        4023
+      ],
+      "validation_status": "2 workflows/6checks success. Actual compileTestKotlinJvm,sefariasqlite:jvmTest andallTests in job141329440049;1869passed,0failed,1skipped,242classes vs1857/241 baseline.Only test delta12 @Test methods, no newskip/filter. Artifact15308761018 retained; no individual HTML-read claim.",
+      "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6273,
+      "title": "מפרשים מתחת: מעבר למפרש שנבחר בתפריט הפסקה (#1172)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6273",
+      "head": "4aa3719501519d832253838142d93badbe842213",
+      "branch": "codex/fix-1172-below-commentary-menu-scroll-20261129",
+      "base": "dev",
+      "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "checks": null,
+      "pending": [
+        {
+          "id": 46258759823,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "attempt": 2,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 46258759775,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "attempt": 2,
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "bad": [],
+      "related_issues": [
+        1172
+      ],
+      "review": "Worker B peer review clean; coordination with6268 heading target in progress.",
+      "validation": "18 new widget scenarios written; no local execution claimed."
     }
   ],
   "initial_issue_snapshot": [
@@ -7923,14 +8034,16 @@
         "next": "Read current titlebar/mainwindow/design DD and5740 overlap; implement optional setting with zero side-rail width, focus/state and narrow overflow tests if still absent. Not skipped for size."
       },
       "4023": {
-        "status": "reviewed_source_wip_no_pr",
+        "status": "ready_pr",
         "issue": "https://github.com/Otzaria/otzaria/issues/4023",
         "evidence": "https://github.com/Otzaria/otzaria/issues/4023#issuecomment-7245849064",
         "finding": "Pinned source links4.csv row82157 incorrectly maps RambanShabbat141b:2 toShabbat141b:16. Exact intended target141b:28–142a:1 and two actuallineindices3624/3626 verified in research. App already reads link_coverage.",
         "next": "Inspect generator source-correction contract/currentPRs; guard exact source pair/type, replace with range, verify real import endpoints/coverage across heading, inverse lookup and unchanged paragraphIDs. No renderer widening or text move.",
         "repo": "Otzaria/SeforimLibrary",
         "commit": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
-        "scope": "Scoped Ramban Shabbat CSV range correction,12 importer/SQLite regressions; no local execution."
+        "scope": "Scoped Ramban Shabbat CSV range correction,12 importer/SQLite regressions; no local execution.",
+        "pr": 167,
+        "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a"
       },
       "4130": {
         "status": "blocked_missing_scroll_input_reproduction",
@@ -7943,7 +8056,7 @@
         "next": "Need actual input/device/location/book/view and priorversion before choosing handler; do not change scroll distance globally."
       },
       "4172": {
-        "status": "draft_pr_ci_running",
+        "status": "ready_pr",
         "issue": "https://github.com/Otzaria/otzaria/issues/4172",
         "evidence": "https://github.com/Otzaria/otzaria/issues/4172#issuecomment-6798038883",
         "finding": "Editor explicitly specifies new description for דרשות ודרושים: דרשות ודרושים על סדר המקרא. Current source and owning repo/coverage still need verification.",
@@ -10015,6 +10128,11 @@
         "head": "aa1979de9fc3e3e9159b5e36c776b3021663f293",
         "status": "6 production and4 regression files preserved; A review requested; noPR/no local execution.",
         "base_prefix": "3c77b048"
+      },
+      "reconstructed_6162_8": {
+        "branch": "codex/6162-commentators-navigation-reconstruction",
+        "head_prefix": "0b450f58",
+        "status": "25new scenarios andsource preserved; freshA review requested; noPR/no execution."
       }
     }
   },
@@ -10141,15 +10259,15 @@
       "path": "docs/issue-evidence/worker-c-20261129/recovery.json",
       "blob": "df6fa167fe1f4aabb8a4cc371fd996a1e8f9c8de",
       "fetched_at": "2026-11-29 10:09:10 UTC",
-      "last_reported_commit": "911e3b09cfd61eddf50fbe38ddaa8c8c6395fbe1"
+      "last_reported_commit": "d0c878798f1dd48db1abeb3ca128b6d244e6341f"
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 11:26:49 UTC",
-    "managed_total": 41,
-    "open_ready": 34,
+    "as_of": "2026-11-29 11:48:20 UTC",
+    "managed_total": 43,
+    "open_ready": 35,
     "open_draft": 3,
-    "merged": 3,
+    "merged": 4,
     "closed_without_merge": 1,
     "pending": [
       {
@@ -10160,12 +10278,12 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6268,
-        "head": "673cd624bdad806c8d85c614b689cc9d4eaad001"
+        "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f"
       },
       {
-        "repo": "Otzaria/otzaria-library",
-        "number": 1705,
-        "head": "06e87e36e971efc50004a07b2d06df1044647bd2"
+        "repo": "Otzaria/otzaria",
+        "number": 6273,
+        "head": "4aa3719501519d832253838142d93badbe842213"
       }
     ],
     "no_configured_checks": [
@@ -10445,27 +10563,39 @@
   },
   "active_work": {
     "worker_a": {
-      "issue": 4172,
-      "status": "PR1705 Draft; original Python/ForDB CI running. Next4023 reviewed WIP;1172 preparation.6259 and6244 Ready."
+      "issue": 1172,
+      "status": "6273 Draft; confirmed combined6268+1172 heading-target defect and coordinating stacked integration test beforeReady.6112 preparation secondary;164 maintainer-merged feature identity under review."
     },
     "worker_b": {
       "issue": 6158,
-      "status": "ReplacementPR6265 Draft, head066689c7; identity-bound alias correction with3 new path-reuse regressions awaits current-head CI."
+      "status": "6265 Windows test timed out after3746 successes; investigating await in main_window_attached_book_reveal_test.6011 preparation paused at5e47dd8d."
     },
     "worker_c": {
       "issue": 2892,
-      "status": "PR6268 Draft;39 new scenarios await CI; preparing reconstruction of6162subitem8 during wait."
+      "status": "PR6268 Draft at e4bf1bd8;Analyze,Goldens,ReportingQA green,remaining tests pending.6162sub8 WIP0b450f58 reviewed byA;25 new scenarios unexecuted."
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
     "repo": "Otzaria/otzaria",
-    "as_of": "2026-11-29 11:24:59 UTC",
+    "as_of": "2026-11-29 11:39:21 UTC",
     "rows": [
+      {
+        "number": 6271,
+        "title": "מפרשים: רענון התצוגה בשינוי מצב טעינת קישורים (#2553)",
+        "head": "ff196252fc546439ec0384f67e66104e4fb8c4d9",
+        "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+        "files": [
+          "docs/screenshots/issue-2553/after.png",
+          "docs/screenshots/issue-2553/before.png",
+          "lib/text_book/view/commentary_list_base.dart",
+          "test/text_book/view/commentary_list_base_empty_state_test.dart"
+        ]
+      },
       {
         "number": 6268,
         "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
-        "head": "673cd624bdad806c8d85c614b689cc9d4eaad001",
+        "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
         "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
         "files": [
           "lib/text_book/bloc/text_book_bloc.dart",
@@ -11046,8 +11176,8 @@
       {
         "number": 6231,
         "title": "תיקון #6185: פתיחת חלונית קישור עם גלילה",
-        "head": "104b038d88b7d96b7f66d0f145709a09e643e470",
-        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+        "head": "b6970b48c8400796bdd2859ec5b865e0c8120a6b",
+        "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
         "files": [
           "lib/widgets/misc/link_preview_overlay.dart",
           "test/widgets/link_hover_preview_expand_test.dart",
