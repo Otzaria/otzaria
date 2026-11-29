@@ -55,6 +55,7 @@ ToolCatalogEntry _pluginEntry(
   String pluginId,
   String label, {
   String? name,
+  String description = 'test',
   String sourceType = 'packaged',
   bool networkEnabled = false,
 }) => ToolCatalogEntry(
@@ -80,7 +81,7 @@ ToolCatalogEntry _pluginEntry(
       id: pluginId,
       name: name ?? label,
       version: '1.0.0',
-      description: 'test',
+      description: description,
       author: 'tester',
       homepage: '',
       entrypoint: 'index.html',
@@ -101,17 +102,18 @@ ToolCatalogEntry _pluginEntry(
 
 /// עוטף קובייה בודדת בקופסה מרובעת, כדי שהבדיקות ימדדו את אותן אילוצים
 /// שהרשת נותנת (childAspectRatio: 1.0).
-Widget _tileHost(ToolTile tile, {double size = 100}) => MaterialApp(
-  theme: ThemeData(colorSchemeSeed: Colors.blue),
-  home: Directionality(
-    textDirection: TextDirection.rtl,
-    child: Scaffold(
-      body: Center(
-        child: SizedBox(width: size, height: size, child: tile),
+Widget _tileHost(ToolTile tile, {double size = 100, ThemeData? theme}) =>
+    MaterialApp(
+      theme: theme ?? ThemeData(colorSchemeSeed: Colors.blue),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: Center(
+            child: SizedBox(width: size, height: size, child: tile),
+          ),
+        ),
       ),
-    ),
-  ),
-);
+    );
 
 /// רוחב התוכן בפאנל שבברירת מחדל: `ContextOverlayPanel` ברוחב 440, פחות
 /// `contentPadding` של 16 מכל צד.
@@ -802,17 +804,147 @@ void main() {
       expect(find.text('DEV'), findsOneWidget);
     });
 
-    // התווית כתובה בקובייה — טולטיפ ריחוף עליה היה כפילות מציקה.
-    testWidgets('אין טולטיפ ריחוף על הקובייה', (tester) async {
+    testWidgets('כלי מובנה או תוסף ללא תיאור אינם מקבלים tooltip נוסף', (
+      tester,
+    ) async {
       await tester.pumpWidget(_tileHost(buildTile()));
       expect(find.byType(Tooltip), findsNothing);
 
       await tester.pumpWidget(
         _tileHost(
-          buildTile(entry: _pluginEntry('com.example.x', 'מפה', name: 'Atlas')),
+          buildTile(
+            entry: _pluginEntry('com.example.x', 'מפה', description: '  '),
+          ),
         ),
       );
       expect(find.byType(Tooltip), findsNothing);
+    });
+
+    testWidgets('תיאור תוסף מופיע רק לאחר ריחוף מתמשך ונעלם ביציאה', (
+      tester,
+    ) async {
+      const description = 'מציג מפה של מקומות המוזכרים בספרים';
+      await tester.pumpWidget(
+        _tileHost(
+          buildTile(
+            entry: _pluginEntry('map', 'מפה', description: '  $description  '),
+          ),
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(ToolTile)));
+      await tester.pump(AppTokens.hoverPreviewDelay ~/ 2);
+      expect(find.text(description), findsNothing);
+      await mouse.moveTo(Offset.zero);
+      await tester.pump(AppTokens.hoverPreviewDelay);
+      expect(find.text(description), findsNothing);
+
+      await mouse.moveTo(tester.getCenter(find.byType(ToolTile)));
+      await tester.pump(AppTokens.hoverPreviewDelay);
+      await tester.pumpAndSettle();
+      expect(find.text(description), findsOneWidget);
+
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(find.text(description), findsNothing);
+    });
+
+    testWidgets('תיאור ארוך יורש את מגבלת הרוחב והכיווניות של הממשק', (
+      tester,
+    ) async {
+      final description = List.filled(
+        20,
+        'תיאור ארוך של יכולות התוסף',
+      ).join(' ');
+      final theme = AppThemeData.light(
+        AppThemeData.createColorScheme(Colors.blue, Brightness.light),
+        compactMenuMode: false,
+      );
+      await tester.pumpWidget(
+        _tileHost(
+          buildTile(
+            entry: _pluginEntry('long', 'תוסף', description: description),
+          ),
+          theme: theme,
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(ToolTile)));
+      await tester.pump(AppTokens.hoverPreviewDelay);
+      await tester.pumpAndSettle();
+
+      final text = find.text(description);
+      expect(text, findsOneWidget);
+      expect(
+        tester.getSize(text).width,
+        lessThanOrEqualTo(theme.tooltipTheme.constraints!.maxWidth),
+      );
+      expect(Directionality.of(tester.element(text)), TextDirection.rtl);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('תיאור מרחף משאיר את פתיחת הכלי ותפריט הפעולות זמינים', (
+      tester,
+    ) async {
+      var opened = 0;
+      var actionInvoked = false;
+      const description = 'תיאור הכלי';
+      await tester.pumpWidget(
+        _tileHost(
+          buildTile(
+            entry: _pluginEntry('map', 'מפה', description: description),
+            onTap: () => opened++,
+            actions: [
+              ToolTileAction(
+                icon: FluentIcons.eye_off_24_regular,
+                label: 'הסתר מהממשק',
+                onTap: () => actionInvoked = true,
+              ),
+            ],
+          ),
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.text('מפה')));
+      await tester.pump(AppTokens.hoverPreviewDelay);
+      await tester.pumpAndSettle();
+      expect(find.text(description), findsOneWidget);
+      await tester.tap(find.text('מפה'));
+      await tester.pumpAndSettle();
+      expect(opened, 1);
+
+      await mouse.moveTo(Offset.zero);
+      await mouse.moveTo(tester.getCenter(find.text('מפה')));
+      await tester.pump(AppTokens.hoverPreviewDelay);
+      await tester.pumpAndSettle();
+      await tester.tap(_menuButtonOf('מפה'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('הסתר מהממשק'));
+      await tester.pumpAndSettle();
+      expect(actionInvoked, isTrue);
+    });
+
+    testWidgets('לחיצה ארוכה במגע אינה נלכדת להצגת התיאור', (tester) async {
+      const description = 'תיאור הכלי';
+      await tester.pumpWidget(
+        _tileHost(
+          buildTile(
+            entry: _pluginEntry('map', 'מפה', description: description),
+          ),
+        ),
+      );
+      final tooltip = tester.widget<Tooltip>(find.byType(Tooltip));
+      expect(tooltip.triggerMode, TooltipTriggerMode.manual);
+      expect(tooltip.ignorePointer, isTrue);
+      await tester.longPress(find.byType(ToolTile));
+      await tester.pumpAndSettle();
+      expect(find.text(description), findsNothing);
     });
 
     // הטולטיפ היחיד שנשאר בקובייה הוא של כפתור הפעולות, כמו בספרייה.
