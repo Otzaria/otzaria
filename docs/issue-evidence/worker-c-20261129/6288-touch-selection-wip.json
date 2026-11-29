@@ -1,6 +1,6 @@
 {
   "issue": 6288,
-  "status": "implementation_wip_no_pr",
+  "status": "draft_ci_fixture_fix_pending_review",
   "assigned": {
     "login": "yom-chadash",
     "at": "2026-11-29T17:37:50Z"
@@ -16,9 +16,9 @@
   ],
   "publication": {
     "branch": "codex/6288-touch-selection-wip-20261129",
-    "head": "d00ef785a61bb17c38a65c73bd3db87b4d280dae",
-    "tree": "fb501d4c7b5f20876d1611f9fa12c81ec40df70c",
-    "pr": null
+    "head": "9cadd9a67cc331ab787291cd4ef1f0eb18025118",
+    "tree": "6fcaac1055edd67ed5b43a6d30202b54f8ee9a10",
+    "pr": 6334
   },
   "testsWritten": {
     "package": 10,
@@ -79,7 +79,7 @@
     "commit": "e464da68852c41ddd78efb40a78596de821b0427",
     "blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
     "featureCodeUnchanged": true,
-    "runtime": "Pending verification in6310/6324; this WIP has noPR or CI yet",
+    "runtime": "11cases passed on equivalent blob in6310 and6324;6334 still pending",
     "priorCi": {
       "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
       "run": 46295333927,
@@ -155,5 +155,28 @@
         "head": "cf9096007504d38de5e129a47f63f72991236157"
       }
     ]
+  },
+  "currentCi": {
+    "pr": 6334,
+    "head": "9cadd9a67cc331ab787291cd4ef1f0eb18025118",
+    "tree": "6fcaac1055edd67ed5b43a6d30202b54f8ee9a10",
+    "draft": true,
+    "branch": "codex/6288-touch-selection-wip-20261129",
+    "flutter": 46303273500,
+    "analyzeFailure": {
+      "job": 141473444559,
+      "reason": "missing required compactMenuMode in theme fixture"
+    },
+    "qaFailure": {
+      "job": 141474024643,
+      "reason": "formatter output in four fixture files"
+    },
+    "candidateFix": "89f1913cfe293adf36027d6a5b51eaee201f975f",
+    "publishedFix": false,
+    "review": "pending A",
+    "supportAncestry": {
+      "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "comparison": "ahead; merge-base is93e; only 9 feature+printing+2RPM files differ"
+    }
   }
 }

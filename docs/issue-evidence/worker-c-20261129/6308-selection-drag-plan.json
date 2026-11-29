@@ -1,0 +1,35 @@
+{
+  "issue": 6308,
+  "status": "assigned_research_no_code",
+  "assignee": "yom-chadash",
+  "assignmentEventUtc": "2026-11-29T19:55:26Z",
+  "issueUrl": "https://github.com/Otzaria/otzaria/issues/6308",
+  "research": "https://github.com/Otzaria/otzaria/issues/6308#issuecomment-7259984226",
+  "scope": "Preserve existing text selection through native mouse drag. Internal drops into search/find-ref remain a separate request; use Refs.",
+  "finding": "Raw Listener captures text but SelectableRegion's mouse recognizer clears/collapses the range on pointer down. Public API does not restore an arbitrary range, so evaluate winning the existing-selection gesture before collapse.",
+  "proposedDesign": "Selective eager gesture recognizer for primary mouse inside the live selected rectangles when captureContent is available; existing native drag threshold/payload/protection unchanged. Ordinary click must still focus and collapse using public selection events. Shift, consecutive-click word/paragraph selection, touch, stylus and other buttons retain normal paths. Cancel/unmount and scope identity must be guarded.",
+  "sdkEvidence": {
+    "repo": "flutter/flutter",
+    "ref": "3.47.9",
+    "files": [
+      "packages/flutter/lib/src/widgets/selectable_region.dart",
+      "packages/flutter/lib/src/gestures/tap_and_drag.dart"
+    ],
+    "finding": "TapAndPan does not send onTapDown immediately in addAllowedPointer; eager competing recognizer can reject it before _startNewMouseSelectionGesture clears selection."
+  },
+  "requiredControls": [
+    "actual selected text and geometry before/during/after drag/cancel",
+    "ordinary click collapses normally",
+    "subsequent shift-selection",
+    "double/triple click",
+    "outside selection and capture denial",
+    "unmount during asynchronous preparation",
+    "no claim of physical Windows hardware validation"
+  ],
+  "overlap": {
+    "pr": 5740,
+    "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+    "scope": "Platform support/format expansion only; does not fix selection collapse"
+  },
+  "next": "Re-read source/API and obtain focused peer design review before implementation"
+}

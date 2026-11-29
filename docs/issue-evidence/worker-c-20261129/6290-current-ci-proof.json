@@ -1,0 +1,86 @@
+{
+  "pr": 6290,
+  "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
+  "tree": "90cc96558f84b87e86b053697ebbd041721bfa4a",
+  "state": "open",
+  "merged": false,
+  "draft": false,
+  "readyChangedExternally": true,
+  "verifiedAt": "2026-11-29 20:09:30 UTC",
+  "workflows": [
+    {
+      "id": 46304635018,
+      "name": "Automerge",
+      "attempt": 1,
+      "conclusion": "skipped"
+    },
+    {
+      "id": 46302363099,
+      "name": "Goldens Guard",
+      "attempt": 1,
+      "conclusion": "success"
+    },
+    {
+      "id": 46302363051,
+      "name": "Lockfile Guard",
+      "attempt": 1,
+      "conclusion": "success"
+    },
+    {
+      "id": 46302363022,
+      "name": "UI Baseline Guard",
+      "attempt": 1,
+      "conclusion": "success"
+    },
+    {
+      "id": 46302363060,
+      "name": "Signing Real Artifacts Smoke",
+      "attempt": 1,
+      "conclusion": "success"
+    },
+    {
+      "id": 46302363087,
+      "name": "Signing Guard",
+      "attempt": 1,
+      "conclusion": "success"
+    },
+    {
+      "id": 46302363013,
+      "name": "Signing Native Smoke",
+      "attempt": 1,
+      "conclusion": "success"
+    },
+    {
+      "id": 46302363023,
+      "name": "Flutter Tests",
+      "attempt": 1,
+      "conclusion": "success"
+    },
+    {
+      "id": 46302360737,
+      "name": "PR labels",
+      "attempt": 1,
+      "conclusion": "success"
+    }
+  ],
+  "flutter": {
+    "run": 46302363023,
+    "executedJobs": 13,
+    "expectedNativeUpdaterSkips": 2,
+    "printing": {
+      "job": 141470582279,
+      "passed": 11
+    }
+  },
+  "signing": {
+    "guard": 46302363087,
+    "rpmProofJob": 141470113928,
+    "externalSuitePassed": 8,
+    "canonicalSuitePassed": 8,
+    "native": 46302363013,
+    "nativeExecutedJobs": 7,
+    "artifacts": 46302363060,
+    "artifactsExecutedJobs": 4
+  },
+  "localExecution": false
+}

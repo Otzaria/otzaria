@@ -1,6 +1,6 @@
 {
   "issue": 5518,
-  "status": "draft_ci_pending",
+  "status": "ready_ci_verified",
   "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
   "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
   "scope": "Selectable back-history locations inside text-book reader; preserve existing one-step back, forward history and serialization",
@@ -47,11 +47,9 @@
   "localValidation": "unavailable; all execution must be verified through original CI before Ready",
   "publication": {
     "branch": "codex/5518-reader-history-menu-wip-20261129",
-    "head": "114bccd3771a5de943bf8ab5314ec1e6170872d4",
-    "tree": "9bd46d43c85b4d5f4992f740318c2611a4277d38",
-    "pr": 6324,
-    "url": "https://github.com/Otzaria/otzaria/pull/6324",
-    "draft": true
+    "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
+    "tree": "980706a14ac1fe2746688d0e753c2ef45bdc4b61",
+    "pr": 6324
   },
   "assignment": {
     "assignee": "yom-chadash",
@@ -144,5 +142,130 @@
       }
     ],
     "remainingJobs": "completed; all others passed or expected skip"
+  },
+  "finalCi": {
+    "pr": 6324,
+    "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
+    "tree": "980706a14ac1fe2746688d0e753c2ef45bdc4b61",
+    "state": "open",
+    "merged": false,
+    "draft": false,
+    "readyChangedExternally": true,
+    "verifiedAt": "2026-11-29 20:09:30 UTC",
+    "workflows": [
+      {
+        "id": 46304653528,
+        "name": "Automerge",
+        "attempt": 1,
+        "conclusion": "skipped"
+      },
+      {
+        "id": 46301820146,
+        "name": "Goldens Guard",
+        "attempt": 1,
+        "conclusion": "success"
+      },
+      {
+        "id": 46301820139,
+        "name": "Lockfile Guard",
+        "attempt": 1,
+        "conclusion": "success"
+      },
+      {
+        "id": 46301820101,
+        "name": "Signing Real Artifacts Smoke",
+        "attempt": 1,
+        "conclusion": "success"
+      },
+      {
+        "id": 46301820121,
+        "name": "Signing Native Smoke",
+        "attempt": 1,
+        "conclusion": "success"
+      },
+      {
+        "id": 46301820154,
+        "name": "Signing Guard",
+        "attempt": 1,
+        "conclusion": "success"
+      },
+      {
+        "id": 46301820092,
+        "name": "Reporting QA",
+        "attempt": 1,
+        "conclusion": "success"
+      },
+      {
+        "id": 46301820076,
+        "name": "UI Baseline Guard",
+        "attempt": 1,
+        "conclusion": "success"
+      },
+      {
+        "id": 46301820107,
+        "name": "Flutter Tests",
+        "attempt": 1,
+        "conclusion": "success"
+      },
+      {
+        "id": 46301818358,
+        "name": "PR labels",
+        "attempt": 1,
+        "conclusion": "success"
+      }
+    ],
+    "flutter": {
+      "run": 46301820107,
+      "attempt": 1,
+      "executedJobs": 13,
+      "expectedNativeUpdaterSkips": 2,
+      "historyUnit": {
+        "job": 141469877218,
+        "passed": 14
+      },
+      "historyWidget": {
+        "job": 141469877256,
+        "newPassed": 13,
+        "existingPassed": 9
+      },
+      "navigationWidths": {
+        "job": 141469877240,
+        "widths": [
+          360,
+          675,
+          700
+        ],
+        "variants": 6
+      },
+      "windowsNavigationWidths": {
+        "job": 141469877210,
+        "widths": [
+          360,
+          675,
+          700
+        ],
+        "variants": 6
+      },
+      "printing": {
+        "job": 141469877259,
+        "passed": 11
+      }
+    },
+    "signing": {
+      "guard": 46301820154,
+      "rpmProofJob": 141470010442,
+      "passed": 8,
+      "native": 46301820121,
+      "nativeExecutedJobs": 7,
+      "artifacts": 46301820101,
+      "artifactsExecutedJobs": 4
+    },
+    "reportingQa": {
+      "run": 46301820092,
+      "job": 141470030588,
+      "result": "success"
+    },
+    "localExecution": false,
+    "external114bccLocalClaims": "Preserved and attributed, not assigned to this head"
   }
 }

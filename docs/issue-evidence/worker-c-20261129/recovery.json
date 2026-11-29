@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29 19:26:11 UTC",
+  "updated_at": "2026-11-29 20:09:30 UTC",
   "queue": [
     6194,
     6174,
@@ -242,15 +242,22 @@
       "issue": 2856,
       "title": "[דיווח מהתוכנה] סינון בספריה לפי מחבר או קטגוריה",
       "state": "open",
-      "assignees": [],
+      "assignees": [
+        "Y-PLONI"
+      ],
       "url": "https://github.com/Otzaria/otzaria/issues/2856",
       "comments": 2,
-      "outcome": "implementation_pending_executor",
+      "outcome": "covered_by_existing_pr",
       "checked_at": "2026-11-29T09:58:12.685Z",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/2856#issuecomment-7247326333"
       ],
-      "details": "Current ShowAuthorBooks clears query, so not requested narrowing. Add author/category constraints preserving original query/result frame with removable chips in grid/list; use authors array and full category identity, define descendant inclusion; keep other context actions."
+      "details": "Current ShowAuthorBooks clears query, so not requested narrowing. Add author/category constraints preserving original query/result frame with removable chips in grid/list; use authors array and full category identity, define descendant inclusion; keep other context actions.",
+      "status": "covered_by_existing_pr",
+      "coverageCheckedAt": "2026-11-29T19:31:00Z",
+      "pr": 6297,
+      "prHead": "1a0fc408c2705f51012c1f46968379f1748a81f5",
+      "coverage": "Author/category constraints preserve query, removable intersecting chips, list/grid, multi-author submenu and full category with descendants. Scope reviewed; CI owned externally."
     },
     "2892": {
       "issue": 2892,
@@ -883,16 +890,23 @@
       "issue": 3723,
       "title": "[דיווח מהתוכנה] חיפוש שם ה' בחיפוש חכם.",
       "state": "open",
-      "assignees": [],
+      "assignees": [
+        "Y-PLONI"
+      ],
       "url": "https://github.com/Otzaria/otzaria/issues/3723",
       "comments": 7,
-      "outcome": "partial_ui_clarification_candidate_ranking_blocked",
+      "outcome": "external_partial_coverage",
       "checked_at": "2026-11-29T09:57:52.339Z",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/3723#issuecomment-7246413743",
         "https://github.com/Otzaria/otzaria/issues/3259"
       ],
-      "details": "Divine-name normalization already handled3259. Can clarify vote as relevance affecting unseen results; source-preference must not map to negative relevance. Ranking calibration itself lacks exact expected/source-result pair/model/options; adding reason field would require compatible feedback contract. Keep Refs for any bounded clarification."
+      "details": "Divine-name normalization already handled3259. Can clarify vote as relevance affecting unseen results; source-preference must not map to negative relevance. Ranking calibration itself lacks exact expected/source-result pair/model/options; adding reason field would require compatible feedback contract. Keep Refs for any bounded clarification.",
+      "status": "external_partial_coverage",
+      "coverageCheckedAt": "2026-11-29T19:31:00Z",
+      "pr": 6329,
+      "prHead": "9c10673f000d76c800504d66a979ae6b3ff75767",
+      "coverage": "Clarifies semantic vote relevance and source preference without changing ranking/payload. Divine-name normalization covered3259. Ranking remains unproven without query/result/model details."
     },
     "3949": {
       "issue": 3949,
@@ -2603,6 +2617,242 @@
         "retryForThisFile": false,
         "regressionPassTime": "2026-11-29T16:14:34.7037504Z",
         "productionUnchanged": true
+      }
+    },
+    "current_verified_prs": {
+      "6290": {
+        "pr": 6290,
+        "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
+        "tree": "90cc96558f84b87e86b053697ebbd041721bfa4a",
+        "state": "open",
+        "merged": false,
+        "draft": false,
+        "readyChangedExternally": true,
+        "verifiedAt": "2026-11-29 20:09:30 UTC",
+        "workflows": [
+          {
+            "id": 46304635018,
+            "name": "Automerge",
+            "attempt": 1,
+            "conclusion": "skipped"
+          },
+          {
+            "id": 46302363099,
+            "name": "Goldens Guard",
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          {
+            "id": 46302363051,
+            "name": "Lockfile Guard",
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          {
+            "id": 46302363022,
+            "name": "UI Baseline Guard",
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          {
+            "id": 46302363060,
+            "name": "Signing Real Artifacts Smoke",
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          {
+            "id": 46302363087,
+            "name": "Signing Guard",
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          {
+            "id": 46302363013,
+            "name": "Signing Native Smoke",
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          {
+            "id": 46302363023,
+            "name": "Flutter Tests",
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          {
+            "id": 46302360737,
+            "name": "PR labels",
+            "attempt": 1,
+            "conclusion": "success"
+          }
+        ],
+        "flutter": {
+          "run": 46302363023,
+          "executedJobs": 13,
+          "expectedNativeUpdaterSkips": 2,
+          "printing": {
+            "job": 141470582279,
+            "passed": 11
+          }
+        },
+        "signing": {
+          "guard": 46302363087,
+          "rpmProofJob": 141470113928,
+          "externalSuitePassed": 8,
+          "canonicalSuitePassed": 8,
+          "native": 46302363013,
+          "nativeExecutedJobs": 7,
+          "artifacts": 46302363060,
+          "artifactsExecutedJobs": 4
+        },
+        "localExecution": false
+      },
+      "6324": {
+        "pr": 6324,
+        "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
+        "tree": "980706a14ac1fe2746688d0e753c2ef45bdc4b61",
+        "state": "open",
+        "merged": false,
+        "draft": false,
+        "readyChangedExternally": true,
+        "verifiedAt": "2026-11-29 20:09:30 UTC",
+        "workflows": [
+          {
+            "id": 46304653528,
+            "name": "Automerge",
+            "attempt": 1,
+            "conclusion": "skipped"
+          },
+          {
+            "id": 46301820146,
+            "name": "Goldens Guard",
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          {
+            "id": 46301820139,
+            "name": "Lockfile Guard",
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          {
+            "id": 46301820101,
+            "name": "Signing Real Artifacts Smoke",
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          {
+            "id": 46301820121,
+            "name": "Signing Native Smoke",
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          {
+            "id": 46301820154,
+            "name": "Signing Guard",
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          {
+            "id": 46301820092,
+            "name": "Reporting QA",
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          {
+            "id": 46301820076,
+            "name": "UI Baseline Guard",
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          {
+            "id": 46301820107,
+            "name": "Flutter Tests",
+            "attempt": 1,
+            "conclusion": "success"
+          },
+          {
+            "id": 46301818358,
+            "name": "PR labels",
+            "attempt": 1,
+            "conclusion": "success"
+          }
+        ],
+        "flutter": {
+          "run": 46301820107,
+          "attempt": 1,
+          "executedJobs": 13,
+          "expectedNativeUpdaterSkips": 2,
+          "historyUnit": {
+            "job": 141469877218,
+            "passed": 14
+          },
+          "historyWidget": {
+            "job": 141469877256,
+            "newPassed": 13,
+            "existingPassed": 9
+          },
+          "navigationWidths": {
+            "job": 141469877240,
+            "widths": [
+              360,
+              675,
+              700
+            ],
+            "variants": 6
+          },
+          "windowsNavigationWidths": {
+            "job": 141469877210,
+            "widths": [
+              360,
+              675,
+              700
+            ],
+            "variants": 6
+          },
+          "printing": {
+            "job": 141469877259,
+            "passed": 11
+          }
+        },
+        "signing": {
+          "guard": 46301820154,
+          "rpmProofJob": 141470010442,
+          "passed": 8,
+          "native": 46301820121,
+          "nativeExecutedJobs": 7,
+          "artifacts": 46301820101,
+          "artifactsExecutedJobs": 4
+        },
+        "reportingQa": {
+          "run": 46301820092,
+          "job": 141470030588,
+          "result": "success"
+        },
+        "localExecution": false,
+        "external114bccLocalClaims": "Preserved and attributed, not assigned to this head"
+      },
+      "6334": {
+        "pr": 6334,
+        "head": "9cadd9a67cc331ab787291cd4ef1f0eb18025118",
+        "tree": "6fcaac1055edd67ed5b43a6d30202b54f8ee9a10",
+        "draft": true,
+        "branch": "codex/6288-touch-selection-wip-20261129",
+        "flutter": 46303273500,
+        "analyzeFailure": {
+          "job": 141473444559,
+          "reason": "missing required compactMenuMode in theme fixture"
+        },
+        "qaFailure": {
+          "job": 141474024643,
+          "reason": "formatter output in four fixture files"
+        },
+        "candidateFix": "89f1913cfe293adf36027d6a5b51eaee201f975f",
+        "publishedFix": false,
+        "review": "pending A",
+        "supportAncestry": {
+          "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+          "comparison": "ahead; merge-base is93e; only 9 feature+printing+2RPM files differ"
+        }
       }
     }
   },
@@ -9213,16 +9463,38 @@
     },
     "6308": {
       "issue": 6308,
-      "status": "candidate_after6288_preserve_selection_before_drag_decision",
-      "details": "Separate from first-touch selection6288. Maintainer notes PointerDown collapses selection and no public range restore. Root requests future investigation of preserving selection before gesture decision without changing ordinary click; not declared blocked merely for missing API. Internal drag destinations remain separate UX request.",
-      "state": "open",
-      "assignees": [],
-      "title": "[דיווח מהתוכנה] גרירה של טקסט להעתקה",
-      "checked_at": "2026-11-29T18:40:00Z",
-      "evidence": [
-        "https://github.com/Otzaria/otzaria/issues/6308",
-        "https://github.com/Otzaria/otzaria/issues/6308#issuecomment-7259984226"
-      ]
+      "status": "assigned_research_no_code",
+      "assignee": "yom-chadash",
+      "assignmentEventUtc": "2026-11-29T19:55:26Z",
+      "issueUrl": "https://github.com/Otzaria/otzaria/issues/6308",
+      "research": "https://github.com/Otzaria/otzaria/issues/6308#issuecomment-7259984226",
+      "scope": "Preserve existing text selection through native mouse drag. Internal drops into search/find-ref remain a separate request; use Refs.",
+      "finding": "Raw Listener captures text but SelectableRegion's mouse recognizer clears/collapses the range on pointer down. Public API does not restore an arbitrary range, so evaluate winning the existing-selection gesture before collapse.",
+      "proposedDesign": "Selective eager gesture recognizer for primary mouse inside the live selected rectangles when captureContent is available; existing native drag threshold/payload/protection unchanged. Ordinary click must still focus and collapse using public selection events. Shift, consecutive-click word/paragraph selection, touch, stylus and other buttons retain normal paths. Cancel/unmount and scope identity must be guarded.",
+      "sdkEvidence": {
+        "repo": "flutter/flutter",
+        "ref": "3.47.9",
+        "files": [
+          "packages/flutter/lib/src/widgets/selectable_region.dart",
+          "packages/flutter/lib/src/gestures/tap_and_drag.dart"
+        ],
+        "finding": "TapAndPan does not send onTapDown immediately in addAllowedPointer; eager competing recognizer can reject it before _startNewMouseSelectionGesture clears selection."
+      },
+      "requiredControls": [
+        "actual selected text and geometry before/during/after drag/cancel",
+        "ordinary click collapses normally",
+        "subsequent shift-selection",
+        "double/triple click",
+        "outside selection and capture denial",
+        "unmount during asynchronous preparation",
+        "no claim of physical Windows hardware validation"
+      ],
+      "overlap": {
+        "pr": 5740,
+        "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+        "scope": "Platform support/format expansion only; does not fix selection collapse"
+      },
+      "next": "Re-read source/API and obtain focused peer design review before implementation"
     }
   }
 }
