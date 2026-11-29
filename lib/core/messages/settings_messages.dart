@@ -1,5 +1,6 @@
 /// ריכוז הודעות המערכת (UiSnack) של מסכי ההגדרות.
 abstract class SettingsMessages {
+  static const String perBookSettingsSaveError = 'שמירת הגדרות הספר נכשלה';
   // ── העברת מיקום (change_location_dialog) ────────────────────────────────
 
   static String movingFolderFiles(String folderName) =>

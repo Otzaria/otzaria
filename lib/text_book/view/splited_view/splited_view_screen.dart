@@ -256,6 +256,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
   }
 
   void _closePane() {
+    _didAutoOpenCommentary = true;
     final state = context.read<TextBookBloc>().state;
     if (state is TextBookLoaded) {
       _handledSearchResultRequest =
@@ -321,6 +322,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
     if (state is! TextBookLoaded) return;
     if (!shouldAutoOpenCommentaryPane(
       settingEnabled: context.read<SettingsBloc>().state.defaultCommentaryOpen,
+      perBookOverride: state.defaultCommentaryOpen,
       isSupportedMode: widget.showSplitView,
       hasSelectedCommentators: state.activeCommentators.isNotEmpty,
       alreadyAutoOpened: _didAutoOpenCommentary,

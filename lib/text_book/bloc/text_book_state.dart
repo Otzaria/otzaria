@@ -287,6 +287,9 @@ class TextBookLoaded extends TextBookState {
   final bool showPageShapeView;
   final List<String> activeCommentators;
 
+  /// ברירת המחדל של הספר בפתיחה זו; null יורש את ההגדרה הכללית.
+  final bool? defaultCommentaryOpen;
+
   /// האם המשתמש קבע את רשימת המפרשים או שהיא שוחזרה מבחירה שמורה.
   final bool hasExplicitCommentators;
   final List<CommentatorGroup> commentatorGroups;
@@ -412,6 +415,7 @@ class TextBookLoaded extends TextBookState {
     required this.showSplitView,
     this.showPageShapeView = false,
     required this.activeCommentators,
+    this.defaultCommentaryOpen,
     this.hasExplicitCommentators = false,
     required this.commentatorGroups,
     required this.availableCommentators,
@@ -626,6 +630,8 @@ class TextBookLoaded extends TextBookState {
     bool? showSplitView,
     bool? showPageShapeView,
     List<String>? activeCommentators,
+    bool? defaultCommentaryOpen,
+    bool clearDefaultCommentaryOpen = false,
     bool? hasExplicitCommentators,
     List<CommentatorGroup>? commentatorGroups,
     List<String>? availableCommentators,
@@ -779,6 +785,9 @@ class TextBookLoaded extends TextBookState {
       showSplitView: showSplitView ?? this.showSplitView,
       showPageShapeView: showPageShapeView ?? this.showPageShapeView,
       activeCommentators: activeCommentators ?? this.activeCommentators,
+      defaultCommentaryOpen: clearDefaultCommentaryOpen
+          ? null
+          : defaultCommentaryOpen ?? this.defaultCommentaryOpen,
       hasExplicitCommentators:
           hasExplicitCommentators ?? this.hasExplicitCommentators,
       commentatorGroups: commentatorGroups ?? this.commentatorGroups,
@@ -895,6 +904,7 @@ class TextBookLoaded extends TextBookState {
     // השוואה לפי תוכן (לא רק אורך) — אחרת החלפת מפרש אחד באחר באותו אורך
     // נבלעת ע"י השוואת ה-state והבחירה לא מתעדכנת.
     activeCommentators,
+    defaultCommentaryOpen,
     hasExplicitCommentators,
     commentatorGroups,
     divineNames,
