@@ -5,7 +5,7 @@ name: "Signing E2E Validation"
 #
 #   draft release (unique tag, never published) -> assets uploaded -> REAL Artifact Attestations
 #   (Sigstore) -> signed manifests and SHA256SUMS (the production script) -> the release gate
-#   in `enforce` mode, which verifies every attestation CRYPTOGRAPHICALLY -> negative cases
+#   in `enforce` mode, which has the GitHub CLI verify every attestation (`gh attestation verify`) -> negative cases
 #   (tampered asset, wrong workflow, wrong commit) that the gate must refuse -> the draft is
 #   deleted. At no point is a release published, a tag created, a store or the forum contacted.
 #
@@ -24,7 +24,7 @@ on:
       - 'tool/signing/release/**'
       - 'tool/signing/providers/openpgp.py'
       - 'tool/signing/scripts/new_openpgp_keys.sh'
-      - 'tool/signing/requirements-attest.txt'
+      - 'tool/signing/common/**'
       - 'tool/release/upload_release_assets.sh'
 
 permissions:
@@ -59,9 +59,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-
-      - name: Install the hash-pinned verifier dependencies
-        run: python -m pip install --require-hashes -r tool/signing/requirements-attest.txt
 
       # Throw-away TEST keys, generated here and never stored.
       - name: Create throw-away test signing keys
@@ -143,26 +140,33 @@ jobs:
           grep -q "publication allowed" "$RUNNER_TEMP/gate-pass.txt"
           echo "verified assets:"; cat "$RUNNER_TEMP/verified-assets.json"
 
-      # The official GitHub tool, an independent second verifier, on the small signed files.
-      - name: Independent check with the GitHub CLI
+      # Offline audit of the same release: the attestations are exported (`gh attestation download`) and the gate
+      # verifies them again from the stored bundles against the Sigstore trusted root, with no attestation lookup.
+      - name: Offline audit from exported bundles (must pass)
         run: |
           set -euo pipefail
-          for f in SHA256SUMS otzaria-release-assets.json; do
-            gh attestation verify "$RUNNER_TEMP/release-signing/$f" --repo "$GITHUB_REPOSITORY" \
-              --signer-workflow "$GITHUB_REPOSITORY/$WORKFLOW_PATH" --source-ref "$GITHUB_REF" \
-              --source-digest "$GITHUB_SHA" --deny-self-hosted-runners
-          done
+          bundles="$RUNNER_TEMP/exported-bundles"
+          python tool/signing/release/cli.py export-attestations --repository "$GITHUB_REPOSITORY" --out "$bundles" \
+            --records "$RUNNER_TEMP/rec/e2e-a" "$RUNNER_TEMP/rec/e2e-b" "$RUNNER_TEMP/manifest-record" "$RUNNER_TEMP/signing-record-1" "$RUNNER_TEMP/signing-record-2"
+          gh attestation trusted-root > "$RUNNER_TEMP/trusted_root.jsonl"
+          python tool/signing/release/cli.py gate --repository "$GITHUB_REPOSITORY" --release-id "$RELEASE_ID" \
+            --tag "$RELEASE_TAG" --trigger-commit "$GITHUB_SHA" --source-commit "$GITHUB_SHA" \
+            --run-id "$GITHUB_RUN_ID" --ref "$GITHUB_REF" --mode enforce --validation true \
+            --workflow-path "$WORKFLOW_PATH" --repository-id "$GITHUB_REPOSITORY_ID" \
+            --bundle-dir "$bundles" --trusted-root "$RUNNER_TEMP/trusted_root.jsonl" \
+            --records "$RUNNER_TEMP/rec/e2e-a" "$RUNNER_TEMP/rec/e2e-b" "$RUNNER_TEMP/manifest-record" "$RUNNER_TEMP/signing-record-1" "$RUNNER_TEMP/signing-record-2" \
+            --required-records e2e-a e2e-b manifest-record signing-record-1 signing-record-2 | tee "$RUNNER_TEMP/gate-offline.txt"
+          grep -q "publication allowed" "$RUNNER_TEMP/gate-offline.txt"
 
+      # The fixtures of tool/signing/tests/test_attestation_gh.py: a REAL bundle, the trusted root of the time, the file.
       - name: Keep a real bundle and the trust root as fixtures
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/fixtures"
-          digest=$(sha256sum "$RUNNER_TEMP/release-signing/SHA256SUMS" | cut -d' ' -f1)
-          gh api "repos/$GITHUB_REPOSITORY/attestations/sha256:$digest" > "$RUNNER_TEMP/fixtures/attestation-api-response.json"
           cp "$RUNNER_TEMP/release-signing/SHA256SUMS" "$RUNNER_TEMP/fixtures/SHA256SUMS"
-          root=$(find "$HOME/.local/share/sigstore-python" "$HOME/.cache/sigstore-python" -name '*trusted_root.json' 2>/dev/null | head -1 || true)
-          find "$HOME/.local/share/sigstore-python" "$HOME/.cache/sigstore-python" -type f 2>/dev/null | head -20 || true
-          [ -z "$root" ] || cp "$root" "$RUNNER_TEMP/fixtures/trusted_root.json"
+          digest=$(sha256sum "$RUNNER_TEMP/fixtures/SHA256SUMS" | cut -d' ' -f1)
+          cp "$RUNNER_TEMP/exported-bundles/sha256-$digest.jsonl" "$RUNNER_TEMP/fixtures/bundle.jsonl"
+          cp "$RUNNER_TEMP/trusted_root.jsonl" "$RUNNER_TEMP/fixtures/trusted_root.jsonl"
           printf '{"repository":"%s","workflow":"%s","ref":"%s","commit":"%s","runId":"%s","repositoryId":"%s"}\n' \
             "$GITHUB_REPOSITORY" "$WORKFLOW_PATH" "$GITHUB_REF" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_REPOSITORY_ID" \
             > "$RUNNER_TEMP/fixtures/expected.json"
@@ -179,7 +183,7 @@ jobs:
             --required-records e2e-a e2e-b manifest-record signing-record-1 signing-record-2 > "$RUNNER_TEMP/neg-workflow.txt"; then
             cat "$RUNNER_TEMP/neg-workflow.txt"; echo "::error::the gate accepted an attestation made by another workflow"; exit 1
           fi
-          grep -q "signature/identity check failed" "$RUNNER_TEMP/neg-workflow.txt"
+          grep -q "attestation-invalid" "$RUNNER_TEMP/neg-workflow.txt"
           echo "refused as expected:"; grep -m3 "attestation-invalid" "$RUNNER_TEMP/neg-workflow.txt" | cut -c1-260
 
       - name: Negative case - the gate refuses a different source commit
@@ -193,7 +197,7 @@ jobs:
             --required-records e2e-a e2e-b manifest-record signing-record-1 signing-record-2 > "$RUNNER_TEMP/neg-commit.txt"; then
             cat "$RUNNER_TEMP/neg-commit.txt"; echo "::error::the gate accepted attestations of another commit"; exit 1
           fi
-          grep -q "signature/identity check failed" "$RUNNER_TEMP/neg-commit.txt"
+          grep -q "attestation-invalid" "$RUNNER_TEMP/neg-commit.txt"
           echo "refused as expected"
 
       - name: Negative case - an asset replaced after attestation is refused
