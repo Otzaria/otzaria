@@ -230,7 +230,10 @@ void main() {
             for (final name in _columns)
               name: name == column
                   ? (multiple
-                        ? pageShapeMultipleCommentatorsModeValue
+                        ? encodePageShapeCommentatorsSelection(
+                            [kNotesCommentatorTitle],
+                            forceMultipleMode: true,
+                          )
                         : kNotesCommentatorTitle)
                   : null,
           },
@@ -313,6 +316,16 @@ void main() {
         }
         expect(commentary(0), findsOneWidget);
         expect(commentary(1), findsOneWidget);
+        if (multiple) {
+          for (var i = 0; i < 2; i++) {
+            expect(
+              tester
+                  .widget<CommentaryListBase>(commentary(i))
+                  .selectedCommentatorsOverride,
+              [kNotesCommentatorTitle],
+            );
+          }
+        }
         if (!multiple) {
           expect(
             tester.widget<SimpleTextViewer>(commentary(0)).content.single,
