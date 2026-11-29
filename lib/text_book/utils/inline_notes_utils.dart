@@ -220,6 +220,56 @@ String stripInlineNotes(String html, {List<int>? sourceOffsets}) {
   return result.toString();
 }
 
+/// סמני ההערות: `<sup class="footnote-marker">` ועוגני הריחוף שלהם
+/// ([addInlineNotePreviewLinks], `addNumberedNoteMarkerLinks`), עם הרווח שלפניהם.
+final RegExp _noteMarkerRegExp = RegExp(
+  r' ?(?:<a class="(?:book|numbered)-note-marker"[^>]*>.*?</a>|'
+  r'<sup\b[^>]*\bfootnote-marker\b[^>]*>.*?</sup>)',
+  caseSensitive: false,
+  dotAll: true,
+);
+
+/// עוטף כל ציון הערה ב-[open] וב-[close], כדי לאתר אותו אחרי העיבוד.
+String tagFootnoteMarkers(String html, String open, String close) =>
+    html.contains('note-marker')
+    ? html.replaceAllMapped(_noteMarkerRegExp, (m) {
+        final space = m[0]!.startsWith(' ') ? ' ' : '';
+        return '$space$open${m[0]!.substring(space.length)}$close';
+      })
+    : html;
+
+/// מסיר את ציוני הערות השוליים כשציוני המפרשים מוסתרים (issue #4389).
+/// הרווח שלפני הסמן נשאר כשאחריו בא טקסט, כדי שלא יחבר שתי מילים.
+String removeFootnoteMarkers(String html, {List<int>? sourceOffsets}) {
+  if (!html.contains('note-marker')) return html;
+  StringBuffer? result;
+  var written = 0;
+  void copy(int start, int end) {
+    (result ??= StringBuffer()).write(html.substring(start, end));
+    sourceOffsets?.setRange(
+      written,
+      written + end - start,
+      sourceOffsets,
+      start,
+    );
+    written += end - start;
+  }
+
+  var last = 0;
+  for (final marker in _noteMarkerRegExp.allMatches(html)) {
+    final keepSpace =
+        marker[0]!.startsWith(' ') &&
+        marker.end < html.length &&
+        html[marker.end].trim().isNotEmpty;
+    copy(last, keepSpace ? marker.start + 1 : marker.start);
+    last = marker.end;
+  }
+  if (result == null) return html;
+  copy(last, html.length);
+  sourceOffsets?.length = written;
+  return result.toString();
+}
+
 /// מסיר גם את אות ההפניה וגם את גוף ההערה — לחיפוש ולאינדוקס, שבהם תגי ה-HTML
 /// נמחקים והשאריות היו נשארות כטקסט חשוף שמזהם את התוצאות.
 /// אות ההפניה מפרידה מילים באינדקס, ולכן במקומה נשאר רווח.

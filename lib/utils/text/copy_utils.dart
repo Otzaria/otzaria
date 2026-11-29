@@ -7,7 +7,7 @@ import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/divine_names/models/divine_name_forms.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
-    show stripInlineNotesFromHeading;
+    show removeFootnoteMarkers, stripInlineNotesFromHeading;
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as text_utils;
 
@@ -435,7 +435,13 @@ class CopyUtils {
     }
 
     debugHtmlParseCount++;
-    final fragment = html_parser.parseFragment(htmlText);
+    // ציוני הערות מוסתרים יחד עם ציוני המפרשים (issue #4389) — כאלמנט שלם,
+    // לפני שהפענוח מפרק אותם לצמתי טקסט.
+    final fragment = html_parser.parseFragment(
+      profile == null || profile.showAnchorMarkers
+          ? htmlText
+          : removeFootnoteMarkers(htmlText),
+    );
     _applyPreferencesToTextNodes(
       fragment.nodes,
       replaceHolyNames: replaceHolyNames,
