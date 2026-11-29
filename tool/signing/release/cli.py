@@ -328,7 +328,8 @@ def _native_fingerprints() -> dict[str, set[str]]:
     result: dict[str, set[str]] = {}
     for method, purpose in mapping.items():
         try:
-            result[method] = root_cli.authorized(purpose)
+            # the APK evidence is the APK signing certificate: only the keyring entries meant for an APK count
+            result[method] = root_cli.authorized(purpose, artifact="apk") if method == "apk-v2-v3" else root_cli.authorized(purpose)
         except SigningError:
             result[method] = set()
     return result

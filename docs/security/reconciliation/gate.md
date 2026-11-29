@@ -64,6 +64,7 @@
 | שרשרת אספקה (החלטה 13 / ממצא 17) | `permissions: contents: read` ברירת מחדל והרשאות לכל job, SHA מקובע לכל action ב-workflows קריטיים, `persist-credentials: false` (חוץ מ-checkout שדוחף את העלאת הגרסה), lint `pin`, `audit_workflows.py` |
 | `signing_guard.yml` | נתיבי הזיהוי מאוחדים (הסבב + `lib/update/signature` של ypl). הבדיקות של ubuntu **אינן תלויות בתווית `run-ci`** (חדש); Windows/macOS נשארו מאחורי השער. `cryptography` נקבע בגרסה (תלות בדיקה בלבד); `OTZARIA_REQUIRE_GH=1` הופך דילוג על בדיקות `gh` לכשל |
 | `configure_repository.py` | אידמפוטנטי, `plan` לא כותב, ריצה חוזרת משלימה כשל חלקי, בדיקות לפני ואחרי; **נוסף:** המתג `SIGNING_USE_PRODUCTION_ENVIRONMENT` נדלק רק אחרי שהסודות קיימים בסביבה; משתנים ישנים מסומנים (לא נמחקים) |
+| `setup_fork_test_secrets.sh` | הפך למשפט הפניה (יציאה 2): הוא הגדיר `SIGNING_ENVIRONMENT`/`SIGNING_TEST_FINGERPRINTS_*` ב-fork, ומשתנים אלה כבר אינם נקראים (הזהות המורשית אינה נקבעת ממשתני מאגר). החלופה: `signing_validation` (מפתחות test שנוצרים בריצה, בלי סודות ובלי משתנים) |
 | OWNER-ACTIONS | נכתב מחדש בקצרה: חמשת ה-PRs כבר מוזגו; אין עריכת YAML; אין עצירה ידנית של ריצה |
 | מחזור חיי מפתחות (החלטה 10, צד השער) | `keyringVersion` במניפסט החתום ובשער, `revokedSubkeys`, `keyring_progress.py` ב-CI, `pin_release_key.py` של ypl (בלי הסרת מפתח האמון האחרון): `test_keyring_lifecycle.py`, `test_owner_scripts.py`. מודל האמון לביטול (אישור מדיניות ביטול על ידי המפתח הראשי הלא-מקוון) ושאלת "מה מובטח אופליין": בצד ה-Dart ובמסמך `update-verification.md` (לא באזור הזה) |
 
