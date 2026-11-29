@@ -1,6 +1,6 @@
 {
   "worker": "worker_b",
-  "asOf": "2026-11-29T10:11:37.339Z",
+  "asOf": "2026-11-29T10:21:18.313Z",
   "repository": "Otzaria/otzaria",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
   "executionStatus": "local executor unavailable; all56 remote preflight complete. Manager authorized API implementation and existing CI for suitable focused changes; no local uncompleted test run is counted as success.",
@@ -658,19 +658,27 @@
     },
     {
       "number": 3775,
-      "status": "candidate-verified-library-note-markup-fix",
+      "status": "implemented-draft-ci-pending",
       "repository": "Otzaria/otzaria-library",
       "reason": "Research tracks all39 missing footnote anchors to malformed source nesting. Live source still has 39 malformed note headers; body markers/links exist and v41 preserves all note content. Fix source39 wrappers, not app-wide sup handling or database flags. No overlapping library/application PR found.",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/3775#issuecomment-7245848247",
-        "https://github.com/Otzaria/otzaria-library/blob/main/MoreBooks/%D7%A1%D7%A4%D7%A8%D7%99%D7%9D/%D7%90%D7%95%D7%A6%D7%A8%D7%99%D7%90/%D7%A1%D7%A4%D7%A8%D7%99%20%D7%9E%D7%95%D7%A1%D7%A8/%D7%90%D7%97%D7%A8%D7%95%D7%A0%D7%99%D7%9D/%D7%94%D7%A2%D7%A8%D7%95%D7%AA%20%D7%A2%D7%9C%20%D7%9E%D7%90%D7%9E%D7%A8%20%D7%93%D7%91%D7%A8%20%D7%AA%D7%95%D7%A8%D7%94.txt"
+        "https://github.com/Otzaria/otzaria-library/blob/main/MoreBooks/%D7%A1%D7%A4%D7%A8%D7%99%D7%9D/%D7%90%D7%95%D7%A6%D7%A8%D7%99%D7%90/%D7%A1%D7%A4%D7%A8%D7%99%20%D7%9E%D7%95%D7%A1%D7%A8/%D7%90%D7%97%D7%A8%D7%95%D7%A0%D7%99%D7%9D/%D7%94%D7%A2%D7%A8%D7%95%D7%AA%20%D7%A2%D7%9C%20%D7%9E%D7%90%D7%9E%D7%A8%20%D7%93%D7%91%D7%A8%20%D7%AA%D7%95%D7%A8%D7%94.txt",
+        "https://github.com/Otzaria/otzaria-library/pull/1704"
       ],
       "sourceBlob": "dffbff0f72f3f50f01f10db09a81a7d5d61f2ad3",
-      "next": "Normalize only verified <sup><small>N</sup>…</small> wrappers to <small><sup>N</sup>…</small>, preserve all text/line counts/link mapping. Run existing HearotCompanionMerge and source validation; assert39hasMarker/offsets, distinct10/11/12hover targets, no duplicate trailing notes and unmarked-note control. Publish source PR plus appropriate regression, then library regeneration.",
+      "next": "Follow the exact-head library CI and inspect the six real-source regression results, then mark PR1704 ready; no full DB/importer/GUI validation claimed.",
       "liveIssue": {
         "state": "open",
         "assignees": [],
         "updatedAt": "2026-11-28T21:12:21Z"
+      },
+      "pullRequest": {
+        "repository": "Otzaria/otzaria-library",
+        "number": 1704,
+        "url": "https://github.com/Otzaria/otzaria-library/pull/1704",
+        "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+        "draft": true
       }
     },
     {
