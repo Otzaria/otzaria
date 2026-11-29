@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/widgets/misc/direct_link_menu_entries.dart';
 
 void main() {
@@ -151,6 +153,56 @@ void main() {
     UiSnack.hide();
     await tester.pumpAndSettle();
   });
+
+  for (final protected in [false, true]) {
+    testWidgets('הגבלה מאוחרת אינה משאירה טווח מעבר לציטוט ($protected)', (
+      tester,
+    ) async {
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      });
+      addTearDown(() {
+        UiSnack.hide();
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+      await tester.pumpWidget(
+        MaterialApp(navigatorKey: navigatorKey, home: const SizedBox()),
+      );
+      final lines = [for (var i = 0; i < 42; i++) 'פסקה $i'];
+      final text = lines.join('\n');
+      final range = TextHighlightRange(
+        startLine: 2,
+        endLine: 43,
+        startOffset: 0,
+        endOffset: lines.last.length,
+      );
+      final entries = buildDirectLinkContextMenuEntries(
+        bookId: 42,
+        index: 43,
+        selectedText: text,
+        markSelection: (text: text, index: 2, range: range),
+        protection: () async => BookProtection(level: protected ? 2 : 0),
+      );
+      entries.last.onTap!();
+      await tester.pumpAndSettle();
+      final query = Uri.parse(copied!).queryParameters;
+      expect(query['index'], '2');
+      expect(query['m']!.split('\n'), lines.take(protected ? 40 : 42));
+      expect(query['endIndex'], protected ? isNull : '43');
+      expect(query['startOffset'], protected ? isNull : '0');
+      expect(query['endOffset'], protected ? isNull : '${lines.last.length}');
+      await tester.tap(find.text(CommonMessages.copyShortSectionMarkLink));
+      await tester.pumpAndSettle();
+      expect(Uri.parse(copied!).queryParameters, {'index': '2', 'mark': ''});
+      UiSnack.hide();
+      await tester.pumpAndSettle();
+    });
+  }
 
   group('buildCopyDirectLinkEntry', () {
     test('opens the direct links as its submenu', () {
