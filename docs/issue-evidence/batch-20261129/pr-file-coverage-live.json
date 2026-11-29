@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 22:15:40 UTC",
+  "as_of": "2026-11-29 22:20:57 UTC",
   "rows": [
     {
       "number": 6348,
@@ -3703,6 +3703,51 @@
         "test/text_book/view/reader_line/mikra_reader_test.dart"
       ],
       "checked_at": "2026-11-29 22:15:40 UTC"
+    },
+    {
+      "number": 6358,
+      "title": "הדפסת הקטע המדויק שנבחר בקורא הטקסט (#6328)",
+      "head": "61be84ba65d377daf41fef6a32565c86bde520ad",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "docs/plugin-sdk/spec.json",
+        "lib/app_scope/external_activation_service.dart",
+        "lib/core/messages/pdf_messages.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "lib/text_book/view/selection/selected_text_print.dart",
+        "test/app_scope/external_activation_service_test.dart",
+        "test/find_ref/find_ref_personal_books_refresh_test.dart",
+        "test/installer/download_assistant_linux_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart",
+        "test/installer/installer_scripts_test.dart",
+        "test/installer/release_packaging_test.dart",
+        "test/navigation/main_window_attached_book_reveal_test.dart",
+        "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+        "test/plugins/storage/plugin_system_database_groups_test.dart",
+        "test/printing/printing_screen_export_profile_test.dart",
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/release/update_packages_workflow_test.dart",
+        "test/settings/engine/settings_repository_all_keys_test.dart",
+        "test/text_book/view/selection/selected_text_print_reader_test.dart",
+        "test/text_book/view/selection/selected_text_print_test.dart",
+        "tool/perf_probe/run_installed_pdf_ios.py",
+        "tool/perf_probe/run_installed_plugin_android.py",
+        "tool/perf_probe/test_installed_pdf_ios.py",
+        "tool/perf_probe/test_installed_plugin_android.py",
+        "tool/signing/linux/sign_rpm.sh",
+        "tool/signing/providers/openpgp.py",
+        "tool/signing/scripts/new_macos_identity.sh",
+        "tool/signing/tests/test_openpgp_paths.py",
+        "tool/signing/tests/test_release_signing.py",
+        "tool/signing/tests/test_rpm_verification_status.py",
+        "tool/signing/tests/test_workflow_wiring.py"
+      ],
+      "checked_at": "2026-11-29 22:20:57 UTC"
     }
   ],
   "errors": [],
