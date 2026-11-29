@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_portability.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:path/path.dart' as p;
 
@@ -35,8 +36,6 @@ class PortablePaths {
   /// מפתחות settings שמכילים JSON עם נתיבים.
   static const List<String> _jsonPathSettingsKeys = [
     SettingsRepository.keyCustomFolders,
-    SettingsRepository.keyAttachedLibraries,
-    SettingsRepository.keyAttachedLibraryFolders,
   ];
 
   /// Hive boxes שעלולים להכיל נתיבים בתוך מבני JSON (למשל path של PdfBook).
@@ -70,7 +69,20 @@ class PortablePaths {
     }
 
     if (previousRoot != null && !p.equals(previousRoot, currentRoot)) {
+      var attachedMoveRecorded = true;
+      try {
+        await AttachedLibraryPortability.instance.recordMove(
+          previousRoot,
+          currentRoot,
+        );
+      } catch (error, stackTrace) {
+        attachedMoveRecorded = false;
+        debugPrint(
+          'PortablePaths: failed recording attached move: $error\n$stackTrace',
+        );
+      }
       await _rewriteAll(previousRoot, currentRoot);
+      if (!attachedMoveRecorded) return;
     }
 
     try {
