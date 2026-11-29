@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 16:57:25 UTC",
+  "as_of_utc": "2026-11-29 17:24:01 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -5005,21 +5005,11 @@
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": null,
-      "pending": [
-        {
-          "id": 46285764437,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        }
-      ],
+      "checks": 44,
+      "pending": [],
       "bad": [],
       "related_issues": [
         6011
@@ -5031,8 +5021,16 @@
         "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
         "main_run": 46285764437,
         "qa_run": 46285764459,
-        "result": "Reviewed fixture-onlyclosewait pumps fixtureclock, requirescompletionofallfiveBloccloses, propagateserror+stack and namespending. ActualCIpending;38cases/production/timeouts unchanged.",
-        "review": "WorkerC clean",
+        "result": "All9requiredworkflows and44finalchecks completed:39success,5validskip including2Automerge. ActualWindows,5Linuxshards,bothbuilds,Analyze,Goldenspassed.",
+        "feature_tests": 57,
+        "unit_tests": 19,
+        "reader_tests": 38,
+        "feature_first_attempt_pass": true,
+        "FindRef_tests": 18,
+        "FindRef_first_attempt_pass": true,
+        "reader_job": 141417943281,
+        "reader_shard_passed": 6275,
+        "reader_shard_skipped": 25,
         "local_execution_claimed": false
       },
       "dependencies": [
@@ -5248,6 +5246,23 @@
         "head": "044d3dc52034579f8d8cc151368c9af44d08ce0f",
         "result": "Firstreader case hover/preview/click/assertions passed, thenstalled atcleanup closeBlocs afterunmount/tab.dispose. Teststilltimedout; full38notproven.",
         "separate_FindRef": "18/18passed firstattempt on044d."
+      },
+      "current_feature_validation": {
+        "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+        "run": 46285764437,
+        "job": 141417943281,
+        "reader_widget_tests": 38,
+        "reader_first_attempt_pass": true,
+        "shard_passed": 6275,
+        "shard_skipped": 25,
+        "cleanup": "AllfiveBloccloses,IOdrain,tempdirectorydeletionverifiedinlog.",
+        "result": "Readerhangresolvedbyfixtureclockpumpingclosewait; nofeature/timeoutchange. RemainingWindows/buildWindows/shard0pending perowner."
+      },
+      "ready_observation": {
+        "as_of": "2026-11-29 17:07:38 UTC",
+        "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+        "result": "Externalactor movedReady; ownerandroot verifiedopen/unmerged/draft:false/currentfd4. No duplicatedstatechange.",
+        "external_local_claim": "Bodycontains agent2-local-teardown-verification reporting57localtests+analyze. Preservedasexternalreport, notroot/teamlocalexecution."
       }
     },
     {
@@ -5493,7 +5508,7 @@
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "owner": "worker_c",
@@ -5508,8 +5523,14 @@
       "validation": {
         "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
         "main_run": 46286188411,
-        "result": "External childofd739 parent4304 corrects one stalePDFtesttitle expectation toselectedchapter. Preserved andpeerreviewedagainstexistingsetter. FreshCIpending.",
-        "local_execution_claimed": false
+        "result": "All13workflows and55preReadychecks:52success/3validskip. ActualiOS/macOS,Windowsx64/arm64,LinuxWPEx64/arm64runtime steps passed.",
+        "new_feature_cases": 28,
+        "pdf_controls": 19,
+        "feature_first_attempt_pass": true,
+        "FindRef_tests": 18,
+        "semantic_fixture_tests": 19,
+        "local_execution_claimed": false,
+        "external_local_claim": "Preservedexternal180testreport; not attributedtoroot/team."
       },
       "workflows": [
         {
@@ -5630,53 +5651,7 @@
           "attempt": 1
         }
       ],
-      "pending": [
-        {
-          "id": 46286188508,
-          "workflow_id": 409698094,
-          "name": "Installed plugin resource scenario (Linux WPE)",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46286188490,
-          "workflow_id": 409608119,
-          "name": "Installed plugin resource scenario",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46286188472,
-          "workflow_id": 414616772,
-          "name": "Apple native smoke (WebView and installed PDF)",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46286188436,
-          "workflow_id": 409925764,
-          "name": "Installed plugin Android lifecycle and PDF runtime",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46286188411,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        }
-      ],
+      "pending": [],
       "bad": [],
       "workflow_inventory_as_of": "2026-11-29 16:57:25 UTC",
       "previous_heads": [
@@ -5736,7 +5711,7 @@
         "candidate_prefix": "4999",
         "review": "Reviewed clean"
       },
-      "checks": null,
+      "checks": 55,
       "external_update": {
         "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
         "parent": "4304ce05b69890bbf1eb8a166b447c95f2a57a38",
@@ -5744,6 +5719,104 @@
         "review": "WorkerC verifiedagainstexistingheading.keysetter",
         "prior_partial_evidence": "4304cancelled bynewhead: all10newText cases passed inclbothwidths/3cancellationcontrols;PDFcases passedhasFocus thenfailedstaletitleexpectation.",
         "external_test_claim": "PRbody reports180localtests byexternalactor; notroot/Cexecutionclaim; finalCIstillrequired."
+      },
+      "current_feature_validation": {
+        "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+        "main_run": 46286188411,
+        "result": "OwnerreportsallactualFlutterjobs includingWindows+fiveLinuxshards passed firstattempt. QA+Signinggreen; Apple/LinuxWPE/InstalledWindowspending.28featurecase logevidence beingcollected.",
+        "expected_feature_cases": 28,
+        "local_execution_claimed": false
+      },
+      "ready_observation": {
+        "as_of": "2026-11-29 17:24:01 UTC",
+        "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+        "result": "Owner markedReady afterall13workflows/55preReadychecks; rootfreshAPIverifiesopen/unmerged/draft:false/mergeable."
+      }
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6310,
+      "title": "היסטוריה: רענון כותרות לרשומות ישנות עם מספר שורה",
+      "url": "https://github.com/Otzaria/otzaria/pull/6310",
+      "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
+      "branch": "codex/6020-resolve-history-location-labels",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_a",
+      "related_issues": [
+        6020
+      ],
+      "scope": "Refs6020: display-onlyrefresh ofverifiedofficialbooknumeric historylabels frombreadcrumb; preservesnavigationtarget/anchor andpersonallabels; excludespersonal/attached/explicitversion. Fivefeaturefiles aboveisolated93e support.",
+      "review": "WorkerB production andWorkerC fixture reviews clean.",
+      "validation": {
+        "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
+        "tests_prepared": 32,
+        "resolver_sqlite_tests": 19,
+        "ui_tests": 13,
+        "result": "Draft withrun-ci; actualCIstarted, no localexecutionclaim.",
+        "local_execution_claimed": false
+      },
+      "dependencies": [
+        6290
+      ],
+      "workflows": [],
+      "checks": null,
+      "bad": [],
+      "pending": [],
+      "analyze_repair": {
+        "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
+        "scope": "4lintfindings only:prefer_initializing_formals×2,unnecessary_import,unnecessary_cast.",
+        "status": "Ownerpreparingfocusedpatch; awaitingotherFlutterresults beforecombinedheadupdate.",
+        "functional_failure_claimed": false
+      }
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6311,
+      "title": "ספריות מצורפות: בחירת מיקום חדש למסד מקושר תוך שימור זהות (#6158)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6311",
+      "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941",
+      "branch": "codex/6158-explicit-location-wip",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_b",
+      "related_issues": [
+        6158
+      ],
+      "scope": "Refs6158: explicitpicker rebind for oneattachedDBfile. Verifyidentity,preserveallregistryfields,updateoneJSONkeyatomically,recoverfailure,closehandles/rerouteoldselections. Foldertree/multiplekeysmigration remains separate.",
+      "review": "WorkerC core/UI/fixtures andfocusedcleanup reviewedclean;11featureblobs preserved.28ARBoverlaps checked,10newkeys unique.",
+      "dependencies": [
+        6290,
+        6278
+      ],
+      "validation": {
+        "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941",
+        "main_run": 46288194836,
+        "qa_run": 46288194819,
+        "tests_prepared": 33,
+        "repository_tests": 16,
+        "ui_tests": 17,
+        "result": "Draft/run-ci;actualCIstarted (attempt2labelgate). Nolocalexecutionclaim.",
+        "local_execution_claimed": false
+      },
+      "workflows": [],
+      "checks": null,
+      "pending": [],
+      "bad": [],
+      "ci_repair": {
+        "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941",
+        "analyze": "Testfixture constructsabstractPlatformFile forlockedAPI; productionnotimplicated.",
+        "qa": "QA tests passed;formatterfailure in2files.",
+        "fix": "Useexistingconcreteconstructor+exactformatterpatch;assertions/gatesunchanged.",
+        "status": "Ownerpreparingcombinedupdateafterrepositorytestresults."
       }
     }
   ],
@@ -12504,9 +12577,9 @@
         "status": "Preflight5/5; not final blocked classification."
       },
       "last_reported_commit": "00a204df",
-      "latest_checkpoint": "2bbe85526ebd8f27224f191e15dd63ba5be0f436",
+      "latest_checkpoint": "c7eb4b673c7b2c2ea8fcec7f145176f9e028c434",
       "contents_note": "6278Ready;6296 active+preparedformat;isolatedsemantic support;6158 WIP16repository+17UI tests unrun.",
-      "url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/batch-20261129/worker-b-checkpoint-1638.json"
+      "url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/batch-20261129/worker-b-checkpoint-1713.json"
     },
     "worker_a": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-a-recovery-20261129-095232/docs/issue-evidence/batch-20261129",
@@ -12529,7 +12602,7 @@
         ],
         "status": "Preflight5/5 complete; disposition is not claim of implementation."
       },
-      "latest_checkpoint": "3b367843cbaaef5c52fd99338b0efb3deabb5267",
+      "latest_checkpoint": "4c45ccfd952726dc5781820c4cf28517b1b4cde3",
       "url": "https://github.com/Otzaria/otzaria/commit/3b367843cbaaef5c52fd99338b0efb3deabb5267",
       "note": "Evidence formatting repaired; no source-code mutation.",
       "contents_note": "6273/6210 Ready with final evidence;6298ff8076;6112 unpub WIP due external ownership;4453 WIP2784e149, tests in progress, noPR."
@@ -12560,22 +12633,22 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 16:54:11 UTC",
-    "managed_total": 52,
-    "open_ready": 31,
+    "as_of": "2026-11-29 17:24:01 UTC",
+    "managed_total": 54,
+    "open_ready": 33,
     "open_draft": 2,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
       {
         "repo": "Otzaria/otzaria",
-        "number": 6296,
-        "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079"
+        "number": 6310,
+        "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003"
       },
       {
         "repo": "Otzaria/otzaria",
-        "number": 6304,
-        "head": "d7391e176bb963ffdbaf75310d9d080001af3543"
+        "number": 6311,
+        "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941"
       }
     ],
     "no_configured_checks": [
@@ -12867,7 +12940,7 @@
   },
   "active_work": {
     "worker_a": "6020 implementingdisplay-onlyhistoryresolver.4453externallyassigned; final92d402a8+23unrunreviewedtests preserved.168Ready.",
-    "worker_b": "6296 Draftfd4ad86e reviewedclosecleanupfix underCI;6158WIP18cf6f13 and6195WIPc8582e99 reviewed/unrun.5891sameaccountparallelownership,6069external6300; assessing6046/6033next.",
+    "worker_b": "6296Readyfd4,57feature+18FindRef firstattempt,fullCIgreen. Preparing6158manualrebindpublication on6278+93e,without6011.6195reviewedWIP follows;4614 nextfocusedcandidate.",
     "worker_c": "6223Ready4c7currentCIproof290cases.6304externallyupdatedtod739 after4304fixedfocus;onePDFexpectationcorrected,newCI46286188411.6080reviewed6d6733 WIP awaiting6304Ready."
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
@@ -16683,7 +16756,7 @@
       "builder": "worker_b"
     },
     "find_ref_fixture_proof": {
-      "fixture": "93e312c6",
+      "fixture": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
       "tested_head": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
       "pr": 6304,
       "run": 46282450022,
@@ -16794,6 +16867,19 @@
       "external_pr": 6267,
       "action": "Do not duplicate title-location chooser."
     },
+    "3671": {
+      "assignees": [
+        "yom-chadash"
+      ],
+      "status": "Anotheractor using sameaccount; externalPR6307 coverspaginatedcopy/export. Notrootclaimed."
+    },
+    "3855": {
+      "as_of": "2026-11-29T17:24:01Z",
+      "assignees": [
+        "yom-chadash"
+      ],
+      "action": "Root assigned verifiedself afterfreshopen/unassigned andnoopenPRrefchecks."
+    },
     "4453": {
       "as_of": "2026-11-29T16:29:04Z",
       "assignees": [
@@ -16805,6 +16891,26 @@
       "tests_prepared": 23,
       "peer_review": "B/C",
       "tests_run_locally": false
+    },
+    "4899": {
+      "as_of": "2026-11-29T17:06:58Z",
+      "assignees": [
+        "yom-chadash"
+      ],
+      "action": "Root assigned verifiedself afterfreshopen/unassigned andopenPRcoveragechecks."
+    },
+    "4922": {
+      "assignees": [
+        "Y-PLONI"
+      ],
+      "status": "Externalownership perA livepreflight; no duplicate."
+    },
+    "5518": {
+      "as_of": "2026-11-29T16:59:47Z",
+      "assignees": [
+        "yom-chadash"
+      ],
+      "action": "Root assigned authenticatedself afterfreshopen/unassignedcheck; activeworkerCpreparation."
     },
     "5639": {
       "as_of": "2026-11-29 15:59:12 UTC",
@@ -16910,6 +17016,12 @@
     "status": "Both existing PRs6210/6223 resolved and published Draft; no remaining confirmed merge conflicts in managed open set. Actual new-head CI pending."
   },
   "additional_progress": {
+    "3855": {
+      "owner": "worker_a",
+      "status": "Nextcandidate after6310; active contractreading, noPR.",
+      "scope": "Optionaldesktop topnavigation withoverflow andstatepreservation accordingtoexistingresearch.",
+      "published": false
+    },
     "4453": {
       "owner": "worker_a",
       "status": "Externallyassigned; reviewedwork preservedunpublished",
@@ -16922,6 +17034,23 @@
       "focus_review": "WorkerB clean; finalDD26callback/translation/control delta underBreview.",
       "scope_update": "Optional callback tells host tocloseonlycontent-overlaying pane; existingdefaults preserved.",
       "published": false
+    },
+    "4614": {
+      "owner": "worker_b",
+      "status": "Nextfocusedcandidate after6158/6195; readexistingresearch andverifycoveragebeforecode.",
+      "published": false
+    },
+    "4899": {
+      "owner": "worker_a",
+      "status": "covered_by_existing_open_pr; no root/team code created",
+      "scope": "Narrow absolute daf reference in parentheses inRif, grounded inexistingresearch; noPR.",
+      "published": false,
+      "repository": "Otzaria/LinkerToOtzaria",
+      "possible_external_coverage": {
+        "pr": 17,
+        "head": "dc807948317a7530acf7e6298207e779a96e0b70",
+        "status": "A verified code/process_batch/tests and author'sfullbookcaseRifBavaMetziaindex36→BavaMetzia5a. RuleisRif+singleBavlibase, excludesrelative/commentator/othertractate. Fullrelink/import remains releasework, notrunbyus."
+      }
     },
     "5272": {
       "owner": "worker_a",
@@ -16945,12 +17074,35 @@
       "review": "WorkerC reviewed canonicalCitation correction clean",
       "tests_verified": 9
     },
+    "5518": {
+      "owner": "worker_c",
+      "status": "Concrete preparation after6080; noPR",
+      "scope": "Directhistoryselection retainsduplicateanchoridentity andsnapshotgeneration/owner checks; no text_tab/JSONchange.",
+      "duplicate_check": "WorkerC freshPR5518search empty",
+      "published": false,
+      "tests_prepared": 27,
+      "production_files": 2
+    },
     "6020": {
       "owner": "worker_a",
-      "status": "Rootclaimedself; active display-onlyresolver implementation; noPR.",
-      "scope": "Refresh legacy numeric history display labels from available breadcrumb by source+book+index+cataloggeneration; preservetarget/anchor/personallabel.",
+      "status": "Draft; actualCIpending",
+      "scope": "Officialbook numericref displayrefresh only; excludespersonal/attached/explicitversion/personallabel. No historyfileprovidedbyreporter, soRefs scope.",
       "implementation_started": false,
-      "closure_policy": "Fullclosure onlyiforiginalcauseproven; otherwisepreciseRefs."
+      "closure_policy": "Fullclosure onlyiforiginalcauseproven; otherwisepreciseRefs.",
+      "wip": "b6eeddd05e21efa301fe43da29473f8e9441e0cf",
+      "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "files": 5,
+      "tests_prepared": 32,
+      "resolver_sqlite_tests": 19,
+      "ui_tests": 13,
+      "review": {
+        "production": "worker_b clean",
+        "fixtures": "worker_c clean"
+      },
+      "local_execution_claimed": false,
+      "published": true,
+      "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
+      "pr": 6310
     },
     "6080": {
       "owner": "worker_c",
@@ -16993,8 +17145,12 @@
       "ui_tests_prepared": 17,
       "reviewer": "worker_c",
       "review": "Core,UI wiring andfixtures reviewed; focusedcleanupreview completed.",
-      "published": false,
-      "local_execution_claimed": false
+      "published": true,
+      "local_execution_claimed": false,
+      "pr": 6311,
+      "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941",
+      "status": "Draft; actualCIrunning",
+      "tests_prepared": 33
     }
   },
   "ready_ci_metadata_audit": {
@@ -17028,6 +17184,13 @@
       "issue": 5938,
       "ready_pr": 6298,
       "note": "Error visibility fixed and tested. Unknown original download-failure cause remains separate; do not report complete original failure diagnosis."
+    }
+  },
+  "additional_external_coverage": {
+    "3671": {
+      "pr": 6307,
+      "head": "ab266feee65636d2033e63be64d9baf561b8b256",
+      "status": "OpenexternalPR; no duplicate."
     }
   }
 }
