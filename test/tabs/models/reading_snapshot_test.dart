@@ -181,6 +181,87 @@ void main() {
     }
   });
 
+  for (final paneOpen in [false, true]) {
+    for (final pageShape in [false, true]) {
+      test('מצב פאנל $paneOpen נשמר בשכפול ובשחזור (צורת הדף: $pageShape)', () {
+        final original = TextBookTab(
+          book: TextBook(title: 'בראשית'),
+          index: 0,
+          commentators: const ['ראשונים'],
+          showPageShapeView: pageShape,
+        );
+        addTearDown(original.dispose);
+        final saved = original.toJson()..['commentaryPaneOpen'] = paneOpen;
+        final restored = TextBookTab.fromJson(saved);
+        addTearDown(restored.dispose);
+        final clone = restored.clone() as TextBookTab;
+        addTearDown(clone.dispose);
+
+        for (final copy in [restored, clone]) {
+          expect(copy.toJson()['commentaryPaneOpen'], paneOpen);
+          expect(copy.toJson()['showPageShapeView'], pageShape);
+          expect(copy.commentators, ['ראשונים']);
+        }
+      });
+    }
+  }
+
+  test('שולחן עבודה משחזר מצב פאנל ובחירת מפרשים עצמאיים בשלוש כרטיסיות', () {
+    const choices = [
+      ['חז"ל'],
+      ['ראשונים'],
+      <String>[],
+    ];
+    const paneStates = [true, false, true];
+    final tabs = <TextBookTab>[];
+    for (var i = 0; i < choices.length; i++) {
+      final original = TextBookTab(
+        book: TextBook(title: 'בראשית'),
+        index: i,
+        commentators: choices[i],
+      );
+      final json = original.toJson()..['commentaryPaneOpen'] = paneStates[i];
+      original.dispose();
+      tabs.add(TextBookTab.fromJson(json));
+    }
+    final snapshot = UpdateCurrentWorkspaceTabs(
+      sourceWorkspaceId: 'commentary-workspace',
+      tabs: tabs,
+      activeTabIndex: 1,
+    );
+    for (final tab in tabs) {
+      tab.dispose();
+    }
+    final restored = snapshot.restoreTabs().cast<TextBookTab>();
+    addTearDown(() {
+      for (final tab in restored) {
+        tab.dispose();
+      }
+    });
+
+    expect(
+      restored.map((tab) => tab.toJson()['commentaryPaneOpen']),
+      paneStates,
+    );
+    expect(restored.map((tab) => tab.commentators), choices);
+    expect(restored.map((tab) => tab.index), [0, 1, 2]);
+  });
+
+  test('מצב פאנל חסר או פגום משאיר את ברירת המחדל לכרטיסיות ישנות', () {
+    final original = TextBookTab(book: TextBook(title: 'בראשית'), index: 0);
+    addTearDown(original.dispose);
+    final saved = original.toJson();
+    for (final json in [
+      saved,
+      for (final invalid in [null, 'true', 1, <String>[]])
+        {...saved, 'commentaryPaneOpen': invalid},
+    ]) {
+      final restored = TextBookTab.fromJson(json);
+      addTearDown(restored.dispose);
+      expect(restored.toJson().containsKey('commentaryPaneOpen'), isFalse);
+    }
+  });
+
   test('שחזור שולחן עבודה שומר בחירה בכל טאב גם אחרי טעינת המפרשים', () async {
     final directory = await Directory.systemTemp.createTemp(
       'commentator_tabs_',
