@@ -251,6 +251,13 @@ Future<String> _seedLibrary(Directory directory) async {
     db.execute(
       "INSERT INTO category (id, title, level) VALUES (2, 'ספרים', 0)",
     );
+    // tocText is normalized across books; entries retain their own source lines.
+    for (var i = 1; i <= 2; i++) {
+      db.execute(
+        'INSERT INTO tocText (id, text) VALUES (?, ?)',
+        [70 + i, i == 1 ? 'פרק מקור א' : 'פרק מקור ב'],
+      );
+    }
     for (final (id, sourceName) in [
       (7, 'אוצריא'),
       (8, 'דיקטה'),
@@ -273,16 +280,13 @@ Future<String> _seedLibrary(Directory directory) async {
         );
       }
       for (var i = 1; i <= 2; i++) {
-        final textId = id * 10 + i;
-        db.execute(
-          'INSERT INTO tocText (id, text) VALUES (?, ?)',
-          [textId, i == 1 ? 'פרק מקור א' : 'פרק מקור ב'],
-        );
+        final entryId = id * 10 + i;
+        final textId = 70 + i;
         db.execute(
           'INSERT INTO tocEntry '
           '(id, bookId, parentId, textId, level, lineId, lineIndex, '
           'isLastChild, hasChildren) VALUES (?, ?, NULL, ?, 1, ?, ?, ?, 0)',
-          [textId, id, textId, id * 10 + i, i, i == 2 ? 1 : 0],
+          [entryId, id, textId, id * 10 + i, i, i == 2 ? 1 : 0],
         );
       }
     }
