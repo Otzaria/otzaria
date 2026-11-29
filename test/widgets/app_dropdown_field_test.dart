@@ -549,6 +549,69 @@ void main() {
       expect(FocusManager.instance.primaryFocus, lastPinned);
     });
 
+    group('ברשימה ארוכה שנגללה אל הנבחר', () {
+      Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+      }
+
+      FocusNode focusOf(WidgetTester tester, Finder text) =>
+          Focus.of(tester.element(text));
+
+      Future<void> openLong(WidgetTester tester) async {
+        await pumpDropdown<String>(
+          tester,
+          value: 'v50',
+          entries: manyEntries,
+          pinnedEntries: pinned,
+          onSelected: (_) {},
+        );
+        await openMenu(tester);
+      }
+
+      testWidgets('החצים לא עוברים לפריטים שנגללו מאחורי האזור הקבוע', (
+        tester,
+      ) async {
+        await openLong(tester);
+        final p1 = focusOf(tester, find.text('קבוע ראשון'));
+        final p2 = focusOf(tester, find.text('קבוע שני'));
+        final viewportTop = tester
+            .getRect(find.byType(SingleChildScrollView))
+            .top;
+        final firstShown = [
+          for (var i = 0; i < 60; i++) focusOf(tester, inMenu('פריט $i')),
+        ].firstWhere((node) => node.rect.top >= viewportTop - 0.5);
+
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(FocusManager.instance.primaryFocus, p1);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(FocusManager.instance.primaryFocus, p2);
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(FocusManager.instance.primaryFocus, firstShown);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(FocusManager.instance.primaryFocus, p2);
+        await press(tester, LogicalKeyboardKey.arrowUp);
+        expect(FocusManager.instance.primaryFocus, p1);
+      });
+
+      testWidgets('Tab עובר על הקבועים לפי הסדר ואז לרשימה', (tester) async {
+        await openLong(tester);
+        await press(tester, LogicalKeyboardKey.tab);
+        expect(
+          FocusManager.instance.primaryFocus,
+          focusOf(tester, find.text('קבוע ראשון')),
+        );
+        await press(tester, LogicalKeyboardKey.tab);
+        expect(
+          FocusManager.instance.primaryFocus,
+          focusOf(tester, find.text('קבוע שני')),
+        );
+        await press(tester, LogicalKeyboardKey.tab);
+        final focused = FocusManager.instance.primaryFocus!.context!;
+        expect(Scrollable.maybeOf(focused), isNotNull);
+      });
+    });
+
     testWidgets('רשימה ריקה עם פריטים קבועים פותחת תפריט', (tester) async {
       String? selected;
       await pumpDropdown<String>(

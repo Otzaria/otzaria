@@ -625,34 +625,37 @@ class _AnchoredMenu<T> extends StatelessWidget {
                 namesRoute: true,
                 explicitChildNodes: true,
                 label: route.semanticLabel,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (pinnedCount > 0)
-                      Padding(
-                        padding: EdgeInsets.only(top: menuPadding.top),
-                        child: ListBody(
-                          children: [
-                            for (var i = 0; i < pinnedCount; i++) item(i),
-                          ],
+                child: _withPinnedTraversal(
+                  pinnedCount > 0,
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (pinnedCount > 0)
+                        Padding(
+                          padding: EdgeInsets.only(top: menuPadding.top),
+                          child: ListBody(
+                            children: [
+                              for (var i = 0; i < pinnedCount; i++) item(i),
+                            ],
+                          ),
+                        ),
+                      if (pinnedCount > 0 && route.items.isNotEmpty)
+                        PopupMenuDivider(height: route.dividerHeight),
+                      Flexible(
+                        child: SingleChildScrollView(
+                          padding: pinnedCount > 0
+                              ? menuPadding.copyWith(top: 0)
+                              : menuPadding,
+                          child: ListBody(
+                            children: [
+                              for (var i = pinnedCount; i < count; i++) item(i),
+                            ],
+                          ),
                         ),
                       ),
-                    if (pinnedCount > 0 && route.items.isNotEmpty)
-                      PopupMenuDivider(height: route.dividerHeight),
-                    Flexible(
-                      child: SingleChildScrollView(
-                        padding: pinnedCount > 0
-                            ? menuPadding.copyWith(top: 0)
-                            : menuPadding,
-                        child: ListBody(
-                          children: [
-                            for (var i = pinnedCount; i < count; i++) item(i),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -660,6 +663,62 @@ class _AnchoredMenu<T> extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+Widget _withPinnedTraversal(bool hasPinned, Widget menu) => !hasPinned
+    ? menu
+    : FocusTraversalGroup(
+        policy: _PinnedMenuTraversalPolicy(),
+        // מחזיק את הפוקוס בפתיחה, כדי שגם המקש הראשון יעבור דרך המדיניות.
+        child: Focus(autofocus: true, skipTraversal: true, child: menu),
+      );
+
+/// חצים עוברים בין האזור הקבוע לחלק הגלוי של הרשימה, ולא לפריטים שנגללו
+/// אל מאחורי האזור; Tab ושאר המעברים לפי סדר הפריטים.
+class _PinnedMenuTraversalPolicy extends WidgetOrderTraversalPolicy {
+  @override
+  bool inDirection(FocusNode currentNode, TraversalDirection direction) {
+    if (direction != TraversalDirection.up &&
+        direction != TraversalDirection.down) {
+      return super.inDirection(currentNode, direction);
+    }
+    final down = direction == TraversalDirection.down;
+    final scope = currentNode.nearestScope!;
+    final focused = scope.focusedChild;
+    final nodes = sortDescendants(scope.traversalDescendants, currentNode);
+    final pinned = nodes.where((n) => _viewportOf(n) == null).toList();
+    final list = nodes.where((n) => _viewportOf(n) != null).toList();
+    FocusNode? target;
+    if (!nodes.contains(focused)) {
+      target = down ? nodes.firstOrNull : pinned.lastOrNull;
+    } else if (pinned.isNotEmpty && list.isNotEmpty) {
+      final top = _viewportOf(list.first)!.top;
+      final firstShown = list.firstWhere(
+        (n) => n.rect.top >= top - 0.5,
+        orElse: () => list.first,
+      );
+      if (down && focused == pinned.last) target = firstShown;
+      if (!down && focused == firstShown) target = pinned.last;
+    }
+    if (target == null) return down ? next(currentNode) : previous(currentNode);
+    requestFocusCallback(
+      target,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    );
+    return true;
+  }
+
+  static Rect? _viewportOf(FocusNode node) {
+    final box =
+        Scrollable.maybeOf(node.context!)?.context.findRenderObject()
+            as RenderBox?;
+    return box == null
+        ? null
+        : MatrixUtils.transformRect(
+            box.getTransformTo(null),
+            Offset.zero & box.size,
+          );
   }
 }
 
