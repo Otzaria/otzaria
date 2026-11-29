@@ -20,8 +20,13 @@ import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/find_ref/find_ref_preference_store.dart';
 import 'package:otzaria/find_ref/find_ref_personal_books_setting.dart';
+import 'package:otzaria/find_ref/find_ref_fixed_part_store.dart';
+import 'package:otzaria/find_ref/find_ref_deep_link.dart';
+import 'package:otzaria/widgets/controls/toggle_pill.dart';
+import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/find_ref/bloc/find_ref_bloc.dart';
 import 'package:otzaria/find_ref/bloc/find_ref_event.dart';
+import 'package:otzaria/find_ref/bloc/find_ref_state.dart';
 import 'package:otzaria/find_ref/find_ref_recent_store.dart';
 import 'package:otzaria/find_ref/repository/db_commentator_entry.dart';
 import 'package:otzaria/find_ref/repository/db_reference_result.dart';
@@ -62,6 +67,7 @@ class _FakeRepository implements FindRefRepository {
   final Object? error;
   final List<DbCommentatorEntry> commentators;
   int calls = 0;
+  final List<String> queries = [];
   final List<bool> personalBooksFlags = [];
 
   @override
@@ -74,6 +80,7 @@ class _FakeRepository implements FindRefRepository {
     FindRefPreferences? preferences,
   }) async {
     calls++;
+    queries.add(ref);
     personalBooksFlags.add(includePersonalBooks);
     preferencesCalls.add(preferences);
     if (error != null) throw error!;
@@ -107,10 +114,15 @@ class _GatedRepository implements FindRefRepository {
   @override
   Stream<void> get userBooksChanges => const Stream.empty();
 
-  _GatedRepository({required this.first, required this.second});
+  _GatedRepository({
+    required this.first,
+    required this.second,
+    this.waitForFirst = false,
+  });
 
   final List<DbReferenceResult> first;
   final List<DbReferenceResult> second;
+  final bool waitForFirst;
   final Completer<void> gate = Completer<void>();
   int calls = 0;
 
@@ -123,7 +135,7 @@ class _GatedRepository implements FindRefRepository {
     bool includePersonalBooks = false,
     FindRefPreferences? preferences,
   }) async {
-    if (calls++ == 0) return first;
+    if (calls++ == 0 && !waitForFirst) return first;
     await gate.future;
     return second;
   }
@@ -240,11 +252,13 @@ Future<void> _pumpDialog(
   double textScale = 1.0,
   Object? error,
   FindRefRepository? repository,
+  FindRefBloc? existingBloc,
   FindRefDialogHost? host,
   NavigatorObserver? observer,
   String query = '',
   PluginFindRefService? externalService,
   bool queryFromLink = false,
+  bool preserveQuery = false,
 }) async {
   if (screenSize != null) {
     tester.view.physicalSize = screenSize;
@@ -257,18 +271,26 @@ Future<void> _pumpDialog(
   addTearDown(historyBloc.close);
   final navigationBloc = _IgnoringNavigationBloc();
   addTearDown(navigationBloc.close);
-  FocusRepository().findRefSearchController.text = query;
-  final bloc = FindRefBloc(
-    findRefRepository: repository ?? _FakeRepository(results, error: error),
-    externalService: externalService,
-  );
+  final queryController = FocusRepository().findRefSearchController;
+  if (!preserveQuery) {
+    queryController.useFixedPart();
+    queryController.text = query;
+  }
+  final bloc =
+      existingBloc ??
+      FindRefBloc(
+        findRefRepository: repository ?? _FakeRepository(results, error: error),
+        externalService: externalService,
+      );
   // כמו runDetectionDeepLink: האיתור נשלח לפני שהדיאלוג נפתח.
-  if (queryFromLink) bloc.add(SearchRefRequested(query));
+  if (queryFromLink) {
+    runDetectionDeepLink(query, controller: queryController, bloc: bloc);
+  }
   addTearDown(() async {
     // Dispose the dialog and deliver its cancellation before closing the Bloc.
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
-    await bloc.close();
+    if (existingBloc == null) await bloc.close();
   });
 
   // עץ ריק ביניים מכריח יצירה מחדש של ה-State — פתיחה חדשה של הדיאלוג,
@@ -337,6 +359,26 @@ List<String> _chipLabels(WidgetTester tester) => [
       .map((chip) => (chip.label as Text).data!),
 ];
 
+Finder _toggle(String label) => find.descendant(
+  of: find.byWidgetPredicate((w) => w is AppTogglePill && w.label == label),
+  matching: find.byType(Switch),
+);
+
+Finder _variableField() => find.byWidgetPredicate(
+  (w) =>
+      w is RtlTextField &&
+      identical(w.controller, FocusRepository().findRefSearchController),
+);
+
+Finder _fixedField() => find.byWidgetPredicate(
+  (w) => w is RtlTextField && w.decoration?.labelText == 'חלק קבוע',
+);
+
+Future<void> _enableFixedPart([String text = 'עירובין']) async {
+  await FindRefFixedPartStore.saveText(text);
+  await FindRefFixedPartStore.saveEnabled(true);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -344,13 +386,414 @@ void main() {
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
 
-  setUp(() {
+  setUp(() async {
+    await FindRefFixedPartStore.saveEnabled(false);
+    await FindRefFixedPartStore.saveText('');
+    FocusRepository().findRefSearchController.lastDialogQuery = null;
     FindRefRecentStore.clear();
     // איפוס היסט הדוגמאות כדי שהחלון המוצג יהיה צפוי בכל בדיקה.
     FindRefDialog.resetExamplesRotationForTesting();
     // המתג נקרא מההגדרות בבניית ה-State, ולכן בדיקה שמפעילה אותו הייתה
     // משפיעה על הבדיקות שאחריה.
     Settings.setValue<bool>('key-find-ref-include-personal-books', false);
+  });
+
+  group('חלק קבוע', () {
+    testWidgets('שחזור פוקוס מחזיר לשדה הקבוע או המשתנה האחרון', (
+      tester,
+    ) async {
+      await _enableFixedPart();
+      await _pumpDialog(tester);
+      for (final field in [_fixedField, _variableField]) {
+        await tester.showKeyboard(field());
+        final focus = tester.widget<RtlTextField>(field()).focusNode!;
+        expect(focus.hasFocus, isTrue);
+        focus.unfocus();
+        await tester.pump();
+        FocusRepository().restoreNowForTesting();
+        await tester.pump();
+        expect(focus.hasFocus, isTrue);
+      }
+    });
+
+    for (final width in [360.0, 720.0]) {
+      for (final textScale in [1.0, 1.6]) {
+        testWidgets('שדות ומתג הקיבוע גלויים ברוחב $width בגופן $textScale', (
+          tester,
+        ) async {
+          await _enableFixedPart();
+          await _pumpDialog(
+            tester,
+            query: 'ב',
+            results: [_ref('עירובין ב')],
+            screenSize: Size(width, 800),
+            textScale: textScale,
+          );
+          await tester.pump(_pastDebounce);
+          await tester.pumpAndSettle();
+          final viewport = tester.getRect(
+            find
+                .ancestor(
+                  of: _variableField(),
+                  matching: find.byType(SingleChildScrollView),
+                )
+                .first,
+          );
+          final toggle = tester.getRect(_toggle('חלק קבוע'));
+          expect(
+            tester.getRect(_fixedField()).top,
+            greaterThanOrEqualTo(viewport.top),
+          );
+          expect(toggle.bottom, lessThanOrEqualTo(viewport.bottom));
+          expect(_toggle('חלק קבוע').hitTestable(), findsOneWidget);
+          expect(
+            toggle.bottom,
+            lessThanOrEqualTo(tester.getRect(find.byType(ListTile).first).top),
+          );
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    for (final loading in [false, true]) {
+      testWidgets(
+        'שינוי קיבוע בין פתיחות מבטל בקשה מקומית שטרם הסתיימה (loading: $loading)',
+        (tester) async {
+          await _enableFixedPart();
+          final repo = _GatedRepository(
+            first: const [],
+            second: [_ref('עירובין ב')],
+            waitForFirst: true,
+          );
+          final bloc = FindRefBloc(findRefRepository: repo);
+          addTearDown(bloc.close);
+          addTearDown(() {
+            if (!repo.gate.isCompleted) repo.gate.complete();
+          });
+          await _pumpDialog(tester, existingBloc: bloc);
+          await tester.enterText(_variableField(), 'ב');
+          if (loading) {
+            await tester.pump(_pastDebounce);
+            expect(bloc.state, isA<FindRefLoading>());
+          } else {
+            expect(bloc.state, isA<FindRefInitial>());
+          }
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await FindRefFixedPartStore.saveEnabled(false);
+          await _pumpDialog(tester, existingBloc: bloc, query: 'ב');
+          await tester.pump(_pastDebounce);
+          repo.gate.complete();
+          await tester.pumpAndSettle();
+          expect(
+            bloc.state,
+            isA<FindRefSuccess>().having((s) => s.refs, 'refs', isEmpty),
+          );
+          expect(find.byType(ListTile), findsNothing);
+          await tester.showKeyboard(_variableField());
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+          await tester.pumpAndSettle();
+          expect(FindRefRecentStore.load(), isEmpty);
+        },
+      );
+    }
+
+    testWidgets('כיבוי בחלון אחר בין פתיחות פוסל את תוצאות הקידומת', (
+      tester,
+    ) async {
+      await _enableFixedPart();
+      final repo = _FakeRepository([_ref('עירובין ב')]);
+      final bloc = FindRefBloc(findRefRepository: repo);
+      addTearDown(bloc.close);
+      await _pumpDialog(tester, existingBloc: bloc, query: 'ב');
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      expect(repo.queries, ['עירובין ב']);
+      expect((bloc.state as FindRefSuccess).query, 'עירובין ב');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await FindRefFixedPartStore.saveEnabled(false);
+      await _pumpDialog(tester, existingBloc: bloc, query: 'ב');
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      expect(
+        bloc.state,
+        isA<FindRefSuccess>().having((s) => s.refs, 'refs', isEmpty),
+      );
+      expect(_fixedField(), findsNothing);
+      expect(find.byType(ListTile), findsNothing);
+      await tester.showKeyboard(_variableField());
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(FindRefRecentStore.load(), isEmpty);
+    });
+
+    testWidgets('שתי פתיחות מחליפות רק את הדף ושומרות את שם המסכת', (
+      tester,
+    ) async {
+      final first = _FakeRepository([_ref('עירובין ב')]);
+      await _pumpDialog(tester, repository: first);
+      await tester.tap(_toggle('חלק קבוע'));
+      await tester.pump();
+      await tester.enterText(_fixedField(), 'עירובין');
+      await tester.enterText(_variableField(), 'ב');
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      expect(first.queries, ['עירובין ב']);
+      expect(FindRefFixedPartStore.text, 'עירובין');
+      expect(FindRefFixedPartStore.enabled, isTrue);
+
+      final second = _FakeRepository([_ref('עירובין ג')]);
+      await _pumpDialog(tester, query: 'ב', repository: second);
+      expect(
+        tester.widget<RtlTextField>(_fixedField()).controller!.text,
+        'עירובין',
+      );
+      final controller = FocusRepository().findRefSearchController;
+      expect(controller.text, 'ב');
+      expect(
+        controller.selection,
+        const TextSelection(baseOffset: 0, extentOffset: 1),
+      );
+      await tester.enterText(_variableField(), 'ג');
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      expect(second.queries, ['עירובין ג']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ניקוי המשתנה שומר קיבוע; כיבוי חוזר למקור הרגיל', (
+      tester,
+    ) async {
+      await _enableFixedPart();
+      final repo = _FakeRepository([_ref('עירובין ב')]);
+      await _pumpDialog(tester, repository: repo);
+      await tester.enterText(_variableField(), 'ב');
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      final clear = find.descendant(
+        of: _variableField(),
+        matching: find.byTooltip('נקה'),
+      );
+      await tester.tap(clear);
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      expect(FocusRepository().findRefSearchController.text, isEmpty);
+      expect(FindRefFixedPartStore.text, 'עירובין');
+      expect(FindRefFixedPartStore.enabled, isTrue);
+      expect(repo.queries, ['עירובין ב']);
+      expect(find.byType(ListTile), findsNothing);
+
+      await tester.enterText(_variableField(), 'ג');
+      await tester.pump(_pastDebounce);
+      await tester.tap(_toggle('חלק קבוע'));
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      expect(_fixedField(), findsNothing);
+      expect(FocusRepository().findRefSearchController.text, 'ג');
+      expect(FindRefFixedPartStore.enabled, isFalse);
+      expect(FindRefFixedPartStore.text, 'עירובין');
+      await tester.enterText(_variableField(), 'שבת ד');
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      expect(repo.queries.last, 'שבת ד');
+    });
+
+    testWidgets('Enter בדף בן אות אחת ממתין לשאילתה המורכבת', (tester) async {
+      await _enableFixedPart();
+      final repo = _GatedRepository(
+        first: [_ref('עירובין ב')],
+        second: [_ref('עירובין ג')],
+      );
+      addTearDown(() {
+        if (!repo.gate.isCompleted) repo.gate.complete();
+      });
+      await _pumpDialog(tester, repository: repo);
+      await tester.enterText(_variableField(), 'ב');
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      await tester.enterText(_variableField(), 'ג');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump(_pastDebounce);
+      expect(FindRefRecentStore.load(), isEmpty);
+      repo.gate.complete();
+      await tester.pumpAndSettle();
+      expect(FindRefRecentStore.load(), ['עירובין ג']);
+    });
+
+    testWidgets('שינוי החלק הקבוע מבטל Enter שממתין לתוצאות קודמות', (
+      tester,
+    ) async {
+      await _enableFixedPart();
+      final repo = _GatedRepository(
+        first: [_ref('עירובין ב')],
+        second: [_ref('תוצאה חדשה')],
+      );
+      addTearDown(() {
+        if (!repo.gate.isCompleted) repo.gate.complete();
+      });
+      await _pumpDialog(tester, repository: repo);
+      await tester.enterText(_variableField(), 'ב');
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      await tester.enterText(_variableField(), 'ג');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump(_pastDebounce);
+      await tester.enterText(_fixedField(), 'ברכות');
+      await tester.pump(_pastDebounce);
+      repo.gate.complete();
+      await tester.pumpAndSettle();
+      expect(FindRefRecentStore.load(), isEmpty);
+      await tester.showKeyboard(_variableField());
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(FindRefRecentStore.load(), ['ברכות ג']);
+    });
+
+    testWidgets('הצעה מלאה עוקפת קיבוע ונשמרת בהיסטוריה בלי קידומת כפולה', (
+      tester,
+    ) async {
+      await _enableFixedPart();
+      FindRefRecentStore.remember('שבת ב');
+      final repo = _FakeRepository([_ref('שבת ב')]);
+      await _pumpDialog(tester, repository: repo);
+      await tester.ensureVisible(find.text('שבת ב'));
+      await tester.tap(find.text('שבת ב'));
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      expect(repo.queries, ['שבת ב']);
+      expect(FocusRepository().findRefSearchController.text, 'שבת ב');
+      expect(find.text('המקור המלא שנבחר נשלח ללא החלק הקבוע'), findsOneWidget);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(FindRefRecentStore.load(), ['שבת ב']);
+      expect(FindRefFixedPartStore.text, 'עירובין');
+      expect(FindRefFixedPartStore.enabled, isTrue);
+    });
+
+    for (final alreadyOpen in [false, true]) {
+      testWidgets('קישור איתור מלא עוקף קיבוע (פתוח: $alreadyOpen)', (
+        tester,
+      ) async {
+        await _enableFixedPart();
+        final repo = _FakeRepository([_ref('שבת ב')]);
+        await _pumpDialog(
+          tester,
+          repository: repo,
+          query: alreadyOpen ? '' : 'שבת ב',
+          queryFromLink: !alreadyOpen,
+        );
+        if (alreadyOpen) {
+          runDetectionDeepLink(
+            'שבת ב',
+            controller: FocusRepository().findRefSearchController,
+            bloc: tester
+                .element(find.byType(FindRefDialog))
+                .read<FindRefBloc>(),
+          );
+        }
+        await tester.pump(_pastDebounce);
+        await tester.pump();
+        expect(repo.queries, ['שבת ב']);
+        await tester.showKeyboard(_variableField());
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(FindRefRecentStore.load(), ['שבת ב']);
+        expect(repo.preferencesCalls.single, isNull);
+      });
+    }
+
+    testWidgets('הדבקת קישור בשדה מטופלת לפני צירוף החלק הקבוע', (
+      tester,
+    ) async {
+      await _enableFixedPart();
+      final repo = _FakeRepository([_ref('שבת ב')]);
+      await _pumpDialog(tester, repository: repo);
+      final uri = Uri(
+        scheme: 'otzaria',
+        host: 'open',
+        path: '/detection',
+        queryParameters: {'q': 'שבת ב'},
+      );
+      await tester.enterText(_variableField(), uri.toString());
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      expect(repo.queries, ['שבת ב']);
+      expect(FocusRepository().findRefSearchController.text, 'שבת ב');
+      expect(FindRefFixedPartStore.enabled, isTrue);
+    });
+
+    testWidgets('שינוי הקיבוע אינו מוסיף קידומת למקור מלא שכבר נבחר', (
+      tester,
+    ) async {
+      await _enableFixedPart();
+      final repo = _FakeRepository([_ref('שבת ב')]);
+      await _pumpDialog(
+        tester,
+        repository: repo,
+        query: 'שבת ב',
+        queryFromLink: true,
+      );
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      await tester.enterText(_fixedField(), 'ברכות');
+      await tester.pump(_pastDebounce);
+      await tester.tap(_toggle('חלק קבוע'));
+      await tester.pump(_pastDebounce);
+      await tester.tap(_toggle('חלק קבוע'));
+      await tester.pump(_pastDebounce);
+      expect(repo.queries.every((query) => query == 'שבת ב'), isTrue);
+      expect(FocusRepository().findRefSearchController.isFullQuery, isTrue);
+
+      await tester.enterText(_variableField(), 'ג');
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      expect(repo.queries.last, 'ברכות ג');
+    });
+
+    testWidgets('קישור מלא שנמסר בין פתיחות נשאר בלי החלק הקבוע', (
+      tester,
+    ) async {
+      await _enableFixedPart();
+      final repo = _FakeRepository([_ref('תוצאה')]);
+      final bloc = FindRefBloc(findRefRepository: repo);
+      addTearDown(bloc.close);
+      await _pumpDialog(tester, existingBloc: bloc, query: 'ב');
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      expect(repo.queries, ['עירובין ב']);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      runDetectionDeepLink(
+        'שבת ב',
+        controller: FocusRepository().findRefSearchController,
+        bloc: bloc,
+      );
+      await _pumpDialog(tester, existingBloc: bloc, preserveQuery: true);
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      expect(repo.queries, ['עירובין ב', 'שבת ב']);
+      expect(repo.preferencesCalls.last, isNull);
+      expect(FocusRepository().findRefSearchController.isFullQuery, isTrue);
+      expect((bloc.state as FindRefSuccess).query, 'שבת ב');
+    });
+
+    testWidgets('מתג ספרים אישיים מרענן גם דף קצר עם החלק הקבוע', (
+      tester,
+    ) async {
+      await _enableFixedPart();
+      final repo = _FakeRepository([_ref('עירובין ב')]);
+      await _pumpDialog(tester, repository: repo);
+      await tester.enterText(_variableField(), 'ב');
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      await tester.tap(_toggle('כלול ספרים אישיים'));
+      await tester.pump(_pastDebounce);
+      await tester.pump();
+      expect(repo.queries, ['עירובין ב', 'עירובין ב']);
+      expect(repo.personalBooksFlags, [false, true]);
+    });
   });
 
   group('native-only without reference opt-in', () {
@@ -734,9 +1177,9 @@ void main() {
       );
 
       final sessions = PluginSearchFieldSessionService.instance;
-      final binding =
-          tester.state(find.byType(PluginSearchFieldActions))
-              as PluginSearchFieldBinding;
+      final binding = tester.state(
+        find.byType(PluginSearchFieldActions),
+      ) as PluginSearchFieldBinding;
       final session = sessions.sessionFor(binding, 'voice', 'dictate')!;
       sessions.setFieldText('voice', session.id, 'שמות פרק ב');
       await tester.pump(_pastDebounce);
@@ -1304,7 +1747,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_titleStyleOf(tester, 'בראשית פרק ב')?.fontWeight, FontWeight.w600);
 
-    await tester.tap(find.byType(Switch));
+    await tester.tap(_toggle('כלול ספרים אישיים'));
     await tester.pump(_pastDebounce);
     await tester.pump();
 
@@ -1619,7 +2062,7 @@ void main() {
       matching: find.byType(ListTile),
     );
     expect(tester.widget<ListTile>(tile).onTap, isNotNull);
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(tester.widget<Switch>(_toggle('כלול ספרים אישיים')).value, isTrue);
     expect(repo.personalBooksFlags, [false, true]);
   });
 
@@ -1635,7 +2078,7 @@ void main() {
 
     await FindRefPersonalBooksSetting.save(true);
     await tester.pump();
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(tester.widget<Switch>(_toggle('כלול ספרים אישיים')).value, isTrue);
     // Enter לפני שהחיפוש החוזר הסתיים ממתין לו ופותח את תוצאתו.
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump(_pastDebounce);
@@ -1678,7 +2121,7 @@ void main() {
 
           expect(repo.personalBooksFlags, [initialValue]);
           expect(
-            tester.widget<Switch>(find.byType(Switch)).value,
+            tester.widget<Switch>(_toggle('כלול ספרים אישיים')).value,
             initialValue,
           );
           final tile = find.ancestor(

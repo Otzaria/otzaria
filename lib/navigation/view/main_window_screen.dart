@@ -1443,8 +1443,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       final result = await showTwoActionsDialog(
         context: context,
         title: 'נדרש איפוס אינדקס',
-        content:
-            'האינדקס הקיים אינו מעודכן ביחס לשינויים האחרונים בחיפוש. עד שתבצע איפוס ואינדוקס מחדש, ייתכן שחלק מיכולות החיפוש לא יעבדו כראוי.',
+        content: 'האינדקס הקיים אינו מעודכן ביחס לשינויים האחרונים בחיפוש. עד שתבצע איפוס ואינדוקס מחדש, ייתכן שחלק מיכולות החיפוש לא יעבדו כראוי.',
         cancelText: 'אחר כך',
         confirmText: 'אפס ועדכן',
       );
@@ -2696,9 +2695,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
 
   void _openTourFindRef() {
     final focusRepository = context.read<FocusRepository>();
-    focusRepository.findRefSearchController.text = 'בראשית';
-    focusRepository.findRefSearchController.selection =
-        const TextSelection.collapsed(offset: 'בראשית'.length);
+    focusRepository.findRefSearchController.setFullQuery('בראשית');
     context.read<FindRefBloc>().add(const SearchRefRequested('בראשית'));
     _handleFindRefOpen(context, closeIfOpen: false, transparentBarrier: true);
     _scheduleBringTourOverlayToFront(remainingFrames: 6);

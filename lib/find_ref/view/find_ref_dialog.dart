@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart' show bookIdentity;
@@ -25,6 +26,7 @@ import 'package:otzaria/search/view/layout_fix_suggestion_banner.dart';
 import 'package:otzaria/find_ref/bloc/find_ref_event.dart';
 import 'package:otzaria/find_ref/bloc/find_ref_state.dart';
 import 'package:otzaria/find_ref/find_ref_deep_link.dart';
+import 'package:otzaria/find_ref/find_ref_fixed_part_store.dart';
 import 'package:otzaria/find_ref/find_ref_personal_books_setting.dart';
 import 'package:otzaria/find_ref/find_ref_recent_store.dart';
 import 'package:otzaria/find_ref/repository/db_reference_result.dart';
@@ -163,8 +165,14 @@ class _FindRefDialogState extends State<FindRefDialog> {
   int? _checkAnchor;
   bool _openingResults = false;
   bool _queryIsEmpty = true;
+  final _fixedPartController = TextEditingController(
+    text: FindRefFixedPartStore.text,
+  );
+  final _fixedPartFocusNode = FocusNode();
+  bool _useFixedPart = FindRefFixedPartStore.enabled;
+  bool _restoreFixedPartFocus = false;
 
-  /// השאילתה המנורמלת שבשדה. תוצאות של שאילתה אחרת מוצגות אך אינן נפתחות.
+  /// השאילתה המורכבת והמנורמלת. תוצאות של שאילתה אחרת אינן נפתחות.
   final ValueNotifier<String> _typedQuery = ValueNotifier<String>('');
 
   /// Enter נלחץ לפני שהגיעו תוצאות לשאילתה שבשדה — התוצאה הראשונה שלה
@@ -212,6 +220,10 @@ class _FindRefDialogState extends State<FindRefDialog> {
     super.initState();
     _focus = FocusRepository.of(context);
     _findRefBloc = context.read<FindRefBloc>();
+    _fixedPartFocusNode.addListener(() {
+      if (_fixedPartFocusNode.hasFocus) _restoreFixedPartFocus = true;
+    });
+    _focus.findRefSearchFocusNode.addListener(_rememberVariableFocus);
     _defaultHost = _MainWindowFindRefHost(
       AppWindowKeys.of(context).mainWindowScreen,
     );
@@ -241,16 +253,22 @@ class _FindRefDialogState extends State<FindRefDialog> {
     // מבוצע מיד ולא ב-postFrameCallback כדי למנוע אובדן פוקוס באנדרואיד
     final controller = _focus.findRefSearchController;
     _queryIsEmpty = controller.text.isEmpty;
-    _typedQuery.value = FindRefBloc.normalizeQuery(controller.text);
+    _typedQuery.value = FindRefBloc.normalizeQuery(_queryFor(controller.text));
     controller.addListener(_onQueryTextChanged);
     if (controller.text.isNotEmpty) {
       controller.selection = TextSelection(
         baseOffset: 0,
         extentOffset: controller.text.length,
       );
-      // גם סדר מותאם שההעדפות שלו השתנו מאז מתבקש מחדש.
+      final shown = _findRefBloc.state;
+      // גם קיבוע או סדר מותאם שהשתנו מאז הפתיחה הקודמת מחייבים רענון.
       if (_findRefBloc.externalService.hasProviders ||
-          _findRefBloc.shownOrderIsStale) {
+          _findRefBloc.shownOrderIsStale ||
+          shown is FindRefSuccess &&
+              FindRefBloc.normalizeQuery(shown.query) != _typedQuery.value ||
+          controller.lastDialogQuery != null &&
+              controller.lastDialogQuery != _typedQuery.value ||
+          _useFixedPart && !controller.isFullQuery) {
         _dispatchSearch(controller.text);
       }
     }
@@ -258,11 +276,11 @@ class _FindRefDialogState extends State<FindRefDialog> {
     // רישום כ-active restorer כדי שהדיאלוג יקבל שחזור פוקוס לאחר אירועי חלון
     _focusRestorer = _focus.registerActiveRestorer(
       restore: () {
-        if (mounted) _focus.findRefSearchFocusNode.requestFocus();
+        if (mounted) _queryFocusNode.requestFocus();
       },
       canRestore: () =>
           mounted &&
-          _focus.findRefSearchFocusNode.canRequestFocus &&
+          _queryFocusNode.canRequestFocus &&
           (ModalRoute.of(context)?.isCurrent ?? false),
     );
 
@@ -274,6 +292,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
 
   @override
   void dispose() {
+    _focus.findRefSearchController.lastDialogQuery = _typedQuery.value;
     final state = _findRefBloc.state;
     if (!_findRefBloc.isClosed &&
         (_findRefBloc.externalService.hasProviders ||
@@ -289,6 +308,9 @@ class _FindRefDialogState extends State<FindRefDialog> {
     _focus.findRefSearchController.removeListener(
       _onQueryTextChanged,
     );
+    _focus.findRefSearchFocusNode.removeListener(_rememberVariableFocus);
+    _fixedPartController.dispose();
+    _fixedPartFocusNode.dispose();
     _selectedIndex.dispose();
     _checked.dispose();
     _typedQuery.dispose();
@@ -300,7 +322,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
   /// כפתור הניקוי תלוי רק בשאלה אם השדה ריק — בנייה מחדש רק כשזה מתהפך.
   void _onQueryTextChanged() {
     final text = _focus.findRefSearchController.text;
-    final normalized = FindRefBloc.normalizeQuery(text);
+    final normalized = FindRefBloc.normalizeQuery(_queryFor(text));
     // גם שינוי שלא דרך ההקלדה (קישור איתור חיצוני) מבטל Enter ממתין.
     if (normalized != _typedQuery.value) {
       _pendingEnter = false;
@@ -313,6 +335,27 @@ class _FindRefDialogState extends State<FindRefDialog> {
     }
   }
 
+  FocusNode get _queryFocusNode => _useFixedPart && _restoreFixedPartFocus
+      ? _fixedPartFocusNode
+      : _focus.findRefSearchFocusNode;
+
+  void _rememberVariableFocus() {
+    if (_focus.findRefSearchFocusNode.hasFocus) _restoreFixedPartFocus = false;
+  }
+
+  String _queryFor(String text) => _isDeepLinkText(text)
+      ? text
+      : _focus.findRefSearchController.compose(
+          text,
+          fixedPart: _fixedPartController.text,
+          enabled: _useFixedPart,
+        );
+
+  void _fixedPartChanged() {
+    _onQueryTextChanged();
+    _dispatchSearch(_focus.findRefSearchController.text);
+  }
+
   /// ההגדרה היא המקור היחיד: חלון אחר או קישור עשויים לשנות אותה בזמן
   /// שהדיאלוג פתוח, ובלי עדכון התוצאות לא היו נחשבות עדכניות לעולם.
   void _syncPersonalBooksToggle() {
@@ -323,12 +366,12 @@ class _FindRefDialogState extends State<FindRefDialog> {
     // הבלוק מבטל אותו ומדלג על חיפוש חוזר כשכבר מוצגות אותן תוצאות.
     final bloc = context.read<FindRefBloc>();
     final text = _focus.findRefSearchController.text;
-    if (text.length >= 2) {
+    if (_queryFor(text).length >= 2) {
       _selectedIndex.value = 0;
       _clearChecked();
       bloc.add(
         SearchRefRequested(
-          text,
+          _queryFor(text),
           includePersonalBooks: stored,
           personalized: true,
         ),
@@ -344,7 +387,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     _pendingEnter = false;
     context.read<FindRefBloc>().add(
       SearchRefRequested(
-        text,
+        _queryFor(text),
         includePersonalBooks: includePersonalBooks ?? _includePersonalBooks,
         personalized: true,
       ),
@@ -381,7 +424,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     if (selection == _lastVisibilitySelection) return;
     _lastVisibilitySelection = selection;
     _clearChecked();
-    final query = _focus.findRefSearchController.text;
+    final query = _queryFor(_focus.findRefSearchController.text);
     _visibilityRevision++;
     final bloc = context.read<FindRefBloc>();
     _supersededVisibilityState = bloc.state is FindRefSuccess
@@ -1047,15 +1090,14 @@ class _FindRefDialogState extends State<FindRefDialog> {
   void _applySuggestion(String suggestion) {
     final focusRepository = context.read<FocusRepository>();
     final controller = focusRepository.findRefSearchController;
-    controller.text = suggestion;
-    controller.selection = TextSelection.collapsed(offset: suggestion.length);
+    controller.setFullQuery(suggestion);
     _dispatchSearch(suggestion);
     focusRepository.findRefSearchFocusNode.requestFocus();
   }
 
   void _retrySearch() {
     _pendingEnter = false;
-    final query = context.read<FocusRepository>().findRefSearchController.text;
+    final query = _queryFor(_focus.findRefSearchController.text);
     context.read<FindRefBloc>().add(
       SearchRefRequested(
         query,
@@ -1136,6 +1178,30 @@ class _FindRefDialogState extends State<FindRefDialog> {
             _sectionLabel(context.settingsText('מה לאתר')),
             const SizedBox(height: 8),
           ],
+          if (_useFixedPart) ...[
+            RtlTextField(
+              controller: _fixedPartController,
+              focusNode: _fixedPartFocusNode,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                labelText: context.settingsText('חלק קבוע'),
+                hintText: context.settingsText('לדוגמה: עירובין'),
+                suffixIcon: OtzariaSearchClearButton(
+                  controller: _fixedPartController,
+                  onCleared: () {
+                    unawaited(FindRefFixedPartStore.saveText(''));
+                    _fixedPartChanged();
+                  },
+                ),
+              ),
+              onChanged: (value) {
+                unawaited(FindRefFixedPartStore.saveText(value));
+                _fixedPartChanged();
+              },
+              onSubmitted: (_) => _focus.findRefSearchFocusNode.requestFocus(),
+            ),
+            const SizedBox(height: AppTokens.spaceSM),
+          ],
           ListenableBuilder(
             listenable: PluginSearchFieldActionsRegistry.instance,
             builder: (context, _) => _buildQueryField(
@@ -1159,6 +1225,17 @@ class _FindRefDialogState extends State<FindRefDialog> {
             runSpacing: 4,
             children: [
               _buildPersonalBooksToggle(),
+              AppTogglePill(
+                label: context.settingsText('חלק קבוע'),
+                tooltip: context.settingsText('צרף חלק קבוע לפני המקור שהוקלד'),
+                value: _useFixedPart,
+                onChanged: (value) {
+                  setState(() => _useFixedPart = value);
+                  unawaited(FindRefFixedPartStore.saveEnabled(value));
+                  _fixedPartChanged();
+                  if (!value) _focus.findRefSearchFocusNode.requestFocus();
+                },
+              ),
               if (isLoading || state is FindRefSuccess && state.externalPending)
                 const SizedBox(
                   width: 12,
@@ -1180,6 +1257,24 @@ class _FindRefDialogState extends State<FindRefDialog> {
                 ),
             ],
           ),
+          if (_useFixedPart)
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _focus.findRefSearchController,
+              builder: (context, _, _) =>
+                  _focus.findRefSearchController.isFullQuery
+                  ? Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        top: AppTokens.spaceSM,
+                      ),
+                      child: Text(
+                        context.settingsText(
+                          'המקור המלא שנבחר נשלח ללא החלק הקבוע',
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
         ],
       ),
     );
@@ -1272,7 +1367,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
     if (!_isCurrentSuccess(state)) {
       // במצב שגיאה אין תוצאות שבדרך — פתיחה ממתינה הייתה קופצת בניסיון חוזר.
       _pendingEnter =
-          value.length >= 2 &&
+          _queryFor(value).length >= 2 &&
           (state is FindRefLoading ||
               state is FindRefSuccess ||
               state is FindRefInitial);
@@ -1349,7 +1444,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
             .read<FocusRepository>()
             .findRefSearchController
             .text;
-        if (text.length >= 2) {
+        if (_queryFor(text).length >= 2) {
           _dispatchSearch(text, includePersonalBooks: v);
         }
       },
@@ -1427,10 +1522,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
         if (state is FindRefSuccess && state.externalPending) {
           return const _DelayedLoader();
         }
-        final query = context
-            .read<FocusRepository>()
-            .findRefSearchController
-            .text;
+        final query = _queryFor(_focus.findRefSearchController.text);
         if (state is FindRefSuccess && query.length >= 3) {
           return _buildEmptyState(context, query);
         }
@@ -1992,9 +2084,16 @@ class _FindRefDialogState extends State<FindRefDialog> {
     // insetPadding של Dialog מתווסף ל-viewInsets (המקלדת במובייל), ולכן
     // הגובה הפנוי נמדד אחרי הורדתם — אחרת הדיאלוג נחתך כשהמקלדת עולה.
     final maxHeight = screenSize.height - media.viewInsets.vertical - 24;
+    // השדה הנוסף מגדיל גם את הדיאלוג, כדי להשאיר מקום לרשימת התוצאות.
+    final fixedPartHeight = _useFixedPart
+        ? media.textScaler
+                  .clamp(maxScaleFactor: 1.6)
+                  .scale(kMinInteractiveDimension) +
+              AppTokens.spaceSM
+        : 0.0;
     final dialogHeight = math.min(
       maxHeight,
-      (screenSize.height * 0.7).clamp(440.0, 560.0),
+      (screenSize.height * 0.7).clamp(440.0, 560.0) + fixedPartHeight,
     );
 
     final isCompact = WindowClass.of(context).isCompact;
@@ -2027,11 +2126,12 @@ class _FindRefDialogState extends State<FindRefDialog> {
               // חסם הגובה מבטיח שגם בגופן מוגדל אזור ההקלדה יגלול בתוך
               // עצמו במקום לדחוק את רשימת התוצאות אל מחוץ לדיאלוג. בחלון
               // נמוך מאוד (מקלדת פתוחה) הגוף שמתחת לרצועה הוא המגבלה.
+              // שני שדות מקבלים מקום נוסף, לרבות המתג שנעטף במסך צר.
               ConstrainedBox(
                 constraints: BoxConstraints(
                   maxHeight: math.min(
-                    dialogHeight * 0.5,
-                    body.maxHeight * 0.6,
+                    dialogHeight * (_useFixedPart ? 0.7 : 0.5),
+                    body.maxHeight * (_useFixedPart ? 0.7 : 0.6),
                   ),
                 ),
                 child: SingleChildScrollView(

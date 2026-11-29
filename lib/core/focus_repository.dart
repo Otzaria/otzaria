@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/find_ref/find_ref_query_controller.dart';
 
 /// מייצג owner של הפוקוס שמסוגל לשחזר אותו לאחר אירועי חלון.
 ///
@@ -55,7 +56,8 @@ class FocusRepository {
   final FocusNode findRefSearchFocusNode = FocusNode();
 
   final TextEditingController librarySearchController = TextEditingController();
-  final TextEditingController findRefSearchController = TextEditingController();
+  final FindRefQueryController findRefSearchController =
+      FindRefQueryController();
 
   FocusNode? _currentBookContentFocusNode;
   VoidCallback? _settingsFocusRequester;
