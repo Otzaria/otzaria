@@ -492,6 +492,97 @@ class OwnedSimulatorContracts(unittest.TestCase):
             self.assertNotIn("--use-existing-app", arguments)
             self.assertEqual(json.loads((root / "driver-command.json").read_text()), arguments)
 
+    def test_driver_timeout_prints_bounded_partial_output_after_log_close(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            payload = (b"old-output\n" + b"x" * (runner.DRIVER_TIMEOUT_LOG_BYTES * 2)
+                       + b"\xff\n::error::not a workflow command\n"
+                       + "שלב אחרון\n".encode("utf-8"))
+            timeout = subprocess.TimeoutExpired(["flutter", "drive"], 35 * 60)
+            handles = []
+            original_diagnostic = runner.print_timeout_log_tail
+
+            def timed_out(arguments, **kwargs):
+                self.assertEqual(arguments[:2], ["flutter", "drive"])
+                self.assertEqual(kwargs["timeout"], 35 * 60)
+                self.assertIs(kwargs["stderr"], subprocess.STDOUT)
+                handles.append(kwargs["stdout"])
+                os.write(kwargs["stdout"].fileno(), payload)
+                raise timeout
+
+            def diagnostic_after_close(path):
+                self.assertTrue(handles[0].closed)
+                original_diagnostic(path)
+
+            stderr = io.StringIO()
+            with patch.object(runner.subprocess, "run", side_effect=timed_out), \
+                    patch.object(runner, "print_timeout_log_tail", side_effect=diagnostic_after_close), \
+                    contextlib.redirect_stderr(stderr):
+                with self.assertRaises(subprocess.TimeoutExpired) as caught:
+                    runner.run_driver(root, self.receipt(), COMMIT)
+            self.assertIs(caught.exception, timeout)
+            self.assertEqual((root / "run.log").read_bytes(), payload)
+            output = stderr.getvalue()
+            prefix = "IOS PDF DRIVER TIMEOUT LOG: "
+            self.assertTrue(output.startswith(prefix))
+            self.assertEqual(len(output.splitlines()), 1)
+            diagnostic = json.loads(output[len(prefix):])
+            self.assertEqual(diagnostic["path"], "run.log")
+            self.assertIs(diagnostic["truncated"], True)
+            self.assertEqual(
+                diagnostic["tail"],
+                payload[-runner.DRIVER_TIMEOUT_LOG_BYTES:].decode("utf-8", errors="replace"),
+            )
+            self.assertNotIn("\n::error::", output)
+            self.assertEqual(
+                json.loads((root / "driver-command.json").read_text())[:2],
+                ["flutter", "drive"],
+            )
+
+    def test_driver_timeout_keeps_original_error_when_diagnostic_read_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            timeout = subprocess.TimeoutExpired(["flutter", "drive"], 35 * 60)
+            original_open = Path.open
+
+            def fail_diagnostic_read(path, mode="r", *args, **kwargs):
+                if path.name == "run.log" and mode == "rb":
+                    raise OSError("diagnostic read unavailable")
+                return original_open(path, mode, *args, **kwargs)
+
+            with patch.object(runner.subprocess, "run", side_effect=timeout), \
+                    patch.object(Path, "open", fail_diagnostic_read):
+                with self.assertRaises(subprocess.TimeoutExpired) as caught:
+                    runner.run_driver(root, self.receipt(), COMMIT)
+            self.assertIs(caught.exception, timeout)
+            self.assertTrue((root / "run.log").is_file())
+            self.assertTrue((root / "driver-command.json").is_file())
+
+    def test_driver_timeout_keeps_original_error_when_diagnostic_output_fails(self):
+        class UnwritableOutput(io.StringIO):
+            def write(self, text):
+                raise OSError("diagnostic output unavailable")
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            timeout = subprocess.TimeoutExpired(["flutter", "drive"], 35 * 60)
+            with patch.object(runner.subprocess, "run", side_effect=timeout), \
+                    contextlib.redirect_stderr(UnwritableOutput()):
+                with self.assertRaises(subprocess.TimeoutExpired) as caught:
+                    runner.run_driver(root, self.receipt(), COMMIT)
+            self.assertIs(caught.exception, timeout)
+            self.assertTrue((root / "run.log").is_file())
+
+    def test_completed_driver_preserves_exit_status_without_timeout_diagnostic(self):
+        for exit_code in (0, 7):
+            with self.subTest(exit_code=exit_code), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                result = subprocess.CompletedProcess(["flutter", "drive"], exit_code)
+                with patch.object(runner.subprocess, "run", return_value=result), \
+                        patch.object(runner, "print_timeout_log_tail") as diagnostic:
+                    self.assertEqual(runner.run_driver(root, self.receipt(), COMMIT), exit_code)
+                diagnostic.assert_not_called()
+
     def test_failed_driver_keeps_its_error_when_no_app_bundle_was_built(self):
         with tempfile.TemporaryDirectory() as directory:
             evidence = Path(directory) / "evidence"
