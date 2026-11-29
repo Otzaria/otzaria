@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 22:53:11 UTC",
+  "recorded_at": "2026-11-29 23:19:48 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -333,9 +333,25 @@
       "finding": "Existing host file picker/openBookFile token permission is not Windows DOCX association routing. Feature needs manifest supported extensions, explicit user handler choice, host-to-plugin open-document event, token reuse, cold/running app routing, and actual plugin implementation; no concrete failure in current path identified."
     },
     "2877": {
-      "status": "candidate_requires_curated_data_location_and_identity_mapping",
+      "status": "externally_covered_author_display",
       "evidence": "https://github.com/Otzaria/otzaria/issues/2877#issuecomment-7247020873",
-      "finding": "New editor clarification says an existing full curated author list used by the plugin השמועה ממקורה contains names, father, aliases, blessings and years. Biography support already merged via 5259, but catalog names differ. Need locate that real dataset and explicit identity mapping; do not generate names or conflate author label with biography."
+      "finding": "The external coordinated PRs provide verified displayDetails and full names/years on demand, preserving catalog author identities and biography links. This records the author-display scope, not completion of every editorial migration in the broad issue.",
+      "verifiedAt": "2026-11-29 23:19:48 UTC",
+      "coverage": [
+        {
+          "repository": "Otzaria/otzaria-library",
+          "pr": 1823,
+          "head": "3b73569ca0283fcd64c5e76ca35ebe3fb4d880eb",
+          "url": "https://github.com/Otzaria/otzaria-library/pull/1823"
+        },
+        {
+          "repository": "Otzaria/otzaria",
+          "pr": 6363,
+          "head": "45f984b366fb6f0f217f58322357091cdc8b84f4",
+          "url": "https://github.com/Otzaria/otzaria/pull/6363"
+        }
+      ],
+      "next": "Do not duplicate the author-data or display implementation."
     },
     "2965": {
       "status": "maintainer_deferred",
@@ -343,27 +359,22 @@
       "finding": "Maintainer explicitly says not to implement now; research repeats deferral. No change to hover-preview policy or new PR."
     },
     "3200": {
-      "status": "implemented_backed_wip_pending_final_ui_review",
-      "issue": "https://github.com/Otzaria/otzaria/issues/3200",
-      "evidence": [
-        "https://github.com/Otzaria/otzaria/issues/3200#issuecomment-6606991680",
-        "https://github.com/Otzaria/otzaria/issues/3200#issuecomment-6985670552"
-      ],
-      "finding": "Existing password protects both printing save and OS picker. Requested USBexport can use explicitadmin-enabled approved destinations and internal/direct writer while preserving default protection/bookexport restrictions.",
-      "next": "Complete static UI/Bloc review, fresh overlap audit, then Draft+run-ci; Ready only after actual final-head CI.",
-      "owner": "yom-chadash",
-      "claimed_at": "2026-11-29 19:52:44 UTC",
-      "coverage": "Fresh 88 open app PR title/body scan had no explicit #3200 reference; source investigation ongoing",
-      "productionWritten": true,
-      "supportBase": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
-      "securityReview": [
-        "Plugin settings exposes read only and blocks key-protected-mode prefix already.",
-        "Add approved folder key to allKeys but exclude backup normal/fallback and explicitly ignore it in restore.",
-        "Policy checks must use the same canonical staging/publication directory; recheck before staging and rename; reject cleans staging without replacing targets.",
-        "Application checks alone are not a handle-based OS filesystem sandbox."
-      ],
-      "head": "f6f15e9d3eae59f8dd5e2b31eec83b771635ba05",
-      "branch": "codex/wip-3200-approved-pdf-folders"
+      "status": "draft_ci_green_explicit_qa_hold",
+      "pr": 6347,
+      "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+      "url": "https://github.com/Otzaria/otzaria/pull/6347",
+      "remaining": {
+        "source": "https://github.com/Otzaria/otzaria/pull/6347#issuecomment-7262988862",
+        "mergeTree": [
+          6282,
+          6220,
+          5740,
+          3036,
+          2788
+        ],
+        "visual": "Before/after screenshots or manual UI validation",
+        "satisfied": false
+      }
     },
     "3435": {
       "status": "blocked_word_focus_plugin_keyboard_reproduction",
@@ -815,10 +826,18 @@
       "next": "Inspect actual HebrewBooks provider/plugin implementation, permissions, enabled state and remote query contract; do not declare request solved merely by generic provider support."
     },
     "4449": {
-      "status": "research_optional_bookshelf_view",
       "issue": "https://github.com/Otzaria/otzaria/issues/4449",
-      "finding": "Concrete optional bookshelf/spines view requested, perhaps Bavli first; maintainer says interesting, no technical audit. Do not replace existing default grid.",
-      "next": "Inspect library view mode architecture and approved design tokens; define bounded optional spine layout and keyboard/accessibility path without new unapproved design constants. Not skipped for feature size."
+      "status": "claimed_preparing_optional_bookshelf_view",
+      "assignee": "yom-chadash",
+      "claimedAt": "2026-11-29T23:17:19Z",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4449",
+        "https://github.com/Otzaria/otzaria/issues/4449#issuecomment-6711769665"
+      ],
+      "scope": "Optional bookshelf/spine presentation using the existing library settings and book-card interaction contracts. Existing grid/list defaults, identity, preview/open, selection and keyboard behavior remain.",
+      "preflight": "Open and unassigned immediately before the claim. No open app PR with the issue number or exact bookshelf phrase; numeric library#1777 is unrelated.",
+      "next": "Read remaining settings/UI callers, map overlaps, implement with existing design tokens, peer review and actual CI."
     },
     "4453": {
       "status": "covered_by_open_pr",
@@ -948,13 +967,21 @@
       "mergeVerification": "Root live GitHub metadata reported2026-11-29; no relink/import performed by us."
     },
     "4922": {
-      "status": "assigned_to_other_contributor",
+      "status": "externally_owned_and_covered_by_open_pr",
       "issue": "https://github.com/Otzaria/otzaria/issues/4922",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4922",
       "finding": "Exact Q124715492 biography supplied in v0.3.1. Burial has conflicting cached sources; family+Hamichlol specify Ponevezh. Six teacher/student relations are family testimony, not independently verified by audit; preserve existing relations unless evidence rejects them.",
-      "next": "Preserve prior content research, check external coverage; no duplicate implementation.",
+      "next": "No duplicate work. App delivery still requires the external biography package release; no release or local validation by this worker.",
       "assignee": "Y-PLONI",
-      "verifiedAt": "2026-11-29T17:17:24Z"
+      "verifiedAt": "2026-11-29 23:19:48 UTC",
+      "coverage": {
+        "repository": "Otzaria/toldot-gedolei-yisrael",
+        "pr": 4,
+        "head": "2d4cc8b25b448b5d4948a151e0a6997af8d35737",
+        "state": "open",
+        "draft": false,
+        "url": "https://github.com/Otzaria/toldot-gedolei-yisrael/pull/4"
+      }
     },
     "4941": {
       "status": "viable_metadata_network_error_explanation",
@@ -2494,13 +2521,10 @@
       "codeChange": false
     },
     "6328": {
-      "status": "design_candidate_after_3200",
-      "issue": "https://github.com/Otzaria/otzaria/issues/6328",
-      "evidence": [
-        "https://github.com/Otzaria/otzaria/issues/6328#issuecomment-7261011081"
-      ],
-      "finding": "Request to print exactly selected text rather than only whole paragraphs/headings. Maintainer asks whether/how to implement; this is open planning, not a rejection.",
-      "next": "After3200 inspect live selection-to-print contract and define the smallest faithful contract. Keep separate from approved export destinations; claim only after scope/coverage fits."
+      "status": "draft_current_head_ci",
+      "pr": 6358,
+      "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+      "url": "https://github.com/Otzaria/otzaria/pull/6358"
     },
     "6339": {
       "status": "queued_live_report_from_root",
@@ -2511,6 +2535,36 @@
       "status": "queued_live_report_from_root",
       "issue": "https://github.com/Otzaria/otzaria/issues/6340",
       "scope": "Read exact query/logs and existing coverage after active3200; no generic search reinvestigation."
+    },
+    "6351": {
+      "issue": 6351,
+      "repository": "Otzaria/otzaria_search_engine",
+      "base": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
+      "status": "peer_reviewed_unexecuted_patch_publication_blocked",
+      "preparedRustTests": 28,
+      "localExecution": false,
+      "engineCI": false,
+      "publicationBlocked": {
+        "http": 403,
+        "operation": "github_create_blob",
+        "message": "Resource not accessible by integration"
+      },
+      "evidenceCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+      "patchPath": "docs/issue-evidence/batch-20261129/worker-a-6351.patch",
+      "manifestPath": "docs/issue-evidence/batch-20261129/worker-a-6351-patch.json",
+      "reviews": {
+        "worker_b": {
+          "reviewedCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+          "scope": "Planner, bounded enumeration, normalized option keys, OrderedWindow/scorer and query/scope integration.",
+          "result": "Clean after two concrete findings were fixed. No Rust execution."
+        },
+        "worker_c": {
+          "reviewedCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+          "scope": "Matcher, display highlight, two API entries, snippets; final normalization delta, PDF threshold and negative alternative regressions.",
+          "result": "Clean after adding direct PDF API coverage. No Rust execution."
+        }
+      },
+      "next": "Engine write authorization is required before publication and execution in its existing CI. Continue other eligible issues."
     }
   },
   "additional_queue": [
@@ -2530,7 +2584,7 @@
     "issue": 6328,
     "pr": 6358,
     "url": "https://github.com/Otzaria/otzaria/pull/6358",
-    "head": "61be84ba65d377daf41fef6a32565c86bde520ad",
+    "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
     "tree": "b3b0dc2fe91bd12e9f97ead538c83eecc1bb901d",
     "base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
     "entries": [
@@ -2600,7 +2654,7 @@
       "review": "B clean static review; exact blob prefixes match CI output"
     },
     "support": "f4bdfd8e353acaed169c5227c33b07343750d637",
-    "status": "format_candidate_reviewed_ref_update_server_error",
+    "status": "draft_waiting_current_head_ci",
     "published_at": "2026-11-29T22:19:51Z",
     "preparedCases": 32,
     "reviews": {
@@ -2646,7 +2700,22 @@
         }
       ]
     },
-    "refUpdateError": "GitHub GraphQL updateRefs server/twirp errors; live head remains61be, no approval rejection."
+    "refUpdateError": "GitHub GraphQL updateRefs server/twirp errors; live head remains61be, no approval rejection.",
+    "formatCommit": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+    "previousFlutter": {
+      "head": "61be84ba65d377daf41fef6a32565c86bde520ad",
+      "run": 46317179003,
+      "result": "success"
+    },
+    "currentQA": {
+      "run": 46320301597,
+      "result": "success"
+    },
+    "currentFlutter": {
+      "run": 46320301599,
+      "status": "queued"
+    },
+    "localExecution": false
   },
   "additional_preflight": {
     "6328": {
@@ -4324,8 +4393,18 @@
     }
   },
   "prepared_next": {
-    "issue": 3200,
-    "status": "investigating_admin_approved_pdf_export"
+    "issue": "https://github.com/Otzaria/otzaria/issues/4449",
+    "status": "claimed_preparing_optional_bookshelf_view",
+    "assignee": "yom-chadash",
+    "claimedAt": "2026-11-29T23:17:19Z",
+    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "evidence": [
+      "https://github.com/Otzaria/otzaria/issues/4449",
+      "https://github.com/Otzaria/otzaria/issues/4449#issuecomment-6711769665"
+    ],
+    "scope": "Optional bookshelf/spine presentation using the existing library settings and book-card interaction contracts. Existing grid/list defaults, identity, preview/open, selection and keyboard behavior remain.",
+    "preflight": "Open and unassigned immediately before the claim. No open app PR with the issue number or exact bookshelf phrase; numeric library#1777 is unrelated.",
+    "next": "Read remaining settings/UI callers, map overlaps, implement with existing design tokens, peer review and actual CI."
   },
   "prepared_later": {
     "head": "98138a5722c51bc4637a3718d67c447faee1bea5",
@@ -5872,7 +5951,7 @@
         "Other hunks reviewed; generated catalogs require preservation/regeneration when combined."
       ]
     },
-    "next": "Review external fixture delta, then verify actual current-head CI and 74 scenarios before Ready.",
+    "next": "Retain Draft until the explicit maintainer merge-tree and visual/manual requirements are satisfied or updated.",
     "ciRepair": {
       "firstHead": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20",
       "status": "published_fix_then_external_test_only_update_preserved",
@@ -6034,7 +6113,7 @@
         "conclusion": "success"
       }
     ],
-    "status": "draft_only_macos_system_job_pending",
+    "status": "draft_ci_green_explicit_qa_hold",
     "preparedCases": 74,
     "review": "C reviewed external async/UiSnack cleanup clean; A checked FilePicker platform and Darwin channel signatures at pinned defe2a7000 source. No local run.",
     "passedCurrentHead": [
@@ -6050,7 +6129,7 @@
         "evidence": "846 pass +1 skip; 4 pass; 5 pass; format32/0"
       }
     ],
-    "pending": "macOS Apple smoke job only; no Ready claim.",
+    "pending": [],
     "featureCI": {
       "run": 46315721332,
       "cases": [
@@ -6194,6 +6273,72 @@
         "name": "Native Apple app / macos"
       },
       "localExecution": false
+    },
+    "finalCI": {
+      "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+      "status": "draft_ci_green_explicit_qa_hold",
+      "verifiedAt": "2026-11-29 23:19:48 UTC",
+      "workflows": 15,
+      "checkRuns": {
+        "success": 57,
+        "skipped": 3,
+        "pending": 0,
+        "bad": 0
+      },
+      "featureCases": 74,
+      "macosJob": 141513447400,
+      "knownRetry": {
+        "shard": 0,
+        "job": 141512555277,
+        "run": 46315721332,
+        "path": "test/printing/printing_screen_divine_names_test.dart",
+        "test": "ברירת המחדל ככתבם; שינוי בהדפסה בלבד, ההגדרה לא משתנה",
+        "failure": "Expected contains בראשית ברא אלקים; actual בראשית ברא אלהים / ויאמר יקוק, line155",
+        "retry": "built-in isolated rerun; all4 in the file passed",
+        "featureCases": "21 feature-dialog cases in shard0 passed on the initial run; otherfeaturefiles also initial"
+      },
+      "requiredBeforeReady": {
+        "source": "https://github.com/Otzaria/otzaria/pull/6347#issuecomment-7262988862",
+        "mergeTree": [
+          6282,
+          6220,
+          5740,
+          3036,
+          2788
+        ],
+        "visual": "Before/after screenshots or manual UI validation",
+        "satisfied": false
+      }
     }
+  },
+  "engine_6351": {
+    "issue": 6351,
+    "repository": "Otzaria/otzaria_search_engine",
+    "base": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
+    "status": "peer_reviewed_unexecuted_patch_publication_blocked",
+    "preparedRustTests": 28,
+    "localExecution": false,
+    "engineCI": false,
+    "publicationBlocked": {
+      "http": 403,
+      "operation": "github_create_blob",
+      "message": "Resource not accessible by integration"
+    },
+    "evidenceCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+    "patchPath": "docs/issue-evidence/batch-20261129/worker-a-6351.patch",
+    "manifestPath": "docs/issue-evidence/batch-20261129/worker-a-6351-patch.json",
+    "reviews": {
+      "worker_b": {
+        "reviewedCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+        "scope": "Planner, bounded enumeration, normalized option keys, OrderedWindow/scorer and query/scope integration.",
+        "result": "Clean after two concrete findings were fixed. No Rust execution."
+      },
+      "worker_c": {
+        "reviewedCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+        "scope": "Matcher, display highlight, two API entries, snippets; final normalization delta, PDF threshold and negative alternative regressions.",
+        "result": "Clean after adding direct PDF API coverage. No Rust execution."
+      }
+    },
+    "next": "Engine write authorization is required before publication and execution in its existing CI. Continue other eligible issues."
   }
 }
