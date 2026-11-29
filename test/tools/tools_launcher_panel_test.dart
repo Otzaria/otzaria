@@ -11,7 +11,9 @@ import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
@@ -21,11 +23,14 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
+import 'package:otzaria/tools/tool_sort_mode.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
+import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 
+import '../helpers/memory_settings_cache.dart';
 import '../test_helpers/stub_settings_bloc.dart';
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
@@ -191,6 +196,8 @@ bool _menuItemEnabled(WidgetTester tester, String label) => tester
     .enabled;
 
 void main() {
+  setUp(() => Settings.init(cacheProvider: MemorySettingsCache()));
+
   testWidgets('פתיחת משגר הכלים בתוך overlay אינה זורקת ParentDataWidget', (
     tester,
   ) async {
@@ -1247,6 +1254,204 @@ void main() {
       await tester.tap(find.text('הזזה'));
       await tester.pumpAndSettle();
     }
+
+    Future<void> selectSort(WidgetTester tester, String label) async {
+      await tester.tap(find.byTooltip('סדר הכלים'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    List<String> displayedIds(WidgetTester tester) => tester
+        .widgetList<ToolTile>(find.byType(ToolTile))
+        .map((tile) => tile.entry.toolId)
+        .toList();
+
+    SettingsState pluginsOnlySettings() => SettingsState.initial().copyWith(
+      hiddenBuiltInToolIds: kBuiltInToolsCatalog
+          .map((tool) => tool.toolId)
+          .toSet(),
+    );
+
+    testWidgets('מיון א–ב שומר סדר אישי גם אחרי סגירה ופתיחה מחדש', (
+      tester,
+    ) async {
+      final customSettings = SettingsState.initial().copyWith(
+        builtInToolsOrder: ['builtin.biographies', 'builtin.calendar'],
+      );
+      final customPlugins = PluginSystemLoaded([
+        _pluginEntry('last', 'תוסף ת').plugin!,
+        _pluginEntry('first', 'תוסף א').plugin!,
+      ]);
+      await pumpPanel(
+        tester,
+        settings: customSettings,
+        pluginState: customPlugins,
+      );
+      final personal = displayedIds(tester);
+
+      await selectSort(tester, 'א–ב');
+      expect(displayedIds(tester).where((id) => !id.startsWith('builtin.')), [
+        'first',
+        'last',
+      ]);
+      expect(
+        settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),
+        isEmpty,
+      );
+      expect(
+        pluginSystemBloc.recorded.whereType<ReorderPluginsRequested>(),
+        isEmpty,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpPanel(
+        tester,
+        settings: customSettings,
+        pluginState: customPlugins,
+      );
+      expect(
+        tester
+            .widget<AppPopupMenuButton<ToolSortMode>>(
+              find.byType(AppPopupMenuButton<ToolSortMode>),
+            )
+            .initialValue,
+        ToolSortMode.alphabetical,
+      );
+      expect(displayedIds(tester).where((id) => !id.startsWith('builtin.')), [
+        'first',
+        'last',
+      ]);
+      await selectSort(tester, 'סדר אישי');
+      expect(displayedIds(tester), personal);
+      expect(
+        settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),
+        isEmpty,
+      );
+      expect(
+        pluginSystemBloc.recorded.whereType<ReorderPluginsRequested>(),
+        isEmpty,
+      );
+    });
+
+    testWidgets('חיפוש ו-Enter מפעילים את התוצאה הראשונה לפי המיון הנבחר', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          settings: pluginsOnlySettings(),
+          pluginState: PluginSystemLoaded([
+            _pluginEntry('last', 'תוסף ת').plugin!,
+            _pluginEntry('first', 'תוסף א').plugin!,
+          ]),
+        );
+        await selectSort(tester, 'א–ב');
+        await tester.enterText(find.byType(TextField), 'תוסף');
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(selected.single.toolId, 'first');
+
+        await selectSort(tester, 'סדר אישי');
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(selected.last.toolId, 'last');
+      });
+    });
+
+    testWidgets('מיון א–ב מתעדכן לאחר התקנה והסרה בלי לשכתב את הסדר', (
+      tester,
+    ) async {
+      final last = _pluginEntry('last', 'תשרי').plugin!;
+      final first = _pluginEntry('first', 'אב').plugin!;
+      final middle = _pluginEntry('middle', 'סיון').plugin!;
+      await pumpPanel(
+        tester,
+        settings: pluginsOnlySettings(),
+        pluginState: PluginSystemLoaded([last, first]),
+      );
+      await selectSort(tester, 'א–ב');
+      pluginSystemBloc.pushState(PluginSystemLoaded([last, first, middle]));
+      await tester.pumpAndSettle();
+      expect(displayedIds(tester), ['first', 'middle', 'last']);
+
+      pluginSystemBloc.pushState(PluginSystemLoaded([last, middle]));
+      await tester.pumpAndSettle();
+      expect(displayedIds(tester), ['middle', 'last']);
+      await selectSort(tester, 'סדר אישי');
+      expect(displayedIds(tester), ['last', 'middle']);
+      expect(
+        pluginSystemBloc.recorded.whereType<ReorderPluginsRequested>(),
+        isEmpty,
+      );
+    });
+
+    testWidgets('במיון א–ב גרירה והזזה מושבתות וחוזרות בסדר אישי', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(tester, settings: pluginsOnlySettings());
+        await selectSort(tester, 'א–ב');
+        await openMenu(tester, 'תוסף א');
+        expect(_menuItemEnabled(tester, 'הזזה'), isFalse);
+        expect(_menuItemEnabled(tester, 'ניהול הרשאות'), isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('תוסף א')),
+          kind: PointerDeviceKind.mouse,
+        );
+        await gesture.moveTo(tester.getCenter(find.text('תוסף ב')));
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(
+          pluginSystemBloc.recorded.whereType<ReorderPluginsRequested>(),
+          isEmpty,
+        );
+        expect(selected, isEmpty);
+
+        await selectSort(tester, 'סדר אישי');
+        await openMoveSubmenu(tester, 'תוסף א');
+        expect(_menuItemEnabled(tester, 'הזז קדימה'), isTrue);
+      });
+    });
+
+    testWidgets('מיון א–ב מכבד תיקיות וסדר אישי בתוך תיקייה', (tester) async {
+      final folder = PluginGroup(
+        id: 'folder',
+        name: 'קבוצה',
+        pluginIds: ['last', 'first'],
+      );
+      await pumpPanel(
+        tester,
+        settings: pluginsOnlySettings(),
+        pluginState: PluginSystemLoaded(
+          [
+            _pluginEntry('last', 'תשרי').plugin!,
+            _pluginEntry('outside', 'בית').plugin!,
+            _pluginEntry('first', 'אב').plugin!,
+          ],
+          groups: [folder],
+          groupsLoaded: true,
+        ),
+      );
+      await selectSort(tester, 'א–ב');
+      expect(displayedIds(tester), ['outside', 'plugin-group:folder']);
+      await tester.tap(find.text('קבוצה'));
+      await tester.pumpAndSettle();
+      expect(displayedIds(tester), ['first', 'last']);
+
+      await selectSort(tester, 'סדר אישי');
+      expect(displayedIds(tester), ['last', 'first']);
+      await tester.tap(find.byTooltip('חזרה לכל הכלים'));
+      await tester.pumpAndSettle();
+      expect(displayedIds(tester), ['plugin-group:folder', 'outside']);
+      expect(folder.pluginIds, ['last', 'first']);
+      expect(
+        pluginSystemBloc.recorded.whereType<ReorderPluginsRequested>(),
+        isEmpty,
+      );
+    });
 
     // ── מצבי ביניים של רישום התוספים ───────────────────────────────────────
 
