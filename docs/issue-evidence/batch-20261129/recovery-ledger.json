@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 22:35:46 UTC",
+  "as_of_utc": "2026-11-29 22:42:10 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8946,12 +8946,20 @@
       },
       "pending": true,
       "latest_ci_observation": {
-        "as_of": "2026-11-29 22:27:20 UTC",
+        "as_of": "2026-11-29 22:40:32 UTC",
         "head": "92f1445138a611cb294dfdc1c29da1ec1570437f",
-        "source": "worker_b actual Flutter job evidence",
-        "status": "Full Flutter matrix first-attempt success;31new feature cases,141TabsBloc and26plugin-groups passed; Apple/WPE/resource pending",
-        "run": 46315309461,
-        "ready": false
+        "source": "worker_b actual Windows job logs",
+        "status": "Flutter,Apple,WPE,ARM64 passed; actual Windowsx64 resource scenario failed",
+        "run": 46315309184,
+        "job": 141510898044,
+        "artifact": 15331584276,
+        "artifact_bytes_approx": "138MB",
+        "failure": "Service has disappeared after VMService connected and PdfiumPreloadGate at22:20:19",
+        "controls_passed": "Build and130/352runner controls",
+        "crash_evidence": "windows-crash/diagnostics.json and cdb.txt saved only in artifact; actual cause not yet readable",
+        "repair_plan": "Isolated failure-only bounded diagnostics JSON and cdb/error tails after existing collection; preserve exit status/cleanup/archive/workflow/timeouts",
+        "root_cause_known": false,
+        "manual_rerun": false
       },
       "previous_heads": [
         "3c2db82e9d21d58936eeb09e7b19411aea162c74",
@@ -9114,16 +9122,39 @@
       },
       "pending": true,
       "latest_ci_observation": {
-        "as_of": "2026-11-29 22:00:45 UTC",
-        "source": "worker_c actual workflow jobs",
-        "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
-        "status": "QA/Analyze/Windows/builds/goldens/three shards passed; shard1+2 failed, logs being read",
-        "run": 46313532318,
-        "failed_jobs": [
-          141505139859,
-          141505139931
+        "as_of": "2026-11-29 22:36:55 UTC",
+        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+        "source": "worker_c actual jobs/logs",
+        "status": "All Flutter matrix passed; Signing Real Artifacts pending at last check; Windows→Word hold still open",
+        "run": 46316168913,
+        "drag_files_actual_cases": {
+          "total": 33,
+          "per_file_counts": [
+            12,
+            8,
+            2,
+            11
+          ],
+          "note": "Four-file total includes existing and new cases, not33new tests"
+        },
+        "additional_regressions": "Corrected Alt+Down focus case and11printing cases passed",
+        "unrelated_builtin_retries": [
+          {
+            "job": 141513573836,
+            "test": "books_cache_catalog_seed_test:135",
+            "failure": "Future already completed during warmUp/build",
+            "retry_result": "All8file cases passed"
+          },
+          {
+            "job": 141513573858,
+            "test": "semantic_compact_pardes_test:220",
+            "failure": "semantic-data-model-choice missing",
+            "retry_result": "All7file cases passed"
+          }
         ],
-        "readiness_hold": "Actual Windows→Word manual validation required by project comment7263019038"
+        "manual_rerun": false,
+        "full_suite_clean_first_attempt_claimed": false,
+        "head_will_not_change_for_retries_alone": true
       },
       "previous_heads": [
         "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
@@ -9227,7 +9258,15 @@
         ]
       },
       "limitations": "Existing printing/PDF/Word policy retained; no commentary-selection fallback to main body, no print basket or Ctrl+P change",
-      "file_count_note": "9 feature overlay files and28 shared support files overlap in printing_screen_export_profile_test.dart;36 unique files versusdev"
+      "file_count_note": "9 feature overlay files and28 shared support files overlap in printing_screen_export_profile_test.dart;36 unique files versusdev",
+      "latest_ci_observation": {
+        "as_of": "2026-11-29 22:40:32 UTC",
+        "head": "61be84ba65d377daf41fef6a32565c86bde520ad",
+        "source": "worker_a QA logs",
+        "status": "Analyze passed; QA846pass+1skip then format-only failure; Flutter evidence being collected before update",
+        "repair_candidate_prefix": "a77573d1",
+        "repair": "Five exact formatter blobs; worker_b review clean; not yet applied"
+      }
     },
     {
       "repo": "Otzaria/otzaria",
@@ -9267,6 +9306,13 @@
         "labels": [
           "run-ci"
         ]
+      },
+      "external_run_update": {
+        "as_of": "2026-11-29 22:40:32 UTC",
+        "source": "worker_b workflow metadata",
+        "head": "6c27d1482128ddf408f54bbd05103adcfdccea76",
+        "observation": "Workflows nowattempt2 without head change; not initiated by our agents/root",
+        "cause": "Not inferred"
       }
     },
     {
@@ -16286,8 +16332,8 @@
       "url": "https://github.com/Otzaria/otzaria/commit/49d2c30fb8486f18d8dae1e68243d68e3a644890"
     },
     "worker_c": {
-      "commit": "ed02dd0d16d71bee6a087299d3ddf97e5722b935",
-      "url": "https://github.com/Otzaria/otzaria/commit/ed02dd0d16d71bee6a087299d3ddf97e5722b935"
+      "commit": "301881335c27d19985830c2f0192dabf26e8a94e",
+      "url": "https://github.com/Otzaria/otzaria/commit/301881335c27d19985830c2f0192dabf26e8a94e"
     }
   },
   "ci_summary": {
@@ -16356,8 +16402,7 @@
     ],
     "active_ci_repair": [
       6341,
-      6347,
-      6348
+      6358
     ],
     "new_pr_ci_pending": [
       6358,
@@ -16643,9 +16688,9 @@
     "local_execution_claimed": false
   },
   "active_work": {
-    "worker_a": "6347/2501 CI pending; new6358/61be Draft with32prepared cases.6351 claimed and engine-first implementation started.",
-    "worker_b": "6341/92f full Flutter first-attempt success; final Apple/WPE/resource gates pending.6359/6c27 Draft published; next6033 after fresh preflight.",
-    "worker_c": "6348/4cf current CI pending and Windows→Word gate retained.5950/8ebc implementation+20tests under review; source R100+metadata continuity next.",
+    "worker_a": "6347/2501 all74feature cases and Flutter passed; Apple gate pending.6358/61be has format-only QA failure, exact5blob candidatea775 reviewed.6351 engine implementation in progress.",
+    "worker_b": "6341/92f Windowsx64 app-disappearance failure diagnosed only to missing crash visibility; bounded diagnostic support in progress.6359/6c27 CIattempt2 observed externally;6033 claimed and implementation ongoing.",
+    "worker_c": "6348/4cf Flutter passed with two unrelated built-in retries; Signing gate and actual Windows→Word acceptance remain.6361/8ebc Draft;5950 data2edfc under review;6029 focused preflight begins.",
     "worker_a_3855": {
       "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
       "status": "Published Draft; current-head CI in progress",
@@ -25234,7 +25279,14 @@
   },
   "capability_discovery": {
     "as_of": "2026-11-29 17:37:23 UTC",
-    "alternative_executor": "No alternate programmingexecutor found amongenabledtools. ContinuewithGitHubCI; noSite/environmentcreation attempted."
+    "alternative_executor": "No alternate programmingexecutor found amongenabledtools. ContinuewithGitHubCI; noSite/environmentcreation attempted.",
+    "post_workspace_update": {
+      "as_of": "2026-11-29 22:40:32 UTC",
+      "executor": "worker_c pwd probe: exec-server No such file or directory",
+      "cua": "root first cua.getState failed to start helper: No such file or directory",
+      "archive_tools": "GitHub artifact ZIP download exists; no archive extraction/read helper discovered",
+      "result": "No functioning executor/native surface/ZIP extraction established; continue GitHub plus CI diagnostics, no bootstrap workaround"
+    }
   },
   "continuing_issue_queue": {
     "2835": {
