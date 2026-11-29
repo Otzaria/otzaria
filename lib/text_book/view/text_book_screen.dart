@@ -11,6 +11,7 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_top_bar.dart';
 import 'package:otzaria/book_protection/utils/copy_guard.dart';
 import 'package:otzaria/bookmarks/view/book_bookmarks_action.dart';
+import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
 import 'package:otzaria/book_common/view/parallel_editions_action.dart';
 import 'package:otzaria/plugins/utils/reader_plugin_toolbar_actions.dart';
 
@@ -372,7 +373,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
 
     // יוצרים את בקר הלשוניות עם האינדקס ההתחלתי שקבענו
     tabController = TabController(
-      length: 3, // ברירת מחדל, יעודכן ב-_checkAltTitles
+      length: 4, // ברירת מחדל, יעודכן ב-_checkAltTitles
       vsync: this,
       initialIndex: initialIndex,
       animationDuration: AppMotion.tabSwitch,
@@ -554,12 +555,16 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
       final hasAltTitles = structures.isNotEmpty || usableDibburim.isNotEmpty;
       if (hasAltTitles != _hasAltTitles) {
         setState(() {
+          final previousSearchIndex = _hasAltTitles ? 2 : 1;
           _hasAltTitles = hasAltTitles;
 
           // Recreate tab controller with correct length
-          final int newLength = hasAltTitles ? 3 : 2;
-          // Adjust index if needed
+          final int newLength = hasAltTitles ? 4 : 3;
           int newIndex = tabController.index;
+          // חיפוש וסימניות נשארים באותה לשונית כשהכותרות הנוספות משתנות.
+          if (newIndex >= previousSearchIndex) {
+            newIndex += hasAltTitles ? 1 : -1;
+          }
           if (newIndex >= newLength) {
             newIndex = newLength - 1;
           }
@@ -2523,6 +2528,11 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               iconFilled: FluentIcons.search_24_filled,
               label: 'חיפוש',
             ),
+            (
+              icon: FluentIcons.bookmark_multiple_24_regular,
+              iconFilled: FluentIcons.bookmark_multiple_24_filled,
+              label: context.settingsText('סימניות'),
+            ),
           ],
         ),
         Expanded(
@@ -2574,6 +2584,15 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                     ),
                   );
                 },
+              ),
+              NavPanelSearchSlot(
+                key: const ValueKey('bookmarks-navigation'),
+                index: _hasAltTitles ? 3 : 2,
+                child: BookmarkView(
+                  bookFilter: widget.tab.book,
+                  onOpened: _closeLeftPaneIfCovering,
+                  useNavigationSearch: true,
+                ),
               ),
             ],
           ),
