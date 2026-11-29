@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 22:06:39 UTC",
+  "recorded_at": "2026-11-29T22:20:30Z",
   "status": "6298 Ready after final-head CI; 5272 full-source/ID/link/version regression WIP under review; then functional 5639 option and 4453.",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -781,16 +781,11 @@
     "next": "Do not publish duplicate; WIP remains archived."
   },
   "active_next_pr": {
-    "issue": 3200,
-    "pr": 6347,
-    "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20",
-    "status": "draft_compiler_fix_prepared"
-  },
-  "next_investigation": {
     "issue": 6328,
-    "status": "claimed_remote_wip_tests_prepared_review_in_progress",
-    "head": "40ccf99b48a19123693549baf1027c8bcdf1ee4f",
-    "tree": "7196a6737643e08c8d6009072e20d894f10dc713",
+    "pr": 6358,
+    "url": "https://github.com/Otzaria/otzaria/pull/6358",
+    "head": "61be84ba65d377daf41fef6a32565c86bde520ad",
+    "tree": "b3b0dc2fe91bd12e9f97ead538c83eecc1bb901d",
     "base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
     "entries": [
       {
@@ -839,7 +834,7 @@
         "path": "test/text_book/view/selection/selected_text_print_reader_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "ce9a7f3903bc98bc8b221a0bebd560476d308b99"
+        "sha": "a2b995ed29ba1283b0061e3ba10004c88a774d8b"
       },
       {
         "path": "test/printing/printing_screen_export_profile_test.dart",
@@ -849,28 +844,39 @@
       }
     ],
     "branch": "codex/wip-6328-print-selected-excerpt",
-    "validation": "32 prepared cases (19 capture, 10 reader UI, 3 real PDF/Word output). Static review pending; no local execution.",
-    "claimed": true,
-    "assignee": "yom-chadash",
-    "claimed_at": "2026-11-29T21:39:04Z",
-    "contract": "Explicit selected body-text excerpt printing using the existing PrintingScreen/prebuiltBlocks route. Freeze book/source/HTML/export profile/protection at menu creation. Unknown protected ranges fail closed; preserve publisher maxPrintSegments and existing safer/PDF/Word rules.",
-    "tests": {
-      "capture": 19,
-      "readerUi": 10,
-      "pdfWordOutput": 3,
-      "total": 32,
-      "executed": false
-    },
+    "validation": "CI requested; no local runtime or formatter, manual UI or merge-tree execution",
+    "support": "f4bdfd8e353acaed169c5227c33b07343750d637",
+    "status": "draft_run_ci_published",
+    "published_at": "2026-11-29T22:19:51Z",
+    "preparedCases": 32,
     "reviews": {
-      "productionAndOutput": "C clean static review on40cc; no execution",
-      "captureAndReaderFixtures": "B requested, pending"
+      "productionAndPdfWord": "C clean",
+      "captureAndReaderFixtures": "B clean",
+      "subtypeFinders": "C clean"
     },
-    "overlap": {
-      "pr2788": "e69610553b363666bd3f1df94f4bee74586406e2: source indices preserved, HTML resolver unchanged; copy-only mikra filtering not reused",
-      "pr6355": "fa362e01d78f0b60f17efac56e6eb7faa5dee327: new sourceCitation applies to copy headers only; printing helper does not use the copy wrapper or columns",
-      "pr4250": "B places suggestion capture before ReaderMenuSelection/report. This feature captures after ReaderMenuSelection and adds print after copyAs."
+    "overlap": "100-PR snapshot 22:15:40; numeric coverage fresh empty before publication; relevant hunks read including 6356 delta. 15 output fixtures have canonical base blob, new ARB keys do not collide with inspected patches."
+  },
+  "next_investigation": {
+    "number": 6351,
+    "status": "claimed_engine_first_implementation_next",
+    "observed_at": "2026-11-29T22:18:00Z",
+    "owner": "yom-chadash",
+    "issue": "https://github.com/Otzaria/otzaria/issues/6351",
+    "researchComments": [
+      7263061761,
+      7263107848
+    ],
+    "sourceBase": {
+      "app": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "engine": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
+      "version": "7.5.3"
     },
-    "next": "Complete static fixture review, current CI priority; then refreshed ownership/overlap and Draft/actual CI."
+    "finding": "App keeps the multiword alternate string per word position. Engine prepare_advanced_query_impl routes each original query word plus its alternates into a single whole-term WordPattern. The space-containing alternative therefore does not become a phrase across indexed terms. Existing acronym phrase branches are a separate constrained path, not a general replacement.",
+    "coverage": "No open org PR references 6351. All three open engine PRs read: #102 gap defaults, #103 semantic era sorting, #104 source-bold scope; none covers phrase alternatives.",
+    "next": "Define contiguous multiword alternatives at one query position, preserving gaps to neighboring positions and matching snippet/highlight behavior. Add real indexed positive/negative cases for י״א vs אחד עשר, neighboring gaps, options/vocalization, and repeats. Engine-first PR can be validated independently; app adoption requires a released package or exact git commit with complete published signed binaries under the existing gate.",
+    "notRun": "Read-only preflight complete; implementation now authorized. No Rust/Flutter execution, release, or engine code changes yet.",
+    "scope": "Not resolved by rejecting spaces in the UI, nor by expanding the phrase as independent OR words.",
+    "claimed_at": "2026-11-29T22:20:05Z"
   },
   "completed_since_previous_checkpoint": [
     {
@@ -1259,9 +1265,10 @@
     },
     "6328": {
       "issue": 6328,
-      "status": "claimed_remote_wip_tests_prepared_review_in_progress",
-      "head": "40ccf99b48a19123693549baf1027c8bcdf1ee4f",
-      "tree": "7196a6737643e08c8d6009072e20d894f10dc713",
+      "pr": 6358,
+      "url": "https://github.com/Otzaria/otzaria/pull/6358",
+      "head": "61be84ba65d377daf41fef6a32565c86bde520ad",
+      "tree": "b3b0dc2fe91bd12e9f97ead538c83eecc1bb901d",
       "base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
       "entries": [
         {
@@ -1310,7 +1317,7 @@
           "path": "test/text_book/view/selection/selected_text_print_reader_test.dart",
           "mode": "100644",
           "type": "blob",
-          "sha": "ce9a7f3903bc98bc8b221a0bebd560476d308b99"
+          "sha": "a2b995ed29ba1283b0061e3ba10004c88a774d8b"
         },
         {
           "path": "test/printing/printing_screen_export_profile_test.dart",
@@ -1320,28 +1327,17 @@
         }
       ],
       "branch": "codex/wip-6328-print-selected-excerpt",
-      "validation": "32 prepared cases (19 capture, 10 reader UI, 3 real PDF/Word output). Static review pending; no local execution.",
-      "claimed": true,
-      "assignee": "yom-chadash",
-      "claimed_at": "2026-11-29T21:39:04Z",
-      "contract": "Explicit selected body-text excerpt printing using the existing PrintingScreen/prebuiltBlocks route. Freeze book/source/HTML/export profile/protection at menu creation. Unknown protected ranges fail closed; preserve publisher maxPrintSegments and existing safer/PDF/Word rules.",
-      "tests": {
-        "capture": 19,
-        "readerUi": 10,
-        "pdfWordOutput": 3,
-        "total": 32,
-        "executed": false
-      },
+      "validation": "CI requested; no local runtime or formatter, manual UI or merge-tree execution",
+      "support": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "status": "draft_run_ci_published",
+      "published_at": "2026-11-29T22:19:51Z",
+      "preparedCases": 32,
       "reviews": {
-        "productionAndOutput": "C clean static review on40cc; no execution",
-        "captureAndReaderFixtures": "B requested, pending"
+        "productionAndPdfWord": "C clean",
+        "captureAndReaderFixtures": "B clean",
+        "subtypeFinders": "C clean"
       },
-      "overlap": {
-        "pr2788": "e69610553b363666bd3f1df94f4bee74586406e2: source indices preserved, HTML resolver unchanged; copy-only mikra filtering not reused",
-        "pr6355": "fa362e01d78f0b60f17efac56e6eb7faa5dee327: new sourceCitation applies to copy headers only; printing helper does not use the copy wrapper or columns",
-        "pr4250": "B places suggestion capture before ReaderMenuSelection/report. This feature captures after ReaderMenuSelection and adds print after copyAs."
-      },
-      "next": "Complete static fixture review, current CI priority; then refreshed ownership/overlap and Draft/actual CI."
+      "overlap": "100-PR snapshot 22:15:40; numeric coverage fresh empty before publication; relevant hunks read including 6356 delta. 15 output fixtures have canonical base blob, new ARB keys do not collide with inspected patches."
     },
     "6339": {
       "issue": "https://github.com/Otzaria/otzaria/issues/6339",
@@ -1380,10 +1376,26 @@
       "claimed": false
     },
     "6351": {
-      "issue": 6351,
-      "status": "preflight_pending_after_6328",
-      "evidence": "Root fresh open/unassigned with two research comments; not yet independently read.",
-      "claimed": false
+      "number": 6351,
+      "status": "claimed_engine_first_implementation_next",
+      "observed_at": "2026-11-29T22:18:00Z",
+      "owner": "yom-chadash",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6351",
+      "researchComments": [
+        7263061761,
+        7263107848
+      ],
+      "sourceBase": {
+        "app": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "engine": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
+        "version": "7.5.3"
+      },
+      "finding": "App keeps the multiword alternate string per word position. Engine prepare_advanced_query_impl routes each original query word plus its alternates into a single whole-term WordPattern. The space-containing alternative therefore does not become a phrase across indexed terms. Existing acronym phrase branches are a separate constrained path, not a general replacement.",
+      "coverage": "No open org PR references 6351. All three open engine PRs read: #102 gap defaults, #103 semantic era sorting, #104 source-bold scope; none covers phrase alternatives.",
+      "next": "Define contiguous multiword alternatives at one query position, preserving gaps to neighboring positions and matching snippet/highlight behavior. Add real indexed positive/negative cases for י״א vs אחד עשר, neighboring gaps, options/vocalization, and repeats. Engine-first PR can be validated independently; app adoption requires a released package or exact git commit with complete published signed binaries under the existing gate.",
+      "notRun": "Read-only preflight complete; implementation now authorized. No Rust/Flutter execution, release, or engine code changes yet.",
+      "scope": "Not resolved by rejecting spaces in the UI, nor by expanding the phrase as independent OR words.",
+      "claimed_at": "2026-11-29T22:20:05Z"
     },
     "checked_at": "2026-11-29T12:56:42Z",
     "issues": [
@@ -4754,167 +4766,11 @@
     "priorRunCancelled": "c7 Flutter run46306081327 cancelled by external94 update; not classified as new failure."
   },
   "new_branch_support_template": {
-    "head": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
-    "tree": "40ae9e53b164dd754f75889298e36dceeebbc3af",
-    "entries": [
-      {
-        "path": "docs/plugin-sdk/spec.json",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "97c8d5d28ebc919340d93a945f97326e7eb75cd7"
-      },
-      {
-        "path": "lib/app_scope/external_activation_service.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "1c95fea60cee4c8b87836b621c4b2e57bc61708e"
-      },
-      {
-        "path": "lib/settings/engine/settings_repository.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "25aa4cb78c0999f37cf7ca48b76ec945b450f12e"
-      },
-      {
-        "path": "test/app_scope/external_activation_service_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "f218d65ba0bc3cfe5adccd5673cdcb6e89b3f7d2"
-      },
-      {
-        "path": "test/find_ref/find_ref_personal_books_refresh_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "460e6346d018b0da4cb0e18c05891353facec729"
-      },
-      {
-        "path": "test/installer/download_assistant_linux_workflow_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "87ab14916e3071c1a33687e5c4e17a12551888b4"
-      },
-      {
-        "path": "test/installer/download_assistant_macos_workflow_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "f1dd4279b4c7e7d9132846c6b866f71a6a6751cd"
-      },
-      {
-        "path": "test/installer/installer_scripts_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "fe62460861a8133e0ccd2272686e4b395884a402"
-      },
-      {
-        "path": "test/installer/release_packaging_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "ed9c7c5f76a41a617b1876631fa1c973144bd05a"
-      },
-      {
-        "path": "test/navigation/main_window_attached_book_reveal_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "92b700cc2c7d6e586c96cf67c956b630e52f3f25"
-      },
-      {
-        "path": "test/plugins/bridge/plugin_semantic_bridge_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "d8b652c800cce401c70e427051e8fb6e8c933490"
-      },
-      {
-        "path": "test/release/android_release_workflow_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "7c7c0bcf5388511cea8468f38770197639bd5e10"
-      },
-      {
-        "path": "test/release/release_draft_workflow_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "ec34d2093e0fa682f16579177c1ca70306c309d6"
-      },
-      {
-        "path": "test/release/update_packages_workflow_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "e73453e7fa73357346d04670b3bdbe5b7d2192c4"
-      },
-      {
-        "path": "test/settings/engine/settings_repository_all_keys_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "8d0989e09a641f32b58c2766e1467af1fc165687"
-      },
-      {
-        "path": "tool/signing/providers/openpgp.py",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "6cb5cc8764f9246bdf044a3919fae75d4c5cffe1"
-      },
-      {
-        "path": "tool/signing/scripts/new_macos_identity.sh",
-        "mode": "100755",
-        "type": "blob",
-        "sha": "faa730409f697974baf8d242a91ac0cd0932c11a"
-      },
-      {
-        "path": "tool/signing/tests/test_openpgp_paths.py",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "307bc4c296d6bf4a08d09f9779c92edf5978a3cc"
-      },
-      {
-        "path": "tool/signing/tests/test_release_signing.py",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "871802a8060f80414267b406bd83a33e91d57b8d"
-      },
-      {
-        "path": "tool/signing/tests/test_workflow_wiring.py",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "eb3407b91745f019cbd9148d051db28aca9133fd"
-      },
-      {
-        "path": "test/printing/printing_screen_export_profile_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec"
-      },
-      {
-        "path": "tool/signing/linux/sign_rpm.sh",
-        "mode": "100755",
-        "type": "blob",
-        "sha": "4592b56b3e44d90f67d8c71d6e66d2f55e7be564"
-      },
-      {
-        "path": "tool/signing/tests/test_rpm_verification_status.py",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "a615597a2f8100a49bd3734841b13ffea9f7dc01"
-      }
-    ],
-    "parents": [
-      "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
-      "e464da68852c41ddd78efb40a78596de821b0427",
-      "f571a5e93806ed4715e2df907a43a04f400abed2"
-    ],
-    "branch": "codex/ci-shared-complete-20261129",
-    "verifiedAgainstDev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "exactBlobs": 23,
-    "proof": "GitHub compare shows exactly the union of 20 shared CI blobs, one printing fixture, two RPM files; no feature or workflow change.",
-    "nextBranchProcedure": [
-      "Check live dev and issue ownership/coverage.",
-      "Use this support aggregate or merge the three exact support parents before adding feature edits.",
-      "Verify tree deltas and preserve later dev changes; do not assume one isolated support commit contains the others.",
-      "Revalidate current-head CI for each published feature branch."
-    ],
-    "standaloneCI": false,
-    "review": "B independently verified three parents and exact23 support blobs, no issue feature/knownRoots/workflow changes",
-    "nextTemplate": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
-    "verification": "Parent independently verified27exact blobs:23of342bcc plus2APKdiagnostic and2iOSdiagnostic files; no other feature. Four+four diagnostics actually passed on6326/a701. Use only for new branches after live dev check; do not update Ready PRs for uniformity."
+    "head": "f4bdfd8e353acaed169c5227c33b07343750d637",
+    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "supportFiles": 28,
+    "scope": "28 proven support blobs only; 8b4c27 plus plugin DB groups onDone barrier; no feature ancestry beyond support",
+    "evidence": "Root verified27+1; 26 fixture cases passed on6341/b7 job141505228988/run46313532358"
   },
   "active_3200": {
     "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
@@ -5523,6 +5379,23 @@
         "status": "completed",
         "conclusion": "success"
       }
-    ]
+    ],
+    "status": "draft_ci_active_external_delta_preserved",
+    "preparedCases": 74,
+    "review": "C reviewed external async/UiSnack cleanup clean; A checked FilePicker platform and Darwin channel signatures at pinned defe2a7000 source. No local run.",
+    "passedCurrentHead": [
+      {
+        "run": 46315721332,
+        "job": 141512137029,
+        "name": "Analyze"
+      },
+      {
+        "run": 46315721417,
+        "job": 141512118663,
+        "name": "Reporting QA",
+        "evidence": "846 pass +1 skip; 4 pass; 5 pass; format32/0"
+      }
+    ],
+    "pending": "Flutter matrix/system workflows still in progress; no overall success claim"
   }
 }
