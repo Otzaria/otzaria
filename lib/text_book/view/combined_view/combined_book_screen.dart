@@ -80,6 +80,7 @@ import 'package:otzaria/book_common/selection/commentary_selection.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/book_protection/utils/copy_guard.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
+import 'package:otzaria/text_book/models/link_suggestion_report_context.dart';
 import 'package:otzaria/text_book/view/widgets/book_source_banner.dart';
 import 'package:otzaria/tools/dictionary/repository/dictionary_lookup_repository.dart';
 import 'package:otzaria/tools/dictionary/widgets/laaz_commentary_subblock.dart';
@@ -1527,6 +1528,15 @@ class _CombinedViewState extends State<CombinedView> {
       _selectionStartColumn,
     );
     final sourceText = source.text;
+    final linkSuggestion = LinkSuggestionReportContext.capture(
+      book: state.book,
+      content: widget.data,
+      paragraphIndex: paragraphIndex,
+      selectedText: sourceText,
+      lineStart: _selectionLineStart,
+      lineEnd: _selectionLineEnd,
+    );
+    final suggestionFontSize = widget.textSize;
     final menuSelection = ReaderMenuSelection(
       sourceText,
       sourceLines: widget.data,
@@ -1618,6 +1628,16 @@ class _CombinedViewState extends State<CombinedView> {
           onTap: () => _openErrorReportDialog(
             selectedText ?? '',
             fallbackLineIndex: paragraphIndex,
+          ),
+        ),
+      if (linkSuggestion != null)
+        AppContextMenuEntry(
+          label: 'הצע קישור חדש',
+          icon: FluentIcons.link_24_regular,
+          onTap: () => ErrorReportHelper.showLinkSuggestionReportDialog(
+            context: context,
+            captured: linkSuggestion,
+            fontSize: suggestionFontSize,
           ),
         ),
       const AppContextMenuEntry.divider(),

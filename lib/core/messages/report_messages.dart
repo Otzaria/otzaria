@@ -95,6 +95,9 @@ abstract class ReportMessages {
 
   static String reportSubject(String bookTitle) => 'דיווח על טעות: $bookTitle';
 
+  static String linkSuggestionSubject(String bookTitle) =>
+      'הצעת קישור חדש: $bookTitle';
+
   static const String proposalIdentical =
       'ההצעה זהה למקור. יש לשנות את הטקסט או לבחור "מחיקת הקטע". '
       'אם אין הצעה — יש לבחור "דיווח חופשי".';

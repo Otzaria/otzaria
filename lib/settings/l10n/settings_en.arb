@@ -1911,5 +1911,12 @@
   "נבחרו {count} תוספים": "{count} plugins selected",
   "אין תוספים לבחירה": "No plugins to choose from",
   "בקבוצה: {name}": "In group: {name}",
-  "מוסתר מלוח הכלים": "Hidden from the tools panel"
+  "מוסתר מלוח הכלים": "Hidden from the tools panel",
+  "הצע קישור חדש": "Suggest a new link",
+  "הצעת קישור חדש": "New link suggestion",
+  "יעד הקישור המוצע (חובה)": "Suggested link target (required)",
+  "כתבו את שם ספר היעד, מראה המקום והסבר לקשר בין הקטעים": "Enter the target sefer, its reference, and an explanation of how the passages are related",
+  "סמנו בציטוט את המילים שמהן מוצע הקישור. המקור וההקשר יצורפו להצעה.": "Select the words in the quotation that the proposed link should start from. The source and context will be included with the suggestion.",
+  "ההצעה תישלח לבדיקה אצל {target}. יש לוודא שמראה המקום וההסבר נכונים לפני השליחה.": "The suggestion will be sent to {target} for review. Check the reference and explanation before sending.",
+  "כדי לשלוח או לשמור בתור, יש למלא את יעד הקישור המוצע וההסבר. אפשר לשמור טיוטה חלקית בכל עת.": "Enter the suggested link target and explanation before sending or queueing. You can save an incomplete draft at any time."
 }

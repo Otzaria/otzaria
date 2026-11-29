@@ -68,6 +68,7 @@ import 'package:otzaria/text_book/view/sibling_commentaries_menu.dart';
 import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
 import 'package:otzaria/text_book/view/error_report_dialog.dart';
+import 'package:otzaria/text_book/models/link_suggestion_report_context.dart';
 import 'package:otzaria/text_book/utils/book_note_report.dart';
 import 'package:otzaria/text_book/view/text_correction_editor.dart'
     show buildCorrectionTemplate;
@@ -2222,6 +2223,17 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
     entries.add(const AppContextMenuEntry.divider());
     final reportTargetBook = widget.reportBook ?? state.book;
+    final linkSuggestion = widget.isMainText
+        ? LinkSuggestionReportContext.capture(
+            book: reportTargetBook,
+            content: widget.content,
+            paragraphIndex: index,
+            selectedText: sourceText,
+            lineStart: _selectionLineStart,
+            lineEnd: _selectionLineEnd,
+          )
+        : null;
+    final suggestionFontSize = widget.fontSize;
     entries.addAll([
       if (widget.isMainText)
         AppContextMenuEntry(
@@ -2236,6 +2248,16 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           label: 'דווח על טעות בספר',
           icon: FluentIcons.error_circle_24_regular,
           onTap: () => _openErrorReportDialog(capturedText ?? ''),
+        ),
+      if (linkSuggestion != null)
+        AppContextMenuEntry(
+          label: 'הצע קישור חדש',
+          icon: FluentIcons.link_24_regular,
+          onTap: () => ErrorReportHelper.showLinkSuggestionReportDialog(
+            context: context,
+            captured: linkSuggestion,
+            fontSize: suggestionFontSize,
+          ),
         ),
       const AppContextMenuEntry.divider(),
       if (widget.isBookNotesColumn) ...[

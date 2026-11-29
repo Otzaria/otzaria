@@ -26,6 +26,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/models/link_suggestion_report_context.dart';
 import 'package:otzaria/services/data_collection_service.dart';
 import 'package:otzaria/services/direct_error_report_service.dart';
 import 'package:otzaria/services/book_details_service.dart';
@@ -80,6 +81,8 @@ class ReportSourceSnapshot {
     required this.originalLine,
   });
 }
+
+enum BookReportPurpose { error, linkSuggestion }
 
 /// פעולה שנבחרה בדיאלוג האישור.
 enum ErrorReportAction {
@@ -685,6 +688,7 @@ class ErrorReportHelper {
     required String contextText,
     required String libraryVersion,
     ReportSourceSnapshot? source,
+    BookReportPurpose purpose = BookReportPurpose.error,
   }) {
     final normalizedLibraryVersion = libraryVersion.trim().isEmpty
         ? 'unknown'
@@ -717,7 +721,9 @@ class ErrorReportHelper {
       senderEmail: senderEmail,
       // שדות התצוגה מקוצרים כאן, לפני ה-digest: האתר דוחה חריגה ב-v2.
       subject: fit(
-        ReportMessages.reportSubject(bookTitle),
+        purpose == BookReportPurpose.linkSuggestion
+            ? ReportMessages.linkSuggestionSubject(bookTitle)
+            : ReportMessages.reportSubject(bookTitle),
         DirectErrorReport.maxSubjectLength,
       ),
       bookTitle: fit(bookTitle, DirectErrorReport.maxTitleOrRefLength),
@@ -824,6 +830,7 @@ class ErrorReportHelper {
     ReportSourceSnapshot? source,
     String? reportId,
     Future<bool> Function()? verifySource,
+    BookReportPurpose purpose = BookReportPurpose.error,
   }) async {
     if (verifySource != null && !await verifySource()) {
       throw StateError('The source changed before queueing.');
@@ -847,6 +854,7 @@ class ErrorReportHelper {
       contextText: contextText,
       libraryVersion: libraryVersion,
       source: source,
+      purpose: purpose,
     );
 
     final reportService = DirectErrorReportService();
@@ -865,6 +873,68 @@ class ErrorReportHelper {
       );
     }
     return true;
+  }
+
+  /// פותח הצעת קישור חופשית למערכת, בלי להפוך אותה לתיקון טקסט במקור.
+  static Future<void> showLinkSuggestionReportDialog({
+    required BuildContext context,
+    required LinkSuggestionReportContext captured,
+    required double fontSize,
+  }) async {
+    final book = captured.book;
+    final selectionSource = captured.lines.map(sanitizeReportText).join('\n');
+    final selectedText = captured.selectedText.trim().isEmpty
+        ? selectionSource
+        : captured.selectedText;
+    final bookDetails = await BookDetailsService().getBookDetails(book);
+    final resolvedSource = await resolveReportSource(
+      book: book,
+      lineIndex: captured.firstLine,
+      content: const [],
+      reportLine: captured.lines.first,
+    );
+    final source = book.id == null || resolvedSource?.bookId == book.id
+        ? resolvedSource
+        : null;
+    var currentRef = '';
+    try {
+      final toc = await book.tableOfContents;
+      final first = refFromTocList(captured.firstLine, toc);
+      final last = refFromTocList(captured.lastLine, toc);
+      currentRef = first == last || last.isEmpty
+          ? first
+          : first.isEmpty
+          ? last
+          : '$first — $last';
+    } catch (error) {
+      debugPrint('Resolving link suggestion reference failed: $error');
+    }
+    final libraryVersion = await DataCollectionService().readLibraryVersion();
+    if (!context.mounted) return;
+    await _showFrozenReportDialog(context, {
+      'purpose': BookReportPurpose.linkSuggestion.name,
+      'selectionSource': selectionSource,
+      'bookTitle': book.title,
+      'selectedText': selectedText,
+      'fontSize': fontSize,
+      'lineNumber': captured.firstLine + 1,
+      'directReportTargetLabel': _otzariaDirectReportTarget,
+      'isDictaSource': false,
+      'isSefariaSource': false,
+      'correctionTemplate': null,
+      'contextText': '${captured.sourceIdentity}\n\n$selectionSource',
+      'currentRef': currentRef,
+      'libraryVersion': libraryVersion,
+      'bookDetails': bookDetails,
+      'source': source == null
+          ? null
+          : {
+              'bookId': source.bookId,
+              'lineIndex': source.lineIndex,
+              'heRef': source.heRef,
+              'originalLine': source.originalLine,
+            },
+    });
   }
 
   /// Show error report dialog for text book
@@ -1053,6 +1123,9 @@ class ErrorReportHelper {
     Map<String, dynamic> target, {
     ReportDraftRecord? restored,
   }) async {
+    final purpose = target['purpose'] == BookReportPurpose.linkSuggestion.name
+        ? BookReportPurpose.linkSuggestion
+        : BookReportPurpose.error;
     final template = TextCorrection.fromJson(target['correctionTemplate']);
     final selectionSource =
         target['selectionSource'] as String? ??
@@ -1101,6 +1174,7 @@ class ErrorReportHelper {
       contextText: reportContext(data),
       libraryVersion: target['libraryVersion'] as String,
       source: source,
+      purpose: purpose,
     ).withId(draft.reportId);
     if (!context.mounted) {
       await draft.close();
@@ -1112,6 +1186,7 @@ class ErrorReportHelper {
         builder: reportDialogBuilder(
           context,
           (_) => TabbedReportDialog(
+            purpose: purpose,
             selectedText: target['selectedText'] as String,
             selectionSource: selectionSource,
             fontSize: (target['fontSize'] as num).toDouble(),
@@ -1163,6 +1238,7 @@ class ErrorReportHelper {
           reportContext(data),
           target['libraryVersion'] as String,
           source: source,
+          purpose: purpose,
           reportId: draft.reportId,
           verifySource: data.correction == null
               ? null
@@ -1193,6 +1269,7 @@ String widgetHash(String bookTitle, String currentRef, String selectedText) {
 
 /// טופס דיווח על טעות בספר.
 class TabbedReportDialog extends StatefulWidget {
+  final BookReportPurpose purpose;
   final String selectedText;
   final String? selectionSource;
   final double fontSize;
@@ -1208,6 +1285,7 @@ class TabbedReportDialog extends StatefulWidget {
 
   const TabbedReportDialog({
     super.key,
+    this.purpose = BookReportPurpose.error,
     required this.selectedText,
     this.selectionSource,
     required this.fontSize,
@@ -1262,7 +1340,11 @@ class _TabbedReportDialogState extends State<TabbedReportDialog> {
 
     return AppDialogFrame(
       icon: OtzariaIcons.book_exclamation_24_regular,
-      title: context.settingsText('דיווח על טעות בספר'),
+      title: context.settingsText(
+        widget.purpose == BookReportPurpose.linkSuggestion
+            ? 'הצעת קישור חדש'
+            : 'דיווח על טעות בספר',
+      ),
       subtitle: widget.bookTitle,
       subtitleMaxLines: 1,
       size: AppDialogSize.large,
@@ -1284,6 +1366,7 @@ class _TabbedReportDialogState extends State<TabbedReportDialog> {
 
   Widget _buildRegularReportTab() {
     return RegularReportTab(
+      purpose: widget.purpose,
       selectedText: widget.selectedText,
       selectionSource: widget.selectionSource,
       fontSize: widget.fontSize,
@@ -1352,6 +1435,7 @@ class _TabbedReportDialogState extends State<TabbedReportDialog> {
 
 /// Regular report tab widget
 class RegularReportTab extends StatefulWidget {
+  final BookReportPurpose purpose;
   final String selectedText;
   final String? selectionSource;
   final double fontSize;
@@ -1383,6 +1467,7 @@ class RegularReportTab extends StatefulWidget {
 
   const RegularReportTab({
     super.key,
+    this.purpose = BookReportPurpose.error,
     required this.selectedText,
     this.selectionSource,
     required this.fontSize,
@@ -1433,6 +1518,8 @@ class _RegularReportTabState extends State<RegularReportTab> {
   );
 
   bool get _isCorrection => _mode == _ReportMode.correction;
+  bool get _isLinkSuggestion =>
+      widget.purpose == BookReportPurpose.linkSuggestion;
 
   /// לספריא אין דיווח חופשי, אלא אם השורה עצמה חוסמת הצעת תיקון.
   bool get _offersFreeText {
@@ -1759,7 +1846,9 @@ class _RegularReportTabState extends State<RegularReportTab> {
                     const SizedBox(height: AppTokens.spaceXS),
                     Text(
                       context.settingsText(
-                        'סמנו בציטוט את המילים שבהן נמצאת הטעות. המיקום וההקשר יצורפו לדיווח.',
+                        _isLinkSuggestion
+                            ? 'סמנו בציטוט את המילים שמהן מוצע הקישור. המקור וההקשר יצורפו להצעה.'
+                            : 'סמנו בציטוט את המילים שבהן נמצאת הטעות. המיקום וההקשר יצורפו לדיווח.',
                       ),
                     ),
                     ActionButton.ghost(
@@ -1861,12 +1950,16 @@ class _RegularReportTabState extends State<RegularReportTab> {
                             ).colorScheme.surfaceContainerHighest
                           : AppSurfaces.card(context),
                       labelText: context.settingsText(
-                        _isCorrection
+                        _isLinkSuggestion
+                            ? 'יעד הקישור המוצע (חובה)'
+                            : _isCorrection
                             ? 'הסבר לתיקון (רשות)'
                             : 'פירוט הטעות (חובה)',
                       ),
                       hintText: context.settingsText(
-                        _isCorrection
+                        _isLinkSuggestion
+                            ? 'כתבו את שם ספר היעד, מראה המקום והסבר לקשר בין הקטעים'
+                            : _isCorrection
                             ? 'מה לא תקין כאן? בלא פירוט לא נוכל לטפל'
                             : 'העתיקו כמה מילים כפי שהן בספר, ושוב כשהן מתוקנות',
                       ),
@@ -1933,7 +2026,9 @@ class _RegularReportTabState extends State<RegularReportTab> {
       context: context,
       title: context.settingsText('אישור שליחת דיווח'),
       content: context.settingsText(
-        'לחיצה על שלח דיווח תשלח את השגיאה ישירות ל{target}. יש לבדוק את תקינות הדיווח לפני השליחה.',
+        _isLinkSuggestion
+            ? 'ההצעה תישלח לבדיקה אצל {target}. יש לוודא שמראה המקום וההסבר נכונים לפני השליחה.'
+            : 'לחיצה על שלח דיווח תשלח את השגיאה ישירות ל{target}. יש לבדוק את תקינות הדיווח לפני השליחה.',
         args: {
           'target': reportTargetText(context, widget.directReportTargetLabel),
         },
@@ -1959,7 +2054,9 @@ class _RegularReportTabState extends State<RegularReportTab> {
         if (!_canSubmit && !_validating)
           Text(
             context.settingsText(
-              _isCorrection
+              _isLinkSuggestion
+                  ? 'כדי לשלוח או לשמור בתור, יש למלא את יעד הקישור המוצע וההסבר. אפשר לשמור טיוטה חלקית בכל עת.'
+                  : _isCorrection
                   ? 'כדי לשלוח או לשמור בתור, נדרשת הצעת תיקון תקינה ששונה מהמקור.'
                   : 'כדי לשלוח או לשמור בתור, יש למלא את פירוט הטעות. אפשר לשמור טיוטה חלקית בכל עת.',
             ),
