@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 22:22:30 UTC",
+  "as_of_utc": "2026-11-29 22:28:09 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8946,12 +8946,12 @@
       },
       "pending": true,
       "latest_ci_observation": {
-        "as_of": "2026-11-29 22:03:23 UTC",
-        "source": "worker_b publication and root live head check",
+        "as_of": "2026-11-29 22:27:20 UTC",
         "head": "92f1445138a611cb294dfdc1c29da1ec1570437f",
-        "status": "Focused three-file repair published after worker_a review; actual CI pending",
-        "preserved": "Nine source-lifetime assertions; no timeout/workflow changes",
-        "checkpoint": "https://github.com/Otzaria/otzaria/blob/68cb8f00725ce6a537eb8f907a1d048db6a6bd59/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2202.json"
+        "source": "worker_b actual Flutter job evidence",
+        "status": "Full Flutter matrix first-attempt success;31new feature cases,141TabsBloc and26plugin-groups passed; Apple/WPE/resource pending",
+        "run": 46315309461,
+        "ready": false
       },
       "previous_heads": [
         "3c2db82e9d21d58936eeb09e7b19411aea162c74",
@@ -9004,10 +9004,12 @@
       "limitations": "Application-level approval marker, not OS-level concurrent-parent-replacement guarantee; Word/explorer permissions remain outside scope",
       "pending": true,
       "latest_ci_observation": {
-        "as_of": "2026-11-29 22:00:45 UTC",
-        "source": "worker_a",
-        "head": "2f2731b2c31efbe4d9b7226c92a0920317c8a1df",
-        "status": "QA and Analyze passed; actual platform/shard jobs pending"
+        "as_of": "2026-11-29 22:27:20 UTC",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "source": "worker_a actual workflow",
+        "status": "Full Flutter matrix success including Windows,five shards,two builds;74feature case evidence and remaining system gates being collected",
+        "run": 46315721332,
+        "ready": false
       },
       "file_count_note": "19feature-overlay files and23support files overlap in settings_repository;41unique files versusdev",
       "repair_candidate": {
@@ -9194,6 +9196,46 @@
       },
       "limitations": "Existing printing/PDF/Word policy retained; no commentary-selection fallback to main body, no print basket or Ctrl+P change",
       "file_count_note": "9 feature overlay files and28 shared support files overlap in printing_screen_export_profile_test.dart;36 unique files versusdev"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6359,
+      "title": "קורא: הצעת קישור חדש דרך הדיווח הקיים (#4250)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6359",
+      "head": "6c27d1482128ddf408f54bbd05103adcfdccea76",
+      "branch": "codex/4250-link-suggestions-wip",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_b",
+      "related_issues": [
+        4250
+      ],
+      "scope": "Explicit new-link proposal from captured main reader selection through existing report draft; frozen source/range with no automatic link data mutation",
+      "files": 39,
+      "feature_files": 11,
+      "support_files": 28,
+      "support_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "review": "Worker A production+14unit and worker C17UI clean; live102PR overlap review includes6358",
+      "validation": {
+        "new_cases_prepared": 31,
+        "unit": 14,
+        "ui": 17,
+        "existing_snapshots_extended": 2,
+        "status": "Current-head actual CI pending; no local runtime claim"
+      },
+      "pending": true,
+      "created_observation": {
+        "as_of": "2026-11-29 22:27:20 UTC",
+        "head": "6c27d1482128ddf408f54bbd05103adcfdccea76",
+        "draft": true,
+        "labels": [
+          "run-ci"
+        ]
+      }
     }
   ],
   "initial_issue_snapshot": [
@@ -16144,10 +16186,10 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 22:20:57 UTC",
-    "managed_total": 67,
+    "as_of": "2026-11-29 22:27:20 UTC",
+    "managed_total": 68,
     "open_ready": 43,
-    "open_draft": 5,
+    "open_draft": 6,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
@@ -16175,6 +16217,11 @@
         "repo": "Otzaria/otzaria",
         "number": 6358,
         "head": "61be84ba65d377daf41fef6a32565c86bde520ad"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6359,
+        "head": "6c27d1482128ddf408f54bbd05103adcfdccea76"
       }
     ],
     "no_configured_checks": [
@@ -16203,7 +16250,8 @@
       6348
     ],
     "new_pr_ci_pending": [
-      6358
+      6358,
+      6359
     ]
   },
   "outside_queue_outcomes": {
@@ -16484,9 +16532,9 @@
     "local_execution_claimed": false
   },
   "active_work": {
-    "worker_a": "6347/2501 external two-fixture repair preserved after C/A review;74feature cases pending current CI.6328/40cc implementation and32controls under peer review.",
-    "worker_b": "6341/92f three-file focused repair published; current CI pending.4250 implementation resumed.",
-    "worker_c": "6348/4cf external boundary fixture preserved; current CI pending, manual Windows→Word gate remains.5950 source identity continuity and coordinated rename in progress.",
+    "worker_a": "6347/2501 CI pending; new6358/61be Draft with32prepared cases.6351 claimed and engine-first implementation started.",
+    "worker_b": "6341/92f full Flutter first-attempt success; final Apple/WPE/resource gates pending.6359/6c27 Draft published; next6033 after fresh preflight.",
+    "worker_c": "6348/4cf current CI pending and Windows→Word gate retained.5950/8ebc implementation+20tests under review; source R100+metadata continuity next.",
     "worker_a_3855": {
       "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
       "status": "Published Draft; current-head CI in progress",
@@ -16727,12 +16775,15 @@
       "claimed_at": "2026-11-29 21:05:27 UTC",
       "preflight": "Fresh open/unassigned/no comments; no numeric reference or equivalent new-link proposal path among95open PRs",
       "scope": "New-link proposal via existing reporting form, freezing source context and draft",
-      "status": "A production+14unit review clean; C17UI review in progress; fresh owned/no PR duplicate;28support exact",
+      "status": "Draft6359 published with run-ci; actual current-head CI pending",
       "head": "6c27d1482128ddf408f54bbd05103adcfdccea76",
       "branch": "codex/4250-link-suggestions-wip",
       "production_and_translation_files": 7,
       "new_cases_prepared": 31,
-      "existing_snapshots_extended": 2
+      "existing_snapshots_extended": 2,
+      "support_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "pr": 6359,
+      "pr_head": "6c27d1482128ddf408f54bbd05103adcfdccea76"
     },
     "worker_c_5950": {
       "issue": 5950,
@@ -16742,8 +16793,23 @@
       "assignment_event": 37635620548,
       "preflight": "Fresh open/unassigned/no open PR",
       "scope": "Maharam Lublin data rename and multi-stage official-title alias compatibility, preserving ID6292 against old/new database versions",
-      "status": "App-core WIP persisted; verify current BookIdContinuity before coordinated data rename; no PR or runtime claim",
-      "head_prefix": "444cc666"
+      "status": "Application implementation and20new tests persisted, B focused review requested; coordinated data source rename being prepared",
+      "head_prefix": "444cc666",
+      "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+      "new_cases_prepared": 20,
+      "support_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "data_contract": "R100 source-file move with unchanged content under current BookIdContinuity; focused metadata/identity changes, retain ID6292",
+      "local_execution_claimed": false,
+      "data_source_decision": {
+        "source": "worker_c current generator/source review",
+        "source_suffix": "שות/אחרונים/מהרם לובלין.txt",
+        "new_basename": "שות מהרם לובלין.txt",
+        "unchanged_blob": "826fddc249a17e0d1e82f081929acdf5a490c44e",
+        "display_title": "שו״ת מהר״ם לובלין",
+        "id": 6292,
+        "identity_contract": "Current Generator calls BookIdContinuity before allocation using unique bidirectional content identity. Every app alias hop requires ID6292.",
+        "validation_plan": "Existing canonical metadata/link validator reports expected rename alignment and future names in PR CI; manually update accessible metadata/identity narrowly. No workflow change or execution claim yet"
+      }
     },
     "worker_a_6328": {
       "issue": 6328,
