@@ -1,0 +1,275 @@
+{
+  "updatedUtc": "2026-11-29 17:13:22 UTC",
+  "role": "worker_b",
+  "environment": {
+    "executor": "unavailable; no retries without recovery signal",
+    "verification": "GitHub API, primary source review and original CI; no local execution claimed"
+  },
+  "active": {
+    "issue": 6158,
+    "pr": 6311,
+    "url": "https://github.com/Otzaria/otzaria/pull/6311",
+    "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941",
+    "tree": "b96f876128dd96cfe531e325dfa4a6893fc38b47",
+    "branch": "codex/6158-explicit-location-wip",
+    "status": "Draft + run-ci",
+    "scope": "Explicit location selection for standalone linked database; preserves identity/preferences. Source-folder migration remains outside this PR.",
+    "testsWritten": {
+      "repository": 16,
+      "panel": 17
+    },
+    "testsExecuted": false,
+    "peerReview": "C clean on core, recovery, fixtures, cleanup and static call",
+    "flutterRun": 46288194836,
+    "reportingRun": 46288194819,
+    "ciNote": "Label gate started attempt2 automatically; earlier guard cancellations have successful successor runs on identical head."
+  },
+  "completed": {
+    "issue6011": {
+      "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+      "tree": "3f8576b1ac44b4df1cfb557b850febf73d2a3b82",
+      "readyExternal": true,
+      "workflowRuns": [
+        {
+          "id": 46287481137,
+          "name": "Automerge",
+          "workflow_id": 420045982,
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46285764461,
+          "name": "Lockfile Guard",
+          "workflow_id": 373160337,
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46285764472,
+          "name": "Goldens Guard",
+          "workflow_id": 408208406,
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46285764443,
+          "name": "UI Baseline Guard",
+          "workflow_id": 408208404,
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46285764446,
+          "name": "Signing Real Artifacts Smoke",
+          "workflow_id": 434478326,
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46285764481,
+          "name": "Signing Native Smoke",
+          "workflow_id": 434462650,
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46285764513,
+          "name": "Signing Guard",
+          "workflow_id": 434454107,
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46285764459,
+          "name": "Reporting QA",
+          "workflow_id": 408657591,
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46285764437,
+          "name": "Flutter Tests",
+          "workflow_id": 273936694,
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46285761815,
+          "name": "PR labels",
+          "workflow_id": 420045994,
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "checks": {
+        "skipped": 5,
+        "success": 39
+      },
+      "readerTests": 38,
+      "unitTests": 19,
+      "findRefTests": 18,
+      "localRun": "external contributor report preserved; not run by this agent"
+    },
+    "pr6296": "Ready on fd4; external local verification and Ready transition preserved; independent CI evidence appended.",
+    "pr6278": {
+      "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
+      "state": "Ready, full CI green; earlier semantic retry disclosed"
+    }
+  },
+  "prepared": {
+    "issue6195": {
+      "branch": "codex/6195-per-book-text-width-wip",
+      "head": "c8582e9966a46cba6ee3d4930a6ffc078e90abac",
+      "tree": "f16c3755690311d32a6b5a0cc988a8039126f6b7",
+      "scope": "Per-book text width only; copy-format persistence explicitly rejected",
+      "productionFiles": 9,
+      "testFiles": 4,
+      "peerReview": "C production + all four fixtures clean, static only",
+      "testsExecuted": false,
+      "ownership": "assigned to yom-chadash by root after fresh preflight"
+    }
+  },
+  "next": {
+    "issue": 4614,
+    "scope": "Existing link-target report with explicit source identity, current target and proposed target in existing free-text draft; no automatic mutation",
+    "status": "research/contract verified; no code or assignment yet",
+    "beforeCode": "fresh open/unassigned/coverage check then assign yom-chadash and report exact time to root"
+  },
+  "triageUpdates": [
+    {
+      "issue": 5891,
+      "outcome": {
+        "issue": 5891,
+        "status": "assigned_to_connected_account_by_uncoordinated_actor",
+        "assignee": "yom-chadash",
+        "eventActor": "yom-chadash",
+        "eventAt": "2026-11-29T16:10:45Z",
+        "eventId": 37620183355,
+        "evidence": "https://github.com/Otzaria/otzaria/issues/5891",
+        "next": "No code until ownership is coordinated; parent and B did not make assignment; no duplicate PR."
+      }
+    },
+    {
+      "issue": 6002,
+      "outcome": {
+        "issue": 6002,
+        "status": "assigned_external",
+        "assignee": "Y-PLONI",
+        "checkedAt": "2026-11-29T16:54:23Z",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/6002",
+        "next": "No duplicate chronological sort. C6162 broad-generation mode is separate."
+      }
+    },
+    {
+      "issue": 6069,
+      "outcome": {
+        "issue": 6069,
+        "status": "assigned_external",
+        "assignee": "Y-PLONI",
+        "checkedAt": "2026-11-29T16:47:00Z",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/6069",
+        "next": "No duplicate implementation while maintainer owns the issue.",
+        "pr": "https://github.com/Otzaria/otzaria/pull/6300",
+        "head": "c0d68d19ed6bb67eb7e17d1f6dfd22fb74dff986",
+        "coverage": "personal_note_content_view.dart plus regression tests, parent verified live"
+      }
+    },
+    {
+      "issue": 6260,
+      "outcome": {
+        "issue": 6260,
+        "asOf": "2026-11-29T16:28:00Z",
+        "status": "blocked_product_decision",
+        "live": {
+          "state": "open",
+          "assignees": []
+        },
+        "reason": "Maintainer palmoni5 explicitly wrote 'דורש החלטה' in comment7255440331. Current report asks for global yellow highlighting, but does not define which remaining surfaces should change or the intended appearance policy.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6260#issuecomment-7255440331"
+        ],
+        "next": "Wait for an explicit product decision; no competing implementation or unsolicited maintainer message."
+      }
+    },
+    {
+      "issue": 6261,
+      "outcome": {
+        "issue": 6261,
+        "asOf": "2026-11-29T16:28:00Z",
+        "status": "blocked_missing_performance_evidence",
+        "live": {
+          "state": "open",
+          "assignees": []
+        },
+        "reason": "Current report describes15–20s opening Genesis in page shape on a self-built Windows version. Comment7257880364 requests commit/build details, diagnostics/errors, exact edition/panes and cold/warm. No supplied timing stages or recentBookOpens data identifies the regression.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6261#issuecomment-7257880364"
+        ],
+        "next": "Inspect supplied diagnostics when available; do not guess a production optimization from the duration alone."
+      }
+    },
+    {
+      "issue": 6262,
+      "outcome": {
+        "issue": 6262,
+        "status": "external_pr_active",
+        "pr": "https://github.com/Otzaria/otzaria/pull/6302",
+        "head": "34247d92cfc5983ba3c0664a8c708838cd5a24b6",
+        "evidence": "Parent live mapping at 2026-11-29T16:08:02Z: app_dialog_frame.dart + test + screenshots; no duplicate implementation.",
+        "next": "Verify scope/status before any own implementation."
+      }
+    },
+    {
+      "issue": 6263,
+      "outcome": {
+        "issue": 6263,
+        "checkedAt": "2026-11-29T15:38:50.878Z",
+        "state": "open",
+        "assignees": [
+          "Y-PLONI"
+        ],
+        "outcome": "assigned_and_covered_by_active_external_pr",
+        "pr": 6295,
+        "head": "1d9dae6b97cd1e97e54845e604c51b619fc8e8bb",
+        "url": "https://github.com/Otzaria/otzaria/pull/6295",
+        "scope": "Completes missing reader book identity from existing/in-flight catalog across toolbar, overflow, getCurrentRef, events, getCurrentState/openTabs; source/type/title/category/path identity checks and generation-aware weak cache.",
+        "next": "Do not implement duplicate; observe external outcome."
+      }
+    },
+    {
+      "issue": 6264,
+      "outcome": {
+        "issue": 6264,
+        "asOf": "2026-11-29T15:50:06Z",
+        "status": "external active coverage",
+        "pr": 6301,
+        "head": "ff43eeb598a6013562f5da4dcf8c65568c9c8b30",
+        "evidence": "parent live full PR scan",
+        "scope": "Refresh draft list after closing report form; includes common support6290; not our PR",
+        "next": "No duplicate implementation."
+      }
+    }
+  ],
+  "retainedQueue": "56-item queue and earlier decisions remain in previous evidence/central recovery ledger; 1535 removed after maintainer decision; 5619/6129 measurement follow-up remains.",
+  "previousCheckpoint": "docs/issue-evidence/batch-20261129/worker-b-checkpoint-1638.json"
+}
