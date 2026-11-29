@@ -11,7 +11,8 @@ const _innoSigningArgs =
     r"-Required:($env:SIGN_WINDOWS -eq 'true'))";
 
 String _signedInnoCommand(String arguments) =>
-    r'& "$env:ISCC" ' '$_innoSigningArgs $arguments';
+    r'& "$env:ISCC" '
+    '$_innoSigningArgs $arguments';
 
 void main() {
   test('סכמת האינדקס נקראת ממקור המנוע הנעול ב-pubspec.lock', () async {

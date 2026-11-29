@@ -8,11 +8,9 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 void main() {
-  final workflow =
-      loadYaml(
-            File('.github/workflows/build-and-announce.yml').readAsStringSync(),
-          )
-          as YamlMap;
+  final workflow = loadYaml(
+    File('.github/workflows/build-and-announce.yml').readAsStringSync(),
+  ) as YamlMap;
   final jobs = workflow['jobs'] as YamlMap;
 
   YamlMap step(String job, String name) =>
@@ -258,13 +256,11 @@ print(hashlib.sha256(CERT_A).hexdigest().upper())
   });
 
   test('Google Play consumes the output of the Play flavor', () {
-    final play =
-        loadYaml(
-              File(
-                '.github/workflows/deploy-google-play.yml',
-              ).readAsStringSync(),
-            )
-            as YamlMap;
+    final play = loadYaml(
+      File(
+        '.github/workflows/deploy-google-play.yml',
+      ).readAsStringSync(),
+    ) as YamlMap;
     final steps = (play['jobs']['deploy_play']['steps'] as YamlList)
         .cast<YamlMap>();
     final build = steps.singleWhere(
