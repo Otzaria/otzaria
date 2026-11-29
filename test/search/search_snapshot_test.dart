@@ -33,6 +33,13 @@ Future<void> main() async {
     });
     tearDown(() => engine.finishPending());
 
+    test('לכידה מפורשת מחזירה את דור האינדקס לפני הדפדוף', () async {
+      expect(await repository.searchSnapshot(), 'one');
+      engine.snapshot = 'two';
+      expect(await repository.searchSnapshot(), 'two');
+      expect(engine.pages, isEmpty);
+    });
+
     test('העדכון הראשון שומר ספירות וקבוצות בלי להוסיף מנה', () async {
       final updates = repository
           .searchTextsStreamWithCounts(_request())
@@ -89,9 +96,32 @@ Future<void> main() async {
       await rejected;
     });
 
+    test('חיפוש חכם אינו קורא עמוד מדור שכבר השתנה', () async {
+      engine.snapshot = 'two';
+      engine.immediatePage = [_result('must-not-append')];
+      await expectLater(
+        repository.searchSmartLexical(_request(snapshot: 'one')),
+        throwsA(isA<SearchSnapshotChanged>()),
+      );
+      expect(engine.pages, isEmpty);
+    });
+
+    test('חיפוש חכם פוסל עמוד אם הדור השתנה בזמן הקריאה', () async {
+      final page = repository.searchSmartLexical(_request(snapshot: 'one'));
+      final rejected = expectLater(page, throwsA(isA<SearchSnapshotChanged>()));
+      await _until(() => engine.pages.isNotEmpty);
+      engine.snapshot = 'two';
+      engine.pages.single.result.complete([_result('must-not-append')]);
+      await rejected;
+    });
+
     test('מנוע בלי snapshot ממשיך חיפוש רגיל אך אינו מאשר עמוד נתון', () async {
       final legacy = RecordingSearchEngine();
       final repository = SearchRepository(engineProvider: () async => legacy);
+      await expectLater(
+        repository.searchSnapshot(),
+        throwsA(isA<SearchSnapshotChanged>()),
+      );
       await expectLater(
         repository.searchTexts(_request(snapshot: 'one')),
         throwsA(isA<SearchSnapshotChanged>()),
@@ -524,6 +554,9 @@ class _SnapshotEngine extends RecordingSearchEngine
       _page(request);
   @override
   Future<List<SearchResult>> searchFuzzy(SearchEngineRequest request) =>
+      _page(request);
+  @override
+  Future<List<SearchResult>> searchSmartLexical(SearchEngineRequest request) =>
       _page(request);
   @override
   Future<void> cancelLexicalSearch(int requestId) async =>

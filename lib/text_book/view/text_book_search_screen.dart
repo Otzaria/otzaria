@@ -23,10 +23,12 @@ import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/models/search_results.dart';
+import 'package:otzaria/text_book/view/search_title_range_dialog.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/navigation/search_pane_base.dart';
 import 'package:otzaria/search/view/whole_word_search_action.dart';
 import 'package:otzaria/search/search_repository.dart';
+import 'package:otzaria/search/in_book_range_search.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/utils/index_freshness_warner.dart';
 import 'package:otzaria/search/utils/result_text_status.dart';
@@ -137,7 +139,8 @@ class TextBookSearchViewState extends State<TextBookSearchView>
 
   /// חיפוש רק בקטע שתחת הכותרת הקרובה למקום הקריאה (issue #1093).
   bool _limitToSection = false;
-  ({int start, int? end, String title})? _activeSection;
+  SearchTitleRange? _headingRange;
+  SearchTitleRange? _activeSection;
   // מעבר בין תוצאות משנה רק את הבחירה; בלי setState שורות התוצאות הגלויות
   // אינן נבנות מחדש בכל לחיצה.
   final ValueNotifier<int?> _selectedResult = ValueNotifier(null);
@@ -258,12 +261,74 @@ class TextBookSearchViewState extends State<TextBookSearchView>
   }
 
   void _toggleLimitToSection() {
-    setState(() => _limitToSection = !_limitToSection);
+    setState(() {
+      _limitToSection = !_limitToSection;
+      _headingRange = null;
+    });
     _searchTextUpdated();
   }
 
+  Future<void> _chooseHeadingRange() async {
+    final state = context.read<TextBookBloc>().state;
+    if (state is! TextBookLoaded) return;
+    final identity = _bookIdentity(state);
+    final result = await showSearchTitleRangeDialog(
+      context,
+      bookTitle: state.book.title,
+      tableOfContents: state.tableOfContents,
+      initialRange: _headingRange ?? _activeSection,
+    );
+    if (!mounted || result == null) return;
+    final current = context.read<TextBookBloc>().state;
+    if (_bookIdentity(current) != identity ||
+        current is! TextBookLoaded ||
+        !identical(current.tableOfContents, state.tableOfContents)) {
+      return;
+    }
+    setState(() {
+      _headingRange = result.range;
+      _limitToSection = false;
+    });
+    _searchTextUpdated();
+  }
+
+  Object _bookIdentity(TextBookState state) => (
+    state.book.source.wireKey,
+    state.book.id,
+    state.book.filePath,
+    state.book.externalLibraryId,
+    state.book.title,
+    state.book.categoryId,
+    state.book.categoryPath,
+    state.book.fileType,
+    state.book.versionTitle,
+  );
+
+  void _resetBookSearchScope(TextBookState state) {
+    _activeSearchRequestId++;
+    _engineSearch.cancel();
+    _releaseContentCache();
+    _bookPath = null;
+    _bookTitle = null;
+    _bookPathFuture = null;
+    setState(() {
+      _headingRange = null;
+      _activeSection = null;
+      _limitToSection = false;
+      searchResults = [];
+      _resultsTruncated = false;
+      _isSearching = false;
+      _searchErrorMessage = null;
+      _selectedSearchResultIndex = null;
+      _selectedResultLine = null;
+      _selectedResultOffset = null;
+    });
+    if (state is TextBookLoaded) _searchTextUpdated();
+  }
+
   /// הקטע שתחת הכותרת הקרובה למקום הקריאה הנוכחי, כשההגבלה פעילה.
-  ({int start, int? end, String title})? _resolveActiveSection() {
+  SearchTitleRange? _resolveActiveSection() {
+    if (_headingRange != null) return _headingRange;
     if (!_limitToSection) return null;
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded || state.visibleIndices.isEmpty) return null;
@@ -364,7 +429,8 @@ class TextBookSearchViewState extends State<TextBookSearchView>
     try {
       await future;
     } finally {
-      if (_bookPath == null || _bookTitle == null) {
+      if (identical(_bookPathFuture, future) &&
+          (_bookPath == null || _bookTitle == null)) {
         _bookPathFuture = null;
       }
     }
@@ -374,6 +440,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
     if (!mounted) return;
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded) return;
+    final identity = _bookIdentity(state);
 
     final bookTitle = state.book.title;
 
@@ -389,7 +456,10 @@ class TextBookSearchViewState extends State<TextBookSearchView>
       filePath: state.book.filePath,
     );
 
-    if (!mounted) return;
+    if (!mounted ||
+        _bookIdentity(context.read<TextBookBloc>().state) != identity) {
+      return;
+    }
 
     _bookTitle = bookTitle;
     _bookPath = BookFacet.buildFacetPath(
@@ -558,26 +628,37 @@ class TextBookSearchViewState extends State<TextBookSearchView>
       // book is a parent facet (e.g. /.../ספר הזהר) it may also match child
       // facets like commentaries. We therefore post-filter by exact title.
 
-      final List<SearchResult> rawResults;
-      rawResults = await searchBookWithEngine(
-        widget.searchRepository,
-        query: query,
-        bookPath: _bookPath!,
-        limit: kInBookEngineFetchLimit,
-        settings: _settings,
-        cancelRequestId: _engineSearch.next(),
-      );
-
       final expectedTitle = _bookTitle!.trim();
-
+      final cancelRequestId = _engineSearch.next();
+      final List<SearchResult> rawResults;
+      var rangeTruncated = false;
+      if (section != null) {
+        final found = await searchBookRangeWithEngine(
+          widget.searchRepository,
+          query: query,
+          bookPath: _bookPath!,
+          bookTitle: expectedTitle,
+          range: (start: section.start, end: section.end),
+          settings: _settings,
+          cancelRequestId: cancelRequestId,
+          isCurrent: () => mounted && requestId == _activeSearchRequestId,
+        );
+        if (found == null) return;
+        rawResults = found.results;
+        rangeTruncated = found.truncated;
+      } else {
+        rawResults = await searchBookWithEngine(
+          widget.searchRepository,
+          query: query,
+          bookPath: _bookPath!,
+          limit: kInBookEngineFetchLimit,
+          settings: _settings,
+          cancelRequestId: cancelRequestId,
+        );
+      }
+      if (!mounted || requestId != _activeSearchRequestId) return;
       final filtered = rawResults
           .where((r) => !r.isPdf && r.title.trim() == expectedTitle)
-          .where((r) {
-            if (section == null) return true;
-            final line = r.segment.toInt();
-            final end = section.end;
-            return line >= section.start && (end == null || line < end);
-          })
           .toList(growable: false);
 
       // In-book search should be presented in reading order (by segment/line),
@@ -631,7 +712,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
       if (mounted && requestId == _activeSearchRequestId) {
         _applySearchResults(
           _convertSearchResults(results),
-          truncated: truncated,
+          truncated: truncated || rangeTruncated,
         );
         // מספרי השורות מהמנוע הם הבסיס לגלילה ולהדגשה — דריפט תוכן מחטיא
         // בשקט, ולכן מוצגת אזהרה לא-חוסמת לצד התוצאות.
@@ -1038,6 +1119,11 @@ class TextBookSearchViewState extends State<TextBookSearchView>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final hasHeadings = context.select((TextBookBloc bloc) {
+      final state = bloc.state;
+      return state is TextBookLoaded && state.tableOfContents.isNotEmpty;
+    });
+    final headingRangeLabel = context.settingsText('בטווח הכותרות');
     final hiddenMarks = context.select((TextBookBloc bloc) {
       final state = bloc.state;
       final profile = state is TextBookLoaded ? state.bodyDisplayProfile : null;
@@ -1076,7 +1162,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
       );
     }
 
-    return SearchPaneBase(
+    final pane = SearchPaneBase(
       searchController: searchTextController,
       searchFieldExtraActions: const PluginSearchFieldExtraActions(
         PluginSearchField.inBook,
@@ -1092,7 +1178,9 @@ class TextBookSearchViewState extends State<TextBookSearchView>
           ? _resultCountText(
                   rows: items.where((item) => !item.isHeader).length,
                 ) +
-                (_activeSection != null ? ' בקטע הנוכחי' : '')
+                (_headingRange != null
+                    ? ' $headingRangeLabel'
+                    : (_activeSection != null ? ' בקטע הנוכחי' : ''))
           : null,
       // כשתבנית ההדגשה מבוססת-האינדקס מגיעה (אסינכרונית), ה-snippets מחושבים
       // מחדש כדי לכלול את הווריאנטים שה-fallback החמיץ.
@@ -1305,6 +1393,20 @@ class TextBookSearchViewState extends State<TextBookSearchView>
               : 'חפש רק בקטע הנוכחי',
           color: _limitToSection ? Theme.of(context).colorScheme.primary : null,
         ),
+        if (hasHeadings)
+          OtzariaSearchAction.icon(
+            iconData: OtzariaIcons.text_bullet_list_24_regular,
+            onPressed: _chooseHeadingRange,
+            tooltip: _headingRange == null
+                ? context.settingsText('בחירת טווח כותרות')
+                : context.settingsText(
+                    'טווח כותרות: {range}',
+                    args: {'range': _headingRange!.title},
+                  ),
+            color: _headingRange != null
+                ? Theme.of(context).colorScheme.primary
+                : null,
+          ),
       ],
       hintText: 'חפש כאן...',
       onSubmitted: () => _moveBetweenResults(1),
@@ -1357,6 +1459,15 @@ class TextBookSearchViewState extends State<TextBookSearchView>
         });
         _searchTextUpdated();
       },
+    );
+    return BlocListener<TextBookBloc, TextBookState>(
+      listenWhen: (previous, current) =>
+          _bookIdentity(previous) != _bookIdentity(current) ||
+          (previous is TextBookLoaded &&
+              current is TextBookLoaded &&
+              !identical(previous.tableOfContents, current.tableOfContents)),
+      listener: (_, state) => _resetBookSearchScope(state),
+      child: pane,
     );
   }
 

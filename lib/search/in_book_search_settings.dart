@@ -233,6 +233,8 @@ Future<List<SearchResult>> searchBookWithEngine(
   required int limit,
   required InBookSearchSettings settings,
   int? cancelRequestId,
+  int offset = 0,
+  String? expectedSnapshot,
 }) async {
   if (settings.searchMode == SearchMode.fuzzy &&
       settings.matchPolicy.querySemantics == SearchQuerySemantics.smart &&
@@ -243,10 +245,12 @@ Future<List<SearchResult>> searchBookWithEngine(
         query: query,
         facets: [bookPath],
         limit: limit,
+        offset: offset,
         searchMode: SearchMode.fuzzy,
         distance: settings.distance,
         order: ResultsOrder.catalogue,
         cancelRequestId: cancelRequestId,
+        expectedSnapshot: expectedSnapshot,
       ),
     );
   }
@@ -257,6 +261,8 @@ Future<List<SearchResult>> searchBookWithEngine(
       limit: limit,
       settings: settings,
       cancelRequestId: cancelRequestId,
+      offset: offset,
+      expectedSnapshot: expectedSnapshot,
     ),
   );
 }
@@ -267,6 +273,8 @@ SearchEngineRequest inBookSearchRequest({
   int limit = 0,
   required InBookSearchSettings settings,
   int? cancelRequestId,
+  int offset = 0,
+  String? expectedSnapshot,
 }) {
   final parameters = settings.activeParameters;
   final policy = settings.requestedMatchPolicy.forQuery(query);
@@ -274,6 +282,7 @@ SearchEngineRequest inBookSearchRequest({
     query: query,
     facets: [bookPath],
     limit: limit,
+    offset: offset,
     searchOptions: parameters.searchOptions,
     alternativeWords: parameters.alternativeWords,
     customSpacing: parameters.customSpacing,
@@ -287,6 +296,7 @@ SearchEngineRequest inBookSearchRequest({
     anyOrder: policy.anyOrder,
     order: ResultsOrder.catalogue,
     cancelRequestId: cancelRequestId,
+    expectedSnapshot: expectedSnapshot,
   );
 }
 
