@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 20:52:34 UTC",
+  "as_of_utc": "2026-11-29 20:57:54 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8853,17 +8853,12 @@
         ]
       },
       "latest_ci_observation": {
-        "as_of": "2026-11-29 20:41:17 UTC",
-        "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af",
+        "as_of": "2026-11-29 20:57:54 UTC",
+        "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
         "source": "worker_c",
-        "failure": "Analyze's package-test phase has4failures among164cases; static analysis itself clean",
-        "diagnosis": [
-          "3negative fixtures expect null where collapsed selection yields empty string",
-          "1scroll fixture sends only threshold-crossing touch move, no subsequent scrolling motion"
-        ],
-        "positive_controls": "Actual selection, extension and context menu on existing selection passed",
-        "repair_contract": "Fixture-only adjustment requiring empty range and real positive scroll offset; preserve behavior assertions",
-        "status": "Draft; remaining Flutter active"
+        "analyze": "Success including package tests",
+        "flutter": "Remaining jobs active",
+        "readiness": "Explicit manual hardware/base/integration gate remains"
       },
       "external_delta_latest": {
         "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
@@ -8932,7 +8927,21 @@
         "diagnostic_subprocess_controls_prepared": 4,
         "status": "Actual current-head CI pending; no local runtime claim"
       },
-      "pending": true
+      "pending": true,
+      "latest_ci_observation": {
+        "as_of": "2026-11-29 20:56:16 UTC",
+        "head": "3c2db82e9d21d58936eeb09e7b19411aea162c74",
+        "source": "worker_b actual compiler logs",
+        "failure": "reading_settings_panel.dart:94: type-or check does not promote OpenedTab? to non-null",
+        "affected": [
+          "Analyze",
+          "Linux build",
+          "Windows native-assets",
+          "WebView2"
+        ],
+        "repair": "Explicit currentTab != null guard around type-or condition; preserve ownership logic and test assertions; short peer review",
+        "status": "Draft; QA still active; one common compiler cause, not4independent platform failures"
+      }
     }
   ],
   "initial_issue_snapshot": [
@@ -15880,8 +15889,10 @@
       "url": "https://github.com/Otzaria/otzaria/commit/56306b8a194e5ec10a99efdd29c094817dfe9ce4"
     },
     "worker_c": {
-      "commit": "1def3c693ef512a0af54a657e51bf6e2e5dd0fc5",
-      "url": "https://github.com/Otzaria/otzaria/blob/1def3c693ef512a0af54a657e51bf6e2e5dd0fc5/docs/issue-evidence/worker-c-20261129/recovery.json"
+      "commit": "6352617177eec6eccd106f69591c6fefade9d1dd",
+      "branch": "codex/evidence-worker-c-recovery-20261129",
+      "path": "docs/issue-evidence/worker-c-20261129/recovery.json",
+      "url": "https://github.com/Otzaria/otzaria/blob/6352617177eec6eccd106f69591c6fefade9d1dd/docs/issue-evidence/worker-c-20261129/recovery.json"
     }
   },
   "ci_summary": {
@@ -16325,10 +16336,14 @@
       "owner": "worker_c",
       "claimed_at": "2026-11-29 19:55:26 UTC",
       "assignee": "yom-chadash",
-      "status": "Planning; no implementation published",
+      "status": "WIP backed up, real-selection/click/cancel regression tests in progress; A lifecycle review requested; no PR/local execution claim",
       "scope": "Preserve actual selection through drag gesture decision; retain normal click, Shift and repeated clicks",
       "overlap_pr": 5740,
-      "design_candidate": "Selectable proxy at public SelectableRegionState add/remove boundary to preserve selection range and original recognizer"
+      "design_candidate": "Selectable proxy at public SelectableRegionState add/remove boundary to preserve selection range and original recognizer",
+      "head": "f539eb2f274660e8655681b3ffe7e069e789938a",
+      "base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+      "production_files": 4,
+      "existing_test_compatibility": "Exact-type SelectableRegion finders need adaptation to subclass without weakening reader checks"
     },
     "worker_a_next_candidates": {
       "after": [
@@ -16396,6 +16411,14 @@
         }
       ],
       "preflight_limit": "Fresh numeric-reference and ownership checks complement prior research; final semantic/file overlap preflight remains"
+    },
+    "worker_c_prior_queue_updates": {
+      "2737": {
+        "status": "Migration-plan candidate; not blocked solely by unavailable executor"
+      },
+      "4928": {
+        "status": "Distribution-contract candidate; not blocked solely by unavailable executor"
+      }
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
@@ -18548,7 +18571,7 @@
     "note": "Preflight complete means an evidence-backed disposition or implementation plan, not that all issues have been fixed.",
     "additional_discovered": 15,
     "additional_triage_complete": true,
-    "total_unique_discovered": 244,
+    "total_unique_discovered": 248,
     "additional_triage_done": {
       "worker_b": 5,
       "worker_a": 5,
@@ -18556,11 +18579,14 @@
     },
     "late_discovered": 3,
     "late_triage_completed": 3,
-    "total_preflight_completed": 242,
+    "total_preflight_completed": 243,
     "late_pending": [],
     "continuing_pending": [
       6328,
-      6335
+      6343,
+      6342,
+      6340,
+      6339
     ],
     "continuing_disposition_note": "All7newlyeligible issues have evidence-backed dispositions or active implementation plans; this does not mean they are fixed."
   },
@@ -23311,19 +23337,15 @@
       "verified_by": "Worker C read scope and relevant hunks"
     },
     "2083": {
-      "status": "partial_external_coverage_map_pending_worker_c",
-      "prs": [
-        {
-          "number": 6312,
-          "scope": "Stored metadata for attached plugin database"
-        },
-        {
-          "number": 6323,
-          "head": "18d14df841b9db20046f33f6a8a3c48d904418de",
-          "scope": "Link to personal databases in originating window"
-        }
+      "status": "Partial external coverage verified by worker_c",
+      "references": [
+        6312,
+        6323,
+        6332,
+        6337
       ],
-      "whole_sdk_issue_completion_claimed": false
+      "scope": "Stored metadata, card navigation, download progress/cancellation and desktop extraction",
+      "remaining": "Atomic mobile flow remains; no full issue-closure claim"
     },
     "2830": {
       "repo": "Otzaria/otzaria",
@@ -23358,7 +23380,10 @@
     "3949": {
       "pr": 6338,
       "head": "00ea39ff30fdeb3c881cf17b6355635085cc911a",
-      "status": "External pinch/rotate library history navigation fix; worker_a to verify scope"
+      "status": "Verified external coverage together with existing navigation by worker_c"
+    },
+    "4450": {
+      "status": "Owned by Y-PLONI; not available for duplicate claim"
     },
     "4453": {
       "repo": "Otzaria/otzaria",
@@ -23368,6 +23393,10 @@
       "note": "External Y-PLONI ownership; worker A WIP retained without duplicate publication.",
       "scope": "PR6316 body confirms text reader core; no PDF completion claim. Issue externally assigned to Y-PLONI; A full WIP retained without duplicate publication.",
       "verified_by": "Worker A live PR body"
+    },
+    "4457": {
+      "pr": 6313,
+      "status": "Verified external coverage by worker_c"
     },
     "5781": {
       "pr": 6336,
@@ -23503,10 +23532,56 @@
       "number": 6335,
       "title": "חוסר בפירוש רש״י על עין יעקב",
       "owner": "worker_c",
-      "status": "new_source_report_preflight_pending",
+      "status": "blocked_missing_verified_edition_location_source",
       "created_at": "2026-11-29T20:06:20Z",
       "discovered_at": "2026-11-29 20:32:25 UTC",
       "comments": 0,
+      "preflight_complete": true,
+      "finding": "No exact location in report; new research comment7262216983 requests edition, digital source and permission.",
+      "evidence_url": "https://github.com/Otzaria/otzaria/issues/6335#issuecomment-7262216983"
+    },
+    "6339": {
+      "number": 6339,
+      "title": "[דיווח מהתוכנה] חיפוש לא עובד",
+      "url": "https://github.com/Otzaria/otzaria/issues/6339",
+      "comments": 0,
+      "created_at": "2026-11-29T20:35:17Z",
+      "discovered_at": "2026-11-29 20:56:16 UTC",
+      "owner": "worker_a",
+      "status": "new_report_preflight_pending",
+      "preflight_complete": false
+    },
+    "6340": {
+      "number": 6340,
+      "title": "[דיווח מהתוכנה] איטיות בחיפוש",
+      "url": "https://github.com/Otzaria/otzaria/issues/6340",
+      "comments": 0,
+      "created_at": "2026-11-29T20:37:35Z",
+      "discovered_at": "2026-11-29 20:56:16 UTC",
+      "owner": "worker_a",
+      "status": "new_report_preflight_pending",
+      "preflight_complete": false
+    },
+    "6342": {
+      "number": 6342,
+      "title": "[דיווח מהתוכנה] אין גישה לתוסף המשיב לאוצריא",
+      "url": "https://github.com/Otzaria/otzaria/issues/6342",
+      "comments": 0,
+      "created_at": "2026-11-29T20:45:38Z",
+      "discovered_at": "2026-11-29 20:56:16 UTC",
+      "owner": "worker_b",
+      "status": "new_report_preflight_pending",
+      "preflight_complete": false
+    },
+    "6343": {
+      "number": 6343,
+      "title": "[דיווח מהתוכנה] בתוסף ניקוד אוטומטי ישנה שגיאה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6343",
+      "comments": 0,
+      "created_at": "2026-11-29T20:46:37Z",
+      "discovered_at": "2026-11-29 20:56:16 UTC",
+      "owner": "worker_b",
+      "status": "new_report_preflight_pending",
       "preflight_complete": false
     }
   },
@@ -23622,6 +23697,10 @@
       "new_controls": 4,
       "behavior": "Print at most16KBstderr tail only on failed APK build; preserve raised error and full artifact",
       "status": "Worker C peer review clean,4subprocess controls not yet executed. Preserve separately pending Android external attempt2 outcome; not yet included in6326."
+    },
+    "ios_timeout_diagnostics": {
+      "head_prefix": "d5e7ddb6",
+      "status": "Isolated support candidate, worker C reviewing; no actual CI validation or root-cause claim"
     }
   },
   "website_pr_file_coverage": {
