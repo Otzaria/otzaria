@@ -46,6 +46,7 @@ void main() {
       await settings.close();
     });
     final calls = <String>[];
+    final zoomSteps = <double>[];
 
     await tester.pumpWidget(
       MaterialApp(
@@ -75,6 +76,7 @@ void main() {
                 onPressed: () => calls.add('display'),
               ),
               onPrint: () => calls.add('print'),
+              onZoom: zoomSteps.add,
               onSearch: () => calls.add('search'),
               allExpanded: allExpanded,
               onToggleAllExpanded: () => calls.add('expand'),
@@ -108,12 +110,8 @@ void main() {
     await tester.tap(find.byTooltip('הגדל את גודל הטקסט'));
     await tester.tap(find.byTooltip('הקטן את גודל הטקסט'));
     await tester.pump();
-    expect(
-      settings.received.whereType<AdjustCommentatorsFontSize>().map(
-        (e) => e.delta,
-      ),
-      [2, -2],
-    );
+    expect(zoomSteps, [2, -2]);
+    expect(settings.received.whereType<AdjustCommentatorsFontSize>(), isEmpty);
 
     allExpanded.value = false;
     await tester.pump();
@@ -207,6 +205,7 @@ void main() {
                       onPressed: () {},
                     ),
                     onPrint: () {},
+                    onZoom: (_) {},
                     onSearch: () {},
                     allExpanded: allExpanded,
                     onToggleAllExpanded: () {},

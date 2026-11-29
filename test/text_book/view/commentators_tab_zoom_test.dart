@@ -46,7 +46,7 @@ void main() {
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
 
-  testWidgets('לחיצות זום רצופות מעדכנות את הגופן המוצג גם בשמירה איטית', (
+  testWidgets('זום משנה רק את כרטיסיית המפרשים, גם בשני טאבים של אותו ספר', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1600, 900);
@@ -55,13 +55,24 @@ void main() {
 
     final book = TextBook(title: 'חולין');
     final sourceBloc = StubTextBookBloc(_loaded(book));
+    final otherSourceBloc = StubTextBookBloc(_loaded(book));
     final tabBloc = StubTextBookBloc(_loaded(book));
+    final otherBloc = StubTextBookBloc(_loaded(book));
     final sourceTab = TextBookTab(
       book: book,
       index: 0,
       blocOverride: sourceBloc,
     );
+    final otherSourceTab = TextBookTab(
+      book: book,
+      index: 0,
+      blocOverride: otherSourceBloc,
+    );
     final tab = CommentatorsTab(sourceTab: sourceTab, blocOverride: tabBloc);
+    final other = CommentatorsTab(
+      sourceTab: otherSourceTab,
+      blocOverride: otherBloc,
+    );
     final repository = MockSettingsRepository();
     final firstWrite = Completer<void>();
     final writes = <double>[];
@@ -72,68 +83,80 @@ void main() {
     final settings = SettingsBloc(repository: repository);
     final notes = StubPersonalNotesBloc();
     addTearDown(() async {
-      await tester.pumpWidget(const SizedBox.shrink());
-      await settings.close();
-      await notes.close();
-      await tabBloc.close();
-      await sourceBloc.close();
-      sourceTab.dispose();
+      if (!firstWrite.isCompleted) firstWrite.complete();
+      try {
+        await tester.pumpWidget(const SizedBox.shrink());
+      } finally {
+        try {
+          await _finishCleanup(
+            tester,
+            Future.wait([
+              settings.close(),
+              notes.close(),
+              tabBloc.close(),
+              otherBloc.close(),
+              sourceBloc.close(),
+              otherSourceBloc.close(),
+            ]),
+          );
+        } finally {
+          tab.dispose();
+          other.dispose();
+          sourceTab.dispose();
+          otherSourceTab.dispose();
+        }
+      }
     });
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: MultiBlocProvider(
-          providers: [
-            BlocProvider<SettingsBloc>.value(value: settings),
-            BlocProvider<PersonalNotesBloc>.value(value: notes),
-          ],
-          child: Scaffold(
-            body: CommentatorsTabScreen(tab: tab, openBookCallback: (_) {}),
+    Future<void> show(CommentatorsTab active) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<SettingsBloc>.value(value: settings),
+              BlocProvider<PersonalNotesBloc>.value(value: notes),
+            ],
+            child: Scaffold(
+              body: CommentatorsTabScreen(
+                key: ObjectKey(active),
+                tab: active,
+                openBookCallback: (_) {},
+              ),
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
-    expect(
-      tester
-          .widget<CommentaryListBase>(find.byType(CommentaryListBase))
-          .fontSize,
-      22,
-    );
+      );
+      await tester.pump();
+    }
 
+    double shownSize() => tester
+        .widget<CommentaryListBase>(find.byType(CommentaryListBase))
+        .fontSize;
+
+    await show(tab);
+    expect(shownSize(), 22);
     await tester.tap(find.byTooltip('הגדל את גודל הטקסט').first);
     await tester.pump();
     await tester.tap(find.byTooltip('הגדל את גודל הטקסט').first);
     await tester.pump();
-    expect(writes, [24.0]);
-    expect(
-      tester
-          .widget<CommentaryListBase>(find.byType(CommentaryListBase))
-          .fontSize,
-      22,
-    );
+    expect(shownSize(), 26);
+    expect(tab.commentaryFontSizes.regular, 26);
+    expect(other.commentaryFontSizes.regular, isNull);
+    expect(sourceTab.commentaryFontSizes.regular, isNull);
+    expect(settings.state.commentatorsFontSize, 22);
+    expect(writes, isEmpty);
 
-    firstWrite.complete();
-    await tester.pump();
-    await tester.pump();
-    expect(writes, [24.0, 26.0]);
-    expect(
-      tester
-          .widget<CommentaryListBase>(find.byType(CommentaryListBase))
-          .fontSize,
-      26,
-    );
-
+    await show(other);
+    expect(shownSize(), 22);
     await tester.tap(find.byTooltip('הקטן את גודל הטקסט').first);
     await tester.pump();
-    await tester.pump();
-    expect(writes, [24.0, 26.0, 24.0]);
-    expect(
-      tester
-          .widget<CommentaryListBase>(find.byType(CommentaryListBase))
-          .fontSize,
-      24,
-    );
+    expect(shownSize(), 20);
+    expect(other.commentaryFontSizes.regular, 20);
+    expect(tab.commentaryFontSizes.regular, 26);
+
+    await show(tab);
+    expect(shownSize(), 26);
+    expect(writes, isEmpty);
   });
 
   testWidgets('קיצור חלונית הניווט פותח וסוגר אותה בכרטיסיית המפרשים '
@@ -313,4 +336,31 @@ void main() {
     expect(field().focusNode.hasFocus, isTrue);
     expect(field().controller.text, 'כותרת');
   });
+}
+
+Future<void> _finishCleanup<T>(
+  WidgetTester tester,
+  Future<T> pending,
+) async {
+  var done = false;
+  Object? error;
+  StackTrace? stack;
+  pending.then<void>(
+    (_) {
+      done = true;
+    },
+    onError: (Object value, StackTrace trace) {
+      error = value;
+      stack = trace;
+      done = true;
+    },
+  );
+  for (var i = 0; i < 500 && !done; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 2)),
+    );
+    await tester.pump(Duration.zero);
+  }
+  expect(done, isTrue, reason: 'commentary tab fixture did not close');
+  if (error != null) Error.throwWithStackTrace(error!, stack!);
 }

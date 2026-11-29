@@ -55,7 +55,6 @@ class ReadingSettingsPanel extends StatelessWidget {
         if (activeBook != null) {
           final (tab, book) = activeBook;
           return TabCommentaryFontSizeScope(
-            key: ObjectKey(tab),
             sizes: tab.commentaryFontSizes,
             child: BlocBuilder<TextBookBloc, TextBookState>(
               bloc: book,
@@ -69,19 +68,30 @@ class ReadingSettingsPanel extends StatelessWidget {
                 final persistForBook = context.select(
                   (SettingsBloc bloc) => bloc.state.enablePerBookSettings,
                 );
-                return TextSettingsTab(
-                  isDialog: true,
-                  pageShapeCommentaryFontSize: pageShape,
-                  scope: TextSettingsScope.book,
-                  book: persistForBook ? book : null,
-                );
+                if (persistForBook) {
+                  return TextSettingsTab(
+                    isDialog: true,
+                    pageShapeCommentaryFontSize: pageShape,
+                    scope: TextSettingsScope.book,
+                    book: book,
+                  );
+                }
+                return pageShape
+                    ? const TextSettingsTab(
+                        isDialog: true,
+                        pageShapeCommentaryFontSize: true,
+                        scope: TextSettingsScope.book,
+                      )
+                    : const TextSettingsTab(
+                        isDialog: true,
+                        scope: TextSettingsScope.book,
+                      );
               },
             ),
           );
         }
         if (currentTab is PdfBookTab || currentTab is PdfCommentatorsTab) {
           return TabCommentaryFontSizeScope(
-            key: ObjectKey(currentTab),
             sizes: currentTab.commentaryFontSizes,
             child: const TextSettingsTab(
               isDialog: true,
