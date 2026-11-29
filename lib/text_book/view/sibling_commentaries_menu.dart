@@ -62,21 +62,27 @@ class SiblingCommentariesController {
   }
 
   /// מעבר ישיר למקור, עם ריחוף. כשהשורה בטעינה הפריט מופיע עם קבלת המקור.
+  /// [onSourceResolved] משתף עם יתר התפריט את זהות המקור של הפריט שנוצר,
+  /// גם כשהמקור הגיע אחרי פתיחת התפריט. בקשה שהתיישנה אינה מפעילה אותו.
   AppContextMenuEntry? buildSourceEntry({
     required Link? sourceLink,
     required void Function(Link link) onNavigate,
     Future<List<Link>?>? pendingLinks,
     TextDisplayProfile? displayProfile,
     double? maxFontSize,
+    void Function(Link link)? onSourceResolved,
   }) {
-    AppContextMenuEntry entryFor(Link link) => buildLinkContextMenuEntry(
-      link: link,
-      labelPrefix: 'מעבר למקור: ',
-      icon: FluentIcons.book_open_24_regular,
-      displayProfile: displayProfile,
-      maxFontSize: maxFontSize,
-      onTap: () => onNavigate(link),
-    );
+    AppContextMenuEntry entryFor(Link link) {
+      onSourceResolved?.call(link);
+      return buildLinkContextMenuEntry(
+        link: link,
+        labelPrefix: 'מעבר למקור: ',
+        icon: FluentIcons.book_open_24_regular,
+        displayProfile: displayProfile,
+        maxFontSize: maxFontSize,
+        onTap: () => onNavigate(link),
+      );
+    }
 
     if (sourceLink != null) return entryFor(sourceLink);
     if (pendingLinks == null) return null;
