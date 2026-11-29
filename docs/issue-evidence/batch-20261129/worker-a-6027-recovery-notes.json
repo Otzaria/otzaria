@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 17:38:01 UTC",
+  "recorded_at": "2026-11-29T18:17:00Z",
   "status": "6298 Ready after final-head CI; 5272 full-source/ID/link/version regression WIP under review; then functional 5639 option and 4453.",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -843,27 +843,128 @@
       "review": "B static review clean for analyzer and exact Text finder; input query separately asserted.",
       "localExecution": false,
       "newHeadCi": "pending"
+    },
+    "ciProof": {
+      "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+      "run": 46290342913,
+      "attempt": 1,
+      "proof": [
+        {
+          "job": 141432351696,
+          "path": "test/history/view/history_location_display_test.dart",
+          "passed": 13
+        },
+        {
+          "job": 141432351681,
+          "path": "test/history/history_location_resolver_test.dart",
+          "passed": 19
+        }
+      ],
+      "newTestRetries": 0,
+      "pending": "Failed: shard2 job141432351801 cancelled after two10min printing fixture timeouts, second reentrant runAsync. Production/test printing blobs unchanged fromdev; investigation active, no rerun orReady."
     }
   },
   "next_investigation": {
-    "status": "claimed_preparing_optional_desktop_top_navigation",
-    "issue": 3855,
-    "evidence": "https://github.com/Otzaria/otzaria/issues/3855#issuecomment-6610960717",
-    "finding": "Requested optional top navigation can reuse _onNavTap but must preserve active marker, pinnedtools, overflow and window drag region; verticaltabs currently coexist withrail. No reproducedbugclaim.",
-    "next": "Read current titlebar/mainwindow/design DD and5740 overlap; implement optional setting with zero side-rail width, focus/state and narrow overflow tests if still absent. Not skipped for size.",
+    "head": "81eab4df29a933cc4d8d622c9e765643e81ef789",
+    "tree": "0c69b6c652d7326086672f91bbbae31ec73ad5e8",
+    "branch": "codex/wip-3855-desktop-top-navigation-20261129",
     "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "claimedAt": "2026-11-29T17:24:01Z",
-    "owner": "yom-chadash",
-    "steps": [
-      "Add persistent opt-in desktopNavigationOnTop through existing SettingsRepository/Bloc/event/state and settings search metadata; preserve default/mobile behavior and backup.",
-      "Add feature-local adaptive header navigation using AppIconButton/AppPopupMenuButton, current screen/pinned tool selection, shared callbacks, tour targets and title-bar drag area.",
-      "Keep PageView tree and side-tab policy stable; collapse rail/divider and bottom bar only when desktop top navigation active.",
-      "Cover settings persistence/external refresh, theme/direction/narrow overflow, active/pinned tools, keyboard and MainWindow state preservation; peer review and original CI with no local-execution claim."
+    "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+    "entries": [
+      {
+        "path": "lib/settings/engine/settings_repository.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "21bac7d3b23610046d8bb81458ad2a45453f160b"
+      },
+      {
+        "path": "lib/settings/engine/settings_state.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "95339bb1439999c882f4231d30e8a7938e281aef"
+      },
+      {
+        "path": "lib/settings/engine/settings_event.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "06a4ecad10385e6e9c524a8563a11f1669d9a102"
+      },
+      {
+        "path": "lib/settings/engine/settings_bloc.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "fcaaaa71286b4ddaabbf4b196393f806d25ea83e"
+      },
+      {
+        "path": "lib/settings/tabs/design_settings_tab.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "eab86af4cc5c2b8c7f15a2e4526617fac717bd17"
+      },
+      {
+        "path": "lib/settings/l10n/settings_en.arb",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "92c0e62da06ca1af3081c46ed31cd13ea8360189"
+      },
+      {
+        "path": "lib/settings/l10n/settings_catalogs.g.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "2bd55b94255a55d1bf5df1567cb24bb49c613239"
+      },
+      {
+        "path": "lib/navigation/view/custom_title_bar.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "4cd9bead152fa4f40512aea8caa5f2c6364d6518"
+      },
+      {
+        "path": "lib/navigation/view/main_window_screen.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "8e209327816e9ac7aa2658a021a824921fa6c556"
+      },
+      {
+        "path": "lib/navigation/view/widgets/main_navigation_frame.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "f1ca7278f3aecb3af7619fd4dbe0cce56aba66d7"
+      },
+      {
+        "path": "lib/navigation/view/widgets/desktop_top_navigation.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "c59d44cedd9379bbdf7cfd53151d1d2b2fff0ad5"
+      },
+      {
+        "path": "test/settings/desktop_top_navigation_settings_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "d029eacd524765da2a6a06dca4867cd8f29a562c"
+      },
+      {
+        "path": "test/navigation/desktop_top_navigation_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "e23770e6576d1eaa3769e652bd948274d8d5813a"
+      },
+      {
+        "path": "test/navigation/main_navigation_frame_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "372071258b124b25d78924036e26e16a6f6afa86"
+      },
+      {
+        "path": "test/navigation/desktop_top_navigation_title_bar_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "9e5d588e4981545e6852fae8399078b977ef114b"
+      }
     ],
+    "status": "implementation_and_tests_static_review_no_execution_no_pr",
     "localExecution": false,
-    "publicationGate": "PR6310 Ready first; no new feature PR while its CI unresolved",
-    "tourPlan": "Independent visible-item keys and per-menu-session keys; resolve tour geometry via component state, cancel stale step requests and wait for registered layout anchors. Keep controls outside window drag area.",
-    "currentGate": "No publication until PR6310 final-head CI and Ready."
+    "previous": "48fe4cd77fdcc5d891455d73b2a9cffce5f1ba65"
   },
   "completed_since_previous_checkpoint": [
     {
@@ -1874,7 +1975,7 @@
     ]
   },
   "prepared_later": {
-    "head": "92d402a8b48ab4f1898b0ec9a80cc02f51ef131e",
+    "head": "98138a5722c51bc4637a3718d67c447faee1bea5",
     "tree": "defe3fce1cddfc069f59a7f278ca39b65b69e5dd",
     "branch": "codex/wip-4453-reader-bookmarks-20261129",
     "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -1930,8 +2031,8 @@
       }
     ],
     "tests": "23 authored new cases; B/C static peer reviews clean; no local or CI execution",
-    "status": "paused_external_assignment_no_pr",
-    "scope": "Preserved WIP, not submitted to avoid concurrent ownership.",
+    "status": "covered_by_open_pr",
+    "scope": "External PR explicitly Refs #4453 and implements a per-book bookmark tab in the text reader, personal-label search and embedding focus/route policy. No claim that its text-only scope covers the PDF extension preserved in our WIP.",
     "reviewedHead": "4c5fe05944727fe76857711f7af0de30d49f4a49",
     "owner": "Y-PLONI",
     "assignedAt": "2026-11-29T16:29:04Z",
@@ -1941,7 +2042,11 @@
     },
     "localExecution": false,
     "issue": 4453,
-    "externalAssignee": "Y-PLONI"
+    "externalAssignee": "Y-PLONI",
+    "checkedAt": "2026-11-29T18:07:00Z",
+    "pr": "https://github.com/Otzaria/otzaria/pull/6316",
+    "verification": "Read live PR body and head; no broad re-review, blob provenance claim or test execution by this worker.",
+    "wipHead": "92d402a8b48ab4f1898b0ec9a80cc02f51ef131e"
   },
   "new_issue_6277": {
     "status": "needs_component_and_reproduction_details",
@@ -1970,166 +2075,29 @@
     "action": "Already merged; no mutation or duplicate fix."
   },
   "active_ci_recovery": {
-    "pr": 6210,
-    "assigned_by": "root",
-    "old_head": "0aa690353ec9995c2180822478d7d9128b7c44f3",
-    "status": "ready_all_current_head_checks_passed",
-    "candidate": {
-      "head": "b6e260d208be1715b59c7b78691b3240e58599a9",
-      "tree": "3ba98a93a32e7ca9517a79324d49668a68a37550",
-      "branch": "codex/ci-6210-base-recovery-20261129",
-      "base": {
-        "sha": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
-        "tree": "aa8e64c9ef84baef0da9f9ec6d0120ea69feec4d",
-        "dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf"
-      },
-      "entries": [
-        {
-          "path": "lib/settings/l10n/settings_catalogs.g.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "eaa6ac7ece20acd698e6fe4a1217ab0c27025a3c"
-        },
-        {
-          "path": "lib/settings/l10n/settings_en.arb",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "e224e43a261d2c497bfdd5321fb3180586702699"
-        },
-        {
-          "path": "lib/text_book/utils/reader_menu_entries.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "bf0f68f994a81645ff0493382f84d2e2747cd9fa"
-        },
-        {
-          "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "85737f053c20f9039e45aae03cb8436c4208084a"
-        },
-        {
-          "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "fd82ed569af57cbc58d7c37ede4c0e6b604a9567"
-        },
-        {
-          "path": "test/text_book/utils/reader_find_reference_entry_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "ca454c5bceed77dfa7303d0b89d40229fa79df84"
-        },
-        {
-          "path": "test/text_book/view/combined_view/combined_view_context_menu_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "7998a82e2c63666dc97e64b935c8e6afdfe20ec2"
-        },
-        {
-          "path": "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "487daf6f31075d38b3274a52a6dff35be3ce0195"
-        },
-        {
-          "path": "test/text_book/view/reader_find_reference_menu_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "ee327b04c20eb7dd87ba06883c458bb386cf2166"
-        }
-      ],
-      "parents": [
-        "0aa690353ec9995c2180822478d7d9128b7c44f3",
-        "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7"
-      ],
-      "status": "awaiting peer review and final support head; PR ref unchanged"
+    "pr": 6310,
+    "featureHead": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+    "status": "printing_fixture_support_static_review",
+    "support": {
+      "head": "19e00a16531e7121cfbf146af42b7857e974dff3",
+      "tree": "d5933e455f776abeba4308c58ac77804c155974b",
+      "blob": "676b4863d3098d4750ca77bdde3942fc1d52dc93",
+      "path": "test/printing/printing_screen_export_profile_test.dart",
+      "branch": "codex/ci-printing-export-profile-wait-20261129",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "localExecution": false,
+      "review": "pending",
+      "ci": "not yet started"
     },
-    "proof": [
-      {
-        "path": "lib/settings/l10n/settings_catalogs.g.dart",
-        "status": "insert original feature entry before current tools-sort entry",
-        "hunks": 1,
-        "inverse": true,
-        "arbChanged": [
-          "אתר מראה מקום"
-        ],
-        "arbRemoved": []
-      },
-      {
-        "path": "lib/settings/l10n/settings_en.arb",
-        "status": "exact hunks applied",
-        "hunks": 1,
-        "inverse": true
-      },
-      {
-        "path": "lib/text_book/utils/reader_menu_entries.dart",
-        "status": "exact hunks applied",
-        "hunks": 2,
-        "inverse": true
-      },
-      {
-        "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
-        "status": "exact hunks applied",
-        "hunks": 1,
-        "inverse": true
-      },
-      {
-        "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
-        "status": "exact hunks applied",
-        "hunks": 1,
-        "inverse": true
-      },
-      {
-        "path": "test/text_book/utils/reader_find_reference_entry_test.dart",
-        "status": "unchanged new test blob",
-        "sha": "ca454c5bceed77dfa7303d0b89d40229fa79df84"
-      },
-      {
-        "path": "test/text_book/view/combined_view/combined_view_context_menu_test.dart",
-        "status": "exact hunks applied",
-        "hunks": 2,
-        "inverse": true
-      },
-      {
-        "path": "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
-        "status": "exact hunks applied",
-        "hunks": 2,
-        "inverse": true
-      },
-      {
-        "path": "test/text_book/view/reader_find_reference_menu_test.dart",
-        "status": "unchanged new test blob",
-        "sha": "ee327b04c20eb7dd87ba06883c458bb386cf2166"
-      }
-    ],
-    "local_execution": false,
-    "next": "Keep PR ref unchanged until B review and common support final head; preserve current source menu from6213 and tools-sort translations, then original CI.",
-    "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
-    "tree": "3536aab6350a84889c6066d4d4cf34166ee06a15",
-    "current": {
-      "pr": 6210,
-      "url": "https://github.com/Otzaria/otzaria/pull/6210",
-      "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
-      "tree": "3536aab6350a84889c6066d4d4cf34166ee06a15",
-      "status": "ready_all_current_head_checks_passed",
-      "checked_at": "2026-11-29 15:26:45 UTC",
-      "ci": {
-        "flutter": 46275364873,
-        "qa": 46275364779,
-        "checks": 44,
-        "bad": 0,
-        "pending": 0,
-        "featureTests": 19,
-        "featureBreakdown": {
-          "entry": 7,
-          "widget": 2,
-          "fullMenus": 10
-        }
-      },
-      "local_execution": false,
-      "review": "B clean on b6e260; final three support blobs match4779; existing feature tests identical to original reviewed blobs",
-      "readyMutation": "Observed already Ready; verified live open/unmerged head and actual jobs, preserving body"
+    "diagnosis": {
+      "rootCause": "Widget fixture waits inside runAsync for work queued behind FakeAsync-owned preview continuations; code-level finding supported by first-PDF timeout and next-test reentrant-runAsync, not locally reproduced.",
+      "baseTestBlob": "13dfc8fa5e17a22f63c4b4caa2b31881d3b43772",
+      "failedHead": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+      "failedRun": 46290342913,
+      "failedJob": 141432351801,
+      "fix": "Alternate real I/O turns with pump until actual PDF future completes; register unmount/drain/close teardown before mounting; keep PDF/Word assertions and global10min test timeout.",
+      "regression": "Hold real PrintLayoutQueue from FakeAsync, release during runAsync, prove no continuation before pumping then successful queued export and empty tail.",
+      "localExecution": false
     }
   },
   "completed_1172": {
@@ -2903,5 +2871,9 @@
       "tree": "3a7df9ea3d12eef348a8f5c866a56cb76a7a8e77",
       "notes": "Worker C recovery branch; WIP branch contains TSV only"
     }
-  }
+  },
+  "newly_added_queue": [
+    6317,
+    6293
+  ]
 }
