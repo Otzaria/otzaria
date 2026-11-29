@@ -162,6 +162,28 @@ jobs:
           ./tool/signing/windows/verify_signatures.ps1 -Path "$dir\otzaria.exe" -ExpectedSha256 $env:TEST_SHA256 -TrustCertificate $env:TEST_CER
           Start-Process -FilePath "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
 
+      - name: The REAL installer scripts (otzaria.iss, download_assistant.iss) compile with the signing flags
+        shell: pwsh
+        env:
+          APP_ARCH: ${{ matrix.os == 'windows-11-arm' && 'arm64' || 'x64' }}
+        run: |
+          # inputs the real scripts expect: the pinned UI art and a Release folder (our signed fixtures)
+          ./tool/release/fetch_assistant_art.ps1
+          $release = "build\windows\$env:APP_ARCH\runner\Release"
+          New-Item -ItemType Directory -Force -Path $release | Out-Null
+          Copy-Item .signing-smoke\bin\*.exe, .signing-smoke\bin\*.dll $release
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup 6\ISCC.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          $signArgs = @(& ./tool/signing/windows/inno_args.ps1 -Required)
+          $archArgs = if ($env:APP_ARCH -eq 'arm64') { @('/DAppArch=arm64') } else { @() }
+          & $iscc @signArgs @archArgs installer\otzaria.iss | Select-Object -Last 6
+          if ($LASTEXITCODE -ne 0) { throw 'otzaria.iss did not compile with the signing flags' }
+          & $iscc @signArgs installer\download_assistant.iss | Select-Object -Last 6
+          if ($LASTEXITCODE -ne 0) { throw 'download_assistant.iss did not compile with the signing flags' }
+          $installer = Get-ChildItem installer\otzaria-*-windows*.exe | Where-Object Name -notlike '*full*' | Select-Object -First 1
+          ./tool/signing/windows/verify_signatures.ps1 -Path $installer.FullName, 'installer\Otzaria-Download-Assistant-windows.exe' `
+            -ExpectedSha256 $env:TEST_SHA256 -TrustCertificate $env:TEST_CER
+          if ($LASTEXITCODE -ne 0) { throw 'the real installers are not signed correctly' }
+
       - name: Remove the certificate
         if: always()
         shell: pwsh
