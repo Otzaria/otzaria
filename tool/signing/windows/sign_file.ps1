@@ -12,7 +12,7 @@
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory, ValueFromRemainingArguments)][string[]]$Path,
+  [Parameter(Mandatory, Position = 0, ValueFromRemainingArguments)][string[]]$Path,
   [string[]]$TimestampServers = @('http://timestamp.digicert.com', 'http://timestamp.sectigo.com', 'http://timestamp.globalsign.com/tsa/r6advanced1'),
   [int]$Attempts = 3
 )
@@ -47,6 +47,12 @@ foreach ($file in $Path) {
   }
   if (-not $signed) { throw "Could not sign and timestamp $file (no timestamp server answered, or signing failed)." }
   $check = Get-AuthenticodeSignature -LiteralPath $file
+  # Inno Setup signs temporary files such as uninst.e32.tmp: PowerShell may not recognise the
+  # extension. Those are verified through the finished installer instead.
+  if ($check.Status -eq 'NotSupportedFileFormat' -and @('.exe', '.dll', '.sys', '.ocx') -notcontains [IO.Path]::GetExtension($file).ToLowerInvariant()) {
+    Write-Host "Signed $([IO.Path]::GetFileName($file)) (temporary file: verified through the final installer)"
+    continue
+  }
   if ($null -eq $check.SignerCertificate -or $check.SignerCertificate.Thumbprint -ne $thumb) {
     throw "$file was not signed by the expected certificate."
   }
