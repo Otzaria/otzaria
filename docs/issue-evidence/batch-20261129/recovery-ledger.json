@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 11:48:20 UTC",
+  "as_of_utc": "2026-11-29 11:54:38 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
   "managed_prs": [
@@ -3230,7 +3230,19 @@
       ],
       "unmapped": [],
       "merge_commit": "74667de684c7a17066220508df3e91e35458bdc5",
-      "closed_at": "2026-11-29T11:45:09Z"
+      "closed_at": "2026-11-29T11:45:09Z",
+      "post_merge_validation": {
+        "checked_by": "worker_a",
+        "tested_head": "6758ee7d113fad081174c78b731640ff75480d3c",
+        "merged_pr_head": "34bcc730dca99624690125153f401d723cd97530",
+        "feature_files_identical": true,
+        "method": "Fetched and compared contents of both feature files directly; repository-wide compare also includes unrelated merges.",
+        "files": [
+          "yemot.py",
+          "test_library_update_announce.py"
+        ],
+        "limits": "CI results belong to6758ee7d; no claim of a new full run on34bcc730."
+      }
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -3409,7 +3421,7 @@
       "number": 6265,
       "title": "מסדים ניידים: העברת נתיבים לאחר החשיפה עם התאוששות עמידה",
       "url": "https://github.com/Otzaria/otzaria/pull/6265",
-      "head": "066689c7a17d08ec5457d52c04ca9278bffb6bc9",
+      "head": "fce106fceac7682ecd4ddf074e7f33979a078b1b",
       "branch": "codex/6158-recover-portable-attached-paths",
       "base": "dev",
       "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
@@ -3420,23 +3432,9 @@
       "merge_commit_sha": "d52b5b0b73bd0e4c9b7734a84f8af2f462383960",
       "checks": null,
       "pending": [
-        {
-          "id": 46256755373,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "attempt": 2,
-          "status": "in_progress",
-          "conclusion": null
-        }
+        "New head awaiting full current-head CI"
       ],
-      "bad": [
-        {
-          "scope": "job",
-          "name": "Test (Windows)",
-          "reason": "main_window_attached_book_reveal_test hangs after 3746 successes; owner diagnosing runAsync/gate fixture. Workflow still in progress.",
-          "head": "066689c7a17d08ec5457d52c04ca9278bffb6bc9"
-        }
-      ],
+      "bad": [],
       "related_issues": [
         6158
       ],
@@ -3447,7 +3445,7 @@
       "number": 6268,
       "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
       "url": "https://github.com/Otzaria/otzaria/pull/6268",
-      "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
+      "head": "9a000fc8c4189232f24e3f187d242e047e4ace65",
       "branch": "codex/2892-heading-section-links",
       "base": "dev",
       "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
@@ -3456,19 +3454,13 @@
       "merged": false,
       "checks": null,
       "pending": [
-        {
-          "id": 46257822878,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "attempt": 1,
-          "status": "in_progress",
-          "conclusion": null
-        }
+        "Current-head validation pending"
       ],
       "bad": [],
       "related_issues": [
         2892
-      ]
+      ],
+      "validation_pending_head": "9a000fc8c4189232f24e3f187d242e047e4ace65"
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -7938,9 +7930,10 @@
   "queue_outcomes": {
     "worker_a": {
       "1172": {
-        "status": "partially_covered_narrow_followup_candidate",
+        "status": "draft_pr_ci_and_combined_navigation_fix",
         "evidence": "https://github.com/Otzaria/otzaria/issues/1172#issuecomment-7247392295",
-        "finding": "4860 merged context-menu navigation for side commentary and page shape. Remaining explicit research gap is commentary below: callback null, need route to exact source-line card after build without changing selection, with same-commentator/two-paragraph regression. Optional separate jump action in filter list is different UI scope. Check overlap with 6223 before implementing."
+        "finding": "4860 merged context-menu navigation for side commentary and page shape. Remaining explicit research gap is commentary below: callback null, need route to exact source-line card after build without changing selection, with same-commentator/two-paragraph regression. Optional separate jump action in filter list is different UI scope. Check overlap with 6223 before implementing.",
+        "pr": 6273
       },
       "1618": {
         "status": "maintainer_product_decision_pending",
@@ -8157,9 +8150,9 @@
         "next": "Inspect narrow edition/address/context correction path in generator and preserve raw line-key hash/IDs; no blanket replacement. C confirms lineKeyHashOverrides exists but no existing edition+address correction abstraction. Larger proofreading workflow still needs design."
       },
       "5323": {
-        "status": "partial_ready_pr",
+        "status": "partial_merged_pr",
         "repo": "Otzaria/SeforimLibrary",
-        "pr": 164,
+        "pr": "Otzaria/SeforimLibrary#164",
         "head": "6758ee7d113fad081174c78b731640ff75480d3c",
         "scope": "Subitem 2 playback order and old-state resume compatibility",
         "remaining": "Subitem1 needs actual software-extension configuration; subitems3/4 explicitly excluded by maintainers",
@@ -8603,7 +8596,7 @@
       },
       "3775": {
         "number": 3775,
-        "status": "draft_pr_ci_running",
+        "status": "ready_pr",
         "repository": "Otzaria/otzaria-library",
         "reason": "Research tracks all39 missing footnote anchors to malformed source nesting. Live source still has 39 malformed note headers; body markers/links exist and v41 preserves all note content. Fix source39 wrappers, not app-wide sup handling or database flags. No overlapping library/application PR found.",
         "evidence": [
@@ -8618,7 +8611,7 @@
           "updatedAt": "2026-11-28T21:12:21Z"
         },
         "repo": "Otzaria/otzaria-library",
-        "pr": 1704,
+        "pr": "Otzaria/otzaria-library#1704",
         "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a"
       },
       "4003": {
@@ -10201,6 +10194,22 @@
       "issue": 6162,
       "pr": 6251,
       "remaining": "Subitems otherthan3/7"
+    },
+    {
+      "repo": "Otzaria/SeforimLibrary",
+      "number": 164,
+      "issue": 5323,
+      "scope": "Subitem2 only: numeric playback ordering and legacy cursor resume. Maintainer merged with feature file identity verified.",
+      "remaining": "Subitem1 requires actual extension configuration;subitems3/4 explicitly excluded by maintainer."
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6265,
+      "issue": 6158,
+      "scope": "Replacement for closed6200; portable attached-library relocation and recovery.",
+      "remaining": "Research comment7242334357 explicitly leaves nonportable installations and a standalone USB move with unchanged app root.6265 only detects portable root transitions. Follow-up candidate: user chooses replacement location while retaining database identity/preferences; separate volume identity automation optional. Physical reporter configuration/reproduction unverified; issue remains partial.",
+      "status": "draft_ci_repair",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357"
     }
   ],
   "deferred_explicit_product": [
@@ -10251,7 +10260,7 @@
       "blob": "ca7ce1565208a91fb85b7cdb6a52794aaf49ff8e",
       "fetched_at": "2026-11-29 10:09:10 UTC",
       "commit": "aadf0c1fc24bf46b72856b6527c7b8333679c608",
-      "last_reported_commit": "b945e81f19c5d8931a8976df85a10b660574f0bf"
+      "last_reported_commit": "90f8bb924caa6f213dd52ad411c55eddfd2d3a32"
     },
     "worker_c": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
@@ -10263,7 +10272,7 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 11:48:20 UTC",
+    "as_of": "2026-11-29 11:54:38 UTC",
     "managed_total": 43,
     "open_ready": 35,
     "open_draft": 3,
@@ -10273,12 +10282,12 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6265,
-        "head": "066689c7a17d08ec5457d52c04ca9278bffb6bc9"
+        "head": "fce106fceac7682ecd4ddf074e7f33979a078b1b"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6268,
-        "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f"
+        "head": "9a000fc8c4189232f24e3f187d242e047e4ace65"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -10564,21 +10573,21 @@
   "active_work": {
     "worker_a": {
       "issue": 1172,
-      "status": "6273 Draft; confirmed combined6268+1172 heading-target defect and coordinating stacked integration test beforeReady.6112 preparation secondary;164 maintainer-merged feature identity under review."
+      "status": "6273 dependency integration in progress: merge6268 stable head while retaining base dev, separate selected heading index from target commentary source row, add distant/lazy descendant regression.6112 next preparation."
     },
     "worker_b": {
       "issue": 6158,
-      "status": "6265 Windows test timed out after3746 successes; investigating await in main_window_attached_book_reveal_test.6011 preparation paused at5e47dd8d."
+      "status": "6265 test-only FakeAsync/runAsync deadlock fix at fce106fc; new CI46259247292 running.6011 WIP5e47dd8d preserved.6158 remaining manual location rebind recorded for later."
     },
     "worker_c": {
       "issue": 2892,
-      "status": "PR6268 Draft at e4bf1bd8;Analyze,Goldens,ReportingQA green,remaining tests pending.6162sub8 WIP0b450f58 reviewed byA;25 new scenarios unexecuted."
+      "status": "6268 test-only fixture correction9a000fc8 after A peer review; fresh CI running. Separate COMMENTARY/REFERENCE assertions preserve all range/race checks.6273 will merge this dependency while retaining base dev.6162sub8 WIP reviewed."
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
     "repo": "Otzaria/otzaria",
-    "as_of": "2026-11-29 11:39:21 UTC",
+    "as_of": "2026-11-29 11:48:46 UTC",
     "rows": [
       {
         "number": 6271,
@@ -12638,6 +12647,16 @@
         "files": [
           "plugin_network_allowlist.txt"
         ]
+      },
+      {
+        "number": 6273,
+        "title": "מפרשים מתחת: מעבר למפרש שנבחר בתפריט הפסקה (#1172)",
+        "head": "4aa3719501519d832253838142d93badbe842213",
+        "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+        "files": [
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "test/text_book/view/combined_view/commentator_menu_below_scroll_test.dart"
+        ]
       }
     ],
     "errors": []
@@ -12719,13 +12738,14 @@
     "unresolved": []
   },
   "library_pr_file_coverage": {
-    "as_of": "2026-11-29 10:42:47 UTC",
+    "as_of": "2026-11-29 11:48:46 UTC",
     "repo": "Otzaria/otzaria-library",
     "rows": [
       {
         "number": 1704,
         "title": "תיקון סמני ההערות במאמר דבר תורה",
         "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+        "baseSha": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089",
         "files": [
           ".github/workflows/python-tests.yml",
           "MoreBooks/ספרים/אוצריא/ספרי מוסר/אחרונים/הערות על מאמר דבר תורה.txt",
@@ -12733,116 +12753,22 @@
         ]
       },
       {
-        "number": 1703,
-        "title": "תיקון: חזון איש, חושן משפט נזיקין — חזון איש, חושן משפט נזיקין, ליקוטים לחלק חושן המשפט, סימן טז, ה)",
-        "head": "02dcf591f99f73b79ffba2bc19d805d8d5437c90",
-        "files": [
-          "yam-HaHachmaToOtzaria/ספרים/אוצריא/הלכה/אחרונים/חזון איש/חזון איש, חושן משפט נזיקין.txt"
-        ]
-      },
-      {
-        "number": 1702,
-        "title": "תיקון: מאמרי הרב וולבה - חתנים — מאמרי הרב וולבה - חתנים, מאמרי הדרכה לחתנים, שיחה ששית",
-        "head": "8c1b13062d1991b3f502faafadc3edae2f7986cd",
-        "files": [
-          "MoreBooks/ספרים/אוצריא/ספרי מוסר/מחברי זמננו/מאמרי הרב וולבה - חתנים.txt"
-        ]
-      },
-      {
-        "number": 1701,
-        "title": "תיקון: טעמא דקרא — טעמא דקרא, חומש בראשית, ויצא",
-        "head": "7d2079bd8ca238be5dd3ccf2edbeda3dcfb13fd8",
-        "files": [
-          "MoreBooks/ספרים/אוצריא/תנך/מחברי זמננו/טעמא דקרא.txt"
-        ]
-      },
-      {
-        "number": 1700,
-        "title": "תיקון: טעמא דקרא — טעמא דקרא, חומש בראשית, תולדות",
-        "head": "dcd2edf0f1ad19ca3f6037bae2fe9969993d5549",
-        "files": [
-          "MoreBooks/ספרים/אוצריא/תנך/מחברי זמננו/טעמא דקרא.txt"
-        ]
-      },
-      {
-        "number": 1699,
-        "title": "תיקון: חזון איש, חושן משפט נזיקין — חזון איש, חושן משפט נזיקין, חזון איש על בבא קמא, סימן כב, א",
-        "head": "fabc96c6bf1224ffa1f2ad62924e97169981bde5",
-        "files": [
-          "yam-HaHachmaToOtzaria/ספרים/אוצריא/הלכה/אחרונים/חזון איש/חזון איש, חושן משפט נזיקין.txt"
-        ]
-      },
-      {
-        "number": 1698,
-        "title": "תיקון: אבני נזר יורה דעה — אבני נזר יורה דעה, סימן רטז",
-        "head": "13cf6b2a2d0fa79ce0c00c18f977dbc2635811ed",
-        "files": [
-          "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/אחרונים/אבני נזר/אבני נזר יורה דעה.txt"
-        ]
-      },
-      {
-        "number": 1697,
-        "title": "תיקון: אבני נזר יורה דעה — אבני נזר יורה דעה, סימן רטז",
-        "head": "642a4594e709d4f751af55ae5ab88ffe91128d33",
-        "files": [
-          "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/אחרונים/אבני נזר/אבני נזר יורה דעה.txt"
-        ]
-      },
-      {
-        "number": 1696,
-        "title": "תיקון: קרן אורה על עירובין — קרן אורה על עירובין 53",
-        "head": "eda989a0409a08e9ddd9b3e2996c4d53b44f38b3",
-        "files": [
-          "DictaToOtzaria/ערוך/ספרים/אוצריא/תלמוד בבלי/אחרונים/קרן אורה/סדר מועד/קרן אורה על עירובין.txt"
-        ]
-      },
-      {
-        "number": 1695,
-        "title": "תיקון: טעמא דקרא — טעמא דקרא, חומש ויקרא, בהר",
-        "head": "8eeafab1a08cc8e0ef8061d990221e3bf84f75c6",
-        "files": [
-          "MoreBooks/ספרים/אוצריא/תנך/מחברי זמננו/טעמא דקרא.txt"
-        ]
-      },
-      {
-        "number": 1694,
-        "title": "תיקון: אבני נזר יורה דעה — אבני נזר יורה דעה, סימן רלא",
-        "head": "b614f7fea23ac72139729141ca0b9f8f2ac78fcd",
-        "files": [
-          "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/אחרונים/אבני נזר/אבני נזר יורה דעה.txt"
-        ]
-      },
-      {
-        "number": 1693,
-        "title": "תיקון: ערוך לנר על יבמות — ערוך לנר על יבמות, דף לז:",
-        "head": "7123c5b36c72cf7b486209cded05fedd918aba47",
-        "files": [
-          "DictaToOtzaria/ערוך/ספרים/אוצריא/תלמוד בבלי/אחרונים/ערוך לנר/סדר נשים/ערוך לנר על יבמות.txt"
-        ]
-      },
-      {
-        "number": 1692,
-        "title": "תיקון: ערוך לנר על יבמות — ערוך לנר על יבמות, דף לז:",
-        "head": "433bafc8dcb874e714ff1522f3c38f589743f790",
-        "files": [
-          "DictaToOtzaria/ערוך/ספרים/אוצריא/תלמוד בבלי/אחרונים/ערוך לנר/סדר נשים/ערוך לנר על יבמות.txt"
-        ]
-      },
-      {
-        "number": 1691,
-        "title": "תיקון: דרכי תשובה - ד — דרכי תשובה - ד, סימן צג",
-        "head": "396514783d4785ea8bc7c8a1d8a654cddbe36526",
-        "files": [
-          "DictaToOtzaria/ערוך/ספרים/אוצריא/הלכה/שולחן ערוך/מפרשים/דרכי תשובה/דרכי תשובה - ד.txt"
-        ]
-      },
-      {
         "number": 1690,
         "title": "בבא בתרא: תיאור קצר מאושר במקום המשך לא שלם",
         "head": "0e8e6404fa553c1169cf81135e6d54e13daea10f",
+        "baseSha": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089",
         "files": [
           ".github/data/locked_metadata.tsv",
           "ForDB/sefaria_metadata_changes.csv"
+        ]
+      },
+      {
+        "number": 1705,
+        "title": "דרשות ודרושים: תיאור המדף לפי הנוסח שאישר העורך",
+        "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
+        "baseSha": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089",
+        "files": [
+          "ForDB/sefaria_category_changes.csv"
         ]
       }
     ],
@@ -12861,12 +12787,13 @@
   },
   "seforim_pr_file_coverage": {
     "repo": "Otzaria/SeforimLibrary",
-    "as_of": "2026-11-29 10:57:18 UTC",
+    "as_of": "2026-11-29 11:48:46 UTC",
     "rows": [
       {
         "number": 166,
         "title": "ספריא: קישורים מקבילים בין בית יוסף לשולחן ערוך לפי סימן",
         "head": "8925afcb0a43f66b7b46bc37b2d54f906ef57406",
+        "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb",
         "files": [
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBeitYosefParallelLinks.kt",
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaDirectImporter.kt",
@@ -12878,6 +12805,7 @@
         "number": 165,
         "title": "ספריא: סיווג הפניית בועז לטהרות ו, ז כמראה מקום",
         "head": "47d4e710953d7c346c2aa26cec8f1b03d3b48d79",
+        "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb",
         "files": [
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinksImporter.kt",
           "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBoazCrossReferenceTest.kt",
@@ -12886,18 +12814,10 @@
         ]
       },
       {
-        "number": 164,
-        "title": "fix(announce): השמעת ספרים חדשים לפני ספרים שהשתנו",
-        "head": "6758ee7d113fad081174c78b731640ff75480d3c",
-        "files": [
-          ".github/scripts/library_announce/test_library_update_announce.py",
-          ".github/scripts/library_announce/yemot.py"
-        ]
-      },
-      {
         "number": 163,
         "title": "fix(sefaria): סדר מספור התשובות והפסקאות ברדב״ז חלק ה",
         "head": "e104ba58ae1e1236d78201d30b4e88f866ec8105",
+        "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb",
         "files": [
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/GeneratedTextInsertion.kt",
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReader.kt",
@@ -12913,21 +12833,10 @@
         ]
       },
       {
-        "number": 162,
-        "title": "ספריא: כותרות סעיף קטן בש״ך וחלוקה לפי סעיפי השולחן ערוך",
-        "head": "a2641c618a2ee2f966f2bc9ab6dcb1670fde5f3f",
-        "files": [
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReader.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaImportModels.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTocInserter.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SynthesizeSeifimAltTocPostProcess.kt",
-          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaShachSeifimTest.kt"
-        ]
-      },
-      {
         "number": 159,
         "title": "fix(sefaria): restore Tur commentary anchors and correct seif links",
         "head": "cf7cc0b164e4936bc7bb473f5e09be3543105899",
+        "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb",
         "files": [
           ".github/scripts/test_manual_release_workflow.py",
           ".github/workflows/manual-generate-release.yml",
@@ -12955,6 +12864,7 @@
         "number": 158,
         "title": "יכין: אותיות תפארת ישראל במשנה לפי הדיבור המתחיל",
         "head": "e3a29b1096b95ebb3d7667c936fec9365899917b",
+        "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb",
         "files": [
           "build.gradle.kts",
           "generator/common/build.gradle.kts",
@@ -12968,6 +12878,7 @@
         "number": 105,
         "title": "seedCollectiveTitles: שם המפרש כישות לספרים שאינם מספריא (Otzaria/otzaria#2704)",
         "head": "42742045e35984296d9166f8b07a42124dedb051",
+        "baseSha": "7caabb6f06c014d05edcdd080ef494d8d3ba26ee",
         "files": [
           "build.gradle.kts",
           "generator/sefariasqlite/build.gradle.kts",
@@ -12980,6 +12891,7 @@
         "number": 100,
         "title": "ספריא: מקום פרסום עברי ושנת פרסום עברית מדויקת",
         "head": "7f92744edb9a9cbc6e1740612d1b89654bb7c9ee",
+        "baseSha": "ea976b82cf7f9be41d1df68a0c14a050cc0085ec",
         "files": [
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReader.kt",
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaDirectImporter.kt",
@@ -12987,6 +12899,17 @@
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaImportModels.kt",
           "generator/sefariasqlite/src/jvmMain/resources/pub_dates_he.tsv",
           "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReaderTest.kt"
+        ]
+      },
+      {
+        "number": 167,
+        "title": "ספריא: עיגון רמב״ן שבת קמא: ב לטווח הגמרא הנכון",
+        "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
+        "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb",
+        "files": [
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinkSourceCorrections.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinksImporter.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinkSourceCorrectionsTest.kt"
         ]
       }
     ],
