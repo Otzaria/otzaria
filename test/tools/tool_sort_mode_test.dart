@@ -36,6 +36,23 @@ void main() {
       expect(entries.last.toolId, 'latin.a');
     });
 
+    test('מתעלם מתווי כיווניות ומשווה אותיות סופיות לפי אות הבסיס', () {
+      final entries = [
+        _entry('last', 'מֶלֶךְ־זמן'),
+        _entry('b', 'מלכ'),
+        _entry('first', 'מלכות'),
+        _entry('a', '\u200Fמלך'),
+      ];
+
+      expect(
+        sortToolEntriesForDisplay(
+          entries,
+          ToolSortMode.alphabetical,
+        ).map((entry) => entry.toolId),
+        ['a', 'b', 'first', 'last'],
+      );
+    });
+
     test('שומר על הפרדת מובנים ותוספים ועל תוכן תיקייה', () {
       final members = List<ToolCatalogEntry>.unmodifiable([
         _entry('last', 'תשרי'),

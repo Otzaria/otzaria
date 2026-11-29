@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -17,6 +19,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -42,6 +45,19 @@ class _MockPluginSystemBloc
 
 class _MockTabsBloc extends MockBloc<TabsEvent, TabsState>
     implements TabsBloc {}
+
+class _NotifyingSettingsCache extends MemorySettingsCache {
+  final notifications = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get changes => notifications.stream;
+
+  @override
+  Future<void> setObject<T>(String key, T? value) async {
+    await super.setObject(key, value);
+    notifications.add(key);
+  }
+}
 
 ToolCatalogEntry _entry(
   String toolId,
@@ -1209,6 +1225,7 @@ void main() {
       double width = 520,
       double height = 600,
       bool showDevTools = false,
+      SettingsLanguage language = SettingsLanguage.hebrew,
     }) async {
       settingsBloc = _RecordingSettingsBloc(
         settings ?? SettingsState.initial(),
@@ -1225,14 +1242,17 @@ void main() {
       });
 
       await tester.pumpWidget(
-        _launcherHost(
-          settingsBloc: settingsBloc,
-          pluginSystemBloc: pluginSystemBloc,
-          tabsBloc: tabsBloc,
-          onToolSelected: selected.add,
-          width: width,
-          height: height,
-          showDevTools: showDevTools,
+        SettingsTextScope(
+          language: language,
+          child: _launcherHost(
+            settingsBloc: settingsBloc,
+            pluginSystemBloc: pluginSystemBloc,
+            tabsBloc: tabsBloc,
+            onToolSelected: selected.add,
+            width: width,
+            height: height,
+            showDevTools: showDevTools,
+          ),
         ),
       );
       await tester.pump();
@@ -1272,6 +1292,52 @@ void main() {
           .map((tool) => tool.toolId)
           .toSet(),
     );
+
+    testWidgets('מיון באנגלית משתמש בשמות הכלים כפי שהם מוצגים', (
+      tester,
+    ) async {
+      await saveToolSortMode(ToolSortMode.alphabetical);
+      await pumpPanel(
+        tester,
+        language: SettingsLanguage.english,
+        pluginState: PluginSystemLoaded(const []),
+      );
+
+      expect(
+        displayedIds(tester).take(2),
+        ['builtin.acronyms_dictionary', 'builtin.aramaic_dictionary'],
+      );
+      expect(find.text('Acronyms'), findsOneWidget);
+    });
+
+    testWidgets('שינוי מצב מחלון אחר מבטל הזזה שהמתינה לסוף הפריים', (
+      tester,
+    ) async {
+      final cache = _NotifyingSettingsCache();
+      addTearDown(cache.notifications.close);
+      await Settings.init(cacheProvider: cache);
+      await pumpPanel(tester, settings: pluginsOnlySettings());
+      final tile = tester.widgetList<ToolTile>(find.byType(ToolTile)).first;
+      final moveLater = tile.actions.first.children!.firstWhere(
+        (action) => action.label == 'הזז קדימה',
+      );
+
+      moveLater.onTap!();
+      await saveToolSortMode(ToolSortMode.alphabetical);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<AppPopupMenuButton<ToolSortMode>>(
+              find.byType(AppPopupMenuButton<ToolSortMode>),
+            )
+            .initialValue,
+        ToolSortMode.alphabetical,
+      );
+      expect(
+        pluginSystemBloc.recorded.whereType<ReorderPluginsRequested>(),
+        isEmpty,
+      );
+    });
 
     testWidgets('מיון א–ב שומר סדר אישי גם אחרי סגירה ופתיחה מחדש', (
       tester,
