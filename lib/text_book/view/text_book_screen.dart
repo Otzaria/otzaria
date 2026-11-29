@@ -185,6 +185,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   late final StreamSubscription<SettingsState> _settingsSub;
   late final StreamSubscription<TextBookState> _textBookSub;
   StreamSubscription<LibraryState>? _libraryReloadSub;
+  bool _isRefreshingPersonalBook = false;
   bool _pendingTextDisplayPolicyReload = false;
   bool _pendingFontFamilyReload = false;
   bool _pendingNikudSettingsReload = false;
@@ -1076,6 +1077,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                     selectedTextForNote: _selectedTextForSearch,
                     selectedLineForNote: _selectedLineForNote,
                     selectedColumnForNote: _selectedColumnForNote,
+                    refreshPersonalBook: () =>
+                        unawaited(_refreshPersonalBook(state.book)),
                   );
                   // מקש שהספר טיפל בו לא ממשיך לקיצורים הקבועים.
                   return handled
@@ -1522,7 +1525,20 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     ];
   }
 
-  /// כפתורים שתמיד יהיו בתפריט "..." (בסדר הרצוי)
+  Future<void> _refreshPersonalBook(TextBook book) async {
+    if (!mounted || _isRefreshingPersonalBook) return;
+    setState(() => _isRefreshingPersonalBook = true);
+    try {
+      await _rescanPersonalBook(
+        context.read<CustomFoldersBloc>(),
+        book,
+        AppWindowKeys.of(context),
+      );
+    } finally {
+      if (mounted) setState(() => _isRefreshingPersonalBook = false);
+    }
+  }
+
   /// פריטי תפריט "עוד פעולות" עם משקל מיון קבוע לכל פריט, כדי שפריטי
   /// תוספים עם `order` ישתבצו ביניהם באופן יציב (הדפסה = 60 בכל המסכים).
   List<(int, ActionButtonData)> _buildAlwaysInMenuActions(
@@ -1627,6 +1643,19 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             onPressed: _resetPerBookSettings,
             compact: false,
             visual: ActionButtonVisual.iconButton,
+          ),
+        ),
+
+      if (state.book.isUserBook)
+        (
+          42,
+          ActionButtonData(
+            widget: const SizedBox.shrink(),
+            icon: FluentIcons.arrow_sync_24_regular,
+            tooltip: context.settingsText('רענון ספר אישי'),
+            onPressed: _isRefreshingPersonalBook
+                ? null
+                : () => unawaited(_refreshPersonalBook(state.book)),
           ),
         ),
 
@@ -2741,6 +2770,7 @@ bool _handleGlobalKeyEvent(
   required VoidCallback onPrint,
   required VoidCallback openNotesForCurrentView,
   required bool isNotesPanelOpen,
+  required VoidCallback refreshPersonalBook,
   String? selectedTextForNote,
   int? selectedLineForNote,
   int? selectedColumnForNote,
@@ -2866,13 +2896,7 @@ bool _handleGlobalKeyEvent(
       state.book.isUserBook &&
       ShortcutHelper.matchesShortcut(event, refreshBookShortcut) &&
       !ShortcutValidator.hasConflict(ShortcutValidator.refreshBookKey)) {
-    unawaited(
-      _rescanPersonalBook(
-        context.read<CustomFoldersBloc>(),
-        state.book,
-        AppWindowKeys.of(context),
-      ),
-    );
+    refreshPersonalBook();
     return true;
   }
 

@@ -42,9 +42,11 @@ import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/text_book_screen.dart';
+import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart';
 import 'package:otzaria/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
+import 'package:otzaria/widgets/navigation/responsive_action_bar.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
@@ -91,8 +93,12 @@ void main() {
     TextBook openBook, {
     required _TestLibraryBloc libraryBloc,
     CustomFoldersBloc? customFoldersBloc,
+    Size size = const Size(1600, 900),
+    ThemeData? theme,
+    TextScaler textScaler = TextScaler.noScaling,
+    List<String> content = const ['שורה א', 'שורה ב'],
   }) async {
-    final bloc = _TestTextBookBloc(_loadedState(openBook));
+    final bloc = _TestTextBookBloc(_loadedState(openBook, content: content));
     final tab = TextBookTab(book: openBook, index: 0, blocOverride: bloc);
     final tabsBloc = _TestTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
     final settingsBloc = StubSettingsBloc(SettingsState.initial());
@@ -125,7 +131,7 @@ void main() {
       focusRepository.resetForTesting();
     });
 
-    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -157,6 +163,14 @@ void main() {
           ],
           child: MaterialApp(
             navigatorKey: navigatorKey,
+            theme: theme,
+            builder: (context, child) => Directionality(
+              textDirection: TextDirection.rtl,
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                child: child!,
+              ),
+            ),
             home: TextBookViewerBloc(
               tab: tab,
               isInCombinedView: false,
@@ -245,6 +259,295 @@ void main() {
     );
 
     expect(events.whereType<ReplaceTab>(), isEmpty);
+  });
+
+  group('רענון ספר אישי מתפריט הקורא (issue #1535)', () {
+    final folder = p.join('ספרים', 'אישיים');
+    const refreshLabel = 'רענון ספר אישי';
+
+    TextBook bookAt(String extension) => TextBook(
+      id: 5,
+      title: 'ספר אישי',
+      source: BookSource.user,
+      filePath: p.join(folder, 'משנה', 'ספר אישי.$extension'),
+    );
+
+    Future<void> openMenu(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('עוד פעולות'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> refreshFromMenu(WidgetTester tester) async {
+      await openMenu(tester);
+      expect(find.text(refreshLabel), findsOneWidget);
+      await tester.tap(find.text(refreshLabel));
+      await _settleRealAsync(tester);
+    }
+
+    Future<void> hideSnack(WidgetTester tester) async {
+      UiSnack.hide();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    for (final extension in ['txt', 'docx']) {
+      testWidgets(
+        'פעולת התפריט סורקת את תיקיית קובץ $extension ומדווחת הצלחה',
+        (
+          tester,
+        ) async {
+          final scannedFolders = <String?>[];
+          final refreshes = <RefreshLibrary>[];
+          final libraryBloc = _TestLibraryBloc();
+          final book = bookAt(extension);
+          final customFolders = CustomFoldersBloc(
+            addLibraryEvent: (event) => refreshes.add(event as RefreshLibrary),
+            loadFolders: () => [
+              CustomFolder(path: folder, addedAt: DateTime(2026)),
+            ],
+            syncFolders: (folders, {String? onlyFolderPath}) async {
+              scannedFolders.add(onlyFolderPath);
+              return const FileSyncResult(updatedBooks: 1, updatedBookIds: [5]);
+            },
+          );
+          // ההתנגשות חוסמת רק את F5, לא את פעולת התפריט.
+          await Settings.setValue('key-shortcut-open-library-browser', 'f5');
+          final tabs = await pumpReader(
+            tester,
+            book,
+            libraryBloc: libraryBloc,
+            customFoldersBloc: customFolders,
+            content: List.generate(150, (index) => 'שורה $index'),
+          );
+          final oldTab = tabs.state.currentTab as TextBookTab;
+          final landing = oldTab.lines.jumpToLine(30);
+          await tester.pumpAndSettle();
+          await landing;
+          await _settleRealAsync(tester);
+          expect(oldTab.lines.captureAnchor()?.line, 30);
+
+          await refreshFromMenu(tester);
+
+          expect(scannedFolders, [folder]);
+          expect(refreshes.single.changedBookKeys, {BookIdentity.keyOf(book)});
+          expect(
+            find.text(SettingsMessages.customFolderScanDone(0, 1)),
+            findsOneWidget,
+          );
+          final library = Library(categories: const []);
+          libraryBloc.emitForTest(
+            LibraryState(library: library, isLoading: true),
+          );
+          libraryBloc.emitForTest(
+            LibraryState(library: library, changedBooksToIndex: [book]),
+          );
+          await _settleRealAsync(tester);
+          final replacement = tabs.events.whereType<ReplaceTab>().single;
+          expect(replacement.oldTab, same(oldTab));
+          expect((replacement.newTab as TextBookTab).index, 30);
+          await hideSnack(tester);
+        },
+      );
+    }
+
+    for (final firstFromKeyboard in [false, true]) {
+      testWidgets(
+        'בקשה פעילה משותפת לתפריט ול־F5: התחלה ${firstFromKeyboard ? "במקלדת" : "בתפריט"}',
+        (
+          tester,
+        ) async {
+          final firstScan = Completer<FileSyncResult>();
+          var scans = 0;
+          final customFolders = CustomFoldersBloc(
+            addLibraryEvent: (_) {},
+            loadFolders: () => [
+              CustomFolder(path: folder, addedAt: DateTime(2026)),
+            ],
+            syncFolders: (folders, {String? onlyFolderPath}) {
+              scans++;
+              return scans == 1
+                  ? firstScan.future
+                  : Future.value(const FileSyncResult());
+            },
+          );
+          await pumpReader(
+            tester,
+            bookAt('txt'),
+            libraryBloc: _TestLibraryBloc(),
+            customFoldersBloc: customFolders,
+          );
+          if (firstFromKeyboard) {
+            await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+            await _settleRealAsync(tester);
+          } else {
+            await refreshFromMenu(tester);
+          }
+          await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+          await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+          await _settleRealAsync(tester);
+          await openMenu(tester);
+          await tester.tap(find.text(refreshLabel));
+          await _settleRealAsync(tester);
+          expect(scans, 1);
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+
+          firstScan.complete(const FileSyncResult());
+          await _settleRealAsync(tester);
+          expect(
+            find.text(SettingsMessages.customFolderScanNoNewBooks),
+            findsOneWidget,
+          );
+          await hideSnack(tester);
+          await refreshFromMenu(tester);
+          expect(scans, 2);
+          await hideSnack(tester);
+        },
+      );
+    }
+
+    testWidgets('תוצאת סריקת רקע אינה מסיימת את פעולת התפריט', (tester) async {
+      final background = Completer<FileSyncResult>();
+      final targeted = Completer<FileSyncResult>();
+      var targetedScans = 0;
+      final customFolders = CustomFoldersBloc(
+        addLibraryEvent: (_) {},
+        loadFolders: () => [
+          CustomFolder(path: folder, addedAt: DateTime(2026)),
+        ],
+        syncFolders: (folders, {String? onlyFolderPath}) {
+          if (onlyFolderPath == null) return background.future;
+          targetedScans++;
+          return targeted.future;
+        },
+      );
+      await pumpReader(
+        tester,
+        bookAt('docx'),
+        libraryBloc: _TestLibraryBloc(),
+        customFoldersBloc: customFolders,
+      );
+      customFolders.add(const RescanCustomFolders());
+      await _settleRealAsync(tester);
+      await refreshFromMenu(tester);
+      background.complete(const FileSyncResult(addedBooks: 3));
+      await _settleRealAsync(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+      await _settleRealAsync(tester);
+      expect(targetedScans, 1);
+      expect(
+        find.text(SettingsMessages.customFolderScanDone(3, 0)),
+        findsNothing,
+      );
+
+      targeted.completeError(const FileSystemException('locked'));
+      await _settleRealAsync(tester);
+      expect(
+        find.text(SettingsMessages.customFolderSyncFailed),
+        findsOneWidget,
+      );
+      await hideSnack(tester);
+      await openMenu(tester);
+      expect(find.text(refreshLabel), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('רענון אישי אינו מופיע בתפריט של ספר רשמי', (tester) async {
+      await pumpReader(tester, officialBook, libraryBloc: _TestLibraryBloc());
+      await openMenu(tester);
+      expect(find.text(refreshLabel), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    });
+
+    for (final width in [360.0, 1200.0]) {
+      for (final (seed, brightness) in [
+        (AppSeedColors.defaultLight, Brightness.light),
+        (AppSeedColors.defaultLight, Brightness.dark),
+        (AppSeedColors.white, Brightness.light),
+      ]) {
+        testWidgets(
+          'פריט רענון ב־RTL ברוחב $width, ערכה $seed/$brightness וטקסט ×1.3',
+          (
+            tester,
+          ) async {
+            await pumpReader(
+              tester,
+              bookAt('txt'),
+              libraryBloc: _TestLibraryBloc(),
+              size: Size(width, 900),
+              textScaler: const TextScaler.linear(1.3),
+              theme: AppThemeData.light(
+                AppThemeData.createColorScheme(seed, brightness),
+                compactMenuMode: false,
+                variant: AppThemeVariant.ofSeed(seed),
+              ),
+            );
+            await openMenu(tester);
+            expect(find.text(refreshLabel), findsOneWidget);
+            expect(tester.takeException(), isNull);
+            await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+            await tester.pumpAndSettle();
+          },
+        );
+      }
+    }
+
+    testWidgets('פעולת תפריט שנשמרה לפני סגירת הקורא אינה מתחילה סריקה אחריו', (
+      tester,
+    ) async {
+      var scans = 0;
+      final customFolders = CustomFoldersBloc(
+        addLibraryEvent: (_) {},
+        loadFolders: () => [
+          CustomFolder(path: folder, addedAt: DateTime(2026)),
+        ],
+        syncFolders: (folders, {String? onlyFolderPath}) async {
+          scans++;
+          return const FileSyncResult();
+        },
+      );
+      await pumpReader(
+        tester,
+        bookAt('txt'),
+        libraryBloc: _TestLibraryBloc(),
+        customFoldersBloc: customFolders,
+      );
+      final refresh = tester
+          .widgetList<ResponsiveActionBar>(find.byType(ResponsiveActionBar))
+          .expand((bar) => bar.alwaysInMenu ?? const <ActionButtonData>[])
+          .singleWhere((action) => action.tooltip == refreshLabel)
+          .onPressed!;
+      await tester.pumpWidget(const SizedBox.shrink());
+      refresh();
+      await _settleRealAsync(tester);
+      expect(scans, 0);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('סיום סריקה אחרי סגירת הקורא אינו מעדכן widget שפורק', (
+      tester,
+    ) async {
+      final scan = Completer<FileSyncResult>();
+      final customFolders = CustomFoldersBloc(
+        addLibraryEvent: (_) {},
+        loadFolders: () => [
+          CustomFolder(path: folder, addedAt: DateTime(2026)),
+        ],
+        syncFolders: (folders, {String? onlyFolderPath}) => scan.future,
+      );
+      await pumpReader(
+        tester,
+        bookAt('txt'),
+        libraryBloc: _TestLibraryBloc(),
+        customFoldersBloc: customFolders,
+      );
+      await refreshFromMenu(tester);
+      await tester.pumpWidget(const SizedBox.shrink());
+      scan.complete(const FileSyncResult());
+      await _settleRealAsync(tester);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('F5 מרענן ספר אישי פתוח (issue #5296)', () {
@@ -375,11 +678,14 @@ Future<void> _settleRealAsync(WidgetTester tester) async {
   }
 }
 
-TextBookLoaded _loadedState(TextBook book) {
+TextBookLoaded _loadedState(
+  TextBook book, {
+  List<String> content = const ['שורה א', 'שורה ב'],
+}) {
   return TextBookLoaded(
     book: book,
     showLeftPane: false,
-    content: const ['שורה א', 'שורה ב'],
+    content: content,
     fontSize: 18,
     showSplitView: false,
     activeCommentators: const [],
