@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-29T11:58:49.023Z",
+  "updated_at": "2026-11-29T12:46:23.604Z",
   "issue": 6162,
   "subitem": 8,
   "status": "remote_reconstruction_unvalidated",
@@ -9,9 +9,10 @@
   "base_commit": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
   "publication": {
     "pr": null,
-    "remote_code_branch": null,
-    "exact_complete_patch_recoverable": false,
-    "note": "This evidence record preserves confirmed snippets and implementation/test notes. It is not a byte-identical backup of the unavailable working tree, and must not be published as a verified application fix."
+    "remote_code_branch": "codex/6162-commentators-navigation-reconstruction",
+    "head": "7fbf3a452e7857677fee4d29e38c90b19ae48906",
+    "tree": "7b372406ff3ae52d2ed1bfe103296bf96f987bbf",
+    "note": "Reconstruction saved remotely, not byte-identical recovery of original unavailable WIP. No runtime validation has been performed. Support parent c7f08240 and current base must be integrated before PR."
   },
   "scope": "Go to location in text/PDF commentators top bars; sort selected text commentators by existing era groups without changing membership or active source selection.",
   "files": [
@@ -166,9 +167,9 @@
   "original_status": "local_uncommitted_wip_executor_unavailable",
   "reconstruction": {
     "name": "codex/6162-commentators-navigation-reconstruction",
-    "head": "0b450f58e5158c655a5a9a1dfa47c648804e4ea4",
-    "tree": "ca7e75a39e2e8442c85810c9fbeb4a6553030282",
-    "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+    "head": "7fbf3a452e7857677fee4d29e38c90b19ae48906",
+    "tree": "7b372406ff3ae52d2ed1bfe103296bf96f987bbf",
+    "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
     "status": "WIP not validated, no PR",
     "files": [
       "lib/book_common/utils/commentator_group_builder.dart",
@@ -184,16 +185,7 @@
       "test/pdf_book/pdf_commentators_tab_screen_test.dart"
     ],
     "planned_new_test_cases": 25,
-    "validation": {
-      "local": "not_run_executor_unavailable",
-      "ci": "not_started_no_pr",
-      "review": {
-        "reviewer": "worker_a",
-        "head": "0b450f58e5158c655a5a9a1dfa47c648804e4ea4",
-        "result": "No blocking findings in code review; no execution",
-        "scope": "Initial saved-selection wait; live selection after await; manual-selection identity guard; mounted checks; lock release and real/FakeAsync draining in tests; Go-to navigation/pane/route/TickerMode guards; PDF screen test does not open a document"
-      }
-    },
+    "validation": "not executed; no PR until existing CI repairs green",
     "scope": "Go-to in text/PDF commentary tabs; explicit sort of selected text commentators by existing era-group order. Does not implement birth/death chronology (#6002).",
     "not_byte_identical_recovery": true,
     "overlaps": {
@@ -441,6 +433,8 @@
           }
         ]
       }
-    }
+    },
+    "support_parent": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+    "feature_blobs_identical_to_reviewed_head": "0b450f58e5158c655a5a9a1dfa47c648804e4ea4"
   }
 }

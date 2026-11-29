@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29T12:20:50.194Z",
+  "updated_at": "2026-11-29T12:46:23.604Z",
   "queue": [
     6194,
     6174,
@@ -79,6 +79,14 @@
         "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/settings/tabs/text_display_settings_section.dart"
       ],
       "details": "Advanced text-display settings already collapsed under named groups, unlike old screenshot. Maintainers disagree on removal and no particular capability/default chosen. Current dev verified _advancedOpen=false, _pickerOpen=false and named subsections. can improve concrete discoverability/layout without deleting arbitrary settings, but blanket 'remove settings' lacks defined replacement."
+    },
+    "1535": {
+      "issue": 1535,
+      "outcome": "closed_by_maintainer_product_decision",
+      "pr": 6209,
+      "evidence": "https://github.com/Otzaria/otzaria/issues/1535#issuecomment-7255973295",
+      "reason": "Maintainer states F5 implemented; button unnecessary. No old-branch update or PR recreation by C.",
+      "attribution": "Peer B live verification; no new local execution."
     },
     "1620": {
       "issue": 1620,
@@ -203,17 +211,17 @@
       "assignees": [],
       "url": "https://github.com/Otzaria/otzaria/issues/2892",
       "comments": 1,
-      "outcome": "draft_pr_ci_pending_after_wait_fix",
-      "checked_at": "2026-11-29T12:20:50.194Z",
+      "outcome": "draft_pr_full_ci_running",
+      "checked_at": "2026-11-29T12:46:23.604Z",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/2892#issuecomment-6606257336"
       ],
-      "details": "Full CI rerun by actual branch push after deterministic semantic fixture repair and merged support6278. Ten feature files unchanged. Await all final-head checks before Ready.",
+      "details": "Full final-head tests are executing. Ten feature blobs unchanged; semantic test alias correction and support6278 lifecycle/allKeys fixes included with ancestry. No local execution.",
       "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
       "wip_evidence_path": "docs/issue-evidence/worker-c-20261129/2892-wip.json",
       "branch": "codex/2892-heading-section-links",
-      "head": "ef29eaaf2d334db1943c28a73df5b1732001914a",
-      "tree": "5a1eb0ddd662ca1421ef0b5b8be43660dc770674",
+      "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
+      "tree": "6903106a5d715ebb66f0c0595f1af2d878cf03a2",
       "tests": {
         "newFiles": 4,
         "plannedCases": 39,
@@ -227,63 +235,196 @@
       },
       "validation": {
         "local": "not_run_executor_unavailable",
-        "ci": "running_on_ef29eaaf",
+        "ci": "running_on_ab4b6caa",
         "runs": [
           {
-            "id": 46261640856,
-            "name": "Reporting QA",
-            "status": "in_progress",
-            "conclusion": null,
-            "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
-          },
-          {
-            "id": 46261640845,
-            "name": "UI Baseline Guard",
-            "status": "completed",
-            "conclusion": "success",
-            "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
-          },
-          {
-            "id": 46261640946,
-            "name": "Goldens Guard",
-            "status": "completed",
-            "conclusion": "success",
-            "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
-          },
-          {
-            "id": 46261640904,
+            "id": 46263526790,
             "name": "Lockfile Guard",
             "status": "completed",
             "conclusion": "success",
-            "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+            "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
           },
           {
-            "id": 46261640883,
+            "id": 46263526831,
+            "name": "UI Baseline Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+          },
+          {
+            "id": 46263526796,
+            "name": "Reporting QA",
+            "status": "in_progress",
+            "conclusion": null,
+            "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+          },
+          {
+            "id": 46263526806,
+            "name": "Goldens Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+          },
+          {
+            "id": 46263526847,
             "name": "Flutter Tests",
             "status": "in_progress",
             "conclusion": null,
-            "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+            "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
           },
           {
-            "id": 46261637568,
+            "id": 46263524917,
             "name": "PR labels",
             "status": "completed",
             "conclusion": "success",
-            "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+            "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
           }
         ],
         "screenshots": "not_captured_executor_and_browser_unavailable",
         "analyze": {
-          "head": "9a000fc8c4189232f24e3f187d242e047e4ace65",
-          "job": 141335522612,
-          "status": "success",
-          "test_jobs": "All five shards, Windows tests, goldens and builds observed executing"
-        }
+          "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
+          "job": 141348361955,
+          "status": "success"
+        },
+        "checks": [
+          {
+            "id": 141348410252,
+            "name": "Native updater and download assistant (macOS)",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "id": 141348409966,
+            "name": "Native updater and download assistant (Linux)",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "id": 141348389808,
+            "name": "Test (shard 2/5)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141348389806,
+            "name": "Test (shard 0/5)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141348389774,
+            "name": "Test (shard 1/5)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141348389746,
+            "name": "Test (shard 4/5)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141348389742,
+            "name": "Test (shard 3/5)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141348389705,
+            "name": "Build (Windows)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141348389666,
+            "name": "Test (Windows)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141348389660,
+            "name": "Build (Linux)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141348389657,
+            "name": "Goldens (Windows)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141348389643,
+            "name": "Detect native changes",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141348361955,
+            "name": "Analyze",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141348361683,
+            "name": "gate / run-ci label",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141348305559,
+            "name": "Reporting forms, storage and visual QA (Linux)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141348277930,
+            "name": "hosted package metadata is coherent",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141348277838,
+            "name": "gate / run-ci label",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141348277772,
+            "name": "ui_lint baseline growth",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141348277719,
+            "name": "Golden image changes",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141348277654,
+            "name": "pubspec.lock changes",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141348275345,
+            "name": "Rerun gated workflows",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "id": 141348273772,
+            "name": "Drop labels on push",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
       },
       "pr": "https://github.com/Otzaria/otzaria/pull/6268",
       "name": "codex/2892-heading-section-links",
       "previousHead": "673cd624bdad806c8d85c614b689cc9d4eaad001",
-      "status": "draft_pr_ci_pending_after_wait_fix",
+      "status": "draft_pr_full_ci_running",
       "ciFix": {
         "from": "673cd624",
         "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
@@ -319,17 +460,61 @@
           "commit": "6b8c237408f4ec89e67493175efc5ac2343eed2f",
           "outcome": "clean static review",
           "executed": false
+        },
+        "typeAliasCorrection": {
+          "failedHead": "ef29eaaf2d334db1943c28a73df5b1732001914a",
+          "failedJob": 141342449558,
+          "commit": "dc94e5ce9ba76227b7f1cc5d1651f075bcf9b92a",
+          "change": "Two semantic types qualified with existing engine import; no test logic or production change",
+          "analyzePassedOnCurrentHead": true
         }
       },
       "dependencies": [
         {
           "pr": 6278,
-          "head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+          "head": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
           "preservedAsParent": true,
-          "reason": "portable retry and generated settings spec correction after externally merged6265"
+          "reason": "Portable retry/spec correction plus exact allKeys exemption and PluginSystemDatabase fixture cleanup; explicit zero-timer pumping"
         }
       ],
-      "featureBlobsUnchangedFrom9a": true
+      "featureBlobsUnchangedFrom9a": true,
+      "files": [
+        "lib/text_book/utils/toc_section_range.dart",
+        "lib/text_book/bloc/text_book_event.dart",
+        "lib/text_book/bloc/text_book_bloc.dart",
+        "lib/text_book/utils/commentators_context_menu.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "test/text_book/utils/heading_section_range_test.dart",
+        "test/text_book/utils/heading_section_links_test.dart",
+        "test/text_book/bloc/heading_section_selection_test.dart",
+        "test/text_book/view/heading_section_context_menu_test.dart"
+      ],
+      "overlaps": {
+        "manualHunkReview": true,
+        "mergeTreeExecuted": false,
+        "direct": [
+          "5688: CombinedView onSingleTap; preserve commentaryOpensOnTextTap guard and call new selection helper inside it."
+        ],
+        "adjacent": [
+          "6213: source-entry placement; keep per-line source cache separate from heading range.",
+          "6210: find-reference entry; preserve existing insertion.",
+          "6223: selectOnlyLabel parameter; preserve."
+        ],
+        "otherReviewed": [
+          6257,
+          6250,
+          6220,
+          6211,
+          5691,
+          5676,
+          5658,
+          3442,
+          2788,
+          3036,
+          5740
+        ]
+      }
     },
     "2996": {
       "issue": 2996,
@@ -1027,16 +1212,12 @@
     },
     "6106": {
       "issue": 6106,
-      "outcome": "draft_pr_ci_pending_after_base_conflict_resolution",
+      "outcome": "merged_externally_new_head_ci_verified",
       "pr": "https://github.com/Otzaria/SeforimLibrary/pull/163",
-      "head": "e77049d5178059b409b832093ef2e32c101299ba",
-      "tree": "fc75a3fdf1e65ac174770496c68e9142f03bb393",
-      "parents": [
-        "e104ba58ae1e1236d78201d30b4e88f866ec8105",
-        "823629e3c2438087acdea80848780fa43068914a"
-      ],
-      "checked_at": "2026-11-29T12:20:50.194Z",
-      "reason": "Preserved Radbaz insertion metadata together with Tur CM paragraph metadata after base merged159. Five added source/test blobs unchanged. Six modified files verified reversibly against exact new base.",
+      "head": "0e80f5397077b77fc541b70d09750c6adccd6fd3",
+      "tree": "607b61119afba973193ff638f8012fb7bbf1c9f4",
+      "checked_at": "2026-11-29T12:46:23.604Z",
+      "reason": "Maintainer rebased and added verified unspaced Radbaz1598 marker handling plus allocation reduction; C reviewed functional delta, did not merge or mark closed PR ready.",
       "review": {
         "reviewer": "worker_a",
         "commit": "e77049d5178059b409b832093ef2e32c101299ba",
@@ -1044,23 +1225,74 @@
         "executed": false
       },
       "localExecution": "not_available",
-      "ci": [
-        {
-          "id": 46261707884,
-          "name": "CI - Tests",
-          "status": "queued",
-          "conclusion": null,
-          "head": "e77049d5178059b409b832093ef2e32c101299ba"
-        },
-        {
-          "id": 46261707917,
-          "name": "contract",
-          "status": "in_progress",
-          "conclusion": null,
-          "head": "e77049d5178059b409b832093ef2e32c101299ba"
-        }
-      ],
-      "ready": false
+      "ci": {
+        "head": "0e80f5397077b77fc541b70d09750c6adccd6fd3",
+        "runs": [
+          46262090617,
+          46262090517
+        ],
+        "test_job": 141343836536,
+        "checks": [
+          {
+            "id": 141343836536,
+            "name": "test",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141343836508,
+            "name": "announcer",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141343836501,
+            "name": "vectors",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141343836482,
+            "name": "blacklist",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141343836200,
+            "name": "contracts",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141343835825,
+            "name": "contract",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ],
+        "passed": 1958,
+        "failed": 0,
+        "skipped": 1,
+        "classes": 252,
+        "sefariasqliteJvmTestExecuted": true,
+        "log_evidence": "allTests 1958 passed, 0 failed, 1 skipped (252 test classes); :sefariasqlite:jvmTest; BUILD SUCCESSFUL in 4m5s"
+      },
+      "ready": false,
+      "merged_by": "Y-PLONI",
+      "merged_at": "2026-11-29T12:25:26Z",
+      "merge_commit": "5e1945856c573989fecde0838367214ef699d98e",
+      "closed": true,
+      "prior_head_validation": {
+        "head": "e77049d5178059b409b832093ef2e32c101299ba",
+        "passed": 1933,
+        "failed": 0,
+        "skipped": 1,
+        "classes": 251,
+        "runs": [
+          46261707884,
+          46261707917
+        ]
+      }
     },
     "6118": {
       "issue": 6118,
@@ -1092,15 +1324,46 @@
         9,
         10
       ],
-      "local_wip_blocker": "Original local WIP was lost when executor became unavailable. Item 8 has now been reconstructed in a remote branch with new tests; execution and new peer review are pending. Other unfinished subitems remain in the queue.",
+      "local_wip_blocker": "Original local WIP lost with executor. Item8 reconstructed remotely and independently reviewed; no execution until original CI. CI of existing6268 remains publication priority.",
       "subitems": {
         "1": {
           "status": "behavior_reproduction_needed",
           "details": "Arrow keys select paragraphs/results in some surfaces and progressively scroll others. Identify intended surface and preserve keyboard navigation; no measured performance regression yet."
         },
         "2": {
-          "status": "implementation_pending_executor",
-          "details": "Use existing per-tab RepaintBoundary capture with bounded ownership/cache and hover timing; separate title tooltip/geometry from active-tab snapshots."
+          "status": "design_and_implementation_preparation",
+          "evidence_file": "6162-thumbnail-plan.json",
+          "details": {
+            "status": "design_research_only",
+            "issue": 6162,
+            "item": 2,
+            "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+            "ownership": "Identity-keyed bounded image cache owned by ReadingTabStrip state, inherited scope within each strip/window",
+            "capture": "reuse existing per-tab TabContentBoundaries and asynchronous captureBoundary; capture outgoing visible tab before repaint and on sustained hover; never load hidden tab",
+            "bounds": "reuse kMiniPreviewWidth240/kMiniPreviewMaxHeight170; cap pixel density2; bound cached entry count; clone images for tooltip ownership separate from drag preview",
+            "lifecycle": [
+              "retain only current strip tabs",
+              "dispose cache images when strip disposed",
+              "verify request generation, tab membership and unchanged boundary key before accepting async result",
+              "no retry of outgoing capture after painting different active tab",
+              "cancel hover request on exit/pointer down; dispose late result"
+            ],
+            "ui": "native Tooltip with title and optional thumbnail, existing tokens and full title fallback; horizontal+vertical+collapsed; preserve long-press context menu and drag",
+            "peerFeedback": "B confirmed ownership separation from drag images and warned null/dirty-boundary capture plus key/membership checks",
+            "overlap": {
+              "reading_tab_strip.dart": [],
+              "vertical_reading_tab_strip.dart": [
+                5740
+              ],
+              "tab_visuals.dart": [],
+              "custom_title_bar.dart": [
+                5740,
+                5672
+              ]
+            },
+            "validation": "not implemented or run; original CI must execute tests before Ready",
+            "next": "confirm rich Tooltip semantics and source image lifecycle APIs; add cache/widget regressions before publishing; priorities6268/163 first"
+          }
         },
         "3": {
           "status": "ready",
@@ -1126,9 +1389,9 @@
           "status": "remote_reconstructed_unvalidated",
           "evidence_file": "6162-section8-wip.json",
           "branch": "codex/6162-commentators-navigation-reconstruction",
-          "head": "0b450f58e5158c655a5a9a1dfa47c648804e4ea4",
-          "tree": "ca7e75a39e2e8442c85810c9fbeb4a6553030282",
-          "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+          "head": "7fbf3a452e7857677fee4d29e38c90b19ae48906",
+          "tree": "7b372406ff3ae52d2ed1bfe103296bf96f987bbf",
+          "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
           "pr": null,
           "local_validation": "not_run_executor_unavailable",
           "ci": "not_started_no_pr",
@@ -1385,11 +1648,14 @@
                 }
               ]
             }
-          }
+          },
+          "support": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+          "support_update_required": "c7f082408f1a59c47b8314d19c4d2db109053fb4"
         },
         "9": {
-          "status": "implementation_pending_executor",
-          "details": "Separate default-off absolute one-unit square-bracket style across both renderers preserving font-independent cache and source/copy. DOM/source-highlight parity required."
+          "status": "remaining_work_product_discussion_open",
+          "details": "New maintainer-directed discussion asks default-versus-setting decision. No renderer patch published; source-map/cache constraints researched. This does not close the item.",
+          "product_comment": "https://github.com/Otzaria/otzaria/issues/6162#issuecomment-7255376450"
         },
         "10": {
           "status": "decompose_remaining_controls",

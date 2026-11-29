@@ -1,8 +1,8 @@
 {
   "issue": 2892,
   "name": "codex/2892-heading-section-links",
-  "head": "ef29eaaf2d334db1943c28a73df5b1732001914a",
-  "tree": "5a1eb0ddd662ca1421ef0b5b8be43660dc770674",
+  "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
+  "tree": "6903106a5d715ebb66f0c0595f1af2d878cf03a2",
   "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
   "files": [
     "lib/text_book/utils/toc_section_range.dart",
@@ -16,7 +16,7 @@
     "test/text_book/bloc/heading_section_selection_test.dart",
     "test/text_book/view/heading_section_context_menu_test.dart"
   ],
-  "status": "draft_pr_ci_pending_after_wait_fix",
+  "status": "draft_pr_full_ci_running",
   "overlaps": {
     "manualHunkReview": true,
     "mergeTreeExecuted": false,
@@ -45,58 +45,191 @@
   "pr": "https://github.com/Otzaria/otzaria/pull/6268",
   "validation": {
     "local": "not_run_executor_unavailable",
-    "ci": "running_on_ef29eaaf",
+    "ci": "running_on_ab4b6caa",
     "runs": [
       {
-        "id": 46261640856,
-        "name": "Reporting QA",
-        "status": "in_progress",
-        "conclusion": null,
-        "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
-      },
-      {
-        "id": 46261640845,
-        "name": "UI Baseline Guard",
-        "status": "completed",
-        "conclusion": "success",
-        "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
-      },
-      {
-        "id": 46261640946,
-        "name": "Goldens Guard",
-        "status": "completed",
-        "conclusion": "success",
-        "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
-      },
-      {
-        "id": 46261640904,
+        "id": 46263526790,
         "name": "Lockfile Guard",
         "status": "completed",
         "conclusion": "success",
-        "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
       },
       {
-        "id": 46261640883,
+        "id": 46263526831,
+        "name": "UI Baseline Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+      },
+      {
+        "id": 46263526796,
+        "name": "Reporting QA",
+        "status": "in_progress",
+        "conclusion": null,
+        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+      },
+      {
+        "id": 46263526806,
+        "name": "Goldens Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+      },
+      {
+        "id": 46263526847,
         "name": "Flutter Tests",
         "status": "in_progress",
         "conclusion": null,
-        "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
       },
       {
-        "id": 46261637568,
+        "id": 46263524917,
         "name": "PR labels",
         "status": "completed",
         "conclusion": "success",
-        "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
       }
     ],
     "screenshots": "not_captured_executor_and_browser_unavailable",
     "analyze": {
-      "head": "9a000fc8c4189232f24e3f187d242e047e4ace65",
-      "job": 141335522612,
-      "status": "success",
-      "test_jobs": "All five shards, Windows tests, goldens and builds observed executing"
-    }
+      "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
+      "job": 141348361955,
+      "status": "success"
+    },
+    "checks": [
+      {
+        "id": 141348410252,
+        "name": "Native updater and download assistant (macOS)",
+        "status": "completed",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 141348409966,
+        "name": "Native updater and download assistant (Linux)",
+        "status": "completed",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 141348389808,
+        "name": "Test (shard 2/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141348389806,
+        "name": "Test (shard 0/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141348389774,
+        "name": "Test (shard 1/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141348389746,
+        "name": "Test (shard 4/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141348389742,
+        "name": "Test (shard 3/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141348389705,
+        "name": "Build (Windows)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141348389666,
+        "name": "Test (Windows)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141348389660,
+        "name": "Build (Linux)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141348389657,
+        "name": "Goldens (Windows)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141348389643,
+        "name": "Detect native changes",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141348361955,
+        "name": "Analyze",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141348361683,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141348305559,
+        "name": "Reporting forms, storage and visual QA (Linux)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141348277930,
+        "name": "hosted package metadata is coherent",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141348277838,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141348277772,
+        "name": "ui_lint baseline growth",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141348277719,
+        "name": "Golden image changes",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141348277654,
+        "name": "pubspec.lock changes",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141348275345,
+        "name": "Rerun gated workflows",
+        "status": "completed",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 141348273772,
+        "name": "Drop labels on push",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
   },
   "ciFix": {
     "from": "673cd624",
@@ -133,14 +266,21 @@
       "commit": "6b8c237408f4ec89e67493175efc5ac2343eed2f",
       "outcome": "clean static review",
       "executed": false
+    },
+    "typeAliasCorrection": {
+      "failedHead": "ef29eaaf2d334db1943c28a73df5b1732001914a",
+      "failedJob": 141342449558,
+      "commit": "dc94e5ce9ba76227b7f1cc5d1651f075bcf9b92a",
+      "change": "Two semantic types qualified with existing engine import; no test logic or production change",
+      "analyzePassedOnCurrentHead": true
     }
   },
   "dependencies": [
     {
       "pr": 6278,
-      "head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+      "head": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
       "preservedAsParent": true,
-      "reason": "portable retry and generated settings spec correction after externally merged6265"
+      "reason": "Portable retry/spec correction plus exact allKeys exemption and PluginSystemDatabase fixture cleanup; explicit zero-timer pumping"
     }
   ]
 }

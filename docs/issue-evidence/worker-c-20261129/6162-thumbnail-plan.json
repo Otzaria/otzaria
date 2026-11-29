@@ -1,0 +1,31 @@
+{
+  "status": "design_research_only",
+  "issue": 6162,
+  "item": 2,
+  "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+  "ownership": "Identity-keyed bounded image cache owned by ReadingTabStrip state, inherited scope within each strip/window",
+  "capture": "reuse existing per-tab TabContentBoundaries and asynchronous captureBoundary; capture outgoing visible tab before repaint and on sustained hover; never load hidden tab",
+  "bounds": "reuse kMiniPreviewWidth240/kMiniPreviewMaxHeight170; cap pixel density2; bound cached entry count; clone images for tooltip ownership separate from drag preview",
+  "lifecycle": [
+    "retain only current strip tabs",
+    "dispose cache images when strip disposed",
+    "verify request generation, tab membership and unchanged boundary key before accepting async result",
+    "no retry of outgoing capture after painting different active tab",
+    "cancel hover request on exit/pointer down; dispose late result"
+  ],
+  "ui": "native Tooltip with title and optional thumbnail, existing tokens and full title fallback; horizontal+vertical+collapsed; preserve long-press context menu and drag",
+  "peerFeedback": "B confirmed ownership separation from drag images and warned null/dirty-boundary capture plus key/membership checks",
+  "overlap": {
+    "reading_tab_strip.dart": [],
+    "vertical_reading_tab_strip.dart": [
+      5740
+    ],
+    "tab_visuals.dart": [],
+    "custom_title_bar.dart": [
+      5740,
+      5672
+    ]
+  },
+  "validation": "not implemented or run; original CI must execute tests before Ready",
+  "next": "confirm rich Tooltip semantics and source image lifecycle APIs; add cache/widget regressions before publishing; priorities6268/163 first"
+}
