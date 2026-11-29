@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 15:54:25 UTC",
+  "recorded_at": "2026-11-29 16:22:28 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -2758,11 +2758,11 @@
   },
   "prepared_later": {
     "issue": 4453,
-    "head": "2784e1496fb259835d4800b29584fff9a8cf2f00",
-    "tree": "111219f941a7de16d7d7112810cd26b1d718e9be",
+    "head": "4c5fe05944727fe76857711f7af0de30d49f4a49",
+    "tree": "fd824b2ccef4f8bd37422b422e6096d570c8b8a9",
     "branch": "codex/wip-4453-reader-bookmarks-20261129",
     "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
+    "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
     "entries": [
       {
         "path": "lib/bookmarks/view/bookmark_screen.dart",
@@ -2786,40 +2786,182 @@
         "path": "lib/pdf_book/view/pdf_book_screen.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "e51a3ca9888fb2a51ca368edfb16c1c02a836868"
+        "sha": "dce3caff4c651e1abe1c35fbd1038e424af8a4ad"
+      },
+      {
+        "path": "test/bookmarks/bookmark_reader_embedding_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "aa49e66b32efefd0544a8a0817a98b9f80b7186f"
+      },
+      {
+        "path": "test/text_book/view/text_book_left_pane_focus_width_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "f9d79b5a5d8da801b8840e2718f3229cf0cb7421"
+      },
+      {
+        "path": "test/text_book/view/text_book_screen_alt_titles_restore_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "84d33577b56332e7cb2b689d459dc8863f6f5630"
+      },
+      {
+        "path": "test/pdf_book/pdf_restored_search_pane_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "cc3fcfa87200291b7a895c6d3c03bae8fb675b6d"
       }
     ],
-    "tests": "not yet authored or run",
-    "status": "production_wip_no_pr",
+    "tests": "23 authored new widget cases across 4 files, no local execution",
+    "status": "wip_peer_review",
     "scope": "Book-filtered bookmarks at end of Text/PDF navigation tabs; explicit route-close/autofocus policy; semantic tab index preservation",
-    "productionProof": [
+    "review": "C reviewing reader focus/PDF completion; B reviewing embedding, identity and role preservation; no execution",
+    "localExecution": false
+  },
+  "active_data_work": {
+    "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
+    "tree": "8ee51e784a05d4b840266f56cb3c16598603e4ac",
+    "branch": "codex/wip-5272-mekhilta-reviewed-text-20261129",
+    "base": "5e1945856c573989fecde0838367214ef699d98e",
+    "entries": [
       {
-        "path": "lib/bookmarks/view/bookmark_screen.dart",
-        "edits": 5,
-        "lineDelta": 19,
-        "inverse": true
+        "path": "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaImportModels.kt",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "54a53bb77b21f9fc0233336b32c9da6e1b41b430"
       },
       {
-        "path": "lib/widgets/lists/items_list_view.dart",
-        "edits": 3,
-        "lineDelta": 6,
-        "inverse": true
+        "path": "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReader.kt",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "0b47ee686d17676ec0a27403abf7b663e37cf9ca"
       },
       {
-        "path": "lib/text_book/view/text_book_screen.dart",
-        "hunks": 8,
-        "inverse": true,
-        "linesAdded": 37
+        "path": "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaDirectImporter.kt",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "39bf72d6e055d05d1e7a1186fafccf9ecd31607d"
       },
       {
-        "path": "lib/pdf_book/view/pdf_book_screen.dart",
-        "hunks": 8,
-        "inverse": true,
-        "linesAdded": 30
+        "path": "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaVersionsImporter.kt",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "13c3bc1fe229ba7d2dfe9e5fb6200c466cf5d030"
+      },
+      {
+        "path": "generator/sefariasqlite/src/jvmTest/resources/mekhilta-5272/paragraph-14-23.html",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "ef1ca74fa3386ddf3639e75748317ef8395063df"
+      },
+      {
+        "path": "generator/sefariasqlite/src/jvmTest/resources/mekhilta-5272/schema.json",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "93172ec62f6d5e6e85768e47962665070917f731"
+      },
+      {
+        "path": "generator/sefariasqlite/src/jvmTest/resources/mekhilta-5272/README.md",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "9db320ce66d5c251a87d2a773a9c112faddbabfc"
+      },
+      {
+        "path": "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaMekhiltaTextCorrection.kt",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "a566aeb21123f5d383f9bc9875f392bd6bfa538c"
+      },
+      {
+        "path": "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaMekhiltaTextCorrectionTest.kt",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "677bd3176665d7a1979a2254bd39cfa5916db40d"
       }
     ],
-    "live": "open/unassigned; no covering PR in current map",
-    "review": "C requested for lifecycle/index/focus; pending",
-    "local_execution": false
+    "tests": "9 authored @Test methods; full CI 1967 passed/0 failed/1 skipped/253 classes",
+    "pr": 168,
+    "scope": "One exact source paragraph, Hoffmann1905 14:23; preserve original natural and legacy keys; corrected char anchors gated",
+    "source": {
+      "repository": "Sefaria/Sefaria-Export-Archive",
+      "commit": "3f1013631fdfe452e953a93a2c5f921319e394ed",
+      "blob": "255efa854f2aad951612e3b0b02d679904fb2d78",
+      "edition": "Mechilta de-Rabbi Simon b. Jochai, Dr. D. Hoffman, Frankfurt 1905",
+      "address": "text[\"\"][13][22]",
+      "scan": "https://archive.org/details/mekhiltaderabish00hoffuoft",
+      "research": "https://github.com/Otzaria/otzaria/issues/5272#issuecomment-7242385514"
+    },
+    "reviewProduction": "C clean on a8647b90",
+    "status": "ready",
+    "fixtureReview": "B clean on 2de031bb; C clean on default-node delta 4b2b3dd3",
+    "readyProof": {
+      "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
+      "pr": 168,
+      "repository": "Otzaria/SeforimLibrary",
+      "ready": true,
+      "tests": {
+        "passed": 1967,
+        "failed": 0,
+        "skipped": 1,
+        "classes": 253,
+        "newTestMethods": 9,
+        "evidence": "Unfiltered class, actual sefariasqlite:jvmTest, allTests numeric delta; successful individual names not printed"
+      },
+      "checks": 6,
+      "runs": [
+        46282407172,
+        46282407272
+      ],
+      "job": 141407343233,
+      "artifact": 15318029309,
+      "localExecution": false
+    },
+    "productionReview": "C clean on a8647b90 and canonical address correction 4b2b3dd3",
+    "localExecution": false,
+    "proof": {
+      "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
+      "pr": 168,
+      "repository": "Otzaria/SeforimLibrary",
+      "ready": true,
+      "tests": {
+        "passed": 1967,
+        "failed": 0,
+        "skipped": 1,
+        "classes": 253,
+        "newTestMethods": 9,
+        "evidence": "Unfiltered class, actual sefariasqlite:jvmTest, allTests numeric delta; successful individual names not printed"
+      },
+      "checks": 6,
+      "runs": [
+        46282407172,
+        46282407272
+      ],
+      "job": 141407343233,
+      "artifact": 15318029309,
+      "localExecution": false
+    },
+    "ciFailureCorrection": {
+      "oldHead": "2de031bb32a98dcd69424749cc8ad9485a4a08b3",
+      "run": 46281332972,
+      "job": 141403981243,
+      "cause": "Real default-node citation contained comma/double-space; literal fixture lookup and production guard both missed it",
+      "fix": "Existing canonicalCitation normalization; exact book/edition/full paragraph guards retained"
+    }
+  },
+  "followup5639": {
+    "issue": 5639,
+    "status": "assigned_to_other_do_not_duplicate",
+    "assignees": [
+      "Y-PLONI"
+    ],
+    "evidence": "https://github.com/Otzaria/otzaria/issues/5639",
+    "research": "https://github.com/Otzaria/otzaria/issues/5639#issuecomment-7244325323",
+    "investigation": "Potential storage-stage KSK correction after stable lineId and before index construction was read in Generator.kt; equivalence of all five positions/hash/anchors not proven. No implementation or PR because issue is assigned.",
+    "existingSourceProof": {
+      "correctedBlob": "02645b924fee3972ef9b9817dbe01b1dbce1637c",
+      "tree": "3a7df9ea3d12eef348a8f5c866a56cb76a7a8e77",
+      "notes": "Worker C recovery branch; WIP branch contains TSV only"
+    }
   }
 }
