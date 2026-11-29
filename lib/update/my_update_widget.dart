@@ -1096,13 +1096,14 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
 
     try {
       final url = await _getBinaryUrl(_latestVersion!).timeout(_kGithubTimeout);
+      final verifier = await _releaseVerifier();
+      await verifier.verifyRelease();
       final installerFile = await prepareUpdateInstallerFile(
         version: _latestVersion!,
         extension: url.split('.').last,
       );
       // החתימה נבדקת על הקובץ שהורד לפני שהוא משנה שם או נפרס: קובץ שאינו תואם
       // לרשימה החתומה של הגרסה לא מגיע לדיסק כמתקין (signature/release_verification.dart).
-      final verifier = await _releaseVerifier();
       await downloadReleaseFile(
         installerFile,
         url,
@@ -1130,8 +1131,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     }
   }
 
-  /// מאמת את קובצי החתימה של הגרסה הזאת. כשאין מפתח מקובע באפליקציה
-  /// ([kTrustedReleaseKeyFingerprints] ריק) הוא לא עושה דבר.
+  /// בונה מאמת לפי המטא־דאטה השמור של הגרסה שנבחרה.
   Future<ReleaseVerifier> _releaseVerifier() async {
     final release = await _fetchRelease(_latestVersion!)
         .timeout(_kGithubTimeout);
@@ -1243,6 +1243,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       preparedRoot: preparedTreeDirectoryFor(installRoot),
       allowUnmanagedFiles: Platform.isLinux,
       download: (url, target, {int? expectedSize}) async {
+        await verifier.verifyRelease();
         await downloadReleaseFile(
           target,
           url,
@@ -1306,6 +1307,7 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       architecture: architecture,
       installedReleaseTag: installedReleaseTag,
       download: (url, target, {int? expectedSize}) async {
+        await verifier.verifyRelease();
         await downloadReleaseFile(
           target,
           url,
