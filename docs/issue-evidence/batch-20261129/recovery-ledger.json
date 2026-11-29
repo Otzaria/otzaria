@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 17:29:23 UTC",
+  "as_of_utc": "2026-11-29 17:52:12 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -5738,7 +5738,7 @@
       "number": 6310,
       "title": "היסטוריה: רענון כותרות לרשומות ישנות עם מספר שורה",
       "url": "https://github.com/Otzaria/otzaria/pull/6310",
-      "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
+      "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
       "branch": "codex/6020-resolve-history-location-labels",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -5753,33 +5753,145 @@
       "scope": "Refs6020: display-onlyrefresh ofverifiedofficialbooknumeric historylabels frombreadcrumb; preservesnavigationtarget/anchor andpersonallabels; excludespersonal/attached/explicitversion. Fivefeaturefiles aboveisolated93e support.",
       "review": "WorkerB production andWorkerC fixture reviews clean.",
       "validation": {
-        "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
-        "tests_prepared": 32,
-        "resolver_sqlite_tests": 19,
-        "ui_tests": 13,
-        "result": "Draft withrun-ci; actualCIstarted, no localexecutionclaim.",
+        "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+        "result": "CorrectedheadawaitsactualCI; no currentheadpassclaim.",
         "local_execution_claimed": false
       },
       "dependencies": [
         6290
       ],
-      "workflows": [],
+      "workflows": [
+        {
+          "id": 46290342953,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46290342950,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46290342940,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46290342934,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46290342920,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46290342913,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46290342909,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46290340953,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
       "checks": null,
       "bad": [],
-      "pending": [],
+      "pending": [
+        {
+          "id": 46290342913,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        }
+      ],
       "analyze_repair": {
         "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
         "scope": "4lintfindings only:prefer_initializing_formals×2,unnecessary_import,unnecessary_cast.",
         "status": "Ownerpreparingfocusedpatch; awaitingotherFlutterresults beforecombinedheadupdate.",
         "functional_failure_claimed": false
-      }
+      },
+      "previous_heads": [
+        {
+          "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
+          "recorded_at": "2026-11-29 17:34:27 UTC"
+        }
+      ],
+      "validation_history": [
+        {
+          "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
+          "tests_prepared": 32,
+          "resolver_sqlite_tests": 19,
+          "ui_tests": 13,
+          "result": "Draft withrun-ci; actualCIstarted, no localexecutionclaim.",
+          "local_execution_claimed": false
+        }
+      ],
+      "current_feature_validation": {
+        "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
+        "resolver_sqlite_passed": 19,
+        "ui_passed": 12,
+        "ui_failed": 1,
+        "failure": "find.text('71') matchesbothsearchEditableText andsubtitleText. Narrowfinder tosubtitleText whilepreservingonesubtitlerow+searchquery assertions.",
+        "production_failure_claimed": false,
+        "status": "Priorheadproof; correctedca3 published andawaitsnewCI."
+      },
+      "repair_update": {
+        "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+        "scope": "4Analyzewarnings+oneText-onlyfallbackfinder; Bpeerreviewedbothdeltas.",
+        "production_semantics_changed": false,
+        "previous_result": "19SQL/resolver+12/13UIpassed on80a; onefinder includedEditableText aswellassubtitle. Windows,bothbuilds,4otherLinuxshardspassed."
+      },
+      "workflow_inventory_as_of": "2026-11-29 17:51:31 UTC"
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6311,
       "title": "ספריות מצורפות: בחירת מיקום חדש למסד מקושר תוך שימור זהות (#6158)",
       "url": "https://github.com/Otzaria/otzaria/pull/6311",
-      "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941",
+      "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
       "branch": "codex/6158-explicit-location-wip",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -5798,18 +5910,114 @@
         6278
       ],
       "validation": {
-        "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941",
-        "main_run": 46288194836,
-        "qa_run": 46288194819,
-        "tests_prepared": 33,
-        "repository_tests": 16,
-        "ui_tests": 17,
-        "result": "Draft/run-ci;actualCIstarted (attempt2labelgate). Nolocalexecutionclaim.",
+        "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+        "result": "External fixture cleanup correction preserved after worker B review; new-head CI in progress.",
         "local_execution_claimed": false
       },
-      "workflows": [],
+      "workflows": [
+        {
+          "id": 46291394912,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46291394908,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46291394895,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46291394888,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46291394877,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46291394871,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46291394855,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46291394835,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46291392139,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
       "checks": null,
-      "pending": [],
+      "pending": [
+        {
+          "id": 46291394912,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46291394855,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        }
+      ],
       "bad": [],
       "ci_repair": {
         "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941",
@@ -5817,6 +6025,55 @@
         "qa": "QA tests passed;formatterfailure in2files.",
         "fix": "Useexistingconcreteconstructor+exactformatterpatch;assertions/gatesunchanged.",
         "status": "Ownerpreparingcombinedupdateafterrepositorytestresults."
+      },
+      "previous_heads": [
+        {
+          "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941",
+          "recorded_at": "2026-11-29 17:34:27 UTC"
+        },
+        {
+          "head": "5a7f9d10de6859655aa1ed2668ff8f64b95db24f",
+          "recorded_at": "2026-11-29 17:52:12 UTC"
+        }
+      ],
+      "validation_history": [
+        {
+          "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941",
+          "main_run": 46288194836,
+          "qa_run": 46288194819,
+          "tests_prepared": 33,
+          "repository_tests": 16,
+          "ui_tests": 17,
+          "result": "Draft/run-ci;actualCIstarted (attempt2labelgate). Nolocalexecutionclaim.",
+          "local_execution_claimed": false
+        },
+        {
+          "head": "5a7f9d10de6859655aa1ed2668ff8f64b95db24f",
+          "result": "CorrectedheadawaitsactualCI; no currentheadpassclaim.",
+          "local_execution_claimed": false
+        }
+      ],
+      "repair_update": {
+        "head": "5a7f9d10de6859655aa1ed2668ff8f64b95db24f",
+        "scope": "ConcretePlatformFile testfixture+2exactformatterpatches; Cpeerreviewclean.",
+        "production_change": false,
+        "assertions_or_gates_changed": false,
+        "previous_proof": {
+          "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941",
+          "repository_tests": 16,
+          "first_attempt": true,
+          "job": 141425694366,
+          "ui_tests_not_yet_proven": 17,
+          "builtin_retry": "Unrelatedgematria spinnerwait10×20ms failedonce thenpassedautomaticretry; no productionfailureclaimed."
+        }
+      },
+      "workflow_inventory_as_of": "2026-11-29 17:51:31 UTC",
+      "external_delta": {
+        "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+        "observed_at": "2026-11-29 17:52:12 UTC",
+        "scope": "One test fixture file: bounded frame pumping while closing Bloc/repository; propagate errors and stack; require completed future; production and all 17 UI cases unchanged.",
+        "review": "Worker B",
+        "author_attribution": "External actor, not our team"
       }
     },
     {
@@ -5824,7 +6081,7 @@
       "number": 6314,
       "title": "חיפוש: תצוגה מקדימה גם כשהחלונית צרה",
       "url": "https://github.com/Otzaria/otzaria/pull/6314",
-      "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
+      "head": "168932c789fecf48602257d5812077ac0fc5c379",
       "branch": "codex/6080-narrow-search-preview-wip-20261129",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -5839,18 +6096,100 @@
       "scope": "Preview atnarrowavailablewidth insteadofsilentlyopeningbook; preserveexistingpreviewpreference/actions.20newcases.",
       "review": "WorkerB clean; existingoverlap5740reviewed; new6307menu threshold/querylabelhunk disjointfrompreview/resultsBuilder.",
       "validation": {
-        "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
-        "main_run": 46289462285,
+        "head": "168932c789fecf48602257d5812077ac0fc5c379",
+        "result": "Reviewedimport-onlyfixpublished;actualnewheadCIpending. No localexecutionclaim.",
         "tests_prepared": 20,
-        "result": "Draft/run-ci;actualCIstarted, no localexecutionclaim.",
         "local_execution_claimed": false
       },
       "dependencies": [
         6290
       ],
-      "workflows": [],
+      "workflows": [
+        {
+          "id": 46290581172,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46290581141,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46290581118,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46290581109,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46290581070,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46290581035,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46290581027,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46290578587,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
       "checks": null,
-      "pending": [],
+      "pending": [
+        {
+          "id": 46290581035,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        }
+      ],
       "bad": [],
       "validation_scope": {
         "reporting_qa": "Nottriggeredforfivefeaturepaths byexistingworkflowpaths.",
@@ -5858,6 +6197,40 @@
         "app_formatter_execution_claimed": false,
         "workflow_modified": false,
         "dispatch_available": false
+      },
+      "ci_repair": {
+        "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
+        "job": 141429631675,
+        "scope": "Two missingValueListenableimports in newfixtures;production/assertionsunchanged.",
+        "paths": [
+          "test/search/search_result_preview_toggle_test.dart",
+          "test/semantic_search/semantic_results_screen_test.dart"
+        ],
+        "status": "WorkerC preparingimports;WorkerB requestedreview beforepublish."
+      },
+      "previous_heads": [
+        {
+          "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
+          "recorded_at": "2026-11-29 17:37:56 UTC"
+        }
+      ],
+      "validation_history": [
+        {
+          "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
+          "main_run": 46289462285,
+          "tests_prepared": 20,
+          "result": "Draft/run-ci;actualCIstarted, no localexecutionclaim.",
+          "local_execution_claimed": false
+        }
+      ],
+      "workflow_inventory_as_of": "2026-11-29 17:51:31 UTC",
+      "actual_job_failure": {
+        "head": "168932c789fecf48602257d5812077ac0fc5c379",
+        "run": 46290581035,
+        "job": 141433578966,
+        "shard": "2/5",
+        "observed_at": "2026-11-29 17:52:12 UTC",
+        "status": "Worker C notified to diagnose completed job log; Draft maintained."
       }
     }
   ],
@@ -12618,9 +12991,9 @@
         "status": "Preflight5/5; not final blocked classification."
       },
       "last_reported_commit": "00a204df",
-      "latest_checkpoint": "c7eb4b673c7b2c2ea8fcec7f145176f9e028c434",
+      "latest_checkpoint": "653c1ceb4f46f4380753554637c25c4b4748c197",
       "contents_note": "6278Ready;6296 active+preparedformat;isolatedsemantic support;6158 WIP16repository+17UI tests unrun.",
-      "url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/batch-20261129/worker-b-checkpoint-1713.json"
+      "url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/batch-20261129/worker-b-checkpoint-1731.json"
     },
     "worker_a": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-a-recovery-20261129-095232/docs/issue-evidence/batch-20261129",
@@ -12674,7 +13047,7 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 17:26:58 UTC",
+    "as_of": "2026-11-29 17:37:56 UTC",
     "managed_total": 55,
     "open_ready": 33,
     "open_draft": 3,
@@ -12684,17 +13057,17 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6310,
-        "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003"
+        "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6311,
-        "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941"
+        "head": "5a7f9d10de6859655aa1ed2668ff8f64b95db24f"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6314,
-        "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c"
+        "head": "168932c789fecf48602257d5812077ac0fc5c379"
       }
     ],
     "no_configured_checks": [
@@ -12982,12 +13355,14 @@
   "environment_health_check": {
     "as_of": "2026-11-29 16:50:01 UTC",
     "available": false,
-    "result": "No usable execution environment is available. Wait for an environment to become available before using this tool."
+    "result": "No usable execution environment available",
+    "latest_probe": "2026-11-29 17:52:12 UTC",
+    "local_execution_claimed": false
   },
   "active_work": {
     "worker_a": "6310 Draft80a:19resolverSQLtests passed;13UI awaitactive shard. Focused4lintrepair47dd reviewed/heldforcombinedupdate. Next3855 ownedroot17:24;4899coveredexternalLinker17.",
     "worker_b": "6311 Draft1e69: PlatformFile testfixtureAPI+2fileformatter failures; reviewedpatch5a7f9d10 ready, waiting16repositorytestevidence.6195reviewedWIP;4614claimedbyB17:25:13.6296Readyfd4fullCI.",
-    "worker_c": "6314 Draft6d6733:20tests/newactualCI; ReportingQAnotconfiguredforthese paths, no appformatterclaim.6314then6080issuecomplete;5518WIP1e19f0f2 reviewed27cases awaitsReady6314.6304Ready d739 fullCI."
+    "worker_c": "6314Draft168932:2missingValueListenableimports fixed, Breviewclean;newCIpending.5518reviewedWIP1e19/27cases waitsReady6314.6288futureinvestigation,noassignmentyet."
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
@@ -17045,6 +17420,12 @@
       "external_head": "1d9dae6b97cd1e97e54845e604c51b619fc8e8bb",
       "verified_by": "worker_b",
       "action": "Covered by active external book-identity resolver PR acrossAPI/toolbar; no duplicate implementation."
+    },
+    "6288": {
+      "owner": "worker_c",
+      "assignee": "yom-chadash",
+      "claimed_at": "2026-11-29 17:37:50 UTC",
+      "status": "Claimed after fresh open/unassigned/no-PR preflight; investigate first-touch selection, no diff published."
     }
   },
   "merge_conflict_recovery": {
@@ -17170,16 +17551,23 @@
       "ownership": "Rootclaimedself16:41:08UTC",
       "tests_run_locally": false,
       "pr": 6314,
-      "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
+      "head": "168932c789fecf48602257d5812077ac0fc5c379",
       "tests_prepared": 20
     },
     "6195": {
       "owner": "worker_b",
-      "wip": "c8582e99",
+      "wip": "d256",
       "review": "WorkerC production review clean",
       "tests_run_locally": false,
       "published": false,
       "scope": "Textwidth only"
+    },
+    "6288": {
+      "owner": "worker_c",
+      "status": "Sourcegesturecontract investigation, no diff yet.",
+      "scope": "Readeropt-in to let firstunselectedfingerlongpress reachtextselection; preservepen/rightclick/existingselection/defaultnonreaderbehavior.",
+      "validation_plan": "Actualwidgetpointergestures mustproduce selection; noWindowsphysicalhardwareclaim.",
+      "published": false
     },
     "6162_8": {
       "owner": "worker_c",
@@ -17221,9 +17609,11 @@
     "note": "Initial check-run listing includes cancelled older runs. Workflow histories keyed by workflow_id+event, sorted by created_at then descending runid, verify later successful runs for those gates. No reruns or mutations performed."
   },
   "latest_file_coverage": {
+    "as_of": "2026-11-29 17:50:51 UTC",
+    "count": 77,
     "repo": "Otzaria/otzaria",
-    "as_of": "2026-11-29 16:44:01 UTC",
-    "open_prs": 68,
+    "evidence_path": "docs/issue-evidence/batch-20261129/pr-file-coverage-live.json",
+    "evidence_branch": "codex/evidence-recovery-20261129-094923",
     "errors": []
   },
   "coordinated_remaining_scope": {
@@ -17250,6 +17640,23 @@
       "pr": 6307,
       "head": "ab266feee65636d2033e63be64d9baf561b8b256",
       "status": "OpenexternalPR; no duplicate."
+    },
+    "4453": {
+      "repo": "Otzaria/otzaria",
+      "pr": 6316,
+      "head": "98138a5722c51bc4637a3718d67c447faee1bea5",
+      "status": "covered_open_pr",
+      "note": "External Y-PLONI ownership; worker A WIP retained without duplicate publication."
+    },
+    "6274": {
+      "repo": "Otzaria/otzaria",
+      "pr": 6315,
+      "head": "843437a58b46925a6f43fabf7f71077d814eab35",
+      "status": "coverage_scope_check_pending_worker_c"
     }
+  },
+  "capability_discovery": {
+    "as_of": "2026-11-29 17:37:23 UTC",
+    "alternative_executor": "No alternate programmingexecutor found amongenabledtools. ContinuewithGitHubCI; noSite/environmentcreation attempted."
   }
 }
