@@ -28,6 +28,7 @@ from signing.providers.openpgp import OpenPgpProvider  # noqa: E402
 from signing.release import assets as assets_mod  # noqa: E402
 from signing.release import sums as sums_mod  # noqa: E402
 from signing.release import verify_doc  # noqa: E402
+from signing.release.gate import EVIDENCE_FILE  # noqa: E402
 
 
 def _authorized_release_fingerprints() -> set[str]:
@@ -90,6 +91,10 @@ def cmd_attest_subjects(args: argparse.Namespace) -> int:
     for path in assets_mod.record_files(record_dirs):
         if assets_mod.read_record(path):
             subjects += f"{sums_mod.sha256_file(path)}  {path.name}\n"
+            # the job's native-signature evidence is attested with its record: the gate trusts it only so
+            evidence = path.parent / EVIDENCE_FILE
+            if evidence.is_file():
+                subjects += f"{sums_mod.sha256_file(evidence)}  {evidence.name}\n"
     Path(args.out).write_text(subjects, encoding="utf-8", newline="\n")
     print(f"{len(subjects.splitlines())} attestation subjects")
     return 0
@@ -211,11 +216,7 @@ def run_gate(
     warning_days: list[int],
     today: date,
     workdir: Path,
-<<<<<<< upstream/dev
     signing_enabled: bool = True,
-    changed_files=None,
-=======
-    verifier=None,
     repository_id: str = "",
     workflow_path: str | None = None,
     validation: bool = False,
@@ -226,16 +227,18 @@ def run_gate(
     verified_out: Path | None = None,
     required_records: list[str] | None = None,
     run_attempt: int = 1,
->>>>>>> f259ec1fc
 ) -> tuple[int, list[str]]:
     """Runs every release check; returns (exit code, annotation lines). Pure of `gh` and of the
-    network when `github` and `verifier` are fakes, which is how it is tested."""
+    network when `github` is a fake (its `list_assets`, `download_asset`, `verify_attestations`), which is how
+    it is tested. The attestations themselves are verified by the GitHub CLI inside `github`."""
     from signing.release import gate as G
-    from signing.release.attestation import Expected
 
     findings: list[G.Finding] = []
     records = assets_mod.load_records(record_dirs)
-<<<<<<< upstream/dev
+    findings += G.check_required_records(
+        assets_mod.record_names(record_dirs),
+        assets_mod.required_records(windows_arm64=windows_arm64) if required_records is None else required_records,
+    )
     try:
         draft = github.list_assets()
     except SigningError as error:
@@ -244,21 +247,11 @@ def run_gate(
     else:
         findings += G.check_signature_files(draft)
         findings += [G.Finding("record-mismatch", p) for p in sums_mod.compare_with_github(records, draft)]
-=======
-    draft = github.list_assets()
-    findings += G.check_required_records(
-        assets_mod.record_names(record_dirs),
-        assets_mod.required_records(windows_arm64=windows_arm64) if required_records is None else required_records,
-    )
-    findings += G.check_signature_files(draft)
-    findings += [G.Finding("record-mismatch", p) for p in sums_mod.compare_with_github(records, draft)]
->>>>>>> f259ec1fc
 
     by_name = {str(a["name"]): a for a in draft}
     workdir.mkdir(parents=True, exist_ok=True)
     if all(name in by_name for name in SMALL_SIGNED_FILES[:5]):
         try:
-<<<<<<< upstream/dev
             for name in SMALL_SIGNED_FILES:
                 if name in by_name:
                     path = workdir / name
@@ -279,55 +272,40 @@ def run_gate(
                 findings += G.check_manifest(
                     manifest, repository=repository, release_tag=tag, trigger_commit=trigger_commit,
                     source_commit=source_commit, run_id=run_id, ref=ref, sums_text=sums_text,
+                    keyring_version=keyring.get("keyringVersion"),
                 )
             except (ValueError, OSError, SigningError) as error:
                 findings.append(G.Finding("manifest-mismatch", f"unreadable signed manifest: {error}"))
-    findings += G.check_source_commit(trigger_commit, source_commit, changed_files=changed_files)
+    findings += G.check_source_commit(trigger_commit, source_commit, reproduce=reproduce, repo=repo_dir)
+
+    # What must be attested is every file of the draft as GitHub itself hashed it (the signature files and
+    # SHA256SUMS included), plus every record: a file the records do not know is a finding above and is still
+    # looked up here, so it cannot hide.
+    draft_assets: dict[str, assets_mod.Asset] = {a.name: a for a in records}
+    for name, asset in by_name.items():
+        digest = str(asset.get("digest", ""))
+        if digest.startswith("sha256:"):
+            draft_assets[name] = assets_mod.Asset(name, int(asset.get("size", 0) or 0), digest[len("sha256:"):])
+    verified: dict[str, str] = {}
+    attested_dirs: set[Path] = set()
     if signing_enabled:
         findings += G.check_attestations(
             assets_mod.record_files(record_dirs), github.verify_attestations,
             repository=repository, ref=ref, trigger_commit=trigger_commit, run_id=run_id,
+            run_attempt=run_attempt, repository_id=repository_id, validation=validation,
+            workflow_path=workflow_path or G.WORKFLOW_PATH,
+            draft_assets=sorted(draft_assets.values(), key=lambda a: a.name),
+            verified_dirs=attested_dirs, verified=verified,
         )
     else:
         findings.append(G.Finding("attestation-missing", "release signing was disabled for this draft"))
-=======
-            manifest = json.loads((workdir / assets_mod.ASSETS_MANIFEST).read_text(encoding="utf-8"))
-            findings += G.check_manifest(
-                manifest, repository=repository, release_tag=tag, trigger_commit=trigger_commit,
-                source_commit=source_commit, run_id=run_id, sums_text=sums_text,
-                keyring_version=keyring.get("keyringVersion"),
-            )
-        except (ValueError, OSError, SigningError) as error:
-            findings.append(G.Finding("manifest-mismatch", f"unreadable signed manifest: {error}"))
-    findings += G.check_source_commit(trigger_commit, source_commit, reproduce=reproduce, repo=repo_dir)
-
-    # What must be attested is every file of the draft as GitHub itself hashed it, the signature
-    # files and SHA256SUMS included (a file the records do not know is a finding above, and is
-    # still looked up here so it cannot hide).
-    attest_assets = {a.name: a for a in records}
-    for name, asset in by_name.items():
-        digest = str(asset.get("digest", ""))
-        if name not in attest_assets and digest.startswith("sha256:"):
-            attest_assets[name] = assets_mod.Asset(name, int(asset.get("size", 0)), digest[len("sha256:"):])
-    expected = Expected(
-        repository=repository,
-        workflow_path=workflow_path or G.WORKFLOW_PATH,
-        allowed_refs=G.allowed_refs_for(ref, validation=validation),
-        trigger_commit=trigger_commit,
-        run_id=run_id,
-        repository_id=repository_id,
-        run_attempt=run_attempt,
+    # The native-signature evidence counts only from a build job whose record (evidence file included) was
+    # covered by a verified attestation: otherwise anyone able to edit a record could claim a signature.
+    trusted_dirs = sorted(attested_dirs)
+    findings += G.check_native_signatures(
+        records, G.load_evidence(trusted_dirs), native_fingerprints or {},
+        require_authorized=not validation, splits=G.load_split_manifests(trusted_dirs),
     )
-    verified: dict[str, str] = {}
-    if verifier is None:
-        from signing.release.attestation import make_verifier
-
-        verifier = make_verifier()
-    findings += G.check_attestations(
-        sorted(attest_assets.values(), key=lambda a: a.name), github.attestations, expected, verifier, verified=verified
-    )
-    findings += G.check_native_signatures(records, G.load_evidence(record_dirs), native_fingerprints or {})
->>>>>>> f259ec1fc
     findings += G.check_key_validity(keyring, today, warning_days)
     allowed, lines = G.decide(findings, mode)
     if verified_out is not None:
@@ -361,11 +339,15 @@ def cmd_gate(args: argparse.Namespace) -> int:
     from signing.common.policy import load_policy
     from signing.release.github_api import GitHub
 
-<<<<<<< upstream/dev
-    policy = load_policy()
+    policy = load_policy(require_implemented=False)  # the gate reads the policy, it does not sign
+    validation = args.validation == "true"
     with tempfile.TemporaryDirectory(prefix="otzaria-gate-") as workdir:
         code, lines = run_gate(
-            github=GitHub(args.repository, args.release_id),
+            github=GitHub(
+                args.repository, args.release_id,
+                bundle_dir=Path(args.bundle_dir) if args.bundle_dir else None,
+                trusted_root=Path(args.trusted_root) if args.trusted_root else None,
+            ),
             repository=args.repository,
             tag=args.tag,
             trigger_commit=args.trigger_commit,
@@ -380,40 +362,15 @@ def cmd_gate(args: argparse.Namespace) -> int:
             today=date.today(),
             workdir=Path(workdir),
             signing_enabled=args.signing_enabled == "true",
+            repository_id=args.repository_id,
+            workflow_path=args.workflow_path,
+            validation=validation,
+            windows_arm64=args.windows_arm64 == "true",
+            native_fingerprints={} if validation else _native_fingerprints(),  # test signers differ per job
+            verified_out=Path(args.verified_out) if args.verified_out else None,
+            required_records=args.required_records,
+            run_attempt=int(args.run_attempt),
         )
-=======
-    policy = load_policy(require_implemented=False)  # the gate reads the policy, it does not sign
-    verifier = None
-    if args.trusted_root:
-        from signing.release.attestation import make_verifier
-
-        verifier = make_verifier(Path(args.trusted_root))
-    code, lines = run_gate(
-        github=GitHub(args.repository, args.release_id),
-        repository=args.repository,
-        tag=args.tag,
-        trigger_commit=args.trigger_commit,
-        source_commit=args.source_commit,
-        run_id=args.run_id,
-        ref=args.ref,
-        record_dirs=[Path(p) for p in args.records],
-        mode=args.mode or policy["enforcement"]["mode"],
-        fingerprints=_authorized_release_fingerprints(),
-        keyring=load_keyring(),
-        warning_days=policy["expiryWarningDays"],
-        today=date.today(),
-        workdir=Path(tempfile.mkdtemp(prefix="otzaria-gate-")),
-        verifier=verifier,
-        repository_id=args.repository_id,
-        workflow_path=args.workflow_path,
-        validation=args.validation == "true",
-        windows_arm64=args.windows_arm64 == "true",
-        native_fingerprints={} if args.validation == "true" else _native_fingerprints(),  # test signers differ per job
-        verified_out=Path(args.verified_out) if args.verified_out else None,
-        required_records=args.required_records,
-        run_attempt=int(args.run_attempt),
-    )
->>>>>>> f259ec1fc
     for line in lines:
         print(line)
     return code
@@ -445,8 +402,6 @@ def cmd_policy_check(args: argparse.Namespace) -> int:
     return 0 if allowed else 1
 
 
-<<<<<<< upstream/dev
-=======
 def cmd_check_source(args: argparse.Namespace) -> int:
     from signing.release import gate as G
 
@@ -524,7 +479,21 @@ def cmd_fetch_asset(args: argparse.Namespace) -> int:
     return 0
 
 
->>>>>>> f259ec1fc
+def cmd_export_attestations(args: argparse.Namespace) -> int:
+    """Save the attestation bundles of every record (`gh attestation download`) so the release can be audited
+    OFFLINE later: `gate --bundle-dir <out> --trusted-root <root>`."""
+    from signing.release.github_api import GitHub
+
+    github = GitHub(args.repository, args.release_id or "0")
+    written = 0
+    for path in assets_mod.record_files([Path(p) for p in args.records]):
+        if assets_mod.read_record(path):
+            print(f"saved {github.export_attestations(path, Path(args.out)).name} for {path.parent.name}")
+            written += 1
+    print(f"{written} attestation bundle file(s) written to {args.out}")
+    return 0
+
+
 def cmd_check_draft(args: argparse.Namespace) -> int:
     records = assets_mod.load_records([Path(p) for p in args.records])
     github = json.loads(Path(args.github_assets).read_text(encoding="utf-8"))
@@ -585,18 +554,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ref", required=True)
     p.add_argument("--records", nargs="+", required=True)
     p.add_argument("--mode", choices=("report", "enforce"), help="default: enforcement.mode of policy.json")
-<<<<<<< upstream/dev
     p.add_argument("--signing-enabled", choices=("true", "false"), default="true")
-=======
-    p.add_argument("--validation", default="false", choices=("true", "false"), help="signing-validation run (any ref, test keys)")
+    p.add_argument("--validation", default="false", choices=("true", "false"), help="signing-validation run (any branch/tag, test keys)")
     p.add_argument("--workflow-path", help="default: the release workflow")
     p.add_argument("--repository-id", default="", help="numeric GITHUB_REPOSITORY_ID the attestations must name")
     p.add_argument("--windows-arm64", default="true", choices=("true", "false"), help="was the Windows ARM64 build part of this run?")
-    p.add_argument("--trusted-root", help="Sigstore trusted_root.json for offline verification (default: the TUF root)")
+    p.add_argument("--bundle-dir", help="verify offline from `gh attestation download` bundles (sha256-<digest>.jsonl) in this directory")
+    p.add_argument("--trusted-root", help="Sigstore trusted root (JSON lines) for offline verification: gh --custom-trusted-root")
     p.add_argument("--verified-out", help="write the verified asset digests here (for the publish-time re-check)")
     p.add_argument("--run-attempt", default=os.environ.get("GITHUB_RUN_ATTEMPT", "1"), help="attempts 1..N of the run are accepted")
     p.add_argument("--required-records", nargs="*", help="record names that must exist (default: the official build matrix)")
->>>>>>> f259ec1fc
     p.set_defaults(func=cmd_gate)
 
     p = sub.add_parser("policy-check", help="may this run sign / create an official release?")
@@ -611,8 +578,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--signing-environment", default="production", choices=("production", "test"))
     p.set_defaults(func=cmd_policy_check)
 
-<<<<<<< upstream/dev
-=======
     p = sub.add_parser("check-source", help="is the built commit the triggering commit plus the version bump?")
     p.add_argument("--trigger-commit", required=True)
     p.add_argument("--source-commit", required=True)
@@ -645,7 +610,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", required=True)
     p.set_defaults(func=cmd_fetch_asset)
 
->>>>>>> f259ec1fc
+    p = sub.add_parser("export-attestations", help="save the attestation bundles of the records for an offline audit")
+    p.add_argument("--records", nargs="+", required=True)
+    p.add_argument("--repository", required=True)
+    p.add_argument("--release-id", default="")
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_export_attestations)
+
     p = sub.add_parser("check-draft")
     p.add_argument("--records", nargs="+", required=True)
     p.add_argument("--github-assets", required=True, help="JSON list from the releases/<id>/assets API")

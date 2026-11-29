@@ -93,8 +93,10 @@ class RegistryTest(unittest.TestCase):
             path = self.write_policy(policy_with(planned, platform))
             with self.assertRaisesRegex(SigningError, "planned but not implemented"):
                 P.load_policy(path)
-        # the structural validation alone still knows the name (it is a documented future provider)
-        P.validate_policy(policy_with("trusted_cloud"))
+            with self.assertRaisesRegex(SigningError, "planned but not implemented"):
+                P.validate_policy(policy_with(planned, platform))
+        # readers that only need non-signing fields (the key-expiry check, the release gate) are not blocked
+        P.load_policy(self.write_policy(policy_with("trusted_cloud")), require_implemented=False)
 
     def test_the_dispatcher_uses_the_provider_the_policy_names_and_always_cleans_up(self):
         PR._BY_PLATFORM[("windows", "self_signed")] = RecordingProvider
