@@ -151,6 +151,13 @@ class WorkflowOrderTest(unittest.TestCase):
                 self.assertLess(order.index(name), order.index(sign[job]), f"{job}: {name} runs after signing")
             self.assertLess(order.index(sign[job]), order.index(zips[job]), job)
 
+    def test_a_failed_staging_of_a_pinned_tool_fails_the_job(self):
+        # stage_third_party.ps1 deletes a download that does not match its pin and throws; a
+        # continue-on-error here would turn a swapped or tampered release asset into a silent skip.
+        for job, name in (("build_windows", "Stage pinned third-party tools (x64)"), ("build_windows_arm64", "Stage pinned third-party tools (ARM64)")):
+            self.assertNotIn("continue-on-error", self.body(job, name), f"{job}: {name} must not be skippable")
+            self.assertIn("stage_third_party.ps1", self.body(job, name))
+
     def test_no_step_after_signing_writes_into_the_release_tree(self):
         for job, sign in (("build_windows", "Sign the Windows binaries (x64)"), ("build_windows_arm64", "Sign the Windows binaries (ARM64)")):
             order = self.order(job)
