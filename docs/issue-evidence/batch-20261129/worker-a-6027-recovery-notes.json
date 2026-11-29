@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 18:26:27 UTC",
+  "recorded_at": "2026-11-29 18:35:11 UTC",
   "status": "6298 Ready after final-head CI; 5272 full-source/ID/link/version regression WIP under review; then functional 5639 option and 4453.",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -782,7 +782,7 @@
   },
   "active_next_pr": {
     "issue": 6020,
-    "head": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
+    "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
     "tree": "7944942a50aeab07ab7a819a2e6cb63b5f4a749e",
     "branch": "codex/6020-resolve-history-location-labels",
     "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -819,7 +819,7 @@
         "sha": "045f1f8707f8fe30c8348e2a9bcd5abe6b009e04"
       }
     ],
-    "status": "draft_ci_running_with_isolated_printing_support",
+    "status": "draft_external_head_ci_running",
     "localExecution": false,
     "tests": "19 unit/repository + 13 widget cases authored; not executed locally.",
     "pr": 6310,
@@ -864,22 +864,16 @@
       "pending": "Failed: shard2 job141432351801 cancelled after two10min printing fixture timeouts, second reentrant runAsync. Production/test printing blobs unchanged fromdev; investigation active, no rerun orReady."
     },
     "printingSupport": {
-      "head": "19e00a16531e7121cfbf146af42b7857e974dff3",
-      "tree": "d5933e455f776abeba4308c58ac77804c155974b",
-      "blob": "676b4863d3098d4750ca77bdde3942fc1d52dc93",
+      "head": "e464da68852c41ddd78efb40a78596de821b0427",
+      "tree": "575a188a9186d7a65465744b40876fa9f011c9a8",
+      "parent": "19e00a16531e7121cfbf146af42b7857e974dff3",
+      "blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
       "path": "test/printing/printing_screen_export_profile_test.dart",
+      "source": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
       "branch": "codex/ci-printing-export-profile-wait-20261129",
-      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "review": "C static delta review clean",
       "localExecution": false,
-      "review": "C static source/API/synchronization/teardown review clean on19e00; no local execution",
-      "ci": {
-        "featureHead": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
-        "run": 46294530671,
-        "status": "in_progress",
-        "attempt": 1,
-        "asOf": "2026-11-29 18:26:27 UTC",
-        "analysis": "Analyze and Linux build succeeded; all signing workflows succeeded; actual Windows/shards still running"
-      }
+      "ci": "Pending original PR6310 current-head CI"
     }
   },
   "next_investigation": {
@@ -1315,6 +1309,68 @@
     }
   },
   "additional_preflight": {
+    "6293": {
+      "issue": "https://github.com/Otzaria/otzaria/issues/6293",
+      "status": "needs_book3153_source_edition_and_heading_sample",
+      "checked_at": "2026-11-29 18:35:11 UTC",
+      "live_state": "open",
+      "live_assignees": [],
+      "comments": 0,
+      "finding": "Request is to distinguish later subheadings from author text and clarify paragraph-leading numbers in book3153, Moreh Nevukhim. Public body supplies neither edition nor a quoted heading/address. book_info.csv confirms title/author/era but does not map3153 to a source edition; all_metadata.json has no exact book entry. Those facts do not justify changing all books with this title.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6293",
+        "https://github.com/Otzaria/otzaria-library/blob/main/ForDB/book_info.csv",
+        "https://github.com/Otzaria/otzaria-library/blob/main/ForDB/README.md",
+        "https://otzaria.org/api/app-reports/images/HnYS_U2YuMoG3UpOq_fdY-HpwEM3hpl6"
+      ],
+      "access": "The screenshot and administrator report are not readable through available web tools. book_info_identity.json is2.9MB; fetch_file returned empty oversized content and raw fetch rejected it. Code search absence is not treated as proof against an identity mapping.",
+      "coverage": {
+        "checkedAt": "2026-11-29 18:27:52 UTC",
+        "method": "Manager inspected titles and bodies of all open PRs",
+        "repositories": {
+          "otzaria": 80,
+          "otzaria-library": 8,
+          "SeforimLibrary": 3,
+          "Quill": 1,
+          "LinkerToOtzaria": 1
+        },
+        "matches": [],
+        "scope": "Not historical PRs, PR comments, or proof against semantic overlap without the issue number."
+      },
+      "next": "Resolve deployed book3153 to exact source/version and obtain one indicated heading+numbered paragraph. Inspect whether source markup already distinguishes editorial headings; then implement a guarded importer/rendering correction preserving line IDs. Do not infer edition or heading style from the title alone.",
+      "codeChange": false
+    },
+    "6317": {
+      "issue": "https://github.com/Otzaria/otzaria/issues/6317",
+      "status": "needs_existing_windows_report_and_timing_reproduction",
+      "checked_at": "2026-11-29 18:35:11 UTC",
+      "live_state": "open",
+      "live_assignees": [],
+      "comments": 0,
+      "finding": "The report identifies Windows11 Pro build26100, app0.9.98+99803 and the newly opened secondary window turning white, but no route/tab, delay or triggering interaction. Current WindowOpener routes to ViewWindowOpener; it already awaits firstFrame before reveal, checks live window state and records open/firstFrame/revealed/openFailed with slot/timing. No proven missing wait or failure stage can be inferred from the public body.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6317",
+        "https://github.com/Otzaria/otzaria/blob/678ac7f834a16e253b24b07b9bdfdb9c443aaaaf/lib/core/windowing/window_opener.dart",
+        "https://github.com/Otzaria/otzaria/blob/678ac7f834a16e253b24b07b9bdfdb9c443aaaaf/lib/core/windowing/multiview/view_window_opener.dart",
+        "https://otzaria.org/library/admin/app-reports/17341bad-91df-46dd-9c26-793b2e75e1d2"
+      ],
+      "access": "Existing administrator report could not be read by the available web tool. No new diagnostic request sent to the reporter.",
+      "coverage": {
+        "checkedAt": "2026-11-29 18:27:52 UTC",
+        "method": "Manager inspected titles and bodies of all open PRs",
+        "repositories": {
+          "otzaria": 80,
+          "otzaria-library": 8,
+          "SeforimLibrary": 3,
+          "Quill": 1,
+          "LinkerToOtzaria": 1
+        },
+        "matches": [],
+        "scope": "Not historical PRs, PR comments, or proof against semantic overlap without the issue number."
+      },
+      "next": "Read existing authorized report for windows.events/slot/firstFrame/reveal and renderer errors, then reproduce the recorded route/timing. Issue5999 is related context only; no duplicate or shared cause asserted.",
+      "codeChange": false
+    },
     "checked_at": "2026-11-29T12:56:42Z",
     "issues": [
       6233,
@@ -2113,7 +2169,7 @@
   "active_ci_recovery": {
     "pr": 6310,
     "featureHead": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
-    "status": "printing_support_merged_original_ci_running",
+    "status": "external_regression_refinement_preserved_ci_running",
     "support": {
       "head": "19e00a16531e7121cfbf146af42b7857e974dff3",
       "tree": "d5933e455f776abeba4308c58ac77804c155974b",
@@ -2142,9 +2198,33 @@
       "regression": "Hold real PrintLayoutQueue from FakeAsync, release during runAsync, prove no continuation before pumping then successful queued export and empty tail.",
       "localExecution": false
     },
-    "head": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
+    "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
     "tree": "7944942a50aeab07ab7a819a2e6cb63b5f4a749e",
-    "preservedExternalPrSection": "Existing external local validation paragraph kept verbatim; not attributed to this agent."
+    "preservedExternalPrSection": "Existing external local validation paragraph kept verbatim; not attributed to this agent.",
+    "externalDelta": {
+      "source": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+      "change": "Capture widget Zone and queue delayed release there; formatter only otherwise.",
+      "review": "C static delta review clean",
+      "isolatedSupport": {
+        "head": "e464da68852c41ddd78efb40a78596de821b0427",
+        "tree": "575a188a9186d7a65465744b40876fa9f011c9a8",
+        "parent": "19e00a16531e7121cfbf146af42b7857e974dff3",
+        "blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
+        "path": "test/printing/printing_screen_export_profile_test.dart",
+        "source": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+        "branch": "codex/ci-printing-export-profile-wait-20261129",
+        "review": "C static delta review clean",
+        "localExecution": false,
+        "ci": "Pending original PR6310 current-head CI"
+      }
+    },
+    "ci": {
+      "run": 46295333927,
+      "attempt": 1,
+      "status": "in_progress",
+      "allSigning": "success",
+      "localExecution": false
+    }
   },
   "completed_1172": {
     "history": {
