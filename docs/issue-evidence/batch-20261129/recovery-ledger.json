@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 12:31:33 UTC",
+  "as_of_utc": "2026-11-29 12:42:15 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
   "managed_prs": [
@@ -2644,8 +2644,8 @@
         "method": "Rebased and applied to main; PR manually closed, GitHub merged flag remains false.",
         "number": 1690,
         "comment": "https://github.com/Otzaria/otzaria-library/pull/1690#issuecomment-7255453340",
-        "commit": "f4caaccaa",
-        "verification": "Maintainer confirms acceptance and integration after rebase; worker_a verifying source."
+        "commit": "f4caaccaa5e279d896355008bcfa97fffa4621c0",
+        "verification": "Worker A verified both full feature-file blob SHAs identical in main cbed8b2a to tested0e8e6404, and inspected Bava Batra row plus two locks. Broader5826 remains queued."
       }
     },
     {
@@ -2873,13 +2873,7 @@
       "merged": true,
       "mergeable": null,
       "checks": null,
-      "pending": [
-        {
-          "id": 46262090617,
-          "name": "CI - Tests",
-          "status": "in_progress"
-        }
-      ],
+      "pending": [],
       "bad": [],
       "related_issues": [
         6106
@@ -2931,7 +2925,24 @@
         "merged_head": "0e80f5397077b77fc541b70d09750c6adccd6fd3",
         "maintainer_delta": "Supports answer number adjacent to word(1598), captures inserted whitespace in source map, reduces allocations for ordinary anchors; adds both anchor-side regressions.",
         "review": "Worker C read delta; preserves original-source and identity mapping.",
-        "current_ci": "Two current-head workflows in progress; do not attribute e770 green checks to0e80.",
+        "current_ci": {
+          "head": "0e80f5397077b77fc541b70d09750c6adccd6fd3",
+          "all_six_checks": "success",
+          "runs": [
+            46262090617,
+            46262090517
+          ],
+          "job": 141343836536,
+          "actual_tasks": [
+            ":sefariasqlite:jvmTest",
+            "allTests"
+          ],
+          "passed": 1958,
+          "failed": 0,
+          "skipped": 1,
+          "classes": 252,
+          "verified_by": "worker_c"
+        },
         "maintainer_evidence": "Maintainer reports local600-paragraph validation; attributed to maintainer, not own execution."
       }
     },
@@ -3606,7 +3617,7 @@
       "number": 6268,
       "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
       "url": "https://github.com/Otzaria/otzaria/pull/6268",
-      "head": "dc94e5ce9ba76227b7f1cc5d1651f075bcf9b92a",
+      "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
       "branch": "codex/2892-heading-section-links",
       "base": "dev",
       "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
@@ -3615,16 +3626,7 @@
       "merged": false,
       "checks": null,
       "pending": [
-        {
-          "id": 46262238520,
-          "name": "Reporting QA",
-          "status": "in_progress"
-        },
-        {
-          "id": 46262238510,
-          "name": "Flutter Tests",
-          "status": "in_progress"
-        }
+        "Full current-head CI"
       ],
       "bad": [],
       "related_issues": [
@@ -3702,7 +3704,7 @@
       "number": 6273,
       "title": "מפרשים מתחת: מעבר למפרש שנבחר בתפריט הפסקה (#1172)",
       "url": "https://github.com/Otzaria/otzaria/pull/6273",
-      "head": "7db9496a64e47da62c5ab4895acd18f1611db53e",
+      "head": "c888dd6beba13dd4566e2f39d7f78ab94e981594",
       "branch": "codex/fix-1172-below-commentary-menu-scroll-20261129",
       "base": "dev",
       "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
@@ -3711,16 +3713,7 @@
       "merged": false,
       "checks": null,
       "pending": [
-        {
-          "id": 46262464964,
-          "name": "Reporting QA",
-          "status": "in_progress"
-        },
-        {
-          "id": 46262464943,
-          "name": "Flutter Tests",
-          "status": "in_progress"
-        }
+        "Full current-head CI"
       ],
       "bad": [],
       "related_issues": [
@@ -3737,7 +3730,7 @@
       "number": 6278,
       "title": "מסדים ניידים: שחזור שורש זמני וסנכרון מפרט התוספים (#6158)",
       "url": "https://github.com/Otzaria/otzaria/pull/6278",
-      "head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+      "head": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
       "branch": "codex/6158-portable-retry-and-spec",
       "base": "dev",
       "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
@@ -3746,11 +3739,7 @@
       "merged": false,
       "checks": null,
       "pending": [
-        {
-          "id": 46261113834,
-          "name": "Flutter Tests",
-          "status": "in_progress"
-        }
+        "Current-head CI after reviewed shared test cleanup fixes"
       ],
       "bad": [],
       "related_issues": [
@@ -3760,7 +3749,24 @@
       "scope": "One-line knownRoots persistence-retry correction, one regression, and one generated-spec blocked key. Three files. C peer review clean.",
       "validation": "New regression not run locally; CI required.",
       "mergeable": true,
-      "mergeable_state": "unstable"
+      "mergeable_state": "unstable",
+      "ci_diagnosis": {
+        "head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+        "windows": "Both reveal scenarios passed.tearDownAll throws PathAccessException errno32 deleting attached-reveal-test directory; owner diagnosing open DB handles, not suppressing cleanup.",
+        "linux": "allKeys test assumes migration journal is backed up; maintainer intentionally excluded operational key. Correct backup contract/test; do not add journal to backup.",
+        "owner": "worker_b",
+        "shared_dependents": [
+          6268,
+          6273
+        ]
+      },
+      "ci_repair": {
+        "prior_head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+        "current_head": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
+        "peer_review": "worker_c",
+        "changes": "Close PluginSystemDatabase opened by CalendarCubit after unmount, process zero timer during close, preserve propagated errors and10-second bound. allKeys asserts the one intended operational-journal exclusion. No workflow changes.",
+        "scope": "Test cleanup and contract corrections only; original three-file feature/spec fix preserved."
+      }
     }
   ],
   "initial_issue_snapshot": [
@@ -10489,7 +10495,7 @@
         ],
         "status": "Preflight5/5; not final blocked classification."
       },
-      "last_reported_commit": "c16d39d5ea85abbe53f39ae342fc965952f67d62"
+      "last_reported_commit": "2a7345ea"
     },
     "worker_a": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-a-recovery-20261129-095232/docs/issue-evidence/batch-20261129",
@@ -10498,7 +10504,7 @@
       "blob": "ca7ce1565208a91fb85b7cdb6a52794aaf49ff8e",
       "fetched_at": "2026-11-29 10:09:10 UTC",
       "commit": "aadf0c1fc24bf46b72856b6527c7b8333679c608",
-      "last_reported_commit": "dfa526d04ae38936010bb6116ef4e21a584c3d18"
+      "last_reported_commit": "4dedba15"
     },
     "worker_c": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
@@ -10510,7 +10516,7 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 12:31:33 UTC",
+    "as_of": "2026-11-29 12:42:15 UTC",
     "managed_total": 44,
     "open_ready": 29,
     "open_draft": 3,
@@ -10518,32 +10524,19 @@
     "closed_without_merge": 4,
     "pending": [
       {
-        "repo": "Otzaria/SeforimLibrary",
-        "number": 163,
-        "head": "0e80f5397077b77fc541b70d09750c6adccd6fd3",
-        "state": "closed",
-        "reason": "Validate new maintainer functionality after merge"
-      },
-      {
         "repo": "Otzaria/otzaria",
         "number": 6268,
-        "head": "dc94e5ce9ba76227b7f1cc5d1651f075bcf9b92a",
-        "state": "open",
-        "reason": "Current-head CI pending"
+        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6273,
-        "head": "7db9496a64e47da62c5ab4895acd18f1611db53e",
-        "state": "open",
-        "reason": "Current-head CI pending"
+        "head": "c888dd6beba13dd4566e2f39d7f78ab94e981594"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6278,
-        "head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
-        "state": "open",
-        "reason": "Current-head CI pending"
+        "head": "c7f082408f1a59c47b8314d19c4d2db109053fb4"
       }
     ],
     "no_configured_checks": [
@@ -10826,21 +10819,21 @@
   "active_work": {
     "worker_a": {
       "issue": 1172,
-      "status": "6273 current7db9496a includes6268 dc94 and6278 cb99; shared engine aliases plus own nullable-test guard fixed under review. CI46262464943 running.6112 WIP f2106b02 (10 production+4 test files) before full review/run."
+      "status": "6273 updated to c888dd6b with C ab4b6caa and B c7f08240 ancestry; four feature blobs unchanged. CI46263590004 running.6112 reviewed WIP57d9847e pending publication after Ready."
     },
     "worker_b": {
       "issue": 6158,
-      "status": "6278 cb99 current Analyze fully passed; remaining Windows/shards pending in46261113834.6011 WIP b9485fc2 includes supporting cb99 ancestry and seven feature files unchanged.6158 explicit rebind remains next."
+      "status": "6278 c7f08240 CI46263481119 running; reviewed plugin DB cleanup/allKeys fixes. Evidence checkpoint2a7345ea.6011 WIP remains next."
     },
     "worker_c": {
       "issue": 2892,
-      "status": "6268 dc94 current CI46262238510 + Reporting46262238520 running after two engine namespace fixes.163 externally merged at0e80 with functional maintainer enhancements; current CI46262090617 pending, contract passed.6162/8 reviewed WIP7fbf3a45;2 hover previews preparing;9/10 await specific maintainer decision."
+      "status": "6268 ab4b6caa includes reviewed B c7f08240 dependency, feature and semantic barrier unchanged. Current-head CI pending.163 final0e80 CI all6checks and actual1958/0/1 verified; follow-up closed."
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
     "repo": "Otzaria/otzaria",
-    "as_of": "2026-11-29 12:29:55 UTC",
+    "as_of": "2026-11-29 12:35:06 UTC",
     "rows": [
       {
         "number": 6271,
@@ -12937,6 +12930,17 @@
           "docs/plugin-sdk/spec.json",
           "lib/core/portable_paths.dart",
           "test/attached_libraries/attached_library_portability_test.dart"
+        ]
+      },
+      {
+        "number": 6281,
+        "title": "CI: בדיקת עיצוב רק לשינויי ה־PR והצפת כשלי Git",
+        "head": "d0a739ccd4616fc64efafdc7a1519dc4ff1d9d55",
+        "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+        "files": [
+          ".github/workflows/reporting_qa.yml",
+          "tool/reporting_qa_changed_dart_files.sh",
+          "tool/tests/test_reporting_qa_changed_dart_files.py"
         ]
       }
     ],
