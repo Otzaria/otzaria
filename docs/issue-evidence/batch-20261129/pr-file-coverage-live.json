@@ -1,7 +1,121 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 18:45:28 UTC",
+  "as_of": "2026-11-29 18:50:37 UTC",
   "rows": [
+    {
+      "number": 6267,
+      "title": "קורא טקסט: בחירת מיקום מתוכן העניינים דרך הכותרת (#2365)",
+      "head": "fc739bc3d0f3dba50e5179b668a2c3cb0730ca1f",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        ".github/workflows/reporting_qa.yml",
+        "docs/plugin-sdk/spec.json",
+        "docs/screenshots/issue-2365/after.png",
+        "docs/screenshots/issue-2365/before.png",
+        "docs/screenshots/issue-2365/mobile-dark.png",
+        "docs/screenshots/issue-2365/mobile-light.png",
+        "docs/screenshots/issue-2365/mobile-white.png",
+        "lib/app_scope/external_activation_service.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "lib/text_book/view/text_book_screen.dart",
+        "lib/text_book/view/toc_navigator_screen.dart",
+        "lib/text_book/view/widgets/text_book_toc_dialog.dart",
+        "test/app_scope/external_activation_service_test.dart",
+        "test/installer/download_assistant_linux_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart",
+        "test/installer/installer_scripts_test.dart",
+        "test/installer/release_packaging_test.dart",
+        "test/navigation/main_window_attached_book_reveal_test.dart",
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/release/update_packages_workflow_test.dart",
+        "test/settings/engine/settings_repository_all_keys_test.dart",
+        "test/text_book/view/text_book_title_overflow_test.dart",
+        "test/text_book/view/text_book_toc_dialog_test.dart",
+        "tool/reporting_qa_changed_dart_files.sh",
+        "tool/signing/providers/openpgp.py",
+        "tool/signing/scripts/new_macos_identity.sh",
+        "tool/signing/tests/test_openpgp_paths.py",
+        "tool/signing/tests/test_release_signing.py",
+        "tool/signing/tests/test_workflow_wiring.py",
+        "tool/tests/test_reporting_qa_changed_dart_files.py"
+      ],
+      "checked_at": "2026-11-29 18:50:37 UTC"
+    },
+    {
+      "number": 6299,
+      "title": "CI: ניסיון חוזר מוגבל להורדת Gradle שנחסמה ב־429 (#5216)",
+      "head": "bb3fd2106a03fdb373942e44eaef7a79c6be71cb",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        ".github/workflows/pdf_mobile_export_android.yml",
+        ".github/workflows/reporting_qa.yml",
+        "docs/plugin-sdk/spec.json",
+        "lib/app_scope/external_activation_service.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "test/app_scope/external_activation_service_test.dart",
+        "test/installer/download_assistant_linux_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart",
+        "test/installer/installer_scripts_test.dart",
+        "test/installer/release_packaging_test.dart",
+        "test/navigation/main_window_attached_book_reveal_test.dart",
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/release/update_packages_workflow_test.dart",
+        "test/settings/engine/settings_repository_all_keys_test.dart",
+        "tool/pdf_export_android/fixtures/gradle_http_429.txt",
+        "tool/pdf_export_android/run_apk_build.py",
+        "tool/pdf_export_android/test_apk_build.py",
+        "tool/reporting_qa_changed_dart_files.sh",
+        "tool/signing/providers/openpgp.py",
+        "tool/signing/scripts/new_macos_identity.sh",
+        "tool/signing/tests/test_openpgp_paths.py",
+        "tool/signing/tests/test_release_signing.py",
+        "tool/signing/tests/test_workflow_wiring.py",
+        "tool/tests/test_reporting_qa_changed_dart_files.py"
+      ],
+      "checked_at": "2026-11-29 18:50:37 UTC"
+    },
+    {
+      "number": 6323,
+      "title": "תוספים: קישור למסדי הספרים האישיים בחלון המקור (#2083)",
+      "head": "18d14df841b9db20046f33f6a8a3c48d904418de",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "docs/plugin-sdk/API_REFERENCE.md",
+        "docs/plugin-sdk/spec.json",
+        "docs/screenshots/issue-2083-navigation/after-360.png",
+        "docs/screenshots/issue-2083-navigation/before-360.png",
+        "lib/app_scope/external_activation_service.dart",
+        "lib/core/external_uri_router.dart",
+        "lib/navigation/view/main_window_screen.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/search/settings_anchor.dart",
+        "lib/settings/search/settings_search_registry.dart",
+        "lib/settings/view/settings_screen.dart",
+        "test/app_scope/external_activation_service_test.dart",
+        "test/core/attached_libraries_uri_test.dart",
+        "test/installer/download_assistant_linux_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart",
+        "test/installer/installer_scripts_test.dart",
+        "test/installer/release_packaging_test.dart",
+        "test/navigation/main_window_attached_book_reveal_test.dart",
+        "test/navigation/small_screens/small_screens_fixture.dart",
+        "test/plugins/services/plugin_deep_link_policy_test.dart",
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/release/update_packages_workflow_test.dart",
+        "test/settings/attached_libraries_deep_link_test.dart",
+        "test/settings/engine/settings_repository_all_keys_test.dart",
+        "test/settings/settings_screen_controller_test.dart",
+        "tool/signing/providers/openpgp.py",
+        "tool/signing/scripts/new_macos_identity.sh",
+        "tool/signing/tests/test_openpgp_paths.py",
+        "tool/signing/tests/test_release_signing.py",
+        "tool/signing/tests/test_workflow_wiring.py"
+      ],
+      "checked_at": "2026-11-29 18:50:37 UTC"
+    },
     {
       "number": 6324,
       "title": "קורא: בחירה ישירה במיקומים קודמים בספר",
@@ -673,18 +787,6 @@
       ]
     },
     {
-      "number": 6299,
-      "title": "CI: ניסיון חוזר מוגבל להורדת Gradle שנחסמה ב־429 (#5216)",
-      "head": "20df8b0106fa0f0902a0fb71cd0d536b8b7e5d53",
-      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-      "files": [
-        ".github/workflows/pdf_mobile_export_android.yml",
-        "tool/pdf_export_android/fixtures/gradle_http_429.txt",
-        "tool/pdf_export_android/run_apk_build.py",
-        "tool/pdf_export_android/test_apk_build.py"
-      ]
-    },
-    {
       "number": 6298,
       "title": "התקנת ספרייה: הצגת שגיאה גלויה בדיאלוג קצר (#5938)",
       "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
@@ -1081,24 +1183,6 @@
         "tool/signing/tests/test_openpgp_paths.py",
         "tool/signing/tests/test_release_signing.py",
         "tool/signing/tests/test_workflow_wiring.py"
-      ]
-    },
-    {
-      "number": 6267,
-      "title": "קורא טקסט: בחירת מיקום מתוכן העניינים דרך הכותרת (#2365)",
-      "head": "5b3b3c6ff09f4f6d532219272330c59f079a1cfa",
-      "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-      "files": [
-        "docs/screenshots/issue-2365/after.png",
-        "docs/screenshots/issue-2365/before.png",
-        "docs/screenshots/issue-2365/mobile-dark.png",
-        "docs/screenshots/issue-2365/mobile-light.png",
-        "docs/screenshots/issue-2365/mobile-white.png",
-        "lib/text_book/view/text_book_screen.dart",
-        "lib/text_book/view/toc_navigator_screen.dart",
-        "lib/text_book/view/widgets/text_book_toc_dialog.dart",
-        "test/text_book/view/text_book_title_overflow_test.dart",
-        "test/text_book/view/text_book_toc_dialog_test.dart"
       ]
     },
     {
@@ -2546,5 +2630,5 @@
     }
   ],
   "errors": [],
-  "full_inventory_as_of": "2026-11-29 18:27:52 UTC"
+  "full_inventory_as_of": "2026-11-29 18:48:06 UTC"
 }
