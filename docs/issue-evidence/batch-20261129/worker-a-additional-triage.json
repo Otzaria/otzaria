@@ -112,9 +112,9 @@
       ]
     },
     "6237": {
-      "status": "needs_catalogue_order_and_era_policy",
-      "finding": "Current category browsing intentionally sorts books by Book.order and subcategories by normalized category.order, not alphabet/date. book_info.csv classifies Emunot VeDeot and all other checked Saadia titles as ראשונים; its complete generationName set has no גאונים category at all. Existing thought categories likewise omit Geonim. Therefore a one-cell change is not an established supported data correction.",
-      "next": "Treat the two requests separately: choose whether catalogue order should be replaced or an optional view added; for era classification, inspect generator era taxonomy and choose a supported Geonim/category policy before altering one book. No arbitrary name/year sorting or unsupported CSV generation introduced.",
+      "status": "candidate_integrated_era_and_catalogue_order_research",
+      "finding": "Category browsing uses Book.order and normalized category.order. book_info generationName currently has only broad eras, but subGenerationName already includes גאונים; Emunot VeDeot is currently broad ראשונים with empty subtype. Generator accepts and seeds generationName strings, while app CommentaryEra sends unknown גאונים to other. An integrated data/UI treatment is possible and is not blocked merely by its cross-repository scope.",
+      "next": "Inspect existing גאונים subtype rows and the consumers of per-book periods/category paths to derive an exact rule; coordinate with C6162/8 and B6002. Separate changing/optionally selecting catalogue order from introducing the requested Geonim group; only mark a product decision pending if the required choice remains genuinely unspecified.",
       "issue": "https://github.com/Otzaria/otzaria/issues/6237",
       "live_state": "open",
       "live_assignees": [],
@@ -130,8 +130,10 @@
         "https://github.com/Otzaria/otzaria/issues/6237",
         "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/library/view/library_browser.dart",
         "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/search/utils/search_catalogue_order_helper.dart",
-        "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_info.csv"
+        "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_info.csv",
+        "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/services/commentary_service.dart"
       ]
     }
-  }
+  },
+  "refinement": "Geonim already exists as a subtype; candidate remains in research for coordinated data/enum/category solution, not excluded due to size/scope."
 }

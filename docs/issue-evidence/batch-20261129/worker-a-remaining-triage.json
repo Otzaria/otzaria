@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29T12:59:00Z",
+  "recorded_at": "2026-11-29 13:17:54 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -84,14 +84,17 @@
       },
       "outcome": "draft_ci_running",
       "pr": 6273,
-      "head": "4aa3719501519d832253838142d93badbe842213",
+      "head": "1eba334eb304a078e45a40e0e01d66f6e22a0f8b",
       "url": "https://github.com/Otzaria/otzaria/pull/6273",
       "tests": {
-        "authored": 18,
+        "authored": 34,
+        "widget": 25,
+        "cache_and_source": 9,
         "executed_locally": false
       },
-      "review": "worker_b clean",
-      "updated_at": "2026-11-29 11:45:08 UTC"
+      "review": "B and C clean, including current CI corrections",
+      "updated_at": "2026-11-29 13:17:54 UTC",
+      "current_ci_run": 46266386150
     },
     "1618": {
       "status": "maintainer_product_decision_pending",
@@ -638,11 +641,34 @@
       "finding": "Issue body only 'לא עובד'. Existing maintainer request asks searched word, expected inflection, exact option (grammatical/general prefix/suffix), observed output; no answer as of live fetch. No reproducible input/output pair; no speculative matching change."
     },
     "6112": {
-      "status": "viable_next_ui_feature",
+      "status": "wip_backed_up_no_pr",
       "issue": "https://github.com/Otzaria/otzaria/issues/6112",
       "evidence": "https://github.com/Otzaria/otzaria/issues/6112#issuecomment-7242493929",
       "scope": "page-shape TARGUM-only nikud override, default inherits commentary profile; preserve source, other commentaries, main text and copy profile. Existing TextDisplayPatch layer; choose smallest preference representation after code read, no name heuristics.",
-      "remaining": "remote code review now; implementation/validation after executor recovery and current6027 completion"
+      "remaining": "Prepared with32newscenarios and clean peer reviews; publish after6273 is Ready, using existing CI for execution. Executor unavailable is documented, not a blocker to authoring.",
+      "head": "8827723e7a1457e230e498fc4a56630c581fa7e1",
+      "tree": "7f862ff1f3ac88fdf7a4053edc07285c3d82fbde",
+      "branch": "codex/wip-6112-targum-nikud-20261129"
+    },
+    "6157": {
+      "status": "existing_pr_for_proven_scope_remaining_needs_reproduction",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6157",
+      "live_state": "open",
+      "live_assignees": [],
+      "covering_pr": {
+        "url": "https://github.com/Otzaria/otzaria/pull/6222",
+        "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
+        "scope": "explicit differential indexing action, queued replacements, A+B unchanged-book control, cancellation/persist/reopen"
+      },
+      "remaining": "Whether drift warnings incorrectly recur after a successful update; no book/source/revision/textHash example in report/comments. PR uses Refs intentionally.",
+      "finding": "Research already proves existing differential buildWorkList behavior; no evidence authorizes changing changedBooks/signature comparison. Worker C confirmed no additional reproduced defect.",
+      "next": "Need actual book identity, sourceRevision/textHash, old/new engine state and successful-index sequence to distinguish changed source/edition from failed persistence or old index reopen; do not duplicate6222.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6157#issuecomment-7242384174",
+        "https://github.com/Otzaria/otzaria/issues/6157#issuecomment-7247356937",
+        "https://github.com/Otzaria/otzaria/pull/6222"
+      ],
+      "checked_at": "2026-11-29T13:09:00Z"
     },
     "6161": {
       "status": "blocked_needs_windows11_reproduction",
@@ -754,9 +780,9 @@
       ]
     },
     "6237": {
-      "status": "needs_catalogue_order_and_era_policy",
-      "finding": "Current category browsing intentionally sorts books by Book.order and subcategories by normalized category.order, not alphabet/date. book_info.csv classifies Emunot VeDeot and all other checked Saadia titles as ראשונים; its complete generationName set has no גאונים category at all. Existing thought categories likewise omit Geonim. Therefore a one-cell change is not an established supported data correction.",
-      "next": "Treat the two requests separately: choose whether catalogue order should be replaced or an optional view added; for era classification, inspect generator era taxonomy and choose a supported Geonim/category policy before altering one book. No arbitrary name/year sorting or unsupported CSV generation introduced.",
+      "status": "candidate_integrated_era_and_catalogue_order_research",
+      "finding": "Category browsing uses Book.order and normalized category.order. book_info generationName currently has only broad eras, but subGenerationName already includes גאונים; Emunot VeDeot is currently broad ראשונים with empty subtype. Generator accepts and seeds generationName strings, while app CommentaryEra sends unknown גאונים to other. An integrated data/UI treatment is possible and is not blocked merely by its cross-repository scope.",
+      "next": "Inspect existing גאונים subtype rows and the consumers of per-book periods/category paths to derive an exact rule; coordinate with C6162/8 and B6002. Separate changing/optionally selecting catalogue order from introducing the requested Geonim group; only mark a product decision pending if the required choice remains genuinely unspecified.",
       "issue": "https://github.com/Otzaria/otzaria/issues/6237",
       "live_state": "open",
       "live_assignees": [],
@@ -772,7 +798,8 @@
         "https://github.com/Otzaria/otzaria/issues/6237",
         "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/library/view/library_browser.dart",
         "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/search/utils/search_catalogue_order_helper.dart",
-        "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_info.csv"
+        "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_info.csv",
+        "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/services/commentary_service.dart"
       ]
     }
   },
@@ -790,7 +817,7 @@
   "active_next_pr": {
     "issue": 1172,
     "pr": "https://github.com/Otzaria/otzaria/pull/6273",
-    "head": "c888dd6beba13dd4566e2f39d7f78ab94e981594",
+    "head": "1eba334eb304a078e45a40e0e01d66f6e22a0f8b",
     "status": "draft_ci_running",
     "import_fix": {
       "diagnostic": "6 compile/analyzer errors in new test due2missing imports; nullable label diagnostics cascade from unresolved AppContextMenuEntry",
@@ -804,12 +831,12 @@
       ]
     },
     "original_ci_analyze_failure": 141333505385,
-    "tree": "00191f4a088a2b0a79a95939da6337b0e452853d",
+    "tree": "ffa4508ebdb7d436ae8f44ec6cd932b142dde4a8",
     "integration": {
-      "head": "c888dd6beba13dd4566e2f39d7f78ab94e981594",
+      "head": "1eba334eb304a078e45a40e0e01d66f6e22a0f8b",
       "base": "dev",
-      "tree": "00191f4a088a2b0a79a95939da6337b0e452853d",
-      "branch": "codex/wip-1172-heading-integration-20261129",
+      "tree": "ffa4508ebdb7d436ae8f44ec6cd932b142dde4a8",
+      "branch": "codex/fix-1172-below-commentary-menu-scroll-20261129",
       "reviews": {
         "head": "74a35aceec89c75648eff43fadfd1547abe6b72c",
         "worker_b": "clean: both test files, imports, fake selection range, commentary/reference contract, async teardown",
@@ -822,9 +849,9 @@
       },
       "local_execution": false,
       "published": true,
-      "dependencyHead": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
+      "dependencyHead": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
       "currentDev": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-      "ciRun": 46263590004,
+      "ciRun": 46266386150,
       "runCiGate": "success",
       "overlap": "Root refreshed 67 open PR files at12:05:38UTC; commentators_context_menu.dart touched only by dependency6268. Prior combined hunks reviewed."
     },
@@ -836,6 +863,70 @@
       "failing_prior_analyze_job": 141342710442,
       "production_changed_since_review": false,
       "backup_journal_and_windows_cleanup": "6278 c7f08240 via6268 ab4b6caa; own4 blobs unchanged"
+    },
+    "format_candidate": {
+      "head": "4515d7c7db7d3fe69b4635712e6eadb393f25397",
+      "tree": "101f43661186de685b2cfa896fc574e4196aa786",
+      "published": true,
+      "review": {
+        "reviewer": "worker_b",
+        "head": "4515d7c7db7d3fe69b4635712e6eadb393f25397",
+        "result": "clean: four files, whitespace/linebreaks/trailing commas only; resolver assertions and conditional unchanged",
+        "execution": "static diff review only"
+      },
+      "ci_evidence": {
+        "job": 141348520197,
+        "testsPassed": 846,
+        "skipped": 1,
+        "failure": "formatter only across4files",
+        "candidateBlobHashesMatchCILog": true
+      },
+      "next": "Current-head CI",
+      "included_in": "1eba334eb304a078e45a40e0e01d66f6e22a0f8b"
+    },
+    "previous_ci": {
+      "head": "c888dd6beba13dd4566e2f39d7f78ab94e981594",
+      "flutterRun": 46263590004,
+      "failedJob": 141348632069,
+      "newWidgetTests": {
+        "passed": 21,
+        "failed": 4
+      },
+      "cacheSourceTests": 9,
+      "all_other_flutter_jobs_passed": true,
+      "formatJob": 141348520197,
+      "formatTests": {
+        "passed": 846,
+        "skipped": 1
+      }
+    },
+    "ci_repairs_final": {
+      "ownCommit": "f9ef58c1dc54796e65eeb28619a1010d10889d4a",
+      "production": "Remove pre-mount pruning of GlobalKeys in itemBuilder. LayoutBuilder may not mount card2 until after card3 builder, so currentContext==null did not mean absent. Existing selectedIndices/reset/dispose cleanup retained.",
+      "fixtures": [
+        "Find typed CommentaryContent for expansion instead of duplicate inner/outer key.",
+        "Measure actual Scrollable viewport for normal and Notes lists; retain full-title visibility assertions.",
+        "Keep the two previously failing heading-to-first-child cases and add geometry reason text."
+      ],
+      "review": "Worker C reviewed production and fixture repair f9ef58c1 clean; static review only.",
+      "formatter": {
+        "commit": "4515d7c7db7d3fe69b4635712e6eadb393f25397",
+        "source": "Exact Reporting QA patch; candidate blob SHA prefixes matched all four CI result hashes.",
+        "review": "Worker B: whitespace, wrapping and trailing commas only."
+      },
+      "sharedDependency": {
+        "pr": 6268,
+        "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
+        "support6278": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7"
+      },
+      "ancestry": {
+        "parents": [
+          "f9ef58c1dc54796e65eeb28619a1010d10889d4a",
+          "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
+        ],
+        "ownFilesAgainstDependency": 4
+      },
+      "verification": "Actual CI on current head required; no local execution/formatter/UI claimed."
     }
   },
   "additional_preflight": {
@@ -952,9 +1043,9 @@
         ]
       },
       "6237": {
-        "status": "needs_catalogue_order_and_era_policy",
-        "finding": "Current category browsing intentionally sorts books by Book.order and subcategories by normalized category.order, not alphabet/date. book_info.csv classifies Emunot VeDeot and all other checked Saadia titles as ראשונים; its complete generationName set has no גאונים category at all. Existing thought categories likewise omit Geonim. Therefore a one-cell change is not an established supported data correction.",
-        "next": "Treat the two requests separately: choose whether catalogue order should be replaced or an optional view added; for era classification, inspect generator era taxonomy and choose a supported Geonim/category policy before altering one book. No arbitrary name/year sorting or unsupported CSV generation introduced.",
+        "status": "candidate_integrated_era_and_catalogue_order_research",
+        "finding": "Category browsing uses Book.order and normalized category.order. book_info generationName currently has only broad eras, but subGenerationName already includes גאונים; Emunot VeDeot is currently broad ראשונים with empty subtype. Generator accepts and seeds generationName strings, while app CommentaryEra sends unknown גאונים to other. An integrated data/UI treatment is possible and is not blocked merely by its cross-repository scope.",
+        "next": "Inspect existing גאונים subtype rows and the consumers of per-book periods/category paths to derive an exact rule; coordinate with C6162/8 and B6002. Separate changing/optionally selecting catalogue order from introducing the requested Geonim group; only mark a product decision pending if the required choice remains genuinely unspecified.",
         "issue": "https://github.com/Otzaria/otzaria/issues/6237",
         "live_state": "open",
         "live_assignees": [],
@@ -970,62 +1061,207 @@
           "https://github.com/Otzaria/otzaria/issues/6237",
           "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/library/view/library_browser.dart",
           "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/search/utils/search_catalogue_order_helper.dart",
-          "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_info.csv"
+          "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_info.csv",
+          "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/services/commentary_service.dart"
         ]
       }
-    }
+    },
+    "refinement": "Geonim already exists as a subtype; candidate remains in research for coordinated data/enum/category solution, not excluded due to size/scope."
   },
   "prepared_followup": {
-    "pr": 1707,
-    "url": "https://github.com/Otzaria/otzaria-library/pull/1707",
-    "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
-    "tree": "ed6c2e9db6f99bf888d5c80cd511acd1d7fdcfa8",
-    "status": "ready_all_current_head_ci_success",
-    "review": {
-      "reviewer": "worker_c",
-      "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
-      "result": "clean; independent full CSV/lock parse; 8292 rows,169 changes/338cells,170 same-order sources,7 explicit mappings,13 lockupdates+325additions; BavaBatra unchanged",
-      "localPythonRuntime": false
-    },
-    "data_proof": {
-      "base": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
-      "records": 8292,
-      "targets": 170,
-      "changedRows": 169,
-      "changedCells": 338,
-      "unchangedTarget": "בבא בתרא already applied via1690",
-      "locks_updated": 13,
-      "locks_added": 325,
-      "locked_target_values": 340,
-      "before_rejected_target_values": 338,
-      "after_matching_target_values": 340,
-      "idempotent": true,
-      "unchanged_non_target_bytes": true,
-      "validation": "JavaScript data parsing and comparison; no local Python/importer/GUI execution",
-      "runtimeGate": ".github/workflows/validate-fordb-book-names.yml"
-    },
-    "ci": {
-      "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
-      "runs": [
-        46264214608,
-        46264214626
-      ],
-      "jobs": [
-        141350430975,
-        141350431125
-      ],
-      "python": {
-        "testsReported": 317,
-        "skipped": 2
+    "issue": 6112,
+    "status": "wip_backed_up_no_pr",
+    "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+    "head": "8827723e7a1457e230e498fc4a56630c581fa7e1",
+    "tree": "7f862ff1f3ac88fdf7a4053edc07285c3d82fbde",
+    "branch": "codex/wip-6112-targum-nikud-20261129",
+    "production_paths": [
+      "lib/text_display/models/text_display_slot.dart",
+      "lib/text_display/view/text_display_profile_editor.dart",
+      "lib/text_display/view/text_display_bar_button.dart",
+      "lib/shortcuts/dynamic/dynamic_shortcut.dart",
+      "lib/settings/tabs/text_display_settings_section.dart",
+      "lib/text_book/view/page_shape/simple_text_viewer.dart",
+      "lib/text_book/view/page_shape/utils/page_shape_text_target.dart",
+      "lib/text_book/view/page_shape/page_shape_screen.dart",
+      "lib/settings/l10n/settings_en.arb",
+      "lib/settings/l10n/settings_catalogs.g.dart"
+    ],
+    "test_paths": [
+      "test/text_display/text_display_profile_test.dart",
+      "test/text_display/targum_text_display_test.dart",
+      "test/text_book/utils/targum_per_book_display_test.dart",
+      "test/text_display/text_book_display_panel_test.dart",
+      "test/text_book/view/page_shape/simple_text_viewer_dynamic_copy_test.dart",
+      "test/text_book/view/page_shape/page_shape_targum_display_test.dart"
+    ],
+    "local_execution": false,
+    "peer_review": "B production and C reader/copy fixtures clean; 32 authored new scenarios, no local execution",
+    "scope": "per-book/tab page-shape Targum nikud using inherited TextDisplayPatch; generic shortcut targets preserved; copy channel precedence preserved",
+    "reviews": {
+      "production": {
+        "head": "f2106b02321b77bbce97f3b65c17ceb41435b1ff",
+        "reviewer": "worker_b",
+        "result": "clean, source identity + hierarchy + copy channels + shortcuts"
       },
-      "fordb": {
-        "validatorTests": 216,
-        "downloadTests": 19,
-        "lockedValues": 6948,
-        "runtimeConsumer": "sefariasqlite:validateForDbInputs",
-        "candidateArchiveSHA256": "8cca987f347fc4f5bfc917d953fca2a13e08bd7d0a4b2ccfbdf69adf13586b51",
-        "result": "BUILD SUCCESSFUL"
+      "fixtures": {
+        "head": "57d9847e6ef342dda99acb4787c6ecde3caa388e",
+        "reviewer": "worker_c",
+        "result": "clean after finally cleanup correction; imports/types/provider/FakeAsync checked"
+      },
+      "local_execution": false
+    },
+    "authored_new_scenarios": 32,
+    "overlap_review": {
+      "recorded_at": "2026-11-29 12:35:06 UTC map + subsequent hunks",
+      "no_other_prs": [
+        "lib/text_display/models/text_display_slot.dart",
+        "lib/text_display/view/text_display_bar_button.dart",
+        "lib/text_book/view/page_shape/utils/page_shape_text_target.dart"
+      ],
+      "reviewed": [
+        5740,
+        5691,
+        5676,
+        3442,
+        6268,
+        6273,
+        6257,
+        6223,
+        6213,
+        6210,
+        5658,
+        3036,
+        2788
+      ],
+      "semantic_conflicts": [
+        {
+          "pr": 3036,
+          "path": "lib/text_book/view/page_shape/page_shape_screen.dart",
+          "detail": "Replaces two _reportBook assignments with _setReportBook(book), enriching id. Reconcile by classifying final _reportBook after setter. Must retain onBookLoaded and _reportBookId logic; no local merge-tree claim."
+        }
+      ],
+      "l10n": "Known shared files; retain both entries and regenerate catalog. Need targeted Targum key check before publish.",
+      "local_merge_tree": false,
+      "closed_prior_pr": {
+        "pr": 6211,
+        "reason": "Maintainer closed as unreasonable; not merged and feature absent in live dev."
       }
-    }
+    },
+    "l10n_key_check": [
+      {
+        "pr": 6257,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6254,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6251,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6244,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6225,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6224,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6223,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6220,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6216,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6215,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6212,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6211,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6210,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6208,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6207,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6206,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6205,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6204,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5740,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5691,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5688,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5646,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5644,
+        "keyChanges": 0
+      },
+      {
+        "pr": 4790,
+        "keyChanges": 0
+      },
+      {
+        "pr": 3036,
+        "keyChanges": 0
+      },
+      {
+        "pr": 2788,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6276,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5676,
+        "keyChanges": 0,
+        "reason": "head56420a95 removed ARB/catalog changes; refreshed filenames"
+      }
+    ]
   }
 }
