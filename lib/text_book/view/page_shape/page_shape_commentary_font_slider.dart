@@ -35,13 +35,13 @@ class _PageShapeCommentaryFontSizeSliderState
 
   double get _saved =>
       (_tabFonts?.pageShapeSize(
-            PageShapeSettingsManager.getCommentaryFontSize(),
-          ) ??
-          PageShapeSettingsManager.getCommentaryFontSize())
-      .clamp(
-        PageShapeSettingsManager.minCommentaryFontSize,
-        PageShapeSettingsManager.maxCommentaryFontSize,
-      );
+                PageShapeSettingsManager.getCommentaryFontSize(),
+              ) ??
+              PageShapeSettingsManager.getCommentaryFontSize())
+          .clamp(
+            PageShapeSettingsManager.minCommentaryFontSize,
+            PageShapeSettingsManager.maxCommentaryFontSize,
+          );
 
   @override
   void initState() {

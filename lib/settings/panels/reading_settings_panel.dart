@@ -63,8 +63,7 @@ class ReadingSettingsPanel extends StatelessWidget {
                   _isPageShape(previous) != _isPageShape(current) ||
                   _bookMetrics(previous) != _bookMetrics(current),
               builder: (context, textState) {
-                final pageShape =
-                    tab is TextBookTab && _isPageShape(textState);
+                final pageShape = tab is TextBookTab && _isPageShape(textState);
                 final persistForBook = context.select(
                   (SettingsBloc bloc) => bloc.state.enablePerBookSettings,
                 );

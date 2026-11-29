@@ -13,20 +13,24 @@ class TabCommentaryFontSizeScope
   static TabCommentaryFontSizes? maybeOf(
     BuildContext context, {
     bool listen = true,
-  }) => (listen
-          ? context.dependOnInheritedWidgetOfExactType<
-              TabCommentaryFontSizeScope
-            >()
-          : context.getInheritedWidgetOfExactType<
-              TabCommentaryFontSizeScope
-            >())
-      ?.notifier;
+  }) =>
+      (listen
+              ? context
+                    .dependOnInheritedWidgetOfExactType<
+                      TabCommentaryFontSizeScope
+                    >()
+              : context
+                    .getInheritedWidgetOfExactType<
+                      TabCommentaryFontSizeScope
+                    >())
+          ?.notifier;
 
   static double regularOf(
     BuildContext context,
     double inheritedSize, {
     bool listen = true,
-  }) => maybeOf(context, listen: listen)?.regularSize(inheritedSize) ??
+  }) =>
+      maybeOf(context, listen: listen)?.regularSize(inheritedSize) ??
       inheritedSize;
 
   static double pageShapeOf(BuildContext context, double inheritedSize) =>
