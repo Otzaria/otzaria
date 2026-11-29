@@ -43,14 +43,14 @@ def parse_record(document: object, source: str) -> list[Asset]:
     for index, entry in enumerate(document):
         if not isinstance(entry, dict):
             raise SigningError(f"{source}[{index}]: not an object")
-        name, size, sha = entry.get("name"), entry.get("size"), str(entry.get("sha256", "")).lower()
-        if not isinstance(name, str) or not SAFE_NAME.match(name) or name in (".", ".."):
+        name, size, sha = entry.get("name"), entry.get("size"), entry.get("sha256")
+        if not isinstance(name, str) or not SAFE_NAME.fullmatch(name) or name in (".", ".."):
             raise SigningError(f"{source}[{index}]: unsafe asset name {name!r}")
         if not isinstance(size, int) or isinstance(size, bool) or size < 0:
             raise SigningError(f"{source}: {name}: invalid size {size!r}")
-        if not SHA256_HEX.match(sha):
+        if not isinstance(sha, str) or not SHA256_HEX.fullmatch(sha.lower()):
             raise SigningError(f"{source}: {name}: invalid sha256")
-        assets.append(Asset(name, size, sha))
+        assets.append(Asset(name, size, sha.lower()))
     return assets
 
 

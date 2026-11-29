@@ -169,9 +169,24 @@ class WorkflowWiringTest(unittest.TestCase):
             attest = [t for n, t in steps(block) if n == "Attest the uploaded release assets"]
             self.assertEqual(len(attest), 1, name)
             self.assertIn("records: release-record", attest[0])
+            self.assertIn("needs.prepare_release.outputs.sign_release == 'true'", attest[0])
             self.assertNotIn("continue-on-error", attest[0], name)
             order = [n for n, _ in steps(block)]
             self.assertLess(order.index("Attest the uploaded release assets"), order.index("Upload release record"), name)
+
+    def test_optional_update_attestations_require_an_upload_and_block_signed_failures(self):
+        publish = self.jobs["create_release"].split("    outputs:", 1)[0]
+        self.assertIn("needs.prepare_release.outputs.sign_release != 'true' ||", publish)
+        for name in ("update_packages_windows", "update_packages_linux", "update_packages_macos"):
+            self.assertIn(f"needs.{name}.result == 'success'", publish)
+            job_steps = dict(steps(self.jobs[name]))
+            upload = next(body for step_name, body in job_steps.items()
+                          if step_name.startswith("Publish differential update packages"))
+            self.assertIn("continue-on-error: ${{ needs.prepare_release.outputs.sign_release != 'true' }}", upload)
+            self.assertLess(upload.index("exit 0"), upload.index('echo "uploaded=true"'))
+            self.assertLess(upload.index("upload_release_assets.sh"), upload.index('echo "uploaded=true"'))
+            self.assertIn("steps.publish_updates.outputs.uploaded == 'true'",
+                          job_steps["Attest the uploaded release assets"])
 
     def test_attest_action_is_pinned_to_a_commit(self):
         action = (WORKFLOW.parents[1] / "actions" / "attest-release-record" / "action.yml").read_text(encoding="utf-8")
@@ -179,6 +194,7 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertTrue(match, "actions/attest must be pinned to a full commit SHA")
         self.assertNotIn("continue-on-error", action)
         self.assertIn("subject-checksums", action)
+        self.assertIn("if: steps.subjects.outputs.present == 'true'", action)
 
     def test_release_signing_happens_after_the_manifest_and_before_publishing(self):
         order = [n for n, _ in steps(self.jobs["create_release"])]
@@ -190,6 +206,8 @@ class WorkflowWiringTest(unittest.TestCase):
         # SHA256SUMS is built after the other signature files are uploaded, so it covers them
         self.assertLess(body.index("--only manifest"), body.index("--only sums"))
         self.assertLess(body.index("signing-record-1"), body.index("--only sums"))
+        self.assertIn('sign --fingerprint-out "$fingerprint_file"', body)
+        self.assertEqual(body.count('--fingerprint "$fingerprint"'), 2)
         self.assertIn("check-draft", body)
         self.assertNotIn("continue-on-error", body.split("run:", 1)[0])
 
