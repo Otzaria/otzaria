@@ -4,9 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 const _bashReleaseTag =
-    r'''tag=$(bash tool/version/release_tag.sh "$version" '${{ github.ref }}' '${{ github.run_number }}')''';
+    r'tag=$(bash tool/version/release_tag.sh "$version" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")';
 const _pwshReleaseTag =
-    r"$tag = & ./tool/version/release_tag.ps1 $version '${{ github.ref }}' '${{ github.run_number }}'";
+    r'$tag = & ./tool/version/release_tag.ps1 $version $env:GITHUB_REF $env:GITHUB_RUN_NUMBER';
 
 /// מסייע ההורדה ל-Linux ב-workflow: נבנה בסוף `build_linux` רק במטריצה `raw`,
 /// אינו חוסם שחרור, ושמות הארטיפקט והנכס תואמים לטבלה ב-docs/download_assistant.md.
@@ -57,9 +57,32 @@ void main() {
       RegExp(
         r'\n      - name: (.+)\n',
       ).allMatches(workflow.substring(upload + 1, nextJob)).map((m) => m[1]),
-      ['Upload release assets', 'Upload release record'],
+      [
+        'Upload release assets',
+        'Attest the uploaded release assets',
+        'Upload release record',
+      ],
       reason: 'אחרי ההעלאה באים רק שלבי טיוטת השחרור, האחרונים ב-build_linux',
     );
+    final attestStart = workflow.indexOf(
+      '- name: Attest the uploaded release assets',
+      upload,
+    );
+    final recordStart = workflow.indexOf(
+      '- name: Upload release record',
+      attestStart,
+    );
+    final attest = workflow.substring(attestStart, recordStart);
+    expect(
+      attest,
+      contains(
+        "if: needs.prepare_release.outputs.sign_release == 'true' && "
+        "vars.ATTESTATIONS != 'off'",
+      ),
+    );
+    expect(attest, contains('uses: ./.github/actions/attest-release-record'));
+    expect(attest, contains('records: release-record'));
+    expect(attest, isNot(contains('continue-on-error: true')));
     // x64 ו-ARM64 מגיעים מאותה מטריצה — לא job נוסף.
     expect(workflow, contains("arch: [x86_64, aarch64]"));
   });

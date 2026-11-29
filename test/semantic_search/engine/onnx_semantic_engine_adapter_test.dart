@@ -53,6 +53,7 @@ class _FakeEngine implements SearchEngine {
   SemanticRankingOptions? ranking;
   List<SemanticVote>? votes;
   String? paginationSessionId;
+  ResultsOrder? order;
   SemanticCancellationToken? searchToken;
   Object? failure;
   Completer<void>? searchPause;
@@ -126,11 +127,13 @@ class _FakeEngine implements SearchEngine {
     SemanticRankingOptions? ranking,
     List<SemanticVote>? votes,
     String? paginationSessionId,
+    ResultsOrder? order,
     required SemanticCancellationToken cancellation,
   }) async {
     this.ranking = ranking;
     this.votes = votes;
     this.paginationSessionId = paginationSessionId;
+    this.order = order;
     searchToken = cancellation;
     await searchPause?.future;
     return SemanticSearchResponse(
@@ -405,7 +408,7 @@ void main() {
     expect(tokens.last.isCancelled, isTrue);
   });
 
-  test('הסימונים ומזהה העימוד מגיעים למנוע', () async {
+  test('הסימונים, סדר הדורות ומזהה העימוד מגיעים למנוע', () async {
     final votes = [
       SemanticVote(filePath: 'id:1', id: BigInt.one, relevant: true),
     ];
@@ -416,11 +419,13 @@ void main() {
         offset: 30,
         votes: votes,
         paginationSessionId: 'local-session',
+        order: ResultsOrder.generation,
       ),
       cancel: SemanticCancelHandle(),
     );
     expect(engine.votes, votes);
     expect(engine.paginationSessionId, 'local-session');
+    expect(engine.order, ResultsOrder.generation);
   });
 
   test('mapRanking ממפה את כל השדות, כולל ספרי היסוד', () {

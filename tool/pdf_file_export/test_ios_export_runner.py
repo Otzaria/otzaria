@@ -1,6 +1,9 @@
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -200,6 +203,103 @@ class RunnerCleanupTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "identity changed"):
                 runner.cleanup_simulator(receipt)
             output.assert_called_once_with(["xcrun", "simctl", "list", "-j", "devices"])
+
+
+class SimulatorDiscoveryDiagnosticsTests(unittest.TestCase):
+    def test_discovery_timeout_keeps_partial_output_and_original_failure(self):
+        arguments = ["xcrun", "simctl", "list", "-j", "runtimes"]
+        stdout = b"early\n" + b"x" * (runner.DIAGNOSTIC_TAIL_BYTES * 2) + b"\xff\n::error::child-output\n"
+        stderr = "Simulator service is not responding\n".encode()
+        failure = subprocess.TimeoutExpired(arguments, 120, output=stdout, stderr=stderr)
+        probe_timeout = subprocess.TimeoutExpired(["xcode-select", "-p"], 5,
+                                                  output=b"partial path", stderr=b"probe stalled")
+        console = io.StringIO()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with (
+                patch.dict(os.environ, {"DEVELOPER_DIR": "/Applications/Xcode.app/Contents/Developer"}),
+                patch.object(runner.subprocess, "check_output", side_effect=failure) as command,
+                patch.object(runner.subprocess, "run", side_effect=[
+                    probe_timeout,
+                    subprocess.CompletedProcess([], 0, b"/Applications/Xcode.app/usr/bin/simctl", b""),
+                    subprocess.CompletedProcess([], 1, b"", b"first launch is incomplete"),
+                    subprocess.CompletedProcess([], 113, b"", b"service not found"),
+                ]) as probes,
+                contextlib.redirect_stderr(console),
+            ):
+                with self.assertRaises(subprocess.TimeoutExpired) as caught:
+                    runner.create_simulator(root)
+            self.assertIs(caught.exception, failure)
+            command.assert_called_once_with(arguments, text=True, timeout=120, stderr=subprocess.PIPE)
+            self.assertEqual((root / "simctl.stdout.log").read_bytes(), stdout)
+            self.assertEqual((root / "simctl.stderr.log").read_bytes(), stderr)
+            self.assertFalse((root / "simulator.json").exists())
+            receipt = json.loads((root / "simctl-failure.json").read_text())
+            self.assertEqual(receipt["arguments"], arguments)
+            self.assertEqual(receipt["timeoutSeconds"], 120)
+            self.assertTrue(receipt["timedOut"])
+            self.assertIsNone(receipt["exitCode"])
+            self.assertEqual(receipt["developerDir"], "/Applications/Xcode.app/Contents/Developer")
+            self.assertEqual(receipt["stdout"]["tail"], stdout[-runner.DIAGNOSTIC_TAIL_BYTES:].decode("utf-8", errors="replace"))
+            self.assertTrue(receipt["stdout"]["truncated"])
+            self.assertTrue(receipt["probes"][0]["timedOut"])
+            self.assertEqual(receipt["probes"][0]["stdout"]["tail"], "partial path")
+            self.assertEqual(receipt["probes"][2]["exitCode"], 1)
+            self.assertEqual(receipt["probes"][3]["exitCode"], 113)
+            self.assertEqual([call.args[0][:2] for call in probes.call_args_list], [
+                ["xcode-select", "-p"], ["xcrun", "--find"],
+                ["xcodebuild", "-checkFirstLaunchStatus"], ["launchctl", "print"],
+            ])
+            self.assertEqual([call.kwargs["timeout"] for call in probes.call_args_list], [5, 5, 10, 5])
+            self.assertTrue(all(call.kwargs["check"] is False for call in probes.call_args_list))
+            self.assertEqual(len(console.getvalue().splitlines()), 1)
+            self.assertNotIn("\n::error::", console.getvalue())
+
+    def test_nonzero_status_is_preserved_without_retry(self):
+        arguments = ["xcrun", "simctl", "list", "-j", "devices"]
+        failure = subprocess.CalledProcessError(23, arguments, output="partial devices", stderr="service failed")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with (
+                patch.object(runner.subprocess, "check_output", side_effect=failure) as command,
+                patch.object(runner.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"", b"")),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                with self.assertRaises(subprocess.CalledProcessError) as caught:
+                    runner.output(arguments, diagnostics=root)
+            self.assertIs(caught.exception, failure)
+            self.assertEqual(command.call_count, 1)
+            receipt = json.loads((root / "simctl-failure.json").read_text())
+            self.assertEqual(receipt["exitCode"], 23)
+            self.assertFalse(receipt["timedOut"])
+            self.assertEqual(receipt["stderr"]["tail"], "service failed")
+
+    def test_evidence_failure_does_not_mask_discovery_timeout(self):
+        failure = subprocess.TimeoutExpired(["xcrun", "simctl"], 120)
+        with tempfile.TemporaryDirectory() as temporary:
+            with (
+                patch.object(runner.subprocess, "check_output", side_effect=failure),
+                patch.object(Path, "write_bytes", side_effect=OSError("disk full")),
+                patch.object(runner.subprocess, "run") as probes,
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                with self.assertRaises(subprocess.TimeoutExpired) as caught:
+                    runner.create_simulator(Path(temporary))
+            self.assertIs(caught.exception, failure)
+            probes.assert_not_called()
+
+    def test_success_does_not_run_diagnostic_commands(self):
+        arguments = ["xcrun", "simctl", "list", "-j", "runtimes"]
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with (
+                patch.object(runner.subprocess, "check_output", return_value='{"runtimes": []}\n') as command,
+                patch.object(runner.subprocess, "run") as probes,
+            ):
+                self.assertEqual(runner.output(arguments, diagnostics=root), '{"runtimes": []}')
+            command.assert_called_once_with(arguments, text=True, timeout=120, stderr=subprocess.PIPE)
+            probes.assert_not_called()
+            self.assertEqual(list(root.iterdir()), [])
 
 
 if __name__ == "__main__":

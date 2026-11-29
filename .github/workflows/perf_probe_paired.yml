@@ -213,8 +213,9 @@ jobs:
           update-alternatives --install /usr/bin/clang++ clang++ /usr/bin/clang++-14 100
           git config --global --add safe.directory '*'
           {
-            echo "RUSTUP_HOME=$RUNNER_TEMP/pdf-pair-rustup"
-            echo "CARGO_HOME=$RUNNER_TEMP/pdf-pair-cargo"
+            # Native hooks recover these sibling homes after environment filtering.
+            echo "RUSTUP_HOME=$RUNNER_TEMP/pdf-pair-rust/.rustup"
+            echo "CARGO_HOME=$RUNNER_TEMP/pdf-pair-rust/.cargo"
             echo 'JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64'
             echo 'WPE_SDK=/opt/wpe-sdk'
             echo 'PKG_CONFIG_PATH=/opt/wpe-sdk/lib/pkgconfig'

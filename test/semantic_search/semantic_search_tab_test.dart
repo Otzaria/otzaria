@@ -4,6 +4,8 @@ import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/semantic_search/models/semantic_result_item.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+    show ResultsOrder;
 
 import '../test_helpers/memory_cache_provider.dart';
 
@@ -17,6 +19,7 @@ void main() {
     facets: ['/הלכה'],
     includeLexical: false,
     groupIdenticalText: false,
+    order: ResultsOrder.generation,
   );
 
   test('נשמרת ומשוחזרת ככרטיסייה סמנטית עם האפשרויות', () {

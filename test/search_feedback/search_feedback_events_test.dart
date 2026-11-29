@@ -35,6 +35,15 @@ void main() {
   });
 
   group('search event', () {
+    test('preserves each display order and refuses an unknown value', () {
+      for (final order in ['relevance', 'catalogue', 'generation']) {
+        final event = builder.search(searchContext(order: order))!;
+        expect((event['params'] as Map)['order'], order);
+      }
+      expect(builder.search(searchContext(order: 'Generation')), isNull);
+      expect(builder.search(searchContext(order: 'future-order')), isNull);
+    });
+
     test(
       'redacts email before truncation and preserves the rest of the query',
       () {

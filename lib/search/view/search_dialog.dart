@@ -78,8 +78,10 @@ import 'package:otzaria/semantic_search/repository/semantic_search_repository.da
 import 'package:otzaria/semantic_search/view/semantic_mode_panel.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 
-typedef PluginSearchSubmitLauncher =
-    void Function(String pluginId, Map<String, dynamic> payload);
+typedef PluginSearchSubmitLauncher = void Function(
+  String pluginId,
+  Map<String, dynamic> payload,
+);
 
 /// פותח את דף התוסף עם האירוע `search.requested`.
 void launchPluginSearch(
@@ -239,6 +241,7 @@ class _SearchDialogState extends State<SearchDialog> {
   late final Map<String, bool> _pluginSearchSelections;
   late Map<String, bool> _persistedPluginSelections;
 
+  ResultsOrder _semanticOrder = ResultsOrder.relevance;
   bool _semanticSelected = false;
   bool _semanticIncludeLexical =
       SearchDefaults.initialSemanticIncludeLexicalForNewSearch();
@@ -410,6 +413,7 @@ class _SearchDialogState extends State<SearchDialog> {
       _scopeSelection = editedOptions.facets.toSet();
       _semanticIncludeLexical = editedOptions.includeLexical;
       _semanticGroupIdentical = editedOptions.groupIdenticalText;
+      _semanticOrder = editedOptions.order;
     }
     if (_semanticSelected &&
         !_semanticIncludeLexical &&
@@ -1417,6 +1421,7 @@ class _SearchDialogState extends State<SearchDialog> {
       facets: facets,
       includeLexical: _semanticIncludeLexical,
       groupIdenticalText: _semanticGroupIdentical,
+      order: _semanticOrder,
     );
     final edited = _editedSemanticTab;
     if (edited != null) {
@@ -1497,6 +1502,11 @@ class _SearchDialogState extends State<SearchDialog> {
         if (widget.editTab == null) {
           SearchDefaults.saveSemanticGroupIdenticalDefault(value);
         }
+      },
+      order: _semanticOrder,
+      onOrderChanged: (value) {
+        _cancelPendingSemanticSubmit();
+        setState(() => _semanticOrder = value);
       },
       onSubmit: _performSearch,
       onGrantConsent: _grantSemanticConsent,

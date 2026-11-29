@@ -63,7 +63,8 @@ for pkg in "${packages[@]}"; do
   # Verify against a throwaway rpm database that holds only our public key.
   bad=0
   out=$(LC_ALL=C rpmkeys --dbpath "$rpmdb" --checksig --verbose "$pkg" 2>&1) || bad=1
-  grep -Eqi 'NOT OK|NOKEY|BAD|MISSING' <<<"$out" && bad=1
+  # Match verification result fields, not hex key IDs/fingerprints containing BAD.
+  grep -Eqi '(^|:)[[:space:]]*(NOT OK|NOKEY|BAD|MISSING)([[:space:]]|$)' <<<"$out" && bad=1
   # rpm 4.18: 'Signature, key ID abcd: OK'; rpm 4.19+: 'signature, key fingerprint: abcd...: OK'
   grep -Eqi 'signature, key (ID|fingerprint:?) [0-9a-f]+: OK' <<<"$out" || bad=1
   if [ "$bad" = 1 ]; then echo "::error::signature check failed for $pkg:"; echo "$out"; exit 1; fi
