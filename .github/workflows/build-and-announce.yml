@@ -30,6 +30,10 @@ on:
         description: יצירת release ב-GitHub
         type: boolean
         default: true
+      draft_only:
+        description: השארת השחרור כטיוטה לאחר אימות, בלי פרסום או הכרזה
+        type: boolean
+        default: false
       announce_release:
         description: פרסום הודעה בפורום והתראה בימות המשיח
         type: boolean
@@ -52,11 +56,45 @@ jobs:
   # שדות new_version ו-hotfix בהרצה ידנית: מריצים את סקריפט הגרסה, דוחפים
   # לענף שממנו הופעל ה-workflow, וכל שאר ה-jobs נבנים מה-sha החדש.
   bump_version:
+    environment: >-
+      ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
+          github.repository == 'Otzaria/otzaria' &&
+          github.event_name == 'workflow_dispatch' && inputs.create_release &&
+          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          'production-signing' || '' }}
     runs-on: ubuntu-latest
+    env:
+      OFFICIAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos }}
+      HAVE_WINDOWS: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 != '' }}
+      HAVE_MACOS: ${{ secrets.MACOS_SIGNING_P12_BASE64 != '' }}
+      HAVE_LINUX: ${{ secrets.LINUX_RPM_SIGNING_KEY != '' }}
+      HAVE_RELEASE: ${{ secrets.RELEASE_GPG_PRIVATE_SUBKEY != '' }}
     outputs:
       sha: ${{ steps.push.outputs.sha || github.sha }}
       library_tag: ${{ steps.library_release.outputs.tag }}
     steps:
+      # מדיניות החתימה (docs/security/release-verification.md): שחרור רשמי רק מענף מורשה (dev, main
+      # או תג) ורק עם כל סודות החתימה. במצב report (tool/signing/policy.json) זה מדווח ולא חוסם;
+      # במצב enforce הכשל כאן עוצר את כל ה-jobs שתלויים ב-bump_version, לפני שנבנה משהו.
+      - name: Clone repository (signing policy)
+        if: env.OFFICIAL_RELEASE == 'true'
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Check the signing policy for this run
+        if: env.OFFICIAL_RELEASE == 'true'
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_REF: ${{ github.ref }}
+        run: |
+          python3 tool/signing/release/cli.py policy-check \
+            --event "$EVENT_NAME" --ref "$RUN_REF" --create-release "$OFFICIAL_RELEASE" \
+            --windows "$HAVE_WINDOWS" --macos "$HAVE_MACOS" --linux "$HAVE_LINUX" --release "$HAVE_RELEASE"
+
       # תג אחד של SeforimLibrary לכל הריצה: "latest" עלול להתחלף בין ה-jobs,
       # וכל חבילה הייתה נארזת עם מסד אחר.
       - name: Resolve the library release for this run
@@ -119,6 +157,13 @@ jobs:
   # טיוטה אינה יוצרת תג ואינה שולחת published. ה-job רץ תמיד, כדי שה-jobs
   # שתלויים בו לא ידלגו; כשאין שחרור, release_id ריק ואף job אינו מעלה.
   prepare_release:
+    environment: >-
+      ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
+          github.repository == 'Otzaria/otzaria' &&
+          github.event_name == 'workflow_dispatch' && inputs.create_release &&
+          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          'production-signing' || '' }}
     if: github.event_name != 'release'
     needs: [bump_version]
     runs-on: ubuntu-latest
@@ -150,7 +195,7 @@ jobs:
             exit 1
           fi
           
-          TAG=$(bash tool/version/release_tag.sh "$VERSION" '${{ github.ref }}' '${{ github.run_number }}')
+          TAG=$(bash tool/version/release_tag.sh "$VERSION" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")
           echo "tag=$TAG" >> $GITHUB_OUTPUT
           echo "title=Otzaria $TAG" >> "$GITHUB_OUTPUT"
 
@@ -363,6 +408,13 @@ jobs:
           if-no-files-found: error
 
   build_windows:
+    environment: >-
+      ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
+          github.repository == 'Otzaria/otzaria' &&
+          github.event_name == 'workflow_dispatch' && inputs.create_release &&
+          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          'production-signing' || '' }}
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_windows)"
     needs: [bump_version, prepare_release]
     runs-on: windows-2025
@@ -616,7 +668,7 @@ jobs:
         shell: pwsh
         run: |
           $version = (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1].Split('+')[0]
-          $tag = & ./tool/version/release_tag.ps1 $version '${{ github.ref }}' '${{ github.run_number }}'
+          $tag = & ./tool/version/release_tag.ps1 $version $env:GITHUB_REF $env:GITHUB_RUN_NUMBER
           dart run tool/release/generate_app_file_manifest.dart --stamp `
             --tag "$tag" --version "$version" `
             --dir "build\windows\x64\runner\Release" --architecture x64
@@ -758,7 +810,7 @@ jobs:
         run: |
           Write-Host "Building the Download Assistant helper..."
           $version = (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1].Split('+')[0]
-          $tag = & ./tool/version/release_tag.ps1 $version '${{ github.ref }}' '${{ github.run_number }}'
+          $tag = & ./tool/version/release_tag.ps1 $version $env:GITHUB_REF $env:GITHUB_RUN_NUMBER
           $env:OTZARIA_ASSISTANT_RELEASE_TAG = $tag
           & ./tool/release/fetch_assistant_art.ps1
           & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) installer\download_assistant.iss
@@ -848,7 +900,7 @@ jobs:
         shell: pwsh
         run: |
           $version = (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1].Split('+')[0]
-          $tag = & ./tool/version/release_tag.ps1 $version '${{ github.ref }}' '${{ github.run_number }}'
+          $tag = & ./tool/version/release_tag.ps1 $version $env:GITHUB_REF $env:GITHUB_RUN_NUMBER
           dart run tool/release/generate_app_file_manifest.dart `
             --tag "$tag" --version "$version" `
             --dir "build\windows\x64\runner\Release" --architecture x64
@@ -904,6 +956,13 @@ jobs:
   # הקומפוזיציה תחת אמולציה. חייבת לרוץ על רץ ARM — ל-Flutter אין
   # קרוס-קומפילציה של Windows. מתקין רגיל, ZIP נייד ומתקין FULL.
   build_windows_arm64:
+    environment: >-
+      ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
+          github.repository == 'Otzaria/otzaria' &&
+          github.event_name == 'workflow_dispatch' && inputs.create_release &&
+          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          'production-signing' || '' }}
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_windows_arm64)"
     needs: [bump_version, prepare_release]
     runs-on: windows-11-arm
@@ -1066,7 +1125,7 @@ jobs:
         shell: pwsh
         run: |
           $version = (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1].Split('+')[0]
-          $tag = & ./tool/version/release_tag.ps1 $version '${{ github.ref }}' '${{ github.run_number }}'
+          $tag = & ./tool/version/release_tag.ps1 $version $env:GITHUB_REF $env:GITHUB_RUN_NUMBER
           dart run tool/release/generate_app_file_manifest.dart --stamp `
             --tag "$tag" --version "$version" `
             --dir "build\windows\arm64\runner\Release" --architecture arm64
@@ -1177,7 +1236,7 @@ jobs:
         shell: pwsh
         run: |
           $version = (Select-String -Path pubspec.yaml -Pattern '^version:').Line.Split(' ')[1].Split('+')[0]
-          $tag = & ./tool/version/release_tag.ps1 $version '${{ github.ref }}' '${{ github.run_number }}'
+          $tag = & ./tool/version/release_tag.ps1 $version $env:GITHUB_REF $env:GITHUB_RUN_NUMBER
           dart run tool/release/generate_app_file_manifest.dart `
             --tag "$tag" --version "$version" `
             --dir "build\windows\arm64\runner\Release" --architecture arm64
@@ -1273,6 +1332,13 @@ jobs:
           if-no-files-found: error
 
   build_linux:
+    environment: >-
+      ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
+          github.repository == 'Otzaria/otzaria' &&
+          github.event_name == 'workflow_dispatch' && inputs.create_release &&
+          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          'production-signing' || '' }}
     name: Linux ${{ matrix.target }} ${{ matrix.arch }}
     strategy:
       fail-fast: false
@@ -2019,7 +2085,7 @@ jobs:
         run: |
           set -euo pipefail
           version=$(grep '^version:' pubspec.yaml | cut -d ' ' -f 2 | cut -d '+' -f 1)
-          tag=$(bash tool/version/release_tag.sh "$version" '${{ github.ref }}' '${{ github.run_number }}')
+          tag=$(bash tool/version/release_tag.sh "$version" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")
           dart run tool/release/generate_app_file_manifest.dart --stamp \
             --tag "$tag" --version "$version" \
             --dir linux-build --platform linux --architecture ${{ matrix.arch == 'aarch64' && 'arm64' || 'x64' }}
@@ -2077,7 +2143,7 @@ jobs:
         run: |
           set -euo pipefail
           version=$(grep '^version:' pubspec.yaml | cut -d ' ' -f 2 | cut -d '+' -f 1)
-          tag=$(bash tool/version/release_tag.sh "$version" '${{ github.ref }}' '${{ github.run_number }}')
+          tag=$(bash tool/version/release_tag.sh "$version" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")
           dart run tool/release/generate_app_file_manifest.dart \
             --tag "$tag" --version "$version" \
             --dir full_installer/otzaria-linux-full/app --platform linux --architecture ${{ matrix.arch == 'aarch64' && 'arm64' || 'x64' }}
@@ -2113,7 +2179,7 @@ jobs:
           unset LIBRARY_PATH LD_LIBRARY_PATH PKG_CONFIG_PATH
           command -v xvfb-run >/dev/null || apt-get install -y xvfb xauth
           version=$(awk '/^version:/ {split($2, v, "+"); print v[1]; exit}' pubspec.yaml)
-          tag=$(bash tool/version/release_tag.sh "$version" '${{ github.ref }}' '${{ github.run_number }}')
+          tag=$(bash tool/version/release_tag.sh "$version" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")
           export OTZARIA_ASSISTANT_RELEASE_TAG="$tag"
           cd tool/download_assistant/linux
           make test
@@ -2570,6 +2636,13 @@ jobs:
           if-no-files-found: error
 
   build_macos:
+    environment: >-
+      ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
+          github.repository == 'Otzaria/otzaria' &&
+          github.event_name == 'workflow_dispatch' && inputs.create_release &&
+          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          'production-signing' || '' }}
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_macos)"
     needs: [bump_version, prepare_release]
     runs-on: macos-latest
@@ -2752,7 +2825,7 @@ jobs:
           set -euo pipefail
           APP_PATH=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -1)
           version=$(grep '^version:' pubspec.yaml | cut -d ' ' -f 2 | cut -d '+' -f 1)
-          tag=$(bash tool/version/release_tag.sh "$version" '${{ github.ref }}' '${{ github.run_number }}')
+          tag=$(bash tool/version/release_tag.sh "$version" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")
           dart run tool/release/generate_app_file_manifest.dart --stamp \
             --tag "$tag" --version "$version" \
             --dir "$APP_PATH/Contents/Resources" --platform macos --architecture universal
@@ -2802,7 +2875,7 @@ jobs:
           set -euo pipefail
           APP_PATH=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -1)
           version=$(grep '^version:' pubspec.yaml | cut -d ' ' -f 2 | cut -d '+' -f 1)
-          tag=$(bash tool/version/release_tag.sh "$version" '${{ github.ref }}' '${{ github.run_number }}')
+          tag=$(bash tool/version/release_tag.sh "$version" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")
           dart run tool/release/generate_app_file_manifest.dart \
             --tag "$tag" --version "$version" \
             --dir "$APP_PATH" --platform macos --architecture universal
@@ -2961,7 +3034,7 @@ jobs:
         run: |
           set -euo pipefail
           version=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
-          tag=$(bash tool/version/release_tag.sh "$version" '${{ github.ref }}' '${{ github.run_number }}')
+          tag=$(bash tool/version/release_tag.sh "$version" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")
           export OTZARIA_ASSISTANT_RELEASE_TAG="$tag"
           bash tool/download_assistant/macos/build_app.sh "$RUNNER_TEMP/download-assistant-macos"
 
@@ -3020,6 +3093,13 @@ jobs:
   # המתקינים הרגילים (x64 ו-ARM64; ISCC רק אורז) מטמיעים את מניפסטי חלקי הספרייה
   # והאינדקס מ-build_library_assets. כשהוא לא הצליח, הם נבנים בלי התמיכה בהם.
   build_windows_installer:
+    environment: >-
+      ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
+          github.repository == 'Otzaria/otzaria' &&
+          github.event_name == 'workflow_dispatch' && inputs.create_release &&
+          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          'production-signing' || '' }}
     if: >-
       !cancelled() &&
       github.event_name != 'release' &&
@@ -3453,6 +3533,13 @@ jobs:
   # מפרסם את הטיוטה שה-jobs מילאו, בלי להוריד את הנכסים עצמם: מאמת אותה מול
   # הרשומות הקטנות שלהם, ובונה מהן את מניפסט ה-release ואת הערות השחרור.
   create_release:
+    environment: >-
+      ${{ vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true' &&
+          github.repository == 'Otzaria/otzaria' &&
+          github.event_name == 'workflow_dispatch' && inputs.create_release &&
+          inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos &&
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          'production-signing' || '' }}
     concurrency:
       group: publish-release
       cancel-in-progress: false
@@ -3492,6 +3579,7 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           ref: ${{ needs.bump_version.outputs.sha }}
+          fetch-depth: 2
 
       # רק הרשומות (שם, גודל, sha256 ומניפסטי JSON) — לא הנכסים, שכבר בטיוטה.
       - name: Download release records
@@ -3943,7 +4031,7 @@ jobs:
 
           - נבנה מ־commit ${BUILD_SHA::7}
           - תיאור commit: ${safe_commit_message}
-          - ענף: ${{ github.ref_name }}
+          - ענף: $GITHUB_REF_NAME
 
           </details>
 
@@ -3953,9 +4041,33 @@ jobs:
           echo "Generated release notes:"
           cat release-body.md
 
+      # ה-APK מאומת לפני ההעלאה. השער משווה את גיבוב הרשומה לגיבוב של GitHub
+      # ומאמת את מקור הרשומה והנכסים, בלי להוריד שוב את ה-APK.
+      - name: Release verification gate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.prepare_release.outputs.release_id }}
+          RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
+          SOURCE_COMMIT: ${{ needs.bump_version.outputs.sha }}
+          TRIGGER_COMMIT: ${{ github.sha }}
+          RUN_REF: ${{ github.ref }}
+          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
+          SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST: ${{ vars.SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST }}
+        run: |
+          set -euo pipefail
+          records=(release-records "$RUNNER_TEMP/manifest-record")
+          for extra in signing-record-1 signing-record-2; do
+            [ ! -d "$RUNNER_TEMP/$extra" ] || records+=("$RUNNER_TEMP/$extra")
+          done
+          python3 tool/signing/release/cli.py gate --repository "$GITHUB_REPOSITORY" --release-id "$RELEASE_ID" \
+            --tag "$RELEASE_TAG" --trigger-commit "$TRIGGER_COMMIT" --source-commit "$SOURCE_COMMIT" \
+            --run-id "$GITHUB_RUN_ID" --ref "$RUN_REF" --signing-enabled "$SIGN_RELEASE" --records "${records[@]}"
+
       # GITHUB_TOKEN בכוונה: אירוע ה-published שלו אינו מפעיל workflows, ולכן
       # ההכרזה היחידה היא announce_release שבריצה הזו.
       - name: Publish the release
+        if: "!inputs.draft_only"
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
