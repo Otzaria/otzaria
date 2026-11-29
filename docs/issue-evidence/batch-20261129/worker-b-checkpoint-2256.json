@@ -1,0 +1,188 @@
+{
+  "asOf": "2026-11-29T22:56:30Z",
+  "agent": "worker_b",
+  "execution": {
+    "localExecutor": "unavailable",
+    "latestCentralResult": "After the environment update, exec-server and CUA helper both returned No such file or directory. No duplicate worker probe.",
+    "claims": "No local Dart, PowerShell, tests, formatter, screenshots or manual device acceptance."
+  },
+  "active": [
+    {
+      "issue": 6318,
+      "pr": 6341,
+      "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+      "state": "Draft/run-ci",
+      "previousHead": "92f1445138a611cb294dfdc1c29da1ec1570437f",
+      "previousEvidence": {
+        "flutterRun": 46315309461,
+        "conclusion": "success",
+        "jobs": "13 passed, 2 conditional skips",
+        "newCases": 31,
+        "tabsBlocCases": 141,
+        "pluginGroupCases": 26,
+        "attempt": "first",
+        "targetJobs": [
+          141510769453,
+          141510769526
+        ],
+        "platforms": "Apple, Android, WPE, ARM64 passed",
+        "remainingFailure": {
+          "run": 46315309184,
+          "job": 141510898044,
+          "platform": "Windows x64 actual bundle",
+          "signature": "ext.flutter.driver: (112) Service has disappeared after VMService connected/PdfiumPreloadGate",
+          "artifact": 15331584276,
+          "rootCause": "unproven; archived crash details were not visible in job log"
+        }
+      },
+      "change": "Two PowerShell files from isolated 8bc support, byte-identical to reviewed blobs; failure-only bounded diagnostics, 24 assertions; no feature, exit, timeout, workflow or cleanup change.",
+      "newRuns": {
+        "flutter": 46319624574,
+        "qa": 46319624583,
+        "windowsActual": 46319624705
+      },
+      "peerReview": "worker_c static review clean; no execution claim"
+    },
+    {
+      "issue": 4250,
+      "pr": 6359,
+      "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "state": "Draft/run-ci",
+      "previousHead": "6c27d1482128ddf408f54bbd05103adcfdccea76",
+      "previousEvidence": {
+        "qaRun": 46317777790,
+        "job": 141520457394,
+        "attempt": 2,
+        "passed": 846,
+        "skipped": 1,
+        "newUiBlocked": 17,
+        "reason": "setUp inserted duplicate tocText.text for books 7/8/9; UNIQUE constraint before any UI case"
+      },
+      "change": "Formatter patch in 3 files verified against QA blob hashes; fixture uses shared tocText 71/72 and separate tocEntry/lineId for each source book. Assertions and production behavior unchanged.",
+      "peerReview": "worker_a static review clean",
+      "newRuns": {
+        "flutter": 46319624860,
+        "qa": 46319624732
+      },
+      "cases": {
+        "unit": 14,
+        "ui": 17
+      },
+      "overlap6362": "New external split-book navigation does not touch captured report context/menu hunks; no feature merge."
+    },
+    {
+      "issue": 6033,
+      "head": "506e8d22ea201338d8435d6fc9a830e5fdd9fe49",
+      "branch": "codex/6033-global-display-settings-entry-wip",
+      "state": "WIP; no PR",
+      "claimedBy": "yom-chadash",
+      "claimedAt": "2026-11-29T22:27:53Z",
+      "featurePaths": 4,
+      "supportPaths": 30,
+      "scope": "Explicit global-settings action in text display popup; close local route, use captured owning-window key, existing protected settings deep link. No local/per-book/global policy semantics change.",
+      "cases": 10,
+      "productionReview": "worker_c clean on 8d36",
+      "testReview": "worker_c pending",
+      "base": "f4b + 8bc ancestry; no feature dependency"
+    }
+  ],
+  "support": {
+    "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d",
+    "commit": "f4bdfd8e353acaed169c5227c33b07343750d637",
+    "blob": "3cb56ba37a82a7c379397164e64c37629cb4a82d",
+    "run": 46313532358,
+    "job": 141505228988,
+    "path": "test/plugins/storage/plugin_system_database_groups_test.dart",
+    "passed": 26,
+    "failed": 0,
+    "skipped": 0,
+    "attempt": 1,
+    "case_started": "2026-11-29T21:49:22.2525480Z",
+    "target_passed_at": "2026-11-29T21:49:22.9974977Z",
+    "last_passed_at": "2026-11-29T21:49:23.3885258Z",
+    "shard_summary": "6478 passed,27 skipped; no retry",
+    "scope": "Only this fixture and shared support; final 6341 head pending.",
+    "windowsFailureDiagnostics": {
+      "head": "8bc0f1c5c7529a9cb1553c42079771219dc222d7",
+      "parent": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "tree": "d4212c16971ee930bd1b5c8f39245bb18ce5e699",
+      "newPaths": 2,
+      "baseTotalPaths": 30,
+      "blobs": {
+        "tool/perf_probe/installed_plugin_windows_exit.psm1": "7d0f99e716cbae605d08e1330d8f7163c5ffd457",
+        "tool/perf_probe/test_installed_plugin_windows_exit.ps1": "c7f3e7356288c47b41535a1ea07fb9aef2b6a7e4"
+      },
+      "review": "worker_c clean",
+      "runtimeValidation": "pending on 6341/86ce; not a proven crash fix"
+    }
+  },
+  "next": [
+    {
+      "issue": 4901,
+      "status": "refresh source/coverage/ownership; Linker PR17 merged; source work identity and full resolver required, do not remove acronym guard alone"
+    },
+    {
+      "issue": 6046,
+      "status": "blocked pending verified historical model-directory manifest"
+    }
+  ],
+  "secondary": {
+    "previous": {
+      "recorded": "2026-11-29T22:03:00Z",
+      "fromRoot": {
+        "6342": {
+          "status": "closed externally",
+          "disposition": "Plugin-specific; maintainer directs reporter to plugin developer via store. New app report only if app fault established. No app fix proven, no PR.",
+          "comment_url": "https://github.com/Otzaria/otzaria/issues/6342#issuecomment-7263239158",
+          "verifiedBy": "root; no duplicate read requested"
+        },
+        "6343": {
+          "status": "closed externally",
+          "disposition": "Plugin-specific; maintainer directs reporter to plugin developer via store. New app report only if app fault established. No app fix proven, no PR.",
+          "comment_url": "https://github.com/Otzaria/otzaria/issues/6343#issuecomment-7263235890",
+          "verifiedBy": "root; no duplicate read requested"
+        },
+        "6345": {
+          "status": "open/unassigned",
+          "comments": 1,
+          "action": "preflight after 4250"
+        }
+      }
+    },
+    "coverage2542": {
+      "issue": 2542,
+      "pr": 6360,
+      "head": "ab4dab8b54a21a396746ce956882ca75fb9f2397",
+      "disposition": "external_implementation_in_review",
+      "scope": "Desktop 100/125/150% whole UI scale, persisted across windows; WebView support; Android/iOS unchanged by stored value.",
+      "requirementMatch": "Original issue requests percentage UI scale on Windows. External PR addresses that scope directly.",
+      "caveat": "Independent current-head CI/physical monitor acceptance not verified by this worker; preserve existing external work.",
+      "overlap6033": "Catalog additions only among the planned changed paths. MainWindow change adjusts density width using scale; existing settings deep-link route is unchanged. text_display_profile_editor wraps teamim controls; 6033 changes text_display_bar_button instead."
+    }
+  },
+  "completed": [
+    {
+      "issue": 4614,
+      "pr": 6326,
+      "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+      "state": "Ready",
+      "allWorkflows": 15,
+      "checks": 64
+    }
+  ],
+  "peerWork": [
+    {
+      "peer": "worker_a",
+      "issue": 6328,
+      "pr": 6358,
+      "review": "19 unit + 10 reader cases clean; static only",
+      "support": "will use f4b"
+    },
+    {
+      "peer": "worker_c",
+      "issue": 5950,
+      "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+      "review": "pending"
+    }
+  ]
+}
