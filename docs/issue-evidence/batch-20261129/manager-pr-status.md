@@ -1,10 +1,10 @@
 # מעקב PRs — Otzaria
 
-עודכן: 30.11.2026, 0:08 (Asia/Hebron).
+עודכן: 30.11.2026, 0:22 (Asia/Hebron).
 
 בדיקת ריצות חוזרת ב־30.11.2026, 00:00 (Asia/Hebron): בכל 43 ה־PRs הפתוחים ל־Review לא נמצאה ריצה אחרונה כושלת או ממתינה על הראש שנבדק. ב־Quill אין workflow עצמאי, כמפורט בהמשך. תוצאה זו נשענת גם על ראיות הרצת הבדיקות שכבר נשמרו לכל PR.
 
-במעקב 66 PRs: **43 פתוחים ומוכנים לסקירה**, **4 פתוחים כ־Draft**, 12 מוזגו בידי גורמים אחרים, 3 הוחלו ידנית ונסגרו, ו־4 נסגרו ללא שילוב ישיר.
+במעקב 67 PRs: **43 פתוחים ומוכנים לסקירה**, **5 פתוחים כ־Draft**, 12 מוזגו בידי גורמים אחרים, 3 הוחלו ידנית ונסגרו, ו־4 נסגרו ללא שילוב ישיר.
 
 כל סטטוס נשען על ראיות שנשמרו ביומן העבודה ועל בדיקות GitHub. קישור ה־PR מציג את המצב החי. תוצאות ריצה שייכות לקומיט שנבדק; עדכון ראש מחייב בדיקה מחדש.
 
@@ -63,13 +63,15 @@
 | [Otzaria/otzaria#6334](https://github.com/Otzaria/otzaria/pull/6334) | מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288) | `43ea60ff` | [CI הושלם; נדרשים Windows 11 touch, בסיס וחפיפות לפי QA](https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951) |
 | [Otzaria/otzaria#6341](https://github.com/Otzaria/otzaria/pull/6341) | קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318) | `92f14451` | תיקון ואימות CI על הראש הנוכחי |
 | [Otzaria/otzaria#6347](https://github.com/Otzaria/otzaria/pull/6347) | ייצוא PDF לתיקיות מאושרות במצב סייפר (#3200) | `2501d1f9` | תיקון ואימות CI על הראש הנוכחי |
-| [Otzaria/otzaria#6348](https://github.com/Otzaria/otzaria/pull/6348) | גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308) | `e55c1fb1` | [CI על הראש המעודכן ואימות Windows מול Word לפני Ready](https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038) |
+| [Otzaria/otzaria#6348](https://github.com/Otzaria/otzaria/pull/6348) | גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308) | `4cf46a5f` | [CI על הראש המעודכן ואימות Windows מול Word לפני Ready](https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038) |
+
+| [Otzaria/otzaria#6358](https://github.com/Otzaria/otzaria/pull/6358) | הדפסת הקטע המדויק שנבחר בקורא הטקסט (#6328) | `61be84ba` | PR חדש: סקירות עמיתים הושלמו; 32 בדיקות מוכנות ו־CI פעיל |
 
 ## פעילות במקביל
 
 | סוכן | Issue | עבודה |
 |---|---|---|
-| A | [#6328](https://github.com/Otzaria/otzaria/issues/6328) | הדפסת בחירת גוף טקסט דרך מסלול ההדפסה הקיים, עם מגבלות ומקור קפוא |
+| A | [#6351](https://github.com/Otzaria/otzaria/issues/6351) | ביטויים חלופיים בני כמה מילים במנוע החיפוש; לאחר פרסום #6358, תוך מעקב CI של #6347/#6358 |
 | B | [#4250](https://github.com/Otzaria/otzaria/issues/4250) | הצעת קישור חדש דרך טיוטת הדיווח הקיימת |
 | C | [#5950](https://github.com/Otzaria/otzaria/issues/5950) | תיקון שם מהר״ם לובלין ותאימות לשרשרת השמות הישנים |
 
