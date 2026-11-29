@@ -164,12 +164,17 @@ Future<_Host> _mount(
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     } finally {
-      tab.dispose();
-      await reader.close();
-      await tabs.close();
-      await navigation.close();
-      await settings.close();
-      host.window.changes.dispose();
+      try {
+        tab.dispose();
+        await Future.wait([
+          reader.close(),
+          tabs.close(),
+          navigation.close(),
+          settings.close(),
+        ]);
+      } finally {
+        host.window.changes.dispose();
+      }
     }
   });
   final seed = appearance == 'white'
