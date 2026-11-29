@@ -1,0 +1,85 @@
+{
+  "updatedAt": "2026-11-29T17:31:39Z",
+  "agent": "worker_b",
+  "active": {
+    "issue": 6158,
+    "pr": 6311,
+    "head": "5a7f9d10de6859655aa1ed2668ff8f64b95db24f",
+    "tree": "f0ac7e350ae0c7dfe95171415a2b0de241927a7c",
+    "status": "draft_ci",
+    "fix": "Concrete PlatformFile fixture and exact QA formatting; C-reviewed",
+    "priorEvidence": {
+      "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941",
+      "run": 46288194836,
+      "sqliteTests": 16,
+      "firstAttempt": true,
+      "job": 141425694366,
+      "panelTests": "17 not loaded on original head due abstract fixture",
+      "gematria": "one existing test failed fixed-200ms wait; passed automatic retry"
+    }
+  },
+  "completed": {
+    "pr6296": {
+      "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+      "state": "ready",
+      "workflows": 9,
+      "checks": {
+        "success": 39,
+        "skipped": 5
+      },
+      "tests": {
+        "feature": 57,
+        "findRef": 18
+      },
+      "firstAttempt": true
+    }
+  },
+  "prepared": {
+    "issue6195": {
+      "branch": "codex/6195-per-book-text-width-wip",
+      "head": "d256b3f2515ccd7067669546e521734c315020f8",
+      "tree": "332983a51bf72616264b117d7e6fb64a405e3681",
+      "review": "C clean production and 4 fixtures; unrun; publish after6311 ready"
+    }
+  },
+  "next": {
+    "issue4614": {
+      "assignment": {
+        "eventId": 37623846093,
+        "createdAt": "2026-11-29T17:25:13Z",
+        "actor": "yom-chadash",
+        "assignee": "yom-chadash",
+        "scope": "link-target report using existing free-text draft; no automatic link modification",
+        "coverage": "root 74PR map17:17:13; no4614 PR; overlap6309/5740 recorded"
+      },
+      "stage": "design only",
+      "plan": "Frozen explicit source/target context into existing free-text draft; preserve restored drafts; no automatic link modification"
+    }
+  },
+  "coverage": {
+    "1535": {
+      "outcome": "closed by maintainer: F5 meets need; new button declined"
+    },
+    "5891": {
+      "externalPr": 6309,
+      "head": "11f16e1e26fa7d9354c76a0dc1ce986b40b275ae"
+    },
+    "6069": {
+      "externalPr": 6300
+    },
+    "6262": {
+      "externalPr": 6302
+    },
+    "6263": {
+      "externalPr": 6295
+    },
+    "6264": {
+      "externalPr": 6301
+    }
+  },
+  "limitations": [
+    "executor unavailable; GitHub CI is execution evidence",
+    "do not attribute previous-head test pass to current head",
+    "no local formatter/analyze/screenshots claimed"
+  ]
+}
