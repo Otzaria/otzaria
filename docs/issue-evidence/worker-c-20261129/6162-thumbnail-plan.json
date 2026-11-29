@@ -27,5 +27,6 @@
     ]
   },
   "validation": "not implemented or run; original CI must execute tests before Ready",
-  "next": "confirm rich Tooltip semantics and source image lifecycle APIs; add cache/widget regressions before publishing; priorities6268/163 first"
+  "next": "confirm rich Tooltip semantics and source image lifecycle APIs; add cache/widget regressions before publishing; priorities6268/163 first",
+  "implementationNote": "Prefer native Tooltip delay/exit handling and an overlay-mounted Stateful content widget that owns a clone of its image and disposes on unmount. Native Tooltip rich WidgetSpan can inherit DefaultTextStyle. Keep full title semantics separate from WidgetSpan placeholder using one existing title Tooltip, without adding another tooltip to close/pin buttons. No implementation of this UI yet."
 }

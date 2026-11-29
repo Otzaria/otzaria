@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "owner": "worker_c",
+  "checked_at": "2026-11-29T12:58:42.001Z",
+  "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+  "scope": "Live preflight, not implementation completion",
+  "total": 5,
+  "outcomes": [
+    {
+      "issue": 6266,
+      "title": "[דיווח מהתוכנה] רמבם אישות פכ\"ד טעיות",
+      "url": "https://github.com/Otzaria/otzaria/issues/6266",
+      "state": "closed",
+      "assignees": [],
+      "checked_at": "2026-11-29T12:56:08.575Z",
+      "comment_urls": [
+        "https://github.com/Otzaria/otzaria/issues/6266#issuecomment-7255560789"
+      ],
+      "outcome": "closed_by_maintainer_reporting_route",
+      "reason": "Maintainer closed the broad spelling report and requests an in-app right-click report on the exact erroneous passage. Do not reopen or submit an inferred spelling change.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6266#issuecomment-7255560789"
+      ],
+      "next_action": "none for this closed issue; any later precise report is a separate input"
+    },
+    {
+      "issue": 6270,
+      "title": "[דיווח מהתוכנה] ספר חברותא על סדר הדף",
+      "url": "https://github.com/Otzaria/otzaria/issues/6270",
+      "state": "closed",
+      "assignees": [],
+      "checked_at": "2026-11-29T12:56:08.575Z",
+      "comment_urls": [
+        "https://github.com/Otzaria/otzaria/issues/6270#issuecomment-7255553860"
+      ],
+      "outcome": "closed_by_maintainer_existing_capability",
+      "reason": "Maintainer explicitly confirms Chavruta is already available in the commentary pane. No feature PR needed and no closure by agent.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6270#issuecomment-7255553860"
+      ],
+      "next_action": "none for this closed issue"
+    },
+    {
+      "issue": 6272,
+      "title": "[דיווח מהתוכנה] בגלילה על ידי שתי אצבעות בעכבר פתאום מריץ את הגלילה ללא התרעה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6272",
+      "state": "open",
+      "assignees": [],
+      "checked_at": "2026-11-29T12:56:08.575Z",
+      "comment_urls": [
+        "https://github.com/Otzaria/otzaria/issues/6272#issuecomment-7255549556"
+      ],
+      "outcome": "remaining_input_path_reproduction_and_coordination",
+      "reason": "Windows two-finger book scrolling accelerates unexpectedly. Public report lacks text/PDF surface and input event stream; maintainer asks dudua99 to investigate scrolling broadly. No assignee and no proven existing fix.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6272#issuecomment-7255549556",
+        "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/widgets/misc/smooth_wheel_scroll.dart"
+      ],
+      "overlap": {
+        "pr6199": {
+          "head": "db41d0a4e9441a111655c005a297eff4a348005f",
+          "covered": false,
+          "proof": "All four changed files are tools/settings drag widgets/tests; peer A confirms no PointerScrollEvent or trackpad acceleration change",
+          "files": [
+            "lib/settings/panels/tools_management_panel.dart",
+            "lib/settings/widgets/plugin_reorder_draggable.dart",
+            "test/settings/panels/tools_management_panel_test.dart",
+            "test/settings/widgets/plugin_reorder_draggable_test.dart"
+          ]
+        },
+        "pr6257": {
+          "covered": false,
+          "reason": "Adds explicit mobile PageUp/PageDown-style buttons, not Windows two-finger event handling"
+        },
+        "pending_filename_overlap_review": false,
+        "live_filename_map": {
+          "at": "2026-11-29T12:56:26Z",
+          "source": "parent verified complete map",
+          "files": {
+            "lib/widgets/misc/smooth_wheel_scroll.dart": [],
+            "lib/widgets/misc/progressive_scrolling.dart": [
+              6257
+            ],
+            "lib/pdf_book/utils/trackpad_fling.dart": [],
+            "lib/pdf_book/utils/trackpad_axis_lock.dart": []
+          }
+        }
+      },
+      "source_findings": [
+        "SmoothWheelScroll claims only PointerScrollEvent(kind:mouse), rejects synthetic autoscroll, preserves accumulated delta and uses a bounded exponential frame step.",
+        "PDF has separate trackpad fling and axis-lock paths; modern pan input and legacy mouse-classified touchpad wheel input must be distinguished before changing behavior."
+      ],
+      "next_actions": [
+        "Reproduce both text-reader layouts and PDF with deterministic event sequences; inspect pointer kind/delta/timestamp for the reported Windows input.",
+        "Verify cumulative scroll distance, interleaved reversal, stop-on-new-gesture and no synthetic double handling against existing tests.",
+        "Respect maintainer-requested external investigation; no speculative generic velocity cap or refactor."
+      ]
+    },
+    {
+      "issue": 6274,
+      "title": "[דיווח מהתוכנה] חוסר ידיעה ציבורית באפשרויות הדיווח.",
+      "url": "https://github.com/Otzaria/otzaria/issues/6274",
+      "state": "open",
+      "assignees": [],
+      "checked_at": "2026-11-29T12:56:08.575Z",
+      "comment_urls": [
+        "https://github.com/Otzaria/otzaria/issues/6274#issuecomment-7255534223"
+      ],
+      "outcome": "ready_for_narrow_live_tip_implementation",
+      "reason": "Maintainer suggests a Did You Know tip and explicitly says phone reporting was removed. Existing LiveTipSpec/DelayedTipSchedule infrastructure and offline report queue/script export are available; no new startup modal or transport is necessary.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6274#issuecomment-7255534223",
+        "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/tour/models/live_tip.dart",
+        "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/tour/bloc/tour_cubit.dart",
+        "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/settings/panels/report_panel_widgets.dart"
+      ],
+      "scope": [
+        "Add a localized persistent-dismissal tip describing saving a report offline and exporting it for a connected computer.",
+        "Use existing delayed session tip queue and audience rules; do not promise phone reporting or automatic removable-drive transmission that has not been verified.",
+        "Use existing report/settings entry point; preserve no-new-user-overload thresholds."
+      ],
+      "validation_plan": [
+        "TourCubit delayed eligibility, once-per-session and resolved persistence tests.",
+        "Tip text is localized and matches actual offline queue/export controls.",
+        "Existing tour/settings l10n and report tests execute in original CI."
+      ],
+      "overlap": {
+        "explicit_open_pr_reference": false,
+        "app_pr_metadata_reviewed": 67,
+        "library_pr_metadata_reviewed": 2,
+        "generator_pr_metadata_reviewed": 2,
+        "pending_filename_review": false,
+        "live_filename_map": {
+          "at": "2026-11-29T12:56:26Z",
+          "files": {
+            "lib/tour/models/live_tip.dart": [],
+            "lib/tour/bloc/tour_cubit.dart": []
+          }
+        }
+      },
+      "next_action": "Implement after existing CI priority and earlier queued item8; not blocked by unavailable local executor because existing CI can execute meaningful tests."
+    },
+    {
+      "issue": 6275,
+      "title": "[דיווח מהתוכנה] אין הגהות אושר\"י ותפארת שמואל בפרשני הרא\"ש.",
+      "url": "https://github.com/Otzaria/otzaria/issues/6275",
+      "state": "open",
+      "assignees": [],
+      "checked_at": "2026-11-29T12:56:08.575Z",
+      "comment_urls": [],
+      "outcome": "remaining_catalog_and_link_coverage_audit",
+      "reason": "Public report omits tractate, Rosh edition and position. Tiferet Shmuel exists upstream for eight tractates and all eight are represented in current ForDB metadata, so a blanket claim that the text is missing is unsupported. Hagaot Ashri source availability is not established by that metadata override file.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/sefaria_metadata_changes.csv",
+        "https://www.sefaria.org/texts/Talmud/Bavli/Rishonim%20on%20Talmud/Rosh/Commentary/Tiferet%20Shmuel"
+      ],
+      "metadataTitles": [
+        "תפארת שמואל על גיטין",
+        "תפארת שמואל על יבמות",
+        "תפארת שמואל על נדרים",
+        "תפארת שמואל על סוכה",
+        "תפארת שמואל על פסחים",
+        "תפארת שמואל על קידושין",
+        "תפארת שמואל על שבועות",
+        "תפארת שמואל על יומא"
+      ],
+      "overlap": [
+        {
+          "pr": "Otzaria/SeforimLibrary#105",
+          "covered": false,
+          "reason": "Seeds collective-title identity for existing books; does not create missing source text or commentary links."
+        },
+        {
+          "pr": "Otzaria/otzaria#3442",
+          "covered": false,
+          "reason": "Fixes commentator identity matching, not new link coverage."
+        },
+        {
+          "pr": "Otzaria/otzaria#6271",
+          "covered": false,
+          "reason": "Refreshes loading/empty-state display only."
+        },
+        {
+          "pr": "Otzaria/otzaria#5658",
+          "covered": false,
+          "reason": "Adds open-all for already resolved sibling commentaries."
+        }
+      ],
+      "next_actions": [
+        "Audit published/source book inventory and COMMENTARY/SOURCE link coverage for the eight existing Tiferet Shmuel tractates, distinguishing piskei ha-Rosh from other Rosh works.",
+        "Locate and license-check exact Hagaot Ashri source independently; absence from metadata overrides is not absence from the library.",
+        "If a deterministic existing-text link defect is found, add a generator SQLite fixture preserving book/line IDs and text. Missing-source import is a separate scoped task."
+      ]
+    }
+  ],
+  "open_pr_scan": {
+    "at": "2026-11-29T12:56:08.575Z",
+    "app": 67,
+    "library": 2,
+    "generator": 2,
+    "explicit_issue_matches": [],
+    "note": "Literal issue references checked with boundaries; substring6275 in a job ID in6223 is not an issue reference."
+  },
+  "local_execution": "unavailable; no app or DB runtime checks claimed"
+}
