@@ -340,37 +340,46 @@ void main() {
   );
 
   for (final text in [false, true]) {
-    testWidgets('approved PDF export preserves ${text ? 'text' : 'PDF'} output without a system picker', (
-      tester,
-    ) async {
-      await approveOutput(tester);
-      await open(tester, text: text, protected: true);
-      await tester.tap(find.text('שמירה'));
-      await _waitFor(tester, () => closed);
-      expect(saved, isTrue);
-      expect(picker.selections, 0);
-      expect(picker.byteSaves, 0);
-      expect(find.byType(SaferModePasswordDialog), findsNothing);
-      expect(find.byType(InputDialog), findsNothing);
-      final target = File('${output.path}/stream-output.pdf');
-      expect(target.existsSync(), isTrue);
-      expect(hasStaging(), isFalse);
-      await dispose(tester);
-      final document = await _settle(tester, PdfDocument.openFile(target.path));
-      try {
-        if (text) {
-          expect(
-            (await _settle(tester, document.pages.first.loadText()))!.fullText,
-            contains('שלום עולם'),
-          );
-        } else {
-          expect(document.pages, hasLength(5));
-          expect(target.readAsBytesSync(), inputBytes);
+    testWidgets(
+      'approved PDF export preserves ${text ? 'text' : 'PDF'} output without a system picker',
+      (
+        tester,
+      ) async {
+        await approveOutput(tester);
+        await open(tester, text: text, protected: true);
+        await tester.tap(find.text('שמירה'));
+        await _waitFor(tester, () => closed);
+        expect(saved, isTrue);
+        expect(picker.selections, 0);
+        expect(picker.byteSaves, 0);
+        expect(find.byType(SaferModePasswordDialog), findsNothing);
+        expect(find.byType(InputDialog), findsNothing);
+        final target = File('${output.path}/stream-output.pdf');
+        expect(target.existsSync(), isTrue);
+        expect(hasStaging(), isFalse);
+        await dispose(tester);
+        final document = await _settle(
+          tester,
+          PdfDocument.openFile(target.path),
+        );
+        try {
+          if (text) {
+            expect(
+              (await _settle(
+                tester,
+                document.pages.first.loadText(),
+              ))!.fullText,
+              contains('שלום עולם'),
+            );
+          } else {
+            expect(document.pages, hasLength(5));
+            expect(target.readAsBytesSync(), inputBytes);
+          }
+        } finally {
+          await _settle(tester, document.dispose());
         }
-      } finally {
-        await _settle(tester, document.dispose());
-      }
-    });
+      },
+    );
   }
 
   testWidgets('approved export keeps the selected PDF range and sheet layout', (
@@ -378,9 +387,11 @@ void main() {
   ) async {
     await approveOutput(tester);
     await open(tester, initialPage: 2, isBookView: true, protected: true);
-    tester.widget<PrintingPagesPerSheetDropdownRow>(
-      find.byType(PrintingPagesPerSheetDropdownRow),
-    ).onChanged(2);
+    tester
+        .widget<PrintingPagesPerSheetDropdownRow>(
+          find.byType(PrintingPagesPerSheetDropdownRow),
+        )
+        .onChanged(2);
     await tester.pump();
     await tester.tap(find.text('שמירה'));
     await _waitFor(tester, () => closed);
@@ -393,8 +404,10 @@ void main() {
     );
     try {
       expect(document.pages, hasLength(1));
-      final content =
-          (await _settle(tester, document.pages.single.loadText()))!.fullText;
+      final content = (await _settle(
+        tester,
+        document.pages.single.loadText(),
+      ))!.fullText;
       expect(content, contains('page 2'));
       expect(content, contains('page 3'));
       expect(content, isNot(contains('page 1')));
@@ -410,22 +423,33 @@ void main() {
     await approveOutput(tester);
     final policy = SaferPdfExportRepository();
     final second = Directory('${directory.path}/second')..createSync();
-    final folder = (await tester.runAsync(() => policy.addFolder(
-      second.path,
-      policy.authorize('admin-password')!,
-    )))!;
+    final folder = (await tester.runAsync(
+      () => policy.addFolder(
+        second.path,
+        policy.authorize('admin-password')!,
+      ),
+    ))!;
     await open(tester, protected: true);
     await tester.tap(find.text('שמירה'));
-    await _waitFor(tester, () => find.text(
-      'בחירת תיקייה מאושרת ל-PDF',
-    ).evaluate().isNotEmpty);
+    await _waitFor(
+      tester,
+      () => find
+          .text(
+            'בחירת תיקייה מאושרת ל-PDF',
+          )
+          .evaluate()
+          .isNotEmpty,
+    );
     expect(find.byType(InputDialog), findsNothing);
     expect(find.byType(SaferModePasswordDialog), findsNothing);
     expect(picker.selections, 0);
     await tester.tap(find.text('\u2066${folder.path}\u2069'));
     await _waitFor(tester, () => closed);
     expect(saved, isTrue);
-    expect(File('${second.path}/stream-output.pdf').readAsBytesSync(), inputBytes);
+    expect(
+      File('${second.path}/stream-output.pdf').readAsBytesSync(),
+      inputBytes,
+    );
     expect(File('${output.path}/stream-output.pdf').existsSync(), isFalse);
     expect(picker.selections, 0);
     expect(picker.byteSaves, 0);
@@ -435,19 +459,29 @@ void main() {
     await approveOutput(tester);
     final policy = SaferPdfExportRepository();
     final second = Directory('${directory.path}/second')..createSync();
-    await tester.runAsync(() => policy.addFolder(
-      second.path,
-      policy.authorize('admin-password')!,
-    ));
+    await tester.runAsync(
+      () => policy.addFolder(
+        second.path,
+        policy.authorize('admin-password')!,
+      ),
+    );
     await open(tester, protected: true);
     await tester.tap(find.text('שמירה'));
-    await _waitFor(tester, () => find.byType(
-      SelectionDialog<SaferPdfExportFolder>,
-    ).evaluate().isNotEmpty);
-    await tester.tap(find.descendant(
-      of: find.byType(SelectionDialog<SaferPdfExportFolder>),
-      matching: find.text('ביטול'),
-    ));
+    await _waitFor(
+      tester,
+      () => find
+          .byType(
+            SelectionDialog<SaferPdfExportFolder>,
+          )
+          .evaluate()
+          .isNotEmpty,
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SelectionDialog<SaferPdfExportFolder>),
+        matching: find.text('ביטול'),
+      ),
+    );
     await _waitFor(tester, () => !settingsBlocked(tester));
     expect(closed, isFalse);
     expect(File('${output.path}/stream-output.pdf').existsSync(), isFalse);
@@ -456,63 +490,91 @@ void main() {
     expect(hasStaging(), isFalse);
   });
 
-  testWidgets('an unavailable approved drive never falls back to the system picker', (
-    tester,
-  ) async {
-    final folder = await approveOutput(tester);
-    File(folder.markerPath).deleteSync();
-    await open(tester, protected: true);
-    await tester.tap(find.text('שמירה'));
-    await _waitFor(tester, () => find.text(
-      PdfMessages.saferPdfExportUnavailable,
-    ).evaluate().isNotEmpty);
-    expect(picker.selections, 0);
-    expect(picker.byteSaves, 0);
-    expect(closed, isFalse);
-    expect(File('${output.path}/stream-output.pdf').existsSync(), isFalse);
-    expect(hasStaging(), isFalse);
-  });
-
-  testWidgets('revoking an approval during generation prevents final publication', (
-    tester,
-  ) async {
-    final folder = await approveOutput(tester);
-    final original = File('${output.path}/stream-output.pdf')
-      ..writeAsStringSync('keep');
-    final pending = Completer<Uint8List>();
-    await open(tester, create: () => pending.future, protected: true);
-    try {
+  testWidgets(
+    'an unavailable approved drive never falls back to the system picker',
+    (
+      tester,
+    ) async {
+      final folder = await approveOutput(tester);
+      File(folder.markerPath).deleteSync();
+      await open(tester, protected: true);
       await tester.tap(find.text('שמירה'));
-      await _waitFor(tester, hasStaging);
-      final policy = SaferPdfExportRepository();
-      await tester.runAsync(() => policy.removeFolder(
-        folder.id,
-        policy.authorize('admin-password')!,
-      ));
-      pending.complete(inputBytes);
-      await _waitFor(tester, () => find.text(
-        PdfMessages.saferPdfExportUnavailable,
-      ).evaluate().isNotEmpty);
-      expect(original.readAsStringSync(), 'keep');
-      expect(File('${output.path}/stream-output (1).pdf').existsSync(), isFalse);
-      expect(hasStaging(), isFalse);
-      expect(closed, isFalse);
+      await _waitFor(
+        tester,
+        () => find
+            .text(
+              PdfMessages.saferPdfExportUnavailable,
+            )
+            .evaluate()
+            .isNotEmpty,
+      );
       expect(picker.selections, 0);
-    } finally {
-      if (!pending.isCompleted) pending.complete(inputBytes);
-      await dispose(tester);
-    }
-  });
+      expect(picker.byteSaves, 0);
+      expect(closed, isFalse);
+      expect(File('${output.path}/stream-output.pdf').existsSync(), isFalse);
+      expect(hasStaging(), isFalse);
+    },
+  );
+
+  testWidgets(
+    'revoking an approval during generation prevents final publication',
+    (
+      tester,
+    ) async {
+      final folder = await approveOutput(tester);
+      final original = File('${output.path}/stream-output.pdf')
+        ..writeAsStringSync('keep');
+      final pending = Completer<Uint8List>();
+      await open(tester, create: () => pending.future, protected: true);
+      try {
+        await tester.tap(find.text('שמירה'));
+        await _waitFor(tester, hasStaging);
+        final policy = SaferPdfExportRepository();
+        await tester.runAsync(
+          () => policy.removeFolder(
+            folder.id,
+            policy.authorize('admin-password')!,
+          ),
+        );
+        pending.complete(inputBytes);
+        await _waitFor(
+          tester,
+          () => find
+              .text(
+                PdfMessages.saferPdfExportUnavailable,
+              )
+              .evaluate()
+              .isNotEmpty,
+        );
+        expect(original.readAsStringSync(), 'keep');
+        expect(
+          File('${output.path}/stream-output (1).pdf').existsSync(),
+          isFalse,
+        );
+        expect(hasStaging(), isFalse);
+        expect(closed, isFalse);
+        expect(picker.selections, 0);
+      } finally {
+        if (!pending.isCompleted) pending.complete(inputBytes);
+        await dispose(tester);
+      }
+    },
+  );
 
   testWidgets('approved folders do not bypass publisher PDF restrictions', (
     tester,
   ) async {
     await approveOutput(tester);
     final pending = Completer<SeforimRepository?>();
-    BookProtectionRepository.instance.debugRepositoryFor = (_) => pending.future;
+    BookProtectionRepository.instance.debugRepositoryFor = (_) =>
+        pending.future;
     addTearDown(BookProtectionRepository.instance.debugReset);
     try {
-      await open(tester, book: TextBook(title: 'stream-output'), protected: true);
+      await open(
+        tester,
+        book: TextBook(title: 'stream-output'),
+        protected: true,
+      );
       await tester.tap(find.text('שמירה'));
       await tester.pump();
       pending.complete(_ProtectedBookRepository());
@@ -534,14 +596,22 @@ void main() {
     await SettingsRepository().updateProtectedModeEnabled(true);
     await open(tester, protected: true);
     await tester.tap(find.text('שמירה'));
-    await _waitFor(tester, () => find.byType(
-      SaferModePasswordDialog,
-    ).evaluate().isNotEmpty);
+    await _waitFor(
+      tester,
+      () => find
+          .byType(
+            SaferModePasswordDialog,
+          )
+          .evaluate()
+          .isNotEmpty,
+    );
     expect(picker.selections, 0);
-    await tester.tap(find.descendant(
-      of: find.byType(SaferModePasswordDialog),
-      matching: find.text('ביטול'),
-    ));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SaferModePasswordDialog),
+        matching: find.text('ביטול'),
+      ),
+    );
     await _waitFor(tester, () => !settingsBlocked(tester));
     expect(output.listSync(), isEmpty);
     expect(closed, isFalse);
@@ -554,15 +624,23 @@ void main() {
     await Settings.setValue<int>('key-print-destination', 1);
     await open(tester, text: true, protected: true);
     await tester.tap(find.text('שמירה'));
-    await _waitFor(tester, () => find.byType(
-      SaferModePasswordDialog,
-    ).evaluate().isNotEmpty);
+    await _waitFor(
+      tester,
+      () => find
+          .byType(
+            SaferModePasswordDialog,
+          )
+          .evaluate()
+          .isNotEmpty,
+    );
     expect(picker.selections, 0);
     expect(picker.byteSaves, 0);
-    await tester.tap(find.descendant(
-      of: find.byType(SaferModePasswordDialog),
-      matching: find.text('ביטול'),
-    ));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SaferModePasswordDialog),
+        matching: find.text('ביטול'),
+      ),
+    );
     await _waitFor(tester, () => !settingsBlocked(tester));
     expect(
       output.listSync().whereType<File>().where(
@@ -574,20 +652,26 @@ void main() {
     expect(hasStaging(), isFalse);
   });
 
-  testWidgets('turning Safer Mode off keeps the ordinary folder and name chooser', (
-    tester,
-  ) async {
-    await approveOutput(tester);
-    await SettingsRepository().updateProtectedModeEnabled(false);
-    await open(tester);
-    await tester.tap(find.text('שמירה'));
-    await chooseName(tester);
-    await _waitFor(tester, () => closed);
-    expect(picker.selections, 1);
-    expect(picker.byteSaves, 0);
-    expect(saved, isTrue);
-    expect(File('${output.path}/stream-output.pdf').readAsBytesSync(), inputBytes);
-  });
+  testWidgets(
+    'turning Safer Mode off keeps the ordinary folder and name chooser',
+    (
+      tester,
+    ) async {
+      await approveOutput(tester);
+      await SettingsRepository().updateProtectedModeEnabled(false);
+      await open(tester);
+      await tester.tap(find.text('שמירה'));
+      await chooseName(tester);
+      await _waitFor(tester, () => closed);
+      expect(picker.selections, 1);
+      expect(picker.byteSaves, 0);
+      expect(saved, isTrue);
+      expect(
+        File('${output.path}/stream-output.pdf').readAsBytesSync(),
+        inputBytes,
+      );
+    },
+  );
 
   testWidgets('late protection never turns Save into a print request', (
     tester,

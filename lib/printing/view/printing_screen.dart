@@ -2080,7 +2080,8 @@ class _PrintingScreenState extends State<PrintingScreen> {
     final cancellation = _exportCancellation!;
     if (!mounted || cancellation.isCancelled) return false;
     final approvedFolders = SaferPdfExportRepository();
-    final approvedPdf = selectedFormat == _ExportFormat.pdf &&
+    final approvedPdf =
+        selectedFormat == _ExportFormat.pdf &&
         (Platform.isWindows || Platform.isLinux || Platform.isMacOS) &&
         !_mobileExports.isSupported &&
         approvedFolders.usesApprovedFolders;
