@@ -74,6 +74,7 @@ Widget _wrap(
   Widget child, {
   SettingsState? settings,
   _FakeSettingsBloc? settingsBloc,
+  _FakePersonalNotesBloc? notesBloc,
 }) => MaterialApp(
   home: MultiBlocProvider(
     providers: [
@@ -81,7 +82,7 @@ Widget _wrap(
         value: settingsBloc ?? _FakeSettingsBloc(settings),
       ),
       BlocProvider<PersonalNotesBloc>.value(
-        value: _FakePersonalNotesBloc(),
+        value: notesBloc ?? _FakePersonalNotesBloc(),
       ),
     ],
     child: Scaffold(body: child),
@@ -95,38 +96,72 @@ void main() {
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
 
-  testWidgets('זום בכרטיסיית מפרשי PDF שולח צעדים לשני הכיוונים', (
+  testWidgets('זום במפרשי PDF נשאר בכרטיסייה ואינו משנה את אותו ספר בטאב אחר', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1600, 900);
     tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    final sourceTab = PdfBookTab(
-      book: PdfBook(title: 'PDF בדיקה', path: '/tmp/book.pdf'),
-      pageNumber: 1,
-    );
-    addTearDown(sourceTab.dispose);
-    final settingsBloc = _FakeSettingsBloc();
-    addTearDown(settingsBloc.close);
+    addTearDown(tester.view.reset);
+    final book = PdfBook(title: 'PDF בדיקה', path: '/tmp/book.pdf');
+    final sourceTab = PdfBookTab(book: book, pageNumber: 1);
+    final otherSourceTab = PdfBookTab(book: book, pageNumber: 1);
     final tab = PdfCommentatorsTab(sourceTab: sourceTab);
+    final other = PdfCommentatorsTab(sourceTab: otherSourceTab);
+    final settingsBloc = _FakeSettingsBloc();
+    final notesBloc = _FakePersonalNotesBloc();
+    addTearDown(() async {
+      try {
+        await tester.pumpWidget(const SizedBox.shrink());
+      } finally {
+        try {
+          await _finishFontFixture(
+            tester,
+            Future.wait([settingsBloc.close(), notesBloc.close()]),
+          );
+        } finally {
+          tab.dispose();
+          other.dispose();
+          sourceTab.dispose();
+          otherSourceTab.dispose();
+        }
+      }
+    });
 
-    await tester.pumpWidget(
-      _wrap(PdfCommentatorsTabScreen(tab: tab), settingsBloc: settingsBloc),
-    );
+    Future<void> show(PdfCommentatorsTab active) async {
+      await tester.pumpWidget(
+        _wrap(
+          PdfCommentatorsTabScreen(key: ObjectKey(active), tab: active),
+          settingsBloc: settingsBloc,
+          notesBloc: notesBloc,
+        ),
+      );
+      await tester.pump();
+    }
+
+    double shownSize() =>
+        tester.widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel)).fontSize;
+    await show(tab);
+    expect(shownSize(), 22);
+    await tester.tap(find.byTooltip('הגדל את גודל הטקסט').first);
     await tester.pump();
     await tester.tap(find.byTooltip('הגדל את גודל הטקסט').first);
     await tester.pump();
+    expect(shownSize(), 26);
+    expect(tab.commentaryFontSizes.regular, 26);
+    expect(other.commentaryFontSizes.regular, isNull);
+    expect(sourceTab.commentaryFontSizes.regular, isNull);
+    expect(settingsBloc.events.whereType<AdjustCommentatorsFontSize>(), isEmpty);
+
+    await show(other);
+    expect(shownSize(), 22);
     await tester.tap(find.byTooltip('הקטן את גודל הטקסט').first);
     await tester.pump();
-
-    expect(
-      settingsBloc.events.whereType<AdjustCommentatorsFontSize>().map(
-        (event) => event.delta,
-      ),
-      [2.0, -2.0],
-    );
+    expect(shownSize(), 20);
+    expect(tab.commentaryFontSizes.regular, 26);
+    await show(tab);
+    expect(shownSize(), 26);
+    expect(settingsBloc.state.commentatorsFontSize, 22);
+    expect(settingsBloc.events.whereType<AdjustCommentatorsFontSize>(), isEmpty);
   });
 
   testWidgets('כותרת כרטיסיית מפרשי PDF מציינת את הכותרת הנוכחית '
@@ -556,9 +591,11 @@ void main() {
     sourceTab.currentTitle.value = 'פרק א';
     final settingsBloc = _FakeSettingsBloc();
     addTearDown(settingsBloc.close);
+    final tab = PdfCommentatorsTab(sourceTab: sourceTab);
+    addTearDown(tab.dispose);
     await tester.pumpWidget(
       _wrap(
-        PdfCommentatorsTabScreen(tab: PdfCommentatorsTab(sourceTab: sourceTab)),
+        PdfCommentatorsTabScreen(tab: tab),
         settingsBloc: settingsBloc,
       ),
     );
@@ -587,13 +624,19 @@ void main() {
         ? LogicalKeyboardKey.metaLeft
         : LogicalKeyboardKey.controlLeft;
     await press(ctrl, LogicalKeyboardKey.equal);
-    await press(ctrl, LogicalKeyboardKey.minus);
+    expect(tab.commentaryFontSizes.regular, 24);
     expect(
-      settingsBloc.events.whereType<AdjustCommentatorsFontSize>().map(
-        (event) => event.delta,
-      ),
-      [2.0, -2.0],
+      tester.widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel)).fontSize,
+      24,
     );
+    await press(ctrl, LogicalKeyboardKey.minus);
+    expect(tab.commentaryFontSizes.regular, isNull);
+    expect(
+      tester.widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel)).fontSize,
+      22,
+    );
+    expect(sourceTab.commentaryFontSizes.regular, isNull);
+    expect(settingsBloc.events.whereType<AdjustCommentatorsFontSize>(), isEmpty);
 
     // קיצור בלי modifier אינו פועל בזמן הקלדה בשדה החיפוש.
     final previousShortcut = Settings.getValue<String>(
@@ -904,4 +947,31 @@ void main() {
     final panel = tester.widget<NavSidePanel>(find.byType(NavSidePanel));
     expect(panel.isOpen, isFalse);
   });
+}
+
+Future<void> _finishFontFixture<T>(
+  WidgetTester tester,
+  Future<T> pending,
+) async {
+  var done = false;
+  Object? error;
+  StackTrace? stack;
+  pending.then<void>(
+    (_) {
+      done = true;
+    },
+    onError: (Object value, StackTrace trace) {
+      error = value;
+      stack = trace;
+      done = true;
+    },
+  );
+  for (var i = 0; i < 500 && !done; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 2)),
+    );
+    await tester.pump(Duration.zero);
+  }
+  expect(done, isTrue, reason: 'PDF commentary font fixture did not close');
+  if (error != null) Error.throwWithStackTrace(error!, stack!);
 }
