@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 15:43:03 UTC",
+  "as_of_utc": "2026-11-29 16:01:48 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -1774,13 +1774,9 @@
       },
       "validation": {
         "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
-        "flutter_run": 46275364873,
-        "checks": 44,
-        "failed": 0,
-        "pending": 0,
-        "actual_feature_menu_tests": 19,
-        "result": "All actual Flutter jobs and current-head checks passed; Ready verified.",
-        "verified_by": "worker_a",
+        "main_run": 46275364873,
+        "result": "Actual main Flutter and all applicable workflows passed after currentbase conflict repair;19feature/menu tests passed.",
+        "feature_tests": 19,
         "local_execution_claimed": false
       }
     },
@@ -4055,15 +4051,12 @@
         }
       ],
       "validation": {
-        "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
-        "flutter_run": 46266265974,
-        "flutter": "All real jobs passed",
+        "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+        "main_run": 46275286711,
+        "result": "Actual main Flutter and all applicable workflows passed.39feature tests and19semantic fixture tests passed first attempt.",
         "feature_tests": 39,
-        "semantic_plugin_tests": 19,
-        "activation_tests": 17,
-        "reporting_run": 46266265981,
-        "reporting": "846 tests+1skip passed; only two inherited formatting hunks failed",
-        "retry_note": "Existing semantic_compact_pardes_test failed once; all7 file tests passed built-in automatic retry. No manual rerun or assertion change.",
+        "semantic_fixture_tests": 19,
+        "builtin_retry": "Unrelated plugin_system_database_groups cleanup errno39; all26 file tests passed built-in retry. No manual rerun.",
         "local_execution_claimed": false
       },
       "workflows": [
@@ -4200,7 +4193,21 @@
         "retry": "All26 file tests passed built-in automatic retry",
         "manual_rerun": false,
         "production_change": false
-      }
+      },
+      "validation_history": [
+        {
+          "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
+          "flutter_run": 46266265974,
+          "flutter": "All real jobs passed",
+          "feature_tests": 39,
+          "semantic_plugin_tests": 19,
+          "activation_tests": 17,
+          "reporting_run": 46266265981,
+          "reporting": "846 tests+1skip passed; only two inherited formatting hunks failed",
+          "retry_note": "Existing semantic_compact_pardes_test failed once; all7 file tests passed built-in automatic retry. No manual rerun or assertion change.",
+          "local_execution_claimed": false
+        }
+      ]
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -4284,22 +4291,9 @@
       "review": "Worker B peer review clean; coordination with6268 heading target in progress.",
       "validation": {
         "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
-        "flutter_run": 46275358935,
-        "workflows_completed": 9,
-        "checks": {
-          "total": 42,
-          "success": 39,
-          "skipped": 3
-        },
-        "actual_feature_tests": {
-          "widgets": 25,
-          "source_cache": 9,
-          "total": 34,
-          "all_passed": true,
-          "widget_shard": 4,
-          "source_shard": 2
-        },
-        "reviewer": "worker_a",
+        "main_run": 46275358935,
+        "result": "Actual main Flutter and all applicable workflows passed.34/34feature tests verified in logs:25widget in shard4,9cache/source in shard2.",
+        "feature_tests": 34,
         "local_execution_claimed": false
       },
       "mergeable": true,
@@ -4480,37 +4474,10 @@
       "scope": "Portable-root retry regression and generated-spec sync, plus concrete ExternalActivationService startup/disposal race fix and native DB/engine lifecycle cleanup uncovered by Windows CI.",
       "validation": {
         "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
-        "flutter_run": 46275148428,
-        "workflow_count": 8,
-        "checks": 40,
-        "result": "All workflows/checks complete successfully; no pending/failing checks.",
-        "actual_flutter_jobs": {
-          "successful": 13,
-          "skipped": 2,
-          "successful_jobs": [
-            "Analyze",
-            "gate",
-            "Windows tests",
-            "Linux build",
-            "Windows build",
-            "Goldens",
-            "fiveLinuxshards",
-            "Detectnativechanges",
-            "CIresult"
-          ],
-          "skipped_reason": "Native updater/download assistant jobs not applicable per detect; signing native smoke tested separately."
-        },
-        "root_verified_at": "2026-11-29 15:11:04 UTC",
-        "ready_transition": "Owner markedReady; root verified current metadata draft:false.",
-        "local_execution_claimed": false,
-        "retry_disclosure": {
-          "file": "plugin_semantic_bridge_test.dart",
-          "line": 387,
-          "initial": "Expected1, received[] and timeout30s in shard2",
-          "retry": "All19 file tests passed built-in automatic retry",
-          "manual_rerun": false,
-          "followup": "worker_c checking whether known deterministic fixture repair is absent from shared support; no blind change or blocking currently passingReady."
-        }
+        "main_run": 46275148428,
+        "result": "Actual main Flutter and all applicable workflows passed.knownRoots regression passed in shard3;artwork obligation passed in shard1.",
+        "builtin_retry": "Old plugin_semantic_bridge fixture length1→[] first attempt; all19tests passed built-in retry. Deterministic fixture corrected independently in6268/b105. No manual rerun.",
+        "local_execution_claimed": false
       },
       "mergeable": true,
       "mergeable_state": "unstable",
@@ -4830,8 +4797,10 @@
       "owner": "worker_c",
       "scope": "18 files of shared CI recovery: Windows signing paths and shell parsing; six CI support files extracted from6278; seven release-contract tests. Preserves21 wiring tests andToolsSortMode from currentdev. No workflow changes, no knownRoots/6158 feature.",
       "validation": {
-        "head": "cb0cc5a38daa976f9a26193b30dddd8307fe605d",
-        "result": "Windows/Linux/macOS Signing Guard and applicable CI pending",
+        "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "main_run": 46275098055,
+        "result": "Actual main Flutter and all applicable signing/guard workflows passed on current head. All59 workflow contracts scanned; artwork obligation passed in shard1. Signing Guard Windows236pass/1skip, Linux/macOS235pass/2skip.",
+        "review": "WorkerA/C signing review; workerB extraction/currentbase review; final PowerShell matcher preserves fetch-before-compile and negative controls.",
         "local_execution_claimed": false
       },
       "checks": null,
@@ -4929,7 +4898,7 @@
           "recorded_at": "2026-11-29 14:53:11 UTC"
         }
       ],
-      "review": "A andC reviewed signing/release contracts;B reviewed extraction and live-base conflict resolution. Actual new-head CI pending.",
+      "review": "WorkerA/C signing review; workerB extraction/currentbase review; final PowerShell matcher preserves fetch-before-compile and negative controls.",
       "previous_job_observation": {
         "head": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
         "as_of": "2026-11-29 14:51:16 UTC",
@@ -4967,7 +4936,14 @@
         "as_of": "2026-11-29 15:15:53 UTC",
         "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
         "result": "Fresh root API verifies open, draft:false, merged:false and mergeable:true. No duplicate state mutation."
-      }
+      },
+      "validation_history": [
+        {
+          "head": "cb0cc5a38daa976f9a26193b30dddd8307fe605d",
+          "result": "Windows/Linux/macOS Signing Guard and applicable CI pending",
+          "local_execution_claimed": false
+        }
+      ]
     },
     {
       "repo": "Otzaria/otzaria",
@@ -5142,8 +5118,9 @@
         "head": "da8980e7c68a5910db61b05b20833bc05d9de334",
         "helper_tests": 19,
         "helper_shard": 4,
-        "result": "All19 helpers verified passing in actual log; reader widget scenarios awaitshard2.",
-        "other_actual_jobs": "Windows, both builds,Analyze,Goldens and4of5shards passed; no known functional failure."
+        "result": "19helper tests passed. First combined-reader light/360 widget case timed out after10minutes; shard2 cancelled after30minutes. Owner diagnosing. Other mainjobs passed.",
+        "other_actual_jobs": "Windows, both builds,Analyze,Goldens and4of5shards passed; no known functional failure.",
+        "remaining_tests_passed_claimed": false
       },
       "current_job_observation": {
         "head": "da8980e7c68a5910db61b05b20833bc05d9de334",
@@ -5168,6 +5145,20 @@
             "name": "Test (shard 2/5)"
           }
         ]
+      },
+      "ci_repair": {
+        "as_of": "2026-11-29 15:56:09 UTC",
+        "head": "da8980e7c68a5910db61b05b20833bc05d9de334",
+        "job": 141392930577,
+        "conclusion": "cancelled",
+        "feature_failure": "First6011 combined-reader light/360 case timed out10minutes; no feature assertion result before30minutejobcancellation.",
+        "separate_failure": "find_ref_personal_books_refresh_test.dart:267 expected2calls got4; workerC investigating baseline fixture.",
+        "owners": {
+          "6011": "worker_b",
+          "FindRef": "worker_c"
+        },
+        "format_commit": "4243beb1a06506000d6e528f622f3e239d73ddf8",
+        "rerun_without_fix": false
       }
     },
     {
@@ -5314,6 +5305,51 @@
         "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
         "result": "Owner marked Ready; root fresh API verifies open, unmerged, draft:false and mergeable. Current42 checks:37success,5validskips including newly created Automerge."
       }
+    },
+    {
+      "repo": "Otzaria/SeforimLibrary",
+      "number": 168,
+      "title": "מכילתא דרשב״י: תיקון האות המאומתת תוך שימור מזהים וקישורים (#5272)",
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/168",
+      "head": "2de031bb32a98dcd69424749cc8ad9485a4a08b3",
+      "branch": "codex/wip-5272-mekhilta-reviewed-text-20261129",
+      "base": "otzaria",
+      "baseSha": "5e1945856c573989fecde0838367214ef699d98e",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "owner": "worker_a",
+      "related_issues": [
+        5272
+      ],
+      "scope": "Single approved Mekhilta deRabbi Shimon barYochai Hoffmann1905 segment correction after ID allocation, guarded by edition/address/full content; preserves raw source keys and explicit version.",
+      "review": "WorkerC production review clean; workerB fixture review pending.",
+      "validation": {
+        "head": "2de031bb32a98dcd69424749cc8ad9485a4a08b3",
+        "result": "New Draft; actualCI started.8prepared regression tests not run locally.",
+        "tests_prepared": 8,
+        "local_execution_claimed": false
+      },
+      "workflows": [
+        {
+          "id": 46281332972,
+          "workflow_id": 225681697,
+          "name": "CI - Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46281332936,
+          "workflow_id": 313469847,
+          "name": "contract",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ]
     }
   ],
   "initial_issue_snapshot": [
@@ -9705,10 +9741,11 @@
   "queue_outcomes": {
     "worker_a": {
       "1172": {
-        "status": "draft_pr_ci_and_combined_navigation_fix",
+        "status": "ready_pr_verified_current_head",
         "evidence": "https://github.com/Otzaria/otzaria/issues/1172#issuecomment-7247392295",
         "finding": "4860 merged context-menu navigation for side commentary and page shape. Remaining explicit research gap is commentary below: callback null, need route to exact source-line card after build without changing selection, with same-commentator/two-paragraph regression. Optional separate jump action in filter list is different UI scope. Check overlap with 6223 before implementing.",
-        "pr": 6273
+        "pr": 6273,
+        "last_manager_update": "2026-11-29 16:00:32 UTC"
       },
       "1618": {
         "status": "maintainer_product_decision_pending",
@@ -9920,11 +9957,13 @@
         "next": "Use existing creation diagnostics on actual Windows failure; do not add duplicate installer, clear user data or change GPU based on HRESULT alone."
       },
       "5272": {
-        "status": "viable_verified_single_content_correction",
+        "status": "draft_pr_ci_pending",
         "issue": "https://github.com/Otzaria/otzaria/issues/5272",
         "evidence": "https://github.com/Otzaria/otzaria/issues/5272#issuecomment-7242385514",
         "finding": "Pinned-v41 research found87 candidate occurrences, not blanket errors. One verified against1905 Hoffmann printed page52: MekhiltaDeRabbiShimonBenYochai book286/line216095/index105/text[\"\"][13][22], יהורה→יהודה in רבי...ביר שמעון. Other candidates remain unverified.",
-        "next": "Inspect narrow edition/address/context correction path in generator and preserve raw line-key hash/IDs; no blanket replacement. C confirms lineKeyHashOverrides exists but no existing edition+address correction abstraction. Larger proofreading workflow still needs design."
+        "next": "Inspect narrow edition/address/context correction path in generator and preserve raw line-key hash/IDs; no blanket replacement. C confirms lineKeyHashOverrides exists but no existing edition+address correction abstraction. Larger proofreading workflow still needs design.",
+        "pr": "https://github.com/Otzaria/SeforimLibrary/pull/168",
+        "last_manager_update": "2026-11-29 16:00:32 UTC"
       },
       "5323": {
         "status": "partial_merged_pr",
@@ -10006,12 +10045,14 @@
         "next": "Compare exact failing card on actual selected database and its text-source counterpart; do not guess PDF or delete links."
       },
       "5938": {
-        "status": "viable_download_error_visibility_fix",
+        "status": "partial_ready_pr_error_visibility_only",
         "issue": "https://github.com/Otzaria/otzaria/issues/5938",
         "evidence": "https://github.com/Otzaria/otzaria/issues/5938#issuecomment-7242664994",
         "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "finding": "Live dialog still places EmptyLibraryError after target/storage components inside a scrollable body. Confirm already dispatches DownloadLibraryRequested and loading disables duplicate confirm. Visible-error regression can be constructed in a short dialog without knowing original network failure.",
-        "next": "Keep error/status visible on short dialog, test immediate/delayed failure and Enter/retry, preserve target/partials. Refs only unless actual private download failure is identified. Await UI runtime/screenshots."
+        "next": "Keep error/status visible on short dialog, test immediate/delayed failure and Enter/retry, preserve target/partials. Refs only unless actual private download failure is identified. Await UI runtime/screenshots.",
+        "pr": 6298,
+        "last_manager_update": "2026-11-29 16:00:32 UTC"
       },
       "5969": {
         "status": "related_fix_merged_but_report_coverage_unproven",
@@ -11933,7 +11974,7 @@
     "repo": "Otzaria/otzaria-library",
     "branch": "codex/ksk-pesachim-typo-5639",
     "remote_head": "a22d9f959e99036480cdc10285c7f8d609dd695b",
-    "status": "Only TSV is remote; noPR. Source upload blocked by tooling.",
+    "status": "Prior21.9MBsource upload remains technically blocked; now additionally externalY-PLONI ownership. NoPR. Do not duplicate. Functional importer alternative identified but not proven.",
     "path": "KSK/ספרים/אוצריא/תלמוד בבלי/ראשונים/קובץ שיטות קמאי/סדר מועד/קובץ שיטות קמאי על פסחים.txt",
     "expected_blob": "02645b924fee3972ef9b9817dbe01b1dbce1637c",
     "expected_tree": "3a7df9ea3d12eef348a8f5c866a56cb76a7a8e77",
@@ -11950,7 +11991,8 @@
       "result": "Unavailable: Browser access requires the originating browser context. Open ChatGPT in the browser with the connected extension and try again.",
       "actor": "worker_c",
       "effect": "One bounded bootstrap after reading browser skill; no tab, file edit, commit, upload or credential access."
-    }
+    },
+    "ownership_verified_at": "2026-11-29 16:00:32 UTC"
   },
   "partial_prs": [
     {
@@ -12092,8 +12134,8 @@
         ],
         "status": "Preflight5/5 complete; disposition is not claim of implementation."
       },
-      "latest_checkpoint": "013965747b643d0fa5582dfafd95099f0acf5a7b",
-      "url": "https://github.com/Otzaria/otzaria/blob/b9c653eb4e769fb6b1a7a160edbbda520e875ded/docs/issue-evidence/batch-20261129/worker-a-additional-triage.json",
+      "latest_checkpoint": "c1784084c4e4284f81538b25f21b430c376b8fc3",
+      "url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-worker-a-recovery-20261129-095232/docs/issue-evidence/batch-20261129/worker-a-6027-recovery-notes.json",
       "note": "Evidence formatting repaired; no source-code mutation.",
       "contents_note": "6273/6210 Ready with final evidence;6298ff8076;6112 unpub WIP due external ownership;4453 WIP2784e149, tests in progress, noPR."
     },
@@ -12123,10 +12165,10 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 15:51:03 UTC",
-    "managed_total": 50,
+    "as_of": "2026-11-29 15:59:12 UTC",
+    "managed_total": 51,
     "open_ready": 29,
-    "open_draft": 2,
+    "open_draft": 3,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
@@ -12139,6 +12181,11 @@
         "repo": "Otzaria/otzaria",
         "number": 6296,
         "head": "da8980e7c68a5910db61b05b20833bc05d9de334"
+      },
+      {
+        "repo": "Otzaria/SeforimLibrary",
+        "number": 168,
+        "head": "2de031bb32a98dcd69424749cc8ad9485a4a08b3"
       }
     ],
     "no_configured_checks": [
@@ -12429,9 +12476,9 @@
     "error": "No usable execution environment is available."
   },
   "active_work": {
-    "worker_a": "6273/2850 and6210/827 CI running.5938 WIPb4d9716d prepared, tests pending.4453 next preflight open/unassigned; fresh coverage map15:00:25 no explicit PR reference, seven reader wrapper overlaps.",
-    "worker_b": "6278/95bb CI running;6011/7fc reviewed and prepared;6158/0c9 WIP16 unrun source regressions, UI not yet added.",
-    "worker_c": "6290/4779,6268/9365,6223/a856 CI running.6162/8 reviewed WIP follows;6288 reproduction remains later."
+    "worker_a": "5272 Draft SeforimLibrary168/2de031 CI+fixture review;4453 implementation next.5639 newly assigned external Y-PLONI; alternative remains unproven and unpublished.",
+    "worker_b": "6011 Draft6296/da898: diagnosing firstreader test timeout; exact formatter patch prepared.6158 rebind WIP89a reviewed,16repository+17UI cases not yet run; follows6011.",
+    "worker_c": "6223/af7 main Flutter+40spacing+13toolbar tests pass;3native workflows pending. Diagnosing baseline FindRef debounce failure from6296;6162/8 reviewed clean WIP30800 follows."
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
@@ -15605,12 +15652,14 @@
     "worker_a": [
       5826,
       6157,
-      5323
+      5323,
+      5938
     ],
     "worker_b": [
       6158,
       5619,
-      6129
+      6129,
+      6011
     ],
     "worker_c": [
       6162,
@@ -16338,6 +16387,13 @@
       "external_pr": 6267,
       "action": "Do not duplicate title-location chooser."
     },
+    "5639": {
+      "as_of": "2026-11-29 15:59:12 UTC",
+      "assignees": [
+        "Y-PLONI"
+      ],
+      "disposition": "External Y-PLONI ownership; do not duplicate. Unpublished large-source WIP preserved. Functional importer alternative found but unproven; not completed."
+    },
     "6112": {
       "state": "open",
       "assignees": [
@@ -16407,16 +16463,22 @@
     },
     "5272": {
       "owner": "worker_a",
-      "status": "Open/unassigned; checking accessible authoritative source and import identity preservation",
+      "status": "Draft;CI and fixture review pending",
       "scope": "One-character correction only after ID allocation, explicit source-version preservation.",
       "next": "Check SeforimLibrary pipeline and raw line-key/ID preservation; not a simpleCSV change.",
       "source": "Full authoritative Sefaria source and schema available at archive3f101363; edition and exact segment match research.",
-      "wip": "SeforimLibrary a8647b90",
+      "wip": "2de031bb",
       "files": 5,
       "review_next": "Pipeline regressions for IDs,links,versions,anchors being written.",
       "external_overlap": "PR100 touches3samefiles but its hunks change publicationplace/year, separately.",
-      "published": false,
-      "local_execution_claimed": false
+      "published": true,
+      "local_execution_claimed": false,
+      "production_review": "WorkerC clean",
+      "tests_prepared": 8,
+      "test_scope": "Authoritative source/schema fixture and SQLite pipeline; IDs,links,versions preserved.",
+      "fixture_review_pending": "worker_b",
+      "pr": "https://github.com/Otzaria/SeforimLibrary/pull/168",
+      "head": "2de031bb32a98dcd69424749cc8ad9485a4a08b3"
     },
     "6162_8": {
       "owner": "worker_c",
@@ -16438,6 +16500,39 @@
       "review": "Core,UI wiring andfixtures reviewed; focusedcleanupreview completed.",
       "published": false,
       "local_execution_claimed": false
+    }
+  },
+  "ready_ci_metadata_audit": {
+    "as_of": "2026-11-29 15:52:07 UTC",
+    "checked_ready_prs": 29,
+    "new_failure_or_pending": 0,
+    "unconfigured_repository": "Otzaria/flutter-quill#1",
+    "superseded_cancellations": 15,
+    "note": "Initial check-run listing includes cancelled older runs. Workflow histories keyed by workflow_id+event, sorted by created_at then descending runid, verify later successful runs for those gates. No reruns or mutations performed."
+  },
+  "latest_file_coverage": {
+    "repo": "Otzaria/otzaria",
+    "as_of": "2026-11-29 15:50:06 UTC",
+    "open_prs": 64,
+    "errors": []
+  },
+  "coordinated_remaining_scope": {
+    "source_relations": {
+      "owners": {
+        "ui": "worker_b",
+        "data_direction": "worker_c"
+      },
+      "issues": [
+        6011,
+        6029
+      ],
+      "note": "6296 covers explicit provenance2 only. Ambiguous/quoted/rank0 or1 edges must not become structural navigation. Remaining producer provenance work coordinated with6029; no full-closure claim."
+    },
+    "download_error": {
+      "owner": "worker_a",
+      "issue": 5938,
+      "ready_pr": 6298,
+      "note": "Error visibility fixed and tested. Unknown original download-failure cause remains separate; do not report complete original failure diagnosis."
     }
   }
 }
