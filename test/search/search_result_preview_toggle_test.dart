@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/view/book_preview_panel.dart';
@@ -27,6 +28,8 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
+import 'package:otzaria/widgets/controls/bar_button.dart';
+import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -58,6 +61,7 @@ void main() {
     ValueListenable<double>? layoutWidth,
     ThemeData? theme,
     TextScaler? textScaler,
+    List<AppTopBarItem> Function(bool)? extraTrailingItems,
   }) async {
     final searchBloc = providedSearchBloc ?? _StaticSearchBloc(_searchState());
     final settingsBloc = _MockSettingsBloc();
@@ -106,6 +110,7 @@ void main() {
             hasQuery: true,
             onEditSearch: () {},
             countsBuilder: (_, _) => const Text('תוצאה אחת'),
+            extraTrailingItems: extraTrailingItems,
             resultsBuilder: buildResults,
             facetPane: const SizedBox.expand(),
           ),
@@ -597,6 +602,69 @@ void main() {
     return value;
   }
 
+  for (final appearance in ['light', 'dark', 'white']) {
+    for (final width in [320.0, 360.0, 800.0]) {
+      testWidgets(
+        '6080 כל פעולות הסרגל נגישות ב-$appearance ברוחב $width',
+        (tester) async {
+          final available = layoutWidth(tester, width);
+          final calls = <int>[];
+          final seed = appearance == 'white'
+              ? AppSeedColors.white
+              : AppSeedColors.defaultLight;
+          final brightness = appearance == 'dark'
+              ? Brightness.dark
+              : Brightness.light;
+          await pumpResults(
+            tester,
+            showPreviewPane: true,
+            layoutWidth: available,
+            theme: AppThemeData.light(
+              AppThemeData.createColorScheme(seed, brightness),
+              variant: AppThemeVariant.ofSeed(seed),
+              compactMenuMode: false,
+            ),
+            textScaler: const TextScaler.linear(1.3),
+            extraTrailingItems: (_) => [
+              for (var i = 0; i < 3; i++)
+                AppTopBarItem(
+                  widget: BarButton.icon(
+                    tooltip: 'פעולה $i',
+                    icon: Icons.sort,
+                    onPressed: () => calls.add(i),
+                  ),
+                ),
+            ],
+          );
+          await tester.pump(AppTokens.animPanelSlide);
+          final layoutBounds = tester.getRect(
+            find.byType(SearchResultsLayout),
+          );
+          final topBar = tester.widget<AppTopBar>(find.byType(AppTopBar));
+          expect(topBar.secondaryRow != null, width < 600);
+          for (final tooltip in [
+            'הסתר תצוגה מקדימה',
+            'פעולה 0',
+            'פעולה 1',
+            'פעולה 2',
+          ]) {
+            final button = find.byTooltip(tooltip);
+            expect(button.hitTestable(), findsOneWidget);
+            final bounds = tester.getRect(button);
+            expect(bounds.left, greaterThanOrEqualTo(layoutBounds.left));
+            expect(bounds.right, lessThanOrEqualTo(layoutBounds.right));
+          }
+          for (var i = 0; i < 3; i++) {
+            await tester.tap(find.byTooltip('פעולה $i'));
+            await tester.pump();
+          }
+          expect(calls, [0, 1, 2]);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+
   for (final width in [360.0, 799.0, 800.0, 1000.0]) {
     testWidgets('6080 לחיצה מציגה preview לפי ההעדפה ברוחב $width', (
       tester,
@@ -612,6 +680,8 @@ void main() {
       expect(previewPane(tester).isOpen, isTrue);
       expect(harness.tabsBloc.openedTabs, isEmpty);
       expect(find.byTooltip('הסתר תצוגה מקדימה'), findsOneWidget);
+      // זיהוי הספר יכול להסתיים בפריים האחרון של הניקוז; מודדים לאחר ההחלקה.
+      await tester.pump(AppTokens.animPanelSlide);
       final bounds = tester.getRect(find.byType(BookPreviewPanel));
       final region = tester.getRect(find.byType(SearchResultsLayout));
       expect(bounds.left, greaterThanOrEqualTo(region.left - 0.01));

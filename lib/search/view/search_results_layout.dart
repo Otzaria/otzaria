@@ -22,6 +22,9 @@ import 'package:otzaria/theme/app_motion.dart';
 /// בדיוק כשאין מקום לשני ה-dropdown ברוחב מלא.
 const double _kMenusCollapseWidth = 900;
 
+/// ברוחב זה השאילתה ויעדי המגע זקוקים לשורות נפרדות.
+const double _kActionsWrapWidth = 600;
+
 /// פריסת מסך תוצאות החיפוש, משותפת לחיפוש הרגיל ולחיפוש החכם: סרגל עליון
 /// עם מילות החיפוש והמונים, חלונית הקטגוריות והתוצאות.
 class SearchResultsLayout extends StatefulWidget {
@@ -128,7 +131,12 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
           }
         }
         final collapseMenus = constraints.maxWidth < _kMenusCollapseWidth;
-        if (isNarrow) return _buildForSmallScreens(collapseMenus);
+        if (isNarrow) {
+          return _buildForSmallScreens(
+            collapseMenus,
+            separateActions: constraints.maxWidth < _kActionsWrapWidth,
+          );
+        }
         return _buildForWideScreens(collapseMenus);
       },
     );
@@ -139,14 +147,20 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
   BoxDecoration _resultsDecoration(BuildContext context) =>
       BoxDecoration(color: AppSurfaces.panelBackground(context));
 
-  Widget _buildForSmallScreens(bool collapseMenus) {
+  Widget _buildForSmallScreens(
+    bool collapseMenus, {
+    required bool separateActions,
+  }) {
     return Container(
       clipBehavior: Clip.hardEdge,
       decoration: const BoxDecoration(),
       child: Column(
         children: [
           ?widget.header,
-          _buildSearchTopBar(collapseMenus: collapseMenus),
+          _buildSearchTopBar(
+            collapseMenus: collapseMenus,
+            separateActions: separateActions,
+          ),
           ...widget.banners,
           Expanded(
             child: Stack(
@@ -270,8 +284,13 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
   Widget _buildSearchTopBar({
     required bool collapseMenus,
     bool isWideLayout = false,
+    bool separateActions = false,
   }) {
     final hasQuery = widget.hasQuery;
+    final actions = hasQuery
+        ? widget.extraTrailingItems?.call(collapseMenus) ?? <AppTopBarItem>[]
+        : <AppTopBarItem>[];
+    final isCompact = AppDensity.of(context).isCompact;
     return AppTopBar(
       minCenterWidth: ReaderNavCenter.minTitleWidth,
       leadingItems: [
@@ -300,9 +319,26 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                 dividerBefore: true,
                 widget: _buildPreviewToggleButton(),
               ),
-              ...?widget.extraTrailingItems?.call(collapseMenus),
+              if (!separateActions) ...actions,
             ]
           : const [],
+      secondaryRow: separateActions && actions.isNotEmpty
+          ? Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppTopBar.horizontalPadding(isCompact),
+                0,
+                AppTopBar.horizontalPadding(isCompact),
+                AppTokens.spaceXS,
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppTopBar.itemSpacing(isCompact),
+                runSpacing: AppTokens.spaceXS,
+                children: [for (final action in actions) action.widget],
+              ),
+            )
+          : null,
     );
   }
 

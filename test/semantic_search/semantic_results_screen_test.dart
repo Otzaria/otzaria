@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
@@ -977,6 +978,8 @@ void main() {
       expect(previewPane(tester).isOpen, isTrue);
       expect(harness.tabs.opened, isEmpty);
       expect(find.byTooltip('הסתר תצוגה מקדימה'), findsOneWidget);
+      // זיהוי הספר יכול להסתיים בפריים האחרון של הניקוז; מודדים לאחר ההחלקה.
+      await tester.pump(AppTokens.animPanelSlide);
       final bounds = tester.getRect(find.byType(BookPreviewPanel));
       final region = tester.getRect(find.byType(SearchResultsLayout));
       expect(bounds.left, greaterThanOrEqualTo(region.left - 0.01));
@@ -990,18 +993,22 @@ void main() {
       tester,
     ) async {
       final available = previewLayoutWidth(tester, width);
-      final harness = await pumpScreen(tester, layoutWidth: available);
-      await tester.tap(firstPreviewResult());
-      await settle(tester);
+      try {
+        final harness = await pumpScreen(tester, layoutWidth: available);
+        await tester.tap(firstPreviewResult());
+        await settle(tester);
 
-      expect(harness.tab.previewTarget.value, isNull);
-      expect(harness.tabs.opened, hasLength(1));
-      expect(
-        (harness.tabs.opened.single.tab as TextBookTab).book.title,
-        'ספר 1',
-      );
-      expect(find.byTooltip('הצג תצוגה מקדימה'), findsOneWidget);
-      expect(tester.takeException(), isNull);
+        expect(harness.tab.previewTarget.value, isNull);
+        expect(harness.tabs.opened, hasLength(1));
+        expect(
+          (harness.tabs.opened.single.tab as TextBookTab).book.title,
+          'ספר 1',
+        );
+        expect(find.byTooltip('הצג תצוגה מקדימה'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      } finally {
+        SemanticDwellBinding.resetForTesting();
+      }
     });
   }
 
