@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 23:49:19 UTC",
+  "as_of_utc": "2026-11-29 23:50:25 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8915,7 +8915,7 @@
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "owner": "worker_b",
@@ -9136,7 +9136,19 @@
         "source": "worker_b exact blob review",
         "change": "Exactly9formatter blobs from peer-reviewed7b6e candidate; no other change; preserve external head"
       },
-      "bad": []
+      "bad": [],
+      "checks": 66,
+      "ready_verified_at": "2026-11-29 23:50:25 UTC",
+      "ready_evidence": {
+        "source": "worker_b full jobs and root independent current-head15workflow+66check metadata",
+        "new_feature_cases": 31,
+        "tabs_bloc_cases": 141,
+        "plugin_group_cases": 26,
+        "first_test_attempt": true,
+        "windows_assertions": 384,
+        "native_lifecycle_cycles": 50,
+        "old_crash_cause": "Unproven; diagnostic change is observability only"
+      }
     },
     {
       "repo": "Otzaria/otzaria",
@@ -17758,10 +17770,10 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 23:49:19 UTC",
+    "as_of": "2026-11-29 23:50:25 UTC",
     "managed_total": 72,
-    "open_ready": 45,
-    "open_draft": 8,
+    "open_ready": 46,
+    "open_draft": 7,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
@@ -17769,11 +17781,6 @@
         "repo": "Otzaria/otzaria",
         "number": 6334,
         "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325"
-      },
-      {
-        "repo": "Otzaria/otzaria",
-        "number": 6341,
-        "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -18163,7 +18170,7 @@
   },
   "active_work": {
     "worker_a": "4449 reviewed bookshelf implementation preparing PR;6358 current-head CI pending;6347 Ready external QA preserved.6351 reviewed patch blocked by engine write403.",
-    "worker_b": "6341 all15workflows passed, final Ready preflight;6359 Signing pending;6368 QA failure under repair;4165 production and44tests backed up.",
+    "worker_b": "6341 Ready after complete CI;6359 Signing pending;6368 one-file formatter repair;4165 implementation44tests andUItests in progress.",
     "worker_c": "6370 hover preview Draft published,38cases awaiting CI;6361 Apple iOS pending;3577 claimed and active.6334/6348 actual Windows manual acceptance remains.",
     "worker_a_3855": {
       "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
@@ -20740,13 +20747,9 @@
     },
     "late_discovered": 3,
     "late_triage_completed": 3,
-    "total_preflight_completed": 250,
+    "total_preflight_completed": 253,
     "late_pending": [],
-    "continuing_pending": [
-      6346,
-      6349,
-      6364
-    ],
+    "continuing_pending": [],
     "continuing_disposition_note": "All7newlyeligible issues have evidence-backed dispositions or active implementation plans; this does not mean they are fixed."
   },
   "seforim_pr_file_coverage": {
@@ -27044,26 +27047,16 @@
       "external_url": "https://github.com/Otzaria/otzaria/pull/6369"
     },
     "6346": {
-      "number": 6346,
-      "title": "[דיווח מהתוכנה] צורת הדף חלונית מרחפת.",
-      "url": "https://github.com/Otzaria/otzaria/issues/6346",
-      "updated_at": "2026-11-29T21:35:01Z",
-      "comments": 1,
-      "state": "open",
-      "assignees": [],
-      "status": "Pending short preflight from existing research comments",
-      "owner": "worker_c"
+      "owner": "worker_c",
+      "status": "Preflight complete; needs current-build screenshot of missing line",
+      "source_url": "https://github.com/Otzaria/otzaria/issues/6346#issuecomment-7262990078",
+      "evidence": "Research says search/actions in dev via5196/5363 and commentary marker via4782; verify current repro before duplicatefix"
     },
     "6349": {
-      "number": 6349,
-      "title": "[דיווח מהתוכנה] אין הרבה מפרשים על שבת, במקום שאמורים להיות כל המפרשים",
-      "url": "https://github.com/Otzaria/otzaria/issues/6349",
-      "updated_at": "2026-11-29T21:38:24Z",
-      "comments": 2,
-      "state": "open",
-      "assignees": [],
-      "status": "Pending short preflight from existing research comments",
-      "owner": "worker_c"
+      "owner": "worker_c",
+      "status": "Preflight complete; needs actual reporter database and reproduction details",
+      "source_url": "https://github.com/Otzaria/otzaria/issues/6349#issuecomment-7263034270",
+      "evidence": "Research correction withdraws prior packaging diagnosis; testedarchive not reporterDB. Need PDF/text,page,all-commentaries screenshot,libraryversion/hash"
     },
     "6351": {
       "number": 6351,
@@ -27092,10 +27085,9 @@
     },
     "6364": {
       "owner": "worker_a",
-      "status": "Pending short preflight after4449",
-      "observed_open_unassigned_at": "2026-11-29 23:31:06 UTC",
-      "research_comments": 1,
-      "scope": "Cannot download books"
+      "status": "Preflight complete; missing endpoint/certificate chain/download phase",
+      "source_url": "https://github.com/Otzaria/otzaria/issues/6364#issuecomment-7264511202",
+      "evidence": "OnlyCERTIFICATE_VERIFY_FAILED shown; dev678 loads3bundles beforedownload.6306metadataerrorchange doesnotproveCAfix; no speculativecertbypass"
     }
   },
   "live_issue_refresh": {
@@ -27117,11 +27109,7 @@
       6364
     ],
     "existing_dispositions_preserved": true,
-    "pending_preflight_known": [
-      6346,
-      6349,
-      6364
-    ]
+    "pending_preflight_known": []
   },
   "shared_ci_support_updates": {
     "printing_export": {
