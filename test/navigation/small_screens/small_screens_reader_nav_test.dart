@@ -196,45 +196,54 @@ void main() {
     );
   }
 
-  // תפריט ההיסטוריה מוסיף 21px לכפתור החזרה. ב-675 ארבעת החיצים עוברים
-  // יחד ל"עוד" גם במחשב; הם עדיין פעילים, והיסטוריית הקריאה נשארת נגישה.
-  testWidgets(
-    'קורא 675×640: ניווט מתוך "עוד" וחזרה דרך תפריט ההיסטוריה',
-    (tester) async {
-      await _pumpReader(tester, const Size(675, 640));
-      final lines = tester
-          .widget<ReaderBackButton>(find.byType(ReaderBackButton))
-          .lines;
-      final before = lines.captureAnchor()!.line;
-      expect(await _arrowsInBar(tester, _readerArrows), isFalse);
-      await tester.tap(find.byTooltip('הקטע הבא'));
-      await _settle(tester);
-      expect(lines.captureAnchor()!.line, before + 1);
-      expect(lines.history.value.back!.line, before);
+  // בחלונות צרים כל ארבע פעולות הניווט עוברות יחד ל"עוד".
+  // גם שם אפשר לנווט ולחזור למיקום המדויק דרך תפריט ההיסטוריה.
+  for (final width in [360.0, 675.0]) {
+    testWidgets(
+      'קורא ${width.toInt()}×640: ניווט מתוך "עוד" וחזרה דרך תפריט ההיסטוריה',
+      (tester) async {
+        await _pumpReader(tester, Size(width, 640));
+        final lines = tester
+            .widget<ReaderBackButton>(find.byType(ReaderBackButton))
+            .lines;
+        final before = lines.captureAnchor()!.line;
+        expect(await _arrowsInBar(tester, _readerArrows), isFalse);
+        for (final tooltip in _readerArrows) {
+          final action = find.byTooltip(tooltip);
+          expect(action.hitTestable(), findsOneWidget);
+          final bounds = tester.getRect(action);
+          expect(bounds.left, greaterThanOrEqualTo(0));
+          expect(bounds.right, lessThanOrEqualTo(width));
+        }
+        await tester.tap(find.byTooltip('הקטע הבא'));
+        await _settle(tester);
+        expect(lines.captureAnchor()!.line, before + 1);
+        expect(lines.history.value.back!.line, before);
 
-      // שורת החיצים מאפשרת כמה צעדים בלי לסגור את "עוד". סוגרים אותו לפני
-      // פתיחת תפריט ההיסטוריה שבסרגל, כמו בשימוש רגיל.
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await _settle(tester);
-      expect(find.byTooltip('הקטע הבא'), findsNothing);
-      await tester.tap(find.byTooltip('מיקומים קודמים בספר'));
-      await _settle(tester);
-      final previous = find.text('פסקה ${before + 1}');
-      expect(previous, findsOneWidget);
-      final bounds = tester.getRect(previous);
-      expect(bounds.left, greaterThanOrEqualTo(0));
-      expect(bounds.right, lessThanOrEqualTo(675));
-      await tester.tap(previous);
-      await _settle(tester);
-      expect(lines.captureAnchor()!.line, before);
-      expect(lines.history.value.forward!.line, before + 1);
-      expect(tester.takeException(), isNull);
-    },
-    variant: const TargetPlatformVariant(<TargetPlatform>{
-      TargetPlatform.android,
-      TargetPlatform.windows,
-    }),
-  );
+        // שורת החיצים מאפשרת כמה צעדים בלי לסגור את "עוד". סוגרים אותו לפני
+        // פתיחת תפריט ההיסטוריה שבסרגל, כמו בשימוש רגיל.
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await _settle(tester);
+        expect(find.byTooltip('הקטע הבא'), findsNothing);
+        await tester.tap(find.byTooltip('מיקומים קודמים בספר'));
+        await _settle(tester);
+        final previous = find.text('פסקה ${before + 1}');
+        expect(previous, findsOneWidget);
+        final bounds = tester.getRect(previous);
+        expect(bounds.left, greaterThanOrEqualTo(0));
+        expect(bounds.right, lessThanOrEqualTo(width));
+        await tester.tap(previous);
+        await _settle(tester);
+        expect(lines.captureAnchor()!.line, before);
+        expect(lines.history.value.forward!.line, before + 1);
+        expect(tester.takeException(), isNull);
+      },
+      variant: const TargetPlatformVariant(<TargetPlatform>{
+        TargetPlatform.android,
+        TargetPlatform.windows,
+      }),
+    );
+  }
 
   // אחרי תוספת הרוחב, ב-700 חיצי המחשב נכנסים ואילו יעדי המגע הגדולים
   // נשארים ב"עוד". _arrowsInBar מאמת את רוחב המרכז בפועל ועותק יחיד לכל חץ.
