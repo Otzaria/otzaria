@@ -154,11 +154,11 @@ dependencies:
   markdown: ^7.3.1
   # המשך מתוחזק של flutter_markdown המקורי, עם API תואם.
   flutter_markdown_plus: ^1.0.12
-  # TODO: לחזור ל-pub.dev אחרי שחרור singerdmx/flutter-quill#2787 (cursorWidth, #2531)
-  # ותיקון קיצורי readOnly מתוך Otzaria/flutter-quill#1 (#6108).
+  # TODO: לחזור ל-pub.dev אחרי שחרור singerdmx/flutter-quill#2787 ו-Otzaria/flutter-quill#1.
+  # הפורק האישי נעול ל-SHA עד למיזוג תיקון קיצורי readOnly (#6108).
   flutter_quill:
     git:
-      url: https://github.com/Otzaria/flutter-quill
+      url: https://github.com/yom-chadash/flutter-quill
       ref: b6642877fec85ad7674fa4212648fee945353554
   # הפורק Otzaria/flutter_inappwebview מתוחזק אצלנו (upstream אינו פעיל).
   # כל ה-overrides מוצמדים לאותו קומיט.
