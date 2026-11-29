@@ -1,0 +1,92 @@
+{
+  "repo": "Otzaria/otzaria-library",
+  "as_of": "2026-11-29 19:10:20 UTC",
+  "full_inventory_as_of": "2026-11-29 19:06:49 UTC",
+  "rows": [
+    {
+      "number": 1745,
+      "title": "תיקון: אחיעזר (יוד) — אחיעזר (יוד), סימן יג, א",
+      "head": "022ffbcd6c4870f59b3e3e7834d9803ae0344063",
+      "baseSha": "6d8bb7fbe5ed0de1672a6352acaf41a6d3c43bd7",
+      "files": [
+        "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/אחרונים/אחיעזר/אחיעזר (יוד).txt"
+      ]
+    },
+    {
+      "number": 1744,
+      "title": "תיקון: טעמא דקרא — טעמא דקרא, נביאים, יהושע",
+      "head": "954d477da7513834464e723160ee6f843b32715c",
+      "baseSha": "6d8bb7fbe5ed0de1672a6352acaf41a6d3c43bd7",
+      "files": [
+        "MoreBooks/ספרים/אוצריא/תנך/מחברי זמננו/טעמא דקרא.txt"
+      ]
+    },
+    {
+      "number": 1743,
+      "title": "תיקון: ילקוט מעם לועז - בראשית — ילקוט מעם לועז - בראשית, פרשת מקץ, פרק א",
+      "head": "9642bd58c7bf68244a516662797d078f3c0e06b0",
+      "baseSha": "6d8bb7fbe5ed0de1672a6352acaf41a6d3c43bd7",
+      "files": [
+        "yam-HaHachmaToOtzaria/ספרים/אוצריא/מדרש/אגדה/ילקוט מעם לועז/ילקוט מעם לועז - בראשית.txt"
+      ]
+    },
+    {
+      "number": 1742,
+      "title": "תיקון: קונטרס זכר למקדש — קונטרס זכר למקדש, דבר אל הקוראים מאת המו\"ל",
+      "head": "d8728dd0cdcc00d4ea38e4d913338bce7e8a105d",
+      "baseSha": "6d8bb7fbe5ed0de1672a6352acaf41a6d3c43bd7",
+      "files": [
+        "yam-HaHachmaToOtzaria/ספרים/אוצריא/הלכה/מערכות ועניינים/קונטרס זכר למקדש.txt"
+      ]
+    },
+    {
+      "number": 1741,
+      "title": "שיטות קמאי: הסרת אות עודפת שפיצלה תוצאות חיפוש (#5639)",
+      "head": "d327be289e6ce9c008fc63b69a727fac257a94b1",
+      "baseSha": "6d8bb7fbe5ed0de1672a6352acaf41a6d3c43bd7",
+      "files": [
+        "KSK/post_convert_fixes.tsv",
+        "KSK/ספרים/אוצריא/תלמוד בבלי/ראשונים/קובץ שיטות קמאי/סדר מועד/קובץ שיטות קמאי על פסחים.txt"
+      ]
+    },
+    {
+      "number": 1722,
+      "title": "קרדיט: סדר שמות ההקלדה במסעי היר״ח ומאמריו (#5760)",
+      "head": "4285952891425a561c02e55710205e860bd786a2",
+      "baseSha": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
+      "files": [
+        "ForDB/book_banners.csv"
+      ]
+    },
+    {
+      "number": 1716,
+      "title": "קטלוג: העברת פירושי ראב״ד וחפץ חיים לתיקיית ספרא (#6235)",
+      "head": "58d569ab9a2897c966829ee7047d499c0a762804",
+      "baseSha": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
+      "files": [
+        "ForDB/book_moves.csv"
+      ]
+    },
+    {
+      "number": 1707,
+      "title": "תיאורי מסכתות: החלת התקציר המאושר במשנה על בבלי, ירושלמי ותוספתא (#5826)",
+      "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
+      "baseSha": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
+      "files": [
+        ".github/data/locked_metadata.tsv",
+        "ForDB/sefaria_metadata_changes.csv"
+      ]
+    },
+    {
+      "number": 1706,
+      "title": "מידע על ספרים מהאתר: חידושי חתם סופר על תלמוד ירושלמי בבא בתרא",
+      "head": "744ab952a1662b74eebd252ad1da6b8f1f66b7cb",
+      "baseSha": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
+      "files": [
+        "ForDB/book_info.csv",
+        "ForDB/book_info_identity.json"
+      ]
+    }
+  ],
+  "errors": []
+}
