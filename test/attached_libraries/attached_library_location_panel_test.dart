@@ -231,10 +231,10 @@ Future<void> _withPanel(
         await tester.pump(Duration.zero);
       } finally {
         try {
-          if (!bloc.isClosed) await bloc.close();
+          if (!bloc.isClosed) await _finishClose(tester, bloc.close());
         } finally {
           try {
-            await repository.dispose();
+            await _finishClose(tester, repository.dispose());
             repository.loadingPaths.dispose();
           } finally {
             AttachedLibrariesRepository.instance = previousRepository;
@@ -317,6 +317,36 @@ Future<void> _menu(WidgetTester tester, _PanelFixture fixture) async {
   await tester.ensureVisible(more);
   await tester.tap(more);
   await tester.pumpAndSettle();
+}
+
+Future<void> _finishClose(
+  WidgetTester tester,
+  Future<void> closing,
+) async {
+  var completed = false;
+  Object? failure;
+  StackTrace? failureStack;
+  unawaited(
+    closing.then<void>(
+      (_) => completed = true,
+      onError: (Object error, StackTrace stack) {
+        failure = error;
+        failureStack = stack;
+        completed = true;
+      },
+    ),
+  );
+  // מניעים גם callbacks של זרמים בשעון הווידג'ט וגם השלמות ב-event loop.
+  // isClosed לבדו אינו מוכיח שהמשאב סיים לסגור את כל הזרמים.
+  final deadline = Stopwatch()..start();
+  while (!completed && deadline.elapsed < const Duration(seconds: 5)) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+  }
+  if (failure != null) Error.throwWithStackTrace(failure!, failureStack!);
+  expect(completed, isTrue, reason: 'Fixture streams must finish closing');
 }
 
 Future<void> _choose(
@@ -446,7 +476,7 @@ void main() {
         body: (fixture) async {
           await _choose(tester, fixture);
           if (closeBloc) {
-            await fixture.bloc.close();
+            await _finishClose(tester, fixture.bloc.close());
           } else {
             await tester.pumpWidget(const SizedBox.shrink());
           }
