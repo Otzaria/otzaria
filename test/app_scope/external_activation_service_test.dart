@@ -353,7 +353,8 @@ void main() {
           if (!cancellation.isCompleted) cancellation.complete();
           await svc.dispose().then<void>(
             (_) {},
-            onError: (Object error, StackTrace _) => expect(error, same(failure)),
+            onError: (Object error, StackTrace _) =>
+                expect(error, same(failure)),
           );
           await events.close();
         });
