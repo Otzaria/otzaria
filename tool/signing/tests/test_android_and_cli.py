@@ -93,6 +93,17 @@ class ApkSignerCertsTest(unittest.TestCase):
         with self.assertRaises(ApkFormatError):
             signer_fingerprints(self.write(bytes(data)))
 
+    def test_truncated_signing_block_entry_is_an_error(self):
+        data = bytearray(build_apk([[CERT_A]]))
+        index = data.index(struct.pack("<I", SCHEME_V2))
+        struct.pack_into("<Q", data, index - 8, len(data))
+        with self.assertRaisesRegex(ApkFormatError, "entry length"):
+            signer_fingerprints(self.write(bytes(data)))
+
+    def test_signer_without_a_certificate_is_an_error(self):
+        with self.assertRaisesRegex(ApkFormatError, "no certificate"):
+            signer_fingerprints(self.write(build_apk([[]])))
+
 
 class AuthorizedTest(unittest.TestCase):
     ANDROID = "3F8F3260622BCC744645700AD9A0E802BD0AB222E865D51310B82347D23774F3"

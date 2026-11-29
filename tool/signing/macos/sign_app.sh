@@ -6,9 +6,7 @@
 #
 # Order: every nested Mach-O file (deepest first), then every nested bundle
 # (.framework/.xpc/.appex/.bundle/.app, deepest first), and the app last with its
-# entitlements. `--deep` is not used for signing: each piece is signed explicitly,
-# so nothing is skipped or signed twice with different metadata. `--deep` is only
-# used by verify_app.sh as an additional check.
+# entitlements. `--deep` is only used by verify_app.sh.
 set -euo pipefail
 
 app=${1:?usage: sign_app.sh <App.app> <identity> <entitlements>}
@@ -23,25 +21,29 @@ if [ -n "${MACOS_SIGNING_KEYCHAIN:-}" ] && [ "$identity" != "-" ]; then
 fi
 # Keep what Xcode put on a nested binary (entitlements, flags). The designated requirement is NOT kept:
 # an old one names the previous certificate and would make the new signature invalid.
-preserve=(--preserve-metadata=entitlements,flags)
+preserve=( '--preserve-metadata=entitlements,flags' )
 
-depth() { awk -F/ '{print NF}' <<<"$1"; }
 signed=0
 
 # 1. Loose Mach-O files, deepest first. Symlinks are skipped (find -type f).
+files=$(find "$app/Contents" -type f -print | awk -F/ '{print NF "\t" $0}' | sort -rn | cut -f2-)
 while IFS= read -r file; do
-  if file -b "$file" | grep -q 'Mach-O'; then
+  [ -n "$file" ] || continue
+  description=$(file -b "$file")
+  if [[ $description == *Mach-O* ]]; then
     codesign "${sign_args[@]}" "${preserve[@]}" "$file"
     signed=$((signed + 1))
   fi
-done < <(find "$app/Contents" -type f -print | awk -F/ '{print NF "\t" $0}' | sort -rn | cut -f2-)
+done <<< "$files"
 
 # 2. Nested bundles, deepest first (the app itself is signed last, below).
+bundles=$(find "$app/Contents" \( -name '*.framework' -o -name '*.xpc' -o -name '*.appex' -o -name '*.bundle' -o -name '*.app' \) -type d -print \
+          | awk -F/ '{print NF "\t" $0}' | sort -rn | cut -f2-)
 while IFS= read -r bundle; do
+  [ -n "$bundle" ] || continue
   codesign "${sign_args[@]}" "${preserve[@]}" "$bundle"
   signed=$((signed + 1))
-done < <(find "$app/Contents" \( -name '*.framework' -o -name '*.xpc' -o -name '*.appex' -o -name '*.bundle' -o -name '*.app' \) -type d -print \
-          | awk -F/ '{print NF "\t" $0}' | sort -rn | cut -f2-)
+done <<< "$bundles"
 
 # 3. The app, with its entitlements (re-signing without them would strip them).
 codesign "${sign_args[@]}" --entitlements "$entitlements" "$app"

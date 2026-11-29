@@ -20,7 +20,7 @@ trap 'rm -rf "$work"' EXIT
 
 leaf_sha256() { # <path> -> prints the SHA-256 of the leaf certificate, or "adhoc"
   local path=$1
-  if codesign -dvv "$path" 2>&1 | grep -q 'Signature=adhoc'; then echo adhoc; return; fi
+  if codesign -dvv "$path" 2>&1 | grep 'Signature=adhoc' >/dev/null; then echo adhoc; return; fi
   rm -f "$work"/cert*
   codesign -d --extract-certificates="$work/cert" "$path" 2>/dev/null || { echo none; return; }
   [ -f "$work/cert0" ] || { echo none; return; }
@@ -38,21 +38,33 @@ check_one() {
 
 problems=0; checked=0
 if [ -d "$target" ]; then
+  files=$(find "$target/Contents" \( -type f -o -type d \
+    \( -name '*.framework' -o -name '*.xpc' -o -name '*.appex' -o -name '*.bundle' -o -name '*.app' \) \) -print)
   while IFS= read -r file; do
-    if file -b "$file" | grep -q 'Mach-O'; then
-      checked=$((checked + 1))
-      check_one "$file" || problems=$((problems + 1))
+    [ -n "$file" ] || continue
+    if [ -f "$file" ]; then
+      description=$(file -b "$file")
+      [[ $description == *Mach-O* ]] || continue
     fi
-  done < <(find "$target/Contents" -type f)
+    checked=$((checked + 1))
+    if ! codesign --verify --strict "$file" || ! check_one "$file"; then
+      problems=$((problems + 1))
+    fi
+  done <<< "$files"
 fi
 checked=$((checked + 1))
 check_one "$target" || problems=$((problems + 1))
 
-# Entitlements must survive signing: compare the entitlement keys with the source plist.
 if [ -n "${VERIFY_ENTITLEMENTS_FILE:-}" ]; then
-  want_keys=$(grep -o '<key>[^<]*</key>' "$VERIFY_ENTITLEMENTS_FILE" | sort)
-  got_keys=$(codesign -d --entitlements :- "$target" 2>/dev/null | grep -o '<key>[^<]*</key>' | sort || true)
-  if [ "$want_keys" != "$got_keys" ]; then
+  codesign -d --entitlements :- "$target" >"$work/entitlements.plist"
+  if ! python3 - "$VERIFY_ENTITLEMENTS_FILE" "$work/entitlements.plist" <<'PY'
+import plistlib
+import sys
+
+with open(sys.argv[1], "rb") as source, open(sys.argv[2], "rb") as signed:
+    sys.exit(plistlib.load(source) != plistlib.load(signed))
+PY
+  then
     echo "::error::entitlements of $target differ from $VERIFY_ENTITLEMENTS_FILE"; problems=$((problems + 1))
   fi
 fi

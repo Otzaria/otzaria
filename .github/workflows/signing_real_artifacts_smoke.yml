@@ -16,6 +16,7 @@ on:
       - 'feat/signing-*'
     paths:
       - 'tool/signing/**'
+      - '.github/workflows/build-and-announce.yml'
       - '.github/workflows/signing_real_artifacts_smoke.yml'
   workflow_dispatch:
 
@@ -27,7 +28,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
   android:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: published APK verifies against the production keyring
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -69,6 +78,8 @@ jobs:
           EOF
 
   linux:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: published RPM signed in the release build container
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -114,6 +125,8 @@ jobs:
           echo "$out" | grep -Eqi 'NOT OK|BAD|MISSING' || { echo "tampered RPM was not flagged"; exit 1; }
 
   windows:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: published Windows install tree
     runs-on: windows-latest
     timeout-minutes: 30
@@ -184,6 +197,8 @@ jobs:
         run: ./tool/signing/windows/remove_certificate.ps1
 
   macos:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: published macOS app bundle
     runs-on: macos-latest
     timeout-minutes: 30

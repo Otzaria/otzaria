@@ -603,52 +603,6 @@ jobs:
             --dir "build\windows\x64\runner\Release" --architecture x64
           if ($LASTEXITCODE -ne 0) { throw "release stamp failed" }
 
-      # חתימת קוד (docs/security/code-signing.md): רצה רק כשהסוד קיים (הרצה ידנית
-      # עם מפתחות החתימה). בלעדיו הבנייה זהה לקודמת. התעודה נטענת לחנות זמנית
-      # בלי אפשרות ייצוא ומוסרת בסוף (remove_certificate), גם בכישלון.
-      - name: Import the Windows signing certificate
-        if: env.SIGN_WINDOWS == 'true'
-        shell: pwsh
-        env:
-          WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
-          WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
-          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
-          SIGNING_TEST_FINGERPRINTS_WINDOWS: ${{ vars.SIGNING_TEST_FINGERPRINTS_WINDOWS }}
-        run: |
-          $fingerprints = @(python tool/signing/cli.py authorized --purpose windows --require)
-          if ($LASTEXITCODE -ne 0) { throw 'no authorized Windows signing key in the keyring' }
-          ./tool/signing/windows/import_certificate.ps1 -ExpectedSha256 $fingerprints
-
-      # כל קובץ PE חדש של אוצריא נחתם אחרי הקומפילציה והחותם (Stamp) ולפני האריזה:
-      # ה-ZIP, המתקינים והמניפסט נגזרים מהתיקייה הזו. חתימות ספק קיימות לא נדרסות;
-      # flutter_windows.dll (המנוע המותאם, SHA-256 מקובע) אינו נחתם.
-      - name: Sign the Windows binaries (x64)
-        if: env.SIGN_WINDOWS == 'true'
-        shell: pwsh
-        run: |
-          ./tool/signing/windows/sign_tree.ps1 -Root "build\windows\x64\runner\Release" -Exclude flutter_windows.dll
-          ./tool/signing/windows/verify_signatures.ps1 -Root "build\windows\x64\runner\Release" `
-            -ExpectedSha256 $env:WINDOWS_SIGNING_SHA256 -AllowUnsigned flutter_windows.dll -AllowVendorSignatures
-          if ($LASTEXITCODE -ne 0) { throw 'Windows signature verification failed' }
-
-      - name: Zip Windows build
-        shell: pwsh
-        run: |
-          $relDir = Get-ChildItem -Directory build\windows |
-                    Where-Object { Test-Path "$($_.FullName)\runner\Release" } |
-                    Select-Object -First 1 -ExpandProperty FullName
-          if (-not $relDir) { throw 'Release directory not found' }
-          Compress-Archive -Path "$relDir\runner\Release\*" -DestinationPath otzaria-windows.zip
-          # portable.marker הופך את ה-ZIP לנייד באמת: כל הנתונים נשמרים
-          # בתיקיית otzaria_data ליד ה-EXE (ראה lib/core/app_paths.dart →
-          # isPortable). ה-marker מתווסף ל-ZIP בלבד ולא לתיקיית Release —
-          # המתקינים (regular/full) נבנים מאותה תיקייה בהמשך ואסור
-          # שההתקנות הרגילות יהפכו לניידות.
-          $marker = Join-Path $env:RUNNER_TEMP 'portable.marker'
-          New-Item -ItemType File -Path $marker -Force | Out-Null
-          Compress-Archive -Path $marker -Update -DestinationPath otzaria-windows.zip
-
-
       # תוספים מצורפים למתקין — הרשימה ב-lib/plugins/services/bundled_plugin_ids.dart
       # (רשימה ריקה = השלב לא עושה דבר). ראה docs/bundled_plugins.md.
       - name: Download bundled plugins for installers
@@ -688,10 +642,48 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item installer\zstd.exe build\windows\x64\runner\Release\zstd.exe -Force
-          # ה-ZIP נארז לפני ש-zstd הוכן, ולכן הוא מתווסף אליו כאן: המניפסט
-          # נגזר מתיקיית הבנייה, והשניים חייבים לתאר אותה קבוצת קבצים.
-          Compress-Archive -Path build\windows\x64\runner\Release\zstd.exe -Update -DestinationPath otzaria-windows.zip
           Write-Host "zstd.exe staged for differential updates"
+
+      # חתימת קוד (docs/security/code-signing.md): רצה רק כשהסוד קיים (הרצה ידנית
+      # עם מפתחות החתימה). בלעדיו הבנייה זהה לקודמת. התעודה נטענת לחנות זמנית
+      # בלי אפשרות ייצוא ומוסרת בסוף (remove_certificate), גם בכישלון.
+      - name: Import the Windows signing certificate
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
+          SIGNING_TEST_FINGERPRINTS_WINDOWS: ${{ vars.SIGNING_TEST_FINGERPRINTS_WINDOWS }}
+        run: |
+          $fingerprints = @(python tool/signing/cli.py authorized --purpose windows --require)
+          if ($LASTEXITCODE -ne 0) { throw 'no authorized Windows signing key in the keyring' }
+          ./tool/signing/windows/import_certificate.ps1 -ExpectedSha256 $fingerprints
+
+      # כל קובץ PE חדש של אוצריא נחתם אחרי הקומפילציה והחותם (Stamp) ולפני האריזה:
+      # ה-ZIP, המתקינים והמניפסט נגזרים מהתיקייה הזו. חתימות ספק קיימות לא נדרסות;
+      # flutter_windows.dll (המנוע המותאם, SHA-256 מקובע) אינו נחתם.
+      - name: Sign the Windows binaries (x64)
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/sign_tree.ps1 -Root "build\windows\x64\runner\Release" -Exclude flutter_windows.dll
+          ./tool/signing/windows/verify_signatures.ps1 -Root "build\windows\x64\runner\Release" `
+            -ExpectedSha256 $env:WINDOWS_SIGNING_SHA256 -AllowUnsigned flutter_windows.dll -AllowVendorSignatures
+          if ($LASTEXITCODE -ne 0) { throw 'Windows signature verification failed' }
+
+      - name: Zip Windows build
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath otzaria-windows.zip
+          # portable.marker הופך את ה-ZIP לנייד באמת: כל הנתונים נשמרים
+          # בתיקיית otzaria_data ליד ה-EXE (ראה lib/core/app_paths.dart →
+          # isPortable). ה-marker מתווסף ל-ZIP בלבד ולא לתיקיית Release —
+          # המתקינים (regular/full) נבנים מאותה תיקייה בהמשך ואסור
+          # שההתקנות הרגילות יהפכו לניידות.
+          $marker = Join-Path $env:RUNNER_TEMP 'portable.marker'
+          New-Item -ItemType File -Path $marker -Force | Out-Null
+          Compress-Archive -Path $marker -Update -DestinationPath otzaria-windows.zip
 
       # המתקין הרגיל נבנה ב-build_windows_installer: הוא מטמיע את מניפסטי חלקי
       # הספרייה והאינדקס, שנבנים ב-build_library_assets.
@@ -701,7 +693,7 @@ jobs:
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
           Write-Host "Building FULL installer with library and VC++ Redistributable..."
-          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1) installer\otzaria_full.iss
+          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) installer\otzaria_full.iss
           if ($LASTEXITCODE -ne 0) {
             throw "FULL installer build failed"
           }
@@ -750,7 +742,7 @@ jobs:
           $tag = & ./tool/version/release_tag.ps1 $version '${{ github.ref }}' '${{ github.run_number }}'
           $env:OTZARIA_ASSISTANT_RELEASE_TAG = $tag
           & ./tool/release/fetch_assistant_art.ps1
-          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1) installer\download_assistant.iss
+          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) installer\download_assistant.iss
           if ($LASTEXITCODE -ne 0) {
             throw "Download Assistant build failed"
           }
@@ -1049,6 +1041,28 @@ jobs:
             --dir "build\windows\arm64\runner\Release" --architecture arm64
           if ($LASTEXITCODE -ne 0) { throw "release stamp failed" }
 
+      # אותו zstd.exe של x64 בדיוק: facebook/zstd אינו מפרסם בינארי
+      # Windows-ARM64, ו-Windows on ARM מריץ x64 באמולציה. הוא פורס כמה
+      # מגה-בתים בעדכון, ולכן האטת האמולציה חסרת משמעות. בלעדיו הבדיקה
+      # `differentialUpdateSupported` נכשלת וכל עדכון ARM64 הוא המתקין המלא.
+      - name: Stage zstd for small updates (ARM64)
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $apiHeaders = @{ Authorization = "Bearer $env:GH_TOKEN" }
+          $zstdRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/facebook/zstd/releases/latest" -Headers $apiHeaders
+          $zstdAsset = $zstdRelease.assets | Where-Object { $_.name -like "zstd-*-win64.zip" } | Select-Object -First 1
+          if (-not $zstdAsset) { throw "Could not find win64 zstd asset in latest release" }
+          Invoke-WebRequest -Uri $zstdAsset.browser_download_url -OutFile "$env:RUNNER_TEMP\zstd-win64.zip" -UseBasicParsing
+          Expand-Archive -Path "$env:RUNNER_TEMP\zstd-win64.zip" -DestinationPath "$env:RUNNER_TEMP\zstd_tmp" -Force
+          $zstdExe = Get-ChildItem -Path "$env:RUNNER_TEMP\zstd_tmp" -Filter "zstd.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $zstdExe) { throw "zstd.exe was not found inside downloaded archive" }
+          Copy-Item -Path $zstdExe -Destination "build\windows\arm64\runner\Release\zstd.exe" -Force
+          Write-Host "zstd.exe (x64, emulated) staged for differential updates"
+
       # חתימת קוד (docs/security/code-signing.md): רצה רק כשהסוד קיים (הרצה ידנית
       # עם מפתחות החתימה). בלעדיו הבנייה זהה לקודמת. התעודה נטענת לחנות זמנית
       # בלי אפשרות ייצוא ומוסרת בסוף (remove_certificate), גם בכישלון.
@@ -1076,28 +1090,6 @@ jobs:
           ./tool/signing/windows/verify_signatures.ps1 -Root "build\windows\arm64\runner\Release" `
             -ExpectedSha256 $env:WINDOWS_SIGNING_SHA256 -AllowUnsigned flutter_windows.dll -AllowVendorSignatures
           if ($LASTEXITCODE -ne 0) { throw 'Windows signature verification failed' }
-
-      # אותו zstd.exe של x64 בדיוק: facebook/zstd אינו מפרסם בינארי
-      # Windows-ARM64, ו-Windows on ARM מריץ x64 באמולציה. הוא פורס כמה
-      # מגה-בתים בעדכון, ולכן האטת האמולציה חסרת משמעות. בלעדיו הבדיקה
-      # `differentialUpdateSupported` נכשלת וכל עדכון ARM64 הוא המתקין המלא.
-      - name: Stage zstd for small updates (ARM64)
-        continue-on-error: true
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $apiHeaders = @{ Authorization = "Bearer $env:GH_TOKEN" }
-          $zstdRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/facebook/zstd/releases/latest" -Headers $apiHeaders
-          $zstdAsset = $zstdRelease.assets | Where-Object { $_.name -like "zstd-*-win64.zip" } | Select-Object -First 1
-          if (-not $zstdAsset) { throw "Could not find win64 zstd asset in latest release" }
-          Invoke-WebRequest -Uri $zstdAsset.browser_download_url -OutFile "$env:RUNNER_TEMP\zstd-win64.zip" -UseBasicParsing
-          Expand-Archive -Path "$env:RUNNER_TEMP\zstd-win64.zip" -DestinationPath "$env:RUNNER_TEMP\zstd_tmp" -Force
-          $zstdExe = Get-ChildItem -Path "$env:RUNNER_TEMP\zstd_tmp" -Filter "zstd.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
-          if (-not $zstdExe) { throw "zstd.exe was not found inside downloaded archive" }
-          Copy-Item -Path $zstdExe -Destination "build\windows\arm64\runner\Release\zstd.exe" -Force
-          Write-Host "zstd.exe (x64, emulated) staged for differential updates"
 
       - name: Zip Windows ARM64 build
         shell: pwsh
@@ -1184,7 +1176,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "FULL installer assets download failed" }
           Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "installer\MicrosoftEdgeWebview2Setup.exe"
           & ./tool/release/fetch_assistant_art.ps1
-          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1) /DAppArch=arm64 installer\otzaria_full.iss
+          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) /DAppArch=arm64 installer\otzaria_full.iss
           if ($LASTEXITCODE -ne 0) { throw "ARM64 FULL installer build failed" }
           Remove-Item -Path "installer\library_db" -Recurse -Force
 
@@ -1848,11 +1840,12 @@ jobs:
         run: |
           set -euo pipefail
           apt-get install -y --no-install-recommends gnupg python3
+          fingerprints=$(python3 tool/signing/cli.py authorized --purpose linux-rpm --require)
           authorized=()
-          while IFS= read -r fingerprint; do authorized+=(--authorized "$fingerprint"); done \
-            < <(python3 tool/signing/cli.py authorized --purpose linux-rpm --require)
-          mapfile -t packages < <(find dist -type f -name '*.rpm')
-          [ "${#packages[@]}" -gt 0 ] || { echo "::error::no RPM package to sign"; exit 1; }
+          while IFS= read -r fingerprint; do authorized+=(--authorized "$fingerprint"); done <<< "$fingerprints"
+          package_paths=$(find dist -type f -name '*.rpm')
+          [ -n "$package_paths" ] || { echo "::error::no RPM package to sign"; exit 1; }
+          mapfile -t packages <<< "$package_paths"
           bash tool/signing/linux/sign_rpm.sh "${authorized[@]}" "${packages[@]}"
 
       - name: Bundle WPE runtime into main bundle (raw + FULL)
@@ -2697,9 +2690,9 @@ jobs:
           SIGNING_TEST_FINGERPRINTS_MACOS: ${{ vars.SIGNING_TEST_FINGERPRINTS_MACOS }}
         run: |
           set -euo pipefail
-          # bash 3.2 on macOS has no mapfile
+          authorized=$(python3 tool/signing/cli.py authorized --purpose macos --require)
           fingerprints=()
-          while IFS= read -r fingerprint; do fingerprints+=("$fingerprint"); done \n            < <(python3 tool/signing/cli.py authorized --purpose macos --require)
+          while IFS= read -r fingerprint; do fingerprints+=("$fingerprint"); done <<< "$authorized"
           bash tool/signing/macos/import_identity.sh "${fingerprints[@]}"
 
       # כל שינוי בתוכן ה-bundle מבטל את חותם _CodeSignature, ואז Gatekeeper
@@ -3052,7 +3045,7 @@ jobs:
         run: |
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
-          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1) installer\otzaria.iss
+          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) installer\otzaria.iss
           if ($LASTEXITCODE -ne 0) {
             throw 'Regular installer build failed'
           }
@@ -3063,7 +3056,7 @@ jobs:
         run: |
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
-          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1) /DAppArch=arm64 installer\otzaria.iss
+          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) /DAppArch=arm64 installer\otzaria.iss
           if ($LASTEXITCODE -ne 0) {
             throw 'ARM64 installer build failed'
           }
