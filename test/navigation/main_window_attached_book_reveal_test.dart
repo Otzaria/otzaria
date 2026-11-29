@@ -30,6 +30,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/core/windowing/app_window_controller.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
@@ -79,6 +80,13 @@ void main() {
     await QueryLoader.initialize();
   });
   tearDownAll(() async {
+    final currentDirectory = p.normalize(p.absolute(Directory.current.path));
+    final root = p.normalize(p.absolute(dataRoot.path));
+    expect(
+      p.equals(root, currentDirectory) || p.isWithin(root, currentDirectory),
+      isFalse,
+      reason: 'תיקיית העבודה אינה יכולה להישאר בתוך תיקיית הבדיקה',
+    );
     AppPaths.debugOverrideDataRootPath(null);
     await dataRoot.delete(recursive: true);
   });
@@ -158,6 +166,27 @@ void main() {
             return repository;
           });
         });
+        // MainWindow הוא בעל התהליך גם כאן. משאירים את ניטור הקבצים אמיתי,
+        // אבל מודדים את סוף הביטול כדי שה-fixture לא ימחק תיקייה בעודו פעיל.
+        Future<void>? watcherStopped;
+        Stream<FileSystemEvent> watchDirectory(Directory directory) async* {
+          final stopped = Completer<void>();
+          watcherStopped = stopped.future;
+          try {
+            if (FileSystemEntity.isWatchSupported) {
+              yield* directory.watch();
+            }
+          } catch (error, stack) {
+            stopped.completeError(error, stack);
+            rethrow;
+          } finally {
+            if (!stopped.isCompleted) stopped.complete();
+          }
+        }
+
+        final activation = _TrackedExternalActivationService(
+          watchDirectory: watchDirectory,
+        );
         final calls = <String>[];
         final messenger = tester.binding.defaultBinaryMessenger;
         messenger.setMockMethodCallHandler(
@@ -247,6 +276,17 @@ void main() {
           try {
             await tester.pumpWidget(const SizedBox.shrink());
             await tester.pump();
+            // ה-Provider כבר קרא dispose. הקריאה השנייה עדיין ממתינה
+            // לאותו ביטול, גם אם start היה באמצע I/O בזמן unmount.
+            await _completeWithFrames(tester, activation.dispose());
+            final activationStarted = activation.started;
+            if (activationStarted != null) {
+              await _completeWithFrames(tester, activationStarted);
+            }
+            final stopped = watcherStopped;
+            if (stopped != null) {
+              await _completeWithFrames(tester, stopped);
+            }
             tab.dispose();
             await bookChanges.close();
             await changes.close();
@@ -277,6 +317,12 @@ void main() {
               PluginSystemDatabase.instance.close(),
             );
             expect(PluginSystemDatabase.instance.openDatabase, isNull);
+            // יצירת IndexingRepository ב-MainWindow מתחילה את מנוע החיפוש
+            // המשותף. חיבוריו לא שייכים ל-registry של מסד הספר שבבדיקה.
+            final search = TantivyDataProvider.instanceIfCreated;
+            if (search != null) {
+              await _completeWithFrames(tester, search.dispose());
+            }
           } finally {
             AttachedLibraryRegistry.startupGate = previousGate;
             AttachedLibrariesRepository.portableMigrationGate =
@@ -332,7 +378,7 @@ void main() {
                         create: (_) => _ShamorProgress(),
                       ),
                       Provider<ExternalActivationService>(
-                        create: (_) => ExternalActivationService(),
+                        create: (_) => activation,
                         dispose: (_, service) => service.dispose(),
                       ),
                     ],
@@ -430,6 +476,15 @@ Future<T> _completeWithFrames<T>(
   );
   if (error != null) Error.throwWithStackTrace(error!, errorStack!);
   return value;
+}
+
+class _TrackedExternalActivationService extends ExternalActivationService {
+  _TrackedExternalActivationService({super.watchDirectory});
+
+  Future<void>? started;
+
+  @override
+  Future<void> start() => started ??= super.start();
 }
 
 class _TextBookBloc extends MockBloc<TextBookEvent, TextBookState>
