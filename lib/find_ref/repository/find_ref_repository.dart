@@ -479,6 +479,7 @@ class FindRefRepository {
 
   /// מילות-דור של טוקן יחיד שמפעילות את מצב "דור + נושא".
   static const Map<String, CommentaryEra> _singleTokenEras = {
+    'גאונים': CommentaryEra.geonim,
     'ראשונים': CommentaryEra.rishonim,
     'אחרונים': CommentaryEra.acharonim,
   };

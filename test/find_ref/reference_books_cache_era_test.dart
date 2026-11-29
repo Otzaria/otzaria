@@ -245,4 +245,90 @@ void main() {
       [book.id],
     );
   });
+
+  test('גאונים מזוהים לפי מקטע הנתיב ולא לפי כותרת הספר', () {
+    seedBooks([
+      (
+        id: 21,
+        normalizedTitle: 'האמונות והדעות',
+        categoryPath: 'מחשבת ישראל, גאונים',
+      ),
+      (
+        id: 22,
+        normalizedTitle: 'דברי גאונים',
+        categoryPath: 'הלכה, אחרונים',
+      ),
+      (
+        id: 23,
+        normalizedTitle: 'ספר האמונות',
+        categoryPath: 'מחשבת ישראל, ראשונים',
+      ),
+      (
+        id: 24,
+        normalizedTitle: 'פירוש האמונות',
+        categoryPath: 'מחשבת ישראל, תורת הגאונים',
+      ),
+    ]);
+    expect(
+      cache.searchByEraAndTopic(
+        CommentaryEra.geonim,
+        const ['האמונות'],
+      ).map((hit) => hit.bookId),
+      [21],
+    );
+    expect(
+      cache.searchByEraAndTopic(
+        CommentaryEra.rishonim,
+        const ['האמונות'],
+      ).map((hit) => hit.bookId),
+      [23],
+    );
+    expect(
+      cache.searchByEraAndTopic(
+        CommentaryEra.geonim,
+        const ['גאונים'],
+      ),
+      isEmpty,
+    );
+  });
+
+  test('עדכון קטלוג מוציא ספר מראשונים ומכניס אותו לגאונים', () {
+    seedBooks([
+      (
+        id: 21,
+        normalizedTitle: 'האמונות והדעות',
+        categoryPath: 'מחשבת ישראל, ראשונים',
+      ),
+    ]);
+    expect(
+      cache.searchByEraAndTopic(
+        CommentaryEra.rishonim,
+        const ['האמונות'],
+      ).map((hit) => hit.bookId),
+      [21],
+    );
+    cache.clear();
+    BooksCache.instance.clear();
+    seedBooks([
+      (
+        id: 21,
+        normalizedTitle: 'האמונות והדעות',
+        categoryPath: 'מחשבת ישראל, גאונים',
+      ),
+    ]);
+    expect(
+      cache.searchByEraAndTopic(
+        CommentaryEra.rishonim,
+        const ['האמונות'],
+      ),
+      isEmpty,
+    );
+    expect(
+      cache.searchByEraAndTopic(
+        CommentaryEra.geonim,
+        const ['האמונות'],
+      ).map((hit) => hit.bookId),
+      [21],
+    );
+  });
 }

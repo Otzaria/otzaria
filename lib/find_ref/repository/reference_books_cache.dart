@@ -768,11 +768,12 @@ class ReferenceBooksCache {
     (buckets[era] ??= []).add(book);
   }
 
-  /// מסווג ספר לדור לפי segment בנתיב הקטגוריה. מכסה ראשונים/אחרונים/מחברי
-  /// זמננו — אלה היחידים שמופיעים כ-segment בעץ. ספרי-יסוד וקורפוס מקור
+  /// מסווג ספר לדור לפי segment בנתיב: גאונים/ראשונים/אחרונים/מחברי זמננו.
+  /// ספרי-יסוד וקורפוס מקור
   /// (תנ"ך/תלמוד) אינם מתויגים כך ולכן מוחזרים כ-[CommentaryEra.other].
   static CommentaryEra eraFromCategoryPath(String path) {
     final parts = path.split(', ');
+    if (parts.contains('גאונים')) return CommentaryEra.geonim;
     if (parts.contains('ראשונים')) return CommentaryEra.rishonim;
     if (parts.contains('אחרונים')) return CommentaryEra.acharonim;
     if (parts.contains('מחברי זמננו')) return CommentaryEra.modern;

@@ -81,12 +81,14 @@ class _CommentatorsSelectionPanelState
     extends State<CommentatorsSelectionPanel> {
   static const String _torahShebichtavTitle = '__TITLE_TORAH_SHEBICHTAV__';
   static const String _chazalTitle = '__TITLE_CHAZAL__';
+  static const String _geonimTitle = '__TITLE_GEONIM__';
   static const String _rishonimTitle = '__TITLE_RISHONIM__';
   static const String _acharonimTitle = '__TITLE_ACHARONIM__';
   static const String _modernTitle = '__TITLE_MODERN__';
   static const String _ungroupedTitle = '__TITLE_UNGROUPED__';
   static const String _torahShebichtavButton = '__BUTTON_TORAH_SHEBICHTAV__';
   static const String _chazalButton = '__BUTTON_CHAZAL__';
+  static const String _geonimButton = '__BUTTON_GEONIM__';
   static const String _rishonimButton = '__BUTTON_RISHONIM__';
   static const String _acharonimButton = '__BUTTON_ACHARONIM__';
   static const String _modernButton = '__BUTTON_MODERN__';
@@ -97,6 +99,7 @@ class _CommentatorsSelectionPanelState
   List<String> _commentatorsList = [];
   List<String> _torahShebichtav = [];
   List<String> _chazal = [];
+  List<String> _geonim = [];
   List<String> _rishonim = [];
   List<String> _acharonim = [];
   List<String> _modern = [];
@@ -197,6 +200,9 @@ class _CommentatorsSelectionPanelState
     final chazal = await _filterGroup(
       CommentatorGroup.groupByTitle(widget.groups, 'חז"ל').commentators,
     );
+    final geonim = await _filterGroup(
+      CommentatorGroup.groupByTitle(widget.groups, 'גאונים').commentators,
+    );
     final rishonim = await _filterGroup(
       CommentatorGroup.groupByTitle(widget.groups, 'ראשונים').commentators,
     );
@@ -221,6 +227,11 @@ class _CommentatorsSelectionPanelState
       merged.add(_chazalTitle);
       merged.add(_chazalButton);
       merged.addAll(chazal);
+    }
+    if (geonim.isNotEmpty) {
+      merged.add(_geonimTitle);
+      merged.add(_geonimButton);
+      merged.addAll(geonim);
     }
     if (rishonim.isNotEmpty) {
       merged.add(_rishonimTitle);
@@ -248,6 +259,7 @@ class _CommentatorsSelectionPanelState
     setState(() {
       _torahShebichtav = torahShebichtav;
       _chazal = chazal;
+      _geonim = geonim;
       _rishonim = rishonim;
       _acharonim = acharonim;
       _modern = modern;
@@ -264,6 +276,7 @@ class _CommentatorsSelectionPanelState
     return [
       ..._torahShebichtav,
       ..._chazal,
+      ..._geonim,
       ..._rishonim,
       ..._acharonim,
       ..._modern,
@@ -337,6 +350,8 @@ class _CommentatorsSelectionPanelState
         return 'תורה שבכתב';
       case _chazalTitle:
         return 'חז"ל';
+      case _geonimTitle:
+        return 'גאונים';
       case _rishonimTitle:
         return 'ראשונים';
       case _acharonimTitle:
@@ -363,6 +378,11 @@ class _CommentatorsSelectionPanelState
       'חז"ל',
     ).commentators.isNotEmpty)
       'חז"ל',
+    if (CommentatorGroup.groupByTitle(
+      widget.groups,
+      'גאונים',
+    ).commentators.isNotEmpty)
+      'גאונים',
     if (CommentatorGroup.groupByTitle(
       widget.groups,
       'ראשונים',
@@ -494,6 +514,8 @@ class _CommentatorsSelectionPanelState
         return (label: 'הצג את כל התורה שבכתב', commentators: _torahShebichtav);
       case _chazalButton:
         return (label: 'הצג את כל חז"ל', commentators: _chazal);
+      case _geonimButton:
+        return (label: 'הצג את כל הגאונים', commentators: _geonim);
       case _rishonimButton:
         return (label: 'הצג את כל הראשונים', commentators: _rishonim);
       case _acharonimButton:
