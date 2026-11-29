@@ -491,6 +491,20 @@ class PureChecksTest(unittest.TestCase):
                 self.assertEqual(got, code, out)
                 self.assertIn(text, out.splitlines()[-1])
 
+    def test_the_authorised_native_signers_come_from_the_keyring_per_method(self):
+        calls = []
+
+        def fake_authorized(purpose, artifact=None):
+            calls.append((purpose, artifact))
+            if purpose == "macos":
+                raise SigningError("no authorized macos signing key")
+            return {f"{purpose}-{artifact or 'any'}".upper()}
+
+        with patch("signing.cli.authorized", fake_authorized):
+            got = release_cli._native_fingerprints()
+        self.assertEqual(got, {"authenticode": {"WINDOWS-ANY"}, "rpm": {"LINUX-RPM-ANY"}, "apk-v2-v3": {"ANDROID-APK"}, "codesign": set()})
+        self.assertIn(("android", "apk"), calls, "an APK is checked against the APK entries only, not the AAB or Play keys")
+
     def test_decide_escapes_annotation_injection(self):
         evil = G.Finding("x", "100% bad\n::error::forged line\r")
         allowed, lines = G.decide([evil], "enforce")
