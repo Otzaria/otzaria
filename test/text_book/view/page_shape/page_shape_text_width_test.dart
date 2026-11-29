@@ -46,10 +46,12 @@ void main() {
     await Settings.setValue<bool>('page_shape_global_visibility_bottom', false);
   });
 
-  Future<void> pumpScreen(
+  Future<StubSettingsBloc> pumpScreen(
     WidgetTester tester, {
     required double textMaxWidth,
     bool applyTextMaxWidth = true,
+    bool perBook = false,
+    double? bookTextMaxWidth,
   }) async {
     await Settings.setValue<bool>(
       'page_shape_apply_text_max_width',
@@ -60,12 +62,17 @@ void main() {
     addTearDown(tester.view.reset);
 
     final book = TextBook(title: bookTitle);
-    final textBookBloc = StubTextBookBloc(_loadedState(book));
+    final textBookBloc = StubTextBookBloc(
+      _loadedState(book).copyWith(textMaxWidth: bookTextMaxWidth),
+    );
     final personalNotesBloc = StubPersonalNotesBloc(
       const PersonalNotesState.initial(),
     );
     final settingsBloc = StubSettingsBloc(
-      SettingsState.initial().copyWith(textMaxWidth: textMaxWidth),
+      SettingsState.initial().copyWith(
+        textMaxWidth: textMaxWidth,
+        enablePerBookSettings: perBook,
+      ),
     );
     final tab = TextBookTab(book: book, index: 0, blocOverride: textBookBloc);
     final navigationBloc = StubNavigationBloc(
@@ -103,6 +110,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    return settingsBloc;
   }
 
   testWidgets('ללא הגבלה (0) — תוכן הדף מתפרס על כל הרוחב', (tester) async {
@@ -119,6 +127,66 @@ void main() {
     expect(rect.width, lessThanOrEqualTo(900 + 1));
     // ממורכז: שוליים דומים משני הצדדים.
     expect((rect.left - (screenWidth - rect.right)).abs(), lessThan(40));
+  });
+
+  testWidgets('רוחב הספר חל על כל הדף וכיבוי המדיניות משעה אותו', (
+    tester,
+  ) async {
+    final settings = await pumpScreen(
+      tester,
+      textMaxWidth: 900,
+      bookTextMaxWidth: 600,
+      perBook: true,
+    );
+    final viewer = find.byType(SimpleTextViewer);
+    expect(tester.getSize(viewer).width, inInclusiveRange(500, 601));
+
+    settings.emit(settings.state.copyWith(enablePerBookSettings: false));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(viewer).width, inInclusiveRange(800, 901));
+
+    settings.emit(settings.state.copyWith(enablePerBookSettings: true));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(viewer).width, inInclusiveRange(500, 601));
+  });
+
+  testWidgets('רוחב מלא מפורש לספר גובר על רוחב כללי מוגבל', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      textMaxWidth: 900,
+      bookTextMaxWidth: 0,
+      perBook: true,
+    );
+    expect(
+      tester.getSize(find.byType(SimpleTextViewer)).width,
+      greaterThan(screenWidth * 0.9),
+    );
+  });
+
+  testWidgets('ספר ללא התאמה יורש את הרוחב הכללי גם כשהשמירה מופעלת', (
+    tester,
+  ) async {
+    await pumpScreen(tester, textMaxWidth: 900, perBook: true);
+    expect(
+      tester.getSize(find.byType(SimpleTextViewer)).width,
+      inInclusiveRange(800, 901),
+    );
+  });
+
+  testWidgets('מתג צורת הדף כבוי משעה גם רוחב שנשמר לספר', (tester) async {
+    await pumpScreen(
+      tester,
+      textMaxWidth: 900,
+      bookTextMaxWidth: 600,
+      perBook: true,
+      applyTextMaxWidth: false,
+    );
+    expect(
+      tester.getSize(find.byType(SimpleTextViewer)).width,
+      greaterThan(screenWidth * 0.9),
+    );
   });
 
   testWidgets('המתג כבוי (ברירת המחדל) — ההגדרה אינה חלה על הדף', (
