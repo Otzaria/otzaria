@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 10:24:46 UTC",
+  "as_of_utc": "2026-11-29 10:34:33 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
   "managed_prs": [
@@ -2906,7 +2906,7 @@
       "branch": "codex/6173-highlight-selection-range",
       "base": "dev",
       "state": "open",
-      "draft": false,
+      "draft": true,
       "merged": false,
       "mergeable": true,
       "checks": 22,
@@ -3012,7 +3012,8 @@
           "attempt": 1
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "validation_status": "Current-head workflow success had heavy tests/builds skipped because run-ci absent. Full CI required; temporarily Draft."
     },
     {
       "repo": "Otzaria/otzaria",
@@ -3251,26 +3252,11 @@
       "branch": "codex/3775-maamar-note-markers",
       "base": "main",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "checks": 4,
-      "pending": [
-        {
-          "type": "workflow",
-          "id": 46251853223,
-          "name": "Validate ForDB book names",
-          "event": "pull_request",
-          "status": "in_progress"
-        },
-        {
-          "type": "check",
-          "id": 141311631123,
-          "suite": 125115128107,
-          "name": "validate",
-          "status": "in_progress"
-        }
-      ],
+      "pending": [],
       "bad": [],
       "related_issues": [
         3775
@@ -3317,71 +3303,59 @@
           "attempt": 1
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "validation_status": "All four workflows and six new regression tests actually passed; owner verified logs."
     },
     {
       "repo": "Otzaria/SeforimLibrary",
       "number": 166,
       "title": "ספריא: קישורים מקבילים בין בית יוסף לשולחן ערוך לפי סימן",
       "url": "https://github.com/Otzaria/SeforimLibrary/pull/166",
-      "head": "d7561b9926a8115e97cb02ceb404e83b5bb1f285",
+      "head": "8925afcb0a43f66b7b46bc37b2d54f906ef57406",
       "branch": "codex/6030-beit-yosef-parallel-simanim",
       "base": "otzaria",
       "state": "open",
       "draft": true,
       "merged": false,
       "mergeable": true,
-      "checks": 6,
+      "checks": null,
       "pending": [
-        {
-          "type": "workflow",
-          "id": 46252055184,
-          "name": "CI - Tests",
-          "event": "pull_request",
-          "status": "in_progress"
-        },
-        {
-          "type": "check",
-          "id": 141312267058,
-          "suite": 125115660567,
-          "name": "vectors",
-          "status": "in_progress"
-        },
-        {
-          "type": "check",
-          "id": 141312267042,
-          "suite": 125115660567,
-          "name": "test",
-          "status": "in_progress"
-        }
+        "Full current-head CI after peer-reviewed fixture-only fix"
       ],
       "bad": [],
       "related_issues": [
         6030
       ],
-      "workflows": [
+      "workflows": [],
+      "unmapped": [],
+      "ci_history": [
         {
-          "id": 46252055202,
-          "workflow_id": 313469847,
-          "name": "contract",
-          "event": "pull_request",
-          "suite": 125115660609,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46252055184,
-          "workflow_id": 225681697,
-          "name": "CI - Tests",
-          "event": "pull_request",
-          "suite": 125115660567,
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
+          "head": "d7561b9926a8115e97cb02ceb404e83b5bb1f285",
+          "run": 46252055184,
+          "result": "failure",
+          "reason": "New pipeline fixture omitted required Tur and Darkhei Moshe source books; 1865 passed, 1 failed, 1 skipped."
         }
+      ]
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6259,
+      "title": "חיפוש: הצגת הפרשה לפי ספר התוצאה ומיקום המקטע (#6027)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6259",
+      "head": "5a30681dea1f77125b89908cb3171b7390c80257",
+      "branch": "codex/fix-6027-search-parasha-20261129",
+      "base": "dev",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "checks": null,
+      "pending": [
+        "Full current-head CI"
       ],
-      "unmapped": []
+      "bad": [],
+      "related_issues": [
+        6027
+      ]
     }
   ],
   "initial_issue_snapshot": [
@@ -9848,10 +9822,10 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 10:24:46 UTC",
-    "managed_total": 37,
+    "as_of": "2026-11-29 10:34:33 UTC",
+    "managed_total": 38,
     "open_ready": 33,
-    "open_draft": 2,
+    "open_draft": 3,
     "merged": 1,
     "closed_without_merge": 1,
     "pending": [
@@ -9861,14 +9835,14 @@
         "head": "0ad72c0832354bba9b8ef3af1147ba40fb232d00"
       },
       {
-        "repo": "Otzaria/otzaria-library",
-        "number": 1704,
-        "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a"
-      },
-      {
         "repo": "Otzaria/SeforimLibrary",
         "number": 166,
-        "head": "d7561b9926a8115e97cb02ceb404e83b5bb1f285"
+        "head": "8925afcb0a43f66b7b46bc37b2d54f906ef57406"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6259,
+        "head": "5a30681dea1f77125b89908cb3171b7390c80257"
       }
     ],
     "no_configured_checks": [
@@ -10002,9 +9976,11 @@
       "assignee": "Y-PLONI"
     },
     "6027": {
-      "status": "reimplementation_active",
+      "status": "draft_pr_ci_running",
       "owner": "worker_a",
-      "validation": "Earlier local source unavailable; reconstructed source and tests require fresh review and full original CI."
+      "pr": 6259,
+      "head": "5a30681dea1f77125b89908cb3171b7390c80257",
+      "validation": "55 new tests and renewed peer review; old local test results not claimed for reconstructed code."
     },
     "6029": {
       "status": "partial_scope_ready_pr",
@@ -10138,7 +10114,7 @@
   "active_work": {
     "worker_a": {
       "issue": 6027,
-      "status": "Reconstructing source and tests via API; review B; original CI; previous local passes historical only."
+      "status": "PR6259 Draft; monitoring full CI and continuing remaining issue preflight."
     },
     "worker_b": {
       "issue": 6158,
@@ -10146,14 +10122,29 @@
     },
     "worker_c": {
       "issue": 6030,
-      "status": "PR166 Draft; monitoring current-head CI before next implementation; replacement6158 peer review later."
+      "status": "PR166 fixture corrected in 8925afcb; complete CI pending before Ready; review A clean."
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
     "repo": "Otzaria/otzaria",
-    "as_of": "2026-11-29 10:26:54 UTC",
+    "as_of": "2026-11-29 10:34:10 UTC",
     "rows": [
+      {
+        "number": 6259,
+        "title": "חיפוש: הצגת הפרשה לפי ספר התוצאה ומיקום המקטע (#6027)",
+        "head": "5a30681dea1f77125b89908cb3171b7390c80257",
+        "files": [
+          "lib/data/data_providers/database_library_provider.dart",
+          "lib/search/services/search_result_parasha_resolver.dart",
+          "lib/search/view/tantivy_search_results.dart",
+          "lib/user_content_import/repository/user_alt_toc_repository.dart",
+          "test/data_providers/database_library_provider_search_parasha_test.dart",
+          "test/search/search_result_parasha_resolver_test.dart",
+          "test/search/tantivy_search_results_parasha_test.dart",
+          "test/user_content_import/user_alt_toc_repository_test.dart"
+        ]
+      },
       {
         "number": 6257,
         "head": "eb0297772667f226dcfd2ef3c8a2ed8126baec8a",
@@ -10172,8 +10163,8 @@
       },
       {
         "number": 6256,
-        "head": "51fad6ba0aa20de9031e2858aeb1ab63fb2e2e46",
         "title": "חתימה דיגיטלית (5/5): אכיפה, הקשחה ו-QA סופי",
+        "head": "9505ebbec4ac560837772fc5a5dbdcad05ea87b5",
         "files": [
           ".gitattributes",
           ".github/actions/attest-release-record/action.yml",
@@ -10290,8 +10281,8 @@
       },
       {
         "number": 6255,
-        "head": "ae9e62c8739e88e461d768354dc73d2821f19fcb",
         "title": "חתימה דיגיטלית (4/5): אימות עדכונים בתוך התוכנה",
+        "head": "273497ad4c32d25f1b9d61d2a5ead312e4b0fd5e",
         "files": [
           ".gitattributes",
           ".github/actions/attest-release-record/action.yml",
@@ -10408,8 +10399,8 @@
       },
       {
         "number": 6253,
-        "head": "defe55c00a5bb324d7fd12ace98dade82dd94ad6",
         "title": "חתימה דיגיטלית (3/5): מניפסטים חתומים ו-GitHub Artifact Attestations",
+        "head": "af15b0b0e9a9105c3aaaafd771f48bff8c5ad486",
         "files": [
           ".github/actions/attest-release-record/action.yml",
           ".github/workflows/build-and-announce.yml",
@@ -10548,8 +10539,8 @@
       },
       {
         "number": 6248,
-        "head": "28622bafee2fc9d02df55d84016be2c255edde08",
         "title": "חתימה דיגיטלית (2/5): חתימה טבעית ל-Windows, macOS, Linux ואימות Android",
+        "head": "51aaa5f6db0343a4ffc6c8752031968d7bf1d012",
         "files": [
           ".github/workflows/build-and-announce.yml",
           ".github/workflows/signing_guard.yml",
@@ -11091,8 +11082,8 @@
       },
       {
         "number": 6198,
-        "head": "b790db3e4bdde93306d480d765fb7b067a15eb30",
         "title": "חיפוש: בחירת ההקלדה האחרונה בפתיחת הדיאלוג גם במובייל (#6139)",
+        "head": "c9a9d771627b9e8b3245d33c72d3e19086d2a0b3",
         "files": [
           "lib/search/view/search_dialog.dart",
           "test/search/search_dialog_initial_selection_test.dart"
@@ -12159,5 +12150,81 @@
       }
     ],
     "errors": []
+  },
+  "actual_job_audit": {
+    "as_of": "2026-11-29 10:31:55 UTC",
+    "app_pr_count": 28,
+    "workflows": 58,
+    "required_app_jobs": [
+      "Analyze",
+      "Build (Linux)",
+      "Test (Windows)",
+      "Build (Windows)",
+      "Goldens (Windows)",
+      "CI result",
+      "Test (shard 0/5)",
+      "Test (shard 1/5)",
+      "Test (shard 2/5)",
+      "Test (shard 3/5)",
+      "Test (shard 4/5)"
+    ],
+    "attention": [
+      {
+        "pr": 6214,
+        "run": 46217526536,
+        "workflow": "Flutter Tests",
+        "missing": [
+          "Test (shard 0/5)",
+          "Test (shard 1/5)",
+          "Test (shard 2/5)",
+          "Test (shard 3/5)",
+          "Test (shard 4/5)"
+        ],
+        "notSuccess": [
+          {
+            "name": "Build (Linux)",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Test (Windows)",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Build (Windows)",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "Goldens (Windows)",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "name": "CI result",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
+    ],
+    "errors": [],
+    "excluded": {
+      "pr": 6250,
+      "reason": "New maintainer head requires rerun with run-ci; agent B is validating attempt2."
+    },
+    "full_flutter_pr_count": 28,
+    "exceptions": [
+      {
+        "pr": 6214,
+        "filtered_run": 46217526536,
+        "full_validation_run": 46217783539,
+        "full_validation_event": "workflow_dispatch",
+        "head": "605f38b8c0830856e5570d38befe51080d4e2049",
+        "reason": "Stacked PR uses existing workflow_dispatch; all eleven required jobs passed on the same head."
+      }
+    ],
+    "unresolved": []
   }
 }
