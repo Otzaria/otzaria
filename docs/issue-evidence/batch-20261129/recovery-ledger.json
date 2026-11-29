@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 13:48:01 UTC",
+  "as_of_utc": "2026-11-29 13:58:00 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -3644,7 +3644,7 @@
       "number": 6268,
       "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
       "url": "https://github.com/Otzaria/otzaria/pull/6268",
-      "head": "8d30c18f58599f95c750d7d1ff5b6af120e5e84a",
+      "head": "8b9902800eec9ed4ec04246874d892b9909aa6c1",
       "branch": "codex/2892-heading-section-links",
       "base": "dev",
       "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
@@ -3652,7 +3652,62 @@
       "draft": true,
       "merged": false,
       "checks": null,
-      "pending": [],
+      "pending": [
+        {
+          "id": 46269864594,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46269864526,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46269864597,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46269864582,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46269864563,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46269864576,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        }
+      ],
       "bad": [],
       "related_issues": [
         2892
@@ -3666,6 +3721,10 @@
         {
           "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
           "recorded_at": "2026-11-29 13:47:30 UTC"
+        },
+        {
+          "head": "8d30c18f58599f95c750d7d1ff5b6af120e5e84a",
+          "recorded_at": "2026-11-29 13:55:24 UTC"
         }
       ],
       "validation": {
@@ -3679,7 +3738,90 @@
         "reporting": "846 tests+1skip passed; only two inherited formatting hunks failed",
         "retry_note": "Existing semantic_compact_pardes_test failed once; all7 file tests passed built-in automatic retry. No manual rerun or assertion change.",
         "local_execution_claimed": false
-      }
+      },
+      "workflows": [
+        {
+          "id": 46269864505,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46269864594,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46269864526,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46269864597,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46269864582,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46269864614,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46269864563,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46269864576,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46269861613,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ]
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -3747,7 +3889,7 @@
       "number": 6273,
       "title": "מפרשים מתחת: מעבר למפרש שנבחר בתפריט הפסקה (#1172)",
       "url": "https://github.com/Otzaria/otzaria/pull/6273",
-      "head": "1eba334eb304a078e45a40e0e01d66f6e22a0f8b",
+      "head": "66904674588106c1302c0648be95292b85349a39",
       "branch": "codex/fix-1172-below-commentary-menu-scroll-20261129",
       "base": "dev",
       "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
@@ -3757,17 +3899,35 @@
       "checks": null,
       "pending": [
         {
-          "id": 46266386161,
+          "id": 46269345585,
+          "workflow_id": 408657591,
           "name": "Reporting QA",
-          "status": "in_progress"
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
         },
         {
-          "id": 46266386150,
+          "id": 46269345620,
+          "workflow_id": 273936694,
           "name": "Flutter Tests",
-          "status": "in_progress"
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
         }
       ],
-      "bad": [],
+      "bad": [
+        {
+          "id": 46269345593,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "failure",
+          "attempt": 1
+        }
+      ],
       "related_issues": [
         1172
       ],
@@ -3785,10 +3945,99 @@
         "reporting": "846 tests+1skip passed; inherited two formatting hunks failed; final dependency integration pending",
         "local_execution_claimed": false
       },
-      "validation_pending_head": "285e1a1e165d40aff9dd31d89dceea7389c0819d",
+      "validation_pending_head": "66904674588106c1302c0648be95292b85349a39",
       "mergeable": true,
       "mergeable_state": "unstable",
-      "merge_commit": "d8d9953b58cad5185819503a0c26e014a821290b"
+      "merge_commit": "d8d9953b58cad5185819503a0c26e014a821290b",
+      "previous_heads": [
+        {
+          "head": "1eba334eb304a078e45a40e0e01d66f6e22a0f8b",
+          "recorded_at": "2026-11-29 13:50:25 UTC"
+        }
+      ],
+      "workflows": [
+        {
+          "id": 46269345666,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46269345761,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46269345604,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46269345612,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46269345585,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46269345628,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46269345593,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "failure",
+          "attempt": 1
+        },
+        {
+          "id": 46269345620,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46269345819,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ]
     },
     {
       "repo": "Otzaria/otzaria",
@@ -3803,8 +4052,28 @@
       "draft": true,
       "merged": false,
       "checks": null,
-      "pending": [],
-      "bad": [],
+      "pending": [
+        {
+          "id": 46269277936,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        }
+      ],
+      "bad": [
+        {
+          "id": 46269277938,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "failure",
+          "attempt": 1
+        }
+      ],
       "related_issues": [
         6158
       ],
@@ -3849,7 +4118,81 @@
           "recorded_at": "2026-11-29 13:48:01 UTC"
         }
       ],
-      "validation_pending_head": "08e0fa9af15d73a2c8d1e37a1aabbefb3c4c4f73"
+      "validation_pending_head": "08e0fa9af15d73a2c8d1e37a1aabbefb3c4c4f73",
+      "workflows": [
+        {
+          "id": 46269277950,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46269278104,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46269277951,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46269278007,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46269277987,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46269277938,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "failure",
+          "attempt": 1
+        },
+        {
+          "id": 46269277936,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46269274019,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ]
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -3942,10 +4285,19 @@
       "scope": "One credit cell changes names order only; preserves both contributors and attribution. Refs5760; no removal claim. A peer review clean;431 records parsed.",
       "validation": {
         "head": "4285952891425a561c02e55710205e860bd786a2",
-        "result": "Original repository CI pending",
+        "runs": [
+          46268924996,
+          46268924990
+        ],
+        "result": "Both actual workflows/checks passed; Ready verified by owner and fresh root metadata",
+        "python_passed": 315,
+        "python_skipped": 2,
+        "fordb_validator_tests": 216,
+        "download_tests": 19,
+        "consumer": "Actual Kotlin validateForDbInputs ran against current-head archive; BUILD SUCCESSFUL",
         "local_execution_claimed": false
       },
-      "checks": null,
+      "checks": 2,
       "pending": [],
       "bad": [],
       "title": "קרדיט: סדר שמות ההקלדה במסעי היר״ח ומאמריו (#5760)",
@@ -3955,8 +4307,28 @@
       "base": "main",
       "baseSha": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
       "state": "open",
-      "draft": true,
-      "merged": false
+      "draft": false,
+      "merged": false,
+      "workflows": [
+        {
+          "id": 46268924996,
+          "workflow_id": 353332551,
+          "name": "Python tests",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46268924990,
+          "workflow_id": 296417746,
+          "name": "Validate ForDB book names",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ]
     },
     {
       "repo": "Otzaria/otzaria",
@@ -3970,7 +4342,17 @@
         "local_execution_claimed": false
       },
       "checks": null,
-      "pending": [],
+      "pending": [
+        {
+          "id": 46268795126,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        }
+      ],
       "bad": [],
       "title": "חתימה: תיקון יצירת זהות macOS ב־Git Bash על Windows",
       "url": "https://github.com/Otzaria/otzaria/pull/6290",
@@ -3980,7 +4362,73 @@
       "baseSha": "7b3787f0d4db1519df6ab4332ffb1f43039e85bb",
       "state": "open",
       "draft": true,
-      "merged": false
+      "merged": false,
+      "workflows": [
+        {
+          "id": 46268800943,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46268800418,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46268800437,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46268800419,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46268800927,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46268795126,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46268795103,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "validation_pending_head": "cb0cc5a38daa976f9a26193b30dddd8307fe605d"
     }
   ],
   "initial_issue_snapshot": [
@@ -10734,7 +11182,9 @@
           6237
         ],
         "status": "Preflight5/5 complete; disposition is not claim of implementation."
-      }
+      },
+      "latest_checkpoint": "b9c653eb4e769fb6b1a7a160edbbda520e875ded",
+      "url": "https://github.com/Otzaria/otzaria/blob/b9c653eb4e769fb6b1a7a160edbbda520e875ded/docs/issue-evidence/batch-20261129/worker-a-additional-triage.json"
     },
     "worker_c": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
@@ -10759,32 +11209,27 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 13:47:30 UTC",
+    "as_of": "2026-11-29 13:58:00 UTC",
     "managed_total": 48,
-    "open_ready": 28,
-    "open_draft": 5,
+    "open_ready": 29,
+    "open_draft": 4,
     "merged": 8,
     "closed_without_merge": 7,
     "pending": [
       {
         "repo": "Otzaria/otzaria",
         "number": 6268,
-        "head": "8d30c18f58599f95c750d7d1ff5b6af120e5e84a"
+        "head": "8b9902800eec9ed4ec04246874d892b9909aa6c1"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6273,
-        "head": "1eba334eb304a078e45a40e0e01d66f6e22a0f8b"
+        "head": "66904674588106c1302c0648be95292b85349a39"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6278,
-        "head": "dca4cd1925d70b2916a6046373d7be50bb09dd65"
-      },
-      {
-        "repo": "Otzaria/otzaria-library",
-        "number": 1722,
-        "head": "4285952891425a561c02e55710205e860bd786a2"
+        "head": "08e0fa9af15d73a2c8d1e37a1aabbefb3c4c4f73"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -11067,13 +11512,14 @@
     }
   },
   "environment_health_check": {
-    "as_of": "2026-11-29 12:27:40 UTC",
-    "result": "No usable execution environment is available. Wait for an environment to become available before using this tool."
+    "as_of": "2026-11-29 13:48:42 UTC",
+    "result": "No usable execution environment is available. Wait for an environment to become available before using this tool.",
+    "local_execution_claimed": false
   },
   "active_work": {
-    "worker_a": "6273 final shared-dependency integration;6112 reviewed WIP next;1716 Ready",
-    "worker_b": "6278 final base/signing integration;6011 provenance2 WIP aebb4963 peer-reviewed next",
-    "worker_c": "6290 shared Signing Guard fix;6268 final validation;1722 data CI;6162/8 WIP next"
+    "worker_a": "6273 final66904674 running; shared Signing Guard Windows failure delegated toC. A reads workflow parse-as-bash fixture.6112 reviewed WIP next.",
+    "worker_b": "6278 final08e0 running; shared Signing Guard Windows failure delegated toC.6011 reviewed aebb4963 next;6158 explicit single-file rebind WIP underway. External6283/6289 cover4003/4560.",
+    "worker_c": "6268 final8b99028 running.6290 minimal-spec support commit8dce33a8 held before ref update while repairing14 new baseline OpenPGP Windows path cases. Existing macOS identity fix still passes.1722 Ready.6162/8 reviewed WIP next."
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
@@ -13992,6 +14438,176 @@
       "assignee": "dudua99",
       "status": "Excluded from implementation after fresh ownership check",
       "updated_at": "2026-11-29T12:08:23Z"
+    }
+  ],
+  "late_discovered_issues": {
+    "as_of": "2026-11-29 13:52:13 UTC",
+    "issues": [
+      {
+        "number": 6288,
+        "title": "[דיווח מהתוכנה] סימון טקסט במסך מגע",
+        "url": "https://github.com/Otzaria/otzaria/issues/6288",
+        "comments": 0,
+        "state": "open",
+        "assignees": []
+      },
+      {
+        "number": 6287,
+        "title": "קישור במגן אברהם לשלחםן ערוך רק מסימן ח",
+        "url": "https://github.com/Otzaria/otzaria/issues/6287",
+        "comments": 0,
+        "state": "open",
+        "assignees": []
+      },
+      {
+        "number": 6277,
+        "title": "[דיווח מהתוכנה] דף חלק",
+        "url": "https://github.com/Otzaria/otzaria/issues/6277",
+        "comments": 1,
+        "state": "open",
+        "assignees": []
+      }
+    ],
+    "assignments": [
+      {
+        "issue": 6277,
+        "worker": "worker_a"
+      },
+      {
+        "issue": 6287,
+        "worker": "worker_b"
+      },
+      {
+        "issue": 6288,
+        "worker": "worker_c"
+      }
+    ],
+    "status": "Preflight pending; no implementation claim. Existing CI recovery has priority.",
+    "outcomes": {
+      "6277": {
+        "owner": "worker_a",
+        "status": "blocked_missing_component_and_reproduction",
+        "reason": "Report says only blank page in book editing; maintainer asks which plugin and does not recognize this core action. No book/screen/plugin or opening steps supplied. Do not invent UI or assume plugin.",
+        "source": "https://github.com/Otzaria/otzaria/issues/6277#issuecomment-7255575591"
+      },
+      "6287": {
+        "owner": "worker_b",
+        "status": "candidate_requires_specific_source_and_display_diagnosis",
+        "reason": "Magen Avraham reference links reported present only from siman8. Check actual links for1–7; 6011 provenance2 limitation alone does not establish coverage. Open/unassigned;0comments."
+      }
+    }
+  },
+  "shared_signing_recovery": {
+    "owner": "worker_c",
+    "pr": 6290,
+    "initial_fix": "cb0cc5a38daa976f9a26193b30dddd8307fe605d",
+    "initial_proof": {
+      "run": 46268795103,
+      "os": [
+        "windows",
+        "linux",
+        "macos"
+      ],
+      "all_jobs": 6,
+      "windows_tests": 87
+    },
+    "new_failure": {
+      "affected_prs": [
+        6273,
+        6278,
+        6268
+      ],
+      "source": "Merged6253 baseline",
+      "diagnosis": "GPG shipped in Git Bash treats C:/ Windows home path as relative, creating nested /d/a/.../C:/.../pubring.kbx.14 OpenPGP cases fail; macOS identity regression still passes.",
+      "evidence_jobs": [
+        141366705992,
+        141366491182
+      ],
+      "additional_fixture": "Workflow parse-as-bash failure under read-only diagnosis by worker_a"
+    },
+    "constraints": "Preserve signing policy, rejection assertions, workflow gates, real tool/platform coverage. No Ready until actual final-head checks pass."
+  },
+  "external_coverage_candidates": [
+    {
+      "worker": "worker_b",
+      "issue": 4560,
+      "repo": "Otzaria/otzaria",
+      "pr": 6289,
+      "title": "קורא: שחזור מצב חלונית המפרשים לכל כרטיסייה (#4560)",
+      "head": "ed99bb5314344977f0465b55e1d9766eb2a6ced1",
+      "url": "https://github.com/Otzaria/otzaria/pull/6289"
+    },
+    {
+      "worker": "worker_b",
+      "issue": 4003,
+      "repo": "Otzaria/otzaria",
+      "pr": 6283,
+      "title": "חיפוש: החרגת ספרים מחיפוש טקסט בלבד (#4003)",
+      "head": "877405160b48a3d40d12171207ce8a930711c4aa",
+      "url": "https://github.com/Otzaria/otzaria/pull/6283"
+    },
+    {
+      "worker": "worker_b",
+      "issue": 4035,
+      "repo": "Otzaria/otzaria",
+      "pr": 6276,
+      "title": "ספרייה: פתיחת ספר בכרטיסייה חדשה ברקע (#4035)",
+      "head": "8bf47a0cdeb00f018a1de26a2336066694728938",
+      "url": "https://github.com/Otzaria/otzaria/pull/6276"
+    },
+    {
+      "worker": "worker_a",
+      "issue": 2553,
+      "repo": "Otzaria/otzaria",
+      "pr": 6271,
+      "title": "מפרשים: רענון התצוגה בשינוי מצב טעינת קישורים (#2553)",
+      "head": "ff196252fc546439ec0384f67e66104e4fb8c4d9",
+      "url": "https://github.com/Otzaria/otzaria/pull/6271"
+    },
+    {
+      "worker": "worker_c",
+      "issue": 2365,
+      "repo": "Otzaria/otzaria",
+      "pr": 6267,
+      "title": "קורא טקסט: בחירת מיקום מתוכן העניינים דרך הכותרת (#2365)",
+      "head": "5b3b3c6ff09f4f6d532219272330c59f079a1cfa",
+      "url": "https://github.com/Otzaria/otzaria/pull/6267"
+    },
+    {
+      "worker": "worker_b",
+      "issue": 6185,
+      "repo": "Otzaria/otzaria",
+      "pr": 6231,
+      "title": "תיקון #6185: פתיחת חלונית קישור עם גלילה",
+      "head": "617332eac69b81646652c8168435b8a4ffae2209",
+      "url": "https://github.com/Otzaria/otzaria/pull/6231"
+    },
+    {
+      "worker": "worker_b",
+      "issue": 2467,
+      "repo": "Otzaria/otzaria",
+      "pr": 6094,
+      "title": "תיקון issue #2467 — מחיקת הדור הקודם של וקטורי החיפוש החכם אחרי פתיחה תקינה",
+      "head": "8576ee2c1eb5ed1824ea3723294cbbb5b07f5ff3",
+      "url": "https://github.com/Otzaria/otzaria/pull/6094"
+    },
+    {
+      "worker": "worker_b",
+      "issue": 4327,
+      "repo": "Otzaria/otzaria",
+      "pr": 3442,
+      "title": "מפרשים: זיהוי אותו מפרש בין ספרים לפי שם האוסף, בלי התאמת קידומת (#2704)",
+      "head": "107fed4c6c53706284265019945f875ae820fb3f",
+      "url": "https://github.com/Otzaria/otzaria/pull/3442"
+    },
+    {
+      "worker": "worker_b",
+      "issue": 2786,
+      "repo": "Otzaria/otzaria",
+      "pr": 2788,
+      "title": "תנ\"ך בקריאה רציפה: «כמסורה» — פרק ופסוק בגליון, פרשה ועלייה בצד, פסקה בפתוחה",
+      "head": "cf9096007504d38de5e129a47f63f72991236157",
+      "url": "https://github.com/Otzaria/otzaria/pull/2788"
     }
   ]
 }
