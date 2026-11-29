@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 12:50:42 UTC",
+  "as_of_utc": "2026-11-29 13:20:17 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
   "managed_prs": [
@@ -3635,7 +3635,7 @@
       "number": 6268,
       "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
       "url": "https://github.com/Otzaria/otzaria/pull/6268",
-      "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
+      "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
       "branch": "codex/2892-heading-section-links",
       "base": "dev",
       "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
@@ -3644,23 +3644,25 @@
       "merged": false,
       "checks": null,
       "pending": [
-        "Full current-head CI"
-      ],
-      "bad": [
         {
-          "scope": "job",
-          "id": 141348305559,
+          "id": 46266265981,
           "name": "Reporting QA",
-          "reason": "846tests passed+1skipped; formatter diff in3existing call sites of modified plugin_semantic_bridge_test.dart. Owner applying exact formatting patch, no logic change."
+          "status": "in_progress"
+        },
+        {
+          "id": 46266265974,
+          "name": "Flutter Tests",
+          "status": "in_progress"
         }
       ],
+      "bad": [],
       "related_issues": [
         2892
       ],
       "validation_pending_head": "ef29eaaf2d334db1943c28a73df5b1732001914a",
       "mergeable": true,
       "mergeable_state": "unstable",
-      "merge_commit": "d326d4c5fbf6f0a330f288562901046784c265ee",
+      "merge_commit": "6c2e58a799a97bf552bec2b96e590c7c4ca5ae1e",
       "closed_at": null
     },
     {
@@ -3729,7 +3731,7 @@
       "number": 6273,
       "title": "מפרשים מתחת: מעבר למפרש שנבחר בתפריט הפסקה (#1172)",
       "url": "https://github.com/Otzaria/otzaria/pull/6273",
-      "head": "c888dd6beba13dd4566e2f39d7f78ab94e981594",
+      "head": "1eba334eb304a078e45a40e0e01d66f6e22a0f8b",
       "branch": "codex/fix-1172-below-commentary-menu-scroll-20261129",
       "base": "dev",
       "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
@@ -3738,7 +3740,16 @@
       "merged": false,
       "checks": null,
       "pending": [
-        "Full current-head CI"
+        {
+          "id": 46266386161,
+          "name": "Reporting QA",
+          "status": "in_progress"
+        },
+        {
+          "id": 46266386150,
+          "name": "Flutter Tests",
+          "status": "in_progress"
+        }
       ],
       "bad": [],
       "related_issues": [
@@ -3748,14 +3759,15 @@
       "validation": "18 new widget scenarios written; no local execution claimed.",
       "validation_pending_head": "285e1a1e165d40aff9dd31d89dceea7389c0819d",
       "mergeable": true,
-      "mergeable_state": "unstable"
+      "mergeable_state": "unstable",
+      "merge_commit": "d8d9953b58cad5185819503a0c26e014a821290b"
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6278,
       "title": "מסדים ניידים: שחזור שורש זמני וסנכרון מפרט התוספים (#6158)",
       "url": "https://github.com/Otzaria/otzaria/pull/6278",
-      "head": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
+      "head": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
       "branch": "codex/6158-portable-retry-and-spec",
       "base": "dev",
       "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
@@ -3764,7 +3776,11 @@
       "merged": false,
       "checks": null,
       "pending": [
-        "Current-head CI after reviewed shared test cleanup fixes"
+        {
+          "id": 46266137037,
+          "name": "Flutter Tests",
+          "status": "in_progress"
+        }
       ],
       "bad": [],
       "related_issues": [
@@ -3791,7 +3807,8 @@
         "peer_review": "worker_c",
         "changes": "Close PluginSystemDatabase opened by CalendarCubit after unmount, process zero timer during close, preserve propagated errors and10-second bound. allKeys asserts the one intended operational-journal exclusion. No workflow changes.",
         "scope": "Test cleanup and contract corrections only; original three-file feature/spec fix preserved."
-      }
+      },
+      "merge_commit": "53fe4aad39f110ba91106a79c9e4c649619e4d30"
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -3803,20 +3820,40 @@
       "base": "main",
       "baseSha": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "checks": null,
-      "pending": [
-        "Python tests46264214608",
-        "Validate ForDB46264214626"
-      ],
+      "pending": [],
       "bad": [],
       "related_issues": [
         5826
       ],
       "scope": "169 tractate records/338 description cells copied from approved Mishnah short descriptions.170 targets mapped; Bava Batra already identical and unchanged. Two files;13 locks updated and325 added.",
-      "validation": "Worker C independent peer review and JS data verification: only169 records/338cells changed;8292 records/relationships retained;7 name mappings checked. No local Python/runtime execution claimed. Actual repository CI pending."
+      "validation": {
+        "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
+        "runs": [
+          46264214608,
+          46264214626
+        ],
+        "checks": 2,
+        "workflows": 2,
+        "result": "All passed",
+        "actual_python": {
+          "reported": 317,
+          "skipped": 2,
+          "counts_include_skips": true
+        },
+        "fordb": {
+          "validator_tests": 216,
+          "download_tests": 19,
+          "metadata_locks": 6948,
+          "actual_candidate_archive_validation": "validateForDbInputs executed; BUILD SUCCESSFUL"
+        },
+        "verified_by": "worker_a",
+        "local_execution_claimed": false
+      },
+      "merge_commit": "23a090e00927a22d0f461bb3d4592b7f5e80679d"
     }
   ],
   "initial_issue_snapshot": [
@@ -10460,7 +10497,7 @@
     {
       "issue": 6157,
       "pr": 6222,
-      "remaining": "Underlying warning correctness beyond update-index action"
+      "remaining": "Owner verified queue/accumulative update,A+B,cancel,reopen already covered by6222. Remaining false-warning claim lacks concrete book identity,sourceRevision,textHash after successful update; needs measured reproduction, no duplicate PR or guessed changedBooks change."
     },
     {
       "issue": 5826,
@@ -10557,7 +10594,20 @@
       "blob": "ca7ce1565208a91fb85b7cdb6a52794aaf49ff8e",
       "fetched_at": "2026-11-29 10:09:10 UTC",
       "commit": "aadf0c1fc24bf46b72856b6527c7b8333679c608",
-      "last_reported_commit": "b3318ed7"
+      "last_reported_commit": "c1b2375b111967cf3f05fd3091a6b0315ca37955",
+      "additional_triage": {
+        "ref": "25b17ad5",
+        "path": "docs/issue-evidence/batch-20261129/worker-a-additional-triage.json",
+        "blob": "cedbdd8a3d0dc4767d95ba7588749391f1fd5fe0",
+        "covers": [
+          6233,
+          6234,
+          6235,
+          6236,
+          6237
+        ],
+        "status": "Preflight5/5 complete; disposition is not claim of implementation."
+      }
     },
     "worker_c": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
@@ -10565,36 +10615,44 @@
       "path": "docs/issue-evidence/worker-c-20261129/recovery.json",
       "blob": "df6fa167fe1f4aabb8a4cc371fd996a1e8f9c8de",
       "fetched_at": "2026-11-29 10:09:10 UTC",
-      "last_reported_commit": "d63937665f91ddbed16d01c79577d1140792718a"
+      "last_reported_commit": "d63937665f91ddbed16d01c79577d1140792718a",
+      "additional_triage": {
+        "ref": "d6c583d6bc30d547c1b012169b8e8c0f902e2fa9",
+        "path": "docs/issue-evidence/worker-c-20261129/secondary-preflight.json",
+        "blob": "f066f9a66f92afea83b05c38ef3cc9c887d24813",
+        "covers": [
+          6266,
+          6270,
+          6272,
+          6274,
+          6275
+        ],
+        "status": "Preflight5/5 complete; disposition is not claim of implementation."
+      }
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 12:50:42 UTC",
+    "as_of": "2026-11-29 13:20:17 UTC",
     "managed_total": 45,
-    "open_ready": 27,
-    "open_draft": 4,
+    "open_ready": 28,
+    "open_draft": 3,
     "merged": 8,
     "closed_without_merge": 6,
     "pending": [
       {
         "repo": "Otzaria/otzaria",
         "number": 6268,
-        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+        "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6273,
-        "head": "c888dd6beba13dd4566e2f39d7f78ab94e981594"
+        "head": "1eba334eb304a078e45a40e0e01d66f6e22a0f8b"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6278,
-        "head": "c7f082408f1a59c47b8314d19c4d2db109053fb4"
-      },
-      {
-        "repo": "Otzaria/otzaria-library",
-        "number": 1707,
-        "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c"
+        "head": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7"
       }
     ],
     "no_configured_checks": [
@@ -10878,21 +10936,21 @@
   "active_work": {
     "worker_a": {
       "issue": 1172,
-      "status": "6273 c888 current CI; review complete Reporting QA diff before next combined dependency update.1707 Draft opened atd69273ba for169 descriptions; independent Python/ForDB CI.6112 reviewed WIP waits6273Ready."
+      "status": "6273 1eba334e: anchor-before-mount fix plus fixture and exact format corrections reviewed, C af3 dependency included, CI46266386150 running.1707 Ready.6112 reviewed WIP waits6273Ready; investigating independent data6235.6237 classified cross-layer candidate rather than automatic block."
     },
     "worker_b": {
       "issue": 6158,
-      "status": "6278 c7f08240 CI46263481119 running; reviewed plugin DB cleanup/allKeys fixes. Evidence checkpoint2a7345ea.6011 WIP remains next."
+      "status": "6278 4432ed7b: real ExternalActivation start/dispose lifecycle correction, shared dispose Future,3regressions, explicit Tantivy cleanup in fixture; C review clean, CI46266137037 running.6011 WIP next."
     },
     "worker_c": {
       "issue": 2892,
-      "status": "6268 ab4 Reporting QA passed846tests+1skip but failed exact formatter diff in modified semantic bridge test. Apply full formatter patch and coordinate single6273 update; no production change.163 final merged head fully verified."
+      "status": "6268 af3efc5b contains B4432 lifecycle/cleanup and exact semantic-test formatter patch; CI46266265974+Reporting46266265981 running. Prior ab4 had all39feature+19plugin tests pass byname, Flutter allgreen; current-head revalidation required. May prepare independent data candidate after6162WIP checkpoint."
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
     "repo": "Otzaria/otzaria",
-    "as_of": "2026-11-29 12:35:06 UTC",
+    "as_of": "2026-11-29 13:09:09 UTC",
     "rows": [
       {
         "number": 6271,
@@ -10909,11 +10967,12 @@
       {
         "number": 6268,
         "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
-        "head": "dc94e5ce9ba76227b7f1cc5d1651f075bcf9b92a",
+        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
         "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
         "files": [
           "docs/plugin-sdk/spec.json",
           "lib/core/portable_paths.dart",
+          "lib/settings/engine/settings_repository.dart",
           "lib/text_book/bloc/text_book_bloc.dart",
           "lib/text_book/bloc/text_book_event.dart",
           "lib/text_book/utils/commentators_context_menu.dart",
@@ -10921,7 +10980,9 @@
           "lib/text_book/view/combined_view/combined_book_screen.dart",
           "lib/text_book/view/page_shape/simple_text_viewer.dart",
           "test/attached_libraries/attached_library_portability_test.dart",
+          "test/navigation/main_window_attached_book_reveal_test.dart",
           "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+          "test/settings/engine/settings_repository_all_keys_test.dart",
           "test/text_book/bloc/heading_section_selection_test.dart",
           "test/text_book/utils/heading_section_links_test.dart",
           "test/text_book/utils/heading_section_range_test.dart",
@@ -11703,25 +11764,6 @@
         ]
       },
       {
-        "number": 6211,
-        "title": "מפרשים: אפשרות לבטל פתיחת כרטיסייה בלחיצה כפולה (#1301)",
-        "head": "89aa3a0252c8f9939dfffbfbd6c63fc4702d6968",
-        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
-        "files": [
-          "lib/settings/engine/settings_bloc.dart",
-          "lib/settings/engine/settings_event.dart",
-          "lib/settings/engine/settings_repository.dart",
-          "lib/settings/engine/settings_state.dart",
-          "lib/settings/l10n/settings_catalogs.g.dart",
-          "lib/settings/l10n/settings_en.arb",
-          "lib/settings/tabs/design_settings_tab.dart",
-          "lib/text_book/view/page_shape/simple_text_viewer.dart",
-          "lib/widgets/commentary/commentary_content.dart",
-          "test/settings/engine/commentary_double_tap_settings_test.dart",
-          "test/widgets/commentary/commentary_double_tap_preference_test.dart"
-        ]
-      },
-      {
         "number": 6210,
         "title": "קורא הטקסט: איתור מראה מקום מתוך הבחירה",
         "head": "0aa690353ec9995c2180822478d7d9128b7c44f3",
@@ -11736,16 +11778,6 @@
           "test/text_book/view/combined_view/combined_view_context_menu_test.dart",
           "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
           "test/text_book/view/reader_find_reference_menu_test.dart"
-        ]
-      },
-      {
-        "number": 6209,
-        "title": "ספרים אישיים: פעולת רענון בתפריט הקורא (#1535)",
-        "head": "524633126ccbfa7d676ddc8bed16d0533829e1f2",
-        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
-        "files": [
-          "lib/text_book/view/text_book_screen.dart",
-          "test/text_book/view/text_book_screen_user_book_reload_test.dart"
         ]
       },
       {
@@ -12511,25 +12543,20 @@
       },
       {
         "number": 5676,
-        "title": "תיקון issue #4389 — הגדרה נפרדת להסתרת ציוני הערות שוליים",
-        "head": "88afdc34af2d6dcf2c8add279a25479d73c261bd",
-        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+        "title": "תיקון issue #4389 — הסתרת \"ציוני המפרשים\" מסתירה גם את ציוני הערות השוליים",
+        "head": "56420a954756b84a7fdf710f2f7a9f9b459bb9c4",
+        "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
         "files": [
-          "lib/settings/l10n/settings_catalogs.g.dart",
-          "lib/settings/l10n/settings_en.arb",
-          "lib/settings/shortcuts/dynamic_shortcut_dialog.dart",
-          "lib/settings/tabs/text_display_settings_section.dart",
-          "lib/shortcuts/dynamic/dynamic_shortcut.dart",
-          "lib/text_book/bloc/text_book_bloc.dart",
+          "lib/book_common/selection/selected_text_restore.dart",
           "lib/text_book/utils/inline_notes_utils.dart",
-          "lib/text_display/models/text_display_profile.dart",
-          "lib/text_display/text_display_resolver.dart",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart",
           "lib/text_display/text_display_transforms.dart",
-          "lib/text_display/view/text_display_profile_editor.dart",
+          "lib/utils/text/copy_utils.dart",
           "lib/widgets/smart_text/render_settings.dart",
           "lib/widgets/smart_text/text_renderer_service.dart",
-          "test/text_display/footnote_markers_visibility_test.dart",
-          "test/text_display/text_display_popup_panel_test.dart"
+          "test/text_book/view/selection/selected_text_copy_test.dart",
+          "test/text_display/footnote_markers_follow_anchor_markers_test.dart"
         ]
       },
       {
@@ -12939,11 +12966,12 @@
       {
         "number": 6273,
         "title": "מפרשים מתחת: מעבר למפרש שנבחר בתפריט הפסקה (#1172)",
-        "head": "7db9496a64e47da62c5ab4895acd18f1611db53e",
+        "head": "c888dd6beba13dd4566e2f39d7f78ab94e981594",
         "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
         "files": [
           "docs/plugin-sdk/spec.json",
           "lib/core/portable_paths.dart",
+          "lib/settings/engine/settings_repository.dart",
           "lib/text_book/bloc/text_book_bloc.dart",
           "lib/text_book/bloc/text_book_event.dart",
           "lib/text_book/utils/commentators_context_menu.dart",
@@ -12951,7 +12979,9 @@
           "lib/text_book/view/combined_view/combined_book_screen.dart",
           "lib/text_book/view/page_shape/simple_text_viewer.dart",
           "test/attached_libraries/attached_library_portability_test.dart",
+          "test/navigation/main_window_attached_book_reveal_test.dart",
           "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+          "test/settings/engine/settings_repository_all_keys_test.dart",
           "test/text_book/bloc/heading_section_selection_test.dart",
           "test/text_book/utils/commentators_context_menu_source_test.dart",
           "test/text_book/utils/heading_section_links_test.dart",
@@ -12983,12 +13013,15 @@
       {
         "number": 6278,
         "title": "מסדים ניידים: שחזור שורש זמני וסנכרון מפרט התוספים (#6158)",
-        "head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+        "head": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
         "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
         "files": [
           "docs/plugin-sdk/spec.json",
           "lib/core/portable_paths.dart",
-          "test/attached_libraries/attached_library_portability_test.dart"
+          "lib/settings/engine/settings_repository.dart",
+          "test/attached_libraries/attached_library_portability_test.dart",
+          "test/navigation/main_window_attached_book_reveal_test.dart",
+          "test/settings/engine/settings_repository_all_keys_test.dart"
         ]
       },
       {
@@ -13000,6 +13033,72 @@
           ".github/workflows/reporting_qa.yml",
           "tool/reporting_qa_changed_dart_files.sh",
           "tool/tests/test_reporting_qa_changed_dart_files.py"
+        ]
+      },
+      {
+        "number": 6282,
+        "title": "Revert: Merge pull request #6265 from Otzaria/codex/6158-recover-portable-attached-paths",
+        "head": "53d025ce15e793e947739d274bdf22a0e0fe3b18",
+        "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+        "files": [
+          "lib/attached_libraries/repository/attached_libraries_repository.dart",
+          "lib/attached_libraries/repository/attached_library_portability.dart",
+          "lib/attached_libraries/repository/attached_library_registry.dart",
+          "lib/attached_libraries/repository/external_link_repository.dart",
+          "lib/core/portable_paths.dart",
+          "lib/data/data_providers/database_library_provider.dart",
+          "lib/data/data_providers/hive_data_provider.dart",
+          "lib/main.dart",
+          "lib/plugins/services/plugin_settings_access_policy.dart",
+          "lib/settings/engine/app_settings_store.dart",
+          "lib/settings/engine/settings_repository.dart",
+          "lib/settings/services/backup_service.dart",
+          "lib/user_content_import/services/user_content_importer.dart",
+          "lib/user_content_import/services/user_sidecar_sync.dart",
+          "test/attached_libraries/attached_library_catalog_test.dart",
+          "test/attached_libraries/attached_library_portability_test.dart",
+          "test/core/attached_library_portable_drive_test.dart",
+          "test/core/portable_paths_test.dart",
+          "test/navigation/main_window_attached_book_reveal_test.dart",
+          "test/plugins/services/plugin_settings_access_policy_test.dart",
+          "test/settings/services/backup_service_test.dart"
+        ]
+      },
+      {
+        "number": 6283,
+        "title": "חיפוש: החרגת ספרים מחיפוש טקסט בלבד (#4003)",
+        "head": "877405160b48a3d40d12171207ce8a930711c4aa",
+        "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+        "files": [
+          "docs/screenshots/issue-4003/after.png",
+          "docs/screenshots/issue-4003/before.png",
+          "docs/screenshots/issue-4003/mobile-dark.png",
+          "docs/screenshots/issue-4003/mobile-edition-details.png",
+          "docs/screenshots/issue-4003/mobile-light.png",
+          "docs/screenshots/issue-4003/mobile-settings.png",
+          "docs/screenshots/issue-4003/mobile-white.png",
+          "docs/screenshots/issue-4003/picker.png",
+          "lib/core/messages/settings_messages.dart",
+          "lib/indexing/bloc/indexing_bloc.dart",
+          "lib/indexing/repository/indexing_repository.dart",
+          "lib/library/hidden/hidden_library_store.dart",
+          "lib/settings/dialogs/hidden_books_list_dialog.dart",
+          "lib/settings/dialogs/hidden_books_picker_dialog.dart",
+          "lib/settings/engine/settings_repository.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/panels/hidden_books_panel.dart",
+          "lib/settings/services/backup_service.dart",
+          "lib/settings/tabs/library_settings_tab.dart",
+          "test/data_providers/sqlite_schema_gate_index_test.dart",
+          "test/find_ref/find_ref_visibility_test.dart",
+          "test/indexing/bloc/indexing_bloc_test.dart",
+          "test/indexing/repository/indexing_repository_test.dart",
+          "test/indexing/repository/search_exclusions_native_test.dart",
+          "test/library/hidden/hidden_library_store_test.dart",
+          "test/settings/panels/hidden_books_panel_test.dart",
+          "test/settings/services/backup_service_test.dart",
+          "test/settings/tabs/search_exclusions_visual_test.dart"
         ]
       }
     ],
@@ -13083,7 +13182,7 @@
   },
   "library_pr_file_coverage": {
     "repo": "Otzaria/otzaria-library",
-    "as_of": "2026-11-29 12:47:53 UTC",
+    "as_of": "2026-11-29 12:56:27 UTC",
     "rows": [
       {
         "number": 1706,
@@ -13093,6 +13192,16 @@
         "files": [
           "ForDB/book_info.csv",
           "ForDB/book_info_identity.json"
+        ]
+      },
+      {
+        "number": 1707,
+        "title": "תיאורי מסכתות: החלת התקציר המאושר במשנה על בבלי, ירושלמי ותוספתא (#5826)",
+        "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
+        "baseSha": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
+        "files": [
+          ".github/data/locked_metadata.tsv",
+          "ForDB/sefaria_metadata_changes.csv"
         ]
       }
     ],
@@ -13109,10 +13218,12 @@
     "outside_queue_outcomes": 50,
     "note": "Preflight complete means an evidence-backed disposition or implementation plan, not that all issues have been fixed.",
     "additional_discovered": 15,
-    "additional_triage_complete": false,
+    "additional_triage_complete": true,
     "total_unique_discovered": 232,
     "additional_triage_done": {
-      "worker_b": 5
+      "worker_b": 5,
+      "worker_a": 5,
+      "worker_c": 5
     }
   },
   "seforim_pr_file_coverage": {
@@ -13449,6 +13560,348 @@
           "note": "No research comments. Reporter objects to draft rows moving in background during editing and asks explicit save. Need inspect activity publication/autosave separation and current behavior; no change to draft retention yet."
         }
       ]
+    },
+    "worker_a": {
+      "checked_at": "2026-11-29T12:56:42Z",
+      "issues": [
+        6233,
+        6234,
+        6235,
+        6236,
+        6237
+      ],
+      "dataFilesCurrent": {
+        "book_moves": true,
+        "book_info": true
+      },
+      "coverage": {
+        "checked_at": "2026-11-29T12:56:26Z",
+        "scope": "Parent refreshed open PR titles/bodies across all four repositories; PR comments not scanned",
+        "issueReferences": "none for6233–6237",
+        "fileOverlaps": {
+          "ForDB/book_moves.csv": [],
+          "ForDB/book_info.csv": [
+            {
+              "pr": 1706,
+              "title": "מידע על ספרים מהאתר: חידושי חתם סופר על תלמוד ירושלמי בבא בתרא",
+              "scope": "different book; row-level overlap still required if implementing"
+            }
+          ]
+        }
+      },
+      "outcomes": {
+        "6233": {
+          "status": "needs_editorial_structure_rule",
+          "finding": "The proposal contains alternatives (flatten author shelves, or keep shelves and regroup their commentaries), with no accepted option or full book list. Current ForDB explicitly moves four Ramchal titles INTO the author folder. Current app's 'flat rows' are virtualization only and retain expandedPaths/hierarchy, so that code is not existing coverage.",
+          "next": "Needs an editorial decision on the chosen author-shelf policy and concrete affected titles; do not invert existing explicit move rules speculatively. Separate from scoped Sifra/Pirkei-de-Rabbi-Eliezer corrections.",
+          "issue": "https://github.com/Otzaria/otzaria/issues/6233",
+          "live_state": "open",
+          "live_assignees": [],
+          "comments": [
+            {
+              "id": 7252899726,
+              "url": "https://github.com/Otzaria/otzaria/issues/6233#issuecomment-7252899726",
+              "body": "@Y-PLONI "
+            }
+          ],
+          "checked_at": "2026-11-29T12:56:42Z",
+          "evidence": [
+            "https://github.com/Otzaria/otzaria/issues/6233#issuecomment-7252899726",
+            "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_moves.csv",
+            "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/library/view/library_browser.dart"
+          ]
+        },
+        "6234": {
+          "status": "needs_editorial_title_rule",
+          "finding": "Traditional work titles use different forms; the report asks for a naming rule, not an approved exact rename. Only maintainer ping is present. ForDB README defines canonical AUTHOR names, but does not authorize adding/removing the definite article in BOOK titles.",
+          "next": "Keep source/book identity stable until exact title corrections or an editorial naming rule exists; then use the existing book-renames workflow and its coverage checks.",
+          "issue": "https://github.com/Otzaria/otzaria/issues/6234",
+          "live_state": "open",
+          "live_assignees": [],
+          "comments": [
+            {
+              "id": 7252915366,
+              "url": "https://github.com/Otzaria/otzaria/issues/6234#issuecomment-7252915366",
+              "body": "@Y-PLONI "
+            }
+          ],
+          "checked_at": "2026-11-29T12:56:42Z",
+          "evidence": [
+            "https://github.com/Otzaria/otzaria/issues/6234#issuecomment-7252915366",
+            "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/README.md"
+          ]
+        },
+        "6235": {
+          "status": "viable_category_parent_correction",
+          "finding": "Two exact titles verified: ראב\"ד על ספרא (Sefaria metadata path מדרש>הלכה>מפרשים) and חפץ חיים על ספרא (מדרש/הלכה/מפרשים); base ספרא is מדרש>הלכה. Current book_moves.csv has no rule for these titles. This is a concrete parent-category correction, distinct from the global flattening proposal; final imported hierarchy still needs checking before authoring moves.",
+          "next": "Read the category construction/runtime BookMoves consumer to establish the actual Sifra folder and required move(s); implement only these two commentaries with real ForDB dry-run if still uncovered. Do not include6236, now assigned elsewhere.",
+          "issue": "https://github.com/Otzaria/otzaria/issues/6235",
+          "live_state": "open",
+          "live_assignees": [],
+          "comments": [
+            {
+              "id": 7252897656,
+              "url": "https://github.com/Otzaria/otzaria/issues/6235#issuecomment-7252897656",
+              "body": "@Y-PLONI "
+            }
+          ],
+          "checked_at": "2026-11-29T12:56:42Z",
+          "evidence": [
+            "https://github.com/Otzaria/otzaria/issues/6235",
+            "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/sefaria_metadata_changes.csv",
+            "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_moves.csv"
+          ]
+        },
+        "6236": {
+          "status": "excluded_assigned_to_dudua99",
+          "finding": "Live issue is open but assigned to dudua99, updated2026-11-29T12:08:23Z. Verified titles are ביאור הרד\"ל על פרקי דרבי אליעזר and פר אחד על פרקי דרבי אליעזר. No work will be duplicated.",
+          "next": "Respect active assignee; keep separate from6235. Recheck only if ownership is explicitly transferred.",
+          "issue": "https://github.com/Otzaria/otzaria/issues/6236",
+          "live_state": "open",
+          "live_assignees": [
+            "dudua99"
+          ],
+          "comments": [
+            {
+              "id": 7252878123,
+              "url": "https://github.com/Otzaria/otzaria/issues/6236#issuecomment-7252878123",
+              "body": "@Y-PLONI "
+            }
+          ],
+          "checked_at": "2026-11-29T12:56:42Z",
+          "evidence": [
+            "https://github.com/Otzaria/otzaria/issues/6236",
+            "https://api.github.com/repos/Otzaria/otzaria/issues/6236"
+          ]
+        },
+        "6237": {
+          "status": "needs_catalogue_order_and_era_policy",
+          "finding": "Current category browsing intentionally sorts books by Book.order and subcategories by normalized category.order, not alphabet/date. book_info.csv classifies Emunot VeDeot and all other checked Saadia titles as ראשונים; its complete generationName set has no גאונים category at all. Existing thought categories likewise omit Geonim. Therefore a one-cell change is not an established supported data correction.",
+          "next": "Treat the two requests separately: choose whether catalogue order should be replaced or an optional view added; for era classification, inspect generator era taxonomy and choose a supported Geonim/category policy before altering one book. No arbitrary name/year sorting or unsupported CSV generation introduced.",
+          "issue": "https://github.com/Otzaria/otzaria/issues/6237",
+          "live_state": "open",
+          "live_assignees": [],
+          "comments": [
+            {
+              "id": 7252875423,
+              "url": "https://github.com/Otzaria/otzaria/issues/6237#issuecomment-7252875423",
+              "body": "@Y-PLONI "
+            }
+          ],
+          "checked_at": "2026-11-29T12:56:42Z",
+          "evidence": [
+            "https://github.com/Otzaria/otzaria/issues/6237",
+            "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/library/view/library_browser.dart",
+            "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/search/utils/search_catalogue_order_helper.dart",
+            "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_info.csv"
+          ]
+        }
+      }
+    },
+    "worker_c": {
+      "schema_version": 1,
+      "owner": "worker_c",
+      "checked_at": "2026-11-29T12:58:42.001Z",
+      "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+      "scope": "Live preflight, not implementation completion",
+      "total": 5,
+      "outcomes": [
+        {
+          "issue": 6266,
+          "title": "[דיווח מהתוכנה] רמבם אישות פכ\"ד טעיות",
+          "url": "https://github.com/Otzaria/otzaria/issues/6266",
+          "state": "closed",
+          "assignees": [],
+          "checked_at": "2026-11-29T12:56:08.575Z",
+          "comment_urls": [
+            "https://github.com/Otzaria/otzaria/issues/6266#issuecomment-7255560789"
+          ],
+          "outcome": "closed_by_maintainer_reporting_route",
+          "reason": "Maintainer closed the broad spelling report and requests an in-app right-click report on the exact erroneous passage. Do not reopen or submit an inferred spelling change.",
+          "evidence": [
+            "https://github.com/Otzaria/otzaria/issues/6266#issuecomment-7255560789"
+          ],
+          "next_action": "none for this closed issue; any later precise report is a separate input"
+        },
+        {
+          "issue": 6270,
+          "title": "[דיווח מהתוכנה] ספר חברותא על סדר הדף",
+          "url": "https://github.com/Otzaria/otzaria/issues/6270",
+          "state": "closed",
+          "assignees": [],
+          "checked_at": "2026-11-29T12:56:08.575Z",
+          "comment_urls": [
+            "https://github.com/Otzaria/otzaria/issues/6270#issuecomment-7255553860"
+          ],
+          "outcome": "closed_by_maintainer_existing_capability",
+          "reason": "Maintainer explicitly confirms Chavruta is already available in the commentary pane. No feature PR needed and no closure by agent.",
+          "evidence": [
+            "https://github.com/Otzaria/otzaria/issues/6270#issuecomment-7255553860"
+          ],
+          "next_action": "none for this closed issue"
+        },
+        {
+          "issue": 6272,
+          "title": "[דיווח מהתוכנה] בגלילה על ידי שתי אצבעות בעכבר פתאום מריץ את הגלילה ללא התרעה",
+          "url": "https://github.com/Otzaria/otzaria/issues/6272",
+          "state": "open",
+          "assignees": [],
+          "checked_at": "2026-11-29T12:56:08.575Z",
+          "comment_urls": [
+            "https://github.com/Otzaria/otzaria/issues/6272#issuecomment-7255549556"
+          ],
+          "outcome": "remaining_input_path_reproduction_and_coordination",
+          "reason": "Windows two-finger book scrolling accelerates unexpectedly. Public report lacks text/PDF surface and input event stream; maintainer asks dudua99 to investigate scrolling broadly. No assignee and no proven existing fix.",
+          "evidence": [
+            "https://github.com/Otzaria/otzaria/issues/6272#issuecomment-7255549556",
+            "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/widgets/misc/smooth_wheel_scroll.dart"
+          ],
+          "overlap": {
+            "pr6199": {
+              "head": "db41d0a4e9441a111655c005a297eff4a348005f",
+              "covered": false,
+              "proof": "All four changed files are tools/settings drag widgets/tests; peer A confirms no PointerScrollEvent or trackpad acceleration change",
+              "files": [
+                "lib/settings/panels/tools_management_panel.dart",
+                "lib/settings/widgets/plugin_reorder_draggable.dart",
+                "test/settings/panels/tools_management_panel_test.dart",
+                "test/settings/widgets/plugin_reorder_draggable_test.dart"
+              ]
+            },
+            "pr6257": {
+              "covered": false,
+              "reason": "Adds explicit mobile PageUp/PageDown-style buttons, not Windows two-finger event handling"
+            },
+            "pending_filename_overlap_review": false,
+            "live_filename_map": {
+              "at": "2026-11-29T12:56:26Z",
+              "source": "parent verified complete map",
+              "files": {
+                "lib/widgets/misc/smooth_wheel_scroll.dart": [],
+                "lib/widgets/misc/progressive_scrolling.dart": [
+                  6257
+                ],
+                "lib/pdf_book/utils/trackpad_fling.dart": [],
+                "lib/pdf_book/utils/trackpad_axis_lock.dart": []
+              }
+            }
+          },
+          "source_findings": [
+            "SmoothWheelScroll claims only PointerScrollEvent(kind:mouse), rejects synthetic autoscroll, preserves accumulated delta and uses a bounded exponential frame step.",
+            "PDF has separate trackpad fling and axis-lock paths; modern pan input and legacy mouse-classified touchpad wheel input must be distinguished before changing behavior."
+          ],
+          "next_actions": [
+            "Reproduce both text-reader layouts and PDF with deterministic event sequences; inspect pointer kind/delta/timestamp for the reported Windows input.",
+            "Verify cumulative scroll distance, interleaved reversal, stop-on-new-gesture and no synthetic double handling against existing tests.",
+            "Respect maintainer-requested external investigation; no speculative generic velocity cap or refactor."
+          ]
+        },
+        {
+          "issue": 6274,
+          "title": "[דיווח מהתוכנה] חוסר ידיעה ציבורית באפשרויות הדיווח.",
+          "url": "https://github.com/Otzaria/otzaria/issues/6274",
+          "state": "open",
+          "assignees": [],
+          "checked_at": "2026-11-29T12:56:08.575Z",
+          "comment_urls": [
+            "https://github.com/Otzaria/otzaria/issues/6274#issuecomment-7255534223"
+          ],
+          "outcome": "ready_for_narrow_live_tip_implementation",
+          "reason": "Maintainer suggests a Did You Know tip and explicitly says phone reporting was removed. Existing LiveTipSpec/DelayedTipSchedule infrastructure and offline report queue/script export are available; no new startup modal or transport is necessary.",
+          "evidence": [
+            "https://github.com/Otzaria/otzaria/issues/6274#issuecomment-7255534223",
+            "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/tour/models/live_tip.dart",
+            "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/tour/bloc/tour_cubit.dart",
+            "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/settings/panels/report_panel_widgets.dart"
+          ],
+          "scope": [
+            "Add a localized persistent-dismissal tip describing saving a report offline and exporting it for a connected computer.",
+            "Use existing delayed session tip queue and audience rules; do not promise phone reporting or automatic removable-drive transmission that has not been verified.",
+            "Use existing report/settings entry point; preserve no-new-user-overload thresholds."
+          ],
+          "validation_plan": [
+            "TourCubit delayed eligibility, once-per-session and resolved persistence tests.",
+            "Tip text is localized and matches actual offline queue/export controls.",
+            "Existing tour/settings l10n and report tests execute in original CI."
+          ],
+          "overlap": {
+            "explicit_open_pr_reference": false,
+            "app_pr_metadata_reviewed": 67,
+            "library_pr_metadata_reviewed": 2,
+            "generator_pr_metadata_reviewed": 2,
+            "pending_filename_review": false,
+            "live_filename_map": {
+              "at": "2026-11-29T12:56:26Z",
+              "files": {
+                "lib/tour/models/live_tip.dart": [],
+                "lib/tour/bloc/tour_cubit.dart": []
+              }
+            }
+          },
+          "next_action": "Implement after existing CI priority and earlier queued item8; not blocked by unavailable local executor because existing CI can execute meaningful tests."
+        },
+        {
+          "issue": 6275,
+          "title": "[דיווח מהתוכנה] אין הגהות אושר\"י ותפארת שמואל בפרשני הרא\"ש.",
+          "url": "https://github.com/Otzaria/otzaria/issues/6275",
+          "state": "open",
+          "assignees": [],
+          "checked_at": "2026-11-29T12:56:08.575Z",
+          "comment_urls": [],
+          "outcome": "remaining_catalog_and_link_coverage_audit",
+          "reason": "Public report omits tractate, Rosh edition and position. Tiferet Shmuel exists upstream for eight tractates and all eight are represented in current ForDB metadata, so a blanket claim that the text is missing is unsupported. Hagaot Ashri source availability is not established by that metadata override file.",
+          "evidence": [
+            "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/sefaria_metadata_changes.csv",
+            "https://www.sefaria.org/texts/Talmud/Bavli/Rishonim%20on%20Talmud/Rosh/Commentary/Tiferet%20Shmuel"
+          ],
+          "metadataTitles": [
+            "תפארת שמואל על גיטין",
+            "תפארת שמואל על יבמות",
+            "תפארת שמואל על נדרים",
+            "תפארת שמואל על סוכה",
+            "תפארת שמואל על פסחים",
+            "תפארת שמואל על קידושין",
+            "תפארת שמואל על שבועות",
+            "תפארת שמואל על יומא"
+          ],
+          "overlap": [
+            {
+              "pr": "Otzaria/SeforimLibrary#105",
+              "covered": false,
+              "reason": "Seeds collective-title identity for existing books; does not create missing source text or commentary links."
+            },
+            {
+              "pr": "Otzaria/otzaria#3442",
+              "covered": false,
+              "reason": "Fixes commentator identity matching, not new link coverage."
+            },
+            {
+              "pr": "Otzaria/otzaria#6271",
+              "covered": false,
+              "reason": "Refreshes loading/empty-state display only."
+            },
+            {
+              "pr": "Otzaria/otzaria#5658",
+              "covered": false,
+              "reason": "Adds open-all for already resolved sibling commentaries."
+            }
+          ],
+          "next_actions": [
+            "Audit published/source book inventory and COMMENTARY/SOURCE link coverage for the eight existing Tiferet Shmuel tractates, distinguishing piskei ha-Rosh from other Rosh works.",
+            "Locate and license-check exact Hagaot Ashri source independently; absence from metadata overrides is not absence from the library.",
+            "If a deterministic existing-text link defect is found, add a generator SQLite fixture preserving book/line IDs and text. Missing-source import is a separate scoped task."
+          ]
+        }
+      ],
+      "open_pr_scan": {
+        "at": "2026-11-29T12:56:08.575Z",
+        "app": 67,
+        "library": 2,
+        "generator": 2,
+        "explicit_issue_matches": [],
+        "note": "Literal issue references checked with boundaries; substring6275 in a job ID in6223 is not an issue reference."
+      },
+      "local_execution": "unavailable; no app or DB runtime checks claimed"
     }
   },
   "partial_followup_owners": {
@@ -13525,6 +13978,14 @@
       "reason": "Maintainer explicitly declined double-click behavior and closed issue; reopening reserved for named maintainer disagreement.",
       "url": "https://github.com/Otzaria/otzaria/issues/1301#issuecomment-7256001430",
       "code": "Worker A verified setting/guard absent from dev341c5b72; no feature integration."
+    }
+  ],
+  "additional_ownership_changes": [
+    {
+      "issue": 6236,
+      "assignee": "dudua99",
+      "status": "Excluded from implementation after fresh ownership check",
+      "updated_at": "2026-11-29T12:08:23Z"
     }
   ]
 }
