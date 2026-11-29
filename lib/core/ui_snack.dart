@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
@@ -114,9 +115,11 @@ class UiSnack {
     required String message,
     required String actionLabel,
     required VoidCallback onAction,
+    AppWindowKeys? window,
     Duration duration = const Duration(seconds: 5),
     IconData? icon,
   }) => _showOverlay(
+    window: window,
     message: message,
     variant: _SnackVariant.standard,
     duration: duration,

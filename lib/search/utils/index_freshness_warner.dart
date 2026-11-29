@@ -1,9 +1,11 @@
 import 'package:otzaria/data/book_identity.dart';
+
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
@@ -41,6 +43,15 @@ class IndexFreshnessWarner {
   @visibleForTesting
   void Function(String message)? debugNotifier;
 
+  @visibleForTesting
+  void Function({
+    required String message,
+    required String actionLabel,
+    required VoidCallback onAction,
+    AppWindowKeys? window,
+  })?
+  debugActionNotifier;
+
   /// הבדיקה האחרונה לכל מפתח, כולל דריפט שטרם נמסר למנהל האינדוקס.
   final Map<String, _CheckedRevision> _checkedRevisionByKey = {};
 
@@ -67,6 +78,7 @@ class IndexFreshnessWarner {
     providerResolver = () => TantivyDataProvider.instance;
     debugBookVerifier = null;
     debugNotifier = null;
+    debugActionNotifier = null;
   }
 
   void _invalidate() {
@@ -98,7 +110,9 @@ class IndexFreshnessWarner {
   Future<void> warnIfContentDrifted(
     Book book, {
     IndexingBloc? indexingBloc,
+    AppWindowKeys? window,
   }) async {
+    final notificationWindow = window ?? AppWindowKeys.current;
     final provider = providerResolver();
     _hookIndexingInvalidation(provider);
     // אינדקס שנמצא באמצע בנייה אינו בסיס להשוואה: חלק מהמסמכים כבר
@@ -135,6 +149,8 @@ class IndexFreshnessWarner {
             provider: provider,
             engineGeneration: engineGeneration,
             libraryGeneration: libraryGeneration,
+            indexingBloc: indexingBloc,
+            window: notificationWindow,
           );
           _inFlightByKey[runKey] = run;
           try {
@@ -170,10 +186,15 @@ class IndexFreshnessWarner {
     required TantivyDataProvider provider,
     required Future<SearchEngine> engineGeneration,
     required Future<Library> libraryGeneration,
+    required IndexingBloc? indexingBloc,
+    required AppWindowKeys window,
   }) async {
     final engine = await engineGeneration;
     final indexHash = await engine.getBookTextFingerprint(filePath: key);
     final matches = await (debugBookVerifier ?? _bookMatches)(book, indexHash);
+    final library = !matches && indexingBloc != null && !indexingBloc.isClosed
+        ? await libraryGeneration
+        : null;
 
     // קובץ מקור שנערך בזמן האימות: התוצאה שייכת לתוכן שכבר איננו — לא
     // נצרבת ולא מוצגת; הפתיחה הבאה תבדוק את ה-revision החדש.
@@ -188,14 +209,46 @@ class IndexFreshnessWarner {
     )) {
       return;
     }
-    _checkedRevisionByKey[key] = _CheckedRevision(
+    final checked = _CheckedRevision(
       revision,
       needsReindex: !matches,
     );
+    _checkedRevisionByKey[key] = checked;
     if (!matches) {
-      (debugNotifier ?? UiSnack.show)(
-        LibraryMessages.searchResultContentDrifted,
-      );
+      if (debugNotifier != null) {
+        debugNotifier!(LibraryMessages.searchResultContentDrifted);
+      } else if (library == null ||
+          indexingBloc == null ||
+          indexingBloc.isClosed) {
+        UiSnack.show(
+          LibraryMessages.searchResultContentDrifted,
+          window: window,
+        );
+      } else {
+        var requested = false;
+        (debugActionNotifier ?? UiSnack.showWithAction)(
+          message: LibraryMessages.searchResultContentDrifted,
+          actionLabel: LibraryMessages.updateSearchIndex,
+          window: window,
+          onAction: () {
+            if (requested ||
+                indexingBloc.isClosed ||
+                !identical(provider.engine, engineGeneration) ||
+                !identical(
+                  DataRepository.instance.library,
+                  libraryGeneration,
+                )) {
+              return;
+            }
+            requested = true;
+            // הבקשה תחומה לספר שהשתנה; המאגר מצרף גם החלפות שכבר ממתינות.
+            indexingBloc.add(
+              RunIndexing(library, books: const [], changedBooks: [book]),
+            );
+            checked.needsReindex = false;
+          },
+        );
+      }
     }
   }
 
