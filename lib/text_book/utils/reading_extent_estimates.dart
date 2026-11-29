@@ -23,14 +23,15 @@ class ReadingExtentMetrics {
   final double verticalPadding;
 }
 
-/// מונה תווים לכל שורת מקור; בחימום מעדכן רק טווחים ששונו.
+/// מונה תווים וחותם תוכן לכל שורת מקור; בחימום מעדכן רק טווחים ששונו.
 class ReadingExtentEstimates {
   ReadingExtentEstimates(ReadingSegments segments)
     : this.withWorkerQueue(segments, _countWorkers);
 
   @visibleForTesting
   ReadingExtentEstimates.withWorkerQueue(this.segments, this._workerQueue)
-    : _counts = Int32List(segments.content.length) {
+    : _counts = Int32List(segments.content.length),
+      _fingerprints = Int64List(segments.content.length) {
     _counts.fillRange(0, _counts.length, -1);
   }
 
@@ -38,6 +39,8 @@ class ReadingExtentEstimates {
   final ReadingExtentWorkerQueue _workerQueue;
   ReadingExtentWorkerJob<_CountResult>? _workerJob;
   Int32List _counts;
+  // נשמר גם אחרי שחרור תוכן, בלי להחזיק עותק של טקסט הספר.
+  Int64List _fingerprints;
   bool _disposed = false;
   // ממוצע קבוע מונע שינוי של כל הערכות הספר בכל מנת חימום.
   double _unloadedLineChars = 200;
@@ -51,7 +54,8 @@ class ReadingExtentEstimates {
   int debugCountedLines = 0;
 
   @visibleForTesting
-  int get debugStorageBytes => _counts.lengthInBytes;
+  int get debugStorageBytes =>
+      _counts.lengthInBytes + _fingerprints.lengthInBytes;
 
   /// משחרר עבודה ממתינה; חישוב פעיל מסתיים בלי לפרסם תוצאה.
   void dispose() {
@@ -74,6 +78,7 @@ class ReadingExtentEstimates {
       if (changedReader || _counts.length != next.content.length) {
         _counts = Int32List(next.content.length);
         _counts.fillRange(0, _counts.length, -1);
+        _fingerprints = Int64List(next.content.length);
         _unloadedLineChars = 200;
       }
     } else if (!_fullRefresh) {
@@ -133,40 +138,56 @@ class ReadingExtentEstimates {
       var known = result.loaded;
       var chars = result.chars;
       var cursor = 0;
+      var contentChanged = false;
       for (final range in ranges) {
         final length = range.last - range.first + 1;
-        if (hasUnloaded) {
-          for (var i = 0; i < length; i++) {
-            final previous = _counts[range.first + i];
-            final count = result.counts[cursor + i];
-            if (count < 0 && previous >= 0) {
-              result.counts[cursor + i] = previous;
-              known++;
-              chars += previous;
-            } else if (count >= 0 && count != previous) {
-              meanMayChange = true;
-            }
+        var rangeChanged = false;
+        for (var i = 0; i < length; i++) {
+          final line = range.first + i;
+          final offset = cursor + i;
+          final previous = _counts[line];
+          final count = result.counts[offset];
+          if (count < 0 && previous >= 0) {
+            result.counts[offset] = previous;
+            result.fingerprints[offset] = _fingerprints[line];
+            known++;
+            chars += previous;
+          } else if (count >= 0 && count != previous) {
+            meanMayChange = true;
+          }
+          if (result.counts[offset] != previous ||
+              result.fingerprints[offset] != _fingerprints[line]) {
+            rangeChanged = true;
           }
         }
+        contentChanged = contentChanged || rangeChanged;
         if (!full) {
           _counts.setRange(range.first, range.last + 1, result.counts, cursor);
+          _fingerprints.setRange(
+            range.first,
+            range.last + 1,
+            result.fingerprints,
+            cursor,
+          );
+          // עדכון טווח זהה מחליף מדידות אמת באומדנים ומזיז את פס הגלילה.
+          if (rangeChanged) applied.add(range);
         }
         cursor += length;
       }
       debugCountedLines += cursor;
       if (full) {
         final previousMean = _unloadedLineChars;
-        final sameCounts = _sameCounts(_counts, result.counts);
         _counts = result.counts;
+        _fingerprints = result.fingerprints;
         // שחרור תוכן בלבד לא משנה את ברירת המחדל שנקבעה לפני החימום.
         if (meanMayChange) {
           _unloadedLineChars = known == 0 ? 200 : chars / known;
         }
-        // בלי שינוי בהערכות לא מדווחים: ריענון מלא מבטל מדידות של פריטים שלא נבנו.
-        if (sameCounts && _unloadedLineChars == previousMean) continue;
+        // גם טקסט/תג כותרת באותו אורך מבטלים מדידה, אך טעינה זהה לא.
+        if (!contentChanged && _unloadedLineChars == previousMean) continue;
         replacedAll = true;
+        applied.addAll(ranges);
       }
-      applied.addAll(ranges);
     }
     return (
       full: replacedAll,
@@ -183,6 +204,7 @@ class ReadingExtentEstimates {
       ]),
     );
     _counts = result.counts;
+    _fingerprints = result.fingerprints;
     _unloadedLineChars = result.loaded == 0
         ? 200
         : result.chars / result.loaded;
@@ -230,17 +252,14 @@ class ReadingExtentEstimates {
 }
 
 typedef _CountChunk = ({List<String> lines, List<bool>? loaded});
-typedef _CountResult = ({Int32List counts, int chars, int loaded});
+typedef _CountResult = ({
+  Int32List counts,
+  Int64List fingerprints,
+  int chars,
+  int loaded,
+});
 
 final _countWorkers = ReadingExtentWorkerQueue();
-
-bool _sameCounts(Int32List a, Int32List b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
-}
 
 bool _rawCharactersExceed(List<_CountChunk> chunks, int limit) {
   var total = 0;
@@ -259,6 +278,7 @@ _CountResult _countChunks(List<_CountChunk> chunks) {
   final counts = Int32List(
     chunks.fold<int>(0, (sum, chunk) => sum + chunk.lines.length),
   );
+  final fingerprints = Int64List(counts.length);
   var cursor = 0;
   var chars = 0;
   var loaded = 0;
@@ -267,14 +287,31 @@ _CountResult _countChunks(List<_CountChunk> chunks) {
       final count = chunk.loaded == null || chunk.loaded![line]
           ? visibleReadingCharCount(chunk.lines[line])
           : -1;
-      counts[cursor++] = count;
+      counts[cursor] = count;
       if (count >= 0) {
+        fingerprints[cursor] = _contentFingerprint(chunk.lines[line]);
         chars += count;
         loaded++;
       }
+      cursor++;
     }
   }
-  return (counts: counts, chars: chars, loaded: loaded);
+  return (
+    counts: counts,
+    fingerprints: fingerprints,
+    chars: chars,
+    loaded: loaded,
+  );
+}
+
+// FNV-1a 64 ביט על המקור, כולל תגיות: אותו טקסט גלוי עשוי לקבל גובה אחר.
+// חותם קבוע מאפשר להשוות ספירה ב-worker לספירת טווח קטן ב-UI isolate.
+int _contentFingerprint(String text) {
+  var hash = -3750763034362895579;
+  for (var i = 0; i < text.length; i++) {
+    hash = (hash ^ text.codeUnitAt(i)) * 1099511628211;
+  }
+  return hash;
 }
 
 /// הערכה סינכרונית לקוראים קטנים; בקורא חי העטיפה סופרת ספר גדול ברקע.

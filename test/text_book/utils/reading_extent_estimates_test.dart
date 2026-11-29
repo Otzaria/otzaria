@@ -119,6 +119,126 @@ void main() {
     expect([for (final i in items) data.estimate(i, 400, metrics)], before);
   });
 
+  test('טעינה חוזרת של טווח זהה אינה מבטלת מדידות קיימות', () async {
+    final identity = Object();
+    // הספירה הראשונה ב-worker, וטעינת הטווח הקטן ב-UI isolate.
+    final content = [for (var i = 0; i < 10000; i++) 'א' * (i % 100 + 1)];
+    final data = ReadingExtentEstimates(
+      _segments(content, identity: identity, version: 1),
+    );
+    addTearDown(data.dispose);
+    await data.refresh();
+    const metrics = ReadingExtentMetrics(lineExtent: 20, charWidth: 8);
+    final before = data.estimate(3, 100, metrics);
+
+    final unloaded = List<String>.filled(content.length, '');
+    data.update(
+      _segments(
+        unloaded,
+        identity: identity,
+        version: 2,
+        flags: List<bool>.filled(content.length, false),
+      ),
+    );
+    expect((await data.refresh()).ranges, isEmpty);
+
+    final reloaded = List<String>.of(unloaded)..setRange(0, 20, content);
+    data.update(
+      _segments(
+        reloaded,
+        identity: identity,
+        version: 3,
+        flags: [for (var i = 0; i < content.length; i++) i < 20],
+        changes: ContentLineChanges(
+          fromVersion: 2,
+          ranges: [(first: 0, last: 19)],
+        ),
+      ),
+    );
+    final unchanged = await data.refresh();
+    expect(unchanged.full, isFalse);
+    // שליחת טווח שלא השתנה מחליפה מדידות אמת באומדנים בזמן חזרה לטאב.
+    expect(unchanged.ranges, isEmpty);
+    expect(data.estimate(3, 100, metrics), before);
+
+    data.update(
+      _segments(
+        List<String>.of(reloaded)..[3] = 'א' * 1000,
+        identity: identity,
+        version: 4,
+        flags: [for (var i = 0; i < content.length; i++) i < 20],
+        changes: ContentLineChanges(
+          fromVersion: 3,
+          ranges: [(first: 0, last: 19)],
+        ),
+      ),
+    );
+    final changed = await data.refresh();
+    expect(changed.full, isFalse);
+    expect(changed.ranges, [(first: 0, last: 19)]);
+    expect(data.estimate(3, 100, metrics), greaterThan(before));
+  });
+
+  for (final full in [false, true]) {
+    for (final unload in [false, true]) {
+      test(
+        'שינוי באותו אורך ובתג כותרת מרענן מדידות '
+        '(${full ? 'מלא' : 'טווח'}, ${unload ? 'אחרי שחרור' : 'טעון'})',
+        () async {
+          final identity = Object();
+          var version = 1;
+          const original = '<h2>אב גד</h2>';
+          final data = ReadingExtentEstimates(
+            _segments([original], identity: identity, version: version),
+          );
+          addTearDown(data.dispose);
+          await data.refresh();
+          const metrics = ReadingExtentMetrics(lineExtent: 20, charWidth: 8);
+          final estimate = data.estimate(0, 100, metrics);
+
+          // חלוקת מילים ועיצוב כותרת יכולים לשנות גובה גם כשמספר התווים זהה.
+          for (final changed in ['<h2>אבג ד</h2>', '<h3>אבג ד</h3>']) {
+            expect(changed.length, original.length);
+            expect(
+              visibleReadingCharCount(changed),
+              visibleReadingCharCount(original),
+            );
+            if (unload) {
+              data.update(
+                _segments(
+                  [''],
+                  identity: identity,
+                  version: ++version,
+                  flags: [false],
+                ),
+              );
+              expect((await data.refresh()).ranges, isEmpty);
+            }
+            final beforeVersion = version++;
+            data.update(
+              _segments(
+                [changed],
+                identity: identity,
+                version: version,
+                changes: full
+                    ? null
+                    : ContentLineChanges(
+                        fromVersion: beforeVersion,
+                        ranges: [(first: 0, last: 0)],
+                      ),
+              ),
+            );
+            final refresh = await data.refresh();
+            expect(refresh.full, full);
+            expect(refresh.ranges, [(first: 0, last: 0)]);
+            // האומדן זהה; בכל זאת חייבים לבטל את מדידת התוכן הישן.
+            expect(data.estimate(0, 100, metrics), estimate);
+          }
+        },
+      );
+    }
+  }
+
   test('מסיר רק סימנים משולבים ומשאיר פיסוק עברי', () {
     expect(visibleReadingCharCount('אַ֑ב־ג׀ד׃ה׆ו'), 'אב־ג׀ד׃ה׆ו'.length);
     expect(visibleReadingCharCount('e\u0301'), 1);
@@ -216,7 +336,7 @@ void main() {
     final data = ReadingExtentEstimates(snapshot);
     await data.refresh();
     expect(data.debugCountedLines, 20000);
-    expect(data.debugStorageBytes, 80000);
+    expect(data.debugStorageBytes, 240000);
     final firstContent = List<String>.of(content)..[7000] = 'א' * 1000;
     snapshot = _segments(
       firstContent,
@@ -243,7 +363,7 @@ void main() {
     expect(changed.full, isFalse);
     expect(changed.ranges, [(first: 7000, last: 7002)]);
     expect(data.debugCountedLines, 20003);
-    expect(data.debugStorageBytes, 80000);
+    expect(data.debugStorageBytes, 240000);
     const metrics = ReadingExtentMetrics(lineExtent: 20, charWidth: 10);
     expect(data.estimate(7002, 100, metrics), 4004);
     expect(data.estimate(7000, 100, metrics), 2004);
