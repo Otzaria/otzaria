@@ -45,7 +45,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 if [ "$mode" = test ]; then
-  openssl rand -base64 24 | tr -d '\n' >"$work/pass"
+  openssl rand -base64 24 | tr -d '\r\n' >"$work/pass"  # Windows openssl ends lines with CR LF
   cp "$work/pass" "$out/test.password"
   cn="otzaria.org (TEST)"
 else

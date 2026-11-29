@@ -110,7 +110,7 @@ class MacosScriptTest(unittest.TestCase):
             # -text instead of -ext: macOS ships LibreSSL, which has no `x509 -ext`.
             cert = run(["openssl", "x509", "-in", str(out / "otzaria-macos-signing.crt.pem"), "-noout", "-text"])
             self.assertIn("Code Signing", cert.stdout)
-            password = (out / "test.password").read_text()
+            password = (out / "test.password").read_bytes().decode()  # bytes: no newline translation
             good = run(["openssl", "pkcs12", "-in", str(out / "otzaria-macos-signing.p12"), "-passin", "env:P", "-nokeys"], env={"P": password, "PATH": __import__("os").environ["PATH"]})
             self.assertEqual(good.returncode, 0, good.stderr)
             bad = run(["openssl", "pkcs12", "-in", str(out / "otzaria-macos-signing.p12"), "-passin", "pass:wrong", "-nokeys"])
@@ -136,7 +136,7 @@ class WindowsScriptTest(unittest.TestCase):
             out = Path(tmp) / "win"
             r = run([shell, "-NoProfile", "-File", str(SCRIPTS / "new_windows_certificate.ps1"), "-OutDir", str(out), "-Test"])
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            password = (out / "test.password").read_text()
+            password = (out / "test.password").read_bytes().decode()  # bytes: no newline translation
             self.assertNotIn(password, r.stdout + r.stderr)
             check = run([shell, "-NoProfile", "-Command", (
                 "$c = New-Object Security.Cryptography.X509Certificates.X509Certificate2('%s');"
