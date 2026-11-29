@@ -157,15 +157,15 @@
     ]
   },
   "currentCi": {
-    "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af",
-    "tree": "fad478133cd55dfa6c72eeec97183f8b3cedee17",
+    "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+    "tree": null,
     "pr": 6334,
-    "flutterRun": 46306295113,
-    "reportingQaRun": 46306295124,
+    "flutterRun": 46307891105,
+    "reportingQaRun": 46307891086,
     "attempt": 1,
-    "observedAt": "2026-11-29T20:31:00Z",
-    "execution": "queued",
-    "featureCases": 25,
+    "observedAt": "2026-11-29T20:53:00Z",
+    "execution": "in_progress",
+    "featureCases": 27,
     "previousHead": "9cadd9a67cc331ab787291cd4ef1f0eb18025118",
     "previousFailures": {
       "compile": "required compactMenuMode missing in one AppThemeData.light fixture",
@@ -187,6 +187,25 @@
       }
     ],
     "overlap": "93-PR map has no EnhancedGestureDetector production/test overlap; live dev678 unchanged; 6294 delta to 2df2c07 changes Targum display targets and preference slots, not gestures",
-    "localExecution": false
+    "localExecution": false,
+    "externalParent": "a86f7dd8c966062845cb94b409b7d0e6d72860af",
+    "oldRunStatus": "46306295113 was cancelled after the external push; not a new timeout.",
+    "fixtureCandidate": {
+      "head": "bd7a173a2c44f24e8279acec7f33badde349a94f",
+      "published": false,
+      "reason": "Parallel external fixture fix retained instead; B static review clean."
+    },
+    "externalDelta": "Two test files only: null->empty expectations, two-step scroll, two protected-copy touch cases at/above limit.",
+    "externalLocalClaims": "Author reports 58 app tests +164 package, separate10 touch package, analyzer/formatter/hook, and165 package integration with5740; not executed by C.",
+    "acceptanceGate": {
+      "source": "https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951",
+      "reviewer": "dudua99 (MEMBER)",
+      "requirements": [
+        "Physical Windows11 touch test with protected text",
+        "Base alignment after6290",
+        "Resolve relevant6309/5740 overlaps"
+      ],
+      "decision": "Keep Draft even if CI succeeds until maintainer acceptance evidence is supplied. Root confirmed this gate; no claim of hardware validation."
+    }
   }
 }

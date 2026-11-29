@@ -1,13 +1,25 @@
 {
   "issue": 6308,
-  "status": "assigned_design_research_no_code",
+  "status": "assigned_wip_production_static_review_pending",
   "assignee": "yom-chadash",
   "assignmentEventUtc": "2026-11-29T19:55:26Z",
   "issueUrl": "https://github.com/Otzaria/otzaria/issues/6308",
   "research": "https://github.com/Otzaria/otzaria/issues/6308#issuecomment-7259984226",
   "scope": "Preserve existing text selection through native mouse drag. Internal drops into search/find-ref remain a separate request; use Refs.",
   "finding": "Raw Listener captures text but SelectableRegion's mouse recognizer clears/collapses the range on pointer down. Public API does not restore an arbitrary range, so evaluate winning the existing-selection gesture before collapse.",
-  "proposedDesign": null,
+  "proposedDesign": {
+    "kind": "root_selection_event_gate",
+    "description": "Subclass SelectableRegionState using public SelectionRegistrar.add/remove to register a forwarding Selectable proxy. Buffer clear/edge events only while a primary unmodified mouse press inside a live existing range is a native-drag candidate. Ordinary pointer-up replays events before Flutter tap-up; drag/cancel discards them after pointer routing. Word/paragraph and keyboard selection events relinquish the hold so Flutter's original TapAndPan tracker remains authoritative.",
+    "materialAdapter": "SelectionAreaState subclass preserves the SelectableRegion key and all Material defaults from super.build in the pinned Flutter SDK; integration tests must validate the public SelectionAreaState.selectableRegion contract.",
+    "status": "source architecture checked; implementation and execution still pending",
+    "risks": [
+      "ordinary tap-up ordering and cancellation microtask",
+      "double/triple click starting inside existing selection",
+      "focus/keyboard actions during candidate",
+      "content/root disposal while async native preparation is pending",
+      "existing exact-type finders may need subtype-safe queries"
+    ]
+  },
   "sdkEvidence": {
     "repo": "flutter/flutter",
     "ref": "3.47.9",
@@ -31,7 +43,7 @@
     "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
     "scope": "Platform support/format expansion only; does not fix selection collapse"
   },
-  "next": "Find a public gesture/selection boundary preserving parent tap tracking and real root selection; do not implement eager or paint-only preservation as a finished fix.",
+  "next": "Add actual range/root geometry/ordinary click/multi-click/shift/cancel/native lifetime tests, adapt reader subtype finders, complete peer review, then CI.",
   "rejectedDesigns": [
     {
       "approach": "Selective eager arena recognizer",
@@ -44,5 +56,14 @@
       "evidence": "flutter/flutter@3.47.9 selectable_region.dart handleClearSelection/getSelectionGeometry"
     }
   ],
-  "updatedAt": "2026-11-29T20:31:00Z"
+  "updatedAt": "2026-11-29T20:47:00Z",
+  "backup": {
+    "head": "f539eb2f274660e8655681b3ffe7e069e789938a",
+    "tree": "13faa2a96f1328d6d5e129024b96bd0cbaa98344",
+    "base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+    "branch": "codex/6308-preserve-native-drag-selection-wip",
+    "productionFiles": 4,
+    "pr": null,
+    "execution": false
+  }
 }
