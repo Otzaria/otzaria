@@ -1,5 +1,7 @@
 """The scripts the owner runs after the key ceremony: they must refuse bad input and never write half-done state."""
+from contextlib import redirect_stderr
 import importlib.util
+import io
 import json
 import subprocess
 import sys
@@ -97,6 +99,8 @@ class PinReleaseKeyTest(unittest.TestCase):
     def test_empty_keyring_keeps_the_list_empty(self):
         self.write_keyring()
         self.assertEqual(self.run_script("--check"), 0)
+        self.assertEqual(self.run_script(), 0)
+        self.assertEqual(self.dart.read_text(), DART)
 
     def test_pins_the_active_production_release_key_only(self):
         self.write_keyring(
@@ -123,12 +127,28 @@ class PinReleaseKeyTest(unittest.TestCase):
         self.assertIn("D" * 40, text)
         self.assertEqual(self.run_script("--check"), 0)
 
-    def test_a_retired_key_is_removed_from_the_pins(self):
+    def test_a_retired_key_is_removed_when_a_replacement_is_active(self):
         self.write_keyring(ENTRY)
-        self.run_script()
-        self.write_keyring({**ENTRY, "status": "retired"})
+        self.assertEqual(self.run_script(), 0)
+        replacement = {**ENTRY, "id": "next", "fingerprint": "DD" * 20}
+        self.write_keyring({**ENTRY, "status": "retired"}, replacement)
         self.assertEqual(self.run_script(), 0)
         self.assertNotIn(FPR, self.dart.read_text())
+        self.assertIn(replacement["fingerprint"], self.dart.read_text())
+        self.assertEqual(self.run_script("--check"), 0)
+
+    def test_refuses_to_clear_the_last_pin_when_no_valid_key_remains(self):
+        self.write_keyring(ENTRY)
+        self.assertEqual(self.run_script(), 0)
+        before = self.dart.read_bytes()
+        for keys in ((), ({**ENTRY, "status": "revoked"},), ({**ENTRY, "notAfter": "2001-01-01"},)):
+            self.write_keyring(*keys)
+            for args in ((), ("--check",)):
+                with self.subTest(keys=keys, args=args), redirect_stderr(io.StringIO()) as errors:
+                    self.dart.write_bytes(before)
+                    self.assertEqual(self.run_script(*args), 1)
+                    self.assertIn("add a valid production release key", errors.getvalue())
+                    self.assertEqual(self.dart.read_bytes(), before)
 
     def test_a_non_openpgp_fingerprint_is_refused(self):
         self.write_keyring({**ENTRY, "fingerprint": "AB" * 32})
