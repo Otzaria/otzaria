@@ -42,8 +42,8 @@ class _ObservedBackend extends FakeBackend {
   final nearestStarted = Completer<void>();
 
   @override
-  Future<SemanticNearestResponse> nearest(
-    SemanticNearestInput input, {
+  Future<engine.SemanticNearestResponse> nearest(
+    engine.SemanticNearestInput input, {
     required SemanticCancelHandle cancel,
   }) {
     // The fake records the input before waiting for searchGate.
