@@ -76,9 +76,15 @@ void main() {
       ..failClose = false
       ..beforeClose = null;
     try {
-      await repository.preparePortablePaths();
-      await registry.closeAll();
-      await repository.dispose();
+      try {
+        await repository.preparePortablePaths();
+      } finally {
+        try {
+          await registry.closeAll();
+        } finally {
+          await repository.dispose();
+        }
+      }
     } finally {
       AttachedLibraryPortability.instance = previousPortability;
       AttachedLibraryRegistry.instance = previousRegistry;
