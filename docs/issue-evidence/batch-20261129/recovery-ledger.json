@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 22:00:45 UTC",
+  "as_of_utc": "2026-11-29 22:05:34 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8910,7 +8910,7 @@
       "number": 6341,
       "title": "קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318)",
       "url": "https://github.com/Otzaria/otzaria/pull/6341",
-      "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d",
+      "head": "92f1445138a611cb294dfdc1c29da1ec1570437f",
       "branch": "codex/6318-tab-commentary-font-sizes-wip",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -8946,20 +8946,18 @@
       },
       "pending": true,
       "latest_ci_observation": {
-        "as_of": "2026-11-29 22:00:45 UTC",
-        "source": "worker_b actual job logs",
-        "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d",
-        "status": "QA/Analyze and four shards passed; shard3 failed five reproducible cases",
-        "job": 141505229030,
-        "failures": "Three test fixture tab ownership disposals; UIL-013 canonical LoadingIndicator and stale baseline controls",
-        "repair_candidate": "92f1445138a611cb294dfdc1c29da1ec1570437f",
-        "scope": "Three files; C review pending",
-        "unrelated_retry": "FindRef personal catalog timeout expected empty but got Rashi; passed built-in retry, no repair claim"
+        "as_of": "2026-11-29 22:03:23 UTC",
+        "source": "worker_b publication and root live head check",
+        "head": "92f1445138a611cb294dfdc1c29da1ec1570437f",
+        "status": "Focused three-file repair published after worker_a review; actual CI pending",
+        "preserved": "Nine source-lifetime assertions; no timeout/workflow changes",
+        "checkpoint": "https://github.com/Otzaria/otzaria/blob/68cb8f00725ce6a537eb8f907a1d048db6a6bd59/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2202.json"
       },
       "previous_heads": [
         "3c2db82e9d21d58936eeb09e7b19411aea162c74",
         "7e816db9a6f7f024e4b51a6c88043ce2931e11fd",
-        "fbf885e1c112493b8fd7c0bd363163c51a401a8b"
+        "fbf885e1c112493b8fd7c0bd363163c51a401a8b",
+        "b7b7030e5239ad278f30a6ff86b87009f6b4447d"
       ],
       "repair_update": {
         "as_of": "2026-11-29 21:43:58 UTC",
@@ -8980,7 +8978,7 @@
       "number": 6347,
       "title": "ייצוא PDF לתיקיות מאושרות במצב סייפר (#3200)",
       "url": "https://github.com/Otzaria/otzaria/pull/6347",
-      "head": "2f2731b2c31efbe4d9b7226c92a0920317c8a1df",
+      "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
       "branch": "codex/wip-3200-approved-pdf-folders",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -9018,7 +9016,8 @@
         "review": "worker_c clean; formatter output being collected"
       },
       "previous_heads": [
-        "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+        "f81fb80ce32174b866bfde8478a2ec41cc4fbc20",
+        "2f2731b2c31efbe4d9b7226c92a0920317c8a1df"
       ],
       "repair_update": {
         "as_of": "2026-11-29 21:47:54 UTC",
@@ -9035,6 +9034,13 @@
           "pdf_export": 46313865033
         },
         "status": "Draft; actual current-head CI pending"
+      },
+      "external_update": {
+        "as_of": "2026-11-29 22:05:34 UTC",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "source": "worker_a and root metadata",
+        "status": "External delta under agent review; current CI evidence must be rebuilt on new head",
+        "previous_validation": "2f Analyze/QA/Linux/Goldens passed; Windows cancelled after head supersession, not a new failure"
       }
     },
     {
@@ -9042,7 +9048,7 @@
       "number": 6348,
       "title": "גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308)",
       "url": "https://github.com/Otzaria/otzaria/pull/6348",
-      "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+      "head": "e55c1fb1d12a45686540de99efb5406472674153",
       "branch": "codex/6308-preserve-native-drag-selection-wip",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -9083,7 +9089,8 @@
         "readiness_hold": "Actual Windows→Word manual validation required by project comment7263019038"
       },
       "previous_heads": [
-        "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10"
+        "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
+        "6041926d58fd11fc6aaf005a691b722191b96c0b"
       ],
       "external_delta_latest": {
         "as_of": "2026-11-29 21:47:54 UTC",
@@ -9110,6 +9117,23 @@
         ],
         "unavailable_evidence": "Real Windows/Word interaction not performed in available environment",
         "decision": "Complete implementation and available CI; keep manual acceptance requirement explicit, continue other work; no own attribution of external local checks"
+      },
+      "repair_candidate": {
+        "prefix": "e55c1fb1",
+        "source": "worker_c logs",
+        "scope": "Two fixtures: subtype-aware focus and preserve real selection through drag with explicit protected-limit message and absence of export",
+        "failures": "Three reproducible fixture failures on604, also failed built-in retry",
+        "review": "worker_b requested",
+        "product_failure_identified": false
+      },
+      "repair_update": {
+        "as_of": "2026-11-29 22:05:34 UTC",
+        "head": "e55c1fb1d12a45686540de99efb5406472674153",
+        "source": "worker_c publication and root metadata",
+        "change": "Two fixtures only: subtype-aware focus and selection-preserving protected drag; actual limit message plus no export assertions",
+        "review": "worker_b clean",
+        "preserved_external_parent": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+        "status": "New current-head CI pending; manual acceptance remains"
       }
     }
   ],
@@ -16048,20 +16072,20 @@
   },
   "agent_evidence": {
     "worker_b": {
-      "commit": "e6cc30d900af6c7980d087a139f8e4ca985f12f4",
-      "url": "https://github.com/Otzaria/otzaria/blob/e6cc30d900af6c7980d087a139f8e4ca985f12f4/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2143.json"
+      "commit": "68cb8f00725ce6a537eb8f907a1d048db6a6bd59",
+      "url": "https://github.com/Otzaria/otzaria/blob/68cb8f00725ce6a537eb8f907a1d048db6a6bd59/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2202.json"
     },
     "worker_a": {
       "commit": "47b92e095cbb1837d62d118b05a1d1ebc5be0a25",
       "url": "https://github.com/Otzaria/otzaria/commit/47b92e095cbb1837d62d118b05a1d1ebc5be0a25"
     },
     "worker_c": {
-      "commit": "ed84a6519a97e858451f8000121c8357575f15e7",
-      "url": "https://github.com/Otzaria/otzaria/commit/ed84a6519a97e858451f8000121c8357575f15e7"
+      "commit": "ed02dd0d16d71bee6a087299d3ddf97e5722b935",
+      "url": "https://github.com/Otzaria/otzaria/commit/ed02dd0d16d71bee6a087299d3ddf97e5722b935"
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 21:47:54 UTC",
+    "as_of": "2026-11-29 22:05:34 UTC",
     "managed_total": 66,
     "open_ready": 43,
     "open_draft": 4,
@@ -16076,17 +16100,17 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6341,
-        "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d"
+        "head": "92f1445138a611cb294dfdc1c29da1ec1570437f"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6347,
-        "head": "2f2731b2c31efbe4d9b7226c92a0920317c8a1df"
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6348,
-        "head": "6041926d58fd11fc6aaf005a691b722191b96c0b"
+        "head": "e55c1fb1d12a45686540de99efb5406472674153"
       }
     ],
     "no_configured_checks": [
@@ -16397,8 +16421,8 @@
   },
   "active_work": {
     "worker_a": "6347/2f actual CI pending after FilePicker/format fixes; 6328 claimed and WIP7a898, tests/review in progress.",
-    "worker_b": "6341/b7 has five reproducible shard3 failures; focused92f candidate under C review. 4250 WIP08e9 resumes after repair publication.",
-    "worker_c": "6348/604 shard1+2 failures under log diagnosis; manual Windows→Word gate remains. 5950 core WIP444cc, data continuity contract being verified.",
+    "worker_b": "6341/92f three-file focused repair published; current CI pending.4250 implementation resumed.",
+    "worker_c": "6348/e55 two fixture repairs published after B review; actual CI pending, Windows→Word manual acceptance remains.5950 resumes with alias continuity review.",
     "worker_a_3855": {
       "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
       "status": "Published Draft; current-head CI in progress",
@@ -16504,7 +16528,7 @@
       "support_blobs": 25,
       "support_status": "Exact shared23 plus reviewed aa5 diagnostic2; diagnostic controls not yet executed",
       "pr": 6341,
-      "pr_head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d"
+      "pr_head": "92f1445138a611cb294dfdc1c29da1ec1570437f"
     },
     "worker_a_3200": {
       "issue": 3200,
@@ -16521,7 +16545,7 @@
       "review_status": "B concrete finding repaired; additional UI tests and final reviews in progress",
       "pr": 6347,
       "new_cases_prepared": 73,
-      "pr_head": "2f2731b2c31efbe4d9b7226c92a0920317c8a1df"
+      "pr_head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4"
     },
     "worker_c_6308": {
       "issue": 6308,
@@ -16539,7 +16563,7 @@
       "latest_candidate_prefix": "98d7ee16",
       "review": "Production and2fixtures reviewed; two-paragraph regression under worker_b narrow review",
       "pr": 6348,
-      "pr_head": "6041926d58fd11fc6aaf005a691b722191b96c0b"
+      "pr_head": "e55c1fb1d12a45686540de99efb5406472674153"
     },
     "worker_a_next_candidates": {
       "after": [
@@ -16644,7 +16668,7 @@
       "owner": "worker_a",
       "assignee": "yom-chadash",
       "claimed_at": "2026-11-29 21:39:04 UTC",
-      "status": "WIP persisted; tests and review before publication",
+      "status": "Implementation and32controls persisted; peer reviews B/C queued; no execution claim",
       "scope": "Explicit frozen body-text selection to existing PrintingScreen prebuiltBlocks; enforce maxPrintSegments, preserve source/export profile and protection policy. No selection fallback from commentary to main book.",
       "overlap_review": "Worker A reviewed2788/e696: column/copy mapping changes; selection HTML helper signature unchanged. Preserve captured selection text, safe plain-text fallback when HTML does not match, and verse-number exclusion.",
       "planned_paths": [
@@ -16654,7 +16678,8 @@
         "lib/core/messages/pdf_messages.dart",
         "settings localization catalogs"
       ],
-      "head": "7a898a8a4a0b69f5ae6b381082e865ddc40eb6d8"
+      "head": "40ccf99b48a19123693549baf1027c8bcdf1ee4f",
+      "new_controls_prepared": 32
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
@@ -18807,7 +18832,7 @@
     "note": "Preflight complete means an evidence-backed disposition or implementation plan, not that all issues have been fixed.",
     "additional_discovered": 15,
     "additional_triage_complete": true,
-    "total_unique_discovered": 248,
+    "total_unique_discovered": 252,
     "additional_triage_done": {
       "worker_b": 5,
       "worker_a": 5,
@@ -18818,8 +18843,12 @@
     "total_preflight_completed": 246,
     "late_pending": [],
     "continuing_pending": [
+      6342,
       6343,
-      6342
+      6345,
+      6346,
+      6349,
+      6351
     ],
     "continuing_disposition_note": "All7newlyeligible issues have evidence-backed dispositions or active implementation plans; this does not mean they are fixed."
   },
@@ -25060,8 +25089,10 @@
       "created_at": "2026-11-29T20:45:38Z",
       "discovered_at": "2026-11-29 20:56:16 UTC",
       "owner": "worker_b",
-      "status": "new_report_preflight_pending",
-      "preflight_complete": false
+      "status": "Closed externally; closure comment pending disposition review",
+      "preflight_complete": false,
+      "state": "closed",
+      "updated_at": "2026-11-29T21:53:52Z"
     },
     "6343": {
       "number": 6343,
@@ -25071,12 +25102,58 @@
       "created_at": "2026-11-29T20:46:37Z",
       "discovered_at": "2026-11-29 20:56:16 UTC",
       "owner": "worker_b",
-      "status": "new_report_preflight_pending",
-      "preflight_complete": false
+      "status": "Closed externally; closure comment pending disposition review",
+      "preflight_complete": false,
+      "state": "closed",
+      "updated_at": "2026-11-29T21:53:39Z"
+    },
+    "6345": {
+      "number": 6345,
+      "title": "[דיווח מהתוכנה] תוספים בגירסא ניידת",
+      "url": "https://github.com/Otzaria/otzaria/issues/6345",
+      "updated_at": "2026-11-29T21:53:33Z",
+      "comments": 1,
+      "state": "open",
+      "assignees": [],
+      "status": "Pending short preflight from existing research comments",
+      "owner": "worker_b"
+    },
+    "6346": {
+      "number": 6346,
+      "title": "[דיווח מהתוכנה] צורת הדף חלונית מרחפת.",
+      "url": "https://github.com/Otzaria/otzaria/issues/6346",
+      "updated_at": "2026-11-29T21:35:01Z",
+      "comments": 1,
+      "state": "open",
+      "assignees": [],
+      "status": "Pending short preflight from existing research comments",
+      "owner": "worker_c"
+    },
+    "6349": {
+      "number": 6349,
+      "title": "[דיווח מהתוכנה] אין הרבה מפרשים על שבת, במקום שאמורים להיות כל המפרשים",
+      "url": "https://github.com/Otzaria/otzaria/issues/6349",
+      "updated_at": "2026-11-29T21:38:24Z",
+      "comments": 2,
+      "state": "open",
+      "assignees": [],
+      "status": "Pending short preflight from existing research comments",
+      "owner": "worker_c"
+    },
+    "6351": {
+      "number": 6351,
+      "title": "[דיווח מהתוכנה] במילה חילופית בחיפוש מתקדם אם כותבים שני מילים התוכנה לא מחפשת אותם",
+      "url": "https://github.com/Otzaria/otzaria/issues/6351",
+      "updated_at": "2026-11-29T21:44:03Z",
+      "comments": 2,
+      "state": "open",
+      "assignees": [],
+      "status": "Pending short preflight from existing research comments",
+      "owner": "worker_a"
     }
   },
   "live_issue_refresh": {
-    "as_of": "2026-11-29 19:54:24 UTC",
+    "as_of": "2026-11-29 22:01:57 UTC",
     "open_unassigned": 142,
     "pages": 2,
     "newly_discovered": [
@@ -25089,9 +25166,12 @@
       6318
     ],
     "known_issues_not_assumed_fixed": true,
-    "unassigned_open_total": 127,
+    "unassigned_open_total": 124,
     "new_unpreflighted": [
-      6328
+      6345,
+      6346,
+      6349,
+      6351
     ],
     "existing_dispositions_preserved": true
   },
@@ -25363,8 +25443,8 @@
     "evidence_path": "docs/issue-evidence/batch-20261129/pr-file-coverage-website-live.json"
   },
   "latest_executor_probe": {
-    "as_of": "2026-11-29 21:03:10 UTC",
-    "result": "No usable execution environment is available. Wait for an environment to become available before using this tool."
+    "as_of": "2026-11-29 22:03:23 UTC",
+    "error": "No usable execution environment is available. Wait for an environment to become available before using this tool."
   },
   "runtime_recovery": {
     "as_of": "2026-11-29 20:02:25 UTC",
