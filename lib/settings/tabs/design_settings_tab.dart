@@ -94,6 +94,14 @@ class DesignSettingsTab extends StatelessWidget {
       ],
     ),
     SettingsSearchEntry(
+      id: 'design.display.desktop_navigation_on_top',
+      title: 'ניווט בשורת הכותרת',
+      subtitle: 'הצגת הספרייה, העיון והכלים למעלה, לפינוי רוחב לתוכן',
+      tab: SettingsTab.design,
+      cardId: 'design.display',
+      keywords: ['ניווט', 'סרגל', 'למעלה', 'כותרת', 'רוחב', 'כלים'],
+    ),
+    SettingsSearchEntry(
       id: 'design.display.fullscreen_auto_hide_toolbar',
       title: 'הסתרת סרגל הכלים במסך מלא',
       subtitle: 'במסך מלא הסרגל יוצג רק כשהעכבר בראש המסך',
@@ -382,6 +390,20 @@ class DesignSettingsTab extends StatelessWidget {
                         onChanged: (value) {
                           context.read<SettingsBloc>().add(
                             UpdateReadingTabsPlacement(value),
+                          );
+                        },
+                      ),
+                    if (DeviceChrome.hasWindowCaption)
+                      SettingsSwitchTile(
+                        icon: FluentIcons.apps_24_regular,
+                        title: context.settingsText('ניווט בשורת הכותרת'),
+                        subtitle: context.settingsText(
+                          'הצגת הספרייה, העיון והכלים למעלה, לפינוי רוחב לתוכן',
+                        ),
+                        value: state.desktopNavigationOnTop,
+                        onChanged: (value) {
+                          context.read<SettingsBloc>().add(
+                            UpdateDesktopNavigationOnTop(value),
                           );
                         },
                       ),

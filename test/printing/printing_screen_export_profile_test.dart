@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,6 +22,7 @@ import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/printing/commentary_print_builder.dart';
 import 'package:otzaria/printing/print_content_models.dart';
+import 'package:otzaria/printing/print_layout_queue.dart';
 import 'package:otzaria/printing/view/printing_screen.dart';
 import 'package:otzaria/printing/view/widgets/printing_widgets.dart';
 import 'package:otzaria/theme/theme_exports.dart';
@@ -37,6 +39,7 @@ import 'package:xml/xml.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../helpers/printing_raster_idle.dart';
 import '../test_helpers/capture_file_saves.dart';
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
@@ -114,6 +117,44 @@ const _verse =
     'בְּרֵאשִׁ֖ית, בָּרָ֣א אֱלֹהִ֑ים אֵ֥ת הַשָּׁמַ֖יִם וְאֵ֥ת הָאָֽרֶץ׃';
 const _book = ['<h1>בראשית</h1>', '<h2>פרק א</h2>', _verse];
 
+/// A preview may already own PrintLayoutQueue in the widget test's FakeAsync.
+/// Waiting for createPdf inside one runAsync freezes that owner's continuation.
+/// Alternate real native I/O with pumps until the actual requested future ends.
+Future<T> _settlePrinting<T>(WidgetTester tester, Future<T> future) async {
+  var done = false;
+  late T result;
+  Object? failure;
+  StackTrace? failureStack;
+  unawaited(
+    future.then<void>(
+      (value) {
+        result = value;
+        done = true;
+      },
+      onError: (Object error, StackTrace stack) {
+        failure = error;
+        failureStack = stack;
+        done = true;
+      },
+    ),
+  );
+  for (var i = 0; i < 400 && !done; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+    await tester.pump();
+  }
+  expect(
+    done,
+    isTrue,
+    reason: 'The requested printing operation did not finish.',
+  );
+  if (failure != null) {
+    Error.throwWithStackTrace(failure!, failureStack!);
+  }
+  return result;
+}
+
 /// מייצא את הספר ל-Word ממסך ההדפסה לפי [profile] ומחזיר את word/document.xml.
 Future<String> _exportWord(
   WidgetTester tester,
@@ -137,6 +178,17 @@ Future<String> _exportWord(
     const Stream<SettingsState>.empty(),
     initialState: SettingsState.initial(),
   );
+  addTearDown(() async {
+    try {
+      await tester.pumpWidget(const SizedBox.shrink());
+    } finally {
+      try {
+        await drainPrintingRasterQueue(tester);
+      } finally {
+        await settingsBloc.close();
+      }
+    }
+  });
   await tester.pumpWidget(
     RepositoryProvider<SettingsRepository>.value(
       value: _FakeSettingsRepository(),
@@ -190,6 +242,7 @@ Future<String> _exportWord(
     archive.findFile('word/document.xml')!.content as List<int>,
   );
   await tester.pumpWidget(const SizedBox());
+  await drainPrintingRasterQueue(tester);
   return xml;
 }
 
@@ -225,6 +278,43 @@ void main() {
     );
   });
 
+  testWidgets('printing wait advances a queue released during native I/O', (
+    tester,
+  ) async {
+    final widgetZone = Zone.current;
+    final release = Completer<void>();
+    final preview = PrintLayoutQueue.run(
+      () => release.future,
+      isCancelled: () => false,
+    );
+    var exported = false;
+    final export = PrintLayoutQueue.run(() async {
+      exported = true;
+      return 7;
+    }, isCancelled: () => false);
+    try {
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        // Native replies can enqueue work in the widget's captured zone after
+        // its initial microtask flush. Completing in this real zone would not
+        // exercise the pending FakeAsync continuation.
+        widgetZone.scheduleMicrotask(() {
+          if (!release.isCompleted) release.complete();
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        // Real time alone cannot run the queue continuation owned by FakeAsync.
+        expect(exported, isFalse);
+      });
+      expect(await _settlePrinting(tester, export), 7);
+      expect(exported, isTrue);
+      expect(PrintLayoutQueue.idle, isNull);
+    } finally {
+      if (!release.isCompleted) release.complete();
+      await _settlePrinting(tester, preview);
+      await _settlePrinting(tester, export);
+    }
+  });
+
   testWidgets('ציוני מפרשים נבחרים מופיעים ב-PDF וב-Word לפני הסרת ניקוד', (
     tester,
   ) async {
@@ -235,11 +325,16 @@ void main() {
     final noteAt = visibleCharCount('$firstWord<sup>1</sup>');
     final notes =
         (BookNotesBuilder()..add(2, 0, '1', noteBody, charPos: noteAt)).build();
-    BookNotesRepository.instance.debugLoader =
-        (title, {categoryId, required source}) async =>
-            title == 'בראשית' ? notes : BookNotes.empty;
-    DivineNamesRepository.instance.debugLoader =
-        (title, {categoryId, required source}) async => DivineNameSpans.empty;
+    BookNotesRepository.instance.debugLoader = (
+      title, {
+      categoryId,
+      required source,
+    }) async => title == 'בראשית' ? notes : BookNotes.empty;
+    DivineNamesRepository.instance.debugLoader = (
+      title, {
+      categoryId,
+      required source,
+    }) async => DivineNameSpans.empty;
     addTearDown(() {
       BookProtectionRepository.instance.debugReset();
       BookNotesRepository.instance
@@ -279,7 +374,7 @@ void main() {
       verifyPdf: (tester) async {
         Future<String> pdfText(String name) async {
           final dynamic state = tester.state(find.byType(PrintingScreen));
-          return (await tester.runAsync(() async {
+          return _settlePrinting(tester, () async {
             final bytes =
                 await (state.createPdf(PdfPageFormat.a4) as Future<Uint8List>);
             final output =
@@ -298,7 +393,7 @@ void main() {
             } finally {
               await doc.dispose();
             }
-          }))!;
+          }());
         }
 
         final before = await pdfText('before');
@@ -422,7 +517,7 @@ void main() {
       book: ['<h1>בראשית</h1>', '<h2>פרק, א</h2>', _verse],
       verifyPdf: (tester) async {
         final dynamic state = tester.state(find.byType(PrintingScreen));
-        final text = await tester.runAsync(() async {
+        final text = await _settlePrinting(tester, () async {
           final bytes =
               await (state.createPdf(PdfPageFormat.a4) as Future<Uint8List>);
           final doc = await PdfDocument.openData(bytes);
@@ -435,7 +530,7 @@ void main() {
           } finally {
             await doc.dispose();
           }
-        });
+        }());
         expect(text, contains(','), reason: 'רק כותרת h2 אמורה לשמור פסיק');
       },
     );
@@ -469,7 +564,7 @@ void main() {
       commentaryProfile: profile,
       verifyPdf: (tester) async {
         final dynamic state = tester.state(find.byType(PrintingScreen));
-        final text = await tester.runAsync(() async {
+        final text = await _settlePrinting(tester, () async {
           final bytes =
               await (state.createPdf(PdfPageFormat.a4) as Future<Uint8List>);
           final doc = await PdfDocument.openData(bytes);
@@ -482,7 +577,7 @@ void main() {
           } finally {
             await doc.dispose();
           }
-        });
+        }());
         expect(text, contains(','), reason: 'כותרת המפרש איבדה את הפיסוק');
         expect(
           text,
@@ -516,7 +611,7 @@ void main() {
       ],
       verifyPdf: (tester) async {
         final dynamic state = tester.state(find.byType(PrintingScreen));
-        final text = await tester.runAsync(() async {
+        final text = await _settlePrinting(tester, () async {
           final bytes =
               await (state.createPdf(PdfPageFormat.a4) as Future<Uint8List>);
           final document = await PdfDocument.openData(bytes);
@@ -525,8 +620,8 @@ void main() {
           } finally {
             await document.dispose();
           }
-        });
-        expect(text!.split('אלקים'), hasLength(3));
+        }());
+        expect(text.split('אלקים'), hasLength(3));
         expect(text, isNot(contains('אלהים')));
       },
     );

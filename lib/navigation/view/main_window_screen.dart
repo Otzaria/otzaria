@@ -85,6 +85,8 @@ import 'package:otzaria/main.dart'
 import 'package:otzaria/core/splash_screen.dart' show SplashIcon;
 import 'package:otzaria/navigation/view/bottom_nav_labels.dart';
 import 'package:otzaria/navigation/view/custom_title_bar.dart';
+import 'package:otzaria/navigation/view/widgets/desktop_top_navigation.dart';
+import 'package:otzaria/navigation/view/widgets/main_navigation_frame.dart';
 import 'package:otzaria/navigation/view/reading_tabs_side_panel.dart';
 import 'package:otzaria/migration/sync/background_sync_initializer.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
@@ -425,6 +427,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
   OverlayEntry? _tourOverlayEntry;
   bool _tourOverlayInsertScheduled = false;
   bool _tourOpenedOverflowMenu = false;
+  final _desktopTopNavigationKey = GlobalKey<DesktopTopNavigationState>();
+  int _topNavigationTourRequest = 0;
   late Screen _lastScreen;
   late SettingsState _prevSettingsState;
   late IndexUpdateMode _indexUpdateMode;
@@ -1443,8 +1447,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       final result = await showTwoActionsDialog(
         context: context,
         title: 'נדרש איפוס אינדקס',
-        content:
-            'האינדקס הקיים אינו מעודכן ביחס לשינויים האחרונים בחיפוש. עד שתבצע איפוס ואינדוקס מחדש, ייתכן שחלק מיכולות החיפוש לא יעבדו כראוי.',
+        content: 'האינדקס הקיים אינו מעודכן ביחס לשינויים האחרונים בחיפוש. עד שתבצע איפוס ואינדוקס מחדש, ייתכן שחלק מיכולות החיפוש לא יעבדו כראוי.',
         cancelText: 'אחר כך',
         confirmText: 'אפס ועדכן',
       );
@@ -2481,6 +2484,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }
 
   void _handleTourStepChanged(TourStep step) {
+    _topNavigationTourRequest++;
+    _desktopTopNavigationKey.currentState?.cancelTour();
     // סגירת חלוניות איתור/חיפוש בכל מעבר שלב, למעט כאשר השלב החדש דורש פתיחה
     final shouldOpenFindRef = step.action == TourStepAction.openFindRef;
     final shouldOpenSearch = step.action == TourStepAction.openSearch;
@@ -2565,7 +2570,35 @@ class MainWindowScreenState extends State<MainWindowScreen>
         break;
     }
     _scheduleTourOverflowMenuForStep(step);
+    _scheduleTopNavigationForTourStep(step);
     _scheduleTourTargetRebuilds(remainingFrames: 4);
+  }
+
+  void _scheduleTopNavigationForTourStep(TourStep step) {
+    final itemId = switch (step.id) {
+      'tools' => 'nav:$_toolsNavIndex',
+      'settings' => 'nav:$_settingsNavIndex',
+      _ => null,
+    };
+    if (step.id != 'navigation' && itemId == null) return;
+    final request = ++_topNavigationTourRequest;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      bool isCurrent() =>
+          mounted &&
+          request == _topNavigationTourRequest &&
+          _tourCubit.state.currentStep?.id == step.id;
+      if (!isCurrent()) return;
+      final navigation = _desktopTopNavigationKey.currentState;
+      if (navigation == null) return;
+      final revealed = await navigation.revealForTour(itemId: itemId);
+      if (!isCurrent() ||
+          !identical(navigation, _desktopTopNavigationKey.currentState) ||
+          !revealed) {
+        return;
+      }
+      _bringTourOverlayToFront();
+      _scheduleTourTargetRebuilds(remainingFrames: 3);
+    });
   }
 
   void _scheduleTourOverlayInsert() {
@@ -2629,12 +2662,16 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }
 
   void _removeTourOverlay() {
+    _topNavigationTourRequest++;
+    _desktopTopNavigationKey.currentState?.cancelTour();
     _tourOverlayEntry?.remove();
     _tourOverlayEntry?.dispose();
     _tourOverlayEntry = null;
   }
 
   void _handleTourNext(TourStep step) {
+    _topNavigationTourRequest++;
+    _desktopTopNavigationKey.currentState?.cancelTour();
     if (step.id == 'find_ref') {
       _openFirstTourFindRefResult();
       return;
@@ -2815,6 +2852,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }
 
   List<Rect> _resolveTourTargetRects(TourStep step) {
+    if (step.id == 'navigation') {
+      final navigation = _desktopTopNavigationKey.currentState;
+      if (navigation != null) return navigation.targetRects;
+    }
+
     if (step.id == 'advanced_search') {
       final dialogRect = _rectForGlobalKey(_windowKeys.tour.searchDialog);
       final navSearchRect = _navItemTourRectForScreen(Screen.search);
@@ -2982,6 +3024,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }
 
   Rect? _navItemTourRect(int index) {
+    final navigation = _desktopTopNavigationKey.currentState;
+    if (navigation != null) return navigation.targetRect('nav:$index');
     if (index < 0 || index >= _windowKeys.tour.mainNavigationItems.length) {
       return null;
     }
@@ -3890,6 +3934,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
               screen: state.currentScreen,
               hasOpenTabs: hasOpenTabs,
             );
+            final useTopNavigation =
+                DeviceChrome.hasWindowCaption &&
+                context.select<SettingsBloc, bool>(
+                  (bloc) => bloc.state.desktopNavigationOnTop,
+                );
             return _EdgeToEdgeShell(
               topColor: useReaderStyle
                   ? AppSurfaces.readerBackground(context)
@@ -3923,8 +3972,19 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                 ChromeDirectionality(
                                   child: Listener(
                                     behavior: HitTestBehavior.translucent,
-                                    onPointerDown: (_) => _closeToolsLauncher(),
+                                    onPointerDown: (event) {
+                                      if (_desktopTopNavigationKey.currentState
+                                              ?.containsGlobalPosition(
+                                                event.position,
+                                              ) !=
+                                          true) {
+                                        _closeToolsLauncher();
+                                      }
+                                    },
                                     child: CustomTitleBar(
+                                      topNavigation: useTopNavigation
+                                          ? _buildTopNavigation(context, state)
+                                          : null,
                                       onReadingSettingsPressed:
                                           _toggleReadingSettingsPanel,
                                       isReadingSettingsPanelOpen:
@@ -3990,7 +4050,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                         ? NavRailItem.compactWidth
                                         : NavRailItem.width;
                                     final showRail =
-                                        isLandscape && !isImmersive;
+                                        isLandscape &&
+                                        !isImmersive &&
+                                        !useTopNavigation;
                                     // צורת העץ קבועה בשני הכיוונים: הסתרה היא
                                     // מידה 0 ולא הוצאה מהעץ — החלפת Row/Column
                                     // הורסת את ה-PageView וכל מסך (כולל WebView
@@ -4011,66 +4073,36 @@ class MainWindowScreenState extends State<MainWindowScreen>
                                       enabled:
                                           !isLandscape &&
                                           !isImmersive &&
+                                          !useTopNavigation &&
                                           !MediaQuery.accessibleNavigationOf(
                                             context,
                                           ),
                                       child: ChromeDirectionality(
-                                        child: Column(
-                                          children: [
-                                            Expanded(
-                                              child: Row(
-                                                children: [
-                                                  SizedBox(
-                                                    width: showRail
-                                                        ? railWidth
-                                                        : 0,
-                                                    child: !showRail
-                                                        ? null
-                                                        : Column(
-                                                            children: [
-                                                              Expanded(
-                                                                child: _buildNavRail(
-                                                                  context,
-                                                                  state,
-                                                                  compact:
-                                                                      isCompactRail,
-                                                                ),
-                                                              ),
-                                                            ],
-                                                          ),
-                                                  ),
-                                                  SizedBox(
-                                                    width: showRail ? 1 : 0,
-                                                    child: !showRail
-                                                        ? null
-                                                        // "לבן": קו האזורים (#2850).
-                                                        : VerticalDivider(
-                                                            thickness: 1,
-                                                            width: 1,
-                                                            color:
-                                                                AppSurfaces.regionBorder(
-                                                                  context,
-                                                                ),
-                                                          ),
-                                                  ),
-                                                  Expanded(
-                                                    child: RepaintBoundary(
-                                                      child: pageView,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            // ילד עוקב ל-pageView — הוספה/הסרה שלו
-                                            // אינה מזיזה את הסלוטים שלפניו.
-                                            if (!isLandscape && !isImmersive)
-                                              ChromeAutoHide(
-                                                keepBottomInset: true,
-                                                child: _buildBottomNavBar(
+                                        child: MainNavigationFrame(
+                                          railWidth: railWidth,
+                                          rail: showRail
+                                              ? _buildNavRail(
+                                                  context,
                                                   state,
-                                                ),
+                                                  compact: isCompactRail,
+                                                )
+                                              : null,
+                                          dividerColor:
+                                              AppSurfaces.regionBorder(
+                                                context,
                                               ),
-                                          ],
+                                          bottomNavigation:
+                                              !isLandscape &&
+                                                  !isImmersive &&
+                                                  !useTopNavigation
+                                              ? ChromeAutoHide(
+                                                  keepBottomInset: true,
+                                                  child: _buildBottomNavBar(
+                                                    state,
+                                                  ),
+                                                )
+                                              : null,
+                                          child: pageView,
                                         ),
                                       ),
                                     );
@@ -4378,6 +4410,90 @@ class MainWindowScreenState extends State<MainWindowScreen>
       context.read<NavigationBloc>().add(NavigateToScreen(screen));
     }
   }
+
+  Widget _buildTopNavigation(
+    BuildContext context,
+    NavigationState state,
+  ) => BlocBuilder<PluginSystemBloc, PluginSystemState>(
+    buildWhen: _pinnedNavRailIdsChanged,
+    builder: (context, pluginState) {
+      final settings = context.select<SettingsBloc, SettingsState>(
+        (bloc) => bloc.state,
+      );
+      final pinned = _resolvePinnedItems(
+        pluginState: pluginState,
+        pinnedBuiltInIds: settings.builtInToolsPinnedToNavRail,
+        hiddenBuiltInIds: settings.hiddenBuiltInToolIds,
+        isOfflineMode: settings.isOfflineMode,
+        builtInToolsOrder: settings.builtInToolsOrder,
+      );
+      final hideTools = _isAllToolsHidden(settings, pluginState);
+      return BlocBuilder<TabsBloc, TabsState>(
+        buildWhen: (previous, current) =>
+            _activeToolIdOf(previous) != _activeToolIdOf(current),
+        builder: (context, tabs) {
+          final selected = _getBarSelectedIndex(
+            state.currentScreen,
+            pinned,
+            _activeToolIdOf(tabs),
+            hideTools: hideTools,
+          );
+          final navIndices = [
+            for (var i = 0; i < _toolsNavIndex; i++) i,
+            if (!hideTools) _toolsNavIndex,
+          ];
+          DesktopNavigationItem navItem(int index, int barIndex) {
+            final item = _navData[index];
+            final label = context.settingsText(item.label);
+            final shortcut =
+                ShortcutValidator.getShortcutValue(item.shortcutKey) ?? '';
+            return DesktopNavigationItem(
+              id: 'nav:$index',
+              label: label,
+              tooltip: shortcut.isEmpty
+                  ? label
+                  : '$label (${ShortcutHelper.formatShortcutForDisplay(shortcut)})',
+              icon: item.icon,
+              selectedIcon: item.iconFilled,
+              selected: selected == barIndex,
+              onPressed: () => _onBarNavTap(
+                context,
+                barIndex,
+                state.currentScreen,
+                pinned,
+                hideTools: hideTools,
+              ),
+            );
+          }
+
+          return DesktopTopNavigation(
+            key: _desktopTopNavigationKey,
+            items: [
+              for (var i = 0; i < navIndices.length; i++)
+                navItem(navIndices[i], i),
+              for (var i = 0; i < pinned.length; i++)
+                DesktopNavigationItem(
+                  id: 'tool:${pinned[i].toolId}',
+                  label: pinned[i].label,
+                  tooltip: pinned[i].label,
+                  icon: pinned[i].icon,
+                  imageAsset: pinned[i].imageAsset,
+                  selected: selected == navIndices.length + i,
+                  onPressed: () => _onBarNavTap(
+                    context,
+                    navIndices.length + i,
+                    state.currentScreen,
+                    pinned,
+                    hideTools: hideTools,
+                  ),
+                ),
+              navItem(_settingsNavIndex, navIndices.length + pinned.length),
+            ],
+          );
+        },
+      );
+    },
+  );
 
   /// עמודת הניווט הצדדית (מצב רוחב): המסכים, "כלים", הכלים המוצמדים
   /// וההגדרות בתחתית.
