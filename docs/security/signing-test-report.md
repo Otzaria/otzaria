@@ -8,8 +8,8 @@
 
 | בדיקה | היקף | תוצאה | איפה |
 |---|---|---|---|
-| unit tests של כלי החתימה (Python) | 190+ בדיקות: ספקים, policy, keyring, secret guard, סקריפטי מפתחות, שער ההפצה, lint | ✅ `Ran 190 tests … OK (skipped=1)` מקומי; ✅ ירוק ב-CI על Linux, Windows, macOS | `Signing Guard` |
-| unit tests של האימות באפליקציה (Dart) | 56 חדשות + 60 קיימות של עדכונים | ✅ `116 … All tests passed`; `flutter analyze` נקי | `flutter test test/update/...` |
+| unit tests של כלי החתימה (Python) | 205 בדיקות: ספקים, policy, keyring, secret guard, סקריפטי מפתחות ובעלי הארגון, שער ההפצה, lint | ✅ `Ran 205 tests … OK (skipped=1)` מקומי; ✅ ירוק ב-CI על Linux, Windows, macOS | `Signing Guard` |
+| unit tests של האימות באפליקציה (Dart) | 50 חדשות (44 מאמת/מאמת-שחרור + 6 הורדה) + הקיימות של עדכונים | ✅ `+50: All tests passed!`; ✅ `116` יחד עם הקיימות; `flutter analyze` נקי | `flutter test test/update/...` |
 | מבנה ה-workflow | סדר שלבים, הרשאות, SHA של attest, בלי `continue-on-error` על חתימה, סודות רק ב-env | ✅ | `test_workflow_wiring.py` |
 | lint אבטחה ל-59 workflows | סודות, הזרקה, `pull_request_target`, נתיבי מפתחות | ✅ 0 ממצאים | `lint_workflows.py` |
 
@@ -19,8 +19,9 @@
 |---|---|---|
 | Windows x64 (`windows-latest`) | יצירת תעודה, ייבוא לחנות זמנית, חתימת עץ (SignTool + חותמת זמן RFC 3161), אימות לפי טביעה, **Inno Setup אמיתי עם `SignTool` + `SignedUninstaller`**, התקנה שקטה ואימות ה-uninstaller החתום, בנייה בלי חתימה זהה להיום | ✅ |
 | Windows ARM64 (`windows-11-arm`) | אותו דבר, SignTool ו-Inno ב-ARM64 | ✅ |
+| Windows — **`installer/otzaria.iss` האמיתי** | קומפילציה עם `/DSignInstaller` (+`/DAppArch=arm64`) מול תיקיית Release עם קבצי fixture חתומים וה-art המקובע: `Successfully signed otzaria-0.9.98-windows.exe` ואימות החתימה | ✅ x64 + ARM64 |
 | Windows — **עץ התקנה אמיתי** של 0.9.98.3 | 39 קובצי PE: 26 נחתמו, 12 חתימות ספק נשמרו, `flutter_windows.dll` הוחרג; אימות מלא עם אמון זמני; `otzaria.exe` החתום עולה | ✅ |
-| macOS | fixture universal (arm64+x86_64) עם framework, dylib, כלי עזר: חתימה מבפנים החוצה, אימות לכל אובייקט, entitlements, DMG, מסלול ad-hoc, שלילי | ⚠️ ראה סעיף 5 |
+| macOS | fixture universal (arm64+x86_64) עם framework, dylib, כלי עזר: חתימה מבפנים החוצה, אימות לכל אובייקט, entitlements, DMG, מסלול ad-hoc, שלילי | ✅ |
 | macOS — **app אמיתי** של 0.9.98.3 | 50 קובצי Mach-O, 39 אובייקטי קוד: מסלול ad-hoc, זהות עצמאית, entitlements נשמרים, חתימה שורדת zip של עדכון, שינוי בית אחד נדחה | ✅ |
 | Linux RPM (bookworm x64 + arm64 — קונטיינר בנייה, ו-Ubuntu) | `rpmsign` עם תת-מפתח בלבד, אימות מול rpmdb זמני, שלילי; **RPM אמיתי** של 0.9.98.3 נחתם, רשימת הקבצים זהה | ✅ ×3 + אמיתי |
 | Android (apksigner 37) | APK בדיקה: קבלה, מפתח אחר, לא חתום, v1 בלבד, שינוי תוכן, מפתח test ב-production, חבילת FULL | ✅ |
@@ -56,7 +57,7 @@
 
 | פריט | סטטוס | סיבה / מה נדרש |
 |---|---|---|
-| macOS: smoke סינתטי (fixture) | ⚠️ נכשל בשלב ה-ad-hoc בריצה האחרונה וטופל בקומיט הבא (`לא לשמר designated requirement`); יש לאשר ירוק ב-CI אחרי ה-restack | ראה לוג `macOS` ב-#6248 |
+| `installer/download_assistant.iss` ב-CI | ⚠️ **אינו מתקמפל בסביבת ה-smoke גם בלי חתימה** (`Error on line 545 … Syntax error`, סביב `ZmanenuSize: TInt64Array`) — ממצא קיים בענף `dev`, לא קשור לחתימה. בבדיקה זו מופיעה אזהרה; החתימה של המסייע מכוסה ב-Inno הכללי ובאותו בלוק כמו `otzaria.iss`. **כדאי לבדוק למה בניית המסייע ב-`build_windows` (שהיא `continue-on-error`) נכשלת** | `signing_native_smoke.yml` |
 | **שחרור מלא אמיתי** (`build-and-announce` עם חתימה ו-Attestations) | ⬜ לא בוצע | אין הרשאת הרצה בריפו הרשמי; Actions מושבת בפורק ("Actions has been disabled for this repository"). המנגנון נבדק ברכיבים (smoke על תוצרים אמיתיים) ולא כשחרור שלם |
 | GitHub Artifact Attestations אמיתיים | ⬜ לא נוצרו | דורש הרצת שחרור; מבנה ה-provenance שנבדק בשער הוא לפי התיעוד של SLSA v1 של GitHub. **חובה לקרוא את אזהרות שער ה-`report` בהרצה הראשונה** (OWNER-ACTIONS שלב 6) |
 | התקנה/הסרה של FULL (2.6GB) ושל מתקין ARM64 אמיתי | ⬜ | נבדק Inno אמיתי עם `SignedUninstaller` על מתקין קטן; ה-iss המלא מכיל אותו בלוק |
@@ -75,5 +76,8 @@
 * `$LASTEXITCODE` הוא `$null` כשלא רץ פקודה נייטיבית, ו-`$null -ne 0` נכון — כל סקריפט אימות ב-PowerShell מסתיים ב-`exit 0` מפורש.
 * `Start-Process -Wait` על מתקין ממתין גם לאפליקציה שהוא משגר — נתקע; הוחלף ב-`WaitForExit`.
 * אמון זמני ב-Keychain של macOS ב-GUI נתקע ללא הגבלה; הוחלף בבדיקה ישירה ובאמון לא אינטראקטיבי (sudo) רק על runner.
-* CRLF ב-checkout של Windows שבר חתימות על fixtures טקסטואליים — `.gitattributes -text`.
+* CRLF ב-checkout של Windows שבר חתימות על fixtures טקסטואליים — `.gitattributes -text` (נתפס מקומית אחרי rebase; היה שובר גם את בדיקות ה-Dart ב-CI של Windows).
+* `flutter analyze` ב-CI כשל על `curly_braces_in_flow_control_structures` ב-21 מקומות אחרי `dart format` — תוקן; הניתוח המקומי הורץ לפני הפורמט. (ריצת `Analyze` אחת נוספת נכשלה ב-`Running build hooks failed` — תקלת תשתית קיימת, ראו שרשור ה-CI.)
+* `mapfile` אינו קיים ב-bash 3.2 של macOS — הוחלף בלולאת `while read` בשלב ה-macOS ובפעולת ה-attest.
+* ביטוי splat של מחרוזת בודדת ב-PowerShell פוצל לתווים (`@archArgs`) — בדיקה בלבד, נתפס ב-ARM64.
 * `bump_version` דוחף commit לפני הבנייה: ה-Attestation נושא את `GITHUB_SHA` ולא את מה שנבנה — נרשמים שניהם והשער בודק שההפרש הוא קובצי גרסה בלבד.
