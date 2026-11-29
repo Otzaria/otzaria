@@ -1750,7 +1750,7 @@ class ToolTile extends StatelessWidget {
     final folder = entry is PluginGroupCatalogEntry
         ? entry as PluginGroupCatalogEntry
         : null;
-    return _MovePulse(
+    final tile = _MovePulse(
       nonce: movePulse,
       child: Semantics(
         button: true,
@@ -1828,6 +1828,16 @@ class ToolTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    final description = entry.plugin?.manifest.description.trim();
+    if (description == null || description.isEmpty) return tile;
+    return Tooltip(
+      message: description,
+      waitDuration: AppTokens.hoverPreviewDelay,
+      triggerMode: TooltipTriggerMode.manual,
+      ignorePointer: true,
+      child: tile,
     );
   }
 
