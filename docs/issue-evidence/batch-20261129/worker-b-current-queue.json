@@ -1,10 +1,25 @@
 [
   {
+    "issue": 4614,
+    "pr": 6326,
+    "kind": "pr_ci",
+    "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
+    "status": "Draft; guard completion149 under full CI",
+    "priority": 1
+  },
+  {
+    "issue": 6318,
+    "kind": "wip",
+    "head": "f7bc6d057105a92776be426a6ee9779214ccda0b",
+    "branch": "codex/6318-tab-commentary-font-sizes-wip",
+    "status": "Model and four UI ownership components reviewed C. Ten new panel/persistence tests awaiting C; dedicated text/PDF zoom fixtures awaiting A; actual PageShape consumers and overlap6289 pending. Not executed; no PR.",
+    "priority": 2
+  },
+  {
     "issue": 6278,
     "kind": "pr_ci",
-    "head": "08e0fa9af15d73a2c8d1e37a1aabbefb3c4c4f73",
-    "status": "Draft; final exact-head Flutter active. Shared Windows Signing Guard failure owned by worker C; no parallel patch.",
-    "priority": 1
+    "status": "Ready on95bbec5c; exact completion already recorded by manager",
+    "priority": 0
   },
   {
     "issue": 6265,
@@ -19,25 +34,30 @@
   {
     "issue": 6011,
     "kind": "issue",
-    "head": "d6e94986debec75b747afcb8f5293bc21753a2f3",
+    "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
     "branch": "codex/6011-section-source-links",
-    "status": "57 restored tests unrun; C review clean; explicit declared base only; waiting6278Ready",
-    "priority": 2
+    "status": "Ready; partial declared-provenance2 markers only",
+    "priority": 0,
+    "pr": 6296
   },
   {
     "issue": 6158,
     "kind": "follow_up",
-    "scope": "Explicit select-new-location action preserving attached-library identity and preferences when portable root does not move",
+    "scope": "Explicit new location for source folders remains after standalone linked-file repair",
     "research": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357",
-    "status": "standalone_linked_file_design_in_progress_no_code",
-    "priority": 3
+    "status": "Standalone linked-file relocation Ready; folder relocation remains separate",
+    "priority": 3,
+    "pr": 6311,
+    "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366"
   },
   {
     "issue": 6195,
     "kind": "partial_issue",
     "scope": "Per-book text width only; copy-format persistence explicitly rejected",
-    "status": "open_unassigned_checked_no_implementation",
-    "priority": 4
+    "status": "Width part Ready; copy-format persistence remains rejected",
+    "priority": 0,
+    "pr": 6319,
+    "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f"
   },
   {
     "issue": 6260,
@@ -54,20 +74,26 @@
   {
     "issue": 6262,
     "kind": "new_issue_preflight",
-    "status": "preflight_complete_evidence_saved",
-    "priority": 5
+    "status": "covered_by_active_external_pr",
+    "priority": 0,
+    "pr": 6302,
+    "head": "34247d92cfc5983ba3c0664a8c708838cd5a24b6"
   },
   {
     "issue": 6263,
     "kind": "new_issue_preflight",
-    "status": "preflight_complete_evidence_saved",
-    "priority": 5
+    "status": "covered_by_active_external_pr",
+    "priority": 0,
+    "pr": 6295,
+    "head": "a2a106ff074563f4b79f418d2ad0602f9a28203f"
   },
   {
     "issue": 6264,
     "kind": "new_issue_preflight",
-    "status": "preflight_complete_evidence_saved",
-    "priority": 5
+    "status": "covered_by_active_external_pr",
+    "priority": 0,
+    "pr": 6301,
+    "head": "ff43eeb598a6013562f5da4dcf8c65568c9c8b30"
   },
   {
     "issue": 5619,

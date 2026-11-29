@@ -1,9 +1,9 @@
 {
   "worker": "worker_b",
-  "asOf": "2026-11-29T14:00:56.541Z",
+  "asOf": "2026-11-29 20:05:40 UTC",
   "repository": "Otzaria/otzaria",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
-  "executionStatus": "local executor unavailable; all56 remote preflight complete. Manager authorized API implementation and existing CI for suitable focused changes; no local uncompleted test run is counted as success.",
+  "executionStatus": "No local executor. Existing CI is authoritative; current WIP and runtime-reset recovery are stored in checkpoint2006.",
   "queue": [
     6195,
     6185,
@@ -70,7 +70,14 @@
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/6195#issuecomment-7247934137"
       ],
-      "next": "After6011: test nullable width, per-book callback, JSON/migration/reset, global fallback; Refs only."
+      "next": "After6011: test nullable width, per-book callback, JSON/migration/reset, global fallback; Refs only.",
+      "currentOutcome": "partial_width_ready_copy_format_rejected",
+      "ourPR": {
+        "number": 6319,
+        "url": "https://github.com/Otzaria/otzaria/pull/6319",
+        "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f"
+      },
+      "checkedAt": "2026-11-29 20:05:40 UTC"
     },
     {
       "number": 6185,
@@ -235,7 +242,15 @@
         "https://github.com/Otzaria/otzaria/issues/6069#issuecomment-7242559417",
         "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/personal_notes/widgets/personal_note_content_view.dart"
       ],
-      "next": "Add anchor context for multiple previewed notes, preserve actual per-ID filtering and unanchored compatibility; test both readers, disjoint and overlapping ranges, whole-line note, legacy and special IDs. Use Refs if original loss of IDs cannot be reproduced."
+      "next": "Add anchor context for multiple previewed notes, preserve actual per-ID filtering and unanchored compatibility; test both readers, disjoint and overlapping ranges, whole-line note, legacy and special IDs. Use Refs if original loss of IDs cannot be reproduced.",
+      "currentOutcome": "covered_by_active_external_pr",
+      "existingPR": {
+        "number": 6300,
+        "url": "https://github.com/Otzaria/otzaria/pull/6300",
+        "head": "75cc84b3516faf6dbe338cc2c64ac023f7813472",
+        "scope": "הערות אישיות: הצגת הקטע המצוטט מעל כל הערה בתצוגה מרובה"
+      },
+      "checkedAt": "2026-11-29 19:54:24 UTC"
     },
     {
       "number": 5987,
@@ -318,7 +333,15 @@
         "state": "open",
         "assignees": [],
         "updatedAt": "2026-11-28T18:32:27Z"
-      }
+      },
+      "currentOutcome": "covered_by_active_external_pr",
+      "existingPR": {
+        "number": 6309,
+        "url": "https://github.com/Otzaria/otzaria/pull/6309",
+        "head": "11f16e1e26fa7d9354c76a0dc1ce986b40b275ae",
+        "scope": "הערות שוליים: דיווח ישירות מחלונית התצוגה (#5891)"
+      },
+      "checkedAt": "2026-11-29 19:54:24 UTC"
     },
     {
       "number": 5863,
@@ -515,7 +538,14 @@
         "state": "open",
         "assignees": [],
         "updatedAt": "2026-11-28T23:04:32Z"
-      }
+      },
+      "currentOutcome": "draft_exact_head_ci_in_progress",
+      "ourPR": {
+        "number": 6326,
+        "url": "https://github.com/Otzaria/otzaria/pull/6326",
+        "head": "1492417826c1249b144cedc6c0b0cef8639652f7"
+      },
+      "checkedAt": "2026-11-29 20:05:40 UTC"
     },
     {
       "number": 4560,
@@ -534,11 +564,12 @@
       },
       "currentOutcome": "covered_by_active_external_pr",
       "existingPR": {
+        "number": 6289,
         "url": "https://github.com/Otzaria/otzaria/pull/6289",
-        "head": "ed99bb5314344977f0465b55e1d9766eb2a6ced1",
-        "scope": "Per-tab commentary pane state; source PR live body read. Existing independent implementation; no duplicate work."
+        "head": "cd4d37f8530b19e87ff8c503418e5be3a2c51f48",
+        "scope": "קורא: שחזור מצב חלונית המפרשים לכל כרטיסייה (#4560)"
       },
-      "checkedAt": "2026-11-29T13:53:47.009Z"
+      "checkedAt": "2026-11-29 19:54:24 UTC"
     },
     {
       "number": 4465,
@@ -632,7 +663,15 @@
         "assignees": [],
         "updatedAt": "2026-11-28T23:05:46Z"
       },
-      "activeHead": "a9db4f36f8a03f12d8b7b67704c54f03d9d0d9b1"
+      "activeHead": "a9db4f36f8a03f12d8b7b67704c54f03d9d0d9b1",
+      "currentOutcome": "covered_by_active_external_pr",
+      "existingPR": {
+        "number": 6276,
+        "url": "https://github.com/Otzaria/otzaria/pull/6276",
+        "head": "c37174aed1bf5134c54d9f64493453db1e6cf4fe",
+        "scope": "ספרייה: פתיחת ספר בכרטיסייה חדשה ברקע (#4035)"
+      },
+      "checkedAt": "2026-11-29 19:54:24 UTC"
     },
     {
       "number": 4165,
@@ -666,11 +705,12 @@
       },
       "currentOutcome": "covered_by_active_external_pr",
       "existingPR": {
+        "number": 6283,
         "url": "https://github.com/Otzaria/otzaria/pull/6283",
-        "head": "87740516",
-        "scope": "Parent live coverage map:implements4003. Read live PR before any implementation."
+        "head": "11880bc36c801f7928a33d202ef2dbff55c735c1",
+        "scope": "חיפוש: החרגת ספרים מחיפוש טקסט בלבד (#4003)"
       },
-      "checkedAt": "2026-11-29T13:53:10.762Z"
+      "checkedAt": "2026-11-29 19:54:24 UTC"
     },
     {
       "number": 3775,
@@ -782,7 +822,15 @@
         "state": "open",
         "assignees": [],
         "updatedAt": "2026-11-03T15:51:16Z"
-      }
+      },
+      "currentOutcome": "partial_coverage_external_pr",
+      "existingPR": {
+        "number": 6330,
+        "url": "https://github.com/Otzaria/otzaria/pull/6330",
+        "head": "3aaabbdb1ab69480eef7d7a7151ce1ea68a34055",
+        "scope": "Six main navigation actions only; reader/menu/pinned/plugin actions remain."
+      },
+      "checkedAt": "2026-11-29 19:54:24 UTC"
     },
     {
       "number": 3195,
@@ -1002,5 +1050,34 @@
     5891,
     4614,
     4250
+  ],
+  "nextCandidates": [
+    {
+      "issue": 4250,
+      "state": "open",
+      "assignees": [],
+      "open_pr_references": 0,
+      "checked_at": "2026-11-29 20:05:40 UTC",
+      "plan": "Explicit proposal for a new link from a selected source range, using the existing report/draft flow after6326; no automatic data mutation or voting.",
+      "remaining_gate": "Fresh ownership and source inspection before implementation."
+    },
+    {
+      "issue": 6033,
+      "state": "open",
+      "assignees": [],
+      "open_pr_references": 0,
+      "checked_at": "2026-11-29 20:05:40 UTC",
+      "plan": "Explicit navigation/action to the global display profile from the local reader panel; keep local semantics and verify book A/B/return/persistence.",
+      "remaining_gate": "Fresh ownership and source inspection before implementation."
+    },
+    {
+      "issue": 6046,
+      "state": "open",
+      "assignees": [],
+      "open_pr_references": 0,
+      "checked_at": "2026-11-29 20:05:40 UTC",
+      "plan": "Audit known released legacy model manifests and hashes; implement ownership recognition and retirement only for fully verified assets after successful new-model activation.",
+      "remaining_gate": "Historical artifact identity must be established before any deletion code."
+    }
   ]
 }
