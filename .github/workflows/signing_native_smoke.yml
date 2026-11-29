@@ -239,10 +239,12 @@ jobs:
           codesign --force --sign - "$app"
           codesign --verify --deep --strict "$app"
 
+      - name: Import the TEST identity (its variables reach the next steps)
+        run: bash tool/signing/macos/import_identity.sh "$TEST_SHA256"
+
       - name: Self-signed identity - sign inside-out, then verify
         run: |
           set -euo pipefail
-          bash tool/signing/scripts/../macos/import_identity.sh "$TEST_SHA256"
           app=.signing-smoke/Otzaria.app
           bash tool/signing/macos/sign_app.sh "$app" "$MACOS_SIGNING_IDENTITY" macos/Runner/Release.entitlements
           VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements bash tool/signing/macos/verify_app.sh "$app" "$TEST_SHA256"
