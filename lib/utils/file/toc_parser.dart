@@ -13,6 +13,11 @@ bool isTocExcludedHeadingLine(String lowerLine) {
 }
 
 final RegExp _markdownHeading = RegExp(r'^(#{1,6})\s+(.+?)\s*$');
+final RegExp _closedHtmlHeading = RegExp(
+  r'^<h([1-6])(?:\s[^>]*)?>.*?</h\1\s*>',
+  caseSensitive: false,
+  dotAll: true,
+);
 
 /// Shared TOC parsing: the single source of truth for how headings are
 /// detected and converted to TOC entries.
@@ -62,16 +67,15 @@ class TocParser {
         if (code >= '1'.codeUnitAt(0) && code <= '6'.codeUnitAt(0)) {
           if (isTocExcludedHeadingLine(lower)) continue;
           final level = int.tryParse(c) ?? 1;
-          final text = _stripHtmlTags(stripInlineNotesFromHeading(line));
+          // טקסט שמחוץ לתגית אינו חלק מהכותרת; בלי תג סגירה נשמרת כל השורה.
+          final heading = _closedHtmlHeading.firstMatch(line)?.group(0) ?? line;
+          final text = _stripHtmlTags(stripInlineNotesFromHeading(heading));
           if (text.isNotEmpty) {
             headers.add(_Header(text: text, index: i, level: level));
           }
           continue;
         }
       }
-
-      // Removed fallback for bold-only lines as it was too broad
-      // and incorrectly identified regular bold text as headers
     }
 
     return headers;

@@ -71,6 +71,94 @@ void main() {
       expect(toc.first.children.map((e) => e.text), ['כותרת אמיתית']);
     });
 
+    for (var level = 1; level <= 6; level++) {
+      test('h$level אינו מצרף לתווית טקסט שאחרי התג הסוגר', () {
+        final content =
+            '\r\n\t<h$level><b>כותרת $level</b></h$level>'
+            'פסקת גוף <b>מודגשת</b>\r\n'
+            '<h$level>הכותרת הבאה</h$level>\r\n';
+
+        expect(_flatten(TocParser.parseEntriesFromContent(content)), [
+          ('כותרת $level', 1, level),
+          ('הכותרת הבאה', 2, level),
+        ]);
+      });
+    }
+
+    test('גבול הכותרת תומך במאפיינים, אותיות גדולות ורווח בתג הסוגר', () {
+      const content =
+          '<H4 class="heading">כותרת İ <em>ארבע</em></h4 \t>'
+          '<p>גוף הפסקה</p>';
+
+      expect(_flatten(TocParser.parseEntriesFromContent(content)), [
+        ('כותרת İ ארבע', 0, 4),
+      ]);
+    });
+
+    test('הכותרת הראשונה בשורה אינה כוללת כותרת נוספת הצמודה אליה', () {
+      final toc = TocParser.parseEntriesFromContent(
+        '<h4>ראשונה</h4><h4>שנייה</h4>גוף',
+      );
+
+      expect(_flatten(toc), [('ראשונה', 0, 4)]);
+    });
+
+    test('גוף שאחרי כותרת ריקה אינו הופך לכותרת בעצמו', () {
+      final toc = TocParser.parseEntriesFromContent(
+        '<h4><b> </b></h4>גוף\n<h4>כותרת בהמשך</h4>',
+      );
+
+      expect(_flatten(toc), [('כותרת בהמשך', 1, 4)]);
+    });
+
+    test('הגבול משמר entities ומסיר הערות שוליים רק מתוכן הכותרת', () {
+      final toc = TocParser.parseEntriesFromContent(
+        '<h4><b>פרק &lt;א&gt;</b> &amp;'
+        '<sup class="footnote-marker">1</sup>'
+        '<i class="footnote">הערה <i>מקוננת</i></i> סוף</h4>'
+        'גוף<sup class="footnote-marker">2</sup>'
+        '<i class="footnote">הערת גוף</i>',
+      );
+
+      expect(toc.single.text, 'פרק &lt;א&gt; &amp; סוף');
+    });
+
+    test('מעבר שורה פנימי ותג סגירה ברמה אחרת נשארים בתוך הכותרת', () {
+      final toc = TocParser.parseEntriesFromContent(
+        '<h4>כותרת<br> המשך</h3> וסוף &lt;/h4&gt;</h4>גוף',
+      );
+
+      expect(toc.single.text, 'כותרת המשך וסוף &lt;/h4&gt;');
+    });
+
+    test('כותרות ללא תג סגירה תואם שומרות על פירוש השורה הקיים', () {
+      const content =
+          '<h4>ללא סגירה\n'
+          '<h4>סגירה ברמה אחרת</h3> והמשך\n'
+          '<h4>כותרת בשורה הראשונה\n'
+          'גוף בשורה השנייה</h4>';
+
+      expect(_flatten(TocParser.parseEntriesFromContent(content)), [
+        ('ללא סגירה', 0, 4),
+        ('סגירה ברמה אחרת והמשך', 1, 4),
+        ('כותרת בשורה הראשונה', 2, 4),
+      ]);
+    });
+
+    test('הכותרות המתוקנות שומרות על ההיררכיה ונתיב המיקום', () {
+      final toc = TocParser.parseEntriesFromContent(
+        '<h1>ספר</h1>גוף\n'
+        '<h2>פרק א</h2>גוף\n'
+        '<h4>סעיף א</h4>גוף\n'
+        'המשך הפסקה\n'
+        '<h2>פרק ב</h2>גוף',
+      );
+
+      expect(flattenToc(toc).map((entry) => entry.index), [0, 1, 2, 4]);
+      expect(refFromTocList(3, toc), 'ספר, פרק א, סעיף א');
+      expect(refFromTocList(4, toc), 'ספר, פרק ב');
+    });
+
     test('parses Markdown headings (#..######)', () {
       final content = '''
 # פרק א
