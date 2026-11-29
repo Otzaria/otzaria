@@ -52,6 +52,7 @@ import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
@@ -268,6 +269,14 @@ void main() {
             await tester.pump();
             await _completeWithFrames(tester, pending);
             await tester.runAsync(registry.closeAll);
+            // לוח השנה של MainWindow פותח גם את מסד התוספים. הוא אינו
+            // שייך ל-registry המקומי, והחיבור נשאר נעול ב-Windows אחרי unmount.
+            // הסגירה ממתינה גם לפתיחה ולקריאות שהתחילו בשעון הווידג'ט.
+            await _completeWithFrames(
+              tester,
+              PluginSystemDatabase.instance.close(),
+            );
+            expect(PluginSystemDatabase.instance.openDatabase, isNull);
           } finally {
             AttachedLibraryRegistry.startupGate = previousGate;
             AttachedLibrariesRepository.portableMigrationGate =
@@ -411,7 +420,8 @@ Future<T> _completeWithFrames<T>(
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
-    await tester.pump();
+    // משלימים גם Timer(Duration.zero) שנוצר בהמשך פתיחה או סגירה.
+    await tester.pump(Duration.zero);
   } while (!completed && elapsed.elapsed < const Duration(seconds: 10));
   expect(
     completed,
