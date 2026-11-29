@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 const _bashReleaseTag =
-    r'''tag=$(bash tool/version/release_tag.sh "$version" '${{ github.ref }}' '${{ github.run_number }}')''';
+    r'''tag=$(bash tool/version/release_tag.sh "$version" "$GITHUB_REF" "$GITHUB_RUN_NUMBER")''';
 const _pwshReleaseTag =
-    r"$tag = & ./tool/version/release_tag.ps1 $version '${{ github.ref }}' '${{ github.run_number }}'";
+    r'$tag = & ./tool/version/release_tag.ps1 $version $env:GITHUB_REF $env:GITHUB_RUN_NUMBER';
 
 /// מסייע ההורדה ל-macOS נבנה בסוף `build_macos`, ואינו יכול לחסום שחרור.
 void main() {
@@ -123,16 +123,41 @@ void main() {
       expect(buildScript, contains('OTZARIA_ASSISTANT_RELEASE_TAG'));
     });
 
-    test('Universal, חתימה ad-hoc ורצפת macOS 12', () {
+    test('Universal ורצפת macOS 12', () {
       expect(
         buildScript,
         contains('swift build -c release --arch arm64 --arch x86_64'),
       );
       expect(buildScript, contains('lipo -archs'));
-      expect(buildScript, contains('codesign --force --sign -'));
       expect(buildScript, contains('<string>12.0</string>'));
       expect(buildScript, contains('<string>he</string>'));
       expect(buildScript, contains('מסייע הורדה לאוצריא'));
+    });
+
+    test('חתימה ad-hoc או זהות מפורשת נבדקות לפני האריזה', () {
+      expect(buildScript, contains(r'identity=${MACOS_SIGNING_IDENTITY:--}'));
+      expect(
+        buildScript,
+        contains(r'sign_args=(--force --sign "$identity" --timestamp=none)'),
+      );
+      expect(
+        buildScript,
+        contains(
+          r'''if [ "$identity" != "-" ]; then
+  : "${MACOS_SIGNING_SHA256:?}"
+  sign_args+=(--keychain "${MACOS_SIGNING_KEYCHAIN:?}")
+fi''',
+        ),
+      );
+      final sign = buildScript.indexOf(r'codesign "${sign_args[@]}" "$APP"');
+      final verify = buildScript.indexOf(
+        r'bash "$REPO_ROOT/tool/signing/macos/verify_app.sh" "$APP" '
+        r'${MACOS_SIGNING_SHA256:+"$MACOS_SIGNING_SHA256"}',
+      );
+      final archive = buildScript.indexOf('ditto -c -k --keepParent');
+      expect(sign, greaterThan(-1));
+      expect(verify, greaterThan(sign));
+      expect(archive, greaterThan(verify));
     });
 
     test('CFBundleVersion כולל את מספר הריצה, ו-CFBundleName קצר', () {

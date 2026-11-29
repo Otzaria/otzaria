@@ -1,0 +1,264 @@
+name: Signing Real Artifacts Smoke
+
+# The signing scripts against the REAL, previously released Otzaria artifacts
+# (latest published release) instead of tiny fixtures: a real macOS .app with its
+# frameworks and plug-ins, a real Windows install tree (vendor-signed Microsoft
+# DLLs, the patched Flutter engine), a real RPM, and the real Android APK.
+# TEST keys only (generated on the fly); nothing is published and no secret is used.
+# The Android check runs in PRODUCTION mode: the published APK must verify against the
+# production keyring, proving the existing key was recorded correctly.
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+      - 'feat/signing-*'
+    paths:
+      - 'tool/signing/**'
+      - '.github/workflows/build-and-announce.yml'
+      - '.github/workflows/signing_real_artifacts_smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-real-artifacts-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  android:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: published APK verifies against the production keyring
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download the latest published APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release view --repo Otzaria/otzaria --json tagName --jq .tagName)
+          echo "latest release: $tag"
+          mkdir -p .real && gh release download "$tag" --repo Otzaria/otzaria --pattern '*.apk' --dir .real
+          ls -l .real
+      - name: Verify (production mode, no test fingerprints)
+        run: |
+          set -euo pipefail
+          apksigner=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/apksigner | sort -V | tail -1)
+          python3 tool/signing/cli.py verify-android --apksigner "$apksigner" --apk .real/*.apk
+      - name: A different authorized key is refused for the same APK
+        run: |
+          set -euo pipefail
+          python3 - <<'EOF'
+          import glob, sys
+          sys.path.insert(0, 'tool')
+          from pathlib import Path
+          from signing import cli
+          from signing.common.provider import SigningError
+          apk = Path(glob.glob('.real/*.apk')[0])
+          try:
+              cli.verify_apk(apk, {'AB' * 32}, cli.find_apksigner())
+          except SigningError as error:
+              print('rejected as required:', str(error)[:120])
+              sys.exit(0)
+          print('NOT REJECTED')
+          sys.exit(1)
+          EOF
+
+  linux:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: published RPM signed in the release build container
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: debian:bookworm-slim
+    steps:
+      - name: Tools
+        shell: bash
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends rpm gnupg git ca-certificates python3 curl >/dev/null
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download the latest published x86_64 RPM
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/Otzaria/otzaria/releases/latest | python3 -c 'import sys,json; print(json.load(sys.stdin)["tag_name"])')
+          url=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/Otzaria/otzaria/releases/tags/$tag" \
+            | python3 -c 'import sys,json; print([a["browser_download_url"] for a in json.load(sys.stdin)["assets"] if a["name"].endswith(".x86_64.rpm")][0])')
+          mkdir -p .real && curl -fsSL -o .real/otzaria.x86_64.rpm "$url"
+          ls -l .real
+      - name: Sign with a TEST key, verify, and prove the payload is untouched
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tool/signing/scripts/new_openpgp_keys.sh --test --out "$RUNNER_TEMP/keys"
+          primary=$(awk '/^primary key/{print $3}' "$RUNNER_TEMP/keys/fingerprints.txt")
+          export LINUX_RPM_SIGNING_KEY="$(cat "$RUNNER_TEMP/keys/release-signing-subkey.secret.asc")" LINUX_RPM_SIGNING_PASSPHRASE=""
+          rpm -qpl .real/otzaria.x86_64.rpm | sort > "$RUNNER_TEMP/files.before"
+          before=$(rpm -qp --qf '%{SIGMD5}\n' .real/otzaria.x86_64.rpm || true)
+          bash tool/signing/linux/sign_rpm.sh --authorized "$primary" .real/otzaria.x86_64.rpm
+          rpm -qpl .real/otzaria.x86_64.rpm | sort > "$RUNNER_TEMP/files.after"
+          diff "$RUNNER_TEMP/files.before" "$RUNNER_TEMP/files.after" && echo "file list identical ($(wc -l <"$RUNNER_TEMP/files.after") entries)"
+          # a signed copy must have one flipped byte rejected by rpm itself
+          cp .real/otzaria.x86_64.rpm .real/tampered.rpm
+          size=$(stat -c %s .real/tampered.rpm)
+          printf '\x41' | dd of=.real/tampered.rpm bs=1 seek=$((size / 2)) conv=notrunc 2>/dev/null
+          db=$(mktemp -d); rpmkeys --dbpath "$db" --import "$RUNNER_TEMP/keys/otzaria-release-signing-key.asc"
+          out=$(rpmkeys --dbpath "$db" --checksig .real/tampered.rpm 2>&1 || true); echo "$out"
+          echo "$out" | grep -Eqi 'NOT OK|BAD|MISSING' || { echo "tampered RPM was not flagged"; exit 1; }
+
+  windows:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: published Windows install tree
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Create a TEST certificate and import it
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'keys'
+          & ./tool/signing/scripts/new_windows_certificate.ps1 -OutDir $out -Test
+          $global:LASTEXITCODE = 0
+          $sha = (Select-String -Path "$out\fingerprints.txt" -Pattern '^sha256').Line.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)[-1]
+          $env:WINDOWS_SIGNING_PFX_BASE64 = (Get-Content "$out\WINDOWS_SIGNING_PFX_BASE64.txt" -Raw)
+          $env:WINDOWS_SIGNING_PFX_PASSWORD = (Get-Content "$out\test.password" -Raw)
+          ./tool/signing/windows/import_certificate.ps1 -ExpectedSha256 $sha
+          "TEST_SHA256=$sha" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "WINDOWS_SIGNING_THUMBPRINT=$env:WINDOWS_SIGNING_THUMBPRINT" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "TEST_CER=$out\otzaria-windows-signing.cer" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Install the latest published regular installer into a folder
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = gh release view --repo Otzaria/otzaria --json tagName --jq .tagName
+          New-Item -ItemType Directory -Force -Path .real | Out-Null
+          gh release download $tag --repo Otzaria/otzaria --pattern 'otzaria-*-windows.exe' --dir .real
+          $exe = Get-ChildItem .real\otzaria-*-windows.exe | Select-Object -First 1
+          # wait for the installer process only (-Wait would also wait for an app it launches at the end)
+          $setup = Start-Process -FilePath $exe.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$PWD\.real\tree" -PassThru
+          if (-not $setup.WaitForExit(600000)) { throw 'the installer did not finish in 10 minutes' }
+          Get-Process -Name otzaria -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Get-ChildItem .real\tree -Recurse -File | Measure-Object | ForEach-Object { "files: $($_.Count)" }
+          if (-not (Test-Path .real\tree\otzaria.exe)) { throw 'otzaria.exe not found after install' }
+          # an installer also writes its own uninstaller: remove it so only the app tree is signed
+          Get-ChildItem .real\tree -Filter 'unins*' | Remove-Item -Force
+      - name: Sign the real tree, then verify it
+        shell: pwsh
+        run: |
+          $before = @{}
+          Get-ChildItem .real\tree -Recurse -File | Where-Object { '.exe', '.dll' -contains $_.Extension.ToLower() } | ForEach-Object {
+            $s = Get-AuthenticodeSignature $_.FullName; $before[$_.FullName] = "$($s.Status)|$($s.SignerCertificate.Thumbprint)" }
+          ./tool/signing/windows/sign_tree.ps1 -Root .real\tree -Exclude flutter_windows.dll
+          Write-Host "--- unsigned third-party files now carrying the Otzaria signature:"
+          $mine = 0
+          Get-ChildItem .real\tree -Recurse -File | Where-Object { $before.ContainsKey($_.FullName) } | ForEach-Object {
+            $s = Get-AuthenticodeSignature $_.FullName
+            if ($s.SignerCertificate -and $s.SignerCertificate.Thumbprint -eq $env:WINDOWS_SIGNING_THUMBPRINT) { $mine++ }
+            elseif ($before[$_.FullName] -notlike 'NotSigned*' -and "$($s.Status)|$($s.SignerCertificate.Thumbprint)" -ne $before[$_.FullName]) { throw "a vendor signature changed: $($_.Name)" }
+          }
+          Write-Host "files signed by Otzaria: $mine"
+          if ($mine -lt 1) { throw 'nothing was signed in a real install tree' }
+          ./tool/signing/windows/verify_signatures.ps1 -Root .real\tree -ExpectedSha256 $env:TEST_SHA256 `
+            -AllowUnsigned flutter_windows.dll -AllowVendorSignatures -TrustCertificate $env:TEST_CER
+          if ($LASTEXITCODE -ne 0) { throw 'verification of the signed real tree failed' }
+          if ((Get-AuthenticodeSignature .real\tree\flutter_windows.dll).Status -ne 'NotSigned') { Write-Host '(flutter_windows.dll carries an upstream signature: kept)' }
+      - name: The signed otzaria.exe still starts
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .real\tree\otzaria.exe -PassThru
+          Start-Sleep -Seconds 8
+          if ($p.HasExited -and $p.ExitCode -ne 0) { Write-Host "::warning::otzaria.exe exited early with $($p.ExitCode) on a headless runner" }
+          else { Write-Host 'otzaria.exe is running'; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+      - name: Remove the certificate
+        if: always()
+        shell: pwsh
+        run: ./tool/signing/windows/remove_certificate.ps1
+
+  macos:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: published macOS app bundle
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download and unpack the latest published app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release view --repo Otzaria/otzaria --json tagName --jq .tagName)
+          mkdir -p .real && gh release download "$tag" --repo Otzaria/otzaria --pattern 'otzaria-macos.zip' --dir .real
+          ditto -x -k .real/otzaria-macos.zip .real/app
+          app=$(find .real/app -maxdepth 1 -name '*.app' | head -1)
+          echo "APP=$app" >>"$GITHUB_ENV"
+          echo "Mach-O files: $(find "$app/Contents" -type f -exec file -b {} + | grep -c 'Mach-O')"
+          codesign -dvv "$app" 2>&1 | grep -E 'Signature|Identifier' || true
+          codesign --verify --deep --strict "$app" && echo "the published bundle verifies as released"
+      - name: Create a TEST identity
+        run: |
+          set -euo pipefail
+          bash tool/signing/scripts/new_macos_identity.sh --test --out "$RUNNER_TEMP/keys"
+          {
+            echo "TEST_SHA256=$(awk '/^sha256/{print $2}' "$RUNNER_TEMP/keys/fingerprints.txt")"
+            echo "MACOS_SIGNING_P12_BASE64=$(cat "$RUNNER_TEMP/keys/MACOS_SIGNING_P12_BASE64.txt")"
+            echo "MACOS_SIGNING_P12_PASSWORD=$(cat "$RUNNER_TEMP/keys/test.password")"
+          } >>"$GITHUB_ENV"
+          echo "::add-mask::$(cat "$RUNNER_TEMP/keys/test.password")"
+          echo "::add-mask::$(cat "$RUNNER_TEMP/keys/MACOS_SIGNING_P12_BASE64.txt")"
+      - name: Ad-hoc path (the unsigned-secrets fallback) on the real bundle
+        run: |
+          set -euo pipefail
+          cp -R "$APP" .real/adhoc.app
+          bash tool/signing/macos/sign_app.sh .real/adhoc.app - macos/Runner/Release.entitlements
+          VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements bash tool/signing/macos/verify_app.sh .real/adhoc.app
+      - name: Import the TEST identity (its variables reach the next steps)
+        run: bash tool/signing/macos/import_identity.sh "$TEST_SHA256"
+      - name: Self-signed identity on the real bundle
+        run: |
+          set -euo pipefail
+          cp -R "$APP" .real/signed.app
+          bash tool/signing/macos/sign_app.sh .real/signed.app "$MACOS_SIGNING_IDENTITY" macos/Runner/Release.entitlements
+          VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements bash tool/signing/macos/verify_app.sh .real/signed.app "$TEST_SHA256"
+          echo "--- Gatekeeper view (informational) and the main executable still runs --version-less check"
+          perl -e 'alarm 60; exec @ARGV' spctl --assess --type execute -vv .real/signed.app 2>&1 || true
+          codesign -dvv .real/signed.app 2>&1 | grep -E 'Authority|Signature|TeamIdentifier' || true
+          codesign -d -r- .real/signed.app 2>&1 | tail -1
+          ditto -c -k --sequesterRsrc --keepParent .real/signed.app .real/signed.zip
+          ditto -x -k .real/signed.zip .real/unzipped
+          codesign --verify --deep --strict "$(find .real/unzipped -maxdepth 1 -name '*.app' | head -1)" && echo "signature survives the update-zip round trip"
+      - name: One byte changed in the real bundle is rejected
+        run: |
+          set -uo pipefail
+          cp -R .real/signed.app .real/tampered.app
+          main=$(find .real/tampered.app/Contents/MacOS -type f | head -1)
+          printf '\x41' | dd of="$main" bs=1 seek=4400 conv=notrunc 2>/dev/null
+          if bash tool/signing/macos/verify_app.sh .real/tampered.app "$TEST_SHA256" >/dev/null 2>&1; then echo "NOT REJECTED"; exit 1; fi
+          echo "rejected as required"
+      - name: Remove the identity
+        if: always()
+        run: bash tool/signing/macos/remove_identity.sh

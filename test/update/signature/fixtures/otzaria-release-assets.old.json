@@ -1,0 +1,8 @@
+{
+  "assets": [
+    {"name": "otzaria-1.0.0-windows.exe", "sha256": "d6e8b45c30ee32ce1aa4719333722c620eef414237a391c05880a0cfc0106b93", "size": 23},
+    {"name": "otzaria-update-windows-x64-1_1-to-2_2.zip", "sha256": "856700869282639ca2687a738be9845e436d7a275edcaafb860bd6148ad42197", "size": 19}
+  ],
+  "releaseTag": "0.9.0+1",
+  "schemaVersion": 1
+}

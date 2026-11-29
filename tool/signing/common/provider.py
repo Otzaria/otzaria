@@ -1,9 +1,7 @@
 """The one interface every signing back end implements.
 
-The release pipeline talks only to SigningProvider. Which provider runs for a
-platform is configuration (tool/signing/policy.json), so a commercial
-certificate or a cloud signing service is a new provider, not a pipeline
-rewrite. See docs/security/certificate-migration.md.
+Release manifest signing uses this interface. The native signing steps call
+platform scripts directly. See docs/security/certificate-migration.md.
 """
 from __future__ import annotations
 

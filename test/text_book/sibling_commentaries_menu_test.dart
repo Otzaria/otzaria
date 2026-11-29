@@ -95,11 +95,14 @@ void main() {
         isNull,
       );
       Link? navigated;
+      final resolved = <Link>[];
       final source = _sourceLink();
       final entry = c.buildSourceEntry(
         sourceLink: source,
         onNavigate: (link) => navigated = link,
+        onSourceResolved: resolved.add,
       )!;
+      expect(resolved, [source]);
       expect(entry.label, 'מעבר למקור: ${source.fallbackDisplayReference}');
       expect(entry.hoverPreviewBuilder, isNotNull);
       expect(entry.childrenBuilder, isNull);
@@ -107,6 +110,34 @@ void main() {
       expect(navigated, same(source));
       c.dispose();
     });
+
+    for (final invalidate in ['none', 'clear', 'dispose']) {
+      test('מקור מאוחר משתף את זהותו רק כשהפריט תקף: $invalidate', () async {
+        final c = SiblingCommentariesController(loadSiblings: (_) async => []);
+        final pending = Completer<List<Link>?>();
+        final resolved = <Link>[];
+        final entry = c.buildSourceEntry(
+          sourceLink: null,
+          pendingLinks: pending.future,
+          onNavigate: (_) {},
+          onSourceResolved: resolved.add,
+        )!;
+        expect(resolved, isEmpty);
+        if (invalidate == 'clear') c.clear();
+        if (invalidate == 'dispose') c.dispose();
+        final selected = _sourceLink(path2: 'מקור מוצהר', baseProvenance: 2);
+        pending.complete([_sourceLink(), selected]);
+        final result = await entry.deferredEntry;
+        if (invalidate == 'none') {
+          expect(result!.label, contains('מקור מוצהר'));
+          expect(resolved, [selected]);
+        } else {
+          expect(result, isNull);
+          expect(resolved, isEmpty);
+        }
+        if (invalidate != 'dispose') c.dispose();
+      });
+    }
 
     test('buildEntry בונה תווית "מפרשים נוספים על ..." עם תת-תפריט', () {
       final c = SiblingCommentariesController(loadSiblings: (_) async => []);
