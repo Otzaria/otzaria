@@ -24,6 +24,8 @@ import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/models/commentary_scroll_request.dart';
+import 'package:otzaria/text_book/models/book_notes.dart';
+import 'package:otzaria/text_book/utils/toc_section_range.dart';
 import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
 import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
@@ -274,6 +276,146 @@ void main() {
     expect(harness.bloc.loaded.activeCommentators, _commentators);
     expect(find.byType(CommentaryListBase), findsNothing);
   });
+  testWidgets('כותרת בלי קישור עצמי מגיעה לכרטיס המפרש ושומרת את כל היחידה', (
+    tester,
+  ) async {
+    final harness = await _pump(
+      tester,
+      body: _sectionContent(4),
+      tableOfContents: _sectionToc(4),
+      commentaryLines: [2, 3],
+    );
+    await _pick(tester, 0, _commentators.last);
+    await _frames(tester);
+    expect(_card(0), findsNothing);
+    expect(_titleVisible(tester, 2, _commentators.last), isTrue);
+    expect(harness.bloc.loaded.selectedIndex, 0);
+    expect(harness.bloc.loaded.selectedIndices, {0, 1, 2, 3, 4});
+    expect(harness.bloc.loaded.activeCommentators, _commentators);
+  });
+
+  testWidgets('כותרת בוחרת את מקור המפרש המבוקש ולא את הכרטיס הראשון', (
+    tester,
+  ) async {
+    final links = [
+      ..._linksForLines([1], omittedTitle: _commentators.last),
+      ..._linksForLines([3]),
+    ];
+    final harness = await _pump(
+      tester,
+      body: _sectionContent(4),
+      tableOfContents: _sectionToc(4),
+      suppliedLinks: links,
+    );
+    await _pick(tester, 0, _commentators.last);
+    await _frames(tester);
+    expect(_titleVisible(tester, 3, _commentators.last), isTrue);
+    expect(harness.bloc.loaded.selectedIndex, 0);
+    expect(harness.bloc.loaded.selectedIndices, {0, 1, 2, 3, 4});
+  });
+
+  testWidgets('מפרש יחידה שמחוץ למסך נבנה בלי להחליף את בחירת הכותרת', (
+    tester,
+  ) async {
+    final harness = await _pump(
+      tester,
+      body: _sectionContent(64, longLines: true),
+      tableOfContents: _sectionToc(64),
+      commentaryLines: [60, 62],
+    );
+    expect(_card(60), findsNothing);
+    await _pick(tester, 0, _commentators.last);
+    await _frames(tester, 40);
+    expect(_titleVisible(tester, 60, _commentators.last), isTrue);
+    expect(harness.bloc.loaded.selectedIndex, 0);
+    expect(harness.bloc.loaded.selectedIndices, hasLength(65));
+    expect(harness.bloc.loaded.selectedIndices, containsAll([0, 60, 64]));
+    expect(harness.bloc.loaded.selectedIndices, isNot(contains(65)));
+  });
+
+  testWidgets('מטמון היחידה שומר מקור עד להגעת קישורי הכרטיס', (
+    tester,
+  ) async {
+    final harness = await _pump(
+      tester,
+      body: _sectionContent(4),
+      tableOfContents: _sectionToc(4),
+      commentaryLines: [2, 3],
+      linksLoaded: false,
+    );
+    await _pick(tester, 0, _commentators.last);
+    await _frames(tester, 8);
+    expect(_card(2), findsNothing);
+    harness.bloc.publishLinks(harness.links);
+    await _frames(tester);
+    expect(_titleVisible(tester, 2, _commentators.last), isTrue);
+    expect(harness.bloc.loaded.selectedIndex, 0);
+    expect(harness.bloc.loaded.selectedIndices, {0, 1, 2, 3, 4});
+  });
+
+  testWidgets('הערות של יחידה מגיעות לשורת ההערה ולא לכותרת הריקה', (
+    tester,
+  ) async {
+    final notes = BookNotesBuilder()..add(3, 0, 'א', 'הערה על שורת הצאצא');
+    final harness = await _pump(
+      tester,
+      body: _sectionContent(4),
+      tableOfContents: _sectionToc(4),
+      suppliedLinks: const [],
+      commentators: const [kNotesCommentatorTitle],
+      bookNotes: notes.build(),
+    );
+    await _pick(tester, 0, kNotesCommentatorTitle);
+    await _frames(tester);
+    expect(_card(0), findsNothing);
+    expect(_card(3), findsOneWidget);
+    expect(_titleVisible(tester, 3, kNotesCommentatorTitle), isTrue);
+    expect(harness.bloc.loaded.selectedIndex, 0);
+    expect(harness.bloc.loaded.selectedIndices, {0, 1, 2, 3, 4});
+  });
+
+  testWidgets('הצג הכול של יחידה מבטל יעד ממתין בלי לגלול למפרש יחיד', (
+    tester,
+  ) async {
+    final harness = await _pump(
+      tester,
+      body: _sectionContent(4),
+      tableOfContents: _sectionToc(4),
+      commentaryLines: [2],
+      linksLoaded: false,
+    );
+    await _pick(tester, 0, _commentators.last);
+    await _pick(tester, 0, 'הצג את כל המפרשים על קטע זה');
+    await _pick(tester, 0, 'הצג את כל המפרשים על קטע זה');
+    harness.bloc.publishLinks(harness.links);
+    await _frames(tester);
+    expect(_titleVisible(tester, 2, _commentators.first), isTrue);
+    expect(_titleVisible(tester, 2, _commentators.last), isFalse);
+    expect(harness.bloc.loaded.selectedIndex, 0);
+    expect(harness.bloc.loaded.selectedIndices, {0, 1, 2, 3, 4});
+  });
+
+  testWidgets('בחירה חדשה מבטלת בקשת כותרת לפני שהקישורים מגיעים', (
+    tester,
+  ) async {
+    final harness = await _pump(
+      tester,
+      body: _sectionContent(4),
+      tableOfContents: _sectionToc(4),
+      commentaryLines: [2],
+      linksLoaded: false,
+    );
+    await _pick(tester, 0, _commentators.last);
+    harness.bloc.selectLine(1);
+    await _frames(tester, 2);
+    harness.bloc.publishLinks(harness.links);
+    harness.bloc.add(const SelectHeadingSection(0));
+    await _frames(tester);
+    expect(_titleVisible(tester, 2, _commentators.first), isTrue);
+    expect(_titleVisible(tester, 2, _commentators.last), isFalse);
+    expect(harness.bloc.loaded.selectedIndex, 0);
+  });
+
 }
 
 Finder _card(int line) => find.byKey(ValueKey('commentary_card_$line'));
@@ -320,7 +462,9 @@ Future<List<AppContextMenuEntry>> _children(
       tester.getCenter(regionFinder),
     );
     final parent = entries.singleWhere(
-      (entry) => entry.label == kParagraphCommentatorsMenuLabel,
+      (entry) =>
+          entry.label == kParagraphCommentatorsMenuLabel ||
+          entry.label == kSectionCommentatorsMenuLabel,
     );
     return parent.children ?? parent.childrenBuilder?.call() ?? const [];
   }
@@ -355,6 +499,12 @@ Future<_Harness> _pump(
   Future<void>? contentReady,
   String appearance = 'light',
   double width = 1000,
+  List<String>? body,
+  List<TocEntry> tableOfContents = const [],
+  List<int> commentaryLines = const [0, 1],
+  List<Link>? suppliedLinks,
+  List<String> commentators = _commentators,
+  BookNotes bookNotes = BookNotes.empty,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 900);
@@ -368,23 +518,10 @@ Future<_Harness> _pump(
     },
     providers: [provider],
   );
-  final links = [
-    for (var line = 0; line < 2; line++)
-      for (final title in _commentators)
-        if (title != omittedTitle)
-          for (var segment = 0; segment < 3; segment++)
-            Link(
-              heRef: 'קטע ${segment + 1}',
-              index1: line + 1,
-              path2: '$title.txt',
-              index2: line * 3 + segment + 1,
-              connectionType: LinkTypes.commentary,
-              targetCategoryId: 1,
-              targetFileType: 'txt',
-            ),
-  ];
+  final links = suppliedLinks ??
+      _linksForLines(commentaryLines, omittedTitle: omittedTitle);
   final book = TextBook(title: _bookTitle);
-  final content = [for (var i = 0; i < 30; i++) 'שורת מקור $i'];
+  final content = body ?? [for (var i = 0; i < 30; i++) 'שורת מקור $i'];
   final loadedLinks = linksLoaded ? links : <Link>[];
   final bloc = _TextBookBloc(
     TextBookLoaded(
@@ -394,16 +531,17 @@ Future<_Harness> _pump(
       fontSize: 18,
       showSplitView: !below,
       showPageShapeView: false,
-      activeCommentators: _commentators,
+      activeCommentators: commentators,
       commentatorGroups: const [
         CommentatorGroup(title: 'ראשונים', commentators: _commentators),
       ],
-      availableCommentators: _commentators,
+      availableCommentators: commentators,
       links: loadedLinks,
       visibleLinks: const [],
       linksByLine: _byLine(loadedLinks),
       linksLoading: !linksLoaded,
-      tableOfContents: const [],
+      tableOfContents: tableOfContents,
+      bookNotes: bookNotes,
       removeNikud: false,
       visibleIndices: const [0, 1],
       selectedIndex: primaryLine,
@@ -470,6 +608,38 @@ Future<_Harness> _pump(
   return _Harness(bloc, tab, links, requests, provider);
 }
 
+
+List<String> _sectionContent(int end, {bool longLines = false}) => [
+  for (var i = 0; i < end + 10; i++)
+    if (i == 0)
+      '<h2>יחידה ראשונה</h2>'
+    else if (i == end + 1)
+      '<h2>יחידה שנייה</h2>'
+    else
+      longLines ? 'שורת מקור $i. ' * 30 : 'שורת מקור $i',
+];
+
+List<TocEntry> _sectionToc(int end) => [
+  TocEntry(text: 'יחידה ראשונה', index: 0, level: 2),
+  TocEntry(text: 'יחידה שנייה', index: end + 1, level: 2),
+];
+
+List<Link> _linksForLines(Iterable<int> lines, {String? omittedTitle}) => [
+  for (final line in lines)
+    for (final title in _commentators)
+      if (title != omittedTitle)
+        for (var segment = 0; segment < 3; segment++)
+          Link(
+            heRef: 'קטע ${segment + 1}',
+            index1: line + 1,
+            path2: '$title.txt',
+            index2: line * 3 + segment + 1,
+            connectionType: LinkTypes.commentary,
+            targetCategoryId: 1,
+            targetFileType: 'txt',
+          ),
+];
+
 Map<int, List<Link>> _byLine(List<Link> links) => {
   for (final line in links.map((link) => link.index1).toSet())
     line: links.where((link) => link.index1 == line).toList(),
@@ -490,7 +660,23 @@ class _TextBookBloc extends Bloc<TextBookEvent, TextBookState>
   _TextBookBloc(super.initialState, this.repository) {
     on<TextBookEvent>((event, emit) {
       final current = loaded;
-      if (event is UpdateSelectedIndex && event.index != null) {
+      if (event is SelectHeadingSection) {
+        final section = headingSectionRange(
+          tableOfContents: current.tableOfContents,
+          content: current.content,
+          index: event.index,
+        );
+        if (section != null) {
+          emit(
+            current.copyWith(
+              selectedIndex: event.index,
+              selectedIndices: {
+                for (var i = section.start; i <= section.end; i++) i,
+              },
+            ),
+          );
+        }
+      } else if (event is UpdateSelectedIndex && event.index != null) {
         emit(
           current.copyWith(
             selectedIndex: event.index,

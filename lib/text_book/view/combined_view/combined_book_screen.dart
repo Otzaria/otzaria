@@ -89,6 +89,7 @@ import 'package:otzaria/plugins/view/plugin_correction_paragraph.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_reveal_service.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
+import 'package:otzaria/text_book/utils/toc_section_range.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
     as inline_notes;
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
@@ -181,10 +182,12 @@ List<String> activatePreviewCommentator({
 List<Link> buildCombinedViewContextMenuLinksForParagraph({
   required Map<int, List<Link>> linksByLine,
   required int paragraphIndex,
+  int? endIndex,
   List<Link>? queriedLinks,
 }) => paragraphReferenceLinks(
   linksByLine: linksByLine,
   paragraphIndex: paragraphIndex,
+  endIndex: endIndex,
   queriedLinks: queriedLinks,
 );
 
@@ -406,6 +409,7 @@ class _CombinedViewState extends State<CombinedView> {
   bool _disposed = false;
   final Map<int, GlobalKey> _commentaryCardKeys = {};
   int? _commentaryRevealLine;
+  int? _commentaryRevealSelectionLine;
   int _lastLinkSelectionRequestId = 0;
   int _commentaryRevealGeneration = 0;
   bool _commentaryRevealSelectionObserved = false;
@@ -999,12 +1003,23 @@ class _CombinedViewState extends State<CombinedView> {
     }
     final line = _commentaryRevealLine;
     if (line == null) return;
-    if (state.selectedIndex == line && state.selectedIndices.contains(line)) {
-      if (!_commentaryRevealSelectionObserved) {
-        _commentaryRevealSelectionObserved = true;
-        if (_anchorScrollTargetNotifier.value?.lineIndex != line) {
+    if (state.selectedIndex == _commentaryRevealSelectionLine &&
+        state.selectedIndices.contains(line)) {
+      final selectionWasObserved = _commentaryRevealSelectionObserved;
+      _commentaryRevealSelectionObserved = true;
+      final target = _anchorScrollTargetNotifier.value;
+      if (target != null && target.lineIndex == line) {
+        if (hasCommentariesForLine(
+          activeCommentators: [target.title],
+          content: state.content,
+          linksByLine: state.linksByLine,
+          index: line,
+          bookNotes: state.bookNotes,
+        )) {
           _scheduleCommentaryPosition(line);
         }
+      } else if (!selectionWasObserved) {
+        _scheduleCommentaryPosition(line);
       }
     } else if (_commentaryRevealSelectionObserved) {
       _cancelCommentaryReveal();
@@ -1403,20 +1418,38 @@ class _CombinedViewState extends State<CombinedView> {
     }
 
     // גם לקישורים: linksByLine מכסה רק את חלון הטעינה סביב האזור הנראה.
-    _prefetchParagraphCommentators(state, paragraphIndex);
+    final section = headingSectionRange(
+      tableOfContents: state.tableOfContents,
+      content: state.content,
+      index: paragraphIndex,
+    );
+    _prefetchParagraphCommentators(
+      state,
+      paragraphIndex,
+      endIndex: section?.end,
+    );
+    if (section != null) {
+      _prefetchParagraphCommentators(state, paragraphIndex);
+    }
 
     List<Link> currentParagraphLinks() =>
         buildCombinedViewContextMenuLinksForParagraph(
           linksByLine: state.linksByLine,
           paragraphIndex: paragraphIndex,
+          endIndex: section?.end,
           queriedLinks: _paragraphCommentatorsCache.referenceLinks(
             state.book,
             paragraphIndex,
+            endIndex: section?.end,
           ),
         );
     final hasParagraphLinks =
         currentParagraphLinks().isNotEmpty ||
-        _paragraphCommentatorsCache.isLoading(state.book, paragraphIndex);
+        _paragraphCommentatorsCache.isLoading(
+          state.book,
+          paragraphIndex,
+          endIndex: section?.end,
+        );
     final isCommentatorsTabActive =
         widget.isCommentatorsTabActive?.call() ?? false;
     final shouldShowOpenPaneEntry = shouldShowOpenCommentatorsPaneEntry(
@@ -1434,6 +1467,7 @@ class _CombinedViewState extends State<CombinedView> {
       final isLoading = _paragraphCommentatorsCache.isLoading(
         state.book,
         paragraphIndex,
+        endIndex: section?.end,
       );
       return buildCommentatorsContextMenuChildren(
         getActiveCommentators: () => state.activeCommentators,
@@ -1442,13 +1476,21 @@ class _CombinedViewState extends State<CombinedView> {
           content: state.content,
           bookNotes: state.bookNotes,
           paragraphIndex: paragraphIndex,
+          endIndex: section?.end,
           linksByLine: state.linksByLine,
           queriedCommentators: isLoading
               ? const <String>[]
-              : _paragraphCommentatorsCache.value(state.book, paragraphIndex),
+              : _paragraphCommentatorsCache.value(
+                  state.book,
+                  paragraphIndex,
+                  endIndex: section?.end,
+                ),
         ),
         commentatorGroups: state.commentatorGroups,
         linksLoading: state.linksLoading || isLoading,
+        showAllLabel: section == null
+            ? 'הצג את כל המפרשים על פסקה זו'
+            : 'הצג את כל המפרשים על קטע זה',
         onOpenPane: shouldShowOpenPaneEntry
             ? () {
                 _selectParagraphForContextMenu(paragraphIndex);
@@ -1469,7 +1511,29 @@ class _CombinedViewState extends State<CombinedView> {
         },
         onCommentatorPicked: (title) {
           if (widget.showCommentaryAsExpansionTiles) {
-            _revealCommentaryCardBelow(paragraphIndex, commentator: title);
+            final sourceLine = section == null
+                ? paragraphIndex
+                : firstCommentatorSourceIndex(
+                    title: title,
+                    content: state.content,
+                    paragraphIndex: paragraphIndex,
+                    endIndex: section.end,
+                    linksByLine: state.linksByLine,
+                    bookNotes: state.bookNotes,
+                    queriedSourceIndex: _paragraphCommentatorsCache
+                        .firstSourceIndex(
+                          state.book,
+                          paragraphIndex,
+                          title,
+                          endIndex: section.end,
+                        ),
+                  );
+            if (sourceLine == null) return;
+            _revealCommentaryCardBelow(
+              sourceLine,
+              commentator: title,
+              selectionLine: paragraphIndex,
+            );
           } else {
             widget.onCommentaryPaneScrollRequested?.call(
               title,
@@ -1491,13 +1555,19 @@ class _CombinedViewState extends State<CombinedView> {
         isLoading: _paragraphCommentatorsCache.isLoading(
           state.book,
           paragraphIndex,
+          endIndex: section?.end,
         ),
         removeNikud: state.commentaryRemoveNikud,
         removePunctuation: state.commentaryRemovePunctuation,
         maxFontSize: widget.textSize,
         openPaneEntry: showOpenLinksPaneEntry
             ? buildOpenLinksPaneEntry(
-                onTap: () => widget.onOpenLinksPane?.call(),
+                onTap: () {
+                  if (section != null) {
+                    _selectParagraphForContextMenu(paragraphIndex);
+                  }
+                  widget.onOpenLinksPane?.call();
+                },
               )
             : null,
         onOpenLink: (link) => openLinkTarget(link, _openTab),
@@ -1558,7 +1628,9 @@ class _CombinedViewState extends State<CombinedView> {
             : () => widget.openLeftPaneTab(1),
       ),
       AppContextMenuEntry(
-        label: kParagraphCommentatorsMenuLabel,
+        label: section == null
+            ? kParagraphCommentatorsMenuLabel
+            : kSectionCommentatorsMenuLabel,
         icon: OtzariaIcons.book_24_regular,
         enabled: state.availableCommentators.isNotEmpty,
         childrenBuilder: buildCommentatorChildren,
@@ -1663,14 +1735,16 @@ class _CombinedViewState extends State<CombinedView> {
 
   void _prefetchParagraphCommentators(
     TextBookLoaded state,
-    int paragraphIndex,
-  ) {
+    int paragraphIndex, {
+    int? endIndex,
+  }) {
     unawaited(
       _paragraphCommentatorsCache
           .prefetch(
             repository: context.read<TextBookBloc>().repository,
             book: state.book,
             paragraphIndex: paragraphIndex,
+            endIndex: endIndex,
           )
           .onError((error, stackTrace) {
             debugPrint('שגיאה בטעינת מפרשי הפסקה: $error\n$stackTrace');
@@ -1679,10 +1753,18 @@ class _CombinedViewState extends State<CombinedView> {
   }
 
   void _selectParagraphForContextMenu(int paragraphIndex) {
+    if (!mounted) return;
     _currentSelectedIndex.value = paragraphIndex;
-
     final state = _textBookBloc.state;
-    if (state is TextBookLoaded && state.selectedIndex != paragraphIndex) {
+    if (state is! TextBookLoaded) return;
+    final section = headingSectionRange(
+      tableOfContents: state.tableOfContents,
+      content: state.content,
+      index: paragraphIndex,
+    );
+    if (section != null) {
+      _addTextBookEventIfOpen(SelectHeadingSection(paragraphIndex));
+    } else if (state.selectedIndex != paragraphIndex) {
       _addTextBookEventIfOpen(UpdateSelectedIndex(paragraphIndex));
     }
   }
@@ -2926,7 +3008,7 @@ class _CombinedViewState extends State<CombinedView> {
                     _addTextBookEventIfOpen(const UpdateSelectedIndex(null));
                     return;
                   }
-                  _addTextBookEventIfOpen(UpdateSelectedIndex(line));
+                  _selectParagraphForContextMenu(line);
                   if (widget.showCommentaryAsExpansionTiles &&
                       _hasCommentaries(state, line)) {
                     _revealCommentaryCardBelow(line);
@@ -3176,6 +3258,7 @@ class _CombinedViewState extends State<CombinedView> {
     if (_commentaryRevealLine == null) return;
     _commentaryRevealGeneration++;
     _commentaryRevealLine = null;
+    _commentaryRevealSelectionLine = null;
     _commentaryRevealSelectionObserved = false;
     _commentaryCardAnchor?.cancel();
     _commentaryCardAnchor = null;
@@ -3184,7 +3267,11 @@ class _CombinedViewState extends State<CombinedView> {
     controller?.stickTarget = null;
   }
 
-  void _revealCommentaryCardBelow(int line, {String? commentator}) {
+  void _revealCommentaryCardBelow(
+    int line, {
+    String? commentator,
+    int? selectionLine,
+  }) {
     if (!mounted || _disposed) return;
     final scroll = widget.tab.lines.itemController.scrollController;
     final atEnd =
@@ -3193,6 +3280,7 @@ class _CombinedViewState extends State<CombinedView> {
         scroll.position.extentAfter <= 0.5;
     widget.tab.lines.beginUserNavigation();
     _commentaryRevealLine = line;
+    _commentaryRevealSelectionLine = selectionLine ?? line;
     _commentaryRevealAtEnd = atEnd;
     if (atEnd) {
       widget.tab.lines.itemController.listController?.stickTarget =
@@ -3222,7 +3310,10 @@ class _CombinedViewState extends State<CombinedView> {
           index: target.lineIndex,
           bookNotes: state.bookNotes,
         )) {
-      _revealCommentaryCardBelow(target.lineIndex);
+      _revealCommentaryCardBelow(
+        target.lineIndex,
+        selectionLine: _commentaryRevealSelectionLine,
+      );
     } else {
       _cancelCommentaryReveal();
     }
@@ -3240,6 +3331,21 @@ class _CombinedViewState extends State<CombinedView> {
     final lines = widget.tab.lines;
     final scroll = lines.itemController.scrollController;
     final card = _commentaryCardKeys[line]?.currentContext?.findRenderObject();
+    if (_anchorScrollTargetNotifier.value?.lineIndex == line) {
+      // בכותרת היעד יכול להיות פסקה שטרם נבנתה. מגיעים אליה בלי לשנות
+      // את בחירת היחידה; הכרטיס מוסר אחר כך את בקשת המפרש והיישור הסופי.
+      if (card == null && scroll != null && scroll.hasClients) {
+        final state = _textBookBloc.state;
+        if (state is! TextBookLoaded) return;
+        await lines.itemController.withoutNotifying(
+          () => lines.itemController.jumpToAsync(
+            index: readingLayoutOf(state).itemForLine(line),
+            alignment: 0.15,
+          ),
+        );
+      }
+      return;
+    }
     if (scroll == null ||
         !scroll.hasClients ||
         card is! RenderBox ||
