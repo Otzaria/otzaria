@@ -1,17 +1,17 @@
 {
   "issue": 6308,
-  "status": "assigned_wip_production_static_review_pending",
+  "status": "assigned_wip_peer_reviewed_final_test_delta_pending",
   "assignee": "yom-chadash",
   "assignmentEventUtc": "2026-11-29T19:55:26Z",
   "issueUrl": "https://github.com/Otzaria/otzaria/issues/6308",
   "research": "https://github.com/Otzaria/otzaria/issues/6308#issuecomment-7259984226",
   "scope": "Preserve existing text selection through native mouse drag. Internal drops into search/find-ref remain a separate request; use Refs.",
-  "finding": "Raw Listener captures text but SelectableRegion's mouse recognizer clears/collapses the range on pointer down. Public API does not restore an arbitrary range, so evaluate winning the existing-selection gesture before collapse.",
+  "finding": "Raw pointer capture preserves text but Flutter's SelectableRegion can collapse its actual range before native drag. The implementation defers selection events at the public registrar boundary instead of reconstructing an arbitrary range.",
   "proposedDesign": {
     "kind": "root_selection_event_gate",
     "description": "Subclass SelectableRegionState using public SelectionRegistrar.add/remove to register a forwarding Selectable proxy. Buffer clear/edge events only while a primary unmodified mouse press inside a live existing range is a native-drag candidate. Ordinary pointer-up replays events before Flutter tap-up; drag/cancel discards them after pointer routing. Word/paragraph and keyboard selection events relinquish the hold so Flutter's original TapAndPan tracker remains authoritative.",
     "materialAdapter": "SelectionAreaState subclass preserves the SelectableRegion key and all Material defaults from super.build in the pinned Flutter SDK; integration tests must validate the public SelectionAreaState.selectableRegion contract.",
-    "status": "source architecture checked; implementation and execution still pending",
+    "status": "implemented and peer-reviewed against Flutter 3.47.9; runtime validation pending",
     "risks": [
       "ordinary tap-up ordering and cancellation microtask",
       "double/triple click starting inside existing selection",
@@ -39,11 +39,311 @@
     "no claim of physical Windows hardware validation"
   ],
   "overlap": {
-    "pr": 5740,
-    "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
-    "scope": "Platform support/format expansion only; does not fix selection collapse"
+    "asOf": "2026-11-29 21:10:30 UTC",
+    "prs": [
+      5740,
+      6341,
+      6334,
+      6320,
+      6319,
+      6309,
+      6296,
+      6273,
+      6268,
+      6257,
+      6223,
+      6210,
+      5676,
+      5658,
+      3036,
+      2788,
+      6333,
+      6294,
+      6208,
+      6267
+    ],
+    "coverage": [
+      {
+        "path": "lib/text_book/view/selection/drag_preserving_selection.dart",
+        "prs": []
+      },
+      {
+        "path": "lib/text_book/view/selection/selected_text_drag.dart",
+        "prs": [
+          {
+            "n": 5740,
+            "sha": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3"
+          }
+        ]
+      },
+      {
+        "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "prs": [
+          {
+            "n": 6341,
+            "sha": "7e816db9a6f7f024e4b51a6c88043ce2931e11fd"
+          },
+          {
+            "n": 6334,
+            "sha": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325"
+          },
+          {
+            "n": 6320,
+            "sha": "810a849b973ed2a805ab008b1e3e09cce59a1784"
+          },
+          {
+            "n": 6319,
+            "sha": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f"
+          },
+          {
+            "n": 6309,
+            "sha": "11f16e1e26fa7d9354c76a0dc1ce986b40b275ae"
+          },
+          {
+            "n": 6296,
+            "sha": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079"
+          },
+          {
+            "n": 6273,
+            "sha": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe"
+          },
+          {
+            "n": 6268,
+            "sha": "9365b985b4544af9e95fac9279d530256eae57b2"
+          },
+          {
+            "n": 6257,
+            "sha": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf"
+          },
+          {
+            "n": 6223,
+            "sha": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a"
+          },
+          {
+            "n": 6210,
+            "sha": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111"
+          },
+          {
+            "n": 5740,
+            "sha": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3"
+          },
+          {
+            "n": 5676,
+            "sha": "56420a954756b84a7fdf710f2f7a9f9b459bb9c4"
+          },
+          {
+            "n": 5658,
+            "sha": "38cb403281f00469b53f7921aeaadb2e64bf2405"
+          },
+          {
+            "n": 3036,
+            "sha": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af"
+          },
+          {
+            "n": 2788,
+            "sha": "cf9096007504d38de5e129a47f63f72991236157"
+          }
+        ]
+      },
+      {
+        "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "prs": [
+          {
+            "n": 6334,
+            "sha": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325"
+          },
+          {
+            "n": 6333,
+            "sha": "94d66a451692734bc421b70deb818d060600dbe5"
+          },
+          {
+            "n": 6320,
+            "sha": "810a849b973ed2a805ab008b1e3e09cce59a1784"
+          },
+          {
+            "n": 6309,
+            "sha": "11f16e1e26fa7d9354c76a0dc1ce986b40b275ae"
+          },
+          {
+            "n": 6296,
+            "sha": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079"
+          },
+          {
+            "n": 6294,
+            "sha": "2df2c07eca2aa385cf8954b5359ef7b04ba77ff1"
+          },
+          {
+            "n": 6273,
+            "sha": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe"
+          },
+          {
+            "n": 6268,
+            "sha": "9365b985b4544af9e95fac9279d530256eae57b2"
+          },
+          {
+            "n": 6257,
+            "sha": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf"
+          },
+          {
+            "n": 6223,
+            "sha": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a"
+          },
+          {
+            "n": 6210,
+            "sha": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111"
+          },
+          {
+            "n": 5740,
+            "sha": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3"
+          },
+          {
+            "n": 5676,
+            "sha": "56420a954756b84a7fdf710f2f7a9f9b459bb9c4"
+          },
+          {
+            "n": 5658,
+            "sha": "38cb403281f00469b53f7921aeaadb2e64bf2405"
+          },
+          {
+            "n": 3036,
+            "sha": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af"
+          },
+          {
+            "n": 2788,
+            "sha": "cf9096007504d38de5e129a47f63f72991236157"
+          }
+        ]
+      },
+      {
+        "path": "test/text_book/view/note_error_report_test.dart",
+        "prs": [
+          {
+            "n": 6309,
+            "sha": "11f16e1e26fa7d9354c76a0dc1ce986b40b275ae"
+          }
+        ]
+      },
+      {
+        "path": "test/text_book/view/commentary_list_notes_layout_test.dart",
+        "prs": []
+      },
+      {
+        "path": "test/text_book/view/selection/selection_after_jump_test.dart",
+        "prs": []
+      },
+      {
+        "path": "test/text_book/view/selection/text_mark_link_range_test.dart",
+        "prs": []
+      },
+      {
+        "path": "test/pdf_book/pdf_commentary_lazy_list_test.dart",
+        "prs": []
+      },
+      {
+        "path": "test/shortcuts/reader_arrow_routing_test.dart",
+        "prs": []
+      },
+      {
+        "path": "test/pdf_book/pdf_commentary_plugin_menu_test.dart",
+        "prs": []
+      },
+      {
+        "path": "test/text_book/view/commentary_list_plugin_menu_test.dart",
+        "prs": []
+      },
+      {
+        "path": "test/text_book/view/reader_search_footnote_selection_test.dart",
+        "prs": [
+          {
+            "n": 6208,
+            "sha": "2886544164ec4f8f70293cc3163ee822f4e8acf4"
+          }
+        ]
+      },
+      {
+        "path": "test/text_book/view/selection/selected_text_drag_protection_test.dart",
+        "prs": []
+      },
+      {
+        "path": "test/text_book/view/text_book_title_overflow_test.dart",
+        "prs": [
+          {
+            "n": 6267,
+            "sha": "fc739bc3d0f3dba50e5179b668a2c3cb0730ca1f"
+          }
+        ]
+      },
+      {
+        "path": "test/text_book/view/commentary_list_selection_sync_test.dart",
+        "prs": []
+      },
+      {
+        "path": "test/text_book/view/page_shape/page_shape_notes_column_test.dart",
+        "prs": []
+      },
+      {
+        "path": "test/text_book/view/commentary_right_click_selection_test.dart",
+        "prs": []
+      },
+      {
+        "path": "test/text_book/view/page_shape/simple_text_viewer_test.dart",
+        "prs": [
+          {
+            "n": 6257,
+            "sha": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf"
+          }
+        ]
+      },
+      {
+        "path": "test/text_book/view/combined_view/combined_book_screen_test.dart",
+        "prs": [
+          {
+            "n": 6257,
+            "sha": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf"
+          }
+        ]
+      },
+      {
+        "path": "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
+        "prs": [
+          {
+            "n": 6333,
+            "sha": "94d66a451692734bc421b70deb818d060600dbe5"
+          },
+          {
+            "n": 6223,
+            "sha": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a"
+          },
+          {
+            "n": 6210,
+            "sha": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111"
+          }
+        ]
+      },
+      {
+        "path": "test/text_book/view/selection/keep_selection_on_window_blur_panes_test.dart",
+        "prs": []
+      },
+      {
+        "path": "test/text_book/view/combined_view/commentary_card_nested_scroll_test.dart",
+        "prs": []
+      },
+      {
+        "path": "test/text_book/view/selection/selected_text_drag_region_test.dart",
+        "prs": []
+      },
+      {
+        "path": "test/text_book/view/selection/selected_text_drag_release_test.dart",
+        "prs": []
+      },
+      {
+        "path": "test/text_book/view/selection/selected_text_drag_preserves_selection_test.dart",
+        "prs": []
+      }
+    ],
+    "summary": "Live 95-PR filename map plus targeted hunks read. MainText replacements are class names only; existing source/menu/selection callbacks preserved. #5740 expands native platform/data formats and extracts selection callbacks for pen gestures; these are complementary unmerged changes requiring preservation at merge, not imported. New helper/test paths have no overlaps. Existing reader fixture changes are exact-type→subtype finders; external tests add distinct scenarios or AppSelectionArea/preview regions."
   },
-  "next": "Add actual range/root geometry/ordinary click/multi-click/shift/cancel/native lifetime tests, adapt reader subtype finders, complete peer review, then CI.",
+  "next": "Finish the final two-paragraph fixture review, refresh branch lease, publish Draft with run-ci, and verify actual CI.",
   "rejectedDesigns": [
     {
       "approach": "Selective eager arena recognizer",
@@ -56,14 +356,50 @@
       "evidence": "flutter/flutter@3.47.9 selectable_region.dart handleClearSelection/getSelectionGeometry"
     }
   ],
-  "updatedAt": "2026-11-29T20:47:00Z",
+  "updatedAt": "2026-11-29 21:19:29 UTC",
   "backup": {
-    "head": "f539eb2f274660e8655681b3ffe7e069e789938a",
-    "tree": "13faa2a96f1328d6d5e129024b96bd0cbaa98344",
+    "head": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
+    "tree": "6c2090525d17512d55aa3a60738ab4af7c47c7ec",
     "base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
     "branch": "codex/6308-preserve-native-drag-selection-wip",
     "productionFiles": 4,
     "pr": null,
-    "execution": false
+    "execution": false,
+    "remoteHead": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
+    "testFiles": 22
+  },
+  "peerReview": {
+    "production": {
+      "agent": "worker_a",
+      "head": "f539eb2f274660e8655681b3ffe7e069e789938a",
+      "result": "clean static review; pinned SDK checked"
+    },
+    "tests": {
+      "agent": "worker_b",
+      "head": "090d7439de76f8da56589e7869d0f6efedb83059",
+      "result": "clean static review; late-preparation name corrected"
+    },
+    "finalDelta": {
+      "agent": "worker_b",
+      "head": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
+      "status": "requested"
+    }
+  },
+  "tests": {
+    "newPreservationCases": 12,
+    "nativeCopyAndCancelCases": 2,
+    "existingReaderChanges": "exact-type finders adapted to public subclasses; assertions retained",
+    "runtime": "not yet run"
+  },
+  "preflight": {
+    "issueState": "open",
+    "assignees": [
+      "yom-chadash"
+    ],
+    "dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "openPrSearch": [
+      6334
+    ],
+    "note": "6334 is touch selection and explicitly excludes mouse drag; no duplicate 6308 PR found."
   }
 }

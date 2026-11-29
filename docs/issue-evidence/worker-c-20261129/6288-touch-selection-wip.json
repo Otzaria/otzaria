@@ -1,6 +1,6 @@
 {
   "issue": 6288,
-  "status": "draft_ci_in_progress",
+  "status": "ci_complete_draft_pending_maintainer_acceptance",
   "assigned": {
     "login": "yom-chadash",
     "at": "2026-11-29T17:37:50Z"
@@ -164,7 +164,7 @@
     "reportingQaRun": 46307891086,
     "attempt": 1,
     "observedAt": "2026-11-29T20:53:00Z",
-    "execution": "in_progress",
+    "execution": "complete_success",
     "featureCases": 27,
     "previousHead": "9cadd9a67cc331ab787291cd4ef1f0eb18025118",
     "previousFailures": {
@@ -206,6 +206,137 @@
         "Resolve relevant6309/5740 overlaps"
       ],
       "decision": "Keep Draft even if CI succeeds until maintainer acceptance evidence is supplied. Root confirmed this gate; no claim of hardware validation."
+    },
+    "proof": {
+      "pr": 6334,
+      "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+      "state": "open",
+      "merged": false,
+      "draft": true,
+      "ciComplete": true,
+      "verifiedAt": "2026-11-29T21:08:49Z",
+      "workflows": [
+        {
+          "id": 46307891089,
+          "name": "Goldens Guard",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46307891108,
+          "name": "Lockfile Guard",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46307891113,
+          "name": "UI Baseline Guard",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46307891072,
+          "name": "Signing Real Artifacts Smoke",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46307891058,
+          "name": "Signing Native Smoke",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46307891069,
+          "name": "Signing Guard",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46307891105,
+          "name": "Flutter Tests",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46307891086,
+          "name": "Reporting QA",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46307888040,
+          "name": "PR labels",
+          "attempt": 1,
+          "conclusion": "success"
+        }
+      ],
+      "checks": {
+        "success": 39,
+        "skipped": 3,
+        "total": 42
+      },
+      "executed": {
+        "flutter": {
+          "run": 46307891105,
+          "actualJobs": 13,
+          "expectedNativeUpdaterSkips": 2,
+          "featureCases": 27,
+          "appFiles": {
+            "appSelectionArea": {
+              "job": 141487955542,
+              "passed": 18,
+              "featureCases": 8
+            },
+            "combinedContextMenu": {
+              "job": 141487955561,
+              "passed": 5,
+              "featureCases": 2
+            },
+            "simpleContextMenu": {
+              "job": 141487955579,
+              "passed": 13,
+              "featureCases": 2
+            },
+            "enhancedGesture": {
+              "job": 141487955566,
+              "passed": 22,
+              "featureCases": 5
+            }
+          },
+          "package": {
+            "job": 141487797736,
+            "passed": 164,
+            "featureCases": 10
+          },
+          "retries": "No failed groups in any shard/Windows logs; all feature lines passed in the initial sequence."
+        },
+        "qa": {
+          "run": 46307891086,
+          "job": 141487374767,
+          "passed": 854,
+          "skipped": 1,
+          "format": "passed"
+        },
+        "signing": {
+          "unitPlatforms": 3,
+          "nativePlatforms": 7,
+          "realArtifacts": 4,
+          "actualSteps": "all corresponding execution steps success"
+        }
+      },
+      "acceptanceGate": {
+        "source": "https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951",
+        "reviewer": "dudua99 (MEMBER)",
+        "requirements": [
+          "Physical Windows11 touch test with protected text",
+          "Base alignment after6290",
+          "Resolve relevant6309/5740 overlaps"
+        ],
+        "decision": "Keep Draft even if CI succeeds until maintainer acceptance evidence is supplied. Root confirmed this gate; no claim of hardware validation."
+      },
+      "localExecution": false,
+      "externalClaimsAttribution": "External author's Linux local tests and overlap integration are preserved in PR body and not represented as C local runs."
     }
   }
 }
