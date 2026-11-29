@@ -132,7 +132,7 @@ DATA="$out/data.bin"
 
 # ============================================================ 1. real key script
 echo "== keys from tool/signing/scripts/new_openpgp_keys.sh --test"
-mkdir -p "$W/script-main" "$W/script-other"
+# the key script wants a NEW directory (ypl hardening): it creates script-main / script-other itself
 bash "$repo/tool/signing/scripts/new_openpgp_keys.sh" --test --out "$W/script-main" >/dev/null || { echo "key script failed" >&2; exit 1; }
 bash "$repo/tool/signing/scripts/new_openpgp_keys.sh" --test --out "$W/script-other" >/dev/null || exit 1
 now=$(date -u +%s)

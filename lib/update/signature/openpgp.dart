@@ -1,25 +1,20 @@
-// A minimal, dependency-light OpenPGP (RFC 4880 / RFC 9580 v4) VERIFIER: exactly what the
-// release-signature check needs and nothing more. Full specification of the supported
-// subset, the limits, the policy and the threat model: docs/security/openpgp-audit.md.
+// A minimal, dependency-light OpenPGP (RFC 4880 / RFC 9580 v4) verifier: exactly what
+// the release-signature check needs and nothing more.
 //
-//   * parse ASCII armor (one or many blocks) and binary packets, with hard size limits;
-//   * parse v4 RSA public keys with their subkeys and validate every self-signature
-//     (user-id certification, subkey binding + primary-key back-signature, key / subkey
-//     revocation, key flags, expiry);
-//   * verify a detached binary-document signature (type 0x00) made by a signing subkey of a
-//     key whose PRIMARY fingerprint the caller pinned.
+//   * parse ASCII armor and binary packets;
+//   * parse a v4 RSA public key with its subkeys, and validate their self-signatures
+//     (user-id certification, subkey binding, key/subkey revocation, key flags, expiry);
+//   * verify a detached binary-document signature (type 0x00) made by one of the signing
+//     subkeys of the key (or, only when the caller asks for it, by the primary key itself).
 //
-<<<<<<< upstream/dev
 // It never signs, never decrypts and never trusts a key by itself: the caller pins the
 // PRIMARY key fingerprint. The verifier accepts SHA-256/384/512 and RSA keys
 // of 2048–8192 bits, and rejects unsupported critical subpackets.
-=======
-// It never signs, never decrypts and never trusts a key by itself. Weak digests (MD5, SHA-1,
-// RIPEMD-160, SHA-224), RSA keys below 2048 bits and every algorithm other than RSA are
-// refused. Everything that cannot be fully understood is an error, never a silent pass; the
-// one deliberate asymmetry: a REVOCATION that verifies is honoured even when it uses a weak
-// hash or constructs this code does not understand (ignoring it would fail open).
->>>>>>> f259ec1fc
+//
+// Security audit (docs/security/openpgp-audit.md): revocations are honoured wherever they sit
+// in the key block, in any armor block and whatever their digest; a verified revocation is
+// never dropped. Everything that cannot be fully understood about a signature is an error,
+// never a silent pass. Every failure is an [OpenPgpException].
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -62,8 +57,8 @@ abstract final class OpenPgpLimits {
   static const int maxForeignCertifications = 16;
 
   /// RSA modulus / exponent sizes. The modulus floor is [minimumRsaBits].
-  static const int maxModulusBits = 16384;
-  static const int maxExponentBits = 64;
+  static const int maxModulusBits = 8192;
+  static const int maxExponentBits = 32;
 
   /// The signed document (SHA256SUMS and the manifest are far smaller).
   static const int maxSignedDataBytes = 64 * 1024 * 1024;
@@ -74,20 +69,17 @@ const int _tagSecretKey = 5;
 const int _tagPublicKey = 6;
 const int _tagSecretSubkey = 7;
 const int _tagMarker = 10;
+const int _tagTrust = 12;
 const int _tagUserId = 13;
 const int _tagPublicSubkey = 14;
-const int _tagTrust = 12;
 const int _tagUserAttribute = 17;
 
 const int _sigBinaryDocument = 0x00;
-const int _sigGenericCert = 0x10;
 const int _sigPositiveCert = 0x13;
+const int _sigGenericCert = 0x10;
 const int _sigSubkeyBinding = 0x18;
 const int _sigPrimaryKeyBinding = 0x19;
-<<<<<<< upstream/dev
-=======
 const int _sigDirectKey = 0x1F;
->>>>>>> f259ec1fc
 const int _sigKeyRevocation = 0x20;
 const int _sigSubkeyRevocation = 0x28;
 
@@ -96,52 +88,14 @@ const int _subExpiration = 3;
 const int _subKeyExpiration = 9;
 const int _subIssuer = 16;
 const int _subKeyFlags = 27;
-<<<<<<< upstream/dev
-const int _subEmbeddedSignature = 32;
-=======
 const int _subReason = 29;
-const int _subEmbedded = 32;
->>>>>>> f259ec1fc
+const int _subEmbeddedSignature = 32;
 const int _subIssuerFingerprint = 33;
-
-/// Critical subpackets this code interprets, plus preference-only ones that cannot change
-/// whether a signature is valid. Any OTHER critical subpacket in a hashed area invalidates
-/// the signature (RFC 4880 5.2.3.1).
-const Set<int> _understoodCritical = {
-  _subCreation,
-  _subExpiration,
-  _subKeyExpiration,
-  _subIssuer,
-  _subKeyFlags,
-  _subReason,
-  _subEmbedded,
-  _subIssuerFingerprint,
-  4, // exportable certification
-  7, // revocable
-  11, // preferred symmetric algorithms
-  21, // preferred hash algorithms
-  22, // preferred compression algorithms
-  23, // key server preferences
-  25, // primary user id
-  30, // features
-  34, // preferred AEAD algorithms
-  39, // preferred AEAD ciphersuites
-};
-
-/// Subpackets that must appear at most once in a hashed area (ambiguity = rejection).
-const Set<int> _singletonSubpackets = {
-  _subCreation,
-  _subExpiration,
-  _subKeyExpiration,
-  _subKeyFlags,
-  _subReason,
-  _subIssuerFingerprint,
-};
 
 const int _flagSign = 0x02;
 
 const int minimumRsaBits = 2048;
-const int _maximumRsaBits = 8192;
+const int _maximumRsaBits = OpenPgpLimits.maxModulusBits;
 const Duration _clockSkew = Duration(hours: 24);
 
 List<int> _hexBytes(String hex) => [
@@ -149,21 +103,80 @@ List<int> _hexBytes(String hex) => [
     int.parse(hex.substring(i, i + 2), radix: 16),
 ];
 
-/// Hash algorithms accepted for signatures (SHA-256/384/512), with their DigestInfo
-/// prefixes (RFC 8017 9.2).
-final Map<int, List<int>> _digestInfo = {
-  8: _hexBytes('3031300d060960864801650304020105000420'),
-  9: _hexBytes('3041300d060960864801650304020205000430'),
-  10: _hexBytes('3051300d060960864801650304020305000440'),
-};
-
 /// Digests that are NEVER accepted for authenticating anything, but may be used to verify a
-/// REVOCATION (a forged revocation only costs availability; an ignored real one costs
-/// security): MD5, SHA-1, SHA-224.
+/// REVOCATION: a forged revocation only costs availability, an ignored real one costs
+/// security. MD5, SHA-1 and SHA-224 (DigestInfo prefixes, RFC 8017 9.2).
 final Map<int, List<int>> _weakDigestInfo = {
   1: _hexBytes('3020300c06082a864886f70d020505000410'),
   2: _hexBytes('3021300906052b0e03021a05000414'),
   11: _hexBytes('302d300d06096086480165030402040500041c'),
+};
+
+/// Hash algorithms accepted for signatures, with their DigestInfo prefixes (RFC 8017).
+const Map<int, List<int>> _digestInfo = {
+  8: [
+    0x30,
+    0x31,
+    0x30,
+    0x0d,
+    0x06,
+    0x09,
+    0x60,
+    0x86,
+    0x48,
+    0x01,
+    0x65,
+    0x03,
+    0x04,
+    0x02,
+    0x01,
+    0x05,
+    0x00,
+    0x04,
+    0x20,
+  ],
+  9: [
+    0x30,
+    0x41,
+    0x30,
+    0x0d,
+    0x06,
+    0x09,
+    0x60,
+    0x86,
+    0x48,
+    0x01,
+    0x65,
+    0x03,
+    0x04,
+    0x02,
+    0x02,
+    0x05,
+    0x00,
+    0x04,
+    0x30,
+  ],
+  10: [
+    0x30,
+    0x51,
+    0x30,
+    0x0d,
+    0x06,
+    0x09,
+    0x60,
+    0x86,
+    0x48,
+    0x01,
+    0x65,
+    0x03,
+    0x04,
+    0x02,
+    0x03,
+    0x05,
+    0x00,
+    0x04,
+    0x40,
+  ],
 };
 
 crypto.Hash _hashFor(int algorithm) {
@@ -323,8 +336,10 @@ List<OpenPgpArmorBlock> dearmorAll(String armored, {String? expectedLabel}) {
   return blocks;
 }
 
-/// Decodes ASCII armor that must hold exactly ONE block. [expectedLabel] (e.g.
-/// `PGP SIGNATURE`, `PGP PUBLIC KEY BLOCK`) must match the BEGIN line.
+/// Decodes ASCII armor that must hold exactly ONE block (a second block in a signature file
+/// would be hidden from the check). [expectedLabel] (e.g. `PGP SIGNATURE`,
+/// `PGP PUBLIC KEY BLOCK`) must match the BEGIN line. The CRC-24 line, when present, must be
+/// correct.
 Uint8List dearmor(String armored, {String? expectedLabel}) {
   final blocks = dearmorAll(armored, expectedLabel: expectedLabel);
   if (blocks.length != 1) {
@@ -416,15 +431,13 @@ List<_Packet> _readPackets(Uint8List data) {
 }
 
 BigInt _bigFromBytes(List<int> bytes) {
-  if (bytes.isEmpty) return BigInt.zero;
-  final hex = StringBuffer();
+  var result = BigInt.zero;
   for (final b in bytes) {
-    hex.write(b.toRadixString(16).padLeft(2, '0'));
+    result = (result << 8) | BigInt.from(b);
   }
-  return BigInt.parse(hex.toString(), radix: 16);
+  return result;
 }
 
-<<<<<<< upstream/dev
 ({BigInt value, int next}) _readMpi(
   Uint8List data,
   int pos, {
@@ -438,36 +451,11 @@ BigInt _bigFromBytes(List<int> bytes) {
   final next = pos + 2 + bytes;
   final value = _bigFromBytes(Uint8List.sublistView(data, pos + 2, next));
   if (value.bitLength != bits) {
-    throw OpenPgpException('noncanonical MPI bit length');
+    throw OpenPgpException(
+      'non-canonical MPI (the bit length does not match the value)',
+    );
   }
   return (value: value, next: next);
-=======
-/// Reads one MPI. The stated bit count must be the real one (canonical encoding) and must
-/// not exceed [maxBits]; a zero-length MPI is the value zero.
-({BigInt value, int next}) _readMpi(
-  Uint8List data,
-  int pos, {
-  int maxBits = OpenPgpLimits.maxModulusBits,
-}) {
-  if (pos + 2 > data.length) throw OpenPgpException('truncated MPI');
-  final bits = (data[pos] << 8) | data[pos + 1];
-  if (bits > maxBits) {
-    throw OpenPgpException('MPI of $bits bits is too large (limit $maxBits)');
-  }
-  final bytes = (bits + 7) >> 3;
-  if (pos + 2 + bytes > data.length) throw OpenPgpException('truncated MPI');
-  if (bytes > 0) {
-    final top = data[pos + 2];
-    final actual = (bytes - 1) * 8 + top.bitLength;
-    if (top == 0 || actual != bits) {
-      throw OpenPgpException('non-canonical MPI (claims $bits bits)');
-    }
-  }
-  return (
-    value: _bigFromBytes(Uint8List.sublistView(data, pos + 2, pos + 2 + bytes)),
-    next: pos + 2 + bytes,
-  );
->>>>>>> f259ec1fc
 }
 
 // ------------------------------------------------------------------- keys
@@ -505,22 +493,18 @@ class OpenPgpPublicKey {
       );
     }
     final n = _readMpi(body, 6);
-<<<<<<< upstream/dev
-    final e = _readMpi(body, n.next, maxBits: 32);
-    if (e.next != body.length || n.value.isEven) {
-      throw OpenPgpException('invalid RSA public key');
-=======
     final e = _readMpi(body, n.next, maxBits: OpenPgpLimits.maxExponentBits);
     if (e.next != body.length) {
-      throw OpenPgpException('trailing bytes after the RSA public key');
->>>>>>> f259ec1fc
+      throw OpenPgpException(
+        'invalid RSA public key: trailing bytes after the exponent',
+      );
     }
+    if (n.value.isEven) throw OpenPgpException('invalid RSA public key');
     if (n.value.bitLength < minimumRsaBits) {
       throw OpenPgpUnsupportedException(
         'RSA key is only ${n.value.bitLength} bits (minimum $minimumRsaBits)',
       );
     }
-    if (n.value.isEven) throw OpenPgpException('invalid RSA modulus');
     if (e.value.isEven || e.value < BigInt.from(3)) {
       throw OpenPgpException('invalid RSA exponent');
     }
@@ -556,61 +540,37 @@ class OpenPgpPublicKey {
       Uint8List.fromList([0x99, body.length >> 8, body.length & 0xFF, ...body]);
 }
 
-class _Sub {
-  _Sub(this.type, this.critical, this.data);
-  final int type;
-  final bool critical;
-  final Uint8List data;
-}
-
 class _Signature {
   _Signature({
     required this.type,
     required this.algorithm,
     required this.hashAlgorithm,
     required this.hashedArea,
-    required this.hashed,
-    required this.unhashed,
+    required this.hashedSubpackets,
+    required this.unhashedSubpackets,
     required this.leftBits,
     required this.value,
-  }) {
-    for (final s in hashed) {
-      if (s.critical && !_understoodCritical.contains(s.type)) {
-        unknownCritical = true;
-      }
-    }
-    final seen = <int>{};
-    for (final s in hashed) {
-      if (_singletonSubpackets.contains(s.type) && !seen.add(s.type)) {
-        ambiguous = true;
-      }
-    }
-  }
+    required this.problems,
+  });
 
   final int type;
   final int algorithm;
   final int hashAlgorithm;
   final Uint8List hashedArea; // version..hashed subpackets, as hashed
-  final List<_Sub> hashed;
-  final List<_Sub> unhashed;
+  final Map<int, List<Uint8List>> hashedSubpackets;
+  final Map<int, List<Uint8List>> unhashedSubpackets;
   final int leftBits;
   final BigInt value;
 
-  /// A critical hashed subpacket this code does not understand.
-  bool unknownCritical = false;
-
-  /// A subpacket that must be unique appears twice in the hashed area.
-  bool ambiguous = false;
-
-  Uint8List? _first(List<_Sub> list, int type) {
-    for (final s in list) {
-      if (s.type == type) return s.data;
-    }
-    return null;
-  }
+  /// Why this signature cannot be relied on to say what it says (an unknown CRITICAL
+  /// subpacket, a duplicated single-valued one). Empty for a clean signature. A document
+  /// signature or a self-signature with problems is refused; a REVOCATION with problems is
+  /// still a revocation (an ignored real one costs security, a forged one is mathematically
+  /// impossible without the key).
+  final List<String> problems;
 
   DateTime? get created {
-    final c = _first(hashed, _subCreation);
+    final c = hashedSubpackets[_subCreation]?.first;
     if (c == null || c.length != 4) return null;
     return DateTime.fromMillisecondsSinceEpoch(
       ByteData.sublistView(c).getUint32(0) * 1000,
@@ -618,20 +578,8 @@ class _Signature {
     );
   }
 
-  Duration? get validity => _seconds(_first(hashed, _subExpiration));
-  Duration? get keyValidity => _seconds(_first(hashed, _subKeyExpiration));
-
-<<<<<<< upstream/dev
-  bool isCurrent(DateTime now, DateTime earliest) {
-    final made = created;
-    if (made == null ||
-        made.isBefore(earliest) ||
-        made.isAfter(now.add(_clockSkew))) {
-      return false;
-    }
-    final lifetime = validity;
-    return lifetime == null || now.isBefore(made.add(lifetime));
-  }
+  Duration? get validity => _seconds(hashedSubpackets[_subExpiration]);
+  Duration? get keyValidity => _seconds(hashedSubpackets[_subKeyExpiration]);
 
   Iterable<Uint8List> get embeddedSignatures => [
     ...?hashedSubpackets[_subEmbeddedSignature],
@@ -640,43 +588,34 @@ class _Signature {
 
   static Duration? _seconds(List<Uint8List>? list) {
     final b = list?.first;
-=======
-  static Duration? _seconds(Uint8List? b) {
->>>>>>> f259ec1fc
     if (b == null || b.length != 4) return null;
     final s = ByteData.sublistView(b).getUint32(0);
     return s == 0 ? null : Duration(seconds: s);
   }
 
   int? get keyFlags {
-    final f = _first(hashed, _subKeyFlags);
+    final f = hashedSubpackets[_subKeyFlags]?.first;
     return (f == null || f.isEmpty) ? null : f[0];
   }
 
   /// Revocation reason code (RFC 4880 5.2.3.23), null when absent.
   int? get reasonCode {
-    final r = _first(hashed, _subReason);
+    final r = hashedSubpackets[_subReason]?.first;
     return (r == null || r.isEmpty) ? null : r[0];
   }
 
-  /// Embedded signatures (back-signatures live here), hashed or unhashed.
-  List<Uint8List> get embedded => [
-    for (final s in hashed)
-      if (s.type == _subEmbedded) s.data,
-    for (final s in unhashed)
-      if (s.type == _subEmbedded) s.data,
-  ];
-
   String? get issuerFingerprint {
     final f =
-        _first(hashed, _subIssuerFingerprint) ??
-        _first(unhashed, _subIssuerFingerprint);
+        hashedSubpackets[_subIssuerFingerprint]?.first ??
+        unhashedSubpackets[_subIssuerFingerprint]?.first;
     if (f == null || f.length != 21 || f[0] != 4) return null;
     return _hex(f.sublist(1));
   }
 
   String? get issuerKeyId {
-    final f = _first(hashed, _subIssuer) ?? _first(unhashed, _subIssuer);
+    final f =
+        hashedSubpackets[_subIssuer]?.first ??
+        unhashedSubpackets[_subIssuer]?.first;
     if (f == null || f.length != 8) return null;
     return _hex(f);
   }
@@ -696,11 +635,18 @@ class _Signature {
   bool namesOtherThan(OpenPgpPublicKey key) => hasIssuer && !issuedBy(key);
 }
 
-List<_Sub> _parseSubpackets(Uint8List area) {
-  final result = <_Sub>[];
+/// Splits a subpacket area. Malformed lengths throw; an unknown CRITICAL subpacket and a
+/// duplicated single-valued one are recorded in [problems] (the caller decides what they
+/// mean for the kind of signature it is reading).
+Map<int, List<Uint8List>> _parseSubpackets(
+  Uint8List area,
+  List<String> problems,
+) {
+  final result = <int, List<Uint8List>>{};
   var pos = 0;
+  var count = 0;
   while (pos < area.length) {
-    if (result.length >= OpenPgpLimits.maxSubpacketsPerArea) {
+    if (++count > OpenPgpLimits.maxSubpacketsPerArea) {
       throw OpenPgpException('too many signature subpackets');
     }
     int length;
@@ -722,12 +668,11 @@ List<_Sub> _parseSubpackets(Uint8List area) {
     if (length < 1 || pos + length > area.length) {
       throw OpenPgpException('malformed signature subpacket');
     }
-<<<<<<< upstream/dev
     final type = area[pos] & 0x7F;
     final known = switch (type) {
       _subCreation || _subExpiration || _subKeyExpiration => length == 5,
       _subIssuer => length == 9,
-      _subKeyFlags || _subEmbeddedSignature => length > 1,
+      _subKeyFlags || _subEmbeddedSignature || _subReason => length > 1,
       _subIssuerFingerprint => length == 22 && area[pos + 1] == 4,
       _ => null,
     };
@@ -735,34 +680,27 @@ List<_Sub> _parseSubpackets(Uint8List area) {
       throw OpenPgpException('invalid signature subpacket $type');
     }
     if (known == null && area[pos] & 0x80 != 0) {
-      throw OpenPgpException('unsupported critical signature subpacket $type');
+      problems.add('unsupported critical signature subpacket $type');
     }
     if (known == null) {
       pos += length;
       continue;
     }
     if (type != _subEmbeddedSignature && result.containsKey(type)) {
-      throw OpenPgpException('duplicate signature subpacket $type');
+      problems.add('duplicated signature subpacket $type');
     }
     result
         .putIfAbsent(type, () => [])
         .add(Uint8List.sublistView(area, pos + 1, pos + length));
-=======
-    final raw = area[pos];
-    result.add(
-      _Sub(
-        raw & 0x7F,
-        raw & 0x80 != 0,
-        Uint8List.sublistView(area, pos + 1, pos + length),
-      ),
-    );
->>>>>>> f259ec1fc
     pos += length;
   }
   return result;
 }
 
-_Signature _parseSignature(Uint8List body) {
+/// Parses one v4 RSA signature packet body. With [strict] (the default) a signature that
+/// cannot be relied on to say what it says (unknown critical or duplicated subpacket) is an
+/// error; without it the reasons are kept in [_Signature.problems].
+_Signature _parseSignature(Uint8List body, {bool strict = true}) {
   if (body.isEmpty) throw OpenPgpException('truncated signature');
   if (body[0] != 4) {
     throw OpenPgpUnsupportedException(
@@ -795,21 +733,24 @@ _Signature _parseSignature(Uint8List body) {
   }
   final mpi = _readMpi(body, pos);
   if (mpi.next != body.length) {
-<<<<<<< upstream/dev
     throw OpenPgpException('trailing bytes in RSA signature');
-=======
-    throw OpenPgpException('trailing bytes after the signature value');
->>>>>>> f259ec1fc
   }
+  final problems = <String>[];
+  final hashedSubpackets = _parseSubpackets(hashed, problems);
+  // Only the hashed area is ever a security input; the unhashed area is parsed (it carries
+  // the issuer id and the embedded back-signature) but its oddities do not matter.
+  final unhashedSubpackets = _parseSubpackets(unhashed, <String>[]);
+  if (strict && problems.isNotEmpty) throw OpenPgpException(problems.first);
   return _Signature(
     type: type,
     algorithm: algorithm,
     hashAlgorithm: hashAlgorithm,
     hashedArea: Uint8List.sublistView(body, 0, 6 + hashedLength),
-    hashed: _parseSubpackets(hashed),
-    unhashed: _parseSubpackets(unhashed),
+    hashedSubpackets: hashedSubpackets,
+    unhashedSubpackets: unhashedSubpackets,
     leftBits: left,
     value: mpi.value,
+    problems: problems,
   );
 }
 
@@ -827,8 +768,8 @@ Uint8List _trailer(_Signature s) {
   ]);
 }
 
-/// RSASSA-PKCS1-v1_5 verification of [s] over [signedData] (a list of byte chunks).
-/// With [allowWeakHash] (revocations only) SHA-1/SHA-224/MD5 digests are verified too.
+/// Checks the RSA signature [s] of [signedData] (hashed part after part) with [key].
+/// [allowWeakHash] admits MD5/SHA-1/SHA-224, for the verification of REVOCATIONS only.
 bool _verifyRsa(
   OpenPgpPublicKey key,
   _Signature s,
@@ -843,15 +784,7 @@ bool _verifyRsa(
       'weak or unsupported hash algorithm ${s.hashAlgorithm}',
     );
   }
-<<<<<<< upstream/dev
-  final trailer = _trailer(s);
-  final input = Uint8List(signedData.length + trailer.length)
-    ..setAll(0, signedData)
-    ..setAll(signedData.length, trailer);
-  final hash = _hashFor(s.hashAlgorithm).convert(input).bytes;
-=======
   final hash = _digest(s.hashAlgorithm, [...signedData, _trailer(s)]);
->>>>>>> f259ec1fc
   if (hash.length < 2 || ((hash[0] << 8) | hash[1]) != s.leftBits) return false;
   final k = (key.modulus.bitLength + 7) >> 3;
   if (s.value >= key.modulus || s.value.sign <= 0) return false;
@@ -879,9 +812,8 @@ bool _verifyRsa(
   return diff == 0;
 }
 
-// ------------------------------------------------------------ key bundles
-
-/// What a verified self-signature (certification, direct-key or binding) says about a key.
+/// A validated self-signature (user-id certification, direct-key signature or subkey
+/// binding): what it says about the key it describes, and when it was made.
 class _SelfSig {
   _SelfSig(this.created, this.sigExpires, this.keyExpires, this.flags);
   final DateTime created;
@@ -996,29 +928,28 @@ class OpenPgpKeyBundle {
       if (s.bindings.isNotEmpty) s.key.fingerprint,
   ];
 
-<<<<<<< upstream/dev
   /// Parses a v4 RSA certificate and checks any pins before validating self-signatures.
+  /// Throws if the block holds no v4 RSA primary key, more than one primary key (use
+  /// [parseAll] / [OpenPgpKeyring] for several), or a primary key without a valid user
+  /// certification. With [now] that certification must also be valid at that time.
   static OpenPgpKeyBundle parse(
     Uint8List packets, {
     Set<String>? pinnedFingerprints,
     DateTime? now,
+  }) => _guard(
+    () => _single(
+      _readPackets(packets),
+      pinnedFingerprints: pinnedFingerprints,
+      now: now,
+    ),
+  );
+
+  static OpenPgpKeyBundle _single(
+    List<_Packet> packets, {
+    Set<String>? pinnedFingerprints,
+    DateTime? now,
   }) {
-    final verificationTime = now ?? DateTime.now().toUtc();
-    final list = _readPackets(packets);
-    OpenPgpPublicKey? primary;
-    final subkeys = <String, _SubkeyRecord>{};
-    _SubkeyRecord? currentSub;
-    Uint8List? userBytes;
-    var afterPrimary = false;
-    var primaryRevoked = false;
-    DateTime? primaryExpires;
-    var primaryFlags = 0;
-    DateTime? newestCert;
-=======
-  /// Parses and validates every self-signature. Throws if the block holds no v4 RSA primary
-  /// key or more than one primary key (use [parseAll] / [OpenPgpKeyring] for several).
-  static OpenPgpKeyBundle parse(Uint8List packets) => _guard(() {
-    final all = _build(_readPackets(packets));
+    final all = _build(packets, pinned: pinnedFingerprints, strictPin: true);
     if (all.length != 1) {
       throw OpenPgpException(
         all.isEmpty
@@ -1026,21 +957,42 @@ class OpenPgpKeyBundle {
             : 'the key block holds more than one primary key',
       );
     }
-    return all.single;
-  });
->>>>>>> f259ec1fc
+    final bundle = all.single;
+    if (bundle.primaryRevoked) return bundle;
+    final certified = now == null
+        ? bundle._certs.isNotEmpty
+        : _current(bundle._certs, now, _clockSkew) != null;
+    if (!certified) {
+      throw OpenPgpException(
+        'the primary key has no valid user certification (self-signature)',
+      );
+    }
+    return bundle;
+  }
 
   /// Like [parse] for a stream that may hold several primary keys, or the same key several
-  /// times (the copies are merged, so a later revocation takes effect).
-  static List<OpenPgpKeyBundle> parseAll(Uint8List packets) =>
-      _guard(() => _build(_readPackets(packets)));
+  /// times (the copies are merged, so a later revocation takes effect). Does not require a
+  /// valid certification: [verifyDetached] does.
+  static List<OpenPgpKeyBundle> parseAll(
+    Uint8List packets, {
+    Set<String>? pinnedFingerprints,
+  }) => _guard(
+    () => _build(_readPackets(packets), pinned: pinnedFingerprints),
+  );
 
-  static List<OpenPgpKeyBundle> _build(List<_Packet> packets) {
+  /// Builds a bundle per primary key. With [pinned], primary keys outside the set are
+  /// skipped without reading their signatures (or, with [strictPin], refused).
+  static List<OpenPgpKeyBundle> _build(
+    List<_Packet> packets, {
+    Set<String>? pinned,
+    bool strictPin = false,
+  }) {
     final builders = <String, _Builder>{};
     _Builder? current;
     _SubkeyRecord? sub;
     Uint8List? userId;
     var inUserId = false;
+    var skipping = false;
     final orphans = <_Signature>[];
 
     for (final packet in packets) {
@@ -1048,116 +1000,27 @@ class OpenPgpKeyBundle {
         case _tagSecretKey || _tagSecretSubkey:
           throw OpenPgpException('secret key material in a public key block');
         case _tagPublicKey:
-<<<<<<< upstream/dev
-          if (primary != null) {
-            throw OpenPgpException(
-              'the key block holds more than one primary key',
-            );
-          }
-          primary = OpenPgpPublicKey._parse(packet.body, isSubkey: false);
-          if (pinnedFingerprints != null &&
-              !pinnedFingerprints.contains(primary.fingerprint)) {
-            throw OpenPgpException(
-              'the release key ${primary.fingerprint} is not a pinned key',
-            );
-          }
-          afterPrimary = true;
-=======
           final key = OpenPgpPublicKey._parse(packet.body, isSubkey: false);
-          current = builders.putIfAbsent(key.fingerprint, () => _Builder(key));
           sub = null;
           userId = null;
           inUserId = false;
->>>>>>> f259ec1fc
+          if (pinned != null && !pinned.contains(key.fingerprint)) {
+            if (strictPin) {
+              throw OpenPgpException(
+                'the release key ${key.fingerprint} is not a pinned key',
+              );
+            }
+            skipping = true;
+            current = null;
+            continue;
+          }
+          skipping = false;
+          current = builders.putIfAbsent(key.fingerprint, () => _Builder(key));
         case _tagPublicSubkey:
+          if (skipping) continue;
           if (current == null) {
             throw OpenPgpException('subkey before the primary key');
           }
-<<<<<<< upstream/dev
-          final subkey = OpenPgpPublicKey._parse(packet.body, isSubkey: true);
-          currentSub = subkeys.putIfAbsent(
-            subkey.fingerprint,
-            () => _SubkeyRecord(subkey),
-          );
-          userBytes = null;
-          afterPrimary = false;
-        case _tagUserId:
-          userBytes = packet.body;
-          currentSub = null;
-          afterPrimary = false;
-        case _tagUserAttribute:
-          userBytes = null;
-          currentSub = null;
-          afterPrimary = false;
-        case _tagSignature:
-          if (primary == null) {
-            throw OpenPgpException('signature before the primary key');
-          }
-          final sig = _parseSignature(packet.body);
-          if (sig.type == _sigKeyRevocation && afterPrimary) {
-            if (_checkKey(primary, sig, primary.hashPrefixed)) {
-              primaryRevoked = true;
-            }
-          } else if (currentSub != null && sig.type == _sigSubkeyBinding) {
-            final bindingData = [
-              ...primary.hashPrefixed,
-              ...currentSub.key.hashPrefixed,
-            ];
-            if (sig.isCurrent(verificationTime, primary.created) &&
-                sig.isCurrent(verificationTime, currentSub.key.created) &&
-                _checkKey(primary, sig, bindingData)) {
-              final previous = currentSub.binding;
-              if (previous == null || sig.created!.isAfter(previous.created!)) {
-                currentSub.binding = sig;
-                currentSub.flags = sig.keyFlags ?? 0;
-                if (currentSub.flags & _flagSign != 0 &&
-                    !_hasPrimaryKeyBinding(
-                      currentSub.key,
-                      sig,
-                      bindingData,
-                      verificationTime,
-                    )) {
-                  currentSub.flags &= ~_flagSign;
-                }
-                final validity = sig.keyValidity;
-                currentSub.expires = validity == null
-                    ? null
-                    : currentSub.key.created.add(validity);
-              }
-            }
-          } else if (currentSub != null && sig.type == _sigSubkeyRevocation) {
-            if (_checkKey(primary, sig, [
-              ...primary.hashPrefixed,
-              ...currentSub.key.hashPrefixed,
-            ])) {
-              currentSub.revoked = true;
-            }
-          } else if (userBytes != null &&
-              (sig.type == _sigPositiveCert ||
-                  sig.type == _sigGenericCert ||
-                  sig.type == 0x11 ||
-                  sig.type == 0x12)) {
-            final data = [
-              ...primary.hashPrefixed,
-              0xB4,
-              (userBytes.length >> 24) & 0xFF,
-              (userBytes.length >> 16) & 0xFF,
-              (userBytes.length >> 8) & 0xFF,
-              userBytes.length & 0xFF,
-              ...userBytes,
-            ];
-            if (sig.isCurrent(verificationTime, primary.created) &&
-                _checkKey(primary, sig, data)) {
-              final created = sig.created!;
-              if (newestCert == null || created.isAfter(newestCert)) {
-                newestCert = created;
-                final validity = sig.keyValidity;
-                primaryExpires = validity == null
-                    ? null
-                    : primary.created.add(validity);
-                primaryFlags = sig.keyFlags ?? 0;
-              }
-=======
           userId = null;
           inUserId = false;
           final OpenPgpPublicKey key;
@@ -1176,24 +1039,26 @@ class OpenPgpKeyBundle {
             () => _SubkeyRecord(key),
           );
         case _tagUserId:
+          if (skipping) continue;
           userId = packet.body;
           inUserId = true;
           sub = null;
         case _tagUserAttribute:
+          if (skipping) continue;
           userId = null;
           inUserId = false;
           sub = null;
         case _tagSignature:
+          if (skipping) continue;
           final _Signature sig;
           try {
-            sig = _parseSignature(packet.body);
+            sig = _parseSignature(packet.body, strict: false);
           } on OpenPgpUnsupportedException {
             continue; // a v3/v6 or non-RSA signature by someone else: never ours
           }
           if (current == null) {
             if (sig.type != _sigKeyRevocation) {
               throw OpenPgpException('signature before the primary key');
->>>>>>> f259ec1fc
             }
             orphans.add(sig);
             continue;
@@ -1225,42 +1090,6 @@ class OpenPgpKeyBundle {
         }
       }
     }
-<<<<<<< upstream/dev
-    if (newestCert == null && !primaryRevoked) {
-      throw OpenPgpException('the primary key has no valid user certification');
-    }
-    return OpenPgpKeyBundle._(
-      primary,
-      subkeys.values.where((s) => s.binding != null).toList(),
-      primaryExpires,
-      primaryFlags,
-      primaryRevoked,
-    );
-  }
-
-  static bool _hasPrimaryKeyBinding(
-    OpenPgpPublicKey subkey,
-    _Signature binding,
-    List<int> signedData,
-    DateTime now,
-  ) {
-    for (final embedded in binding.embeddedSignatures) {
-      try {
-        final signature = _parseSignature(embedded);
-        if (signature.type == _sigPrimaryKeyBinding &&
-            signature.isCurrent(now, subkey.created) &&
-            _checkKey(subkey, signature, signedData)) {
-          return true;
-        }
-      } on OpenPgpException {
-        // Other embedded signatures can still prove the binding.
-      }
-    }
-    return false;
-  }
-
-  static bool _checkKey(
-=======
     return [
       for (final b in builders.values)
         OpenPgpKeyBundle._(
@@ -1275,7 +1104,6 @@ class OpenPgpKeyBundle {
   }
 
   static bool _check(
->>>>>>> f259ec1fc
     OpenPgpPublicKey signer,
     _Signature sig,
     List<List<int>> signedData, {
@@ -1297,14 +1125,14 @@ class OpenPgpKeyBundle {
     final primary = b.primary;
     switch (sig.type) {
       case _sigKeyRevocation:
-        if (sig.namesOtherThan(primary)) return;
-        // Honoured whatever it contains, wherever it sits and however weak its hash.
+        // Honoured whatever it contains, wherever it sits and however weak its hash: the
+        // maths decides, never the issuer claim.
         if (_check(primary, sig, [primary.hashPrefixed], weak: true)) {
           b.revocations.add(_Revocation(sig.created, sig.reasonCode));
           b.touch(sig.created);
         }
       case _sigSubkeyRevocation:
-        if (sub == null || sig.namesOtherThan(primary)) return;
+        if (sub == null) return;
         if (_check(primary, sig, [
           primary.hashPrefixed,
           sub.key.hashPrefixed,
@@ -1314,7 +1142,7 @@ class OpenPgpKeyBundle {
         }
       case _sigDirectKey:
         if (sig.namesOtherThan(primary)) return;
-        final self = _selfSig(sig, primary);
+        final self = _selfSig(sig, primary, notBefore: primary.created);
         if (self != null && _check(primary, sig, [primary.hashPrefixed])) {
           b.certs.add(self);
           b.touch(self.created);
@@ -1328,20 +1156,30 @@ class OpenPgpKeyBundle {
           }
           return;
         }
-        final self = _selfSig(sig, primary);
+        final self = _selfSig(sig, primary, notBefore: primary.created);
         if (self != null && _check(primary, sig, data)) {
           b.certs.add(self);
           b.touch(self.created);
         }
       case _sigSubkeyBinding:
-        if (sub == null || sig.namesOtherThan(primary)) return;
-        final self = _selfSig(sig, sub.key);
+        if (sub == null) return;
+        final notBefore = primary.created.isAfter(sub.key.created)
+            ? primary.created
+            : sub.key.created;
+        var self = _selfSig(sig, sub.key, notBefore: notBefore);
         if (self == null) return;
         final data = [primary.hashPrefixed, sub.key.hashPrefixed];
         if (!_check(primary, sig, data)) return;
         if (self.flags & _flagSign != 0 &&
             !_hasValidBackSignature(primary, sub.key, sig)) {
-          return; // a signing subkey must prove it consents (RFC 9580 5.2.1.7)
+          // A signing subkey must prove it consents (RFC 9580 5.2.1.7): without the
+          // back-signature the binding stands but the subkey may not sign.
+          self = _SelfSig(
+            self.created,
+            self.sigExpires,
+            self.keyExpires,
+            self.flags & ~_flagSign,
+          );
         }
         sub.bindings.add(self);
         b.touch(self.created);
@@ -1358,13 +1196,17 @@ class OpenPgpKeyBundle {
   ]);
 
   /// A [_SelfSig] from [sig] when it is structurally fit to describe [described]; null
-  /// when it carries an unknown critical subpacket, an ambiguous field, a weak hash or no
-  /// creation time. (The maths is checked by the caller.)
-  static _SelfSig? _selfSig(_Signature sig, OpenPgpPublicKey described) {
-    if (sig.unknownCritical || sig.ambiguous) return null;
+  /// when it carries an unknown critical subpacket, an ambiguous field, a weak hash, no
+  /// creation time or one before [notBefore]. (The maths is checked by the caller.)
+  static _SelfSig? _selfSig(
+    _Signature sig,
+    OpenPgpPublicKey described, {
+    required DateTime notBefore,
+  }) {
+    if (sig.problems.isNotEmpty) return null;
     if (!_digestInfo.containsKey(sig.hashAlgorithm)) return null;
     final created = sig.created;
-    if (created == null) return null;
+    if (created == null || created.isBefore(notBefore)) return null;
     final validity = sig.validity;
     final keyValidity = sig.keyValidity;
     return _SelfSig(
@@ -1381,17 +1223,18 @@ class OpenPgpKeyBundle {
     OpenPgpPublicKey subkey,
     _Signature binding,
   ) {
-    for (final raw in binding.embedded) {
+    for (final raw in binding.embeddedSignatures) {
       final _Signature back;
       try {
-        back = _parseSignature(raw);
+        back = _parseSignature(raw, strict: false);
       } on OpenPgpException {
+        continue; // other embedded signatures can still prove the binding
+      }
+      if (back.type != _sigPrimaryKeyBinding || back.problems.isNotEmpty) {
         continue;
       }
-      if (back.type != _sigPrimaryKeyBinding) continue;
-      if (back.unknownCritical || back.ambiguous || back.created == null) {
-        continue;
-      }
+      final created = back.created;
+      if (created == null || created.isBefore(subkey.created)) continue;
       if (back.namesOtherThan(subkey)) continue;
       if (!_digestInfo.containsKey(back.hashAlgorithm)) continue;
       if (_check(subkey, back, [primary.hashPrefixed, subkey.hashPrefixed])) {
@@ -1407,8 +1250,7 @@ class OpenPgpKeyBundle {
   bool isCertifiedBy(OpenPgpKeyBundle other) => _guard(() {
     for (final cert in _foreign) {
       final sig = cert.signature;
-      if (sig.unknownCritical ||
-          sig.ambiguous ||
+      if (sig.problems.isNotEmpty ||
           !_digestInfo.containsKey(sig.hashAlgorithm)) {
         continue;
       }
@@ -1423,11 +1265,13 @@ class OpenPgpKeyBundle {
     return false;
   });
 
+  /// The self-signature that is in force at [now]: the NEWEST one that has been made (within
+  /// [skew]) and has not itself expired. On equal timestamps the more restrictive one wins.
   static _SelfSig? _current(List<_SelfSig> list, DateTime now, Duration skew) {
     _SelfSig? best;
     for (final s in list) {
       if (s.created.isAfter(now.add(skew))) continue;
-      if (s.sigExpires != null && now.isAfter(s.sigExpires!)) continue;
+      if (s.sigExpires != null && !now.isBefore(s.sigExpires!)) continue;
       if (best == null ||
           s.created.isAfter(best.created) ||
           (s.created == best.created && _stricter(s, best))) {
@@ -1437,7 +1281,6 @@ class OpenPgpKeyBundle {
     return best;
   }
 
-  /// On equal timestamps the more restrictive self-signature wins.
   static bool _stricter(_SelfSig a, _SelfSig b) {
     final ae = a.keyExpires;
     final be = b.keyExpires;
@@ -1452,17 +1295,18 @@ class OpenPgpKeyBundle {
   /// primary may be revoked; neither may be expired NOW or when the signature was made; the
   /// signature must not be from the future, itself expired, or carry an unknown critical
   /// subpacket; the digest must be SHA-256/384/512. [minimumKeyUpdate] rejects a bundle whose
-  /// [updated] is older (stale / rolled-back key bundle).
+  /// [updated] is older (stale / rolled-back key bundle). A key whose fingerprint is in
+  /// [revokedSubkeys] never signs, whatever this bundle says: the list comes from the
+  /// caller's own trusted source (the application), because a bundle served together with a
+  /// release may predate the revocation.
   OpenPgpSignatureInfo verifyDetached({
     required Uint8List data,
     required Uint8List signature,
     required DateTime now,
-<<<<<<< upstream/dev
     Duration clockSkew = _clockSkew,
-=======
-    Duration clockSkew = const Duration(hours: 24),
     OpenPgpPolicy policy = OpenPgpPolicy.release,
     DateTime? minimumKeyUpdate,
+    Set<String>? revokedSubkeys,
   }) => _guard(
     () => _verifyDetached(
       data: data,
@@ -1471,6 +1315,7 @@ class OpenPgpKeyBundle {
       clockSkew: clockSkew,
       policy: policy,
       minimumKeyUpdate: minimumKeyUpdate,
+      revokedSubkeys: revokedSubkeys,
     ),
   );
 
@@ -1481,7 +1326,7 @@ class OpenPgpKeyBundle {
     required Duration clockSkew,
     required OpenPgpPolicy policy,
     required DateTime? minimumKeyUpdate,
->>>>>>> f259ec1fc
+    required Set<String>? revokedSubkeys,
   }) {
     if (data.length > OpenPgpLimits.maxSignedDataBytes) {
       throw OpenPgpException('the signed document is too large');
@@ -1503,14 +1348,6 @@ class OpenPgpKeyBundle {
         'weak or unsupported hash algorithm ${sig.hashAlgorithm}',
       );
     }
-    if (sig.unknownCritical) {
-      throw OpenPgpException(
-        'the signature has a critical subpacket this verifier does not understand',
-      );
-    }
-    if (sig.ambiguous) {
-      throw OpenPgpException('the signature has duplicated subpackets');
-    }
     final created = sig.created;
     if (created == null) {
       throw OpenPgpException('the signature has no creation time');
@@ -1522,12 +1359,6 @@ class OpenPgpKeyBundle {
     if (validity != null && now.isAfter(created.add(validity))) {
       throw OpenPgpException('the signature has expired');
     }
-<<<<<<< upstream/dev
-    if (_primaryExpires != null &&
-        (!now.isBefore(_primaryExpires) ||
-            !created.isBefore(_primaryExpires))) {
-      throw OpenPgpException('the primary key has expired');
-=======
     if (minimumKeyUpdate != null &&
         (updated == null || updated!.isBefore(minimumKeyUpdate))) {
       throw OpenPgpStaleKeyException(
@@ -1541,7 +1372,6 @@ class OpenPgpKeyBundle {
       throw OpenPgpException(
         'the primary key has no valid self-signature at this time',
       );
->>>>>>> f259ec1fc
     }
 
     final candidates =
@@ -1569,6 +1399,11 @@ class OpenPgpKeyBundle {
                 revocations: [..._primaryRevocations, ...s.revocations],
               ),
         ];
+    // A revoked primary key revokes everything it certified, even with no usable subkey.
+    if (_primaryRevocations.isNotEmpty &&
+        _revocationProblem(_primaryRevocations, created, policy) != null) {
+      throw OpenPgpException('the primary key is revoked');
+    }
     final matching = [
       for (final c in candidates)
         if (sig.issuedBy(c.key) || !sig.hasIssuer) c,
@@ -1581,6 +1416,12 @@ class OpenPgpKeyBundle {
     final primaryExpires = primaryState.keyExpires;
     String? lastProblem;
     for (final c in matching) {
+      if (revokedSubkeys != null &&
+          revokedSubkeys.contains(c.key.fingerprint)) {
+        lastProblem =
+            'key ${c.key.keyId} is revoked (on the revocation list of the application)';
+        continue;
+      }
       final revoked = _revocationProblem(c.revocations, created, policy);
       if (revoked != null) {
         lastProblem = 'key ${c.key.keyId} $revoked';
@@ -1595,13 +1436,6 @@ class OpenPgpKeyBundle {
         lastProblem = 'the signature predates key ${c.key.keyId}';
         continue;
       }
-<<<<<<< upstream/dev
-      if (c.expires != null &&
-          (!now.isBefore(c.expires!) || !created.isBefore(c.expires!))) {
-        lastProblem = 'key ${c.key.keyId} has expired';
-        continue;
-      }
-=======
       final expiry = _expiryProblem(c.expires, created, now, policy);
       if (expiry != null) {
         lastProblem = 'key ${c.key.keyId} $expiry';
@@ -1617,7 +1451,6 @@ class OpenPgpKeyBundle {
         lastProblem = 'the primary key $primaryExpiry';
         continue;
       }
->>>>>>> f259ec1fc
       final bool ok;
       try {
         ok = _verifyRsa(c.key, sig, [data]);
@@ -1670,8 +1503,8 @@ class OpenPgpKeyBundle {
     OpenPgpPolicy policy,
   ) {
     if (expires == null) return null;
-    if (signatureTime.isAfter(expires)) return 'had expired when it signed';
-    if (!policy.historical && now.isAfter(expires)) return 'has expired';
+    if (!signatureTime.isBefore(expires)) return 'had expired when it signed';
+    if (!policy.historical && !now.isBefore(expires)) return 'has expired';
     return null;
   }
 }
@@ -1696,18 +1529,6 @@ class OpenPgpSignatureInfo {
   final DateTime? keyBundleUpdated;
 }
 
-<<<<<<< upstream/dev
-/// Reads an armored public key block.
-OpenPgpKeyBundle parsePublicKeyBlock(
-  String armored, {
-  Set<String>? pinnedFingerprints,
-  DateTime? now,
-}) => OpenPgpKeyBundle.parse(
-  dearmor(armored, expectedLabel: 'PGP PUBLIC KEY BLOCK'),
-  pinnedFingerprints: pinnedFingerprints,
-  now: now,
-);
-=======
 /// All keys of a (possibly attacker-supplied) key file, merged by primary fingerprint, with
 /// the pinned-key logic the updater needs.
 class OpenPgpKeyring {
@@ -1716,16 +1537,19 @@ class OpenPgpKeyring {
   /// Parses every armor block of [armored] (concatenated key exports, key + stand-alone
   /// revocation certificate, an updated copy of a key ...). Copies of the same primary key
   /// are merged, so a revocation in a later block takes effect.
-  factory OpenPgpKeyring.parse(String armored) => _guard(() {
-    final blocks = dearmorAll(armored, expectedLabel: 'PGP PUBLIC KEY BLOCK');
-    final packets = <_Packet>[];
-    for (final block in blocks) {
-      packets.addAll(_readPackets(block.data));
-      if (packets.length > OpenPgpLimits.maxPackets) {
-        throw OpenPgpException('too many packets');
-      }
-    }
-    return OpenPgpKeyring._(OpenPgpKeyBundle._build(packets));
+  ///
+  /// With [pinnedFingerprints] only the pinned primary keys are read: the signatures of any
+  /// other key in the file are never looked at.
+  factory OpenPgpKeyring.parse(
+    String armored, {
+    Iterable<String>? pinnedFingerprints,
+  }) => _guard(() {
+    final pins = pinnedFingerprints == null
+        ? null
+        : {for (final f in pinnedFingerprints) normalizeFingerprint(f)};
+    return OpenPgpKeyring._(
+      OpenPgpKeyBundle._build(_packetsOfAllBlocks(armored), pinned: pins),
+    );
   });
 
   final List<OpenPgpKeyBundle> bundles;
@@ -1746,9 +1570,10 @@ class OpenPgpKeyring {
     required Uint8List data,
     required Uint8List signature,
     required DateTime now,
-    Duration clockSkew = const Duration(hours: 24),
+    Duration clockSkew = _clockSkew,
     OpenPgpPolicy policy = OpenPgpPolicy.release,
     DateTime? minimumKeyUpdate,
+    Set<String>? revokedSubkeys,
   }) => _guard(() {
     final candidates = pinned(pinnedFingerprints);
     if (candidates.isEmpty) {
@@ -1764,6 +1589,7 @@ class OpenPgpKeyring {
           clockSkew: clockSkew,
           policy: policy,
           minimumKeyUpdate: minimumKeyUpdate,
+          revokedSubkeys: revokedSubkeys,
         );
       } on OpenPgpException catch (e) {
         last = e;
@@ -1771,6 +1597,20 @@ class OpenPgpKeyring {
     }
     throw last!;
   });
+}
+
+List<_Packet> _packetsOfAllBlocks(String armored) {
+  final packets = <_Packet>[];
+  for (final block in dearmorAll(
+    armored,
+    expectedLabel: 'PGP PUBLIC KEY BLOCK',
+  )) {
+    packets.addAll(_readPackets(block.data));
+    if (packets.length > OpenPgpLimits.maxPackets) {
+      throw OpenPgpException('too many packets');
+    }
+  }
+  return packets;
 }
 
 /// Rollback protection for a monotonic counter (key-bundle serial, keyring version ...):
@@ -1791,19 +1631,20 @@ void requireMinimumVersion({
 int advanceMonotonic(int? stored, int seen) =>
     (stored != null && stored > seen) ? stored : seen;
 
-/// Reads a (possibly armored) public key block holding exactly one primary key.
-OpenPgpKeyBundle parsePublicKeyBlock(String armored) => _guard(() {
-  final keyring = OpenPgpKeyring.parse(armored);
-  if (keyring.bundles.length != 1) {
-    throw OpenPgpException(
-      keyring.bundles.isEmpty
-          ? 'no primary public key in the block'
-          : 'the key block holds more than one primary key',
-    );
-  }
-  return keyring.bundles.single;
-});
->>>>>>> f259ec1fc
+/// Reads an armored public key block holding exactly one primary key. Every armor block of
+/// the text is merged (a stand-alone revocation certificate in a later block takes effect),
+/// and any [pinnedFingerprints] are checked as soon as the primary key is read.
+OpenPgpKeyBundle parsePublicKeyBlock(
+  String armored, {
+  Set<String>? pinnedFingerprints,
+  DateTime? now,
+}) => _guard(
+  () => OpenPgpKeyBundle._single(
+    _packetsOfAllBlocks(armored),
+    pinnedFingerprints: pinnedFingerprints,
+    now: now,
+  ),
+);
 
 /// Normalizes a user-visible fingerprint ("BA07 EA93 …", "0x…") to uppercase hex.
 String normalizeFingerprint(String value) {
