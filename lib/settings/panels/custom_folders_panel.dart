@@ -375,12 +375,16 @@ class _CustomFoldersPanelState extends State<CustomFoldersPanel> {
         final folders = state.folders;
         final isSyncing =
             state.isSyncing || DatabaseLibraryProvider.operationQueue.isBusy;
+        final folderDescription = context.settingsText(
+          'הוסף תיקיות עם ספרים או קבצים, בהוספת/הסרת קבצים יש לסרוק את התיקיה מחדש.',
+        );
+        final storageDescription = context.settingsText(
+          'חיפוש בתוכן הספרים האישיים דורש שטח אחסון נוסף לאינדקס. אפשר לבחור „בלי ספרים אישיים” בהגדרה „עדכון אינדקס אוטומטי”.',
+        );
         return SettingsCard(
           cardId: 'library.custom_folders',
           title: context.settingsText('ספרים אישיים'),
-          subtitle: context.settingsText(
-            'הוסף תיקיות עם ספרים או קבצים, בהוספת/הסרת קבצים יש לסרוק את התיקיה מחדש.',
-          ),
+          subtitle: '$folderDescription\n\n$storageDescription',
           children: [
             ExpandableCard(
               wrapInCard: false,
