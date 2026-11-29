@@ -2,8 +2,8 @@
   {
     "issue": 6278,
     "kind": "pr_ci",
-    "head": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
-    "status": "Draft; fullCI46266137037 after watcher lifecycle and native engine cleanup",
+    "head": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
+    "status": "Draft; all4432functionalCIpassed, finalformatter-onlyCI46267750454inprogress",
     "priority": 1
   },
   {
@@ -13,13 +13,13 @@
     "status": "merged_by_maintainer_followup6278_ci",
     "priority": 0,
     "merge": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-    "followupHead": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
+    "followupHead": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
     "followupPR": 6278
   },
   {
     "issue": 6011,
     "kind": "issue",
-    "head": "5e3adfd13fd4424cd151b5811ae98b37da620407",
+    "head": "c4cbbbecc522dcee73616e0a859feff5aaedab21",
     "branch": "codex/6011-section-source-links",
     "status": "restored_reviewed_unrun_waiting6278",
     "priority": 2

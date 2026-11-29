@@ -1,8 +1,8 @@
 {
   "issue": 6011,
-  "head": "5e3adfd13fd4424cd151b5811ae98b37da620407",
+  "head": "c4cbbbecc522dcee73616e0a859feff5aaedab21",
   "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-  "asOf": "2026-11-29T13:12:47.839Z",
+  "asOf": "2026-11-29T13:31:07.646Z",
   "prs": [
     {
       "number": 6273,
@@ -133,8 +133,14 @@
     "6273Wip": "WorkerA published4aa37195 afterward: commentary-card reveal/notifier lifecycle, reviewed separately; source URI handler unaffected",
     "6162section8Wip": "WorkerC confirmed commentator-tab/PDF/TopBar/order helper only, no reader anchor changes"
   },
-  "supportHead": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
-  "supportMerge": "4432 support is an additional parent; API compare contains exactly 7 feature files. No local execution or mechanical merge test claimed.",
+  "supportHead": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
+  "supportMerge": {
+    "head": "c4cbbbecc522dcee73616e0a859feff5aaedab21",
+    "base": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
+    "status": "ahead",
+    "featureFiles": 7,
+    "featureBlobsUnchanged": true
+  },
   "managerMapRefresh": {
     "at": "2026-11-29T12:56:26Z",
     "newOverlaps": {

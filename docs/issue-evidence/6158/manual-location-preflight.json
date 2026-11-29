@@ -1,7 +1,7 @@
 {
   "issue": 6158,
   "kind": "explicit_location_follow_up",
-  "asOf": "2026-11-29T13:19:54.465Z",
+  "asOf": "2026-11-29T13:26:35.664Z",
   "status": "read_only_preflight_after6011",
   "research": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357",
   "findings": [
@@ -44,7 +44,8 @@
     "peerReview": {
       "reviewer": "worker_c",
       "scope": "conceptual, no code or run",
-      "finding": "Explicit intent and shared pair writer must remain semantically separate from root heuristics. Reconcile must revalidate original source identity AND target file identity. Removed/replaced/ambiguous identity cancels intent without resurrecting rows. Unknown journal versions remain safely pending, never silently reset."
+      "finding": "Explicit intent and shared pair writer must remain semantically separate from root heuristics. Reconcile must revalidate original source identity AND target file identity. Removed/replaced/ambiguous identity cancels intent without resurrecting rows. Unknown journal versions remain safely pending, never silently reset.",
+      "additionalFinding": "worker_c confirmed old-path absence is not identity evidence after preparing explicit intent; match original before/after identity and candidate, preserve newly imported old-path row."
     },
     "validationAdditions": [
       "Inject failure both before and after journal/pair writes and flush; show pending cannot expose a mixed libraries/folders snapshot.",
@@ -63,6 +64,7 @@
     "rootMove": "If app moves after explicit intent is prepared, finish that intent or safely cancel it, then perform queued automatic root move. Never publish an intermediate pair and never encode selected USB file/folder as app data root.",
     "cancellation": "A failed explicit identity revalidation should revert only still-owned fields and settle/cancel the explicit intent, preserving unrelated additions/removals/preferences. Exact public result/error contract and rollback tests still need implementation design; unknown versions remain pending rather than discarded.",
     "publication": "After durable pair and flush, existing registry/caches/change publication and identity aliases are applied. Keep status refresh/rescan serialized; avoid nested calls to public _serial operations.",
-    "tests": "Version1 compatibility; version2 malformed/unknown fail safe; old path reused; candidate replaced during probe/restart; removed selection; changed folder membership; manual prepared then root move; before/after failures at each journal/pair/flush boundary; original identities/pins retained; actual SQLite and picker lifecycle."
+    "tests": "Version1 compatibility; version2 malformed/unknown fail safe; old path reused; candidate replaced during probe/restart; removed selection; changed folder membership; manual prepared then root move; before/after failures at each journal/pair/flush boundary; original identities/pins retained; actual SQLite and picker lifecycle.",
+    "identityAfterPrepare": "Check old source missing only before the initial explicit intent. After preparation, a new unrelated library may reuse oldPath; recover using original source identity and before/after mapping plus freshly verified target identity. Preserve the unrelated new row, never cancel/restore solely because oldPath exists, and never resurrect a removed/replaced original identity."
   }
 }

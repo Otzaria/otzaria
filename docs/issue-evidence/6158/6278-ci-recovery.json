@@ -21,7 +21,7 @@
   "peerReview": "C clean after zero-duration pump correction",
   "localExecution": false,
   "ciRun": 46263481119,
-  "currentStatus": "draft; original full workflow in progress; three guards passed",
+  "currentStatus": "Draft, awaiting fullCI46267750454 on formatter-only head",
   "noLocalExecutor": true,
   "checksPreserved": "Exact original assertions for reveal/migration, same 10s bounded helper and full directory deletion. No workflow/timeout changes.",
   "followup": {
@@ -37,6 +37,27 @@
     "newTests": 3,
     "peerReview": "C clean on b0ea; final4432 only formatting, content equal after whitespace/trailing comma normalization. A/C caught formatting before integration.",
     "limits": "No local executor/analyzer/formatter/before-after execution. Read lifecycle/constructor/callers/history. No proof which single handle caused Windows deletion failure.",
-    "currentStatus": "Draft; full CI on4432 in progress"
-  }
+    "currentStatus": "All functional jobs succeeded on4432; exact formatter output published asdca4; final exact-head CI in progress.",
+    "functionalValidation": {
+      "head": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
+      "run": 46266137037,
+      "windowsJob": 141356517870,
+      "windows": "3748 passed/7skipped plus5 passed; all3 reveal scenarios and strict root cleanup succeeded.",
+      "activationJob": 141356517892,
+      "activation": "All17 service tests passed including3 new disposal regressions.",
+      "other": "Analyze, both builds, Goldens and all5 Linux shards success; native jobs appropriately skipped."
+    },
+    "formatterUpdate": {
+      "head": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
+      "tree": "ad14851997de80aad64c3d0650c4ddcf62fddfee",
+      "run": 46267750454,
+      "patchSource": "Reporting QA6273 job141357211100 and6268 job141356845617",
+      "blobs": {
+        "lib/app_scope/external_activation_service.dart": "1c95fea60cee4c8b87836b621c4b2e57bc61708e",
+        "test/app_scope/external_activation_service_test.dart": "f218d65ba0bc3cfe5adccd5673cdcb6e89b3f7d2"
+      },
+      "validation": "exact2 whitespace-only hunks; Git blob prefixes match formatter output; peer A+C static review clean; no local run"
+    }
+  },
+  "currentHead": "dca4cd1925d70b2916a6046373d7be50bb09dd65"
 }

@@ -249,10 +249,10 @@
   },
   "restoredAttempt": {
     "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-    "head": "5e3adfd13fd4424cd151b5811ae98b37da620407",
-    "tree": "4a4fd5b23b192d729f50656ea0bbfdbd892aff09",
+    "head": "c4cbbbecc522dcee73616e0a859feff5aaedab21",
+    "tree": "d87faf94dcf4f2acd154d0680af1dba1fa39d6ba",
     "branch": "codex/6011-section-source-links",
-    "updatedAt": "2026-11-29T13:16:06.530Z",
+    "updatedAt": "2026-11-29T13:31:07.646Z",
     "paths": [
       "lib/text_book/utils/inline_section_markers.dart",
       "lib/text_book/utils/section_source_links.dart",
@@ -274,10 +274,10 @@
     ],
     "validation": "API compare support head→WIP is ahead with exact support merge base and only seven feature files. Feature source and tests unchanged; no local or CI execution of restored 45 tests yet.",
     "peerReview": "Worker C read production and restored tests at4f9a6c18: no production/identity issue; recommended mount-failure cleanup, implemented in27800ebc. Pointer fixture expanded in5e47dd8d to both readers x three themes x widths360/720 x text scale1.3.",
-    "support": "Current dev341c includes6250/6249/6265. Merge preserves6278 support ancestry through4432. Exactly7 feature files differ from support; their blobs are unchanged.",
+    "support": "Current dev341c includes6250/6249/6265. Merge preserves6278 support ancestry throughdca4. Exactly7 feature files differ from support; their blobs are unchanged.",
     "screenshots": "Old PNGs lost with executor. No new screenshots or local formatter/pre-commit execution claimed.",
     "publicationGate": "PR6278 must finish full exact-head CI and becomeReady before opening this PR.",
-    "mergedSupport": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
+    "mergedSupport": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
     "baseUpdateProof": [
       {
         "path": "lib/text_book/utils/inline_section_markers.dart",
@@ -315,8 +315,8 @@
         "after": null
       }
     ],
-    "supportHead": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
+    "supportHead": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
     "supportPR": 6278,
-    "supportCI": "https://github.com/Otzaria/otzaria/actions/runs/46266137037"
+    "supportCI": "https://github.com/Otzaria/otzaria/actions/runs/46267750454"
   }
 }
