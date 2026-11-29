@@ -116,7 +116,10 @@ class _NavigationBloc extends Bloc<NavigationEvent, NavigationState>
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Future<void> _finish(WidgetTester tester, Future<void> Function() action) async {
+Future<void> _finish(
+  WidgetTester tester,
+  Future<void> Function() action,
+) async {
   final done = Completer<void>();
   Object? error;
   StackTrace? stack;
@@ -252,7 +255,9 @@ void main() {
                           key: ValueKey('reader-$i'),
                           providers: [
                             BlocProvider<TextBookBloc>.value(value: books[i]),
-                            BlocProvider<PersonalNotesBloc>.value(value: notes[i]),
+                            BlocProvider<PersonalNotesBloc>.value(
+                              value: notes[i],
+                            ),
                           ],
                           child: TabCommentaryFontSizeScope(
                             sizes: tabs[i].commentaryFontSizes,
@@ -344,11 +349,13 @@ void main() {
           isEmpty,
         );
         expect(
-          tester.widgetList<SimpleTextViewer>(
-            find.byWidgetPredicate(
-              (widget) => widget is SimpleTextViewer && widget.isMainText,
-            ),
-          ).map((viewer) => viewer.fontSize),
+          tester
+              .widgetList<SimpleTextViewer>(
+                find.byWidgetPredicate(
+                  (widget) => widget is SimpleTextViewer && widget.isMainText,
+                ),
+              )
+              .map((viewer) => viewer.fontSize),
           [18, 18],
         );
         expect(tester.takeException(), isNull);

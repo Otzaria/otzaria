@@ -138,8 +138,9 @@ void main() {
       await tester.pump();
     }
 
-    double shownSize() =>
-        tester.widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel)).fontSize;
+    double shownSize() => tester
+        .widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel))
+        .fontSize;
     await show(tab);
     expect(shownSize(), 22);
     await tester.tap(find.byTooltip('הגדל את גודל הטקסט').first);
@@ -150,7 +151,10 @@ void main() {
     expect(tab.commentaryFontSizes.regular, 26);
     expect(other.commentaryFontSizes.regular, isNull);
     expect(sourceTab.commentaryFontSizes.regular, isNull);
-    expect(settingsBloc.events.whereType<AdjustCommentatorsFontSize>(), isEmpty);
+    expect(
+      settingsBloc.events.whereType<AdjustCommentatorsFontSize>(),
+      isEmpty,
+    );
 
     await show(other);
     expect(shownSize(), 22);
@@ -161,7 +165,10 @@ void main() {
     await show(tab);
     expect(shownSize(), 26);
     expect(settingsBloc.state.commentatorsFontSize, 22);
-    expect(settingsBloc.events.whereType<AdjustCommentatorsFontSize>(), isEmpty);
+    expect(
+      settingsBloc.events.whereType<AdjustCommentatorsFontSize>(),
+      isEmpty,
+    );
   });
 
   testWidgets('כותרת כרטיסיית מפרשי PDF מציינת את הכותרת הנוכחית '
@@ -626,17 +633,24 @@ void main() {
     await press(ctrl, LogicalKeyboardKey.equal);
     expect(tab.commentaryFontSizes.regular, 24);
     expect(
-      tester.widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel)).fontSize,
+      tester
+          .widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel))
+          .fontSize,
       24,
     );
     await press(ctrl, LogicalKeyboardKey.minus);
     expect(tab.commentaryFontSizes.regular, isNull);
     expect(
-      tester.widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel)).fontSize,
+      tester
+          .widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel))
+          .fontSize,
       22,
     );
     expect(sourceTab.commentaryFontSizes.regular, isNull);
-    expect(settingsBloc.events.whereType<AdjustCommentatorsFontSize>(), isEmpty);
+    expect(
+      settingsBloc.events.whereType<AdjustCommentatorsFontSize>(),
+      isEmpty,
+    );
 
     // קיצור בלי modifier אינו פועל בזמן הקלדה בשדה החיפוש.
     final previousShortcut = Settings.getValue<String>(

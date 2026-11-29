@@ -56,11 +56,11 @@ class PdfCommentatorsTab extends OpenedTab {
     }
 
     return PdfCommentatorsTab(
-      sourceTab: sourceTab,
-      applyBookSelection:
-          active == null && sourceTab.activeCommentators.isEmpty,
-      disposeSourceTabOnDispose: true,
-    )
+        sourceTab: sourceTab,
+        applyBookSelection:
+            active == null && sourceTab.activeCommentators.isEmpty,
+        disposeSourceTabOnDispose: true,
+      )
       ..isPinned = json['isPinned'] ?? false
       ..commentaryFontSizes.restore(json['commentaryFontSizes']);
   }

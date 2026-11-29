@@ -114,7 +114,8 @@ class _Repository extends TextBookRepository {
   Future<List<TocEntry>> getTableOfContents(TextBook book) async => const [];
 
   @override
-  Future<List<String>> getAvailableCommentators(TextBook book) async => const [];
+  Future<List<String>> getAvailableCommentators(TextBook book) async =>
+      const [];
 }
 
 Future<T> _finish<T>(
@@ -380,32 +381,35 @@ void main() {
     expect(harness.settings.events, isEmpty);
   });
 
-  fontTest('an inherited tab follows defaults while its sibling keeps a choice', (
-    tester,
-    harness,
-  ) async {
-    final first = harness.text();
-    final second = harness.text();
-    await harness.panel(first);
-    await harness.choose(28);
-    harness.settings.push(
-      harness.settings.state.copyWith(commentatorsFontSize: 24),
-    );
-    await tester.pump();
-    expect(harness.value, 28);
-    await harness.show(second);
-    expect(harness.value, 24);
-    await harness.show(first);
-    await harness.choose(24);
-    expect(first.commentaryFontSizes.regular, isNull);
+  fontTest(
+    'an inherited tab follows defaults while its sibling keeps a choice',
+    (
+      tester,
+      harness,
+    ) async {
+      final first = harness.text();
+      final second = harness.text();
+      await harness.panel(first);
+      await harness.choose(28);
+      harness.settings.push(
+        harness.settings.state.copyWith(commentatorsFontSize: 24),
+      );
+      await tester.pump();
+      expect(harness.value, 28);
+      await harness.show(second);
+      expect(harness.value, 24);
+      await harness.show(first);
+      await harness.choose(24);
+      expect(first.commentaryFontSizes.regular, isNull);
 
-    harness.settings.push(
-      harness.settings.state.copyWith(commentatorsFontSize: 25),
-    );
-    await tester.pump();
-    expect(harness.value, 25);
-    expect(second.commentaryFontSizes.regular, isNull);
-  });
+      harness.settings.push(
+        harness.settings.state.copyWith(commentatorsFontSize: 25),
+      );
+      await tester.pump();
+      expect(harness.value, 25);
+      expect(second.commentaryFontSizes.regular, isNull);
+    },
+  );
 
   fontTest('the settings screen without a tab still edits the default', (
     tester,

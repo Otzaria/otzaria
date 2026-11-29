@@ -377,9 +377,10 @@ class TextSettingsTab extends StatelessWidget {
                   applyWhileDragging: isDialog,
                   icon: OtzariaIcons.beit_near_alef_24_filled,
                   label: context.settingsText('גודל גופן מפרשים'),
-                  value: (tabFonts?.regularSize(inheritedCommentarySize) ??
-                          inheritedCommentarySize)
-                      .clamp(10, 40),
+                  value:
+                      (tabFonts?.regularSize(inheritedCommentarySize) ??
+                              inheritedCommentarySize)
+                          .clamp(10, 40),
                   min: 10,
                   max: 40,
                   onChanged: (value) {
