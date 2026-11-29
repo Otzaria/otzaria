@@ -69,8 +69,8 @@
       ]
     },
     "6235": {
-      "status": "viable_category_parent_correction",
-      "finding": "Two exact titles verified: ראב\"ד על ספרא (Sefaria metadata path מדרש>הלכה>מפרשים) and חפץ חיים על ספרא (מדרש/הלכה/מפרשים); base ספרא is מדרש>הלכה. Current book_moves.csv has no rule for these titles. This is a concrete parent-category correction, distinct from the global flattening proposal; final imported hierarchy still needs checking before authoring moves.",
+      "status": "draft_data_ci_running",
+      "finding": "Two exact book move rows, source category verified against current metadata and Sefaria catalogue. Existing applier changes categoryId only and creates only a missing final leaf with stable allocator ID.",
       "next": "Read the category construction/runtime BookMoves consumer to establish the actual Sifra folder and required move(s); implement only these two commentaries with real ForDB dry-run if still uncovered. Do not include6236, now assigned elsewhere.",
       "issue": "https://github.com/Otzaria/otzaria/issues/6235",
       "live_state": "open",
@@ -87,7 +87,14 @@
         "https://github.com/Otzaria/otzaria/issues/6235",
         "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/sefaria_metadata_changes.csv",
         "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_moves.csv"
-      ]
+      ],
+      "head": "58d569ab9a2897c966829ee7047d499c0a762804",
+      "branch": "codex/fix-6235-sifra-commentary-category-20261129",
+      "remaining": "Actual ForDB runtime validation and all current-head gates before Ready.",
+      "validationLocal": "JS CSV parse/delta comparison only; no Python/Kotlin/GUI execution.",
+      "pr": 1716,
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1716",
+      "review": "worker_c clean"
     },
     "6236": {
       "status": "excluded_assigned_to_dudua99",
@@ -132,8 +139,14 @@
         "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/search/utils/search_catalogue_order_helper.dart",
         "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_info.csv",
         "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/services/commentary_service.dart"
-      ]
+      ],
+      "era_data": {
+        "gaonic_subtype_rows": 19,
+        "saadia_exact_author_rows": 9,
+        "consumer": "generationName only",
+        "execution": "JS CSV parse and source read only"
+      }
     }
   },
-  "refinement": "Geonim already exists as a subtype; candidate remains in research for coordinated data/enum/category solution, not excluded due to size/scope."
+  "refinement": "19 existing Gaonim subtype rows and9 exact-author Saadia rows verified; generator ignores subtype. Remains an integrated candidate, not automatically blocked by scope. No enum/data mutation yet."
 }

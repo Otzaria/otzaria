@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 13:17:54 UTC",
+  "recorded_at": "2026-11-29 13:32:10 UTC",
   "status": "6027_ready_next_source_fix_in_ci",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -859,6 +859,42 @@
         "ownFilesAgainstDependency": 4
       },
       "verification": "Actual CI on current head required; no local execution/formatter/UI claimed."
+    },
+    "current_head_reporting": {
+      "run": 46266386161,
+      "job": 141357211100,
+      "head": "1eba334eb304a078e45a40e0e01d66f6e22a0f8b",
+      "formatOnly": true,
+      "paths": [
+        "lib/app_scope/external_activation_service.dart",
+        "test/app_scope/external_activation_service_test.dart"
+      ],
+      "patch": "diff --git a/lib/app_scope/external_activation_service.dart b/lib/app_scope/external_activation_service.dart\nindex ab3c768e..1c95fea6 100644\n--- a/lib/app_scope/external_activation_service.dart\n+++ b/lib/app_scope/external_activation_service.dart\n@@ -129,7 +129,8 @@ class ExternalActivationService {\n   }\n \n   /// מנקז את התור; קריאה באמצע ניקוז גורמת לניקוז נוסף מיד אחריו.\n-  Future<void> processPending() => _disposed ? Future.value() : _drainRunner.run();\n+  Future<void> processPending() =>\n+      _disposed ? Future.value() : _drainRunner.run();\n \n   /// מפסיק מסירה מיד; כל הקריאות מחכות לאותו ביטול של המנויים הנייטיביים.\n   /// start שכבר ממתין ל-I/O אינו רשאי לרשום מנוי לאחר הסגירה.\ndiff --git a/test/app_scope/external_activation_service_test.dart b/test/app_scope/external_activation_service_test.dart\nindex 8e895e4a..f218d65b 100644\n--- a/test/app_scope/external_activation_service_test.dart\n+++ b/test/app_scope/external_activation_service_test.dart\n@@ -353,7 +353,8 @@ void main() {\n           if (!cancellation.isCompleted) cancellation.complete();\n           await svc.dispose().then<void>(\n             (_) {},\n-            onError: (Object error, StackTrace _) => expect(error, same(failure)),\n+            onError: (Object error, StackTrace _) =>\n+                expect(error, same(failure)),\n           );\n           await events.close();\n         });\n",
+      "owner": "worker_b shared6278 via worker_c6268",
+      "testsPassed": 846,
+      "skipped": 1,
+      "additionalSuitesPassed": [
+        4,
+        5
+      ]
+    },
+    "current_head_source_tests": {
+      "head": "1eba334eb304a078e45a40e0e01d66f6e22a0f8b",
+      "run": 46266386150,
+      "job": 141357214271,
+      "passedOwnCases": 9,
+      "totalShardPassed": 6812,
+      "totalShardSkipped": 28,
+      "verification": "Read named success lines for all9newcache/source cases; remaining widget shard still active."
+    },
+    "pending_format_dependency": {
+      "head": "8d30c18f58599f95c750d7d1ff5b6af120e5e84a",
+      "tree": "d1bb9b0d9958af378b3f73201718ad62681074e9",
+      "parents": [
+        "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
+        "dca4cd1925d70b2916a6046373d7be50bb09dd65"
+      ],
+      "scope": "Two exact formatter blobs only vs af3; all functional dependency CI passed on af3/4432."
     }
   },
   "next_investigation": {
@@ -1258,8 +1294,8 @@
         ]
       },
       "6235": {
-        "status": "viable_category_parent_correction",
-        "finding": "Two exact titles verified: ראב\"ד על ספרא (Sefaria metadata path מדרש>הלכה>מפרשים) and חפץ חיים על ספרא (מדרש/הלכה/מפרשים); base ספרא is מדרש>הלכה. Current book_moves.csv has no rule for these titles. This is a concrete parent-category correction, distinct from the global flattening proposal; final imported hierarchy still needs checking before authoring moves.",
+        "status": "draft_data_ci_running",
+        "finding": "Two exact book move rows, source category verified against current metadata and Sefaria catalogue. Existing applier changes categoryId only and creates only a missing final leaf with stable allocator ID.",
         "next": "Read the category construction/runtime BookMoves consumer to establish the actual Sifra folder and required move(s); implement only these two commentaries with real ForDB dry-run if still uncovered. Do not include6236, now assigned elsewhere.",
         "issue": "https://github.com/Otzaria/otzaria/issues/6235",
         "live_state": "open",
@@ -1276,7 +1312,14 @@
           "https://github.com/Otzaria/otzaria/issues/6235",
           "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/sefaria_metadata_changes.csv",
           "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_moves.csv"
-        ]
+        ],
+        "head": "58d569ab9a2897c966829ee7047d499c0a762804",
+        "branch": "codex/fix-6235-sifra-commentary-category-20261129",
+        "remaining": "Actual ForDB runtime validation and all current-head gates before Ready.",
+        "validationLocal": "JS CSV parse/delta comparison only; no Python/Kotlin/GUI execution.",
+        "pr": 1716,
+        "url": "https://github.com/Otzaria/otzaria-library/pull/1716",
+        "review": "worker_c clean"
       },
       "6236": {
         "status": "excluded_assigned_to_dudua99",
@@ -1321,10 +1364,16 @@
           "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/search/utils/search_catalogue_order_helper.dart",
           "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_info.csv",
           "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/services/commentary_service.dart"
-        ]
+        ],
+        "era_data": {
+          "gaonic_subtype_rows": 19,
+          "saadia_exact_author_rows": 9,
+          "consumer": "generationName only",
+          "execution": "JS CSV parse and source read only"
+        }
       }
     },
-    "refinement": "Geonim already exists as a subtype; candidate remains in research for coordinated data/enum/category solution, not excluded due to size/scope."
+    "refinement": "19 existing Gaonim subtype rows and9 exact-author Saadia rows verified; generator ignores subtype. Remains an integrated candidate, not automatically blocked by scope. No enum/data mutation yet."
   },
   "followup6157": {
     "status": "existing_pr_for_proven_scope_remaining_needs_reproduction",
@@ -1345,5 +1394,193 @@
       "https://github.com/Otzaria/otzaria/pull/6222"
     ],
     "checked_at": "2026-11-29T13:09:00Z"
+  },
+  "parallel_data_pr": {
+    "number": 1716,
+    "url": "https://github.com/Otzaria/otzaria-library/pull/1716",
+    "head": "58d569ab9a2897c966829ee7047d499c0a762804",
+    "tree": "e55ffff8c3eca4729f251dd43b0cccbdd3c77cd7",
+    "status": "draft_ci_pending",
+    "review": {
+      "head": "58d569ab9a2897c966829ee7047d499c0a762804",
+      "reviewer": "worker_c",
+      "result": "clean",
+      "scope": "Two CSV rows, exact title and category identity, applyBookMove/leaf allocator/parent guard",
+      "localExecution": false
+    },
+    "data": {
+      "base": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
+      "beforeBlob": "6e3c6285e722c836bd5a190090916727ea2afc40",
+      "changedFiles": 1,
+      "addedRows": [
+        [
+          "ראב\"ד על ספרא",
+          "מדרש/הלכה/מפרשים",
+          "מדרש/הלכה/ספרא"
+        ],
+        [
+          "חפץ חיים על ספרא",
+          "מדרש/הלכה/מפרשים",
+          "מדרש/הלכה/ספרא"
+        ]
+      ],
+      "existingRowsByteIdentical": true,
+      "recordsBefore": 87,
+      "recordsAfter": 89,
+      "titleIdentity": "Exact published metadata titles, including ASCII quotation mark in ראב\"ד",
+      "validation": "JS CSV parse and source/consumer review only; actual runtime validation will run in existing CI, not locally.",
+      "existingRules": 86,
+      "newRules": 88,
+      "coverage": {
+        "checked_at": "2026-11-29 13:26:39 UTC",
+        "openLibraryPRs": [
+          1706,
+          1707
+        ],
+        "conflictingPaths": [],
+        "orgOpenPrReferenceSearch": "6235 returned zero"
+      },
+      "sourceProof": {
+        "sourceHeader": "שם הקובץ,נתיב הקובץ,תיקיית המקור,מספר שורות",
+        "sourceLines": [
+          "ספרא דצניעותא עם ביאור הגרא.txt,אוצריא/קבלה/זהר/ספרא דצניעותא עם ביאור הגרא.txt,Dicta,1866",
+          "ראבד על ספרא.txt,אוצריא/מדרש/הלכה/מפרשים/ראבד על ספרא.txt,sefaria,1969",
+          "ספרא.txt,אוצריא/מדרש/הלכה/ספרא.txt,sefaria,3057",
+          "חפץ חיים על ספרא.txt,אוצריא/מדרש/הלכה/חפץ חיים על ספרא.txt,sefaria,11816",
+          "ביאור הגרא על ספרא דצניעותא.txt,אוצריא/קבלה/זהר/ביאור הגרא על ספרא דצניעותא.txt,sefaria,306",
+          "ספרא דצניעותא.txt,אוצריא/קבלה/זהר/ספרא דצניעותא.txt,MoreBooks,150"
+        ],
+        "currentMetadata": [
+          {
+            "title": "ספרא",
+            "categoryPath": "מדרש>הלכה"
+          },
+          {
+            "title": "ראב\"ד על ספרא",
+            "categoryPath": "מדרש>הלכה>מפרשים"
+          },
+          {
+            "title": "חפץ חיים על ספרא",
+            "categoryPath": "מדרש/הלכה/מפרשים"
+          }
+        ],
+        "primaryCatalogue": "https://www.sefaria.org/texts/Midrash/Halakhah/Commentary",
+        "catalogueContainsBoth": true,
+        "note": "Legacy SourcesBooks.csv still has old Chafetz path; current metadata and Sefaria catalogue have Commentary. Must use real consumer validation against released DB.",
+        "destination": "מדרש/הלכה/ספרא",
+        "consumerIdentity": "applyBookMove updates categoryId by the unique source-category title match; id/source/title/text/lines/links unchanged",
+        "leafBehavior": "Existing destination reused; missing final leaf created with stable build-state id in production. No parent auto-creation.",
+        "noEvidenceDestinationAlreadyExists": true,
+        "proposedRows": [
+          [
+            "ראב\"ד על ספרא",
+            "מדרש/הלכה/מפרשים",
+            "מדרש/הלכה/ספרא"
+          ],
+          [
+            "חפץ חיים על ספרא",
+            "מדרש/הלכה/מפרשים",
+            "מדרש/הלכה/ספרא"
+          ]
+        ]
+      },
+      "identityConsumerRef": "5e1945856c573989fecde0838367214ef699d98e",
+      "wip": {
+        "head": "58d569ab9a2897c966829ee7047d499c0a762804",
+        "tree": "e55ffff8c3eca4729f251dd43b0cccbdd3c77cd7",
+        "branch": "codex/fix-6235-sifra-commentary-category-20261129"
+      }
+    },
+    "workflow_runs": [
+      {
+        "id": 46267663886,
+        "name": "Python tests",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "58d569ab9a2897c966829ee7047d499c0a762804"
+      },
+      {
+        "id": 46267663806,
+        "name": "Validate ForDB book names",
+        "status": "in_progress",
+        "conclusion": null,
+        "head": "58d569ab9a2897c966829ee7047d499c0a762804"
+      }
+    ],
+    "overlaps": [
+      {
+        "number": 1715,
+        "title": "תיקון: טעמא דקרא — טעמא דקרא, חומש בראשית, וישלח",
+        "head": "5dcd81bc27c12f6cf2aca42df2c93bd6458e38b6",
+        "mentions6235": false,
+        "files": [
+          "MoreBooks/ספרים/אוצריא/תנך/מחברי זמננו/טעמא דקרא.txt"
+        ]
+      },
+      {
+        "number": 1714,
+        "title": "תיקון: טעמא דקרא — טעמא דקרא, חומש בראשית, וישלח",
+        "head": "db5eae4f169584adbe751e7aca5dc3212f919e43",
+        "mentions6235": false,
+        "files": [
+          "MoreBooks/ספרים/אוצריא/תנך/מחברי זמננו/טעמא דקרא.txt"
+        ]
+      },
+      {
+        "number": 1713,
+        "title": "תיקון: שות מהרם מינץ — שות מהרם מינץ, יב",
+        "head": "6514d8d6c9929b567cc267a24711fb962bc7a6a8",
+        "mentions6235": false,
+        "files": [
+          "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/ראשונים/שות מהרם מינץ.txt"
+        ]
+      },
+      {
+        "number": 1712,
+        "title": "תיקון: חידושי הרן על שבת [מיוחס להריטבא] — חידושי הר\"ן על שבת [מיוחס להריטבא], דף קמד:",
+        "head": "a4139947689e0df725da7ed162e8c40cb9bcd80c",
+        "mentions6235": false,
+        "files": [
+          "DictaToOtzaria/ערוך/ספרים/אוצריא/תלמוד בבלי/ראשונים/רן/סדר מועד/חידושי הרן על שבת [מיוחס להריטבא].txt"
+        ]
+      },
+      {
+        "number": 1711,
+        "title": "תיקון: חזון איש, חושן משפט נזיקין — חזון איש, חושן משפט נזיקין, ליקוטים לחלק חושן המשפט, סימן יז, א)",
+        "head": "3d826138dea4d41691446b95ddd5fef79ae309cc",
+        "mentions6235": false,
+        "files": [
+          "yam-HaHachmaToOtzaria/ספרים/אוצריא/הלכה/אחרונים/חזון איש/חזון איש, חושן משפט נזיקין.txt"
+        ]
+      },
+      {
+        "number": 1710,
+        "title": "תיקון: חידושי רבי שמעון על בבא קמא — חידושי רבי שמעון על בבא קמא, סימן יח",
+        "head": "406a60d0e757319645be74220db034afbb5f9107",
+        "mentions6235": false,
+        "files": [
+          "MoreBooks/ספרים/אוצריא/תלמוד בבלי/אחרונים/חידושי רבי שמעון שקאפ/חידושי רבי שמעון על בבא קמא.txt"
+        ]
+      },
+      {
+        "number": 1709,
+        "title": "תיקון: טעמא דקרא — טעמא דקרא, חומש בראשית, וישלח",
+        "head": "e3bfa2eb306b4b160194cb1196a3e8fb6a15006e",
+        "mentions6235": false,
+        "files": [
+          "MoreBooks/ספרים/אוצריא/תנך/מחברי זמננו/טעמא דקרא.txt"
+        ]
+      },
+      {
+        "number": 1708,
+        "title": "תיקון: טעמא דקרא — טעמא דקרא, חומש בראשית, וישלח",
+        "head": "e69843472b5eca698f6d7eceebea38aa961481b4",
+        "mentions6235": false,
+        "files": [
+          "MoreBooks/ספרים/אוצריא/תנך/מחברי זמננו/טעמא דקרא.txt"
+        ]
+      }
+    ],
+    "scope": "Two Sefaria book category moves only; no assumption that Sifra destination already exists; actual ForDB runtime validation pending."
   }
 }
