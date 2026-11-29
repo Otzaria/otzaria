@@ -49,7 +49,15 @@ env:
   BUNDLETOOL_SHA256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
 
 jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
   unit:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: Python tests (real JDK)
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -67,6 +75,8 @@ jobs:
         run: python3 -m unittest signing.tests.test_android_aab signing.tests.test_android_full_bundle signing.tests.test_android_and_cli signing.tests.test_existing_keystore -v 2>&1 | tail -80
 
   aab:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: AAB signature verification
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -88,6 +98,8 @@ jobs:
         run: bash tool/signing/android/ci_aab_scenario.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/aab" 2>&1 | tee "$RUNNER_TEMP/aab.log"; exit "${PIPESTATUS[0]}"
 
   bundle:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: Android FULL bundle (multi-volume)
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -103,6 +115,8 @@ jobs:
         run: bash tool/signing/android/ci_full_bundle_scenario.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/full" 2>&1 | tee "$RUNNER_TEMP/full.log"; exit "${PIPESTATUS[0]}"
 
   emulator:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: Update on a real emulator (API ${{ matrix.api }})
     runs-on: ubuntu-latest
     timeout-minutes: 60

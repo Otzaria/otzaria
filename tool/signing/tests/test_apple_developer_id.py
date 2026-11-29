@@ -362,10 +362,70 @@ class DeveloperIdScriptFlagsTest(unittest.TestCase):
         self.assertIn("--timestamp=none", text)  # the default path is unchanged
         self.assertIn("needs a real identity, not ad-hoc", text)
 
-    def test_verify_checks_whole_entitlements_not_only_their_names(self):
-        text = (MACOS / "verify_app.sh").read_text(encoding="utf-8")
-        self.assertIn("plutil -convert json", text)
-        self.assertNotIn("grep -o '<key>[^<]*</key>'", text)
+
+@unittest.skipIf(shutil.which("bash") is None, "needs bash")
+class VerifyEntitlementsBehaviourTest(unittest.TestCase):
+    """verify_app.sh against a fake `codesign`: the signed entitlements must equal the source plist
+    as a WHOLE (every key and every value), not only by key names."""
+
+    SOURCE = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+        '<plist version="1.0"><dict>'
+        '<key>com.apple.security.app-sandbox</key><false/>'
+        '<key>com.apple.security.network.client</key><true/>'
+        '</dict></plist>\n'
+    )
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="verify-ents-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+        # python3 may be a Store stub on a developer's Windows machine: pin the interpreter running the tests
+        _write_tool(self.bin, "python3", f'exec "{Path(sys.executable).as_posix()}" "$@"\n')
+        # fake codesign: --verify passes, -dvv reports an ad-hoc signature, -d --entitlements prints $FAKE_ENTITLEMENTS
+        _write_tool(self.bin, "codesign", (
+            'case "$1" in\n'
+            '  --verify) exit 0 ;;\n'
+            '  -dvv) echo "Signature=adhoc" >&2; exit 0 ;;\n'
+            '  -d) if [ "$2" = "--entitlements" ]; then cat "$FAKE_ENTITLEMENTS"; exit 0; fi; exit 1 ;;\n'
+            'esac\nexit 1\n'))
+        self.target = self.tmp / "Otzaria"
+        self.target.write_bytes(b"not a bundle")
+        self.source = self.tmp / "source.plist"
+        self.source.write_text(self.SOURCE, encoding="utf-8")
+
+    def verify(self, signed_plist: str):
+        signed = self.tmp / "signed.plist"
+        signed.write_text(signed_plist, encoding="utf-8")
+        environment = {**os.environ, "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "TMPDIR": str(self.tmp),
+                       "FAKE_ENTITLEMENTS": str(signed), "VERIFY_ENTITLEMENTS_FILE": str(self.source)}
+        done = subprocess.run(["bash", str(MACOS / "verify_app.sh"), str(self.target)], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", env=environment, timeout=60)
+        return done.returncode, done.stdout + done.stderr
+
+    def test_identical_entitlements_pass_even_when_serialised_differently(self):
+        reordered = self.SOURCE.replace("<dict>", "<dict>\n  ").replace("</dict>", "\n</dict>")
+        code, out = self.verify(reordered)
+        self.assertEqual(code, 0, out)
+
+    def test_a_changed_value_fails(self):
+        code, out = self.verify(self.SOURCE.replace("<false/>", "<true/>"))
+        self.assertEqual(code, 1, out)
+        self.assertIn("entitlements of", out)
+
+    def test_an_added_key_fails(self):
+        code, out = self.verify(self.SOURCE.replace("</dict>", "<key>com.apple.security.cs.disable-library-validation</key><true/></dict>"))
+        self.assertEqual(code, 1, out)
+
+    def test_a_removed_key_fails(self):
+        code, out = self.verify(self.SOURCE.replace("<key>com.apple.security.network.client</key><true/>", ""))
+        self.assertEqual(code, 1, out)
+
+    def test_entitlements_that_cannot_be_read_fail(self):
+        code, out = self.verify("this is not a plist")
+        self.assertNotEqual(code, 0, out)
 
 
 if __name__ == "__main__":
