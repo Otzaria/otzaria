@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 18:13:24 UTC",
+  "as_of_utc": "2026-11-29 18:22:46 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -5738,7 +5738,7 @@
       "number": 6310,
       "title": "היסטוריה: רענון כותרות לרשומות ישנות עם מספר שורה",
       "url": "https://github.com/Otzaria/otzaria/pull/6310",
-      "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+      "head": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
       "branch": "codex/6020-resolve-history-location-labels",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -5753,8 +5753,10 @@
       "scope": "Refs6020: display-onlyrefresh ofverifiedofficialbooknumeric historylabels frombreadcrumb; preservesnavigationtarget/anchor andpersonallabels; excludespersonal/attached/explicitversion. Fivefeaturefiles aboveisolated93e support.",
       "review": "WorkerB production andWorkerC fixture reviews clean.",
       "validation": {
-        "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
-        "result": "CorrectedheadawaitsactualCI; no currentheadpassclaim.",
+        "head": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
+        "result": "New CI after integrating isolated printing test synchronization commit19e00; C reviewed clean. Historical32featurepasses on ca3 retained separately; current head not yet declared passed.",
+        "tests_prepared": 32,
+        "printing_cases_to_validate": 11,
         "local_execution_claimed": false
       },
       "dependencies": [
@@ -5762,61 +5764,16 @@
       ],
       "workflows": [
         {
-          "id": 46290342953,
-          "workflow_id": 408208406,
-          "name": "Goldens Guard",
-          "event": "pull_request",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46290342950,
+          "id": 46294530745,
           "workflow_id": 434462650,
           "name": "Signing Native Smoke",
-          "event": "pull_request",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46290342940,
-          "workflow_id": 434454107,
-          "name": "Signing Guard",
-          "event": "pull_request",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46290342934,
-          "workflow_id": 408208404,
-          "name": "UI Baseline Guard",
-          "event": "pull_request",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46290342920,
-          "workflow_id": 373160337,
-          "name": "Lockfile Guard",
-          "event": "pull_request",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46290342913,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
           "event": "pull_request",
           "status": "in_progress",
           "conclusion": null,
           "attempt": 1
         },
         {
-          "id": 46290342909,
+          "id": 46294530742,
           "workflow_id": 434478326,
           "name": "Signing Real Artifacts Smoke",
           "event": "pull_request",
@@ -5825,7 +5782,52 @@
           "attempt": 1
         },
         {
-          "id": 46290340953,
+          "id": 46294530719,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46294530691,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46294530672,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46294530671,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46294530609,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46294528476,
           "workflow_id": 420045994,
           "name": "PR labels",
           "event": "pull_request_target",
@@ -5838,7 +5840,25 @@
       "bad": [],
       "pending": [
         {
-          "id": 46290342913,
+          "id": 46294530745,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46294530719,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46294530671,
           "workflow_id": 273936694,
           "name": "Flutter Tests",
           "event": "pull_request",
@@ -5857,6 +5877,10 @@
         {
           "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
           "recorded_at": "2026-11-29 17:34:27 UTC"
+        },
+        {
+          "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+          "recorded_at": "2026-11-29 18:21:28 UTC"
         }
       ],
       "validation_history": [
@@ -5867,6 +5891,22 @@
           "ui_tests": 13,
           "result": "Draft withrun-ci; actualCIstarted, no localexecutionclaim.",
           "local_execution_claimed": false
+        },
+        {
+          "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+          "result": "CorrectedheadawaitsactualCI; no currentheadpassclaim.",
+          "local_execution_claimed": false,
+          "feature_proof": {
+            "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+            "resolver_sqlite_passed": 19,
+            "ui_passed": 13,
+            "first_attempt": true,
+            "validated_by": "Worker A final job logs",
+            "local_execution_claimed": false,
+            "status": "All32featurecases passed; shard2 still in progress; Draft retained.",
+            "ui_job": 141432351696,
+            "resolver_job": 141432351681
+          }
         }
       ],
       "current_feature_validation": {
@@ -5876,129 +5916,68 @@
         "first_attempt": true,
         "validated_by": "Worker A final job logs",
         "local_execution_claimed": false,
-        "status": "All32featurecases passed; shard2 still in progress; Draft retained."
+        "status": "All32featurecases passed; shard2 still in progress; Draft retained.",
+        "ui_job": 141432351696,
+        "resolver_job": 141432351681
       },
       "repair_update": {
-        "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
-        "scope": "4Analyzewarnings+oneText-onlyfallbackfinder; Bpeerreviewedbothdeltas.",
-        "production_semantics_changed": false,
-        "previous_result": "19SQL/resolver+12/13UIpassed on80a; onefinder includedEditableText aswellassubtitle. Windows,bothbuilds,4otherLinuxshardspassed."
+        "head": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
+        "parents": [
+          "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+          "19e00a16531e7121cfbf146af42b7857e974dff3"
+        ],
+        "scope": "One test-only printing export synchronization and cleanup commit; no production, timeout, workflow or existing assertion change.",
+        "peer_review": "Worker C clean"
       },
-      "workflow_inventory_as_of": "2026-11-29 17:51:31 UTC",
-      "actual_jobs": {
-        "as_of": "2026-11-29 17:57:58 UTC",
+      "workflow_inventory_as_of": "2026-11-29 18:21:28 UTC",
+      "external_local_validation_report": {
         "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
-        "run": 46290342913,
-        "jobs": [
-          {
-            "id": 141432295661,
-            "name": "Analyze",
-            "status": "completed",
-            "conclusion": "success"
+        "source": "Externally appended PR body paragraph; preserved by worker A",
+        "scope": "Analyze and32tests",
+        "our_local_execution_claimed": false,
+        "our_validation_source": "Actual GitHubCI logs; Draft retained for printing timeout"
+      },
+      "ci_failure_history": [
+        {
+          "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+          "run": 46290342913,
+          "job": 141432351801,
+          "conclusion": "cancelled",
+          "aggregate_result_job": 141441398974,
+          "aggregate_result": "failure",
+          "observed_at": "2026-11-29 18:07:34 UTC",
+          "status": "Owner diagnosing completed job log; Draft retained; all32featurecases independently passed elsewhere.",
+          "diagnosis": {
+            "source": "Worker A completed-job log",
+            "test": "printing_screen_export_profile_test: selected commentary markers appear in PDF and Word",
+            "sequence": "First case stalls10minutes; next reports Reentrant runAsync because first remains incomplete, then further timeout; job cancelled at30minute limit.",
+            "status": "Investigating createPdf and Futures created during pump. No blind rerun or assertion change."
           },
-          {
-            "id": 141432295856,
-            "name": "gate / run-ci label",
-            "status": "completed",
-            "conclusion": "success"
+          "code_diagnosis": {
+            "as_of": "2026-11-29 18:12:54 UTC",
+            "source": "Worker A, code analysis after CI timeout; not a local reproduction",
+            "evidence": "Printing screen, layout queue, and export profile test blobs match dev678. Preview starts during pump and creates a PrintLayoutQueue future; verifyPdf then awaits createPdf entirely in runAsync, potentially waiting on queue continuation that needs pump.",
+            "proposed_fix": "Test-only real-time plus frame pumping, failure cleanup, controlled release from runAsync; separate support commit; C review requested.",
+            "production_change": false
           },
-          {
-            "id": 141432351576,
-            "name": "Test (Windows)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141432351592,
-            "name": "Build (Windows)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141432351623,
-            "name": "Detect native changes",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141432351639,
-            "name": "Test (shard 3/5)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141432351655,
-            "name": "Goldens (Windows)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141432351656,
-            "name": "Build (Linux)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141432351681,
-            "name": "Test (shard 1/5)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141432351696,
-            "name": "Test (shard 0/5)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141432351778,
-            "name": "Test (shard 4/5)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141432351801,
-            "name": "Test (shard 2/5)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141432919931,
-            "name": "Native updater and download assistant (Linux)",
-            "status": "completed",
-            "conclusion": "skipped"
-          },
-          {
-            "id": 141432920629,
-            "name": "Native updater and download assistant (macOS)",
-            "status": "completed",
-            "conclusion": "skipped"
+          "proposed_support_commit": {
+            "head": "19e00a16531e7121cfbf146af42b7857e974dff3",
+            "branch": "codex/ci-printing-export-profile-wait-20261129",
+            "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+            "files": 1,
+            "scope": "Test-only printing export synchronization and cleanup with controlled regression;11printing cases to validate; C review pending.",
+            "production_change": false,
+            "timeout_or_workflow_change": false,
+            "local_execution_claimed": false,
+            "review": {
+              "by": "Worker C",
+              "status": "clean",
+              "as_of": "2026-11-29 18:18:36 UTC",
+              "scope": "Queue proof and FakeAsync boundaries consistent with existing code; no local execution"
+            }
           }
-        ]
-      },
-      "actual_job_failure": {
-        "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
-        "run": 46290342913,
-        "job": 141432351801,
-        "conclusion": "cancelled",
-        "aggregate_result_job": 141441398974,
-        "aggregate_result": "failure",
-        "observed_at": "2026-11-29 18:07:34 UTC",
-        "status": "Owner diagnosing completed job log; Draft retained; all32featurecases independently passed elsewhere.",
-        "diagnosis": {
-          "source": "Worker A completed-job log",
-          "test": "printing_screen_export_profile_test: selected commentary markers appear in PDF and Word",
-          "sequence": "First case stalls10minutes; next reports Reentrant runAsync because first remains incomplete, then further timeout; job cancelled at30minute limit.",
-          "status": "Investigating createPdf and Futures created during pump. No blind rerun or assertion change."
-        },
-        "code_diagnosis": {
-          "as_of": "2026-11-29 18:12:54 UTC",
-          "source": "Worker A, code analysis after CI timeout; not a local reproduction",
-          "evidence": "Printing screen, layout queue, and export profile test blobs match dev678. Preview starts during pump and creates a PrintLayoutQueue future; verifyPdf then awaits createPdf entirely in runAsync, potentially waiting on queue continuation that needs pump.",
-          "proposed_fix": "Test-only real-time plus frame pumping, failure cleanup, controlled release from runAsync; separate support commit; C review requested.",
-          "production_change": false
         }
-      }
+      ]
     },
     {
       "repo": "Otzaria/otzaria",
@@ -6993,7 +6972,21 @@
         "4779cc9c17e9fba0feda9831e351c040080378ad",
         "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
         "93e312c68c386da2f86a5bab786fd6fd0b85c7f1"
-      ]
+      ],
+      "integration_note": {
+        "external_pr": 6320,
+        "head": "d4331fe907e4f62f0b0b4147ce6aa47ae7f576b1",
+        "review_by": "Worker B",
+        "finding": "All9 per-book-width hunks retain exact context against external Bloc/Event/Combined changes; no current-head change required. No actual merge claimed."
+      },
+      "actual_job_failure": {
+        "head": "d256b3f2515ccd7067669546e521734c315020f8",
+        "run": 46293687906,
+        "job": 141442990394,
+        "scope": "Reporting QA formatter failure in5files after846reporting tests completed.",
+        "fix_plan": "Apply exact formatter diff from CI log, including existing base subtitle line known from6204. No behavior/assertion change. Peer-review whitespace patch; collect remaining Flutter results before head update.",
+        "status": "Owner preparing exact patch"
+      }
     }
   ],
   "initial_issue_snapshot": [
@@ -13978,7 +13971,9 @@
       "latest_checkpoint": "4c45ccfd952726dc5781820c4cf28517b1b4cde3",
       "url": "https://github.com/Otzaria/otzaria/commit/3b367843cbaaef5c52fd99338b0efb3deabb5267",
       "note": "Evidence formatting repaired; no source-code mutation.",
-      "contents_note": "6273/6210 Ready with final evidence;6298ff8076;6112 unpub WIP due external ownership;4453 WIP2784e149, tests in progress, noPR."
+      "contents_note": "6273/6210 Ready with final evidence;6298ff8076;6112 unpub WIP due external ownership;4453 WIP2784e149, tests in progress, noPR.",
+      "latest_commit": "938ade946006f65f245f8390aaadfbd5c59a0468",
+      "latest_url": "https://github.com/Otzaria/otzaria/commit/938ade946006f65f245f8390aaadfbd5c59a0468"
     },
     "worker_c": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
@@ -14008,7 +14003,7 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 18:11:57 UTC",
+    "as_of": "2026-11-29 18:22:46 UTC",
     "managed_total": 56,
     "open_ready": 34,
     "open_draft": 3,
@@ -14018,7 +14013,7 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6310,
-        "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432"
+        "head": "01f96b1c37d0c01538ef9a4010db4d4294943f64"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -14325,15 +14320,20 @@
     "worker_b": "6311 Draft1e69: PlatformFile testfixtureAPI+2fileformatter failures; reviewedpatch5a7f9d10 ready, waiting16repositorytestevidence.6195reviewedWIP;4614claimedbyB17:25:13.6296Readyfd4fullCI.",
     "worker_c": "6314Draft168932:2missingValueListenableimports fixed, Breviewclean;newCIpending.5518reviewedWIP1e19/27cases waitsReady6314.6288futureinvestigation,noassignmentyet.",
     "worker_a_3855": {
-      "head": "48fe4cd77fdcc5d891455d73b2a9cffce5f1ba65",
-      "status": "Production WIP backed up; tests and lifecycle review in progress; no PR; publish after6310 verification.",
-      "review": "B settings/main/titlebar clean; C found record comparison closing menu on every rebuild; focused fix and control test prepared in memory, awaiting new WIP commit.",
-      "local_execution_claimed": false
+      "head": "598b9e6fde2716d18973a962571ccd3fa38e5bef",
+      "status": "Updated WIP backed up, publication follows6310 CI repair",
+      "review": "Production and54testcases reviewed clean statically; cleanup correction included; no execution claim.",
+      "local_execution_claimed": false,
+      "latest_head_prefix": "81eab",
+      "tests_prepared": 54,
+      "tests_executed_claimed": false,
+      "overlap6319": "SharedallKeys support identical; textMaxWidthForBook separate from navigation preferences."
     },
     "worker_b_4614": {
       "head": "f9223e923a4f032dca57957bf83ac53f1e2e967a",
       "status": "WIP backed up after C review; no PR; after6311 and6195.",
-      "scope": "Link-target report draft with captured PDF source/list and shared neutral DTO."
+      "scope": "Link-target report draft with captured PDF source/list and shared neutral DTO.",
+      "external_6320_check": "Only catalog overlap; all6 new report keys absent from external ARB. Note regeneration at integration, no actual merge claimed."
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
@@ -20910,8 +20910,9 @@
     "method": "Latest workflow per workflow_id+event after created_at descending then id descending; metadata audit of previously validated unchanged Ready heads. No workflow reruns."
   },
   "latest_file_coverage": {
-    "as_of": "2026-11-29 17:50:51 UTC",
-    "count": 77,
+    "as_of": "2026-11-29 18:21:28 UTC",
+    "full_inventory_as_of": "2026-11-29 18:17:05 UTC",
+    "count": 79,
     "repo": "Otzaria/otzaria",
     "evidence_path": "docs/issue-evidence/batch-20261129/pr-file-coverage-live.json",
     "evidence_branch": "codex/evidence-recovery-20261129-094923",
@@ -20937,6 +20938,15 @@
     }
   },
   "additional_external_coverage": {
+    "1620": {
+      "repo": "Otzaria/otzaria",
+      "pr": 6320,
+      "head": "d4331fe907e4f62f0b0b4147ce6aa47ae7f576b1",
+      "title": "קורא: חיווי להפניות לצד הפסקה",
+      "status": "scope_check_pending_worker_c",
+      "discovered_at": "2026-11-29 18:18:23 UTC",
+      "note": "C to inspect own6288 reader overlap; B to inspect relevant6195/4614 overlap. No change to tested heads merely for overlap."
+    },
     "3671": {
       "pr": 6307,
       "head": "ab266feee65636d2033e63be64d9baf561b8b256",
@@ -20946,8 +20956,10 @@
       "repo": "Otzaria/otzaria",
       "pr": 6316,
       "head": "98138a5722c51bc4637a3718d67c447faee1bea5",
-      "status": "covered_open_pr",
-      "note": "External Y-PLONI ownership; worker A WIP retained without duplicate publication."
+      "status": "partial_external_text_coverage",
+      "note": "External Y-PLONI ownership; worker A WIP retained without duplicate publication.",
+      "scope": "PR6316 body confirms text reader core; no PDF completion claim. Issue externally assigned to Y-PLONI; A full WIP retained without duplicate publication.",
+      "verified_by": "Worker A live PR body"
     },
     "6274": {
       "repo": "Otzaria/otzaria",
@@ -20986,8 +20998,9 @@
       "url": "https://github.com/Otzaria/otzaria/issues/6293",
       "comments": 0,
       "owner": "worker_a",
-      "status": "preflight_pending_after_active_ci",
-      "discovered_at": "2026-11-29 17:57:46 UTC"
+      "status": "live_open_unassigned_initial_read_complete",
+      "discovered_at": "2026-11-29 17:57:46 UTC",
+      "next": "Worker A investigating concrete scope; neither fix nor final blocker declared yet."
     },
     "6303": {
       "number": 6303,
@@ -21013,8 +21026,9 @@
       "url": "https://github.com/Otzaria/otzaria/issues/6317",
       "comments": 0,
       "owner": "worker_a",
-      "status": "preflight_pending_after_active_ci",
-      "discovered_at": "2026-11-29 17:57:46 UTC"
+      "status": "live_open_unassigned_initial_read_complete",
+      "discovered_at": "2026-11-29 17:57:46 UTC",
+      "next": "Worker A investigating concrete scope; neither fix nor final blocker declared yet."
     },
     "6318": {
       "number": 6318,
@@ -21040,5 +21054,22 @@
       6318
     ],
     "known_issues_not_assumed_fixed": true
+  },
+  "shared_ci_support_updates": {
+    "printing_export": {
+      "commit": "19e00a16531e7121cfbf146af42b7857e974dff3",
+      "branch": "codex/ci-printing-export-profile-wait-20261129",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "peer_review": "Worker C clean",
+      "status": "CI in progress on6310/01f; no success claim yet",
+      "purpose": "Fix demonstrated shared export-test deadlock; test-only synchronization and cleanup",
+      "cases_to_validate": 11,
+      "planned_consumers": [
+        6310,
+        5518,
+        4614
+      ],
+      "ready_heads_unchanged": true
+    }
   }
 }
