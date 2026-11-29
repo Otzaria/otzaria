@@ -1,0 +1,114 @@
+{
+  "updatedAt": "2026-11-29T15:36:21.431Z",
+  "owner": "/root/worker_b",
+  "execution": {
+    "localExecutor": "unavailable; no retries requested",
+    "localVerificationClaim": false,
+    "method": "GitHub API; original repository CI; independent static peer review"
+  },
+  "completed": {
+    "pr6278": {
+      "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
+      "status": "Ready",
+      "allLatestWorkflows": "8 success",
+      "checkRuns": "40 complete, no pending or failure",
+      "flutterRun": 46275148428,
+      "actualJobs": "13 success, 2 native updater jobs skipped by detect; separate signing gates executed",
+      "disclosure": "An old semantic bridge fixture failed on shard2 in the first attempt; the workflow's existing retry passed all 19. Exact deterministic fixture fix was reviewed and tested on PR6268, and was added to the next PR6296."
+    }
+  },
+  "active": {
+    "pr6296": {
+      "issue": 6011,
+      "relation": "Refs (declared base provenance=2 only)",
+      "branch": "codex/6011-section-source-links",
+      "head": "da8980e7c68a5910db61b05b20833bc05d9de334",
+      "tree": "14b2e69751eb7f995dc6002ad78b6c4fa0b54335",
+      "status": "Draft, run-ci",
+      "functional": "57 feature tests awaiting original CI results, no local execution. Analyze and shards0/1 passed so far.",
+      "failure": {
+        "workflow": "Reporting QA",
+        "run": 46277768564,
+        "job": 141393424348,
+        "reason": "Formatter differences in two new feature test files; 846 QA tests passed, 1 skipped."
+      },
+      "preparedFix": {
+        "commit": "4243beb1a06506000d6e528f622f3e239d73ddf8",
+        "status": "not yet branch head; formatter output copied exactly and verified by blob prefixes b57cd35c/f47be155",
+        "productionChanged": false,
+        "review": "C requested"
+      },
+      "featurePaths": [
+        "lib/text_book/utils/inline_section_markers.dart",
+        "lib/text_book/utils/section_source_links.dart",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "lib/text_book/view/sibling_commentaries_menu.dart",
+        "test/text_book/utils/section_source_links_test.dart",
+        "test/text_book/view/section_source_link_test.dart"
+      ],
+      "scope": "Only explicit declared-base SOURCE provenance=2; ambiguous and quoted sources remain plain; generic source menu unchanged.",
+      "semanticFixture": {
+        "blob": "d8b652c800cce401c70e427051e8fb6e8c933490",
+        "sourcePr": 6268,
+        "sourceHead": "9365b985b4544af9e95fac9279d530256eae57b2",
+        "sourceRun": 46275286711,
+        "sourceJob": 141385073186,
+        "sourceResult": "all19 passed on first attempt",
+        "productionDependency": false
+      }
+    },
+    "explicitLocation6158": {
+      "head": "d1a4ded9a329a0c6ff40f34ee856229ea53066f2",
+      "tree": "46e4db835123adc499a572da9b727676210b9e19",
+      "base": "6160b9e42eb9a99aaa9155a5325770a3f960b3b8",
+      "branch": "codex/6158-explicit-location-wip",
+      "status": "WIP, no PR",
+      "tests": {
+        "repository": 16,
+        "widget": 17,
+        "executed": false
+      },
+      "peerReview": {
+        "core": "C static clean",
+        "repositoryTests": "C static clean after nested finally",
+        "ui": "Pending"
+      },
+      "remaining": [
+        "UI/fixture peer review",
+        "fresh preflight/overlap",
+        "previous own PR6296 Ready",
+        "original full CI"
+      ],
+      "support": "95bb + exact reviewed semantic test blob"
+    }
+  },
+  "sharedSupport": {
+    "semanticBarrier": {
+      "head": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+      "tree": "3770c2c7c41ac2ace4b9f7bed9fed6df7ed31fb4",
+      "parent": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "branch": "codex/ci-semantic-start-barrier-shared-20261129",
+      "file": "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+      "blob": "d8b652c800cce401c70e427051e8fb6e8c933490",
+      "contains6158": false,
+      "pr": false
+    }
+  },
+  "next": [
+    "Finish PR6296 all latest exact-head CI and Ready",
+    "Explicit new location for standalone linked databases (Refs6158)",
+    "6263 actual resolved report identity",
+    "Remaining assigned queue"
+  ],
+  "reviews": {
+    "spacing6223": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901: static clean, no test run",
+    "a5938": "46faed2fbba9b9ea014e1704f9e822b858ecfacf: missing navigatorKey import corrected, static clean"
+  },
+  "constraints": [
+    "No merges, automerge changes or issue closure",
+    "Do not publish next own PR before previous Ready",
+    "Fix concrete CI failures, no blind reruns",
+    "Preserve maintainer changes"
+  ]
+}
