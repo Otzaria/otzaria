@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 21:43:58 UTC",
+  "as_of_utc": "2026-11-29 21:47:54 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8980,7 +8980,7 @@
       "number": 6347,
       "title": "ייצוא PDF לתיקיות מאושרות במצב סייפר (#3200)",
       "url": "https://github.com/Otzaria/otzaria/pull/6347",
-      "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20",
+      "head": "2f2731b2c31efbe4d9b7226c92a0920317c8a1df",
       "branch": "codex/wip-3200-approved-pdf-folders",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -9019,6 +9019,25 @@
         "head": "20b373660c11b15a533138d7d4333d6e055c1066",
         "scope": "FilePicker API compatibility through existing owner/modal wrapper",
         "review": "worker_c clean; formatter output being collected"
+      },
+      "previous_heads": [
+        "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      ],
+      "repair_update": {
+        "as_of": "2026-11-29 21:47:54 UTC",
+        "head": "2f2731b2c31efbe4d9b7226c92a0920317c8a1df",
+        "source": "worker_a with root live metadata",
+        "change": "Reviewed FilePicker compatibility fix20b plus11exact QA formatter blobs d037; no assertion/timeout/workflow change",
+        "reviews": {
+          "api": "worker_c",
+          "format_tokens": "worker_b"
+        },
+        "runs": {
+          "flutter": 46313865028,
+          "qa": 46313865047,
+          "pdf_export": 46313865033
+        },
+        "status": "Draft; actual current-head CI pending"
       }
     },
     {
@@ -9067,10 +9086,30 @@
         "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10"
       ],
       "external_delta_latest": {
-        "as_of": "2026-11-29 21:43:58 UTC",
+        "as_of": "2026-11-29 21:47:54 UTC",
         "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
-        "source": "root live metadata and worker_c",
-        "status": "External push; worker_c reviewing and preserving before further mutation; own candidate8d426d49 unpublished"
+        "tree": "05355e655fde77f313a390f7a4804c878f307225",
+        "source": "worker_c full-tree byte identity comparison",
+        "change": "External tree exactly equals unpublished8d426d49 candidate:9formatter files and one redundant import removal. Preserve external local AST/pre-commit report attribution.",
+        "runs": {
+          "flutter": 46313532318,
+          "qa": 46313532445
+        },
+        "status": "Draft; current-head CI pending"
+      },
+      "readiness_hold": {
+        "type": "explicit_project_QA_before_Ready",
+        "source_url": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038",
+        "author": "dudua99",
+        "author_association": "MEMBER",
+        "created_at": "2026-11-29T21:37:14Z",
+        "verified_by_root_at": "2026-11-29 21:45:01 UTC",
+        "requirements": [
+          "Full current-head Flutter3.47.9 CI",
+          "Actual Windows-to-Word native drag verification"
+        ],
+        "unavailable_evidence": "Real Windows/Word interaction not performed in available environment",
+        "decision": "Complete implementation and available CI; keep manual acceptance requirement explicit, continue other work; no own attribution of external local checks"
       }
     }
   ],
@@ -16022,7 +16061,7 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 21:37:29 UTC",
+    "as_of": "2026-11-29 21:47:54 UTC",
     "managed_total": 66,
     "open_ready": 43,
     "open_draft": 4,
@@ -16042,7 +16081,7 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6347,
-        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+        "head": "2f2731b2c31efbe4d9b7226c92a0920317c8a1df"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -16605,7 +16644,15 @@
       "assignee": "yom-chadash",
       "claimed_at": "2026-11-29 21:39:04 UTC",
       "status": "Scoped implementation planning while6347 CI repairs continue",
-      "scope": "Explicit frozen body-text selection to existing PrintingScreen prebuiltBlocks; enforce maxPrintSegments, preserve source/export profile and protection policy. No selection fallback from commentary to main book."
+      "scope": "Explicit frozen body-text selection to existing PrintingScreen prebuiltBlocks; enforce maxPrintSegments, preserve source/export profile and protection policy. No selection fallback from commentary to main book.",
+      "overlap_review": "Worker A reviewed2788/e696: column/copy mapping changes; selection HTML helper signature unchanged. Preserve captured selection text, safe plain-text fallback when HTML does not match, and verse-number exclusion.",
+      "planned_paths": [
+        "lib/text_book/view/selection/selected_text_print.dart",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "lib/core/messages/pdf_messages.dart",
+        "settings localization catalogs"
+      ]
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
