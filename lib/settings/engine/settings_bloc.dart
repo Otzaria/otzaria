@@ -1,3 +1,5 @@
+import 'package:otzaria/book_common/models/book_sort_order.dart';
+
 import 'dart:async';
 
 import 'package:otzaria/core/download_network_policy.dart';
@@ -80,6 +82,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateCommentaryPaneWidth>(_onUpdateCommentaryPaneWidth);
     on<UpdateCopyWithHeaders>(_onUpdateCopyWithHeaders);
     on<UpdateCopyHeaderFormat>(_onUpdateCopyHeaderFormat);
+    on<UpdateBookSortOrder>(_onUpdateBookSortOrder, transformer: sequential());
     on<UpdateLibraryViewMode>(_onUpdateLibraryViewMode);
     on<UpdateLibraryShowPreview>(_onUpdateLibraryShowPreview);
     on<UpdateSearchShowPreview>(_onUpdateSearchShowPreview);
@@ -222,6 +225,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       copyWithHeaders: settings['copyWithHeaders'],
       copyHeaderFormat: settings['copyHeaderFormat'],
       libraryViewMode: settings['libraryViewMode'],
+      bookSortOrder: settings['bookSortOrder'] ?? BookSortOrder.catalog,
       libraryShowPreview: settings['libraryShowPreview'],
       libraryShowPreviewShortWindow: settings['libraryShowPreviewShortWindow'],
       searchShowPreview: settings['searchShowPreview'] ?? true,
@@ -841,6 +845,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateCopyHeaderFormat(event.copyHeaderFormat);
     emit(state.copyWith(copyHeaderFormat: event.copyHeaderFormat));
+  }
+
+  Future<void> _onUpdateBookSortOrder(
+    UpdateBookSortOrder event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateBookSortOrder(event.order);
+    emit(state.copyWith(bookSortOrder: event.order));
   }
 
   Future<void> _onUpdateLibraryViewMode(
