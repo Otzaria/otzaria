@@ -1829,7 +1829,9 @@ void main() {
       expect(step, contains(r'.\installer\download_full_installer_assets.ps1'));
       expect(
         step,
-        contains(_signedInnoCommand(r'/DAppArch=arm64 installer\otzaria_full.iss')),
+        contains(
+          _signedInnoCommand(r'/DAppArch=arm64 installer\otzaria_full.iss'),
+        ),
       );
       expect(
         step,
@@ -4662,7 +4664,10 @@ void main() {
         'Build Download Assistant (non-fatal helper tool)',
       );
       expect(step, contains(r'$env:OTZARIA_ASSISTANT_RELEASE_TAG = $tag'));
-      expect(step, contains(_signedInnoCommand(r'installer\download_assistant.iss')));
+      expect(
+        step,
+        contains(_signedInnoCommand(r'installer\download_assistant.iss')),
+      );
       expect(step, isNot(contains('/DAssistantReleaseTag=')));
       // אותו כלל תג שבו prepare_release משתמש.
       expect(
