@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 21:03:51 UTC",
+  "as_of_utc": "2026-11-29 21:11:55 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8561,7 +8561,7 @@
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "owner": "worker_a",
       "related_issues": [
@@ -8581,7 +8581,7 @@
         "status": "Actual current-head CI pending; no local Flutter execution"
       },
       "files": 23,
-      "pending": true,
+      "pending": false,
       "manager_latest_observation": {
         "as_of": "2026-11-29 20:24:13 UTC",
         "head": "c7e10a3acb70e486c16015833710327406b7c0b5",
@@ -8711,6 +8711,40 @@
         "qa": "Success",
         "signing_and_guards": "Success",
         "flutter": "Active"
+      },
+      "bad": false,
+      "ready_observation": {
+        "as_of": "2026-11-29 21:09:04 UTC",
+        "number": 6333,
+        "head": "94d66a451692734bc421b70deb818d060600dbe5",
+        "state": "open",
+        "draft": false,
+        "merged": false,
+        "mergeable": true,
+        "checks": {
+          "total": 44,
+          "success": 39,
+          "skipped": 5,
+          "pending": [],
+          "bad": []
+        },
+        "source": "worker_a actual logs plus root fresh current PR/check metadata",
+        "transition": "Already Ready externally; no duplicate transition performed",
+        "workflows": {
+          "total": 10,
+          "success": 9,
+          "automerge_skipped": 1
+        },
+        "flutter_run": 46307816769,
+        "feature_cases_first_attempt": 23,
+        "qa": {
+          "run": 46307816752,
+          "job": 141487141191,
+          "tests": "846passed+1skip, and4+5",
+          "formatter_files": 36,
+          "formatter_changes": 0
+        },
+        "builtin_retry": "pdf_personal_note_viewer:364 (0.45vs0.35) failed initially then passed built-in retry; no manual rerun and no whole-suite first-attempt claim"
       }
     },
     {
@@ -8885,6 +8919,36 @@
         "available_evidence": "External contributor reports local combined tests and merge-tree analysis; preserve attribution and exact scope, no own local/hardware claim",
         "unavailable_evidence": "Windows11 physical touch verification",
         "decision": "Finish authorized implementation and CI, retain Draft until explicit acceptance requirements met; continue remaining issue campaign. No merge or base-change bypass authorized."
+      },
+      "ci_complete_current_head": {
+        "as_of": "2026-11-29 21:11:55 UTC",
+        "number": 6334,
+        "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+        "draft": true,
+        "state": "open",
+        "merged": false,
+        "checks": {
+          "total": 42,
+          "success": 39,
+          "skipped": 3,
+          "pending": [],
+          "bad": []
+        },
+        "source": "worker_c actual logs plus root fresh PR/check metadata",
+        "workflows": 9,
+        "flutter_jobs_actual_success": 13,
+        "gesture_cases_passed": 27,
+        "feature_retries": 0,
+        "application_file_test_total": 58,
+        "package_test_total": 164,
+        "count_note": "27feature cases overlap the per-file totals; do not add these counts",
+        "qa": "854passed+1skip and formatter clean",
+        "signing_actual_jobs": {
+          "unit": 3,
+          "native": 7,
+          "artifacts": 4
+        },
+        "readiness": "Retain Draft for explicit manual hardware/base/overlap requirements"
       }
     },
     {
@@ -15888,14 +15952,14 @@
   },
   "agent_evidence": {
     "worker_b": {
-      "commit_prefix": "10ce7e39",
+      "commit": "84709ede0a6fc1ac5e8cc2d241ded9e0e0773033",
       "branch": "codex/evidence-6011-recovery",
-      "path": "docs/issue-evidence/batch-20261129/worker-b-checkpoint-2038.json",
-      "url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2038.json"
+      "path": "docs/issue-evidence/batch-20261129/worker-b-checkpoint-2107.json",
+      "url": "https://github.com/Otzaria/otzaria/blob/84709ede0a6fc1ac5e8cc2d241ded9e0e0773033/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2107.json"
     },
     "worker_a": {
-      "commit": "56306b8a194e5ec10a99efdd29c094817dfe9ce4",
-      "url": "https://github.com/Otzaria/otzaria/commit/56306b8a194e5ec10a99efdd29c094817dfe9ce4"
+      "commit": "5d7be91b32b75bd435244535465bb593ea1da64c",
+      "url": "https://github.com/Otzaria/otzaria/commit/5d7be91b32b75bd435244535465bb593ea1da64c"
     },
     "worker_c": {
       "commit": "6352617177eec6eccd106f69591c6fefade9d1dd",
@@ -15905,10 +15969,10 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 21:03:10 UTC",
+    "as_of": "2026-11-29 21:09:04 UTC",
     "managed_total": 64,
-    "open_ready": 41,
-    "open_draft": 4,
+    "open_ready": 42,
+    "open_draft": 3,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
@@ -15916,11 +15980,6 @@
         "repo": "Otzaria/otzaria",
         "number": 6326,
         "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b"
-      },
-      {
-        "repo": "Otzaria/otzaria",
-        "number": 6333,
-        "head": "94d66a451692734bc421b70deb818d060600dbe5"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -15943,7 +16002,20 @@
     ],
     "integrated_via_rebase_and_manual_close": 3,
     "closed_without_integration": 4,
-    "closed_by_product_decision": 2
+    "closed_by_product_decision": 2,
+    "ci_complete_ready_blocked": [
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6334,
+        "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+        "reason": "Explicit project QA requires Windows11 touch hardware, base alignment and relevant overlap resolution",
+        "source_url": "https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951"
+      }
+    ],
+    "active_ci_repair": [
+      6326,
+      6341
+    ]
   },
   "outside_queue_outcomes": {
     "1301": {
@@ -16431,6 +16503,15 @@
       "4928": {
         "status": "Distribution-contract candidate; not blocked solely by unavailable executor"
       }
+    },
+    "worker_b_4250": {
+      "issue": 4250,
+      "owner": "worker_b",
+      "assignee": "yom-chadash",
+      "claimed_at": "2026-11-29 21:05:27 UTC",
+      "preflight": "Fresh open/unassigned/no comments; no numeric reference or equivalent new-link proposal path among95open PRs",
+      "scope": "New-link proposal via existing reporting form, freezing source context and draft",
+      "status": "Implementation started alongside6326/6341 CI"
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
