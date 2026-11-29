@@ -3759,15 +3759,13 @@ class PluginBridgeAdapter {
                 t is ToolTab &&
                 t.toolId == plugin.pluginId &&
                 t.instanceId == instanceId,
-            'id': tabBook?.id,
+            'id': snapshots[i]?.currentId,
             'type': tabBook != null ? PluginBookIdentity.typeOf(tabBook) : null,
             'source': tabBook != null
                 ? PluginBookIdentity.sourceOf(tabBook)
                 : null,
             'bookId': t.title,
-            'bookUid': tabBook != null
-                ? PluginBookIdentity.uidOf(tabBook)
-                : null,
+            'bookUid': snapshots[i]?.bookUid,
             'book': t.title,
             'index': t is TextBookTab
                 ? t.index
@@ -3807,10 +3805,8 @@ class PluginBridgeAdapter {
                 )
               : null,
           'currentBookId': currentPane.title,
-          'bookUid': currentPaneBook != null
-              ? PluginBookIdentity.uidOf(currentPaneBook)
-              : null,
-          'currentId': currentPaneBook?.id,
+          'bookUid': currentSnapshot?.bookUid,
+          'currentId': currentSnapshot?.currentId,
           'currentType': currentPaneBook != null
               ? PluginBookIdentity.typeOf(currentPaneBook)
               : null,
