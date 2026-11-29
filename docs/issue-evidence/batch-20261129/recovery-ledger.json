@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 20:15:26 UTC",
+  "as_of_utc": "2026-11-29 20:24:13 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8203,6 +8203,27 @@
         "source": "worker_b",
         "change": "External f429 fixes five failing fixtures (stored locale, finishReportDialog, pending PDF requests) and formatter3 files, then merges6290/b4bcd. No additional feature change. Preserved external local validation attribution; peer review and current-head CI pending.",
         "review_update": "Worker B verified stored Settings locale is actual reportText fallback and route/Future completion; worker C reviewing PDF request draining. External patch preserved."
+      },
+      "qa_evidence_current": {
+        "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
+        "run": 46303954784,
+        "job": 141476378106,
+        "new_dialog_cases_first_attempt": 15,
+        "total_passed": 861,
+        "skipped": 1,
+        "formatted_files": 31,
+        "formatter_changes": 0,
+        "source": "worker_b actual logs"
+      },
+      "android_retry_observation": {
+        "as_of": "2026-11-29 20:14:46 UTC",
+        "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
+        "run": 46303954628,
+        "attempt": 2,
+        "job": 141478996589,
+        "actor": "yom-chadash",
+        "attribution": "Triggered outside worker_b, not requested by root; do not attribute to our fix or infer cause",
+        "status": "Pending"
       }
     },
     {
@@ -8347,7 +8368,7 @@
       "number": 6333,
       "title": "ספרייה ומפרשים: קבוצת גאונים עצמאית (#6237)",
       "url": "https://github.com/Otzaria/otzaria/pull/6333",
-      "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
+      "head": "c7e10a3acb70e486c16015833710327406b7c0b5",
       "branch": "codex/6237-geonim-era",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -8374,13 +8395,17 @@
       "files": 23,
       "pending": true,
       "manager_latest_observation": {
-        "as_of": "2026-11-29 20:07:06 UTC",
-        "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
-        "source": "worker_a source and blob comparison",
-        "failure": "SDK spec check differs only for blockedKey attached-libraries-portable-migration because branch lacks shared CI support.",
-        "root_cause": "Independent printing support e464 is based on dev678, not on93e/4779; earlier assumption of inherited CI fixes was wrong.",
-        "repair": "Merge reviewed93e shared support (20 exact support blobs, no feature overlap) while preserving e464 and f571; gather active feature/QA results before publication",
-        "status": "Draft; patch preparation and peer review"
+        "as_of": "2026-11-29 20:24:13 UTC",
+        "head": "c7e10a3acb70e486c16015833710327406b7c0b5",
+        "source": "worker_a publication with lease to external e92f; root fresh PR metadata",
+        "change": "Preserve all20 external-e92f feature files, add19missing shared support files and saved-scope scrolling fixture. Spec and formatting match reviewed output; external chip copyWith validated against LibraryState.",
+        "review": {
+          "format": "worker_b",
+          "saved_scope_fixture": "worker_c",
+          "external_chip_state": "worker_a"
+        },
+        "validation": "New current-head CI pending; preserve attribution of external local-validation report",
+        "status": "Draft"
       },
       "repair_candidate": {
         "merge": "6270fa714b83b11d437c0d05ec2090a953bf9ee6",
@@ -8390,6 +8415,16 @@
         "exact_formatter_files": 6,
         "status": "Worker B narrow peer review; ref not yet advanced",
         "qa_observation": "846 passed plus1skip, and4+5 further tests; formatter-only QA failure"
+      },
+      "previous_heads": [
+        "58925fc5026c2a9c1531d945a7bdf71f47d6cf48"
+      ],
+      "external_delta_latest": {
+        "head": "e92f482ab6445353439327bf3a260b8c1fbbf78e",
+        "as_of": "2026-11-29 20:18 UTC",
+        "source": "worker_a",
+        "change": "External8-file update:7identical planned spec/formatter blobs, plus chip-test state retains searchResults. Preserve whole external commit; peer review and merge shared93e plus saved-scope fixture scroll.",
+        "cancelled_run_note": "Old shard4 cancelled due head update; no timeout inference"
       }
     },
     {
@@ -8423,15 +8458,16 @@
       },
       "pending": true,
       "manager_latest_observation": {
-        "as_of": "2026-11-29 20:08:15 UTC",
+        "as_of": "2026-11-29 20:22:07 UTC",
         "head": "9cadd9a67cc331ab787291cd4ef1f0eb18025118",
-        "source": "worker_c generator ancestry check and actual CI logs",
-        "support_ancestry": "Compare93e...9cadd is ahead with merge-base93e; only9 feature files plus printing test and2RPM files differ",
-        "failures": [
-          "New AppThemeData.light fixture omits required compactMenuMode",
-          "Four test files need exact formatter output"
+        "source": "worker_c source and failing test diagnosis",
+        "root_cause": "EnhancedGestureDetector Listener schedules single tap on release after stationary long touch; delayed tap clears newly selected text. Dragging past5px cancels it, explaining passing drag variant.",
+        "repair": "Cancel touch/stylus tap candidate at kLongPressTimeout, clean timer, retain mouse and short-click behavior, add disposal controls; preserve original actual-selection and second-context-menu assertions.",
+        "other_repairs": [
+          "Required compactMenuMode fixture argument",
+          "Exact formatter output4testfiles"
         ],
-        "status": "Draft; combined focused fixture/format repair in preparation, other Flutter results being collected"
+        "status": "Draft; combined production/fixture repair and peer review in progress"
       }
     }
   ],
@@ -15378,8 +15414,8 @@
       "blob_sha": "3a1c6751ebd8e93712f458b1771440d15d9e4fcc"
     },
     "worker_a": {
-      "commit": "14d86fc781de968240b073900ca1c3b5f01fca4d",
-      "url": "https://github.com/Otzaria/otzaria/commit/14d86fc781de968240b073900ca1c3b5f01fca4d"
+      "commit": "56306b8a194e5ec10a99efdd29c094817dfe9ce4",
+      "url": "https://github.com/Otzaria/otzaria/commit/56306b8a194e5ec10a99efdd29c094817dfe9ce4"
     },
     "worker_c": {
       "commit": "1def3c693ef512a0af54a657e51bf6e2e5dd0fc5",
@@ -15387,7 +15423,7 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 20:08:53 UTC",
+    "as_of": "2026-11-29 20:22:07 UTC",
     "managed_total": 63,
     "open_ready": 41,
     "open_draft": 3,
@@ -15402,7 +15438,7 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6333,
-        "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48"
+        "head": "c7e10a3acb70e486c16015833710327406b7c0b5"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -22718,8 +22754,8 @@
   },
   "latest_file_coverage": {
     "app": {
-      "as_of": "2026-11-29 19:54:24 UTC",
-      "count": 90,
+      "as_of": "2026-11-29 20:17:32 UTC",
+      "count": 93,
       "path": "docs/issue-evidence/batch-20261129/pr-file-coverage-live.json",
       "incremental_pr": 6334
     },
@@ -22809,6 +22845,11 @@
       "pr": 6329,
       "scope": "Partial: relevance-vote clarification only; no ranking fix claimed; assigned Y-PLONI"
     },
+    "3949": {
+      "pr": 6338,
+      "head": "00ea39ff30fdeb3c881cf17b6355635085cc911a",
+      "status": "External pinch/rotate library history navigation fix; worker_a to verify scope"
+    },
     "4453": {
       "repo": "Otzaria/otzaria",
       "pr": 6316,
@@ -22817,6 +22858,11 @@
       "note": "External Y-PLONI ownership; worker A WIP retained without duplicate publication.",
       "scope": "PR6316 body confirms text reader core; no PDF completion claim. Issue externally assigned to Y-PLONI; A full WIP retained without duplicate publication.",
       "verified_by": "Worker A live PR body"
+    },
+    "5781": {
+      "pr": 6336,
+      "head": "3cc1df7582abd88e8967e6def82391054a48c566",
+      "status": "External tips for continuous scrolling; worker_b to verify scope"
     },
     "5799": {
       "status": "Assigned to Y-PLONI at worker A fresh check; no PR coverage inferred"
@@ -22832,6 +22878,11 @@
       "pr": 6332,
       "head": "822dcc5f4de238c5599dc931ba223d4b7ea17cd3",
       "status": "Candidate scope download progress and cancellation; worker_c verifying; Zstd not inferred"
+    },
+    "2083_zstd": {
+      "pr": 6337,
+      "head": "ed6309cabaab7a6708ece206d60a3058103ef9ad",
+      "status": "External scoped zstd extraction into selected directory; worker_c to verify full coverage"
     }
   },
   "capability_discovery": {
@@ -23030,6 +23081,27 @@
         "native_jobs_passed": 7,
         "source": "worker_b"
       }
+    },
+    "consolidated_candidate": {
+      "head": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "support_blobs": 23,
+      "components": [
+        "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "e464da68852c41ddd78efb40a78596de821b0427",
+        "f571a5e93806ed4715e2df907a43a04f400abed2"
+      ],
+      "status": "Composition independently verified by workers A and B: exact23 blobs and parents93e/e464/f571, no feature content. Components have recorded CI evidence; no standalone CI execution claimed for342bcc itself.",
+      "recommended_new_branch_base": "After checking dev remains compatible; existing passing PRs need no uniformity change"
+    },
+    "android_diagnostics": {
+      "head": "aa5ad894296557574e5f8a92bb90ddc40b5f80a6",
+      "branch": "codex/ci-android-apk-build-diagnostics-20261129",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": 2,
+      "new_controls": 4,
+      "behavior": "Print at most16KBstderr tail only on failed APK build; preserve raised error and full artifact",
+      "status": "Worker C peer review clean,4subprocess controls not yet executed. Preserve separately pending Android external attempt2 outcome; not yet included in6326."
     }
   },
   "website_pr_file_coverage": {
@@ -23180,6 +23252,7 @@
     "shared_chain": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1 (verify inclusion of4779/b105 by actual ancestry and support blobs)",
     "independent_printing": "e464da68852c41ddd78efb40a78596de821b0427",
     "independent_rpm": "f571a5e93806ed4715e2df907a43a04f400abed2",
-    "lesson": "Printing support is independent and does not substitute for the shared CI chain. Verify actual dependency composition before publishing new branches; keep unrelated feature commits out. Existing green PRs need no uniformity-only updates."
+    "lesson": "Printing support is independent and does not substitute for the shared CI chain. Verify actual dependency composition before publishing new branches; keep unrelated feature commits out. Existing green PRs need no uniformity-only updates.",
+    "consolidated_base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e"
   }
 }
