@@ -1,0 +1,84 @@
+{
+  "base": "6c96a63c3200d9973c95b7bbe5a4f6dc7fccb36d",
+  "kind": "Literal/ordering checks of fetched source in JavaScript only; NOT Dart test/analyzer/formatter execution",
+  "checks": [
+    {
+      "name": "full Inno args installer\\otzaria.iss",
+      "ok": true
+    },
+    {
+      "name": "full Inno args /DAppArch=arm64 installer\\otzaria.iss",
+      "ok": true
+    },
+    {
+      "name": "full Inno args /DAppArch=arm64 installer\\otzaria_full.iss",
+      "ok": true
+    },
+    {
+      "name": "full Inno args installer\\download_assistant.iss",
+      "ok": true
+    },
+    {
+      "name": "app sign and verify wiring",
+      "ok": true
+    },
+    {
+      "name": "actual nested signing order",
+      "ok": true
+    },
+    {
+      "name": "verify remains deep strict",
+      "ok": true
+    },
+    {
+      "name": "three conditional publish gates",
+      "ok": true
+    },
+    {
+      "name": "signed publishing conjunction",
+      "ok": true
+    },
+    {
+      "name": "11 stamp/manifest/assistant calls",
+      "ok": true
+    },
+    {
+      "name": "all assistant builds after artwork",
+      "ok": true
+    },
+    {
+      "name": "exact Linux final step sequence",
+      "ok": true
+    },
+    {
+      "name": "no old tag interpolation test/installer/installer_scripts_test.dart",
+      "ok": true
+    },
+    {
+      "name": "no old tag interpolation test/installer/release_packaging_test.dart",
+      "ok": true
+    },
+    {
+      "name": "no old tag interpolation test/release/update_packages_workflow_test.dart",
+      "ok": true
+    },
+    {
+      "name": "no old tag interpolation test/installer/download_assistant_linux_workflow_test.dart",
+      "ok": true
+    }
+  ],
+  "ciFailures": {
+    "shard0": 1,
+    "shard1": 6,
+    "shard2": 6
+  },
+  "files": [
+    "test/installer/installer_scripts_test.dart",
+    "test/installer/release_packaging_test.dart",
+    "test/release/update_packages_workflow_test.dart",
+    "test/installer/download_assistant_linux_workflow_test.dart"
+  ],
+  "head": "de188307e4e9628d8646a7ccae98fbcaa7b9fb7b",
+  "peerReview": "requested from worker C; pending",
+  "localExecution": "No Dart, analyzer or formatter execution; original CI pending shared integration"
+}
