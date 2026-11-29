@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 14:10:10 UTC",
+  "as_of_utc": "2026-11-29 14:20:07 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -1911,94 +1911,153 @@
       "number": 6206,
       "title": "כלים: מיון א–ב עם שימור הסדר האישי (#6154)",
       "url": "https://github.com/Otzaria/otzaria/pull/6206",
-      "head": "83baad543e7d69d619524842d2084ab2a549a54f",
+      "head": "1558233123956849c388b673dc31852a1596ef53",
       "branch": "codex/fix-6154-tools-alphabetical-sort-20261129",
       "base": "dev",
-      "state": "open",
+      "state": "closed",
       "draft": false,
-      "merged": false,
+      "merged": true,
       "mergeable": null,
-      "checks": 25,
+      "checks": null,
       "pending": [],
       "bad": [],
       "related_issues": [
         6154
       ],
-      "workflows": [
-        {
-          "id": 46214291743,
-          "workflow_id": 420045982,
-          "name": "Automerge",
-          "event": "pull_request_target",
-          "suite": 125015589482,
-          "status": "completed",
-          "conclusion": "skipped",
-          "attempt": 1
-        },
-        {
-          "id": 46212742433,
-          "workflow_id": 420045994,
-          "name": "PR labels",
-          "event": "pull_request_target",
-          "suite": 125011479332,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46212742269,
-          "workflow_id": 408208404,
-          "name": "UI Baseline Guard",
-          "event": "pull_request",
-          "suite": 125011478855,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46212742167,
-          "workflow_id": 408208406,
-          "name": "Goldens Guard",
-          "event": "pull_request",
-          "suite": 125011478554,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46212742160,
-          "workflow_id": 373160337,
-          "name": "Lockfile Guard",
-          "event": "pull_request",
-          "suite": 125011478538,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46212737068,
-          "workflow_id": 408657591,
-          "name": "Reporting QA",
-          "event": "pull_request",
-          "suite": 125011465295,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 2
-        },
-        {
-          "id": 46212737020,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "suite": 125011465268,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 2
-        }
-      ],
+      "workflows": [],
       "unmapped": [],
       "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
-      "mergeable_state": "unknown"
+      "mergeable_state": "unknown",
+      "historical_ci": {
+        "head": "83baad543e7d69d619524842d2084ab2a549a54f",
+        "checks": 25,
+        "workflows": [
+          {
+            "id": 46214291743,
+            "workflow_id": 420045982,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "suite": 125015589482,
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46212742433,
+            "workflow_id": 420045994,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "suite": 125011479332,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46212742269,
+            "workflow_id": 408208404,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "suite": 125011478855,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46212742167,
+            "workflow_id": 408208406,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "suite": 125011478554,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46212742160,
+            "workflow_id": 373160337,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "suite": 125011478538,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46212737068,
+            "workflow_id": 408657591,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "suite": 125011465295,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46212737020,
+            "workflow_id": 273936694,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "suite": 125011465268,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ]
+      },
+      "merge_commit": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "merged_at": "2026-11-29T14:11:05Z",
+      "closed_at": "2026-11-29T14:11:05Z",
+      "merged_feature_identity": {
+        "n": 6206,
+        "old": "83baad543e7d69d619524842d2084ab2a549a54f",
+        "current": "1558233123956849c388b673dc31852a1596ef53",
+        "files": [
+          {
+            "path": "lib/settings/engine/settings_repository.dart",
+            "old": "bdee8329f592019279f6b4fc0ef505e1b39a2ae5",
+            "current": "77448160996a877b62f451c953849e3c43689047",
+            "identical": false
+          },
+          {
+            "path": "lib/settings/l10n/settings_catalogs.g.dart",
+            "old": "b6a9bfa1822d4ad2bba4e3029787882176e23d32",
+            "current": "17a6b41b41cdbe391896962afebf22d55b956d52",
+            "identical": false
+          },
+          {
+            "path": "lib/settings/l10n/settings_en.arb",
+            "old": "13c2e087d8c8d4b3867ffb4719a393404c9a5206",
+            "current": "bc58194c3855275471acd7a95e53b9e9fe2061ea",
+            "identical": false
+          },
+          {
+            "path": "lib/tools/tool_sort_mode.dart",
+            "old": "c2ade94772f86c93271412ffcbe5bdd69e80aa4a",
+            "current": "fe4eca0c85d2e32af4a7cace824793bb3df81813",
+            "identical": false
+          },
+          {
+            "path": "lib/tools/view/tools_launcher_panel.dart",
+            "old": "ee9e2e229d301ec0184f05890f6b7cc00f35f588",
+            "current": "98b5004feb0bcfb4fc29f54d6048d92b23d58120",
+            "identical": false
+          },
+          {
+            "path": "test/tools/tool_sort_mode_test.dart",
+            "old": "ee308cba5c7711c284f78a0975fc48ec2344918b",
+            "current": "3cca80b379760d4165f7f0fb4424ad7e5f0be8fc",
+            "identical": false
+          },
+          {
+            "path": "test/tools/tools_launcher_panel_test.dart",
+            "old": "1cba7647cd6dd0a9b92c1524d0a8bd3b8df20c84",
+            "current": "640b903a52fda9989ec841691dc57c48b4fc32ff",
+            "identical": false
+          }
+        ],
+        "all_identical": false
+      },
+      "integration_review": "Maintainer changed seven feature-file blobs. No new-head CI claim. Worker A must preserve current settings/catalog changes when preparing6112; no requested rewrite of merged PR."
     },
     {
       "repo": "Otzaria/otzaria",
@@ -3954,47 +4013,36 @@
           "Analyze",
           "gate / run-ci label",
           "Build (Linux)",
+          "Test (Windows)",
           "Detect native changes",
+          "Build (Windows)",
+          "Test (shard 2/5)",
+          "Test (shard 4/5)",
           "Goldens (Windows)"
         ],
-        "failed": [],
-        "pending": [
-          {
-            "id": 141368966884,
-            "name": "Test (Windows)",
-            "status": "in_progress"
-          },
-          {
-            "id": 141368966890,
-            "name": "Build (Windows)",
-            "status": "in_progress"
-          },
+        "failed": [
           {
             "id": 141368966958,
             "name": "Test (shard 3/5)",
-            "status": "in_progress"
-          },
-          {
-            "id": 141368966965,
-            "name": "Test (shard 2/5)",
-            "status": "in_progress"
-          },
-          {
-            "id": 141368966974,
-            "name": "Test (shard 4/5)",
-            "status": "in_progress"
+            "conclusion": "failure"
           },
           {
             "id": 141368967011,
             "name": "Test (shard 1/5)",
-            "status": "in_progress"
+            "conclusion": "failure"
           },
           {
             "id": 141368967032,
             "name": "Test (shard 0/5)",
-            "status": "in_progress"
+            "conclusion": "failure"
+          },
+          {
+            "id": 141374713352,
+            "name": "CI result",
+            "conclusion": "failure"
           }
-        ]
+        ],
+        "pending": []
       }
     },
     {
@@ -11482,11 +11530,11 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 14:05:46 UTC",
+    "as_of": "2026-11-29 14:16:37 UTC",
     "managed_total": 48,
-    "open_ready": 26,
+    "open_ready": 25,
     "open_draft": 4,
-    "merged": 11,
+    "merged": 12,
     "closed_without_merge": 7,
     "pending": [
       {
@@ -11720,9 +11768,11 @@
       "status": "maintainer_explicit_product_objection"
     },
     "6154": {
-      "status": "ready_pr",
+      "status": "merged_by_maintainer",
       "repo": "Otzaria/otzaria",
-      "pr": 6206
+      "pr": 6206,
+      "head": "1558233123956849c388b673dc31852a1596ef53",
+      "merge_commit": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf"
     },
     "6155": {
       "status": "maintainer_explicit_product_objection"
@@ -13950,12 +14000,18 @@
     "note": "Preflight complete means an evidence-backed disposition or implementation plan, not that all issues have been fixed.",
     "additional_discovered": 15,
     "additional_triage_complete": true,
-    "total_unique_discovered": 232,
+    "total_unique_discovered": 235,
     "additional_triage_done": {
       "worker_b": 5,
       "worker_a": 5,
       "worker_c": 5
-    }
+    },
+    "late_discovered": 3,
+    "late_triage_completed": 2,
+    "total_preflight_completed": 234,
+    "late_pending": [
+      6288
+    ]
   },
   "seforim_pr_file_coverage": {
     "repo": "Otzaria/SeforimLibrary",
@@ -15147,6 +15203,48 @@
       "files": 6,
       "identity": "Each support blob SHA exactly matches previously reviewed version; excludes knownRoots and6158 regression; no full6278 ancestry copied.",
       "publication": "Awaiting final GPG/Bash delta review"
+    },
+    "release_contract_repairs": {
+      "worker_a": [
+        "android_release_workflow_test.dart",
+        "release_draft_workflow_test.dart",
+        "download_assistant_macos_workflow_test.dart"
+      ],
+      "worker_b": [
+        "installer_scripts_test.dart",
+        "release_packaging_test.dart",
+        "update_packages_workflow_test.dart",
+        "download_assistant_linux_workflow_test.dart"
+      ],
+      "evidence": "Current6273/6278 failing jobs attributed to outdated signed-release workflow expectations and missing signing CLI fixture after baseline changes; Windows actual tests pass.",
+      "constraints": "Read actual production workflows; preserve signed and unsigned paths, required signatures, attestation, order, and failure semantics. No workflow weakening or blind rerun.",
+      "status": "Implementing and peer reviewing before one common support-head update",
+      "worker_a_commit": "c3f4da7244c41ab30e15c6828606cc8916f82dcf",
+      "worker_a_base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "worker_a_status": "Exactly three test files; sent to C for review. No local execution claimed.",
+      "current_feature_runs": "A669 and C8b990 failed only17 known release-contract assertions each; Windows/builds and feature/UI tests passed. B08e failures mapped to same seven files."
+    },
+    "latest_scope_verification": {
+      "pr": 6268,
+      "head": "8b9902800eec9ed4ec04246874d892b9909aa6c1",
+      "failed_assertions": 17,
+      "distribution": [
+        13,
+        3,
+        1
+      ],
+      "result": "All failures are in seven release-contract test files already assigned to A/B; no feature/UI failure identified.",
+      "reviewed_by": "worker_c"
+    },
+    "live_base_preservation": {
+      "base_prefix": "678ac7",
+      "required_hunks": [
+        "21 signing wiring tests from6256",
+        "keyToolsSortMode from6206"
+      ],
+      "owner": "worker_c",
+      "reviewer": "worker_b",
+      "status": "Prepared; review before publication. Replaces blanket assertion that final support blobs are all identical to older base."
     }
   },
   "external_coverage_candidates": [
