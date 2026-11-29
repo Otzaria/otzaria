@@ -30,6 +30,7 @@ import 'package:otzaria/settings/view/settings_screen.dart';
 import 'package:otzaria/settings/dialogs/settings_dialogs_exports.dart';
 import 'package:otzaria/settings/dialogs/backup_restore_flow.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
+import 'package:otzaria/settings/dialogs/safer_pdf_export_folders_dialog.dart';
 import 'package:otzaria/settings/panels/portable_shortcut_panel.dart';
 import 'package:otzaria/settings/panels/reports_card.dart';
 import 'package:otzaria/settings/panels/search_feedback_panel.dart';
@@ -189,6 +190,14 @@ class SystemSettingsTab extends StatefulWidget {
       tab: SettingsTab.system,
       cardId: 'system.advanced',
       keywords: ['חלון', 'חלונות', 'הפעלה', 'שחזור', 'מופעל', 'לא מופעל'],
+    ),
+    SettingsSearchEntry(
+      id: 'system.advanced.pdfExportFolders',
+      title: 'תיקיות לייצוא PDF במצב סייפר',
+      subtitle: 'ייצוא ללא סיסמה רק לתיקיות שאושרו',
+      tab: SettingsTab.system,
+      cardId: 'system.advanced',
+      keywords: ['PDF', 'סייפר', 'ייצוא', 'USB', 'תיקייה'],
     ),
     SettingsSearchEntry(
       id: 'system.advanced.backup',
@@ -1623,6 +1632,21 @@ class _SystemSettingsTabState extends State<SystemSettingsTab> {
                   hasPassword,
                   state.protectedModeEnabled,
                 ),
+              ),
+            ],
+          ),
+        if (hasPassword &&
+            (Platform.isWindows || Platform.isLinux || Platform.isMacOS))
+          SettingsActionTile.text(
+            icon: FluentIcons.folder_24_regular,
+            title: context.settingsText('תיקיות לייצוא PDF במצב סייפר'),
+            subtitle: context.settingsText(
+              'ייצוא ללא סיסמה רק לתיקיות שאושרו',
+            ),
+            actions: [
+              ActionButton.neutral(
+                text: context.settingsText('ניהול תיקיות'),
+                onPressed: () => showSaferPdfExportFoldersDialog(context),
               ),
             ],
           ),

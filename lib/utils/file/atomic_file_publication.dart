@@ -25,11 +25,14 @@ Future<bool> publishFileAtomically({
   required DesktopSaveTarget target,
   required Future<void> Function(String stagingPath) producer,
   bool Function()? isCancelled,
+  Future<void> Function(String canonicalDestination)? validateTarget,
 }) async {
   if (isCancelled?.call() ?? false) return false;
   final requested = File(target.path).absolute;
   final parent = await requested.parent.resolveSymbolicLinks();
   final destination = File(p.join(parent, p.basename(requested.path)));
+  await validateTarget?.call(destination.path);
+  if (isCancelled?.call() ?? false) return false;
   await _checkOverwrite(destination.path, target.overwriteApproved);
   if (isCancelled?.call() ?? false) return false;
 
@@ -87,6 +90,8 @@ Future<bool> publishFileAtomically({
       if (isCancelled?.call() ?? false) return false;
       await _checkOverwrite(destination.path, target.overwriteApproved);
       await preserveFilePublicationPermissions(destination.path, staging.path);
+      if (isCancelled?.call() ?? false) return false;
+      await validateTarget?.call(destination.path);
       if (isCancelled?.call() ?? false) return false;
       // Same-directory rename has filesystem-specific guarantees. Never fall
       // back to writing over the destination when replacement fails.

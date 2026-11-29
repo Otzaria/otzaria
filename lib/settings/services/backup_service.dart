@@ -347,6 +347,7 @@ class BackupService {
   /// אלה, כדי שהגדרה חדשה תיכנס לגיבוי מעצמה ולא תישמט בשקט כפי שקרה
   /// לתיקיות המותאמות אישית.
   static const Set<String> nonPortableSettingsKeys = {
+    SettingsRepository.keyProtectedModePdfExportFolders,
     // מצב ממשק רגעי — לא בחירה של המשתמש.
     SettingsRepository.keyIsFullscreen,
     'key-splited-view',
@@ -1357,6 +1358,7 @@ class BackupService {
     for (final entry in settings.entries) {
       // גיבויים ישנים עשויים להכיל נתונים שאינם הגדרות בסעיף הזה.
       if (isNonSettingKey(entry.key) ||
+          entry.key == SettingsRepository.keyProtectedModePdfExportFolders ||
           entry.key == SettingsRepository.keyAttachedLibraries ||
           entry.key == SettingsRepository.keyAttachedLibraryFolders) {
         continue;

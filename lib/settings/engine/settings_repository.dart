@@ -256,6 +256,8 @@ class SettingsRepository {
   static const String keyToolsSortMode = 'key-tools-sort-mode';
 
   // Protected Mode Settings
+  static const String keyProtectedModePdfExportFolders =
+      'key-protected-mode-pdf-export-folders';
   static const String keyProtectedModeEnabled = 'key-protected-mode-enabled';
   static const String keyProtectedModePasswordHash =
       'key-protected-mode-password-hash';
@@ -430,6 +432,7 @@ class SettingsRepository {
     keyToolsSortMode,
     keyProtectedModeEnabled,
     keyProtectedModePasswordHash,
+    keyProtectedModePdfExportFolders,
     keyCalendarNotificationsEnabled,
     keyCalendarNotificationTime,
     keyCalendarNotificationSound,
@@ -1176,6 +1179,7 @@ class SettingsRepository {
   Future<void> updateProtectedModePassword(String password) async {
     final hash = _hashPassword(password);
     await _settings.setValue(keyProtectedModePasswordHash, hash);
+    await _settings.remove(keyProtectedModePdfExportFolders);
   }
 
   bool verifyProtectedModePassword(String password) {
@@ -1201,6 +1205,7 @@ class SettingsRepository {
   }
 
   Future<void> clearProtectedModePassword() async {
+    await _settings.remove(keyProtectedModePdfExportFolders);
     await _settings.remove(keyProtectedModePasswordHash);
   }
 

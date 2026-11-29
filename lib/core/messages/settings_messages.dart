@@ -1,5 +1,8 @@
 /// ריכוז הודעות המערכת (UiSnack) של מסכי ההגדרות.
 abstract class SettingsMessages {
+  static const String saferPdfFoldersFailed =
+      'לא ניתן לעדכן את תיקיות הייצוא. בדוק את הסיסמה ואת הרשאת הכתיבה ונסה שוב.';
+
   // ── העברת מיקום (change_location_dialog) ────────────────────────────────
 
   static String movingFolderFiles(String folderName) =>

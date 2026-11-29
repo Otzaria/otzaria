@@ -15,6 +15,9 @@ import 'package:otzaria/text_book/repository/book_notes_repository.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/services/safer_mode_guard.dart';
+import 'package:otzaria/settings/services/safer_pdf_export_repository.dart';
+import 'package:otzaria/printing/view/safer_pdf_export_picker.dart';
+import 'package:path/path.dart' as p;
 import 'package:otzaria/core/messages/pdf_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -2076,7 +2079,12 @@ class _PrintingScreenState extends State<PrintingScreen> {
   Future<bool> _saveToFile(_ExportFormat selectedFormat) async {
     final cancellation = _exportCancellation!;
     if (!mounted || cancellation.isCancelled) return false;
-    if (!await verifySaferModePassword(context)) return false;
+    final approvedFolders = SaferPdfExportRepository();
+    final approvedPdf = selectedFormat == _ExportFormat.pdf &&
+        (Platform.isWindows || Platform.isLinux || Platform.isMacOS) &&
+        !_mobileExports.isSupported &&
+        approvedFolders.usesApprovedFolders;
+    if (!approvedPdf && !await verifySaferModePassword(context)) return false;
     if (!mounted || cancellation.isCancelled) return false;
     try {
       final selectedExtension = selectedFormat.extension;
@@ -2090,6 +2098,36 @@ class _PrintingScreenState extends State<PrintingScreen> {
           return await _saveMobilePdf(mobile, plan, cancellation, fileName);
         }
         if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+          if (approvedPdf) {
+            final folder = await chooseSaferPdfExportFolder(
+              context: context,
+              repository: approvedFolders,
+              isCancelled: () => _fileExportCancelled(plan, cancellation),
+            );
+            if (folder == null || _fileExportCancelled(plan, cancellation)) {
+              return false;
+            }
+            final path = await approvedFolders.publish(
+              folder: folder,
+              bookTitle: widget.bookId,
+              producer: (path) => _writeOutputPdfToFile(
+                plan,
+                cancellation,
+                path,
+              ),
+              isCancelled: () => _fileExportCancelled(plan, cancellation),
+            );
+            if (path != null && mounted) {
+              UiSnack.showSuccess(
+                context.settingsText(
+                  PdfMessages.saferPdfFileSaved,
+                  args: {'name': p.basename(path)},
+                ),
+                window: AppWindowKeys.of(context),
+              );
+            }
+            return path != null;
+          }
           final target = await chooseDesktopSaveTarget(
             context: context,
             dialogTitle: 'ייצוא קובץ',
@@ -2141,6 +2179,14 @@ class _PrintingScreenState extends State<PrintingScreen> {
       if (mounted) UiSnack.showSuccess(successMessage);
       return true;
     } on PdfExportCancelledException {
+      return false;
+    } on SaferPdfExportDenied {
+      if (mounted && !cancellation.isCancelled) {
+        UiSnack.showError(
+          context.settingsText(PdfMessages.saferPdfExportUnavailable),
+          window: AppWindowKeys.of(context),
+        );
+      }
       return false;
     } on FileSystemException catch (e) {
       if (!mounted || cancellation.isCancelled) return false;

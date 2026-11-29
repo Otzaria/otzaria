@@ -1,5 +1,9 @@
 /// ריכוז הודעות המערכת (UiSnack) של צפיין ה-PDF וההדפסה.
 abstract class PdfMessages {
+  static const String saferPdfExportUnavailable =
+      'התיקייה המאושרת אינה זמינה או שהאישור בוטל. '
+      'חבר מחדש את ההתקן או פנה למנהל המחשב.';
+  static const String saferPdfFileSaved = 'קובץ PDF נשמר בשם "{name}"';
   static const String textSelectionLoading =
       'המסמך עדיין נטען. יש לנסות שוב לאחר סיום הטעינה';
   static const String textSelectionFailed = 'שגיאה בבחירת הטקסט';

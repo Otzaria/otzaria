@@ -1911,5 +1911,20 @@
   "נבחרו {count} תוספים": "{count} plugins selected",
   "אין תוספים לבחירה": "No plugins to choose from",
   "בקבוצה: {name}": "In group: {name}",
-  "מוסתר מלוח הכלים": "Hidden from the tools panel"
+  "מוסתר מלוח הכלים": "Hidden from the tools panel",
+  "אישור תיקיות לייצוא PDF": "Approve PDF export folders",
+  "הזן את סיסמת סייפר כדי לשנות יעדי ייצוא": "Enter the Safer Mode password to change export destinations",
+  "אישור תיקייה לייצוא PDF": "Approve a PDF export folder",
+  "תיקיות לייצוא PDF במצב סייפר": "PDF export folders in Safer Mode",
+  "אשר תיקייה": "Approve folder",
+  "לתיקיות אלו אפשר לייצא PDF ללא סיסמה. כשיש יעד זמין אחד, הקובץ יישמר בו אוטומטית.": "PDF files can be exported to these folders without a password. When one destination is available, the file is saved there automatically.",
+  "האישור מקומי למחשב ולתיקייה. אחרי החלפת התקן או סיסמה יש לאשר שוב. קבצים קיימים לא יידרסו.": "Approval is local to this computer and folder. Approve again after replacing the drive or changing the password. Existing files will not be overwritten.",
+  "לא אושרו תיקיות. הייצוא הרגיל נשאר מוגן בסיסמה.": "No folders are approved. Regular export remains password protected.",
+  "בטל אישור": "Revoke approval",
+  "בחירת תיקייה מאושרת ל-PDF": "Choose an approved PDF folder",
+  "ייצוא ללא סיסמה רק לתיקיות שאושרו": "Export without a password only to approved folders",
+  "ניהול תיקיות": "Manage folders",
+  "לא ניתן לעדכן את תיקיות הייצוא. בדוק את הסיסמה ואת הרשאת הכתיבה ונסה שוב.": "Could not update the export folders. Check the password and write permission, then try again.",
+  "התיקייה המאושרת אינה זמינה או שהאישור בוטל. חבר מחדש את ההתקן או פנה למנהל המחשב.": "The approved folder is unavailable or its approval was revoked. Reconnect the drive or contact the computer administrator.",
+  "קובץ PDF נשמר בשם \"{name}\"": "PDF file saved as \"{name}\""
 }
