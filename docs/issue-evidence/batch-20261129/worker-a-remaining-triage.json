@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 15:26:45 UTC",
+  "recorded_at": "2026-11-29 15:54:25 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -664,11 +664,24 @@
       "next": "Use existing creation diagnostics on actual Windows failure; do not add duplicate installer, clear user data or change GPU based on HRESULT alone."
     },
     "5272": {
-      "status": "viable_verified_single_content_correction",
+      "status": "remote_wip_peer_review",
       "issue": "https://github.com/Otzaria/otzaria/issues/5272",
       "evidence": "https://github.com/Otzaria/otzaria/issues/5272#issuecomment-7242385514",
       "finding": "Pinned-v41 research found87 candidate occurrences, not blanket errors. One verified against1905 Hoffmann printed page52: MekhiltaDeRabbiShimonBenYochai book286/line216095/index105/text[\"\"][13][22], יהורה→יהודה in רבי...ביר שמעון. Other candidates remain unverified.",
-      "next": "Inspect narrow edition/address/context correction path in generator and preserve raw line-key hash/IDs; no blanket replacement. C confirms lineKeyHashOverrides exists but no existing edition+address correction abstraction. Larger proofreading workflow still needs design."
+      "next": "Inspect narrow edition/address/context correction path in generator and preserve raw line-key hash/IDs; no blanket replacement. C confirms lineKeyHashOverrides exists but no existing edition+address correction abstraction. Larger proofreading workflow still needs design.",
+      "head": "2de031bb32a98dcd69424749cc8ad9485a4a08b3",
+      "branch": "codex/wip-5272-mekhilta-reviewed-text-20261129",
+      "scope": "One verified Hoffmann1905 14:23 paragraph; Refs only; original identities retained",
+      "tests": "8 authored, including natural/legacy/replay pipeline; not locally executed",
+      "source": {
+        "repository": "Sefaria/Sefaria-Export-Archive",
+        "commit": "3f1013631fdfe452e953a93a2c5f921319e394ed",
+        "blob": "255efa854f2aad951612e3b0b02d679904fb2d78",
+        "edition": "Mechilta de-Rabbi Simon b. Jochai, Dr. D. Hoffman, Frankfurt 1905",
+        "address": "text[\"\"][13][22]",
+        "scan": "https://archive.org/details/mekhiltaderabish00hoffuoft",
+        "research": "https://github.com/Otzaria/otzaria/issues/5272#issuecomment-7242385514"
+      }
     },
     "5323": {
       "status": "ready_pr_full_ci",
@@ -810,7 +823,7 @@
       "next": "Compare exact failing card on actual selected database and its text-source counterpart; do not guess PDF or delete links."
     },
     "5938": {
-      "status": "draft_current_head_ci_starting",
+      "status": "ready",
       "issue": "https://github.com/Otzaria/otzaria/issues/5938",
       "evidence": "https://github.com/Otzaria/otzaria/issues/5938#issuecomment-7242664994",
       "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -924,6 +937,276 @@
         "local_runtime": "unavailable",
         "gui": "not executed",
         "sharedSemanticBlob": "d8b652c800cce401c70e427051e8fb6e8c933490"
+      },
+      "pr": 6298,
+      "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
+      "ci": {
+        "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
+        "checks": [
+          {
+            "id": 141399812310,
+            "name": "CI result",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394847921,
+            "name": "Native updater and download assistant (Linux)",
+            "conclusion": "skipped"
+          },
+          {
+            "id": 141394847641,
+            "name": "Native updater and download assistant (macOS)",
+            "conclusion": "skipped"
+          },
+          {
+            "id": 141394833371,
+            "name": "unit tests (macos-latest)",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394833364,
+            "name": "unit tests (windows-latest)",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394833316,
+            "name": "unit tests (ubuntu-latest)",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394833290,
+            "name": "policy, keyring and key expiry",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394826275,
+            "name": "Test (shard 1/5)",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394826233,
+            "name": "Test (shard 4/5)",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394826231,
+            "name": "Detect native changes",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394826214,
+            "name": "Test (shard 0/5)",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394826207,
+            "name": "Test (shard 2/5)",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394826202,
+            "name": "Test (shard 3/5)",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394826198,
+            "name": "Test (Windows)",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394826163,
+            "name": "Build (Linux)",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394826140,
+            "name": "Build (Windows)",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394826112,
+            "name": "Goldens (Windows)",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394793451,
+            "name": "gate / run-ci label",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394793191,
+            "name": "Analyze",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394775565,
+            "name": "Android APK",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394775372,
+            "name": "Linux RPM (bookworm x64 (as the release build))",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394775344,
+            "name": "Windows (windows-11-arm)",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394775315,
+            "name": "Linux RPM (bookworm arm64 (as the release build))",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394775314,
+            "name": "Windows (windows-latest)",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394775313,
+            "name": "Linux RPM (ubuntu host)",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394775223,
+            "name": "macOS",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394766453,
+            "name": "gate / run-ci label",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394766159,
+            "name": "no private keys in the tree or in the pull request history",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394746672,
+            "name": "gate / run-ci label",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394734351,
+            "name": "published Windows install tree",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394734347,
+            "name": "published RPM signed in the release build container",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394734321,
+            "name": "published APK verifies against the production keyring",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394734319,
+            "name": "published macOS app bundle",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394708702,
+            "name": "hosted package metadata is coherent",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394708351,
+            "name": "pubspec.lock changes",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394707951,
+            "name": "gate / run-ci label",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394707935,
+            "name": "Golden image changes",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394707822,
+            "name": "ui_lint baseline growth",
+            "conclusion": "success"
+          },
+          {
+            "id": 141394700056,
+            "name": "Rerun gated workflows",
+            "conclusion": "skipped"
+          },
+          {
+            "id": 141394698615,
+            "name": "Drop labels on push",
+            "conclusion": "success"
+          }
+        ],
+        "runs": [
+          {
+            "id": 46278374725,
+            "name": "Lockfile Guard",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46278374733,
+            "name": "Signing Native Smoke",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46278374714,
+            "name": "Signing Guard",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46278374786,
+            "name": "Flutter Tests",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46278374676,
+            "name": "Goldens Guard",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46278374635,
+            "name": "UI Baseline Guard",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46278374650,
+            "name": "Signing Real Artifacts Smoke",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46278370966,
+            "name": "PR labels",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "featureLines": [
+          "2026-11-29T15:35:53.5253056Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: שגיאת הורדה גלויה וניסיון חוזר נשמר: light, רוחב 360.0",
+          "2026-11-29T15:35:54.0654253Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: שגיאת הורדה גלויה וניסיון חוזר נשמר: light, רוחב 1200.0",
+          "2026-11-29T15:35:54.5543135Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: שגיאת הורדה גלויה וניסיון חוזר נשמר: dark, רוחב 360.0",
+          "2026-11-29T15:35:54.9907097Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: שגיאת הורדה גלויה וניסיון חוזר נשמר: dark, רוחב 1200.0",
+          "2026-11-29T15:35:55.4613404Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: שגיאת הורדה גלויה וניסיון חוזר נשמר: white, רוחב 360.0",
+          "2026-11-29T15:35:55.9340396Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: שגיאת הורדה גלויה וניסיון חוזר נשמר: white, רוחב 1200.0",
+          "2026-11-29T15:35:56.1535540Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: חיווי שגיאה ממתין אינו פועל אחרי טעינה חדשה",
+          "2026-11-29T15:35:56.3251000Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: חיווי שגיאה ממתין אינו פועל אחרי פירוק"
+        ],
+        "featureJob": 141394826233,
+        "analyzeJob": 141394793191,
+        "ready": true
       }
     },
     "5969": {
