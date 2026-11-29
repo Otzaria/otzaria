@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 19:41:24 UTC",
+  "as_of_utc": "2026-11-29 20:03:09 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -7789,7 +7789,7 @@
       "number": 6326,
       "title": "דיווח: הצעת יעד מדויק לקישור מתוך המקור שבו הופיע",
       "url": "https://github.com/Otzaria/otzaria/pull/6326",
-      "head": "892a0cd09e2e4d8ed16f3d62820b9e2d99709fb4",
+      "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
       "branch": "codex/4614-link-target-report-wip",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -8102,7 +8102,8 @@
           "head": "18408cab7c55b7656de2c72ce3a9a0761c59616e",
           "recorded_at": "2026-11-29 19:41:24 UTC"
         },
-        "816877266ec470a5e4826abb02c19d85fbef0412"
+        "816877266ec470a5e4826abb02c19d85fbef0412",
+        "892a0cd09e2e4d8ed16f3d62820b9e2d99709fb4"
       ],
       "validation_history": [
         {
@@ -8151,35 +8152,11 @@
         "allowlist_added": false
       },
       "manager_latest_observation": {
-        "as_of": "2026-11-29 19:48:32 UTC",
-        "source": "worker_b",
-        "head": "816877266ec470a5e4826abb02c19d85fbef0412",
-        "passed": {
-          "rpm_status_cases": 8,
-          "signing_guard_os": [
-            "Linux",
-            "Windows",
-            "macOS"
-          ],
-          "signing_guard_jobs": [
-            141468027534,
-            141468027565,
-            141468027613
-          ],
-          "signing_native_jobs_passed": 7
-        },
-        "qa_failure": {
-          "run": 46301729410,
-          "job": 141468006584,
-          "cases": 5,
-          "formatter_files": 3,
-          "diagnosis": [
-            "dialog close animation barriers",
-            "English report seed locale",
-            "unknown PDF source DbReadWorker timer"
-          ]
-        },
-        "status": "Draft; targeted repair and peer review in progress"
+        "as_of": "2026-11-29 20:02:25 UTC",
+        "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
+        "source": "worker_b with worker_c peer review and root fresh PR metadata",
+        "change": "One fixture drain barrier atop external892a; preserves assertions, timeouts and external patch. No local runtime claim for our delta.",
+        "status": "Draft; current-head CI pending"
       },
       "external_delta_latest": {
         "head": "892a0cd09e2e4d8ed16f3d62820b9e2d99709fb4",
@@ -15381,7 +15358,7 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 19:53:31 UTC",
+    "as_of": "2026-11-29 20:02:25 UTC",
     "managed_total": 63,
     "open_ready": 39,
     "open_draft": 5,
@@ -15401,7 +15378,7 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6326,
-        "head": "892a0cd09e2e4d8ed16f3d62820b9e2d99709fb4"
+        "head": "1492417826c1249b144cedc6c0b0cef8639652f7"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -15793,13 +15770,45 @@
       "review": "C lifecycle review requested",
       "local_execution_claimed": false,
       "head_prefix": "af7616b3",
-      "files": 22
+      "files": 22,
+      "issue": 6318,
+      "owner": "worker_b"
     },
     "worker_a_3200": {
       "issue": 3200,
       "status": "Claimed after open/unassigned/no explicit existing PR coverage; examining authorized PDF export under Safe mode",
       "owner": "worker_a",
       "as_of": "2026-11-29 19:52:21 UTC"
+    },
+    "worker_c_6308": {
+      "issue": 6308,
+      "owner": "worker_c",
+      "claimed_at": "2026-11-29 19:55:26 UTC",
+      "assignee": "yom-chadash",
+      "status": "Implementation planning after fresh open/unassigned/no duplicate PR check",
+      "scope": "Preserve actual selection through drag gesture decision; retain normal click, Shift and repeated clicks",
+      "overlap_pr": 5740
+    },
+    "worker_a_next_candidates": {
+      "after": [
+        3200,
+        6328
+      ],
+      "candidates": [
+        {
+          "issue": 2877,
+          "scope": "Curated author-list integration after verified source and identity mapping"
+        },
+        {
+          "issue": 4346,
+          "scope": "HebrewBooks search provider after verified search/permission contract"
+        },
+        {
+          "issue": 2846,
+          "scope": "Scoped-grant DOCX activation through selected plugin; cold/warm"
+        }
+      ],
+      "preflight": "Worker A verified all3open/unassigned; full final duplicate checks remain"
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
@@ -22767,6 +22776,9 @@
       "scope": "PR6316 body confirms text reader core; no PDF completion claim. Issue externally assigned to Y-PLONI; A full WIP retained without duplicate publication.",
       "verified_by": "Worker A live PR body"
     },
+    "5799": {
+      "status": "Assigned to Y-PLONI at worker A fresh check; no PR coverage inferred"
+    },
     "6274": {
       "repo": "Otzaria/otzaria",
       "pr": 6315,
@@ -22844,7 +22856,7 @@
       "url": "https://github.com/Otzaria/otzaria/issues/6308",
       "comments": 1,
       "owner": "worker_c",
-      "status": "candidate_distinct_drag_selection_preservation",
+      "status": "claimed_implementation",
       "discovered_at": "2026-11-29 17:57:46 UTC",
       "finding": "Research identifies selection clearing on PointerDown and no public range restore API. Distinct from6288 first long-press selection; internal drag is additional scope. Investigate preserving existing selection through gesture decision after6288.",
       "preflight_complete": true
@@ -22988,5 +23000,137 @@
   "latest_executor_probe": {
     "as_of": "2026-11-29 19:50 UTC",
     "result": "No usable execution environment; no local runtime claims"
+  },
+  "runtime_recovery": {
+    "as_of": "2026-11-29 20:02:25 UTC",
+    "status": "Restored durable manifest and all3file-coverage artifacts from GitHub; pre-interruption root action was read-only",
+    "last_executor_probe": {
+      "as_of": "2026-11-29 20:02:25 UTC",
+      "result": "No usable execution environment is available. Wait for an environment to become available before using this tool."
+    }
+  },
+  "draft_ci_metadata_audit": {
+    "as_of": "2026-11-29 20:03:09 UTC",
+    "results": [
+      {
+        "number": 6290,
+        "head": "b4bcd9b9",
+        "done": 8,
+        "active": [],
+        "bad": []
+      },
+      {
+        "number": 6324,
+        "head": "c838674b",
+        "done": 8,
+        "active": [
+          {
+            "id": 46301820107,
+            "name": "Flutter Tests",
+            "status": "queued"
+          }
+        ],
+        "bad": []
+      },
+      {
+        "number": 6326,
+        "head": "14924178",
+        "done": 5,
+        "active": [
+          {
+            "id": 46303954896,
+            "name": "Windows WebView2 Smoke",
+            "status": "in_progress"
+          },
+          {
+            "id": 46303954837,
+            "name": "Installed plugin resource scenario",
+            "status": "queued"
+          },
+          {
+            "id": 46303954784,
+            "name": "Reporting QA",
+            "status": "queued"
+          },
+          {
+            "id": 46303954752,
+            "name": "Flutter Tests",
+            "status": "queued"
+          },
+          {
+            "id": 46303954751,
+            "name": "Signing Guard",
+            "status": "in_progress"
+          },
+          {
+            "id": 46303954729,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "status": "queued"
+          },
+          {
+            "id": 46303954674,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "status": "in_progress"
+          },
+          {
+            "id": 46303954655,
+            "name": "Signing Real Artifacts Smoke",
+            "status": "in_progress"
+          },
+          {
+            "id": 46303954646,
+            "name": "Performance probe tools",
+            "status": "queued"
+          },
+          {
+            "id": 46303954628,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
+            "status": "in_progress"
+          }
+        ],
+        "bad": []
+      },
+      {
+        "number": 6333,
+        "head": "58925fc5",
+        "done": 7,
+        "active": [
+          {
+            "id": 46302986635,
+            "name": "Signing Guard",
+            "status": "in_progress"
+          },
+          {
+            "id": 46302986562,
+            "name": "Reporting QA",
+            "status": "in_progress"
+          },
+          {
+            "id": 46302986501,
+            "name": "Flutter Tests",
+            "status": "in_progress"
+          }
+        ],
+        "bad": []
+      },
+      {
+        "number": 6334,
+        "head": "9cadd9a6",
+        "done": 8,
+        "active": [
+          {
+            "id": 46303273510,
+            "name": "Reporting QA",
+            "status": "in_progress"
+          },
+          {
+            "id": 46303273500,
+            "name": "Flutter Tests",
+            "status": "in_progress"
+          }
+        ],
+        "bad": []
+      }
+    ]
   }
 }
