@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29T09:52:32Z",
+  "recorded_at": "2026-11-29 10:01:38 UTC",
   "status": "unpublished_local_only_environment_unavailable",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -30,19 +30,290 @@
     "number": 6254,
     "url": "https://github.com/Otzaria/otzaria/pull/6254",
     "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
-    "tree": "e7630dfb37b09ae7fd1d876cb59439f3bad41fa9",
-    "status": "draft_ci_running",
-    "local_tests": 346,
-    "run_ci": true,
-    "flutter_run": 46247696340,
-    "reporting_run": 46247696329,
-    "successful_workflows": [
-      "Lockfile Guard",
-      "Goldens Guard",
-      "UI Baseline Guard",
-      "Reporting QA"
-    ],
-    "in_progress": "Flutter Tests; last observed remaining shards0/2/4"
+    "status": "ready_for_review",
+    "ci": {
+      "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
+      "runs": [
+        {
+          "id": 46247697427,
+          "name": "Automerge",
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "id": 46247696861,
+          "name": "Lockfile Guard",
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 46247696778,
+          "name": "Goldens Guard",
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 46247696751,
+          "name": "UI Baseline Guard",
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 46247696587,
+          "name": "PR labels",
+          "attempt": 1,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 46247696329,
+          "name": "Reporting QA",
+          "attempt": 2,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 46247696340,
+          "name": "Flutter Tests",
+          "attempt": 2,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "checks": [
+        {
+          "id": 141304479729,
+          "name": "CI result",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696340/job/141304479729"
+        },
+        {
+          "id": 141300363177,
+          "name": "Reporting forms, storage and visual QA (Linux)",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696329/job/141300363177"
+        },
+        {
+          "id": 141300342059,
+          "name": "gate / run-ci label",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696329/job/141300342059"
+        },
+        {
+          "id": 141299993423,
+          "name": "Native updater and download assistant (macOS)",
+          "conclusion": "skipped",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696340/job/141299993423"
+        },
+        {
+          "id": 141299993186,
+          "name": "Native updater and download assistant (Linux)",
+          "conclusion": "skipped",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696340/job/141299993186"
+        },
+        {
+          "id": 141299962128,
+          "name": "Test (shard 4/5)",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696340/job/141299962128"
+        },
+        {
+          "id": 141299962076,
+          "name": "Test (shard 2/5)",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696340/job/141299962076"
+        },
+        {
+          "id": 141299962041,
+          "name": "Test (shard 1/5)",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696340/job/141299962041"
+        },
+        {
+          "id": 141299962033,
+          "name": "Test (shard 3/5)",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696340/job/141299962033"
+        },
+        {
+          "id": 141299962022,
+          "name": "Test (shard 0/5)",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696340/job/141299962022"
+        },
+        {
+          "id": 141299961976,
+          "name": "Build (Linux)",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696340/job/141299961976"
+        },
+        {
+          "id": 141299961956,
+          "name": "Build (Windows)",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696340/job/141299961956"
+        },
+        {
+          "id": 141299961946,
+          "name": "Test (Windows)",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696340/job/141299961946"
+        },
+        {
+          "id": 141299961930,
+          "name": "Goldens (Windows)",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696340/job/141299961930"
+        },
+        {
+          "id": 141299961928,
+          "name": "Detect native changes",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696340/job/141299961928"
+        },
+        {
+          "id": 141299929530,
+          "name": "gate / run-ci label",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696340/job/141299929530"
+        },
+        {
+          "id": 141299929229,
+          "name": "Analyze",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696340/job/141299929229"
+        },
+        {
+          "id": 141298523841,
+          "name": "Automerge #${{ matrix.pr }}",
+          "conclusion": "skipped",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247697427/job/141298523841"
+        },
+        {
+          "id": 141298498136,
+          "name": "Find PRs to check",
+          "conclusion": "skipped",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247697427/job/141298498136"
+        },
+        {
+          "id": 141298496041,
+          "name": "Drop labels on push",
+          "conclusion": "skipped",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696587/job/141298496041"
+        },
+        {
+          "id": 141298496021,
+          "name": "hosted package metadata is coherent",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696861/job/141298496021"
+        },
+        {
+          "id": 141298495810,
+          "name": "pubspec.lock changes",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696861/job/141298495810"
+        },
+        {
+          "id": 141298495110,
+          "name": "Golden image changes",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696778/job/141298495110"
+        },
+        {
+          "id": 141298494103,
+          "name": "Rerun gated workflows",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696587/job/141298494103"
+        },
+        {
+          "id": 141298494092,
+          "name": "ui_lint baseline growth",
+          "conclusion": "success",
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46247696751/job/141298494092"
+        }
+      ],
+      "proofs": [
+        {
+          "job": 141299962033,
+          "lines": [
+            "2026-11-29T09:44:01.8874541Z ✅ /home/runner/work/otzaria/otzaria/test/settings/panels/personal_books_import_panel_test.dart: מציג את הספרים המיובאים לאחר פתיחת הרשימה",
+            "2026-11-29T09:44:02.1978849Z ✅ /home/runner/work/otzaria/otzaria/test/settings/panels/personal_books_import_panel_test.dart: רשימה סגורה אינה בונה שורה לכל ספר",
+            "2026-11-29T09:44:02.3316765Z ✅ /home/runner/work/otzaria/otzaria/test/settings/panels/personal_books_import_panel_test.dart: ייבוא מעתיק את הקובץ ומפעיל סריקה כשהתיקייה כבר רשומה",
+            "2026-11-29T09:44:02.4734499Z ✅ /home/runner/work/otzaria/otzaria/test/settings/panels/personal_books_import_panel_test.dart: ייבוא ראשון רושם את התיקייה כתיקייה מותאמת אישית",
+            "2026-11-29T09:44:02.7670816Z ✅ /home/runner/work/otzaria/otzaria/test/settings/panels/personal_books_import_panel_test.dart: ייבוא תיקייה: אישור עם ספירה, העתקה לתת-תיקייה וסריקה",
+            "2026-11-29T09:44:03.1044440Z ✅ /home/runner/work/otzaria/otzaria/test/settings/panels/personal_books_import_panel_test.dart: אישור ייבוא תיקייה מסביר אחסון לפני ההעתקה: he (variant: TargetPlatform.windows)",
+            "2026-11-29T09:44:03.2587802Z ✅ /home/runner/work/otzaria/otzaria/test/settings/panels/personal_books_import_panel_test.dart: אישור ייבוא תיקייה מסביר אחסון לפני ההעתקה: en (variant: TargetPlatform.windows)",
+            "2026-11-29T09:44:03.4764577Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/settings/panels/personal_books_import_panel_test.dart: בטל ייבוא עוצר את ההעתקה ומשאיר את מה שכבר הועתק",
+            "2026-11-29T09:44:03.6375581Z ✅ /home/runner/work/otzaria/otzaria/test/settings/panels/personal_books_import_panel_test.dart: ביטול באישור לא מעתיק דבר",
+            "2026-11-29T09:44:03.7123147Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/settings/panels/personal_books_import_panel_test.dart: תיקייה בלי ספרים לא פותחת אישור ולא מעתיקה",
+            "2026-11-29T09:44:03.7957127Z ✅ /home/runner/work/otzaria/otzaria/test/settings/panels/personal_books_import_panel_test.dart: הודעת שגיאות הייבוא מציגה עד 10 שגיאות ואת מספר הנותרות",
+            "2026-11-29T09:44:03.7979343Z ✅ /home/runner/work/otzaria/otzaria/test/settings/panels/personal_books_import_panel_test.dart: errorLines מוסיף \"ועוד\" רק מעל 10 שגיאות",
+            "2026-11-29T09:44:03.8404009Z ✅ /home/runner/work/otzaria/otzaria/test/settings/panels/personal_books_import_panel_test.dart: בלי תמיכה בתיקייה הכפתור אינו מוצג",
+            "2026-11-29T09:44:04.0404244Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/settings/panels/personal_books_import_panel_test.dart: מחיקת ספר מוחקת את הקובץ ומפעילה סריקה (prune)"
+          ]
+        },
+        {
+          "job": 141299962041,
+          "lines": [
+            "2026-11-29T09:44:51.4312187Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: הסבר האחסון מוצג במצב כל הספרים: he, light, (360.0, 1.3) (variant: TargetPlatform.windows)",
+            "2026-11-29T09:44:51.9217689Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: הסבר האחסון מוצג במצב כל הספרים: he, light, (1200.0, 1.0) (variant: TargetPlatform.windows)",
+            "2026-11-29T09:44:52.1945416Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: הסבר האחסון מוצג במצב כל הספרים: he, dark, (360.0, 1.3) (variant: TargetPlatform.windows)",
+            "2026-11-29T09:44:52.5157284Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: הסבר האחסון מוצג במצב כל הספרים: he, dark, (1200.0, 1.0) (variant: TargetPlatform.windows)",
+            "2026-11-29T09:44:52.9906553Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: הסבר האחסון מוצג במצב כל הספרים: he, white, (360.0, 1.3) (variant: TargetPlatform.windows)",
+            "2026-11-29T09:44:53.3374807Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: הסבר האחסון מוצג במצב כל הספרים: he, white, (1200.0, 1.0) (variant: TargetPlatform.windows)",
+            "2026-11-29T09:44:53.6002659Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: הסבר האחסון מוצג במצב כל הספרים: en, light, (360.0, 1.3) (variant: TargetPlatform.windows)",
+            "2026-11-29T09:44:53.8882454Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: הסבר האחסון מוצג במצב כל הספרים: en, light, (1200.0, 1.0) (variant: TargetPlatform.windows)",
+            "2026-11-29T09:44:54.1684041Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: הסבר האחסון מוצג במצב כל הספרים: en, dark, (360.0, 1.3) (variant: TargetPlatform.windows)",
+            "2026-11-29T09:44:54.3951428Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: הסבר האחסון מוצג במצב כל הספרים: en, dark, (1200.0, 1.0) (variant: TargetPlatform.windows)",
+            "2026-11-29T09:44:54.6312084Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: הסבר האחסון מוצג במצב כל הספרים: en, white, (360.0, 1.3) (variant: TargetPlatform.windows)",
+            "2026-11-29T09:44:54.8410887Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: הסבר האחסון מוצג במצב כל הספרים: en, white, (1200.0, 1.0) (variant: TargetPlatform.windows)",
+            "2026-11-29T09:44:55.1538069Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: איתור ועיון במסך הספרייה אינם בונים מחדש את הלשונית",
+            "2026-11-29T09:44:55.5401895Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: רענון הספרייה עדיין מעדכן את הלשונית",
+            "2026-11-29T09:44:56.1079419Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: החלפת נתיב שנכשלה אחרי השמירה מציגה את הנתיב השמור",
+            "2026-11-29T09:44:56.5090609Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: החלפת נתיב שנכשלה בזמן רענון מציגה את הנתיב השמור",
+            "2026-11-29T09:44:56.9996250Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: השהיה מחלונית החיווי מוצגת בשורת האינדקס (issue #3243)",
+            "2026-11-29T09:44:57.2768046Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tabs/library_settings_tab_rebuild_test.dart: הגדרות שנפתחות אחרי ההשהיה מציגות אותה (issue #3243)"
+          ]
+        },
+        {
+          "job": 141299962128,
+          "lines": [
+            "2026-11-29T09:47:16.2416258Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: הסבר האחסון גלוי לפני הוספת תיקייה: he, ריק=true (variant: TargetPlatform.windows)",
+            "2026-11-29T09:47:16.3279168Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: הסבר האחסון גלוי לפני הוספת תיקייה: he, ריק=false (variant: TargetPlatform.windows)",
+            "2026-11-29T09:47:16.4327763Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: הסבר האחסון גלוי לפני הוספת תיקייה: en, ריק=true (variant: TargetPlatform.windows)",
+            "2026-11-29T09:47:16.4915151Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: הסבר האחסון גלוי לפני הוספת תיקייה: en, ריק=false (variant: TargetPlatform.windows)",
+            "2026-11-29T09:47:16.8060420Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: שורת התיקייה מציגה כפתור תפריט ולא כפתור מחיקה ישיר",
+            "2026-11-29T09:47:17.0218722Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: התפריט מכיל פתח תיקייה, העתק נתיב והסר תיקייה",
+            "2026-11-29T09:47:17.3757255Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: \"הסתר מהספרייה\" מסתיר, מסמן בשורה ומתחלף ל\"הצג בספרייה\"",
+            "2026-11-29T09:47:17.5637763Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: בחירת \"העתק נתיב\" מעתיקה את נתיב התיקייה ללוח",
+            "2026-11-29T09:47:17.7488493Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: בחירת \"הסר תיקייה\" פותחת דיאלוג אישור הסרה",
+            "2026-11-29T09:47:17.8450503Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: כפתורי הכרטיס מידע נוסף וסריקה מחדש הם AppIconButton עם tooltip",
+            "2026-11-29T09:47:18.1553332Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: כפתורי הכרטיס בזמן סריקה הכפתור מושבת ומציג LoadingIndicator של הקטלוג",
+            "2026-11-29T09:47:18.3589655Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: דיאלוג \"הצגה או הוספה של הקבצים\" מסגרת medium שגוללת בתוך ריפוד הדיאלוג",
+            "2026-11-29T09:47:18.5179084Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: דיאלוג \"הצגה או הוספה של הקבצים\" כל מקטע: כותרת, ומתחתיה השורות בכרטיס על גוף הדיאלוג",
+            "2026-11-29T09:47:18.6479165Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: דיאלוג \"הצגה או הוספה של הקבצים\" פריט: אייקון iconMD, כותרת titleSmall והסבר bodyMedium",
+            "2026-11-29T09:47:18.7821111Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: דיאלוג \"הצגה או הוספה של הקבצים\" הטקסט אינו נכנס לשוליים שבהם יושב פס הגלילה",
+            "2026-11-29T09:47:18.9099296Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: דיאלוג \"הצגה או הוספה של הקבצים\" שמות הקבצים כל שם קובץ מוצג כיחידת LTR משלו, ולא בתוך פסקה",
+            "2026-11-29T09:47:19.0330021Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: דיאלוג \"הצגה או הוספה של הקבצים\" שמות הקבצים כל רצף עברית בשם קובץ מבודד, והסדר החזותי הוא הלוגי",
+            "2026-11-29T09:47:19.1836091Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: דיאלוג \"הצגה או הוספה של הקבצים\" שמות הקבצים שם הקובץ בשורה משלו, ומתחתיו מה שהקובץ עושה",
+            "2026-11-29T09:47:19.3987082Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/custom_folders/custom_folders_panel_test.dart: דיאלוג \"הצגה או הוספה של הקבצים\" \"סגור\" ו-Escape סוגרים את הדיאלוג",
+            "2026-11-29T09:49:22.8531999Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart: מסיים אתחול DB גם בלי קריאת worker לפני סיום שעון הבדיקה",
+            "2026-11-29T09:49:24.4641855Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart: מפרש שמור שאינו ברשימה, בלי מפרש-על אפשרי, אינו נתקע בטעינה אינסופית",
+            "2026-11-29T09:49:26.9149051Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart: שאר המפרשים אינו נשלח לגילוי כספר או כמפרש על",
+            "2026-11-29T09:49:30.4261520Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart: החלפת האב היחיד במפרש העל המוצע משמרת את הטור left",
+            "2026-11-29T09:49:33.8852381Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart: משחזר מפרש על יחיד בטור left בלי אב נבחר או מטמון קודם",
+            "2026-11-29T09:49:37.6160527Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart: החלפת האב היחיד במפרש העל המוצע משמרת את הטור bottom",
+            "2026-11-29T09:49:40.5850167Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart: משחזר מפרש על יחיד בטור bottom בלי אב נבחר או מטמון קודם",
+            "2026-11-29T09:49:43.5391968Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart: החלפת האב היחיד במפרש העל המוצע משמרת את הטור bottomRight",
+            "2026-11-29T09:49:46.2194633Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart: משחזר מפרש על יחיד בטור bottomRight בלי אב נבחר או מטמון קודם"
+          ]
+        }
+      ]
+    }
   },
   "completed_ci_repairs": [
     {

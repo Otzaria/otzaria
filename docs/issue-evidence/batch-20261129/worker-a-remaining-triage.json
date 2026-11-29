@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29T09:52:32Z",
+  "recorded_at": "2026-11-29 10:01:38 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -60,6 +60,128 @@
     1172
   ],
   "outcomes": {
+    "5323": {
+      "status": "research_concrete_yemot_group_order_fix",
+      "issue": "https://github.com/Otzaria/otzaria/issues/5323",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/5323#issuecomment-7244681589",
+      "finding": "Playback uses descending numeric names; groups currently allocated ascending desired group order, causing changed before new. Section2 can be fixed in upload_plan with resume-plan compatibility. Section1 needs actual software-extension configuration;3/4 explicitly excluded.",
+      "next": "Read current SeforimLibrary instructions/tests/workflows/openPRs; candidate isolated Python fix validated by existing CI if executor remains unavailable."
+    },
+    "5593": {
+      "status": "excluded_assigned",
+      "issue": "https://github.com/Otzaria/otzaria/issues/5593",
+      "assignees": [
+        "Y-PLONI"
+      ],
+      "finding": "Live assigned issue is outside user's unassigned-issues scope; no implementation taken."
+    },
+    "5750": {
+      "status": "resume_covered_by_existing_pr_install_claim_unproven",
+      "issue": "https://github.com/Otzaria/otzaria/issues/5750",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/5750#issuecomment-7141653177",
+        "https://github.com/Otzaria/otzaria/pull/4790"
+      ],
+      "existing_pr_head": "d95a4c740343785dd02af26d7d98a5830b3c64ac",
+      "finding": "Live4790 remains open Ready, mergeable=false, explicitly schedules deferred startup resume with consent/pause/offline gates. Existing work owns resume fix. Reporter has not answered first-install vs previous installation/results question; installed-status symptom not proven.",
+      "next": "No duplicate resume PR. Existing author needs integration/rebase; retest status with precise installation state."
+    },
+    "5799": {
+      "status": "research_bold_only_search_contract",
+      "issue": "https://github.com/Otzaria/otzaria/issues/5799",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/5799",
+      "finding": "Specific feature request to restrict search to bold DH/headings, no research comments. Requires determining indexed formatting/line_dh capabilities and preserving matching/pagination, not hiding nonbold cards after paginated search.",
+      "next": "Read current engine/app contracts and define query/index scope; not skipped for size or lack of existing audit."
+    },
+    "5882": {
+      "status": "blocked_ambiguous_missing_taamim",
+      "issue": "https://github.com/Otzaria/otzaria/issues/5882",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/5882#issuecomment-7100862243",
+      "finding": "Only request says cantillation 'like at beginning of Chumash'; no book/passage or whether verse marks vs cantillation reference table. Maintainer asked what/where, no response.",
+      "next": "Identify requested source/display/example; no guess that removeTaamim profile is faulty."
+    },
+    "5902": {
+      "status": "blocked_missing_books_and_scroll_transition",
+      "issue": "https://github.com/Otzaria/otzaria/issues/5902",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/5902#issuecomment-7108926301",
+        "https://github.com/Otzaria/otzaria/issues/5902#issuecomment-7242649602"
+      ],
+      "finding": "Upper and bottom panes share sync path; differing commentator link density/selected source could explain but not prove symptom. Maintainer requested exact books; still no names or two source locations.",
+      "next": "Reproduce same commentator upper/bottom with real links for supplied transition; preserve manual-scroll guard. Do not change timing speculatively."
+    },
+    "5908": {
+      "status": "blocked_ambiguous_view_action",
+      "issue": "https://github.com/Otzaria/otzaria/issues/5908",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/5908#issuecomment-7242649143",
+      "finding": "Research validates distinct MishnahBerurah/BiurHalakhah identities and first-paragraph source data, and no misleading public PDF pairing. Report lacks action/button/location distinguishing text page-shape from switching PDF edition.",
+      "next": "Need before/after action and siman/seif; if PDF exact edition/path. No speculative change to base-book relation or PDF mapping."
+    },
+    "5922": {
+      "status": "blocked_pdf_and_failing_link_identity",
+      "issue": "https://github.com/Otzaria/otzaria/issues/5922",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/5922#issuecomment-7242665329",
+      "finding": "Pinned-source research proves27/27 Rashi Berakhot3b texts and consumer reads are present. Historical screenshot numbering differs from current schema. Missing exact PDF/edition, mapping, library version and failing link source/path2/index2 prevent choosing mapping vs provider fix.",
+      "next": "Compare exact failing card on actual selected database and its text-source counterpart; do not guess PDF or delete links."
+    },
+    "5938": {
+      "status": "viable_download_error_visibility_fix",
+      "issue": "https://github.com/Otzaria/otzaria/issues/5938",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/5938#issuecomment-7242664994",
+      "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "finding": "Live dialog still places EmptyLibraryError after target/storage components inside a scrollable body. Confirm already dispatches DownloadLibraryRequested and loading disables duplicate confirm. Visible-error regression can be constructed in a short dialog without knowing original network failure.",
+      "next": "Keep error/status visible on short dialog, test immediate/delayed failure and Enter/retry, preserve target/partials. Refs only unless actual private download failure is identified. Await UI runtime/screenshots."
+    },
+    "5969": {
+      "status": "related_fix_merged_but_report_coverage_unproven",
+      "issue": "https://github.com/Otzaria/otzaria/issues/5969",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/5969#issuecomment-7135577894",
+        "https://github.com/Otzaria/otzaria/pull/5833"
+      ],
+      "finding": "Live PR5833 is merged since2026-11-24T19:40:25Z, head d18e7db772097c426582d08f111a7fe75e97d02c. It changes matchFractionInLine to prefer complete phrase over partial first hit; no exact personal file/query/result from5969 proves same root cause. Old audit's active-PR status is stale.",
+      "next": "Retest exact sample on build containing5833; separately inspect loss of per-occurrence offset for repeated full matches. Do not declare issue fixed from related merge alone."
+    },
+    "5999": {
+      "status": "blocked_private_event_report_and_windows_reproduction",
+      "issue": "https://github.com/Otzaria/otzaria/issues/5999",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/5999#issuecomment-7242593560",
+      "finding": "Screenshot symptom is known; actual windows.open/windows.events/slot record is in administrator report unavailable through public GitHub. Code already instruments firstFrame/reveal/timeout. Cannot select bootstrap, reveal or repaint fix from white surface alone; Groupy remains hypothesis.",
+      "next": "Read already-submitted diagnostic report with authorized access and reproduce Windows timing/DPI; no duplicate report request or speculative early show."
+    },
+    "6005": {
+      "status": "blocked_missing_verified_source_transcription",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6005",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6005#issuecomment-7242597488",
+      "finding": "Research traced pinned export to II/EvenHaEzer=[] and generator legitimately drops empty node. Completing a heading alone cannot restore absent responsa. Need verified edition transcription plus siman/paragraph mapping and persistent generator input; preserve existing IDs and links.",
+      "next": "Check authoritative current source for completed text; source acquisition/editing required, not a renderer change."
+    },
+    "6009": {
+      "status": "existing_navigation_with_missing_input_reproduction",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6009",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6009#issuecomment-7186962745",
+      "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "finding": "Current text and PDF commentator tabs provide previous/next major and minor callbacks and shortcuts, with chapter-boundary tests for text. Maintainer asked exact input (PageDown/wheel/arrows/toolbar) and version; no answer. Cannot infer whether absent wheel auto-advance or broken explicit button is intended.",
+      "next": "Reproduce specified input/book/view when available; no speculative auto-advance policy."
+    },
+    "6014": {
+      "status": "mixed_request_reproduction_and_sync_contract_research",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6014",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6014#issuecomment-7200915389",
+        "https://github.com/Otzaria/otzaria/issues/6014#issuecomment-7242371660"
+      ],
+      "finding": "Original search-position symptom has no file/query and reporter says no recent recurrence. Maintainer explicitly says handle requests here. Do not skip sync-all merely because prior audit excluded large features; updater/download/report contracts still need inspection. Telephone response delivery needs destination/provider scope that report does not specify.",
+      "next": "Inspect existing updater orchestration and queued-report transport before deciding a focused sync action; retain missing-repro status separately for original bug."
+    },
+    "6020": {
+      "status": "viable_conditional_history_label_repair",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6020",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6020#issuecomment-7242597008",
+      "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "finding": "Current code still stores ref verbatim and reads persisted labels without re-resolution. Official new captures reject synthetic bookTitle+index+1 heRef; attached sources do not. Published DB research proves TOC exists. Original history/source not available, so neither historical-record nor attached-source mechanism is proven for reporter.",
+      "next": "Assess lazy display-only refresh of recognizable synthetic official refs by exact book/source/index and catalog generation, preserve bookmark/navigation fields; regression old vs new and same-title sources. Requires recovered runtime/data before claiming fix."
+    },
     "6043": {
       "status": "existing_requested_full_width_behavior",
       "issue": "https://github.com/Otzaria/otzaria/issues/6043",
