@@ -147,9 +147,23 @@ class _Picker extends FilePickerPlatform {
     throw StateError('The location action must select exactly one file');
   }
 
-  void select() => result.complete(
-    PlatformFile(name: 'linked.db', size: 12345, path: _newPath),
-  );
+  void select() => result.complete(_SelectedFile(_newPath));
+}
+
+final class _SelectedFile extends PlatformFile {
+  _SelectedFile(this.path);
+
+  @override
+  final String path;
+
+  @override
+  String get name => 'linked.db';
+
+  @override
+  Uri get uri => Uri.file(path);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _UnusedWindow extends mocks.Fake

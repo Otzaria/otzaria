@@ -66,8 +66,11 @@ void main() {
     AttachedLibrariesRepository.instance = repository;
     AttachedLibrariesRepository.portableMigrationGate = () async {};
     AttachedLibraryRegistry.startupGate = repository.preparePortablePaths;
-    AttachedLibraryRegistry.configureEngineSource =
-        ({required slug, dbPath, required immutable}) async {};
+    AttachedLibraryRegistry.configureEngineSource = ({
+      required slug,
+      dbPath,
+      required immutable,
+    }) async {};
   });
 
   tearDown(() async {
@@ -111,8 +114,9 @@ void main() {
         'db_version': '7',
         AttachedLibraryUpdateSource.metaManifestUrlKey:
             'https://example.com/library.json',
-        AttachedLibraryUpdateSource.metaPublicKeyKey:
-            base64Encode(List.filled(32, 1)),
+        AttachedLibraryUpdateSource.metaPublicKeyKey: base64Encode(
+          List.filled(32, 1),
+        ),
       }.entries) {
         database.execute('INSERT OR REPLACE INTO schema_meta VALUES (?, ?)', [
           entry.key,
@@ -331,7 +335,10 @@ void main() {
       started.complete();
       return release.future;
     };
-    final relocation = repository.selectNewLocation(input.library, input.target);
+    final relocation = repository.selectNewLocation(
+      input.library,
+      input.target,
+    );
     await started.future;
     final preference = repository.setHidden(input.library, false);
     release.complete(result);
@@ -354,7 +361,10 @@ void main() {
       started.complete();
       return release.future;
     };
-    final relocation = repository.selectNewLocation(input.library, input.target);
+    final relocation = repository.selectNewLocation(
+      input.library,
+      input.target,
+    );
     await started.future;
     await _store.saveLibraries([]);
     registry.update([]);
@@ -433,7 +443,10 @@ void main() {
       expect(fresh.libraries.single.path, input.target);
       expect(fresh.libraries.single.addedAt, input.library.addedAt);
       expect(fresh.libraries.single.updateSource, input.library.updateSource);
-      expect(fresh.pathFor(BookSource.attached(input.library.slug)), input.target);
+      expect(
+        fresh.pathFor(BookSource.attached(input.library.slug)),
+        input.target,
+      );
     } finally {
       await fresh.closeAll();
       AttachedLibraryPortability.instance = portability;
