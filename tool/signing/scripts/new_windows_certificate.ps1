@@ -11,7 +11,7 @@
   -Production  the password is read from -PasswordFile (first line). Run on a trusted
                machine, by the key owner, never inside CI or an AI session.
 
-  OutDir must be OUTSIDE any git checkout. A self-signed certificate is NOT trusted by
+  OutDir must be new and OUTSIDE any git checkout. A self-signed certificate is NOT trusted by
   Windows: it identifies the publisher but gives no SmartScreen reputation.
 
   Files in OutDir: otzaria-windows-signing.pfx, otzaria-windows-signing.cer,
@@ -30,6 +30,8 @@ $ErrorActionPreference = 'Stop'
 
 if ($Test -eq $Production) { throw 'Choose exactly one of -Test or -Production.' }
 # Check the nearest existing ancestor first: never create a key directory inside a repo.
+Get-Command git -CommandType Application -ErrorAction Stop | Out-Null
+$OutDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
 $probe = [IO.Path]::GetFullPath($OutDir)
 while (-not (Test-Path -LiteralPath $probe -PathType Container)) { $probe = Split-Path -Parent $probe }
 Push-Location -LiteralPath $probe
@@ -37,10 +39,6 @@ try {
   git rev-parse --is-inside-work-tree 2>$null | Out-Null
   if ($LASTEXITCODE -eq 0) { throw "Refusing: $OutDir is inside a git work tree. Choose a directory outside any repository." }
 } finally { Pop-Location }
-New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-$OutDir = (Resolve-Path -LiteralPath $OutDir).Path
-if (Test-Path (Join-Path $OutDir 'otzaria-windows-signing.pfx')) { throw "Refusing to overwrite an existing certificate in $OutDir." }
-
 if ($Production) {
   if (-not $PasswordFile -or -not (Test-Path -LiteralPath $PasswordFile)) { throw '-Production needs -PasswordFile.' }
   $plain = (Get-Content -LiteralPath $PasswordFile -TotalCount 1)
@@ -49,6 +47,9 @@ if ($Production) {
   $bytes = New-Object byte[] 24
   [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
   $plain = [Convert]::ToBase64String($bytes)
+}
+New-Item -ItemType Directory -Path $OutDir | Out-Null
+if ($Test) {
   Set-Content -LiteralPath (Join-Path $OutDir 'test.password') -Value $plain -NoNewline
 }
 $secure = ConvertTo-SecureString -String $plain -AsPlainText -Force

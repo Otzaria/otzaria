@@ -11,7 +11,7 @@
 #   --production   requires a passphrase file. Run on an offline, trusted
 #                  machine, by the key owner, never inside CI or an AI session.
 #
-# DIR must be OUTSIDE any git checkout: private keys must never be committable.
+# DIR must be new and OUTSIDE any git checkout.
 # Nothing secret is printed. Written to DIR:
 #   otzaria-release-signing-key.asc   public key (publish)
 #   release-signing-subkey.secret.asc secret SUBKEY only  -> GitHub secret
@@ -24,8 +24,7 @@ mode=""; out=""; passfile=""; primary_expiry="5y"; subkey_expiry="1y"
 while [ $# -gt 0 ]; do
   case "$1" in
     --out) out=${2:?}; shift 2 ;;
-    --test) mode=test; shift ;;
-    --production) mode=production; shift ;;
+    --test|--production) [ -z "$mode" ] || { echo "choose exactly one mode" >&2; exit 2; }; mode=${1#--}; shift ;;
     --passphrase-file) passfile=${2:?}; shift 2 ;;
     --primary-expiry) primary_expiry=${2:?}; shift 2 ;;
     --subkey-expiry) subkey_expiry=${2:?}; shift 2 ;;
@@ -35,23 +34,25 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$mode" ] || { echo "choose --test or --production" >&2; exit 2; }
 [ -n "$out" ] || { echo "--out DIR is required" >&2; exit 2; }
-if [ "$mode" = production ] && [ ! -s "$passfile" ]; then
-  echo "--production needs --passphrase-file with a non-empty passphrase" >&2; exit 2
+if [ "$mode" = production ]; then
+  if [ ! -f "$passfile" ] || ! password=$(head -n 1 <"$passfile" | tr -d '\r\n') || [ -z "$password" ]; then
+    echo "--production needs --passphrase-file with a non-empty first line" >&2; exit 2
+  fi
 fi
 command -v gpg >/dev/null || { echo "gpg is not installed" >&2; exit 2; }
+command -v git >/dev/null || { echo "git is not installed" >&2; exit 2; }
 
 # Check the nearest existing ancestor first: never create a key directory inside a repo.
 probe=$out
-while [ ! -d "$probe" ]; do probe=$(dirname "$probe"); done
+while [ ! -d "$probe" ]; do probe=$(dirname -- "$probe"); done
 if git -C "$probe" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   echo "refusing: $out is inside a git work tree. Choose a directory outside any repository." >&2
   exit 2
 fi
-mkdir -p "$out"
-out=$(cd "$out" && pwd)
-if [ -e "$out/otzaria-release-signing-key.asc" ]; then
-  echo "refusing to overwrite an existing key set in $out" >&2; exit 2
-fi
+umask 077
+mkdir -p -- "$(dirname -- "$out")"
+mkdir -- "$out" || { echo "--out must be a new directory" >&2; exit 2; }
+out=$(cd "$out" && pwd -P)
 
 home=$(mktemp -d)
 chmod 700 "$home"
@@ -61,7 +62,9 @@ trap cleanup EXIT
 if [ "$mode" = test ]; then
   : >"$home/pass"; label="Otzaria Release Signing (TEST)"
 else
-  cp "$passfile" "$home/pass"; label="Otzaria Release Signing"
+  printf '%s' "$password" >"$home/pass"
+  unset password
+  label="Otzaria Release Signing"
 fi
 chmod 600 "$home/pass"
 G=(gpg --homedir "$home" --batch --yes --pinentry-mode loopback --passphrase-file "$home/pass")
@@ -74,7 +77,6 @@ primary=$("${G[@]}" --list-keys --with-colons | awk -F: '$1=="fpr"{print $10; ex
 subkey=$("${G[@]}" --list-keys --with-colons | awk -F: '$1=="sub"{s=1} s&&$1=="fpr"{print $10; exit}')
 [ -n "$primary" ] && [ -n "$subkey" ] || { echo "could not read the generated fingerprints" >&2; exit 1; }
 
-umask 077
 "${G[@]}" --armor --export "$primary" >"$out/otzaria-release-signing-key.asc"
 "${G[@]}" --armor --export-secret-subkeys "$subkey!" >"$out/release-signing-subkey.secret.asc"
 "${G[@]}" --armor --export-secret-keys "$primary" >"$out/primary-key.secret.asc"

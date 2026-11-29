@@ -41,9 +41,12 @@ class SecretGuardTest(unittest.TestCase):
         ]
         self.assertEqual(secret_guard.scan(self.root, names), [])
 
-    def test_allowlisted_third_party_paths_are_skipped(self):
-        name = self.write("assets/ca/x.keystore", b"")
-        self.assertEqual(secret_guard.scan(self.root, [name]), [])
+    def test_ca_directory_allows_certificates_but_detects_private_material(self):
+        cert = self.write("assets/ca/public.pem", f"{BEGIN}CERTIFICATE-----\n")
+        key = self.write("assets/ca/private.pem", f"{BEGIN}PRIVATE KEY-----\n")
+        findings = secret_guard.scan(self.root, [cert, key])
+        self.assertEqual(len(findings), 1)
+        self.assertIn(key, findings[0])
 
     def test_missing_file_is_ignored(self):
         self.assertEqual(secret_guard.scan(self.root, ["gone.txt"]), [])
@@ -79,6 +82,11 @@ class KeyExpiryTest(unittest.TestCase):
 
     def test_fail_within_makes_a_production_key_fail(self):
         _, failed = self.run_eval(self.key("2026-06-05"), fail_within=7)
+        self.assertTrue(failed)
+
+    def test_custom_failure_threshold_can_exceed_the_narrowest_warning(self):
+        messages, failed = self.run_eval(self.key("2026-06-21"), fail_within=30)
+        self.assertEqual(messages[0][0], "error")
         self.assertTrue(failed)
 
     def test_expired_production_key_fails(self):
