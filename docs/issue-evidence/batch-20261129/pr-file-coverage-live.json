@@ -1,11 +1,11 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 21:27:05 UTC",
+  "as_of": "2026-11-29 21:43:58 UTC",
   "rows": [
     {
       "number": 6348,
       "title": "גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308)",
-      "head": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
+      "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -58,7 +58,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 21:27:05 UTC"
+      "checked_at": "2026-11-29 21:43:58 UTC"
     },
     {
       "number": 6347,
@@ -130,7 +130,7 @@
     {
       "number": 6341,
       "title": "קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318)",
-      "head": "fbf885e1c112493b8fd7c0bd363163c51a401a8b",
+      "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -164,12 +164,17 @@
         "test/navigation/main_window_attached_book_reveal_test.dart",
         "test/pdf_book/pdf_commentators_tab_screen_test.dart",
         "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+        "test/plugins/storage/plugin_system_database_groups_test.dart",
         "test/printing/printing_screen_export_profile_test.dart",
         "test/release/android_release_workflow_test.dart",
         "test/release/release_draft_workflow_test.dart",
         "test/release/update_packages_workflow_test.dart",
         "test/settings/engine/settings_repository_all_keys_test.dart",
         "test/settings/tab_commentary_font_settings_test.dart",
+        "test/tabs/reading_screen_move_tab_state_test.dart",
+        "test/tabs/reading_screen_notes_bloc_per_pane_test.dart",
+        "test/tabs/reading_screen_offscreen_tab_open_test.dart",
+        "test/tabs/reading_screen_split_drop_test.dart",
         "test/tabs/tab_commentary_font_sizes_test.dart",
         "test/text_book/view/commentators_tab_zoom_test.dart",
         "test/text_book/view/page_shape/page_shape_tab_commentary_font_test.dart",
@@ -185,8 +190,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 21:03:51 UTC",
-      "head_review_note": "External9formatter-only blobs verified by worker_b; filenames unchanged"
+      "checked_at": "2026-11-29 21:43:58 UTC"
     },
     {
       "number": 6338,
@@ -3483,9 +3487,9 @@
     },
     {
       "number": 2788,
-      "title": "תנ\"ך בקריאה רציפה: «כמסורה» — פרק ופסוק בגליון, פרשה ועלייה בצד, פסקה בפתוחה",
-      "head": "cf9096007504d38de5e129a47f63f72991236157",
-      "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "title": "מקרא «כמסורה» (שלב 1): צורת המקרא המסורתית בקריאה רציפה",
+      "head": "e69610553b363666bd3f1df94f4bee74586406e2",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "lib/settings/engine/settings_bloc.dart",
         "lib/settings/engine/settings_event.dart",
@@ -3498,27 +3502,31 @@
         "lib/text_book/bloc/text_book_bloc.dart",
         "lib/text_book/bloc/text_book_event.dart",
         "lib/text_book/bloc/text_book_state.dart",
-        "lib/text_book/utils/mikra_citation.dart",
         "lib/text_book/utils/mikra_selection.dart",
+        "lib/text_book/utils/mikra_songs.dart",
+        "lib/text_book/utils/mikra_songs.g.dart",
         "lib/text_book/utils/mikra_structure.dart",
         "lib/text_book/utils/per_book_display_settings.dart",
-        "lib/text_book/utils/reader_paragraph_copy.dart",
         "lib/text_book/utils/reading_layout.dart",
         "lib/text_book/view/combined_view/combined_book_screen.dart",
         "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "lib/text_book/view/reader_line/reader_line_item.dart",
         "lib/text_book/view/reader_line/reader_line_render.dart",
         "lib/text_book/view/reader_line/reader_line_spec.dart",
+        "lib/text_book/view/reader_line/reader_mikra_song.dart",
         "lib/text_book/view/selection/selected_text_copy.dart",
         "lib/text_book/view/text_book_screen.dart",
         "lib/text_book/view/widgets/continuous_reading_paragraph.dart",
         "lib/widgets/navigation/responsive_action_bar.dart",
         "test/fixtures/mikra_structure_vectors.json",
         "test/text_book/utils/mikra_selection_test.dart",
+        "test/text_book/utils/mikra_songs_test.dart",
         "test/text_book/utils/mikra_structure_test.dart",
         "test/text_book/utils/mikra_vectors_test.dart",
         "test/text_book/utils/per_book_display_settings_test.dart",
         "test/text_book/view/reader_line/mikra_reader_test.dart"
-      ]
+      ],
+      "checked_at": "2026-11-29 21:43:58 UTC"
     },
     {
       "number": 2726,
@@ -3531,5 +3539,5 @@
     }
   ],
   "errors": [],
-  "full_inventory_as_of": "2026-11-29 21:10:30 UTC"
+  "full_inventory_as_of": "2026-11-29 21:41:18 UTC"
 }
