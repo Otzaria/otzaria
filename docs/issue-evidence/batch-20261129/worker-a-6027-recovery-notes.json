@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 18:35:11 UTC",
+  "recorded_at": "2026-11-29T18:51:00Z",
   "status": "6298 Ready after final-head CI; 5272 full-source/ID/link/version regression WIP under review; then functional 5639 option and 4453.",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -781,220 +781,280 @@
     "next": "Do not publish duplicate; WIP remains archived."
   },
   "active_next_pr": {
-    "issue": 6020,
-    "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
-    "tree": "7944942a50aeab07ab7a819a2e6cb63b5f4a749e",
-    "branch": "codex/6020-resolve-history-location-labels",
-    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
-    "entries": [
-      {
-        "path": "lib/history/utils/history_location_resolver.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "912e33d0db57bcde53449b8d03d331b3e0c92992"
-      },
-      {
-        "path": "lib/history/view/history_screen.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "21dcf52dc29f67192b5cbb6ab2c05315b1223de7"
-      },
-      {
-        "path": "lib/bookmarks/utils/bookmark_location.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "0de5f9b6f9001e8682d6ef045303400e85082c7b"
-      },
-      {
-        "path": "test/history/history_location_resolver_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "b44ec607f424d424752c6826e08bd22fe713ac5a"
-      },
-      {
-        "path": "test/history/view/history_location_display_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "045f1f8707f8fe30c8348e2a9bcd5abe6b009e04"
-      }
-    ],
-    "status": "draft_external_head_ci_running",
+    "issue": 3855,
+    "pr": 6325,
+    "url": "https://github.com/Otzaria/otzaria/pull/6325",
+    "status": "draft_ci_running",
+    "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
+    "tree": "5310af398ad729a23aa127f12c344963156e2658",
+    "branch": "codex/wip-3855-desktop-top-navigation-20261129",
+    "base": "dev",
+    "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "reviewedFeatureHead": "598b9e6fde2716d18973a962571ccd3fa38e5bef",
+    "featureBlobsUnchanged": true,
+    "printingSupport": "e464da68852c41ddd78efb40a78596de821b0427",
     "localExecution": false,
-    "tests": "19 unit/repository + 13 widget cases authored; not executed locally.",
-    "pr": 6310,
-    "reviews": "B production and C fixtures clean; no local execution",
-    "url": "https://github.com/Otzaria/otzaria/pull/6310",
-    "updatedAt": "2026-11-29 17:38:01 UTC",
-    "previousHead": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
-    "previousCi": {
-      "run": 46288032986,
-      "attempt": 2,
-      "resolver": "19/19 passed in shard1 job141425176225",
-      "widgets": "12/13 passed; the fallback matcher counted EditableText plus the row Text. Same reproducible assertion in initial run and retry.",
-      "other": "Windows, all four other shards, both builds, Goldens and signing workflows passed.",
-      "analyze": "4 diagnostics: two initializing formals, redundant foundation import, redundant cast."
-    },
-    "correction": {
-      "commits": [
-        "47dd8d1173eee900363418d0ed3bcc710ff97d1d",
-        "ca3d8d1b500ab0de2e69af9589e71440d635d432"
-      ],
-      "review": "B static review clean for analyzer and exact Text finder; input query separately asserted.",
-      "localExecution": false,
-      "newHeadCi": "pending"
-    },
-    "ciProof": {
-      "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
-      "run": 46290342913,
-      "attempt": 1,
-      "proof": [
-        {
-          "job": 141432351696,
-          "path": "test/history/view/history_location_display_test.dart",
-          "passed": 13
-        },
-        {
-          "job": 141432351681,
-          "path": "test/history/history_location_resolver_test.dart",
-          "passed": 19
-        }
-      ],
-      "newTestRetries": 0,
-      "pending": "Failed: shard2 job141432351801 cancelled after two10min printing fixture timeouts, second reentrant runAsync. Production/test printing blobs unchanged fromdev; investigation active, no rerun orReady."
-    },
-    "printingSupport": {
-      "head": "e464da68852c41ddd78efb40a78596de821b0427",
-      "tree": "575a188a9186d7a65465744b40876fa9f011c9a8",
-      "parent": "19e00a16531e7121cfbf146af42b7857e974dff3",
-      "blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
-      "path": "test/printing/printing_screen_export_profile_test.dart",
-      "source": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
-      "branch": "codex/ci-printing-export-profile-wait-20261129",
-      "review": "C static delta review clean",
-      "localExecution": false,
-      "ci": "Pending original PR6310 current-head CI"
+    "authoredCases": 54,
+    "review": "B settings/main/titlebar/frame plus related fixtures; C menu/tour/lifecycle plus related fixtures. All concrete findings fixed and reviewed.",
+    "initialFlutterRun": 46297834271,
+    "runCi": true,
+    "overlap6323": {
+      "head": "18d14df841b9db20046f33f6a8a3c48d904418de",
+      "path": "lib/navigation/view/main_window_screen.dart",
+      "finding": "cardId added to OpenSettingsTabAction/openTab at a distinct hunk; current top navigation and tour changes preserve this unrelated section."
     }
   },
   "next_investigation": {
-    "head": "598b9e6fde2716d18973a962571ccd3fa38e5bef",
-    "tree": "947c52fea948eab345a1fc6492d6f94f673f3526",
-    "branch": "codex/wip-3855-desktop-top-navigation-20261129",
-    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
-    "entries": [
-      {
-        "path": "lib/settings/engine/settings_repository.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "21bac7d3b23610046d8bb81458ad2a45453f160b"
-      },
-      {
-        "path": "lib/settings/engine/settings_state.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "95339bb1439999c882f4231d30e8a7938e281aef"
-      },
-      {
-        "path": "lib/settings/engine/settings_event.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "06a4ecad10385e6e9c524a8563a11f1669d9a102"
-      },
-      {
-        "path": "lib/settings/engine/settings_bloc.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "fcaaaa71286b4ddaabbf4b196393f806d25ea83e"
-      },
-      {
-        "path": "lib/settings/tabs/design_settings_tab.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "eab86af4cc5c2b8c7f15a2e4526617fac717bd17"
-      },
-      {
-        "path": "lib/settings/l10n/settings_en.arb",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "92c0e62da06ca1af3081c46ed31cd13ea8360189"
-      },
-      {
-        "path": "lib/settings/l10n/settings_catalogs.g.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "2bd55b94255a55d1bf5df1567cb24bb49c613239"
-      },
-      {
-        "path": "lib/navigation/view/custom_title_bar.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "4cd9bead152fa4f40512aea8caa5f2c6364d6518"
-      },
-      {
-        "path": "lib/navigation/view/main_window_screen.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "8e209327816e9ac7aa2658a021a824921fa6c556"
-      },
-      {
-        "path": "lib/navigation/view/widgets/main_navigation_frame.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "f1ca7278f3aecb3af7619fd4dbe0cce56aba66d7"
-      },
-      {
-        "path": "lib/navigation/view/widgets/desktop_top_navigation.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "c59d44cedd9379bbdf7cfd53151d1d2b2fff0ad5"
-      },
-      {
-        "path": "test/settings/desktop_top_navigation_settings_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "d029eacd524765da2a6a06dca4867cd8f29a562c"
-      },
-      {
-        "path": "test/navigation/desktop_top_navigation_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "e23770e6576d1eaa3769e652bd948274d8d5813a"
-      },
-      {
-        "path": "test/navigation/main_navigation_frame_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "372071258b124b25d78924036e26e16a6f6afa86"
-      },
-      {
-        "path": "test/navigation/desktop_top_navigation_title_bar_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "3d644fa4d69f61c3c4d4d79e7b36a77f658f27f2"
-      }
-    ],
-    "status": "production_and_fixture_static_reviews_clean_tests_unrun_no_pr",
-    "localExecution": false,
-    "previous": "81eab4df29a933cc4d8d622c9e765643e81ef789",
-    "cleanupReview": "C suggested Future.wait and finally disposing window changes; implemented",
-    "reviews": {
-      "B": "Production settings/main/titlebar/frame and settings/frame fixtures clean",
-      "C": "Production menu/tour and menu/titlebar fixtures clean; record mismatch and cleanup findings fixed in81e/598"
+    "issue": 6237,
+    "status": "research_preparing_integrated_geonim_group",
+    "claimedByRoot": {
+      "login": "yom-chadash",
+      "at": "2026-11-29T18:38:20Z"
     },
-    "overlapReviews": {
-      "pr5740": {
-        "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
-        "review": "Read actual hunks in title bar, main window and settings engine. Changes concern dialog teardown, plugin theme/fullscreen wrapper and commentary pane default width. None edits top-navigation layout, callbacks, tour target handoff or the new preference. Existing whole-branch conflicts are not assessed; generated catalog additions require retention and regeneration.",
-        "localMergeExecution": false
-      },
-      "pr6319": {
-        "head": "d256b3f2515ccd7067669546e521734c315020f8",
-        "finding": "settings_repository hunk is the identical shared allKeys documentation support; settings_state adds textMaxWidthForBook after lineHeightForBook, disjoint from desktopNavigationOnTop state/event fields.",
-        "runtimeCombined": false
-      },
-      "pr6225": "Neighboring insertion sites in settings engine/state/design card: preserve both independent preferences when merging. Generated catalogs need both keys and regeneration."
-    }
+    "scope": "Explicit Geonim generation and Emunot VeDeot classification, separate from within-era chronology / issue6002",
+    "codeFindings": {
+      "enum": "CommentaryEra has no Geonim; unknown falls back toother",
+      "split": "text_manipulation _eraCategories independently excludes Geonim",
+      "generationCache": "Derives order map from CommentaryEra.values",
+      "indexFacets": "period strings derive from enum after generation cache",
+      "selectionSorting": "PR6304 consumes ordered groups only; no per-year logic"
+    },
+    "metadata": {
+      "explicitGaonicSubtypes": 19,
+      "saadiaRows": 9,
+      "reportedBook": "האמונות והדעות",
+      "currentGeneration": "ראשונים",
+      "currentSubtype": "",
+      "sourceRowYears": [
+        "882",
+        "942"
+      ],
+      "warning": "Do not infer all Geonim by title regex; metadata has later compilations including אוצר הגאונים and תשובת הגאונים whose existing era remains Acharonim.",
+      "candidateRows": [
+        {
+          "title": "אגרת רב שרירא גאון",
+          "author": "רב שרירא גאון",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "אלדד הדני",
+          "author": "",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "דקדוקי הטעמים",
+          "author": "",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "האמונות והדעות",
+          "author": "רב סעדיה גאון",
+          "generation": "ראשונים",
+          "subgeneration": ""
+        },
+        {
+          "title": "הערות על משפטי שבועות",
+          "author": "רב האי גאון",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "הערות על משפטי שבועות - הערות סיום",
+          "author": "רב האי גאון",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "הערות על שיר הדינין",
+          "author": "רב האי גאון",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "הערות על שיר משפטי שבועות",
+          "author": "רב האי גאון",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "חבור יפה מהישועה",
+          "author": "רב ניסים גאון",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "משפטי שבועות",
+          "author": "רב האי גאון",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "משפטי שבועות (נוסח כתב היד)",
+          "author": "רב האי גאון",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "סדר תנאים ואמוראים",
+          "author": "",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "ספר המצוות לרס\"ג",
+          "author": "רב סעדיה גאון",
+          "generation": "ראשונים",
+          "subgeneration": ""
+        },
+        {
+          "title": "ספר שבעים המילים הבודדות",
+          "author": "רב סעדיה גאון",
+          "generation": "ראשונים",
+          "subgeneration": ""
+        },
+        {
+          "title": "רב נסים גאון על מסכת ברכות",
+          "author": "רב נסים גאון",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "רב נסים גאון על מסכת עירובין",
+          "author": "רב נסים גאון",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "רב נסים גאון על מסכת שבת",
+          "author": "רב נסים גאון",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "רבינו סעדיה גאון על נחמיה",
+          "author": "רב סעדיה גאון",
+          "generation": "ראשונים",
+          "subgeneration": ""
+        },
+        {
+          "title": "רס\"ג על ספר יצירה",
+          "author": "רב סעדיה גאון",
+          "generation": "ראשונים",
+          "subgeneration": ""
+        },
+        {
+          "title": "שיר הדינין",
+          "author": "רב האי גאון",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "שיר משפטי שבועות",
+          "author": "רב האי גאון",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "שרח - ליקוטים מפי רס״ג והוספות",
+          "author": "רב סעדיה גאון",
+          "generation": "ראשונים",
+          "subgeneration": ""
+        },
+        {
+          "title": "תורת הגאונים - בראשית",
+          "author": "הרב ישי רונן",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "תורת הגאונים - ישעיה",
+          "author": "הרב ישי רונן",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        },
+        {
+          "title": "תפסיר רס\"ג",
+          "author": "רב סעדיה גאון",
+          "generation": "ראשונים",
+          "subgeneration": ""
+        },
+        {
+          "title": "תפסיר רס״ג למגילת אסתר",
+          "author": "רב סעדיה גאון",
+          "generation": "ראשונים",
+          "subgeneration": ""
+        },
+        {
+          "title": "תרגום ותפסיר רס״ג",
+          "author": "רב סעדיה גאון",
+          "generation": "ראשונים",
+          "subgeneration": ""
+        },
+        {
+          "title": "תשובות רב נטרונאי גאון",
+          "author": "",
+          "generation": "ראשונים",
+          "subgeneration": "גאונים"
+        }
+      ],
+      "exclusions": [
+        {
+          "title": "אוצר הגאונים ברכות",
+          "author": "הרב בנימין מנשה לוין",
+          "generation": "אחרונים"
+        },
+        {
+          "title": "אספת גאונים",
+          "author": "",
+          "generation": "אחרונים"
+        },
+        {
+          "title": "דברי גאונים",
+          "author": "",
+          "generation": "אחרונים"
+        },
+        {
+          "title": "תשובת הגאונים (מהר״ל, והרב יעקב בן הרב יצחק הלוי פולק)",
+          "author": "",
+          "generation": "אחרונים"
+        }
+      ]
+    },
+    "questionsToResolve": [
+      "exact taxonomy source/target category for reported book and identity-preserving move",
+      "scope of normalizing explicit existing subtype rows versus only reported book",
+      "all enum/index/order consumers and tests, including attached libraries/index facets",
+      "existing generator/library CI guards for generationName and data moves"
+    ],
+    "noLocalExecution": true,
+    "noFeatureBranch": true,
+    "categoryMove": {
+      "title": "האמונות והדעות",
+      "source": "מחשבת ישראל/ראשונים",
+      "destination": "מחשבת ישראל/גאונים",
+      "verifiedSource": "ForDB/sefaria_metadata_changes.csv",
+      "consumer": "applyBookMove updates categoryId only and requires a unique title+source; existing destination leaf is reused or created with stable BookMoveLeafIds"
+    },
+    "noChronologicalSort": true,
+    "scopeRefs": true,
+    "scopeNote": "Covers the requested Geonim distinction. Optional sorting inside subcategories (part a) is separate; do not close the full issue merely for part b.",
+    "anticipatedPaths": {
+      "app": [
+        "lib/services/commentary_service.dart",
+        "lib/utils/text/text_manipulation.dart",
+        "test/services/commentary_group_era_sort_test.dart",
+        "test/utils/split_by_era_test.dart",
+        "test/data/cache/generation_cache_warm_up_test.dart"
+      ],
+      "data": [
+        "ForDB/book_info.csv",
+        "ForDB/book_moves.csv"
+      ]
+    },
+    "nextAfter6325": true
   },
   "completed_since_previous_checkpoint": [
     {
@@ -1323,7 +1383,7 @@
         "https://github.com/Otzaria/otzaria-library/blob/main/ForDB/README.md",
         "https://otzaria.org/api/app-reports/images/HnYS_U2YuMoG3UpOq_fdY-HpwEM3hpl6"
       ],
-      "access": "The screenshot and administrator report are not readable through available web tools. book_info_identity.json is2.9MB; fetch_file returned empty oversized content and raw fetch rejected it. Code search absence is not treated as proof against an identity mapping.",
+      "access": "The screenshot and administrator report remain unavailable via the web tool. Direct fetch_blob successfully read book_info_identity.json: it contains rename event IDs, not a deployed bookId/source/version mapping. Event3153 is unrelated and was not mistaken for book3153.",
       "coverage": {
         "checkedAt": "2026-11-29 18:27:52 UTC",
         "method": "Manager inspected titles and bodies of all open PRs",
@@ -1338,7 +1398,15 @@
         "scope": "Not historical PRs, PR comments, or proof against semantic overlap without the issue number."
       },
       "next": "Resolve deployed book3153 to exact source/version and obtain one indicated heading+numbered paragraph. Inspect whether source markup already distinguishes editorial headings; then implement a guarded importer/rendering correction preserving line IDs. Do not infer edition or heading style from the title alone.",
-      "codeChange": false
+      "codeChange": false,
+      "identityFile": {
+        "schemaVersion": 1,
+        "eventCount": 6656,
+        "matchedTitleEvents": 5,
+        "numeric3153IsRenameEvent": true,
+        "blob": "535b55089f0ef19d0112af23760c07ce5b885963"
+      },
+      "metadata": "sefaria_metadata_changes.csv contains the title under מחשבת ישראל>ראשונים and generic description, but not the requested heading/number sample or selected source edition."
     },
     "6317": {
       "issue": "https://github.com/Otzaria/otzaria/issues/6317",
@@ -2169,7 +2237,7 @@
   "active_ci_recovery": {
     "pr": 6310,
     "featureHead": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
-    "status": "external_regression_refinement_preserved_ci_running",
+    "status": "resolved_ready",
     "support": {
       "head": "19e00a16531e7121cfbf146af42b7857e974dff3",
       "tree": "d5933e455f776abeba4308c58ac77804c155974b",
@@ -2219,11 +2287,52 @@
       }
     },
     "ci": {
-      "run": 46295333927,
+      "pr": 6310,
+      "url": "https://github.com/Otzaria/otzaria/pull/6310",
+      "issue": 6020,
+      "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true,
+      "status": "ready_all_current_head_ci_success",
+      "localExecution": false,
+      "flutterRun": 46295333927,
+      "featureProof": [
+        {
+          "job": 141448150644,
+          "file": "history_location_resolver_test.dart",
+          "passed": 19
+        },
+        {
+          "job": 141448150699,
+          "file": "history_screen_location_test.dart",
+          "passed": 13
+        }
+      ],
+      "printingProof": {
+        "job": 141448150788,
+        "file": "printing_screen_export_profile_test.dart",
+        "passed": 11
+      },
       "attempt": 1,
-      "status": "in_progress",
-      "allSigning": "success",
-      "localExecution": false
+      "featureAndPrintingRetry": false,
+      "workflowsVerified": 8,
+      "checksVerified": {
+        "success": 37,
+        "skipped": 3
+      },
+      "postReadyRootAudit": {
+        "at": "2026-11-29T18:49:15Z",
+        "workflows": 9,
+        "checks": {
+          "success": 37,
+          "skipped": 5
+        },
+        "pending": 0,
+        "bad": 0
+      },
+      "proofMethod": "Read named cases in the original GitHub Actions logs for all32 history and all11 printing cases, then verified complete workflow jobs/checks and live PR head before Ready."
     }
   },
   "completed_1172": {
@@ -3001,5 +3110,173 @@
   "newly_added_queue": [
     6317,
     6293
-  ]
+  ],
+  "completed_6020": {
+    "issue": 6020,
+    "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+    "tree": "7944942a50aeab07ab7a819a2e6cb63b5f4a749e",
+    "branch": "codex/6020-resolve-history-location-labels",
+    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+    "entries": [
+      {
+        "path": "lib/history/utils/history_location_resolver.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "912e33d0db57bcde53449b8d03d331b3e0c92992"
+      },
+      {
+        "path": "lib/history/view/history_screen.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "21dcf52dc29f67192b5cbb6ab2c05315b1223de7"
+      },
+      {
+        "path": "lib/bookmarks/utils/bookmark_location.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "0de5f9b6f9001e8682d6ef045303400e85082c7b"
+      },
+      {
+        "path": "test/history/history_location_resolver_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "b44ec607f424d424752c6826e08bd22fe713ac5a"
+      },
+      {
+        "path": "test/history/view/history_location_display_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "045f1f8707f8fe30c8348e2a9bcd5abe6b009e04"
+      }
+    ],
+    "status": "ready_all_current_head_ci_success",
+    "localExecution": false,
+    "tests": "19 unit/repository + 13 widget cases authored; not executed locally.",
+    "pr": 6310,
+    "reviews": "B production and C fixtures clean; no local execution",
+    "url": "https://github.com/Otzaria/otzaria/pull/6310",
+    "updatedAt": "2026-11-29 17:38:01 UTC",
+    "previousHead": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
+    "previousCi": {
+      "run": 46288032986,
+      "attempt": 2,
+      "resolver": "19/19 passed in shard1 job141425176225",
+      "widgets": "12/13 passed; the fallback matcher counted EditableText plus the row Text. Same reproducible assertion in initial run and retry.",
+      "other": "Windows, all four other shards, both builds, Goldens and signing workflows passed.",
+      "analyze": "4 diagnostics: two initializing formals, redundant foundation import, redundant cast."
+    },
+    "correction": {
+      "commits": [
+        "47dd8d1173eee900363418d0ed3bcc710ff97d1d",
+        "ca3d8d1b500ab0de2e69af9589e71440d635d432"
+      ],
+      "review": "B static review clean for analyzer and exact Text finder; input query separately asserted.",
+      "localExecution": false,
+      "newHeadCi": "pending"
+    },
+    "ciProof": {
+      "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+      "run": 46290342913,
+      "attempt": 1,
+      "proof": [
+        {
+          "job": 141432351696,
+          "path": "test/history/view/history_location_display_test.dart",
+          "passed": 13
+        },
+        {
+          "job": 141432351681,
+          "path": "test/history/history_location_resolver_test.dart",
+          "passed": 19
+        }
+      ],
+      "newTestRetries": 0,
+      "pending": "Failed: shard2 job141432351801 cancelled after two10min printing fixture timeouts, second reentrant runAsync. Production/test printing blobs unchanged fromdev; investigation active, no rerun orReady."
+    },
+    "printingSupport": {
+      "head": "e464da68852c41ddd78efb40a78596de821b0427",
+      "tree": "575a188a9186d7a65465744b40876fa9f011c9a8",
+      "parent": "19e00a16531e7121cfbf146af42b7857e974dff3",
+      "blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
+      "path": "test/printing/printing_screen_export_profile_test.dart",
+      "source": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+      "branch": "codex/ci-printing-export-profile-wait-20261129",
+      "review": "C static delta review clean",
+      "localExecution": false,
+      "ci": {
+        "status": "passed",
+        "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+        "run": 46295333927,
+        "job": 141448150788,
+        "passed": 11,
+        "attempt": 1,
+        "blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec"
+      }
+    },
+    "state": "open",
+    "draft": false,
+    "merged": false,
+    "mergeable": true,
+    "flutterRun": 46295333927,
+    "featureProof": [
+      {
+        "job": 141448150644,
+        "file": "history_location_resolver_test.dart",
+        "passed": 19
+      },
+      {
+        "job": 141448150699,
+        "file": "history_screen_location_test.dart",
+        "passed": 13
+      }
+    ],
+    "printingProof": {
+      "job": 141448150788,
+      "file": "printing_screen_export_profile_test.dart",
+      "passed": 11
+    },
+    "attempt": 1,
+    "featureAndPrintingRetry": false,
+    "workflowsVerified": 8,
+    "checksVerified": {
+      "success": 37,
+      "skipped": 3
+    },
+    "postReadyRootAudit": {
+      "at": "2026-11-29T18:49:15Z",
+      "workflows": 9,
+      "checks": {
+        "success": 37,
+        "skipped": 5
+      },
+      "pending": 0,
+      "bad": 0
+    },
+    "proofMethod": "Read named cases in the original GitHub Actions logs for all32 history and all11 printing cases, then verified complete workflow jobs/checks and live PR head before Ready."
+  },
+  "desktop_navigation": {
+    "issue": 3855,
+    "pr": 6325,
+    "url": "https://github.com/Otzaria/otzaria/pull/6325",
+    "status": "draft_ci_running",
+    "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
+    "tree": "5310af398ad729a23aa127f12c344963156e2658",
+    "branch": "codex/wip-3855-desktop-top-navigation-20261129",
+    "base": "dev",
+    "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "reviewedFeatureHead": "598b9e6fde2716d18973a962571ccd3fa38e5bef",
+    "featureBlobsUnchanged": true,
+    "printingSupport": "e464da68852c41ddd78efb40a78596de821b0427",
+    "localExecution": false,
+    "authoredCases": 54,
+    "review": "B settings/main/titlebar/frame plus related fixtures; C menu/tour/lifecycle plus related fixtures. All concrete findings fixed and reviewed.",
+    "initialFlutterRun": 46297834271,
+    "runCi": true,
+    "overlap6323": {
+      "head": "18d14df841b9db20046f33f6a8a3c48d904418de",
+      "path": "lib/navigation/view/main_window_screen.dart",
+      "finding": "cardId added to OpenSettingsTabAction/openTab at a distinct hunk; current top navigation and tour changes preserve this unrelated section."
+    }
+  }
 }
