@@ -18,6 +18,7 @@ import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/library_update/repository/library_update_repository.dart';
 import 'package:otzaria/library_update/services/library_access_gate.dart';
+import 'package:otzaria/library_update/services/library_db_locks.dart';
 import 'package:otzaria/library_update/services/library_runtime_refresh_service.dart';
 import 'package:otzaria/library_update/services/streaming_patch_downloader.dart';
 import 'package:otzaria/library_update/services/update_sqlite_setup.dart';
@@ -1905,6 +1906,350 @@ void main() {
     timeout: const Timeout(Duration(seconds: 30)),
   );
 
+  group('נעילת מסד בהחלת דלתא (issue #5955)', () {
+    const fastLocks = LibraryUpdateLockPolicy(
+      journalModeBusyTimeout: Duration(milliseconds: 200),
+      writeLockBusyTimeout: Duration(milliseconds: 100),
+      writeLockAttempts: 2,
+      writeLockRetryDelay: Duration(milliseconds: 50),
+    );
+
+    late String dbPath;
+    late String patchPath;
+    late String expectedPath;
+    late LibraryUpdatePlan plan;
+
+    setUp(() {
+      dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+      expectedPath = p.join(tmp.path, 'expected.db');
+      patchPath = p.join(tmp.path, 'patch-1-2.db');
+      _writeSchema4SourceDb(dbPath, version: 1, sourceName: 'old');
+      _writeSchema4SourceDb(expectedPath, version: 2, sourceName: 'new');
+      _writeSourcePatch(
+        patchPath,
+        fromVersion: 1,
+        toVersion: 2,
+        sourceName: 'new',
+      );
+      plan = _schema4DeltaPlan([
+        _schema4Edge(
+          fromVersion: 1,
+          toVersion: 2,
+          patchName: 'patch-1-2.db',
+          toHash: _logicalHash(expectedPath),
+        ),
+      ]);
+      AppPaths.debugOverrideDataRootPath(tmp.path);
+    });
+
+    tearDown(() => AppPaths.debugOverrideDataRootPath(null));
+
+    LibraryUpdateRepository buildRepository({
+      PatchApplier? applier,
+      LibraryDbRecoveryService recovery = const LibraryDbRecoveryService(),
+      Map<String, String>? patches,
+      LibraryRuntimeRefreshService? refreshService,
+      LibraryUpdateLockPolicy lockPolicy = fastLocks,
+      Future<void> Function()? sqliteTempDirectoryInitializer,
+    }) => LibraryUpdateRepository(
+      fullDbSizeProbe: (_) async => null,
+      discovery: _unusedDiscovery(),
+      downloader: _PatchMapDownloader(
+        patches ?? {'patch-1-2.db': patchPath},
+      ),
+      refreshService: refreshService ?? _NoopRefreshService(),
+      recovery: recovery,
+      dbPathProvider: () => dbPath,
+      dataRootProvider: () async => tmp.path,
+      nowTimestamp: () => '2026-11-28T00:00:00Z',
+      lockPolicy: lockPolicy,
+      applierProvider: applier == null ? null : () async => applier,
+      sqliteTempDirectoryInitializer: sqliteTempDirectoryInitializer,
+    );
+
+    Future<String> readLog() async {
+      await ErrorLogFile.flushPending(timeout: const Duration(seconds: 30));
+      final file = ErrorLogFile.resolveFile();
+      return file.existsSync() ? file.readAsStringSync() : '';
+    }
+
+    TypeMatcher<LibraryUpdateDatabaseBusyException> busyException(
+      String stage,
+    ) => isA<LibraryUpdateDatabaseBusyException>()
+        .having((e) => e.stage, 'stage', stage)
+        .having((e) => e.primaryCode, 'primaryCode', 5)
+        .having((e) => e.cause, 'cause', isA<sqlite3.SqliteException>());
+
+    test('ביטול אחרי תחילת ההכנות עוצר עדכון גם כשה-WAL זמין', () async {
+      var cancelled = false;
+      final repository = buildRepository(
+        sqliteTempDirectoryInitializer: () async => cancelled = true,
+      );
+
+      await expectLater(
+        repository.applyDeltaPlan(plan, isCancelled: () => cancelled),
+        throwsA(isA<PatchDownloadCancelled>()),
+      );
+
+      expect(const LocalDbVersionReader().read(dbPath).dbVersion, 1);
+      expect(SqliteDataProvider.instance.isClosedForExternalWrite, isFalse);
+      expect(_journalMode(dbPath), 'delete');
+    });
+
+    test('נעילה במסד הדלתא שומרת את קוד SQLite בלי לרשום נתיב', () async {
+      final writer = sqlite3.sqlite3.open(patchPath)
+        ..execute('BEGIN EXCLUSIVE');
+      try {
+        await expectLater(
+          buildRepository().applyDeltaPlan(plan),
+          throwsA(
+            busyException('apply').having(
+              (error) => error.extendedCode,
+              'extendedCode',
+              sqliteBusyCode,
+            ),
+          ),
+        );
+        expect(const LocalDbVersionReader().read(dbPath).dbVersion, 1);
+        expect(File(patchPath).existsSync(), isTrue);
+        final log = await readLog();
+        expect(log, contains('Library Update: database busy'));
+        expect(log, isNot(contains(patchPath)));
+      } finally {
+        writer.close();
+      }
+    });
+
+    test(
+      'חיבור לא מנוהל נועל: שגיאה ייעודית לפני כל שינוי, ה-patch נשמר '
+      'והניסיון הבא מצליח',
+      () async {
+        final reader = sqlite3.sqlite3.open(dbPath)
+          ..execute('BEGIN')
+          ..select('SELECT name FROM source');
+        try {
+          await expectLater(
+            buildRepository().applyDeltaPlan(plan),
+            throwsA(busyException('write-lock')),
+          );
+          expect(const LocalDbVersionReader().read(dbPath).dbVersion, 1);
+          expect(_readSourceName(dbPath), 'old');
+          expect(File(patchPath).existsSync(), isTrue);
+          expect(SqliteDataProvider.instance.isClosedForExternalWrite, isFalse);
+          expect(_journalMode(dbPath), 'delete');
+          final log = await readLog();
+          expect(log, contains('Run id:'));
+          expect(log, contains('WAL attempt 1:'));
+          expect(log, contains('WAL attempt 2:'));
+          expect(log, contains('Write-lock attempt 2:'));
+          expect(log, contains('database is locked'));
+        } finally {
+          reader.close();
+        }
+
+        final result = await buildRepository().applyDeltaPlan(plan);
+
+        expect(result.appliedSteps, 1);
+        expect(const LocalDbVersionReader().read(dbPath).dbVersion, 2);
+        expect(_readSourceName(dbPath), 'new');
+      },
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
+
+    test(
+      'נעילה שמשתחררת בין ניסיונות תפיסת הנעילה לא מכשילה את העדכון',
+      () async {
+        final reader = sqlite3.sqlite3.open(dbPath)
+          ..execute('BEGIN')
+          ..select('SELECT name FROM source');
+        final release = Timer(const Duration(milliseconds: 900), reader.close);
+        try {
+          final result = await buildRepository(
+            lockPolicy: const LibraryUpdateLockPolicy(
+              journalModeBusyTimeout: Duration(milliseconds: 200),
+              writeLockBusyTimeout: Duration(milliseconds: 100),
+              writeLockAttempts: 6,
+              writeLockRetryDelay: Duration(milliseconds: 400),
+            ),
+          ).applyDeltaPlan(plan);
+
+          expect(result.appliedSteps, 1);
+          expect(const LocalDbVersionReader().read(dbPath).dbVersion, 2);
+        } finally {
+          if (release.isActive) {
+            release.cancel();
+            reader.close();
+          }
+        }
+      },
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
+
+    test(
+      'BUSY אמיתי בתוך ה-apply ממופה לשגיאה ייעודית, נרשם עם שלב הכשל '
+      'וה-patch נשמר',
+      () async {
+        await expectLater(
+          buildRepository(
+            applier: const _BusyApplier(),
+          ).applyDeltaPlan(plan),
+          throwsA(busyException('apply')),
+        );
+
+        expect(const LocalDbVersionReader().read(dbPath).dbVersion, 1);
+        expect(File(patchPath).existsSync(), isTrue);
+        expect(SqliteDataProvider.instance.isClosedForExternalWrite, isFalse);
+        expect(_journalMode(dbPath), 'delete');
+        final log = await readLog();
+        expect(log, contains('Failure stage: apply'));
+        expect(log, contains('Last apply stage: upserts'));
+        expect(log, contains('Transaction started: true'));
+        expect(log, contains('db_version after failure: 1'));
+        expect(log, contains('Reopen after failure: ok'));
+      },
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
+
+    test(
+      'ביטול בין ניסיונות תפיסת הנעילה עוצר לפני כל שינוי במסד',
+      () async {
+        final reader = sqlite3.sqlite3.open(dbPath)
+          ..execute('BEGIN')
+          ..select('SELECT name FROM source');
+        var cancelled = false;
+        final flip = Timer(
+          const Duration(milliseconds: 800),
+          () => cancelled = true,
+        );
+        try {
+          await expectLater(
+            buildRepository(
+              lockPolicy: const LibraryUpdateLockPolicy(
+                journalModeBusyTimeout: Duration(milliseconds: 200),
+                writeLockBusyTimeout: Duration(milliseconds: 100),
+                writeLockAttempts: 20,
+                writeLockRetryDelay: Duration(milliseconds: 200),
+              ),
+            ).applyDeltaPlan(plan, isCancelled: () => cancelled),
+            throwsA(isA<PatchDownloadCancelled>()),
+          );
+          expect(const LocalDbVersionReader().read(dbPath).dbVersion, 1);
+          expect(SqliteDataProvider.instance.isClosedForExternalWrite, isFalse);
+          expect(_journalMode(dbPath), 'delete');
+        } finally {
+          flip.cancel();
+          reader.close();
+        }
+        await readLog();
+      },
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
+
+    test(
+      'רשומת journal_mode=WAL failed מציגה רק שדות שרלוונטיים לפני ההחלה',
+      () async {
+        final reader = sqlite3.sqlite3.open(dbPath)
+          ..execute('BEGIN')
+          ..select('SELECT name FROM source');
+        try {
+          await expectLater(
+            buildRepository().applyDeltaPlan(plan),
+            throwsA(busyException('write-lock')),
+          );
+        } finally {
+          reader.close();
+        }
+        final entry = (await readLog())
+            .split('=== ')
+            .firstWhere(
+              (e) => e.startsWith('Library Update: journal_mode=WAL failed'),
+            );
+        expect(entry, contains('Run id:'));
+        expect(entry, contains('WAL attempt 2:'));
+        expect(entry, contains('Apply: n/a - not started'));
+        for (final misleading in [
+          'Transaction started',
+          'Rollback:',
+          'db_version after failure',
+          'Attached',
+          'Apply elapsed',
+          'Failure stage',
+          'Last apply stage',
+          'Reopen after failure',
+        ]) {
+          expect(entry, isNot(contains(misleading)));
+        }
+      },
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
+
+    test('כשל ב-rollback לא מסתיר את שגיאת הנעילה המקורית', () async {
+      await expectLater(
+        buildRepository(
+          applier: const _BusyApplier(),
+          recovery: _FailingRollbackRecovery(),
+        ).applyDeltaPlan(plan),
+        throwsA(busyException('apply')),
+      );
+      expect(SqliteDataProvider.instance.isClosedForExternalWrite, isFalse);
+      // הרישום לוג רץ ברקע; בלי להמתין לו ה-tearDown מוחק את התיקייה באמצע כתיבה.
+      final log = await readLog();
+      expect(log, contains('Library Update: database busy'));
+      expect(log, contains('Library Update: cleanup after failed apply'));
+    }, timeout: const Timeout(Duration(seconds: 30)));
+
+    test(
+      'שני צעדים והשני נעול: הראשון נשמר, ה-patch של השני נשמר והחזרה '
+      'ממשיכה ממנו',
+      () async {
+        final expected3 = p.join(tmp.path, 'expected3.db');
+        final patch23 = p.join(tmp.path, 'patch-2-3.db');
+        _writeSchema4SourceDb(expected3, version: 3, sourceName: 'newer');
+        _writeSourcePatch(
+          patch23,
+          fromVersion: 2,
+          toVersion: 3,
+          sourceName: 'newer',
+        );
+        final edge23 = _schema4Edge(
+          fromVersion: 2,
+          toVersion: 3,
+          patchName: 'patch-2-3.db',
+          toHash: _logicalHash(expected3),
+        );
+        final twoSteps = _schema4DeltaPlan([plan.deltaSteps.single, edge23]);
+        final refresh = _NoopRefreshService();
+
+        await expectLater(
+          buildRepository(
+            applier: const _BusyApplier(busyToVersion: 3),
+            patches: {'patch-1-2.db': patchPath, 'patch-2-3.db': patch23},
+            refreshService: refresh,
+          ).applyDeltaPlan(twoSteps),
+          throwsA(
+            isA<PartiallyAppliedLibraryDeltaException>()
+                .having((e) => e.appliedResult.appliedSteps, 'applied', 1)
+                .having((e) => e.cause, 'cause', busyException('apply')),
+          ),
+        );
+        expect(const LocalDbVersionReader().read(dbPath).dbVersion, 2);
+        expect(_readSourceName(dbPath), 'new');
+        expect(refresh.called, isTrue);
+        expect(File(patchPath).existsSync(), isFalse);
+        expect(File(patch23).existsSync(), isTrue);
+
+        final resumed = await buildRepository(
+          patches: {'patch-2-3.db': patch23},
+        ).applyDeltaPlan(_schema4DeltaPlan([edge23]));
+
+        expect(resumed.appliedSteps, 1);
+        expect(const LocalDbVersionReader().read(dbPath).dbVersion, 3);
+        expect(_readSourceName(dbPath), 'newer');
+      },
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
+  });
+
   test(
     'applyDeltaPlan מסמן reconcile מלא כשמשתנה תוכן שאינו ניתן למיפוי לספר',
     () async {
@@ -3068,6 +3413,68 @@ class _FailingFinishRecovery extends LibraryDbRecoveryService {
   @override
   Future<void> finishSuccessAsync(String dbPath) =>
       throw StateError('commit failed');
+}
+
+class _FailingRollbackRecovery extends LibraryDbRecoveryService {
+  @override
+  Future<void> rollback(String dbPath) => throw StateError('rollback failed');
+}
+
+/// applier שנכשל ב-SQLITE_BUSY אמיתי מחיבור מתחרה, בצעד היעד [busyToVersion]
+/// (או בכל צעד); שאר הצעדים מוחלים כרגיל.
+class _BusyApplier extends PatchApplier {
+  const _BusyApplier({this.busyToVersion});
+
+  final int? busyToVersion;
+
+  @override
+  PatchApplyResult apply({
+    required String dbPath,
+    required String patchPath,
+    required DeltaManifest manifest,
+    bool verifyFromHash = true,
+    bool checkForeignKeys = true,
+    bool verifyToHash = true,
+    void Function(String stage)? onStage,
+    void Function(int hashedBytes, int totalBytes)? onVerifyProgress,
+    void Function(int rowsDone, int rowsTotal)? onApplyProgress,
+    int? verifyTotalBytesHint,
+    Map<String, int>? verifyTableBytesHint,
+    bool enablePartialTableVerification = false,
+  }) {
+    if (busyToVersion != null && manifest.toVersion != busyToVersion) {
+      return super.apply(
+        dbPath: dbPath,
+        patchPath: patchPath,
+        manifest: manifest,
+        verifyFromHash: verifyFromHash,
+        checkForeignKeys: checkForeignKeys,
+        verifyToHash: verifyToHash,
+        onStage: onStage,
+        onVerifyProgress: onVerifyProgress,
+        onApplyProgress: onApplyProgress,
+        verifyTotalBytesHint: verifyTotalBytesHint,
+        verifyTableBytesHint: verifyTableBytesHint,
+        enablePartialTableVerification: enablePartialTableVerification,
+      );
+    }
+    onStage?.call('upserts');
+    final holder = sqlite3.sqlite3.open(dbPath)..execute('BEGIN EXCLUSIVE');
+    try {
+      final competitor = sqlite3.sqlite3.open(dbPath)
+        ..execute('PRAGMA busy_timeout = 0');
+      try {
+        competitor.execute('BEGIN IMMEDIATE');
+      } finally {
+        competitor.close();
+      }
+    } finally {
+      holder
+        ..execute('ROLLBACK')
+        ..close();
+    }
+    throw StateError('המתחרה היה אמור להיכשל ב-SQLITE_BUSY');
+  }
 }
 
 class _ThrowingRefreshService extends LibraryRuntimeRefreshService {

@@ -168,6 +168,17 @@ abstract class LibraryMessages {
   static const String libraryRefreshDbBusy =
       'מסד הספרייה בשימוש כרגע. יש לנסות לרענן את הספרייה בעוד רגע.';
 
+  static const String updateDatabaseBusy =
+      'מסד הספרייה בשימוש, ולכן העדכון לא הושלם';
+
+  static const String updateDatabaseBusyDetail =
+      'אפשר לנסות שוב אחרי סיום הפעולות הפעילות, או להפעיל מחדש את התוכנה. '
+      'קובץ העדכון נשמר ואין צורך להוריד אותו מחדש.';
+
+  static const String refreshDatabaseBusyDetail =
+      'הרענון נכשל כי מסד הספרייה בשימוש. אפשר לרענן שוב אחרי סיום הפעולות '
+      'הפעילות, או להפעיל מחדש את התוכנה.';
+
   static const String updateSavedRefreshFailed =
       'העדכון נשמר, אך רענון הספרייה נכשל';
 
