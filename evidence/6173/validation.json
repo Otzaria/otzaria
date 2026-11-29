@@ -1,0 +1,255 @@
+{
+  "issue": 6173,
+  "branch": "codex/6173-highlight-selection-range",
+  "sourceCommit": "4e0597e4dc9a340ce0e5142e5e48bed1ba91bab8",
+  "sourceTree": "4f2624f7465df9cf8c044c04c4d1611644d747fb",
+  "localCommit": "8226a43ba0ce46b1c10845d898f31e8d95ed0672",
+  "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+  "validation": {
+    "functionalIntegration": 338,
+    "renderer": 45,
+    "uiLint": 133,
+    "visualScenarios": {
+      "after": 12,
+      "before": 2
+    },
+    "analyze": "29 changed files; zero issues; official pre-commit passed",
+    "baseline": "Two reader link regressions fail on untouched dev (clicked paragraph2 instead of selection start1). Five DOM break/grapheme regressions fail before mapping fix; nbsp control passes. All pass after fix.",
+    "peerReview": "Worker C: URI/Tab/Bloc lifecycle and final immutable rendering transform reviewed; no remaining blocking finding.",
+    "limits": "Widget fixture uses locked dependencies, original testExecutable and hash-verified native engine; does not run super_native_extensions native hook because rustup absent. Native app full CI pending PR. Clipboard is mocked, selection delivered through SelectableRegion callback."
+  },
+  "captures": {
+    "size": [
+      720,
+      360
+    ],
+    "language": "he-IL RTL",
+    "font": "Rubik",
+    "theme": "light",
+    "scale": 1.3,
+    "description": "Actual reader widgets in fixture, not native Windows app. Before uses untouched dev; after exact source range. Pixel assertions verify two highlighted row bands; repeated text outside range stays clear. Additional after cases: both readers x 360/720 x light/dark/white."
+  },
+  "nativeEngine": {
+    "crateHash": "029e6548ab4e071b7bb22634ae216d13",
+    "sha256": "1dd0c6e68a35fb466e58d68ad5dfea10a7ffda8d3ea696db76a9a80ccc89dec0"
+  },
+  "flutter": "3.47.9",
+  "dart": "3.13.7",
+  "imageShas": {
+    "after-combined.png": "a58ef56df20ab2e2a7cf0e5b6601c3ac713b0146",
+    "after-page.png": "9db96ad568eb52112ca36b47e356cf663ed5d763",
+    "before-combined.png": "cfbd11126b37031a9379b0ed522a3e939a7ce771",
+    "before-page.png": "9b55cfb3d889eb3df39886a2ffabf82d05cd0541"
+  },
+  "overlaps": [
+    {
+      "pr": 2788,
+      "head": "cf9096007504d38de5e129a47f63f72991236157",
+      "clean": false,
+      "conflicts": [
+        "lib/settings/engine/settings_bloc.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/engine/settings_state.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/text_book/utils/per_book_display_settings.dart",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "lib/text_book/view/reader_line/reader_line_spec.dart",
+        "lib/text_book/view/selection/selected_text_copy.dart"
+      ],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 3036,
+      "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
+      "clean": false,
+      "conflicts": [
+        "lib/core/sqlite_memory_release.dart",
+        "lib/core/windowing/correction_storage_move.dart",
+        "lib/core/windowing/window_bus_host.dart",
+        "lib/pdf_book/view/pdf_book_screen.dart",
+        "lib/personal_notes/services/personal_notes_import_export_service.dart",
+        "lib/personal_notes/widgets/commentary_notes_section.dart",
+        "lib/personal_notes/widgets/personal_note_editor_dialog.dart",
+        "lib/plugins/view/plugin_highlight_frame_overlay.dart",
+        "lib/printing/print_content_models.dart",
+        "lib/printing/view/printing_screen.dart",
+        "lib/printing/word_export_service.dart",
+        "lib/settings/dialogs/change_location_dialog.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb",
+        "lib/settings/services/backup_service.dart",
+        "lib/settings/tabs/system_settings_tab.dart",
+        "lib/settings/tabs/tools_settings_tab.dart",
+        "lib/text_book/utils/reader_plugin_menu_entries.dart",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/commentary_list_base.dart",
+        "lib/text_book/view/page_shape/page_shape_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "lib/text_book/view/reader_line/reader_line_spec.dart",
+        "lib/text_book/view/tabbed_commentary_panel.dart",
+        "lib/text_book/view/text_book_screen.dart",
+        "lib/widgets/commentary/commentary_content.dart",
+        "lib/widgets/misc/app_popup_menu.dart",
+        "lib/widgets/smart_text/smart_text_widget.dart",
+        "test/personal_notes/widgets/commentary_notes_section_test.dart",
+        "test/settings/services/backup_service_test.dart"
+      ],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 3442,
+      "head": "107fed4c6c53706284265019945f875ae820fb3f",
+      "clean": false,
+      "conflicts": [
+        "lib/data/repository/text_book_repository.dart",
+        "lib/text_book/bloc/text_book_bloc.dart"
+      ],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 5658,
+      "head": "38cb403281f00469b53f7921aeaadb2e64bf2405",
+      "clean": true,
+      "conflicts": [],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 5676,
+      "head": "88afdc34af2d6dcf2c8add279a25479d73c261bd",
+      "clean": false,
+      "conflicts": [
+        "lib/widgets/smart_text/text_renderer_service.dart"
+      ],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 5688,
+      "head": "3cbbe111f391293a8bc0422a0f215d17f7be856e",
+      "clean": true,
+      "conflicts": [],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 5691,
+      "head": "c4efbed0e49fcf365e6387e70933a1936d1a53a7",
+      "clean": true,
+      "conflicts": [],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 5740,
+      "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+      "clean": false,
+      "conflicts": [
+        "lib/library/view/category_preview_panel.dart",
+        "lib/library_update/changes_notes/library_changes_dialog.dart",
+        "lib/pdf_book/bloc/pdf_book_bloc.dart",
+        "lib/pdf_book/view/pdf_book_screen.dart",
+        "lib/pdf_book/view/pdf_commentators_tab_screen.dart",
+        "lib/plugins/services/plugin_host_shortcuts.dart",
+        "lib/semantic_search/view/semantic_search_results_screen.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb",
+        "lib/text_book/view/commentators_tab_screen.dart",
+        "lib/text_book/view/text_book_screen.dart",
+        "lib/utils/ui/reading_left_pane_policy.dart",
+        "lib/widgets/layout/adaptive_side_pane.dart",
+        "lib/widgets/misc/app_selection_area.dart",
+        "lib/widgets/navigation/app_top_bar.dart",
+        "test/library/view/category_preview_panel_test.dart",
+        "test/pdf_book/pdf_commentators_tab_screen_test.dart",
+        "test/pdf_book/pdf_pane_resize_rest_test.dart"
+      ],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 6186,
+      "head": "bbfd748e771d93f0565987c832b9032f622e8d45",
+      "clean": true,
+      "conflicts": [],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 6205,
+      "head": "63e47b5da148eba210c58f10a91e93794de61908",
+      "clean": true,
+      "conflicts": [],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 6210,
+      "head": "0aa690353ec9995c2180822478d7d9128b7c44f3",
+      "clean": true,
+      "conflicts": [],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 6211,
+      "head": "89aa3a0252c8f9939dfffbfbd6c63fc4702d6968",
+      "clean": true,
+      "conflicts": [],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 6213,
+      "head": "7f4d44383a976e19727ec19a3654920aa59bc56b",
+      "clean": true,
+      "conflicts": [],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 6214,
+      "head": "605f38b8c0830856e5570d38befe51080d4e2049",
+      "clean": true,
+      "conflicts": [],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 6215,
+      "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
+      "clean": true,
+      "conflicts": [],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 6220,
+      "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
+      "clean": true,
+      "conflicts": [],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 6223,
+      "head": "61c9a370d481ee153d973a00b7e841c698e26258",
+      "clean": true,
+      "conflicts": [],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    },
+    {
+      "pr": 6225,
+      "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
+      "clean": true,
+      "conflicts": [],
+      "newConflictFiles": [],
+      "changedConflictHunksEqualToDev": true
+    }
+  ]
+}
