@@ -3046,7 +3046,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                     child: SelectedTextDragRegion(
                       selectedText: () => _savedSelectedText,
                       captureContent: _captureSelectedTextDrag,
-                      child: SelectableRegion(
+                      child: DragPreservingSelectableRegion(
                         key: _selectionRegionKey,
                         focusNode: _selectionFocusNode,
                         selectionControls: switch (defaultTargetPlatform) {

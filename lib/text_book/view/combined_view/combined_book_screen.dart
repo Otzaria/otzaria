@@ -2141,7 +2141,7 @@ class _CombinedViewState extends State<CombinedView> {
                   child: SelectedTextDragRegion(
                     selectedText: () => _savedSelectedText.value,
                     captureContent: _captureSelectedTextDrag,
-                    child: SelectionArea(
+                    child: DragPreservingSelectionArea(
                       key: _selectionAreaKey,
                       focusNode: _selectionAreaFocusNode,
                       // SelectionArea אחד לכל הרשימה - מאפשר בחירה רציפה בין פסקאות
