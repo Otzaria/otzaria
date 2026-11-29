@@ -1,0 +1,125 @@
+{
+  "time": "2026-11-29 23:40 UTC",
+  "owner": "worker_b",
+  "environment": {
+    "executor": "unavailable",
+    "functionsStore": "replaced at ~23:40; work recovered from GitHub and conversation",
+    "localExecution": false
+  },
+  "active": [
+    {
+      "pr": 6341,
+      "issue": 6318,
+      "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+      "state": "Draft",
+      "flutter": {
+        "run": 46319624574,
+        "conclusion": "success"
+      },
+      "nativeWindows": {
+        "run": 46319624705,
+        "job": 141528075553,
+        "assertionStatementsAdded": 24,
+        "totalExitAssertions": 384,
+        "priorTotalExitAssertions": 352,
+        "newRuntimeExecutions": 32,
+        "assertionsPassedAt": "2026-11-29T23:08:58.5821702Z",
+        "actualLifecycle": {
+          "status": "passed",
+          "completedCycles": 50,
+          "time": "2026-11-29T23:22:05.5843698Z"
+        }
+      },
+      "pendingAtLastAudit": [
+        "Apple / iOS Simulator job141526170007"
+      ],
+      "limitation": "Previous native crash cause remains unproven. Added output diagnostics and passing controls do not establish a crash fix."
+    },
+    {
+      "pr": 6359,
+      "issue": 4250,
+      "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "state": "Draft",
+      "flutter": {
+        "run": 46319624860,
+        "conclusion": "success",
+        "proofJob": 141528425903,
+        "unitCases": 14,
+        "uiCases": 17,
+        "firstAttempt": true,
+        "unitStart": "2026-11-29T23:16:05.6310003Z",
+        "unitEnd": "2026-11-29T23:16:05.6976176Z",
+        "jobSummary": "5791 passed, 37 skipped"
+      },
+      "qa": {
+        "run": 46319624732,
+        "job": 141524713863,
+        "uiCases": 17,
+        "firstAttempt": true,
+        "conclusion": "success"
+      },
+      "pendingAtLastAudit": [
+        "Apple / macOS job141527736026",
+        "Signing Real Artifacts46319624846"
+      ]
+    },
+    {
+      "pr": 6368,
+      "issue": 6033,
+      "head": "582786e17ada72673f6e883b4009f926c100326f",
+      "state": "Draft",
+      "featureFiles": 4,
+      "supportFiles": 30,
+      "newTests": 10,
+      "localExecution": false,
+      "ci": "Queued/running"
+    }
+  ],
+  "wip": {
+    "issue": 4165,
+    "claim": "yom-chadash at2026-11-29T23:10:09Z",
+    "branch": "codex/4165-shared-workspace-links-wip",
+    "head": "65976436fb5430bde7ff63a6cb7f54db9aa937f9",
+    "parentCore": "aba496fa343fefbcd26d2e66864c469f9a5af223",
+    "baseSupport": "8bc0f1c5c7529a9cb1553c42079771219dc222d7",
+    "scope": "Versioned bounded URL for official text/PDF identities and locations; capture before await, recipient preview, strict id+title+kind+source, catalog revalidation in queue, new independent workspace. Split panes become separate references; personal/attached/alternate editions excluded with disclosure. Refs4165.",
+    "peerReviews": {
+      "worker_a": "codec/catalog/ImportSharedWorkspace clean; static only",
+      "worker_c": "export/import dialogs and WorkspaceSwitcher capture/window/lifecycle clean; static only"
+    },
+    "tests": "codec/capture/catalog/import tests drafted; uncommitted copies lost in functions reset and being reconstructed from conversation; no execution claimed"
+  },
+  "support": {
+    "head": "8bc0f1c5c7529a9cb1553c42079771219dc222d7",
+    "parent": "f4bdfd8e353acaed169c5227c33b07343750d637",
+    "files": 30,
+    "featureFree": true,
+    "actualWindowsControlsProof": "6341/86ce/job141528075553"
+  },
+  "peerReviews": [
+    {
+      "issue": 6351,
+      "commit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+      "scope": "planner budget and exact consumer normalization",
+      "status": "clean after two concrete fixes",
+      "execution": false
+    },
+    {
+      "issue": "6162/2",
+      "production": "734298fa714fe02c0196f84d73df2b0e30bf86ed",
+      "scope": "thumbnail cache, capture, image ownership",
+      "status": "clean",
+      "fixtureFix": "b3c9397c8dd288c3ce2a100dc9a7c149fc08171d",
+      "fixtureReview": "clean; cache disposed before late original image guards, clones tracked before assertions",
+      "execution": false
+    },
+    {
+      "issue": 4449,
+      "production": "d5e876a656e5570513349f5a06fcb062596ef927",
+      "scope": "LibrarySettingsPanel +two catalogs",
+      "status": "clean",
+      "pending": "three focused settings test additions on137ae394177366fe1762fecd571263627e8de340",
+      "execution": false
+    }
+  ]
+}
