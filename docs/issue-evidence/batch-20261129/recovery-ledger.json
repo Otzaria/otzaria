@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 20:57:54 UTC",
+  "as_of_utc": "2026-11-29 21:03:51 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -7819,7 +7819,7 @@
       "number": 6326,
       "title": "דיווח: הצעת יעד מדויק לקישור מתוך המקור שבו הופיע",
       "url": "https://github.com/Otzaria/otzaria/pull/6326",
-      "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
+      "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
       "branch": "codex/4614-link-target-report-wip",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -8133,7 +8133,8 @@
           "recorded_at": "2026-11-29 19:41:24 UTC"
         },
         "816877266ec470a5e4826abb02c19d85fbef0412",
-        "892a0cd09e2e4d8ed16f3d62820b9e2d99709fb4"
+        "892a0cd09e2e4d8ed16f3d62820b9e2d99709fb4",
+        "1492417826c1249b144cedc6c0b0cef8639652f7"
       ],
       "validation_history": [
         {
@@ -8403,6 +8404,14 @@
         "review": "Peer review required; isolated support commit in preparation",
         "attribution": "Observability fix only; not yet a fix of underlying build/scenario stall",
         "batching": "Consider already-reviewed APK diagnostics aa5 in same support update since6326 must change for iOS observability"
+      },
+      "diagnostic_publication": {
+        "as_of": "2026-11-29 21:03:10 UTC",
+        "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+        "source": "worker_b, root prior live metadata",
+        "change": "Exactly4support files from independent aa5 APKstderr and d5e7 iOS timeout log candidates; feature4614 and31cases unchanged",
+        "preserved": "Original failures,2100second deadline,cleanup and artifacts; no underlying timeout cause claim",
+        "validation": "31feature first-attempt passes remain historical149 evidence; new current-head CI required"
       }
     },
     {
@@ -8696,22 +8705,12 @@
         "signing_artifacts": 46306081310
       },
       "latest_ci_observation": {
-        "as_of": "2026-11-29 20:41:17 UTC",
-        "head": "c7e10a3acb70e486c16015833710327406b7c0b5",
+        "as_of": "2026-11-29 21:03:10 UTC",
+        "head": "94d66a451692734bc421b70deb818d060600dbe5",
         "source": "worker_a",
-        "passed": [
-          "Analyze",
-          "Windows",
-          "Signing and native smoke"
-        ],
-        "qa": {
-          "tests": "846passed+1skip and4+5additional cases",
-          "failure": "One missing blank line between imports in saved-scopes fixture",
-          "candidate_prefix": "93c0964d",
-          "expected_blob_prefix": "d934c6f0",
-          "review": "worker_b narrow formatter review"
-        },
-        "status": "Draft; collecting remaining Flutter outcomes before publishing combined repair"
+        "qa": "Success",
+        "signing_and_guards": "Success",
+        "flutter": "Active"
       }
     },
     {
@@ -8893,7 +8892,7 @@
       "number": 6341,
       "title": "קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318)",
       "url": "https://github.com/Otzaria/otzaria/pull/6341",
-      "head": "3c2db82e9d21d58936eeb09e7b19411aea162c74",
+      "head": "7e816db9a6f7f024e4b51a6c88043ce2931e11fd",
       "branch": "codex/6318-tab-commentary-font-sizes-wip",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -8907,9 +8906,9 @@
       ],
       "scope": "Tab-local commentator font sizes across model, settings panels, zoom and page-shape consumers; retain independent default settings.",
       "review": "Worker C reviewed all production consumers; fixtures peer reviewed",
-      "files": 49,
+      "files": 51,
       "feature_files": 24,
-      "support_files": 25,
+      "support_files": 27,
       "support_commits": [
         "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
         "e464da68852c41ddd78efb40a78596de821b0427",
@@ -8941,6 +8940,16 @@
         ],
         "repair": "Explicit currentTab != null guard around type-or condition; preserve ownership logic and test assertions; short peer review",
         "status": "Draft; QA still active; one common compiler cause, not4independent platform failures"
+      },
+      "previous_heads": [
+        "3c2db82e9d21d58936eeb09e7b19411aea162c74"
+      ],
+      "repair_update": {
+        "as_of": "2026-11-29 21:03:10 UTC",
+        "head": "7e816db9a6f7f024e4b51a6c88043ce2931e11fd",
+        "source": "worker_b",
+        "change": "Exactly3files from3c2: peer-reviewed explicit null guard plus2exact iOS diagnostic support blobs;31feature tests preserved",
+        "status": "Draft; current-head CI required; previous compile failures shared one cause"
       }
     }
   ],
@@ -15896,7 +15905,7 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 20:49:01 UTC",
+    "as_of": "2026-11-29 21:03:10 UTC",
     "managed_total": 64,
     "open_ready": 41,
     "open_draft": 4,
@@ -15906,7 +15915,7 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6326,
-        "head": "1492417826c1249b144cedc6c0b0cef8639652f7"
+        "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -15921,7 +15930,7 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6341,
-        "head": "3c2db82e9d21d58936eeb09e7b19411aea162c74"
+        "head": "7e816db9a6f7f024e4b51a6c88043ce2931e11fd"
       }
     ],
     "no_configured_checks": [
@@ -16322,14 +16331,17 @@
     },
     "worker_a_3200": {
       "issue": 3200,
-      "status": "WIP backed up; tests being written; B reviews approval/backup, C reviews publication/printing; no PR/local execution claim",
+      "status": "WIP; no PR/local runtime claim",
       "owner": "worker_a",
       "as_of": "2026-11-29 19:52:21 UTC",
       "scope": "Opt-in PDF export through internal picker to folders approved with Safe-mode admin password; exclude Word/OS file explorer paths",
       "permission_contract": "Exclude folder grants from backup and injected restore. Approved-folder marker prevents ordinary device/directory replacement at same path; revalidate before staging and publication. No OS-level concurrent-parent-replacement guarantee claimed.",
       "base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
-      "head": "046aeef38108f72a9b2ff4bedc1a9d37a7bb941c",
-      "production_and_translation_files": 13
+      "head": "61c8acf9de4fdef4bfe99078390e221685d24b21",
+      "production_and_translation_files": 13,
+      "regression_files": 4,
+      "review_finding": "BackupService password-hash restore only temporarily invalidated folder approvals; remove approval record before hash change to prevent H→H2→H resurrection",
+      "review_status": "B concrete finding repaired; additional UI tests and final reviews in progress"
     },
     "worker_c_6308": {
       "issue": 6308,
@@ -23290,8 +23302,8 @@
   },
   "latest_file_coverage": {
     "app": {
-      "as_of": "2026-11-29 20:33:53 UTC",
-      "count": 93,
+      "as_of": "2026-11-29 21:00:49 UTC",
+      "count": 95,
       "path": "docs/issue-evidence/batch-20261129/pr-file-coverage-live.json",
       "incremental_pr": 6334
     },
@@ -23301,8 +23313,8 @@
       "path": "docs/issue-evidence/batch-20261129/pr-file-coverage-website-live.json"
     },
     "library": {
-      "as_of": "2026-11-29 20:33:53 UTC",
-      "count": 35,
+      "as_of": "2026-11-29 21:00:50 UTC",
+      "count": 74,
       "path": "docs/issue-evidence/batch-20261129/pr-file-coverage-library-live.json"
     }
   },
@@ -23397,6 +23409,16 @@
     "4457": {
       "pr": 6313,
       "status": "Verified external coverage by worker_c"
+    },
+    "4899": {
+      "repo": "Otzaria/LinkerToOtzaria",
+      "pr": 17,
+      "state": "closed",
+      "merged": true,
+      "head": "88af0800ea3d1dfefa68d0585613bc8188364569",
+      "merge_commit": "d32a1adba00867e5233f1666bb742e20a9a5fed9",
+      "merged_at": "2026-11-29T20:44:10Z",
+      "scope": "Producer code coverage verified previously; no own relink/import/runtime claim"
     },
     "5781": {
       "pr": 6336,
@@ -23711,8 +23733,8 @@
     "evidence_path": "docs/issue-evidence/batch-20261129/pr-file-coverage-website-live.json"
   },
   "latest_executor_probe": {
-    "as_of": "2026-11-29 19:50 UTC",
-    "result": "No usable execution environment; no local runtime claims"
+    "as_of": "2026-11-29 21:03:10 UTC",
+    "result": "No usable execution environment is available. Wait for an environment to become available before using this tool."
   },
   "runtime_recovery": {
     "as_of": "2026-11-29 20:02:25 UTC",
