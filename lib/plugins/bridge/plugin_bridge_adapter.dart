@@ -20,6 +20,7 @@ import 'package:otzaria/utils/file/atomic_file_publication.dart';
 import 'package:otzaria/utils/file/mobile_pdf_export_service.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/core/messages/pdf_messages.dart';
+import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider;
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
@@ -79,6 +80,7 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/utils/confirm_close_tabs.dart';
 import 'package:otzaria/plugins/services/plugin_external_search_service.dart';
+import 'package:otzaria/plugins/services/plugin_android_file_export.dart';
 import 'package:otzaria/plugins/services/plugin_find_ref_service.dart';
 import 'package:otzaria/plugins/services/plugin_in_book_search_service.dart';
 import 'package:otzaria/plugins/services/plugin_search_field_session_service.dart';
@@ -697,6 +699,8 @@ class PluginBridgeAdapter {
   final PluginSearchFieldSessionService _searchFieldSessions;
   final MobilePdfExportService? _mobilePdfExportService;
   MobilePdfExportOperation? _mobilePdfExport;
+  final PluginAndroidFileExport _androidFileExport;
+  final _androidFileExports = <MobilePdfExportOperation>{};
 
   PluginBridgeAdapter(
     this.plugin, {
@@ -720,6 +724,7 @@ class PluginBridgeAdapter {
     DirectErrorReportService? directReportService,
     PluginSearchFieldSessionService? searchFieldSessions,
     this._mobilePdfExportService,
+    this._androidFileExport = PluginAndroidFileExport.instance,
   }) : _pluginRepo = pluginRepository ?? PluginRegistryRepository(),
        _pluginReportService = reportService,
        _pluginBookCorrectionService = bookCorrectionService,
@@ -981,6 +986,9 @@ class PluginBridgeAdapter {
     _fileAccessGeneration++;
     final export = _mobilePdfExport;
     if (export != null) unawaited(_cancelMobilePdfExport(export));
+    for (final operation in _androidFileExports) {
+      unawaited(_cancelMobilePdfExport(operation));
+    }
     // מסיר רק את תרומות המופע הזה — מופע אחר של אותו תוסף ממשיך לתפקד,
     // וה-dedup בציור חושף את העותקים שלו.
     final key = (pluginId: plugin.pluginId, instanceId: instanceId);
@@ -6227,6 +6235,7 @@ class PluginBridgeAdapter {
         'uploadUrl': ticket.uploadUrl,
         'expiresAt': ticket.expiresAt.toIso8601String(),
         'maxBytes': ticket.maxBytes,
+        'saveAsMode': _androidFileExport.isSupported ? 'document-copy' : 'file',
       };
     } on PluginUploadException catch (e) {
       throw Exception('${e.code}: ${e.message}');
@@ -6235,11 +6244,8 @@ class PluginBridgeAdapter {
 
   /// `fs.commitUserFileWrite` — כותב את ההעלאה לקובץ של המשתמש.
   ///
-  /// שני מסלולים: `targetToken` של קובץ שנפתח עם `access: 'readwrite'` נכתב
-  /// במקום, בלי דיאלוג; בלעדיו נפתח „שמור בשם”. בשני המקרים הכתיבה עוברת
-  /// staging באותה תיקייה ואז rename, ולכן **כשל אינו הורס את הקובץ הקיים** —
-  /// ראו [_atomicWrite] לגבי מה שמובטח ומה תלוי במערכת הקבצים.
-  /// ביטול הדיאלוג מוחק את ה-temp ואינו משנה שום grant.
+  /// נתיב מקומי נכתב דרך staging; ב־Android „שמור בשם” יוצר מסמך דרך SAF.
+  /// בכל מסלול ההעלאה משתחררת רק אחרי תוצאת הסיום.
   Future<Map<String, dynamic>> _commitUserFileWrite(
     Map<String, dynamic> args,
   ) async {
@@ -6298,6 +6304,9 @@ class PluginBridgeAdapter {
         extension,
       );
       rejectPluginExecutable(suggested);
+      if (_androidFileExport.isSupported) {
+        return await _exportAndroidUserFile(upload, writeToken, suggested);
+      }
       final saver = _dependencies.pickSaveLocation ?? _defaultPickSaveLocation;
       final chosen = await saver(
         suggestedName: suggested,
@@ -6324,13 +6333,62 @@ class PluginBridgeAdapter {
         'size': await File(canonical).length(),
       };
     } finally {
-      // סוגר את ה-session ומוחק את ה-temp — בכל מסלול: הצלחה, ביטול או שגיאה.
-      // עד לרגע הזה ההעלאה בבעלות השרת, כדי שדיאלוג „שמור בשם” שפתוח לא ישאיר
-      // קובץ יתום.
+      // ההעלאה נשארת בבעלות השרת גם כשהבורר פתוח או כשהביטול עדיין מתבצע.
       await _fileServer.finishCommit(
         pluginId: plugin.pluginId,
         writeToken: writeToken,
       );
+    }
+  }
+
+  Future<Map<String, dynamic>> _exportAndroidUserFile(
+    File upload,
+    String writeToken,
+    String fileName,
+  ) async {
+    _checkFileAccess();
+    final context = rpcWindowContext;
+    if (context == null || !context.mounted) return {'cancelled': true};
+    if (!await verifySaferModePassword(context)) return {'cancelled': true};
+    if (!context.mounted) return {'cancelled': true};
+    final window = AppWindowKeys.of(context);
+    final size = await upload.length();
+    _checkFileAccess();
+    final operation = _androidFileExport.start(
+      writeToken: writeToken,
+      upload: upload,
+      fileName: fileName,
+    );
+    _androidFileExports.add(operation);
+    final stopRevocationListener =
+        PluginRegistryRepository.onPendingFileAccessRevoked(
+          plugin.pluginId,
+          () => unawaited(_cancelMobilePdfExport(operation)),
+        );
+    try {
+      final result = await operation.result;
+      if (result.residualDocument != null) {
+        UiSnack.showWarning(
+          PluginMessages.fileExportIncomplete,
+          window: window,
+        );
+        throw Exception('error.internal: document export cleanup failed');
+      }
+      switch (result.status) {
+        case MobilePdfExportStatus.saved:
+          return {'cancelled': false, 'name': result.displayName, 'size': size};
+        case MobilePdfExportStatus.cancelled:
+          return {'cancelled': true};
+        case MobilePdfExportStatus.failed:
+          debugPrint('Plugin file export failed: ${result.errorCode}');
+          throw Exception(
+            '${result.errorCode == 'forbidden' ? 'error.forbidden' : 'error.internal'}: '
+            'Android document export failed',
+          );
+      }
+    } finally {
+      stopRevocationListener();
+      _androidFileExports.remove(operation);
     }
   }
 
@@ -6489,7 +6547,7 @@ class PluginBridgeAdapter {
     try {
       await operation.cancel();
     } catch (error, stack) {
-      debugPrint('Plugin PDF export cancellation failed: $error\n$stack');
+      debugPrint('Plugin file export cancellation failed: $error\n$stack');
     }
   }
 
