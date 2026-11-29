@@ -67,7 +67,7 @@ class DesktopTopNavigationState extends State<DesktopTopNavigation> {
     _directKeys.removeWhere((id, _) => !ids.contains(id));
     if (!listEquals(
       oldWidget.items.map(_menuIdentity).toList(),
-      widget.items.map((item) => (item.id, item.label, item.selected)).toList(),
+      widget.items.map(_menuIdentity).toList(),
     )) {
       _scheduleMenuClose();
     }
