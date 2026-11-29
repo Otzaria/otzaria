@@ -122,15 +122,18 @@ void main() {
           beforeMenuBuild: () async {
             final text = find.byWidgetPredicate(
               (widget) =>
-                  widget is RichText &&
-                  widget.text.toPlainText() == 'שורה א',
+                  widget is RichText && widget.text.toPlainText() == 'שורה א',
             );
             expect(text, findsOneWidget);
             final paragraph = tester.renderObject<RenderParagraph>(text);
             Offset point(int start, int end) => paragraph.localToGlobal(
-              paragraph.getBoxesForSelection(
-                TextSelection(baseOffset: start, extentOffset: end),
-              ).single.toRect().center,
+              paragraph
+                  .getBoxesForSelection(
+                    TextSelection(baseOffset: start, extentOffset: end),
+                  )
+                  .single
+                  .toRect()
+                  .center,
             );
             final gesture = await tester.createGesture(
               kind: PointerDeviceKind.touch,

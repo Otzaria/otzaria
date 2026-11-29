@@ -304,6 +304,7 @@ void main() {
               : Brightness.light;
           final theme = AppThemeData.light(
             AppThemeData.createColorScheme(seed, brightness),
+            compactMenuMode: false,
             variant: AppThemeVariant.ofSeed(seed),
           );
           await tester.pumpWidget(
@@ -336,12 +337,14 @@ void main() {
             ),
           );
           final start = text.indexOf(word);
-          final box = paragraph.getBoxesForSelection(
-            TextSelection(
-              baseOffset: start,
-              extentOffset: start + word.length,
-            ),
-          ).single;
+          final box = paragraph
+              .getBoxesForSelection(
+                TextSelection(
+                  baseOffset: start,
+                  extentOffset: start + word.length,
+                ),
+              )
+              .single;
           final position = paragraph.localToGlobal(box.toRect().center);
           Future<void> hold() async {
             final gesture = await tester.createGesture(

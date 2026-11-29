@@ -15,8 +15,7 @@ MenuPresentation _presentation() => MenuPresentation(
   iconBuilder: (context, icon, size, color, mirrorForRtl) =>
       SizedBox.square(dimension: size),
   selectedMarkBuilder: (context, size, color) => const Text('✓'),
-  submenuArrowBuilder: (context, openToRight, size, color) =>
-      const Text('›'),
+  submenuArrowBuilder: (context, openToRight, size, color) => const Text('›'),
   downArrowBuilder: (context, size, color) => const Text('⌄'),
 );
 

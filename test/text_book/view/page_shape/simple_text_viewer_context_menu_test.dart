@@ -334,9 +334,13 @@ void main() {
           expect(text, findsOneWidget);
           final paragraph = tester.renderObject<RenderParagraph>(text);
           Offset point(int start, int end) => paragraph.localToGlobal(
-            paragraph.getBoxesForSelection(
-              TextSelection(baseOffset: start, extentOffset: end),
-            ).single.toRect().center,
+            paragraph
+                .getBoxesForSelection(
+                  TextSelection(baseOffset: start, extentOffset: end),
+                )
+                .single
+                .toRect()
+                .center,
           );
           String? selectedText() => bloc.received
               .whereType<UpdateSelectedTextForNote>()
