@@ -54,6 +54,8 @@ python3 tool/signing/scripts/pin_release_key.py          # מקבע את טבי�
 בדוק ש-`keyring.json` מכיל `purpose: release-manifest` (ההפצה), `linux-rpm` (ה-RPM), `windows`, `macos` ושה-`environment`
 הוא `production`. **הקובץ המקובע באפליקציה הוא ההפעלה
 של אימות העדכונים** — מרגע שנכנס לשם מפתח, גרסה בלי חתימה תקפה לא תותקן אצל המשתמשים (ראה `update-verification.md`).
+אחרי הקיבוע הראשון, `pin_release_key.py` ו־`--check` נכשלים כשאין מפתח הפצה תקף. מוסיפים לקובץ המפתחות
+מפתח הפצה תקף כחלק מתהליך ההחלפה המתואר ב־[`certificate-migration.md`](certificate-migration.md).
 
 ## 3. GitHub Environment וסודות (הרשאות admin)
 

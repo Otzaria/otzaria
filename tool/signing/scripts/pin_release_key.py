@@ -7,6 +7,7 @@ Rewrites `kTrustedReleaseKeyFingerprints` in lib/update/signature/trusted_releas
 lists exactly the ACTIVE PRODUCTION `release-manifest` keys of keyring.json (the primary-key
 fingerprints). With --check nothing is written and the exit code says whether they are in sync
 (that is also what tool/signing/tests/test_pinned_key_sync.py enforces in CI).
+Once a release key is pinned, clearing the last pin requires adding a valid replacement first.
 """
 from __future__ import annotations
 
@@ -32,12 +33,15 @@ def render(fingerprints: set[str]) -> str:
 
 
 def sync(dart_text: str, fingerprints: set[str]) -> str:
-    if not BLOCK.search(dart_text):
+    block = BLOCK.search(dart_text)
+    if not block:
         raise SigningError("kTrustedReleaseKeyFingerprints not found in the Dart file")
+    if not fingerprints and block.group(2).strip():
+        raise SigningError("refusing to clear the last pinned key: add a valid production release key to the keyring first")
     for fp in fingerprints:
         if not re.fullmatch(r"[0-9A-F]{40}", fp):
             raise SigningError(f"{fp} is not a 40-hex v4 fingerprint (the app pins OpenPGP primary-key fingerprints)")
-    return BLOCK.sub(lambda m: m.group(1) + render(fingerprints) + m.group(3), dart_text, count=1)
+    return dart_text[:block.start(2)] + render(fingerprints) + dart_text[block.end(2):]
 
 
 def main(argv: list[str] | None = None) -> int:
