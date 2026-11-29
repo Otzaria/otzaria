@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/link_types.dart';
+import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' show sqlite3;
 import 'package:otzaria/plugins/repository/plugin_correction_draft_repository.dart';
@@ -36,8 +37,11 @@ import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
+
 import '../../../support/search_engine_test_init.dart';
+
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
+
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/activate_correction_paragraph.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
@@ -48,6 +52,70 @@ void main() {
 
   setUpAll(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
+  });
+
+  testWidgets('דפדוף במגע בקורא משולב מזיז רק את החלונית שלו', (tester) async {
+    DeviceChrome.debugMobileOverride = true;
+    addTearDown(() => DeviceChrome.debugMobileOverride = null);
+    final content = ['מילה ' * 1500, 'סוף הספר'];
+    final state = _loadedState().copyWith(content: content);
+    final settings = StubSettingsBloc(SettingsState.initial());
+    final notes = StubPersonalNotesBloc(const PersonalNotesState.initial());
+    addTearDown(settings.close);
+    addTearDown(notes.close);
+    final blocs = List.generate(2, (_) => _RecordingTextBookBloc(state));
+    final tabs = [
+      for (final bloc in blocs)
+        TextBookTab(book: state.book, index: 0, blocOverride: bloc),
+    ];
+    for (final tab in tabs) {
+      addTearDown(tab.dispose);
+    }
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Row(
+            children: [
+              for (var i = 0; i < tabs.length; i++)
+                Expanded(
+                  child: MultiBlocProvider(
+                    providers: [
+                      BlocProvider<TextBookBloc>.value(value: blocs[i]),
+                      BlocProvider<SettingsBloc>.value(value: settings),
+                      BlocProvider<PersonalNotesBloc>.value(value: notes),
+                    ],
+                    child: CombinedView(
+                      key: ValueKey('reader-$i'),
+                      data: content,
+                      tab: tabs[i],
+                      openBookCallback: (_) {},
+                      openLeftPaneTab: (_, {searchText}) {},
+                      textSize: 18,
+                      showCommentaryAsExpansionTiles: false,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final first = tabs[0].lines.itemController.scrollController!.position;
+    final second = tabs[1].lines.itemController.scrollController!.position;
+    final before = first.pixels;
+    final untouched = second.pixels;
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('reader-0')),
+        matching: find.byTooltip('המסך הבא'),
+      ),
+    );
+    expect(first.pixels - before, closeTo(first.viewportDimension * 0.8, 0.1));
+    expect(second.pixels, untouched);
+    expect(tabs[0].lines.history.value.back, isNotNull);
+    expect(tabs[1].lines.history.value.back, isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   group('תיקוני תוסף מקומיים בקורא המשולב', () {

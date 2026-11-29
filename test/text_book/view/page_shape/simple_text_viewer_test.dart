@@ -11,6 +11,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
+import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/data/data_providers/library_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/library/models/library.dart';
@@ -53,8 +54,10 @@ import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/text_book/view/selection/selection_persistence.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
+
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
+
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 
 void main() {
@@ -97,6 +100,45 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
     await tester.pumpAndSettle();
     expect(position.pixels, closeTo(before, 0.1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('כפתורי מגע מדפדפים מייד בתוך פסקה ושומרים נקודת חזרה', (
+    tester,
+  ) async {
+    DeviceChrome.debugMobileOverride = true;
+    addTearDown(() => DeviceChrome.debugMobileOverride = null);
+    final lines = LineScrollController();
+    addTearDown(lines.dispose);
+    await _pumpMarkedViewer(
+      tester,
+      lines: ['מילה ' * 1500, 'סוף הספר'],
+      lineScroll: lines,
+    );
+    final position = lines.itemController.scrollController!.position;
+    final initial = position.pixels;
+    final contentFocus = tester
+        .widget<Focus>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Focus &&
+                widget.focusNode?.debugLabel == 'PageShapeContentFocus',
+          ),
+        )
+        .focusNode!;
+    contentFocus.requestFocus();
+    await tester.pump();
+    await tester.tap(find.byTooltip('המסך הבא'));
+    expect(
+      position.pixels - initial,
+      closeTo(position.viewportDimension * 0.8, 0.1),
+    );
+    expect(lines.history.value.back, isNotNull);
+    expect(contentFocus.hasFocus, isTrue);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('המסך הקודם'));
+    expect(position.pixels, closeTo(initial, 0.1));
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -522,8 +564,7 @@ void main() {
     addTearDown(lines.dispose);
     final content = [for (var i = 1; i <= 40; i++) 'שורה $i'];
     final note = _note().copyWith(
-      content:
-          r'[{"insert":"עיין שורה 30","attributes":{"link":"otzaria://book?bookId=ספר בדיקה&line=30"}},{"insert":"\n"}]',
+      content: r'[{"insert":"עיין שורה 30","attributes":{"link":"otzaria://book?bookId=ספר בדיקה&line=30"}},{"insert":"\n"}]',
       contentFormat: PersonalNoteContentFormat.quillDelta,
     );
     await tester.pumpWidget(
@@ -2160,8 +2201,7 @@ void main() {
       expect(
         menuItemFocusNode.hasFocus,
         isTrue,
-        reason:
-            'תת-התפריט אמור להישאר פתוח: הטקסט הראשי לא צריך לגנוב פוקוס מתפריט פעיל',
+        reason: 'תת-התפריט אמור להישאר פתוח: הטקסט הראשי לא צריך לגנוב פוקוס מתפריט פעיל',
       );
 
       menuItemFocusNode.dispose();
@@ -2929,8 +2969,7 @@ void main() {
       expect(
         elementAfterClear,
         same(elementAfterActivate),
-        reason:
-            'ניקוי בחירה (activeOwner=null) אסור שיגרום ל-rebuild — אחרת הגלילה קופצת',
+        reason: 'ניקוי בחירה (activeOwner=null) אסור שיגרום ל-rebuild — אחרת הגלילה קופצת',
       );
     },
   );

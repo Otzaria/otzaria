@@ -1041,6 +1041,8 @@
   "איתור מהיר": "Find",
   "כשאתה יודע לאן להגיע, הקלד שם ספר, פרק או פסוק. איתור = נווט, חיפוש = גלה.\n\nקיצור: {shortcut}": "When you know where you want to look, type a sefer, a perek or a pasuk. Find takes you there; Search shows you what you did not know.\n\nShortcut: {shortcut}",
   "מסך הקריאה": "Reading View",
+  "המסך הקודם": "Previous screen",
+  "המסך הבא": "Next screen",
   "כאן קוראים את הספרים שפתחת. ניתן לפתוח מספר ספרים בטאבים שונים ולעבור ביניהם.\n\nקיצור: {shortcut}": "This is where you read opened seforim. You can open multiple seforim in different tabs and switch between them.\n\nShortcut: {shortcut}",
   "טאבים — ספרים מרובים": "Tabs — Multiple Seforim",
   "כל ספר שתפתח יופיע כטאב נפרד. Ctrl+Tab עובר בין טאבים, ושולחנות עבודה שומרים אוספי טאבים.": "Every sefer you open gets its own tab. Ctrl+Tab moves between them, and Workspaces save a whole set of tabs.",

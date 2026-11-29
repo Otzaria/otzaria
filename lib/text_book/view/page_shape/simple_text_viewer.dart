@@ -112,6 +112,7 @@ import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/view/widgets/reading_extent_estimation.dart';
+import 'package:otzaria/text_book/view/widgets/reader_page_controls.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -2964,7 +2965,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final content = Column(
       children: [
         // כותרת אופציונלית
         if (widget.title != null)
@@ -3177,6 +3178,13 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         ),
       ],
     );
+    return widget.useInternalScroll
+        ? ReaderPageControls(
+            scrollController: _scrollController,
+            onNavigationStart: _lines?.beginUserNavigation,
+            child: content,
+          )
+        : content;
   }
 
   Widget _buildInternalList(

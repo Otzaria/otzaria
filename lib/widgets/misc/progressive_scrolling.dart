@@ -11,16 +11,21 @@ import 'package:otzaria/theme/app_tokens.dart';
 
 import 'navigation_key_tracker.dart';
 
+/// יעד PageDown/PageUp: ‏80% מהחלון, עם חפיפה ומגבלת תחילת/סוף התוכן.
+double pageScrollTarget(ScrollPosition position, {required bool forward}) {
+  final delta = position.viewportDimension * 0.8 * (forward ? 1 : -1);
+  return (position.pixels + delta).clamp(
+    position.minScrollExtent,
+    position.maxScrollExtent,
+  );
+}
+
 /// PageDown/PageUp: מסך אחד, 80% מהחלון כמו `ScrollAction` של Flutter.
 void animatePageScroll(ScrollPosition position, {required bool forward}) {
-  final delta = position.viewportDimension * 0.8 * (forward ? 1 : -1);
   unawaited(
     AppMotion.scrollPosition(
       position,
-      (position.pixels + delta).clamp(
-        position.minScrollExtent,
-        position.maxScrollExtent,
-      ),
+      pageScrollTarget(position, forward: forward),
       AppTokens.animPanelOpacity,
       curve: Curves.easeOut,
     ),

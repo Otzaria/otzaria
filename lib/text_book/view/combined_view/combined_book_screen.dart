@@ -18,6 +18,7 @@ import 'package:flutter/foundation.dart'
     show ValueListenable, ValueNotifier, listEquals;
 import 'package:flutter/gestures.dart' show kPrimaryMouseButton;
 import 'package:flutter/material.dart';
+import 'package:otzaria/text_book/view/widgets/reader_page_controls.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/view/reading_viewport/reading_scrollbar_label.dart';
 
@@ -3500,9 +3501,16 @@ class _CombinedViewState extends State<CombinedView> {
     _readerItems.clear();
     // קישורים פנימיים מנווטים דרך ה-scope — גם בתצוגה המקדימה, שאינה בתוך הקורא.
     final bloc = context.select<TextBookBloc, TextBookBloc>((bloc) => bloc);
+    final reader = buildKeyboardListener(bloc);
     return LineScrollScope(
       controller: widget.tab.lines,
-      child: buildKeyboardListener(bloc),
+      child: widget.isPreviewMode
+          ? reader
+          : ReaderPageControls(
+              scrollController: widget.tab.lines.itemController,
+              onNavigationStart: widget.tab.lines.beginUserNavigation,
+              child: reader,
+            ),
     );
   }
 
