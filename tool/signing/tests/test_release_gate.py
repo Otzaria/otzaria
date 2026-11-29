@@ -177,6 +177,39 @@ class PureChecksTest(unittest.TestCase):
         self.assertEqual([f.severity for f in expired], ["block"])
 
 
+class AttestationLookupBudgetTest(unittest.TestCase):
+    """A repository without attestations (or a slow index) must not cost minutes per asset."""
+
+    def make(self, responses):
+        from signing.release.github_api import GitHub
+
+        sleeps = []
+        github = GitHub("o/r", "1", retry_budget=30, retry_delay=10, sleep=sleeps.append)
+        calls = []
+
+        def fake_gh(args, check=True):
+            calls.append(args)
+            code, body = responses(len(calls))
+            return subprocess.CompletedProcess(args, code, body, b"")
+
+        github._gh = fake_gh
+        return github, sleeps, calls
+
+    def test_a_missing_attestation_costs_at_most_the_shared_budget_across_all_assets(self):
+        github, sleeps, calls = self.make(lambda n: (1, b""))
+        for index in range(100):
+            self.assertEqual(github.attestations(f"{index:064x}"), [])
+        self.assertEqual(sum(sleeps), 30)  # the whole release waited 30 s, not 100 x 30 s
+        self.assertEqual(len(calls), 100 + 3)
+
+    def test_a_late_index_is_found_on_a_retry(self):
+        asset = A.Asset("a.zip", 1, "a" * 64)
+        body = json.dumps({"attestations": [{"bundle": {"dsseEnvelope": {"payload": base64.b64encode(json.dumps(statement(asset)).encode()).decode()}}}]}).encode()
+        github, sleeps, calls = self.make(lambda n: (0, body) if n >= 3 else (1, b""))
+        self.assertEqual(len(github.attestations(asset.sha256)), 1)
+        self.assertEqual(sleeps, [10, 10])
+
+
 @unittest.skipUnless(HAVE_GPG, "bash and gpg are required")
 class GateScenarioTest(unittest.TestCase):
     @classmethod
