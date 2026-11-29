@@ -87,9 +87,6 @@
       "lib/text_book/view/commentary_list_base.dart": [
         {"scope":"CommentaryListBaseState.build","fp":"8fde4718","n":3}
       ],
-      "lib/text_book/view/commentators_tab_screen.dart": [
-        {"scope":"_CommentatorsTabScreenState.build","fp":"8fde4718","n":1}
-      ],
       "lib/text_book/view/page_shape/page_shape_screen.dart": [
         {"scope":"_CommentaryPaneState.build","fp":"8fde4718","n":1}
       ],
