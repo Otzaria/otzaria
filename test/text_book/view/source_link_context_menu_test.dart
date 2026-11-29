@@ -73,6 +73,7 @@ void main() {
     required bool combined,
     List<Link> links = const [],
     Future<List<Link>> Function()? loadLinks,
+    VoidCallback? onOpenLinksPane,
   }) async {
     const source = 'פירוש על בראשית כט יא';
     final book = TextBook(title: 'ספורנו על בראשית');
@@ -102,6 +103,7 @@ void main() {
             showCommentaryAsExpansionTiles: true,
             openBookCallback: (_) {},
             openLeftPaneTab: (_, {searchText}) {},
+            onOpenLinksPane: onOpenLinksPane,
           )
         : SimpleTextViewer(
             content: const [source],
@@ -110,6 +112,9 @@ void main() {
             tab: tab,
             openBookCallback: (_) {},
             onOpenSearch: (_) {},
+            onOpenSidebarTab: onOpenLinksPane == null
+                ? null
+                : (_) => onOpenLinksPane(),
           );
     await tester.pumpWidget(
       MaterialApp(
@@ -155,20 +160,36 @@ void main() {
 
   for (final combined in [true, false]) {
     final mode = combined ? 'קריאה רציפה' : 'צורת הדף';
-    testWidgets('$mode: מקור יחיד מוצג רק בפעולה הישירה (6076)', (
-      tester,
-    ) async {
-      final source = _source();
-      final raw = [source];
-      final entries = await pumpReader(tester, combined: combined, links: raw);
-      final menu = entries();
-      expect(directEntries(menu), hasLength(1));
-      expect(linkedEntries(menu), isEmpty);
-      expect(raw, [
-        source,
-      ], reason: 'הקישורים של הספר והחלונית נשארים ללא שינוי');
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
+    testWidgets(
+      '$mode: מקור יחיד מוצג פעם אחת וחלונית הקישורים ניתנת לפתיחה (6076)',
+      (tester) async {
+        final source = _source();
+        final raw = [source];
+        var openedPane = false;
+        final entries = await pumpReader(
+          tester,
+          combined: combined,
+          links: raw,
+          onOpenLinksPane: () => openedPane = true,
+        );
+        final menu = entries();
+        expect(directEntries(menu), hasLength(1));
+        expect(linkedEntries(menu), isEmpty);
+        expect(raw, [source]);
+
+        final region = find.byType(AppContextMenuRegion).first;
+        await tester.state<AppContextMenuRegionState>(region).showMenu();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('קישורים'));
+        await tester.pumpAndSettle();
+        final openPane = find.text('פתח קישורים בחלונית צד');
+        expect(openPane, findsOneWidget);
+        await tester.tap(openPane);
+        await tester.pumpAndSettle();
+        expect(openedPane, isTrue);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
 
     testWidgets('$mode: רק המקור שנבחר מוסתר; מקור נוסף נשאר (6076)', (
       tester,
