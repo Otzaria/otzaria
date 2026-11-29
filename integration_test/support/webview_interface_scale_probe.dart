@@ -114,15 +114,38 @@ Future<void> _until(
   FutureOr<bool> Function() condition,
   String reason, {
   Duration timeout = _nativeLimit,
+  FutureOr<Object?> Function()? diagnostics,
 }) async {
   final end = DateTime.now().add(timeout);
   while (true) {
     if (await condition()) return;
-    if (DateTime.now().isAfter(end)) fail(reason);
+    if (DateTime.now().isAfter(end)) {
+      Object? detail;
+      try {
+        detail = diagnostics == null ? null : await diagnostics();
+      } catch (error) {
+        detail = {'diagnosticsError': error.toString()};
+      }
+      fail([reason, if (detail != null) jsonEncode(detail)].join('\n'));
+    }
     await tester.pump(const Duration(milliseconds: 50));
     await Future<void>.delayed(const Duration(milliseconds: 50));
   }
 }
+
+Map<String, Object?> _nativePointerState() => using((arena) {
+  final point = arena<win.POINT>();
+  if (!win.GetCursorPos(point).value) return {'cursorAvailable': false};
+  final hit = win.WindowFromPoint(point.ref);
+  final process = arena<Uint32>();
+  if (!hit.isNull) win.GetWindowThreadProcessId(hit, process);
+  return {
+    'cursor': {'x': point.ref.x, 'y': point.ref.y},
+    'windowAtCursor': hit.address,
+    'processAtCursor': process.value,
+    'foreground': win.GetForegroundWindow().address,
+  };
+});
 
 int _mouseButton(win.MOUSE_EVENT_FLAGS flag) => using((arena) {
   final input = arena<win.INPUT>();
@@ -254,81 +277,111 @@ void registerWebViewInterfaceScaleTests({
           return jsonDecode(result as String) as Map<String, dynamic>;
         }
 
-        var clicks = 0;
-        for (final factor in [1.0, 1.5, 1.25, 1.0]) {
-          scale.value = factor;
-          await tester.pump();
-          final dpi = tester.view.devicePixelRatio;
-          await _until(tester, () async {
-            final data = await state();
-            return data['width'] == 300 &&
-                data['height'] == 220 &&
-                ((data['ratio'] as num).toDouble() - dpi * factor).abs() < .01;
-          }, 'DOM viewport and rasterization must match UI scale $factor.');
-          final box = tester.renderObject<RenderBox>(find.byKey(viewportKey));
-          final flutterBounds = MatrixUtils.transformRect(
-            box.getTransformTo(null),
-            Offset.zero & box.size,
-          );
-          final origin = _bounds(window.view).topLeft;
-          if (hwnd) {
-            await _until(tester, () {
-              final hosts = _visibleHosts(window.view);
-              return hosts.length == 1 &&
-                  (_bounds(hosts.single).width - flutterBounds.width * dpi)
-                          .abs() <=
-                      1;
-            }, 'HWND bounds must follow the painted WebView.');
-            final host = _bounds(_visibleHosts(window.view).single);
-            expect(host.left, closeTo(origin.dx + flutterBounds.left * dpi, 1));
-            expect(host.top, closeTo(origin.dy + flutterBounds.top * dpi, 1));
-            expect(host.height, closeTo(flutterBounds.height * dpi, 1));
-          } else {
-            expect(find.byType(Texture), findsOneWidget);
-            expect(_visibleHosts(window.view), isEmpty);
-          }
-          const corner = Offset(276, 196);
-          final point = origin + box.localToGlobal(corner) * dpi;
-          // Ensure a fresh native mouse move even when the preceding backend
-          // left the cursor on this same point.
-          expect(
-            win.SetCursorPos(origin.dx.round(), origin.dy.round()).value,
-            isTrue,
-          );
-          await tester.pump();
-          await controller!
-              .evaluateJavascript(source: 'window.lastMove = null;')
-              .timeout(_nativeLimit);
-          expect(
-            win.SetCursorPos(point.dx.round(), point.dy.round()).value,
-            isTrue,
-          );
-          await _until(tester, () async {
-            final move = (await state())['move'] as Map?;
-            return move != null &&
-                ((move['x'] as num) - corner.dx).abs() <= 1 &&
-                ((move['y'] as num) - corner.dy).abs() <= 1;
-          }, 'Native mouse movement must reach the bottom-right DOM point.');
-          try {
-            expect(_mouseButton(win.MOUSEEVENTF_LEFTDOWN), 1);
+        // LiveTestWidgetsFlutterBinding drops actual device pointer events
+        // unless explicitly enabled. The composition backend receives its
+        // native mouse movement through Flutter's pointer route.
+        final binding = tester.binding;
+        final previousPropagation = binding.shouldPropagateDevicePointerEvents;
+        binding.shouldPropagateDevicePointerEvents = true;
+        try {
+          var clicks = 0;
+          for (final factor in [1.0, 1.5, 1.25, 1.0]) {
+            scale.value = factor;
             await tester.pump();
-          } finally {
-            expect(_mouseButton(win.MOUSEEVENTF_LEFTUP), 1);
+            final dpi = tester.view.devicePixelRatio;
+            await _until(tester, () async {
+              final data = await state();
+              return data['width'] == 300 &&
+                  data['height'] == 220 &&
+                  ((data['ratio'] as num).toDouble() - dpi * factor).abs() <
+                      .01;
+            }, 'DOM viewport and rasterization must match UI scale $factor.');
+            final box = tester.renderObject<RenderBox>(find.byKey(viewportKey));
+            final flutterBounds = MatrixUtils.transformRect(
+              box.getTransformTo(null),
+              Offset.zero & box.size,
+            );
+            final origin = _bounds(window.view).topLeft;
+            if (hwnd) {
+              await _until(tester, () {
+                final hosts = _visibleHosts(window.view);
+                return hosts.length == 1 &&
+                    (_bounds(hosts.single).width - flutterBounds.width * dpi)
+                            .abs() <=
+                        1;
+              }, 'HWND bounds must follow the painted WebView.');
+              final host = _bounds(_visibleHosts(window.view).single);
+              expect(
+                host.left,
+                closeTo(origin.dx + flutterBounds.left * dpi, 1),
+              );
+              expect(host.top, closeTo(origin.dy + flutterBounds.top * dpi, 1));
+              expect(host.height, closeTo(flutterBounds.height * dpi, 1));
+            } else {
+              expect(find.byType(Texture), findsOneWidget);
+              expect(_visibleHosts(window.view), isEmpty);
+            }
+            const corner = Offset(276, 196);
+            final point = origin + box.localToGlobal(corner) * dpi;
+            // Ensure a fresh native mouse move even when the preceding backend
+            // left the cursor on this same point.
+            expect(
+              win.SetCursorPos(origin.dx.round(), origin.dy.round()).value,
+              isTrue,
+            );
+            await tester.pump();
+            await controller!
+                .evaluateJavascript(source: 'window.lastMove = null;')
+                .timeout(_nativeLimit);
+            expect(
+              win.SetCursorPos(point.dx.round(), point.dy.round()).value,
+              isTrue,
+            );
+            await _until(
+              tester,
+              () async {
+                final move = (await state())['move'] as Map?;
+                return move != null &&
+                    ((move['x'] as num) - corner.dx).abs() <= 1 &&
+                    ((move['y'] as num) - corner.dy).abs() <= 1;
+              },
+              'Native mouse movement must reach the bottom-right DOM point.',
+              diagnostics: () async => {
+                'backend': hwnd ? 'hwnd' : 'composition',
+                'factor': factor,
+                'dpi': dpi,
+                'expectedScreen': {'x': point.dx, 'y': point.dy},
+                'flutterBounds': flutterBounds.toString(),
+                'runner': window.runner.address,
+                'view': window.view.address,
+                'native': _nativePointerState(),
+                'dom': await state(),
+              },
+            );
+            try {
+              expect(_mouseButton(win.MOUSEEVENTF_LEFTDOWN), 1);
+              await tester.pump();
+            } finally {
+              expect(_mouseButton(win.MOUSEEVENTF_LEFTUP), 1);
+            }
+            clicks++;
+            await _until(
+              tester,
+              () async => (await state())['hits'] == clicks,
+              'The native click must activate the corner button exactly once.',
+            );
+            final data = await state();
+            expect(data['hit']['id'], 'corner');
+            expect(data['hit']['x'], closeTo(corner.dx, 1));
+            expect(data['hit']['y'], closeTo(corner.dy, 1));
+            expect(data['draft'], 'unsaved draft');
+            expect(creations, 1);
+            expect(loads, 1);
+            expect(tester.takeException(), isNull);
           }
-          clicks++;
-          await _until(
-            tester,
-            () async => (await state())['hits'] == clicks,
-            'The native click must activate the corner button exactly once.',
-          );
-          final data = await state();
-          expect(data['hit']['id'], 'corner');
-          expect(data['hit']['x'], closeTo(corner.dx, 1));
-          expect(data['hit']['y'], closeTo(corner.dy, 1));
-          expect(data['draft'], 'unsaved draft');
-          expect(creations, 1);
-          expect(loads, 1);
-          expect(tester.takeException(), isNull);
+        } finally {
+          // Restore before the binding checks invariants, including on failure.
+          binding.shouldPropagateDevicePointerEvents = previousPropagation;
         }
       },
       skip: !Platform.isWindows,
