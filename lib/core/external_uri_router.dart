@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:otzaria/core/info/info_topic.dart';
 import 'package:otzaria/core/info/personal_folders_info.dart';
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/plugins/models/plugin_store_install_request.dart';
 import 'package:otzaria/plugins/services/plugin_store_link_parser.dart';
@@ -63,6 +64,7 @@ class OpenBookAction extends ExternalUriAction {
   final String? searchQuery;
   final bool markSection;
   final String? markText;
+  final TextHighlightRange? markRange;
   final bool selectLine;
   const OpenBookAction(
     this.bookId, {
@@ -71,6 +73,7 @@ class OpenBookAction extends ExternalUriAction {
     this.searchQuery,
     this.markSection = false,
     this.markText,
+    this.markRange,
     this.selectLine = false,
   });
 
@@ -740,6 +743,9 @@ class ExternalUriRouter {
         searchQuery: searchQuery,
         markSection: markSection,
         markText: markText,
+        markRange: markText == null
+            ? null
+            : TextHighlightRange.fromQueryParameters(queryParameters),
         selectLine: selectLine,
       );
     }

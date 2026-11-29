@@ -2,6 +2,8 @@
 /// בחירה, הדגשה וחיפוש לשורה בודדת ולשורה שבתוך פסקה ממוזגת.
 library;
 
+import 'package:otzaria/text_book/utils/source_text_highlight.dart';
+
 import 'package:flutter/material.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
@@ -225,13 +227,22 @@ ReaderLineSpec buildReaderLineSpec(int lineIndex, ReaderLineContext ctx) {
   final main = ctx.isMainText;
   final raw = ctx.lines[lineIndex];
   final yellow = main && state.isHighlightYellowBackground(lineIndex);
+  final range = state.highlightRange;
+  final sourceHighlight = yellow && range != null
+      ? SourceTextHighlight(
+          source: raw,
+          start: lineIndex == range.startLine ? range.startOffset : 0,
+          end: lineIndex == range.endLine ? range.endOffset : null,
+        )
+      : null;
   final settings = RenderSettings.fromProfile(
     ctx.profile,
     searchText: !main
         ? ''
         : yellow
-        ? state.highlightText
+        ? (sourceHighlight == null ? state.highlightText : '')
         : state.searchText,
+    sourceHighlight: sourceHighlight,
     highlightYellowBackground: yellow,
     searchOptions: main ? state.searchOptions : const {},
     alternativeWords: main ? state.alternativeWords : const {},
