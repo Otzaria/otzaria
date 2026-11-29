@@ -118,7 +118,12 @@ dependencies:
   googleapis_auth: ^2.3.7
   characters: ^1.4.1
   collection: ^1.19.1
-  otzaria_search_engine: 7.5.3
+  # TODO: לחזור ל-pub.dev אחרי שחרור הכולל otzaria_search_engine#103.
+  # הפין מאפשר לבדוק מיון סמנטי לפני עימוד בלי להמתין למיזוג upstream.
+  otzaria_search_engine:
+    git:
+      url: https://github.com/yom-chadash/otzaria_search_engine
+      ref: f79e57ef5ab033d3f7c14b3ba9d62042ece83f62
   # חוזה הדיווחים מול השרת, משותף עם "עדכוני אוצריא" (Dart טהור).
   otzaria_report_contract:
     path: packages/otzaria_report_contract

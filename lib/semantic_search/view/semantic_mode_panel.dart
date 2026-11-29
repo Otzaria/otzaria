@@ -12,7 +12,10 @@ import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
+import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
+import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+    show ResultsOrder;
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 
@@ -31,6 +34,8 @@ class SemanticModePanel extends StatelessWidget {
     required this.onIncludeLexicalChanged,
     required this.groupIdenticalText,
     required this.onGroupIdenticalTextChanged,
+    required this.order,
+    required this.onOrderChanged,
     required this.onSubmit,
     required this.onGrantConsent,
     required this.onDeclineConsent,
@@ -54,6 +59,8 @@ class SemanticModePanel extends StatelessWidget {
   final ValueChanged<bool> onIncludeLexicalChanged;
   final bool groupIdenticalText;
   final ValueChanged<bool> onGroupIdenticalTextChanged;
+  final ResultsOrder order;
+  final ValueChanged<ResultsOrder> onOrderChanged;
   final VoidCallback onSubmit;
   final VoidCallback onGrantConsent;
   final VoidCallback onDeclineConsent;
@@ -353,6 +360,26 @@ class SemanticModePanel extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
                 selected: groupIdenticalText,
                 onSelected: onGroupIdenticalTextChanged,
+              ),
+              AppDropdownField<ResultsOrder>(
+                key: const ValueKey('semantic-order'),
+                value: order,
+                isExpanded: false,
+                semanticLabel: context.settingsText('סדר התוצאות'),
+                entries: [
+                  for (final value in ResultsOrder.values)
+                    AppMenuEntry(
+                      value: value,
+                      label: context.settingsText(switch (value) {
+                        ResultsOrder.relevance => 'לפי רלוונטיות',
+                        ResultsOrder.catalogue => 'לפי סדר קטלוגי',
+                        ResultsOrder.generation => 'לפי סדר הדורות',
+                      }),
+                    ),
+                ],
+                onSelected: (value) {
+                  if (value != null) onOrderChanged(value);
+                },
               ),
             ],
           ),

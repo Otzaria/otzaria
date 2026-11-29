@@ -1249,10 +1249,11 @@ packages:
   otzaria_search_engine:
     dependency: "direct main"
     description:
-      name: otzaria_search_engine
-      sha256: "9b844f1a396132bd7d8f91d64ecea35be7d0db867ce8974e256b605ea3b34606"
-      url: "https://pub.dev"
-    source: hosted
+      path: "."
+      ref: f79e57ef5ab033d3f7c14b3ba9d62042ece83f62
+      resolved-ref: f79e57ef5ab033d3f7c14b3ba9d62042ece83f62
+      url: "https://github.com/yom-chadash/otzaria_search_engine"
+    source: git
     version: "7.5.3"
   package_config:
     dependency: transitive

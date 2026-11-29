@@ -169,6 +169,7 @@ class OnnxSemanticEngineAdapter implements SemanticEngineBackend {
       ranking: ranking == null ? null : mapRanking(ranking),
       votes: request.votes,
       paginationSessionId: request.paginationSessionId,
+      order: request.order,
       cancellation: token,
     );
     final fallback = response.fallbackKind;
