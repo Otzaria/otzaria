@@ -26,26 +26,24 @@
 Attestations: בזמן שיש רשת מורידים `gh attestation download FILE --repo Otzaria/otzaria` ואז מאמתים אופליין עם `--bundle`.
 (חבילת `otzaria-attestations.zip` מקובצת לא נוצרת: כל ה-bundles נשלפים לפי דרישה מ-GitHub.)
 
-## אימות קריפטוגרפי של Attestations
+## אימות Attestations
 
-שער האימות **אינו** מפענח את ה-payload וקורא JSON (זה לא מוכיח מי כתב אותו). כל Sigstore bundle עובר את
-`tool/signing/release/attestation.py`, שמשתמש בספרייה המתוחזקת `sigstore` (נעוצה בגרסה ובגיבובים:
-`tool/signing/requirements-attest.txt`) ובודק:
+האימות הקריפטוגרפי נעשה ב-**GitHub CLI בלבד** (`gh attestation verify`), בלי מאמת שני: חתימת ה-DSSE בתעודת Fulcio, שרשרת התעודות לשורש האמון של Sigstore,
+הוכחת השקיפות, ומדיניות הזהות שהשער מעביר ל-`gh` (`--repo`, `--signer-workflow`, `--source-digest`, `--source-ref`, `--predicate-type`).
+`gh` מחזיר רק Attestations שעברו; הנכסים (עשרות GB) לא יורדים שוב: האימות עובד על קובץ הרשומה הקטן שה-job העלה.
 
-1. **חתימת ה-DSSE** בתעודת Fulcio הקצרת-חיים שבתוך ה-bundle;
-2. **שרשרת התעודות** לשורש האמון של Sigstore (`TUF`, מופע ה-public-good ש-GitHub משתמש בו למאגרים ציבוריים) ותוקפה בזמן החתימה;
-3. **הוכחת השקיפות** (רשומה ב-Rekor, חתימה על הזמן);
-4. **זהות ה-OIDC** מתוך הרחבות התעודה: issuer, מאגר המקור (כתובת **ומזהה מספרי**), ה-workflow שחתם (`build-and-announce.yml` בענף המורשה),
-   ה-ref, ה-commit (`GITHUB_SHA`), הריצה (כל ניסיון של אותה ריצה), ושהרצה על runner מתארח של GitHub;
-5. רק אחרי כל אלה — ה-statement שבפנים: שם ו-sha256 של הקובץ, סוג predicate (SLSA provenance), ושוב מאגר/workflow/ref/commit/ריצה מתוך המטען החתום.
+**מה השער מוסיף על פלט `gh`** (`gate.attestation_identity_problem`, בדיקת זהות הריצה ולא אימות קריפטוגרפי שני): issuer, כתובת **ומזהה מספרי** של המאגר, ה-workflow (`build-and-announce.yml`)
+בענף המורשה, ה-ref, ה-commit (`GITHUB_SHA`), הריצה (כל ניסיון 1..N של אותה ריצה), runner מתארח של GitHub, ואז שוב מאגר/workflow/ref/commit/ריצה מתוך ה-statement החתום.
 
-כל קובץ בטיוטה מכוסה — **כולל `SHA256SUMS` וחתימתו** (נמצא בריצה האמיתית הראשונה שהם לא נכללו ברשימת הנושאים, ותוקן עם בדיקת רגרסיה).
-האופטימיזציה נשמרת: האימות עובד מ-sha256 שדיווח job הבנייה ושנבדק מול ה-`digest` ש-GitHub חישב; הנכסים (עשרות GB) לא יורדים שוב.
-החיפוש ב-API קורא את כל העמודים, ותקציב ההמתנה לאינדקס Attestation משותף לכל הנכסים (נכס חסר לא עולה דקות לכל קובץ).
+**כיסוי:** כל רשומה של כל job (יחד עם הרשומה עצמה וקובץ ראיות החתימה שלה) חייבת להופיע ב-Attestation **אחד** של אותה ריצה; ואז כל קובץ בטיוטה כפי ש-GitHub חישב את גיבובו
+(כולל `SHA256SUMS`, החתימה שלו והמניפסטים) חייב להיות נושא של Attestation מאומת. קובץ שהוחלף אחרי ההעלאה, קובץ שאין לו רשומה, שני נכסים עם אותו sha256 ושמות שונים,
+ורשומות שונות עם אותו שם קובץ — כולם נבדקים לפי הזוג (שם, sha256).
 
-**הוכחה:** `test_attestation_crypto.py` מאמת **Attestation אמיתי** של GitHub (מריצת `signing_e2e_validation.yml`, מצורף כ-fixture בצירוף שורש האמון)
-במצב אופליין, ומוכיח דחייה של: payload ששונה, חתימה פגומה, תעודה פגומה, הוכחת שקיפות חסרה או משובשת, ושל Attestation **תקין** שבא ממאגר, מזהה מאגר,
-workflow, ref, commit או ריצה אחרים (מזהה/נבחר אחרת מזה שחתם בפועל).
+**ללא אינטרנט / ביקורת עצמאית:** `cli.py export-attestations` שומר את ה-bundles (`gh attestation download`); `cli.py gate --bundle-dir DIR --trusted-root ROOT.jsonl` מאמת אותם שוב מקבצים מקומיים בלבד (`gh --bundle --custom-trusted-root`).
+
+**הוכחה:** `test_attestation_gh.py` מאמת **Attestation אמיתי** של GitHub (מריצת `signing_e2e_validation.yml`, מצורף כ-fixture בצירוף שורש האמון) ב-`gh` אמיתי, במצב אופליין,
+ומוכיח דחייה של: payload ששונה, חתימה פגומה, תעודה פגומה, הוכחת שקיפות חסרה או משובשת, ושל Attestation **תקין** שבא ממאגר, workflow, ref, commit, predicate או קובץ אחרים.
+`test_release_gate.py` מוכיח את כללי כיסוי הנכסים והזהות על פלט `gh` במבנה האמיתי (`fixtures/attestation/gh-verify-output.json`).
 
 ## מקור הבנייה המדויק (`bump_version`)
 
@@ -77,14 +75,17 @@ workflow, ref, commit או ריצה אחרים (מזהה/נבחר אחרת מז�
 
 | ריצה | Environment | סודות |
 |---|---|---|
-| שחרור רשמי (`create_release`, כל ארבע הפלטפורמות, לא `signing_validation`) | `production-signing` | סודות production (רק מ-`dev`/`main`/תג, לפי מדיניות ה-Environment) |
+| שחרור רשמי: הרצה ידנית מהריפו הרשמי, מ-`dev`/`main`/תג, עם `create_release` וכל ארבע הפלטפורמות, בלי `signing_validation`, **ואחרי** שהבעלים הדליק את `SIGNING_USE_PRODUCTION_ENVIRONMENT` | `production-signing` | סודות production |
 | `signing_validation` | אין | מפתחות test שנוצרו בריצה |
-| כל ריצה אחרת (בנייה לבדיקה, PR) | אין | אין חתימה |
+| כל ריצה אחרת (בנייה לבדיקה, הרצה ידנית רגילה, פורק, PR) | אין | אין חתימה ב-production: הרצה ידנית רגילה אינה מספיקה |
 
-`signing_preflight` רץ **לפני** `bump_version` (שדוחף commit), בודק את מדיניות הריצה ואת קיום הסודות (ב-Environment, כך שהסודות ב-Environment נראים לו), וכשל בו עוצר הכול.
-כללי "מי ומאיפה" (`hard`) נאכפים **גם ב-`report`**: ב-`report` רק בדיקות השלמות (סודות חסרים, Attestation חסר...) מופחתות לאזהרה.
-ה-job של הבנייה מקבל סוד רק בשלב שחותם (`env` של שלב, לא של job), והמפתחות נמחקים בסוף גם בכישלון.
-התקנת ה-Environment, כללי הענפים, חוק התגים ו-Immutable releases: `python tool/signing/scripts/configure_repository.py plan|apply|verify` (אידמפוטנטי, עם `plan` שאינו משנה דבר ו-`verify`).
+ביטוי ה-`environment` זהה בכל ה-jobs שמחזיקים סודות (`signing_preflight`, בניות Windows, `build_macos`, ה-RPM ב-Linux, `create_release`) ואינו קיים באחרים: `bump_version` (שדוחף commit)
+ו-`prepare_release` מקבלים את ההחלטה "האם נחתם" כפלט של `signing_preflight` במקום לקרוא סודות. משתני מאגר אינם משנים **מי מורשה לחתום**: מצב החתימה נגזר מהקלט בלבד,
+ו-`vars.ATTESTATIONS=off` אינו נקרא בריפו הרשמי ובריצת בדיקה.
+
+`signing_preflight` רץ **לפני** `bump_version`, בודק את מדיניות הריצה ואת קיום הסודות, וכשל בו עוצר הכול. כללי "מי ומאיפה" (`hard`) נאכפים **גם ב-`report`**: ב-`report` רק בדיקות השלמות
+(סודות חסרים, Attestation חסר...) מופחתות לאזהרה. ה-job של הבנייה מקבל סוד רק בשלב שחותם (`env` של שלב, לא של job), והמפתחות נמחקים בסוף גם בכישלון.
+התקנת ה-Environment, המתג, כללי הענפים, חוק התגים ו-Immutable releases: `python tool/signing/scripts/configure_repository.py plan|apply|verify` (אידמפוטנטי; `plan` אינו משנה דבר; המתג נדלק רק אחרי שהסודות בסביבה).
 
 ## שער האימות לפני פרסום (Release Gate)
 
@@ -96,26 +97,11 @@ workflow, ref, commit או ריצה אחרים (מזהה/נבחר אחרת מז�
 | קובץ נדרש חסר (`SHA256SUMS`, `.asc`, מפתח, מניפסט נכסים וחתימתו, **`otzaria-release-manifest.json` וחתימתו**, `VERIFY.md`); job בנייה שלא דיווח (הרשימה הרשמית ב-`assets.required_records`) | חסימה |
 | חתימה חסרה / פגומה / במפתח שאינו מורשה (טביעה מ-`keyring.json`), או בתת-מפתח שה-keyring ביטל | חסימה |
 | SHA-256 לא תואם (רשומה / `SHA256SUMS` / `digest` של GitHub); נכס בטיוטה שאינו בשום רשומה | חסימה |
-<<<<<<< upstream/dev
-| מניפסט נכסים: תג / commit / ריצה שגויים; `SHA256SUMS` ומניפסט לא תואמים | חסימה |
-| `sourceCommit` שונה מ-`triggerCommit` ביותר מקובצי הגרסה | חסימה |
-| Attestation חסר, לא תקין קריפטוגרפית, בלי נכס ברשומה או ממאגר, workflow, ענף, commit או ריצה אחרים | חסימה |
-| APK חתום במפתח שאינו המורשה (נבדק בבנייה, וגיבובו מוצלב מול הטיוטה בשער) | חסימה |
-| מפתח production שהגיע לתאריך התפוגה | חסימה |
-| מפתח שעומד לפוג (90/60/30/7 ימים) | אזהרה |
-| תוצר אופציונלי שלא נוצר | עשוי להישמט; כשל בחתימה או ב-Attestation של תוצר שהועלה חוסם שחרור חתום |
-
-בתחילת הריצה `policy-check` ב-`bump_version` בודק שהשחרור הרשמי יצא מ-`dev`/`main`/תג ושקבוצות סודות החתימה מוגדרות.
-
-כל Attestation כולל את רשומת `uploaded-assets.json` ואת נכסיה. השער מאמת את הרשומה עם GitHub CLI,
-מצליב את הריצה שבתעודה המאומתת ומשווה שם וגיבוב של כל נכס מול הנושאים באותה הוכחה. הנכסים הגדולים
-נבדקים מול גיבוב הטיוטה ש-GitHub מחשב.
-=======
-| מניפסט נכסים: תג / commit / ריצה / `keyringVersion` שגויים; `SHA256SUMS` ומניפסט לא תואמים | חסימה |
+| מניפסט נכסים: תג / commit / ריצה / workflowRef / `keyringVersion` שגויים; `SHA256SUMS` ומניפסט לא תואמים | חסימה |
 | commit הבנייה אינו `GITHUB_SHA` + העלאת הגרסה בלבד (שחזור העלאה והשוואת עצים) | חסימה |
-| Attestation חסר / לא עובר אימות קריפטוגרפי / ממאגר, workflow, ענף, commit או ריצה אחרים — **לכל קובץ בטיוטה** | חסימה |
-| נכס שדורש חתימה טבעית (`.exe`, `.rpm`, `.apk`, `.dmg`) בלי ראיה מה-job שבנה אותו, או שהקובץ שאומת אינו הקובץ שהועלה, או שהחותם אינו מורשה | חסימה |
-| APK חתום במפתח שאינו המורשה (נבדק על הקובץ כפי שבטיוטה) | חסימה |
+| Attestation חסר, שאינו עובר `gh attestation verify`, או ממאגר, מזהה מאגר, workflow, ענף, commit או ריצה אחרים — **לכל קובץ בטיוטה** | חסימה |
+| נכס שדורש חתימה טבעית (`.exe`, `.rpm`, `.apk`, `.dmg`) בלי ראיה מה-job שבנה אותו (או שהראיה לא נחתמה ב-Attestation), או שהקובץ שאומת אינו הקובץ שהועלה, או שהחותם אינו מורשה / רשימת החותמים המורשים ריקה / שתי ראיות סותרות | חסימה |
+| APK חתום במפתח שאינו המורשה (נבדק בבנייה על הקובץ שהועלה; שער השחרור דורש את הראיה שלו) | חסימה |
 | מפתח production שפג תוקפו | חסימה |
 | מפתח שעומד לפוג (90/60/30/7 ימים) | אזהרה |
 | שחרור רשמי מענף שאינו dev/main/תג; מפתח test בריפו הרשמי; ריצת בדיקה שמבקשת לפרסם | **חסימה בכל מצב** |
@@ -125,9 +111,13 @@ workflow, ref, commit או ריצה אחרים (מזהה/נבחר אחרת מז�
 
 בנוסף, `otzaria-release-manifest.json` (שמסייע ההורדה קורא) הוא **תוצר חובה** בשחרור חתום: אין `continue-on-error` על יצירתו, והשער דורש אותו ואת חתימתו.
 
+בתחילת הריצה `policy-check` ב-`signing_preflight` בודק שהשחרור הרשמי יצא מ-`dev`/`main`/תג ושקבוצות סודות החתימה מוגדרות.
+
+כל Attestation כולל את רשומת `uploaded-assets.json`, את נכסיה ואת קובץ ראיות החתימה של ה-job. השער מאמת כל רשומה עם GitHub CLI,
+מצליב את הריצה שבתעודה המאומתת ומשווה שם וגיבוב של כל נכס מול הנושאים באותה הוכחה. הנכסים הגדולים נבדקים מול גיבוב הטיוטה ש-GitHub מחשב.
+
 **נכס שלא הוחלף אחרי האימות:** מיד לפני `Publish the release` רץ `recheck` מול `verified-assets.json` שהשער כתב (שם → digest של GitHub); אחרי הפרסום הוא רץ שוב
-על ההפצה עצמה. אם ל-Immutable releases מופעל במאגר (`configure_repository.py apply`) לא ניתן לשנות נכס או תג אחרי הפרסום.
->>>>>>> f259ec1fc
+על ההפצה עצמה. אם Immutable releases מופעל במאגר (`configure_repository.py apply`) לא ניתן לשנות נכס או תג אחרי הפרסום.
 
 לא משתמשים ב-`continue-on-error` על חתימה או אימות שחיוניים לפרסום (נאכף בבדיקות; תוצר אופציונלי עם `id:` שתוצאתו
 מגדירה אם יועלה — מוחרג).

@@ -1,5 +1,9 @@
 # דוח סבב התיקונים, ה-QA והכיסוי
 
+> **עדכון באינטגרציה (PR 6):** הדוח מתאר את סבב התיקונים כפי שהיה. באינטגרציה על `upstream/dev` אימות ה-Attestations הוחלף ל-`gh attestation verify` בלבד
+> (בלי `attestation.py`/`sigstore`; `test_attestation_crypto.py` הפך ל-`test_attestation_gh.py`), הוכחת ה-commit נעשית לפי תוכן, והחיווט של ה-Environment אוחד.
+> מה נבחר בכל נושא ולמה: [`reconciliation/gate.md`](reconciliation/gate.md).
+
 > **המערכת אינה מוכנה לייצור.** בדיקות היחידה וה-Smoke ירוקות וגם הורצו הרצות אמיתיות, אבל חסרים דברים שרק בעל הארגון יכול לספק או להריץ
 > (מפתחות production, שחרור רשמי ראשון, בדיקות על מכשירים אמיתיים). הרשימה המלאה של מה שלא נבדק: סעיף 5. הפעולות שלך: [`OWNER-ACTIONS.md`](OWNER-ACTIONS.md).
 
