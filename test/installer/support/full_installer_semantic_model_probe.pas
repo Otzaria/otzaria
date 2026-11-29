@@ -21,10 +21,11 @@ const
   PartsVariant = {PARTS_VARIANT};
   {MODEL_FOLDER_CONSTANT}
 var
-  Root, Scenario, SelectedBooksPath, Failure: String;
+  Root, Scenario, SelectedBooksPath, Failure, LogMessages: String;
+  OriginalException, BooksRoot, IndexPath, IndexStaging: String;
   PreparedLibraryArchive, PreparedIndexArchive: String;
   WizardForm: TWizard;
-  LibrarySwapStarted: Boolean;
+  LibrarySwapStarted, CleanupAttempted: Boolean;
 
 function NativePath(const Value: String): String;
 begin Result := StringReplace(Value, '\', PathDelim, [rfReplaceAll]); end;
@@ -79,23 +80,37 @@ function RenameFile(const Source, Dest: String): Boolean;
 begin
   if (Scenario = 'swap-fails') and IsStagingPath(Source) then exit(False);
   if (Scenario = 'index-swap-fails') and (Pos('.otzaria-index-install', Source) > 0) then exit(False);
+  if (Scenario = 'books-backup-fails') and (NativePath(Source) = SelectedBooksPath) then exit(False);
+  if (Scenario = 'index-backup-fails') and (NativePath(Source) = IndexPath) then exit(False);
   Result := SysUtils.RenameFile(NativePath(Source), NativePath(Dest));
 end;
-procedure DelTree(const Path: String; A, B, C: Boolean);
+function DelTree(const Path: String; A, B, C: Boolean): Boolean;
 var Rec: TSearchRec; Child: String;
 begin
+  Result := True;
   if not DirectoryExists(NativePath(Path)) then exit;
+  if IsStagingPath(Path) and
+     (FileExists(Path + '/seforim.db') or FileExists(Path + '/books/seforim.db')) and
+     ((Scenario = 'cleanup-fails') or (Scenario = 'cleanup-raises')) then
+  begin
+    CleanupAttempted := True;
+    if Scenario = 'cleanup-raises' then raise Exception.Create('cleanup fixture failure');
+    exit(False);
+  end;
   if SysUtils.FindFirst(NativePath(Path) + PathDelim + '*', faAnyFile, Rec) = 0 then
   begin
     repeat
       if (Rec.Name = '.') or (Rec.Name = '..') then continue;
       Child := NativePath(Path) + PathDelim + Rec.Name;
-      if (Rec.Attr and faDirectory) <> 0 then DelTree(Child, A, B, C)
-      else SysUtils.DeleteFile(Child);
+      if (Rec.Attr and faDirectory) <> 0 then
+      begin
+        if not DelTree(Child, A, B, C) then Result := False;
+      end
+      else if not SysUtils.DeleteFile(Child) then Result := False;
     until SysUtils.FindNext(Rec) <> 0;
     SysUtils.FindClose(Rec);
   end;
-  RemoveDir(NativePath(Path));
+  if not RemoveDir(NativePath(Path)) then Result := False;
 end;
 function SaveStringToFile(const Path, Value: String; Append: Boolean): Boolean;
 var Stream: TFileStream;
@@ -124,31 +139,61 @@ begin Result := 'fixture-digest'; end;
 function GetExceptionMessage: String;
 begin Result := Exception(ExceptObject).Message; end;
 procedure Log(const Value: String);
-begin end;
+begin LogMessages := LogMessages + Value + LineEnding; end;
 procedure InstReportFailure(const Text, Detail: String; Retry: Boolean);
 begin Failure := Text; end;
+procedure FailExtraction;
+begin
+  if (Scenario = 'extract-aborts') or (Scenario = 'tar-extract-aborts') then
+  begin
+    InstReportFailure('ExtractionAborted', '', False);
+    Abort;
+  end;
+  raise Exception.Create('extraction fixture failure');
+end;
 procedure ExtractBundledDatabase(const Archive, Database, Target: String);
-begin SaveStringToFile(Target + '/' + Database, 'new-library', False); end;
+begin
+  if (Scenario = 'missing-database') and (Database = 'seforim.db') then exit;
+  SaveStringToFile(Target + '/' + Database, 'new-library', False);
+  if (Database = 'seforim.db') and
+     ((Scenario = 'extract-aborts') or (Scenario = 'extract-raises') or
+      (Scenario = 'cleanup-fails') or (Scenario = 'cleanup-raises') or
+      (Scenario = 'custom-path-extract-raises')) then FailExtraction;
+end;
 procedure ExtractBundledTarArchive(const Archive, Folder, Target: String);
-begin ForceDirectories(Target + '/' + Folder); end;
+begin
+  ForceDirectories(Target + '/' + Folder);
+  SaveStringToFile(Target + '/' + Folder + '/partial-book.txt', 'partial-book', False);
+  if Scenario = 'tar-extract-aborts' then FailExtraction;
+end;
 
 procedure LibraryInstallFailed(const Text, Detail: String);
 begin Failure := Text; end;
 procedure ExtractTemporaryFile(const Name: String);
 begin end;
 function GetLibraryIndexPath(const BooksPath: String): String;
-begin Result := ExtractFileDir(BooksPath) + '/index'; end;
+begin
+  if Scenario = 'custom-path-extract-raises' then Result := Root + '/search volume/index'
+  else Result := ExtractFileDir(BooksPath) + '/index';
+end;
 function UnpackArchive(const Archive, Dest: String; var ErrOutput: String): Boolean;
 begin
   if Archive = PreparedLibraryArchive then
   begin
     ForceDirectories(Dest + '/books');
-    SaveStringToFile(Dest + '/books/seforim.db', 'new-library', False);
+    if Scenario <> 'missing-database' then
+      SaveStringToFile(Dest + '/books/seforim.db', 'new-library', False);
+    if (Scenario = 'extract-aborts') or (Scenario = 'extract-raises') or
+       (Scenario = 'cleanup-fails') or (Scenario = 'cleanup-raises') then FailExtraction;
+    if Scenario = 'library-unpack-fails' then exit(False);
   end
   else
   begin
     ForceDirectories(Dest + '/index');
     SaveStringToFile(Dest + '/index/.otzaria_prebuilt_index', 'new-index', False);
+    if (Scenario = 'index-extract-raises') or
+       (Scenario = 'custom-path-extract-raises') then FailExtraction;
+    if Scenario = 'index-unpack-fails' then exit(False);
   end;
   Result := True;
 end;
@@ -158,17 +203,33 @@ end;
 procedure Check(Condition: Boolean; const Message: String);
 begin if not Condition then raise Exception.Create(Message); end;
 
-var Model: String; Failed: Boolean;
+var Model, Staging: String; Failed, FailureExpected, CleanupFailureExpected: Boolean;
 begin
   Scenario := ParamStr(1);
   Root := ParamStr(2) + '/' + Scenario;
   SelectedBooksPath := Root + '/books';
+  if Scenario = 'custom-path-extract-raises' then
+    SelectedBooksPath := Root + '/custom ספרים/books';
+  BooksRoot := ExtractFileDir(SelectedBooksPath);
+  IndexPath := GetLibraryIndexPath(SelectedBooksPath);
+  IndexStaging := ExtractFileDir(IndexPath) + '/.otzaria-index-install';
+  if PartsVariant then Staging := BooksRoot + '/.otzaria-library-install'
+  else Staging := BooksRoot + '/.otzaria-books-staging';
   ForceDirectories(SelectedBooksPath);
   SaveStringToFile(SelectedBooksPath + '/seforim.db', 'old-library', False);
-  ForceDirectories(Root + '/index');
-  SaveStringToFile(Root + '/index/.otzaria_prebuilt_index', 'old-index', False);
+  ForceDirectories(IndexPath);
+  SaveStringToFile(IndexPath + '/.otzaria_prebuilt_index', 'old-index', False);
   PreparedLibraryArchive := 'library.tar.zst';
   if Scenario <> 'no-index' then PreparedIndexArchive := 'index.tar.zst';
+  if (not PartsVariant) or (Scenario = 'no-index') then
+  begin
+    ForceDirectories(IndexStaging);
+    SaveStringToFile(IndexStaging + '/untouched', 'unrequested-index', False);
+  end;
+  ForceDirectories(Root + '/.otzaria-indexed-install');
+  SaveStringToFile(Root + '/.otzaria-indexed-install/untouched', 'legacy-data', False);
+  ForceDirectories(Root + '/DownloadAssistant/cache');
+  SaveStringToFile(Root + '/DownloadAssistant/cache/untouched', 'download-cache', False);
   Model := SelectedBooksPath + '/' + SemanticModelFolderName;
   if Scenario = 'empty-model' then ForceDirectories(Model);
   if (Scenario <> 'no-model') and (Scenario <> 'empty-model') then
@@ -186,27 +247,53 @@ begin
   WizardForm := TWizard.Create;
   WizardForm.StatusLabel := TStatusLabel.Create;
   Failed := False;
+  FailureExpected := (Pos('fails', Scenario) > 0) or (Pos('aborts', Scenario) > 0) or
+    (Pos('raises', Scenario) > 0) or (Scenario = 'missing-database');
+  CleanupFailureExpected := (Scenario = 'cleanup-fails') or (Scenario = 'cleanup-raises');
   try
-    try {INSTALL_ROUTINE} except on E: EAbort do Failed := True; end;
-    if PartsVariant then Failed := Failure <> '';
-    if (Scenario = 'copy-fails') or (Scenario = 'mkdir-fails') or (Scenario = 'swap-fails') or (Scenario = 'index-swap-fails') then
+    try
+      {INSTALL_ROUTINE}
+    except
+      on E: EAbort do Failed := True;
+      on E: Exception do
+      begin
+        if E.Message <> 'extraction fixture failure' then raise;
+        OriginalException := E.Message;
+        Failed := True;
+      end;
+    end;
+    Failed := Failed or (Failure <> '');
+    if FailureExpected then
     begin
-      Check(Failed and (Failure <> ''), 'failed preservation or swap must report failure');
+      Check(Failed and ((Failure <> '') or (OriginalException <> '')), 'failed installation must preserve its failure');
       Check(ReadFile(SelectedBooksPath + '/seforim.db') = 'old-library', 'failed installation changed original database');
-      Check(ReadFile(Root + '/index/.otzaria_prebuilt_index') = 'old-index', 'failed installation changed original index');
-      Check(not DirExists(Root + '/.otzaria-books-staging'), 'failed installation retained staged books');
-      Check(not DirExists(Root + '/.otzaria-library-install'), 'failed installation retained staged library');
+      Check(ReadFile(IndexPath + '/.otzaria_prebuilt_index') = 'old-index', 'failed installation changed original index');
     end
     else
     begin
       Check(not Failed, 'successful installation aborted');
       Check(ReadFile(SelectedBooksPath + '/seforim.db') = 'new-library', 'new database missing');
-      Check(not DirExists(Root + '/.otzaria-books-backup'), 'successful swap retained old library');
+      Check(not DirExists(BooksRoot + '/.otzaria-books-backup'), 'successful swap retained old library');
       if PartsVariant and (Scenario <> 'no-index') then
-        Check(ReadFile(Root + '/index/.otzaria_prebuilt_index') = 'new-index', 'new index missing')
+        Check(ReadFile(IndexPath + '/.otzaria_prebuilt_index') = 'new-index', 'new index missing')
       else
-        Check(ReadFile(Root + '/index/.otzaria_prebuilt_index') = 'old-index', 'unrequested index changed');
+        Check(ReadFile(IndexPath + '/.otzaria_prebuilt_index') = 'old-index', 'unrequested index changed');
     end;
+    if CleanupFailureExpected then
+    begin
+      Check(CleanupAttempted, 'cleanup was not attempted');
+      Check(DirExists(Staging), 'fixture must retain staging after a failed deletion');
+      Check(Pos(NativePath(Staging), NativePath(LogMessages)) > 0, 'cleanup failure did not log its path');
+      Check(OriginalException = 'extraction fixture failure', 'cleanup replaced the original exception');
+      if Scenario = 'cleanup-raises' then
+        Check(Pos('cleanup fixture failure', LogMessages) > 0, 'cleanup exception was not logged');
+    end
+    else Check(not DirExists(Staging), 'installation retained staging');
+    if PartsVariant and (Scenario <> 'no-index') then
+      Check(not DirExists(IndexStaging), 'installation retained index staging')
+    else Check(ReadFile(IndexStaging + '/untouched') = 'unrequested-index', 'unrequested index staging changed');
+    Check(ReadFile(Root + '/.otzaria-indexed-install/untouched') = 'legacy-data', 'unowned legacy staging changed');
+    Check(ReadFile(Root + '/DownloadAssistant/cache/untouched') = 'download-cache', 'download cache changed');
     if Scenario = 'no-model' then Check(not DirExists(Model), 'fresh install manufactured a model')
     else if Scenario = 'empty-model' then Check(DirExists(Model), 'empty model directory lost')
     else
