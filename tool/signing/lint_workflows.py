@@ -29,9 +29,11 @@ from pathlib import Path
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 SECRET_NAME = r"(?:WINDOWS_SIGNING_\w+|MACOS_SIGNING_\w+|LINUX_RPM_SIGNING_\w+|RELEASE_GPG_\w+)"
 SIGNING_SECRET = re.compile(rf"\bsecrets(?:\s*\.\s*{SECRET_NAME}|\s*\[\s*'{SECRET_NAME}'\s*\])", re.I)
+# The only way a secret may appear outside a signing script's env: a presence test (`SIGN_X: ${{ secrets.X != '' }}`),
+# optionally for a manual run and optionally OR-ed with the signing-validation switch (whose keys are not secrets).
 SECRET_PRESENCE = re.compile(
     rf"(?: {{6}}| {{10}})(?:SIGN|HAVE)_[A-Z_]+: \$\{{\{{ (?:github\.event_name == 'workflow_dispatch' && )?"
-    rf"secrets\.{SECRET_NAME} != '' \}}\}}"
+    rf"(?:secrets\.{SECRET_NAME} != ''|\(inputs\.signing_validation == true \|\| secrets\.{SECRET_NAME} != ''\)) \}}\}}"
 )
 SECRET_FILES = {"build-and-announce.yml"}
 # Existing, reviewed pull_request_target workflows: they never check out PR code and hold no signing secrets.

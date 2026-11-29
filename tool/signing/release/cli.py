@@ -272,7 +272,7 @@ def run_gate(
                 findings += G.check_manifest(
                     manifest, repository=repository, release_tag=tag, trigger_commit=trigger_commit,
                     source_commit=source_commit, run_id=run_id, ref=ref, sums_text=sums_text,
-                    keyring_version=keyring.get("keyringVersion"),
+                    keyring_version=keyring.get("keyringVersion"), workflow_path=workflow_path or G.WORKFLOW_PATH,
                 )
             except (ValueError, OSError, SigningError) as error:
                 findings.append(G.Finding("manifest-mismatch", f"unreadable signed manifest: {error}"))
