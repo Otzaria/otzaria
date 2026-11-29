@@ -138,6 +138,7 @@ import 'package:otzaria/theme/app_theme_data.dart' show AppThemeData;
 import 'package:otzaria/core/sequential_dialog_queue.dart';
 import 'package:otzaria/app_scope/external_activation_service.dart';
 import 'package:otzaria/core/external_uri_router.dart';
+import 'package:otzaria/workspaces/view/shared_workspace_dialog.dart';
 import 'package:otzaria/find_ref/find_ref_deep_link.dart';
 import 'package:otzaria/core/info/app_info_service.dart';
 import 'package:otzaria/core/info/view/app_info_dialog.dart';
@@ -1686,6 +1687,9 @@ class MainWindowScreenState extends State<MainWindowScreen>
         context.read<NavigationBloc>().add(
           const NavigateToScreen(Screen.reading),
         );
+        return true;
+      case OpenSharedWorkspaceAction(:final workspace):
+        await showSharedWorkspaceImport(context, workspace);
         return true;
       case OpenBookAction():
         return await _openBookByExternalId(action);
