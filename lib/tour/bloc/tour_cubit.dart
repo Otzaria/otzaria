@@ -52,6 +52,11 @@ class TourCubit extends Cubit<TourState> {
       minimumLaunchCount: 10,
       delay: Duration(minutes: 2),
     ),
+    DelayedTipSchedule(
+      id: LiveTipId.autoScrollHint,
+      minimumLaunchCount: 6,
+      delay: Duration(minutes: 2),
+    ),
   ];
 
   static TourState _loadInitialState() {

@@ -10,6 +10,7 @@ enum LiveTipId {
   customFoldersHint,
   bookSourceHint,
   shortcutsHint,
+  autoScrollHint,
   printHint,
   backupHint,
   linkHighlightHint,
@@ -170,6 +171,17 @@ const List<LiveTipSpec> liveTipSpecs = [
         'כמעט לכל פעולה באוצריא יש קיצור מקלדת, ואפשר גם להתאים אותו אישית. '
         'היכנסו להגדרות ← קיצורי מקלדת כדי לצפות בכל הקיצורים ולשנות אותם '
         'להרגלי העבודה שלכם.',
+    audience: LiveTipAudience.desktopOnly,
+  ),
+  LiveTipSpec(
+    id: LiveTipId.autoScrollHint,
+    area: TourSpotlightArea.reading,
+    title: 'גלילה רציפה',
+    description:
+        'לקריאה רצופה בטקסט וב־PDF, לחצו על גלגל העכבר בתוך הספר ושחררו בלי '
+        'לגרור. הזיזו את הסמן מעט מעלה או מטה; המרחק מנקודת הלחיצה קובע את '
+        'המהירות. השאירו את הסמן במקומו והגלילה תימשך. לעצירה לחצו שוב או '
+        'הקישו Esc.',
     audience: LiveTipAudience.desktopOnly,
   ),
   LiveTipSpec(

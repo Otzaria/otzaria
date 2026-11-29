@@ -422,6 +422,7 @@ LiveTipSpec(
 | `offlineReportsHint` | 4 | 2 דק' |
 | `shortcutsHint` | 5 | 2 דק' |
 | `backupHint` | 10 | 2 דק' |
+| `autoScrollHint` (דסקטופ בלבד) | 6 | 2 דק' |
 
 - `registerSession()` ב-`TourCubit` נקרא פעם אחת בעליית החלון הראשי, סופר את ההפעלות (`LiveTipStorage.launchCountKey`) ומתזמן טיימר **רק לטיפ הזכאי הראשון** לפי סדר הרשימה — הסדר קובע עדיפות.
 - כשהטיימר יורה מוצג הטיפ דרך אותו מסלול תצוגה של טיפים חיים, אלא אם כבר הוצג טיפ אחר בסשן (`_sessionTipShown`).
