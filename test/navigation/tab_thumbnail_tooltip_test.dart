@@ -12,6 +12,22 @@ import 'package:otzaria/theme/app_theme_data.dart';
 
 import '../support/golden_fonts.dart';
 
+final _imageHandles = <ui.Image>[];
+final _caches = <TabThumbnailCache>[];
+
+void _trackResources() {
+  _imageHandles.clear();
+  _caches.clear();
+  addTearDown(() {
+    for (final cache in _caches) {
+      cache.dispose();
+    }
+    for (final image in _imageHandles) {
+      if (!image.debugDisposed) image.dispose();
+    }
+  });
+}
+
 const _target = ValueKey('thumbnail-tab-target');
 const _message = 'כותרת הספר המלאה — פרק ראשון, פירוש והערות';
 
@@ -24,9 +40,7 @@ Future<ui.Image> _image() async {
   final picture = recorder.endRecording();
   try {
     final image = await picture.toImage(80, 50);
-    addTearDown(() {
-      if (!image.debugDisposed) image.dispose();
-    });
+    _imageHandles.add(image);
     return image;
   } finally {
     picture.dispose();
@@ -110,7 +124,7 @@ Future<TabThumbnailCache> _cached(
       return original;
     },
   );
-  addTearDown(cache.dispose);
+  _caches.add(cache);
   cache.retainOnly([tab]);
   await cache.refresh(tab);
   return cache;
@@ -118,6 +132,7 @@ Future<TabThumbnailCache> _cached(
 
 void main() {
   setUpAll(loadGoldenFonts);
+  setUp(_trackResources);
 
   testWidgets('hover shows the full title and a separately owned image', (
     tester,
@@ -184,7 +199,7 @@ void main() {
           return null;
         },
       );
-      addTearDown(cache.dispose);
+      _caches.add(cache);
       cache.retainOnly([tab]);
       await tester.pumpWidget(_host(tab: tab, cache: cache));
       await _hover(tester);
@@ -199,7 +214,7 @@ void main() {
     final tab = Object();
     final pending = Completer<ui.Image?>();
     final cache = TabThumbnailCache(capture: (_) => pending.future);
-    addTearDown(cache.dispose);
+    _caches.add(cache);
     cache.retainOnly([tab]);
     final arriving = (await tester.runAsync(_image))!;
     try {
@@ -226,7 +241,7 @@ void main() {
     final cache = TabThumbnailCache(
       capture: (_) => calls++ == 0 ? pending.future : Future<ui.Image?>.value(),
     );
-    addTearDown(cache.dispose);
+    _caches.add(cache);
     cache.retainOnly([tab]);
     final arriving = (await tester.runAsync(_image))!;
     try {
@@ -259,7 +274,7 @@ void main() {
         return null;
       },
     );
-    addTearDown(cache.dispose);
+    _caches.add(cache);
     cache.retainOnly([tab]);
     await tester.pumpWidget(
       _host(tab: tab, cache: cache, onLongPress: () => longPresses++),
@@ -283,7 +298,7 @@ void main() {
         return null;
       },
     );
-    addTearDown(cache.dispose);
+    _caches.add(cache);
     cache.retainOnly([tab]);
     await tester.pumpWidget(_host(tab: tab, cache: cache, visible: false));
     await _hover(tester);
@@ -300,7 +315,7 @@ void main() {
     final cache = TabThumbnailCache(
       capture: (_) => throw StateError('outside strip must not capture'),
     );
-    addTearDown(cache.dispose);
+    _caches.add(cache);
     await tester.pumpWidget(_host(tab: tab, cache: cache, scoped: false));
     await _hover(tester);
     expect(find.text(_message), findsOneWidget);

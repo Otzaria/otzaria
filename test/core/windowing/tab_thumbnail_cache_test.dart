@@ -4,6 +4,22 @@ import 'dart:ui' as ui;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/windowing/tab_thumbnail_cache.dart';
 
+final _imageHandles = <ui.Image>[];
+final _caches = <TabThumbnailCache>[];
+
+void _trackResources() {
+  _imageHandles.clear();
+  _caches.clear();
+  addTearDown(() {
+    for (final cache in _caches) {
+      cache.dispose();
+    }
+    for (final image in _imageHandles) {
+      if (!image.debugDisposed) image.dispose();
+    }
+  });
+}
+
 class _EqualTab {
   _EqualTab();
 
@@ -23,9 +39,7 @@ Future<ui.Image> _image({int width = 2, int height = 2}) async {
   final picture = recorder.endRecording();
   try {
     final image = await picture.toImage(width, height);
-    addTearDown(() {
-      if (!image.debugDisposed) image.dispose();
-    });
+    _imageHandles.add(image);
     return image;
   } finally {
     picture.dispose();
@@ -34,16 +48,17 @@ Future<ui.Image> _image({int width = 2, int height = 2}) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(_trackResources);
 
   test('a displayed clone survives cache disposal and owns its handle', () async {
     final tab = Object();
     final original = await _image();
     final cache = TabThumbnailCache(capture: (_) async => original);
-    addTearDown(cache.dispose);
+    _caches.add(cache);
     cache.retainOnly([tab]);
     await cache.refresh(tab);
     final clone = cache.cloneFor(tab)!;
-    addTearDown(clone.dispose);
+    _imageHandles.add(clone);
 
     expect(identical(original, clone), isFalse);
     cache.dispose();
@@ -61,7 +76,7 @@ void main() {
       maxEntries: 2,
       capture: (tab) async => images[tabs.indexOf(tab)],
     );
-    addTearDown(cache.dispose);
+    _caches.add(cache);
     cache.retainOnly(tabs);
     await cache.refresh(tabs[0]);
     await cache.refresh(tabs[1]);
@@ -82,7 +97,7 @@ void main() {
       maxBytes: 24,
       capture: (tab) async => images[tabs.indexOf(tab)],
     );
-    addTearDown(cache.dispose);
+    _caches.add(cache);
     cache.retainOnly(tabs);
     await cache.refresh(tabs[0]);
     await cache.refresh(tabs[1]);
@@ -101,7 +116,7 @@ void main() {
       maxBytes: 20,
       capture: (_) async => captures++ == 0 ? original : oversized,
     );
-    addTearDown(cache.dispose);
+    _caches.add(cache);
     cache.retainOnly([tab]);
     await cache.refresh(tab);
     await cache.refresh(tab);
@@ -110,6 +125,7 @@ void main() {
     expect(original.debugDisposed, isFalse);
     expect(cache.bytes, 16);
     final displayed = cache.cloneFor(tab)!;
+    _imageHandles.add(displayed);
     expect(displayed.width, 2);
     displayed.dispose();
   });
@@ -133,7 +149,7 @@ void main() {
         }
       },
     );
-    addTearDown(cache.dispose);
+    _caches.add(cache);
     cache.retainOnly([tab]);
     await cache.refresh(tab);
     await cache.refresh(tab);
@@ -156,7 +172,7 @@ void main() {
         return pending.future;
       },
     );
-    addTearDown(cache.dispose);
+    _caches.add(cache);
     cache.retainOnly([tab]);
     final first = cache.refresh(tab);
     final second = cache.refresh(tab);
@@ -171,7 +187,7 @@ void main() {
     final tab = Object();
     final pending = Completer<ui.Image?>();
     final cache = TabThumbnailCache(capture: (_) => pending.future);
-    addTearDown(cache.dispose);
+    _caches.add(cache);
     cache.retainOnly([tab]);
     final capture = cache.refresh(tab);
     cache.retainOnly([]);
@@ -193,7 +209,7 @@ void main() {
     final cache = TabThumbnailCache(
       capture: (_) => calls++ == 0 ? oldGate.future : newGate.future,
     );
-    addTearDown(cache.dispose);
+    _caches.add(cache);
     cache.retainOnly([tab]);
     final oldRequest = cache.refresh(tab);
     cache.retainOnly([]);
@@ -210,6 +226,7 @@ void main() {
     await newRequest;
     expect(calls, 2);
     final displayed = cache.cloneFor(tab)!;
+    _imageHandles.add(displayed);
     expect(displayed.width, 3);
     displayed.dispose();
   });
@@ -218,6 +235,7 @@ void main() {
     final tab = Object();
     final pending = Completer<ui.Image?>();
     final cache = TabThumbnailCache(capture: (_) => pending.future);
+    _caches.add(cache);
     cache.retainOnly([tab]);
     final capture = cache.refresh(tab);
     cache.dispose();
@@ -239,7 +257,7 @@ void main() {
     final cache = TabThumbnailCache(
       capture: (tab) async => identical(tab, first) ? firstImage : secondImage,
     );
-    addTearDown(cache.dispose);
+    _caches.add(cache);
     cache.retainOnly([first, second]);
     await cache.refresh(first);
     await cache.refresh(second);
@@ -250,6 +268,7 @@ void main() {
     expect(secondImage.debugDisposed, isFalse);
     expect(cache.cloneFor(first), isNull);
     final displayed = cache.cloneFor(second)!;
+    _imageHandles.add(displayed);
     expect(displayed.width, 3);
     displayed.dispose();
   });
