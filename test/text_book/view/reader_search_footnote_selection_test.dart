@@ -42,9 +42,19 @@ void main() {
 
   setUpAll(() => Settings.init(cacheProvider: MemoryCacheProvider()));
   setUp(() {
-    SearchDefaults.saveModeDefault(SearchMode.exact);
-    SearchDefaults.saveDistanceDefault(0, mode: SearchMode.exact);
-    SearchDefaults.saveExactDefaults(const {});
+    SearchDefaults.saveModeDefault(
+      SearchMode.exact,
+      scope: SearchDefaultsScope.inBook,
+    );
+    SearchDefaults.saveDistanceDefault(
+      0,
+      mode: SearchMode.exact,
+      scope: SearchDefaultsScope.inBook,
+    );
+    SearchDefaults.saveExactDefaults(
+      const {},
+      scope: SearchDefaultsScope.inBook,
+    );
   });
   tearDown(() {
     TargetLineLinksService.resetInstanceForTesting();

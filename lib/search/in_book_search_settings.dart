@@ -34,25 +34,36 @@ class InBookSearchSettings {
   /// "קבע כברירת מחדל", whose word options apply to every word typed.
   factory InBookSearchSettings.savedDefaults() {
     if (!Settings.isInitialized) return const InBookSearchSettings();
-    final mode = SearchDefaults.loadModeDefault();
-    final policy = SearchDefaults.loadMatchPolicyDefault();
+    final mode = SearchDefaults.loadModeDefault(
+      scope: SearchDefaultsScope.inBook,
+    );
+    final policy = SearchDefaults.loadMatchPolicyDefault(
+      scope: SearchDefaultsScope.inBook,
+    );
     return InBookSearchSettings(
       searchMode: mode,
       distance: mode == SearchMode.fuzzy
           ? kMaxFuzzyDistance
-          : SearchDefaults.loadDistanceDefault(mode),
+          : SearchDefaults.loadDistanceDefault(
+              mode,
+              scope: SearchDefaultsScope.inBook,
+            ),
       matchPolicy: SearchConfiguration(
         searchMode: mode,
         proximityScope: policy.proximityScope,
         wordMatchMode: policy.wordMatchMode,
         wordMatchCount: policy.wordMatchCount,
-        anyOrder: SearchDefaults.loadAnyOrderDefault(),
+        anyOrder: SearchDefaults.loadAnyOrderDefault(
+          scope: SearchDefaultsScope.inBook,
+        ),
       ).matchPolicy,
       optionsForEveryWord: SearchQueryBuilder.normalizeGlobalOptionsForMode(
         mode,
         mode == SearchMode.exact
-            ? SearchDefaults.loadExactDefaults()
-            : SearchDefaults.loadDefaults(),
+            ? SearchDefaults.loadExactDefaults(
+                scope: SearchDefaultsScope.inBook,
+              )
+            : SearchDefaults.loadDefaults(scope: SearchDefaultsScope.inBook),
       ),
     );
   }
