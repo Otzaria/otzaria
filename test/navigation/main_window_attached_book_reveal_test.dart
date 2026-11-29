@@ -243,47 +243,48 @@ void main() {
         );
 
         addTearDown(() async {
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.pump();
-          tab.dispose();
-          await bookChanges.close();
-          await changes.close();
-          for (final bloc in [
-            navigation,
-            settings,
-            indexing,
-            history,
-            library,
-            tabs,
-            workspace,
-            pluginSystem,
-            libraryUpdate,
-            workStatus,
-          ]) {
-            await bloc.close();
+          try {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            tab.dispose();
+            await bookChanges.close();
+            await changes.close();
+            for (final bloc in [
+              navigation,
+              settings,
+              indexing,
+              history,
+              library,
+              tabs,
+              workspace,
+              pluginSystem,
+              libraryUpdate,
+              workStatus,
+            ]) {
+              await bloc.close();
+            }
+            if (!nativeClose.isCompleted) nativeClose.complete();
+            if (!gate.isCompleted) gate.complete();
+            await tester.pump();
+            await _completeWithFrames(tester, pending);
+            await tester.runAsync(registry.closeAll);
+          } finally {
+            AttachedLibraryRegistry.startupGate = previousGate;
+            AttachedLibrariesRepository.portableMigrationGate =
+                previousMigrationGate;
+            AttachedLibraryPortability.instance = previousPortability;
+            messenger.setMockMethodCallHandler(
+              const MethodChannel('window_manager'),
+              null,
+            );
+            messenger.setMockMethodCallHandler(
+              const MethodChannel('otzaria/splash'),
+              null,
+            );
+            await migrationRepository?.dispose();
+            await tester.binding.setSurfaceSize(null);
+            dbDir.deleteSync(recursive: true);
           }
-          if (!nativeClose.isCompleted) nativeClose.complete();
-          if (!gate.isCompleted) gate.complete();
-          await tester.pump();
-          await tester.runAsync(() async {
-            await pending;
-            await registry.closeAll();
-          });
-          await migrationRepository?.dispose();
-          AttachedLibraryRegistry.startupGate = previousGate;
-          AttachedLibrariesRepository.portableMigrationGate =
-              previousMigrationGate;
-          AttachedLibraryPortability.instance = previousPortability;
-          messenger.setMockMethodCallHandler(
-            const MethodChannel('window_manager'),
-            null,
-          );
-          messenger.setMockMethodCallHandler(
-            const MethodChannel('otzaria/splash'),
-            null,
-          );
-          await tester.binding.setSurfaceSize(null);
-          dbDir.deleteSync(recursive: true);
         });
         const window = _FakeWindow(AppWindowId('test-window'));
         await tester.pumpWidget(
@@ -351,10 +352,22 @@ void main() {
         expect(calls, contains('splash:close'));
         expect(gate.isCompleted, isFalse);
         expect(opened, isFalse);
+        // קריאת UI באותו שעון מדומה נכנסת ראשונה לתור, לפני שה-native
+        // מאשר חשיפה. הפתיחה שנוצרה ב-runAsync חייבת להמתין לה בלי לקפוא.
+        Future<void>? uiMigration;
+        if (source.isAttached) {
+          uiMigration = migrationRepository!.preparePortablePaths();
+          await tester.pump();
+          expect(opened, isFalse);
+          expect(AttachedLibraryPortability.instance.hasPending, isTrue);
+        }
         nativeClose.complete();
         await tester.pump();
         expect(gate.isCompleted, isTrue);
-        final repository = await tester.runAsync(() => pending);
+        final repository = await _completeWithFrames(tester, pending);
+        if (uiMigration != null) {
+          await _completeWithFrames(tester, uiMigration);
+        }
         expect(repository, isNotNull);
         expect(
           await tester.runAsync(() => repository!.getBookToc(book.id!)),
@@ -367,6 +380,46 @@ void main() {
       },
     );
   }
+}
+
+/// בקשת UI יכולה להיכנס לתור המיגרציה מתוך FakeAsync לפני בקשת הפתיחה
+/// שנוצרה ב-runAsync. ממתינים ל-I/O האמיתי ומקדמים גם את המשכי התור
+/// בשעון הווידג'ט; await על כל הבקשה בתוך runAsync היה מקפיא אותם.
+Future<T> _completeWithFrames<T>(
+  WidgetTester tester,
+  Future<T> pending,
+) async {
+  var completed = false;
+  late T value;
+  Object? error;
+  StackTrace? errorStack;
+  unawaited(
+    pending.then<void>(
+      (result) {
+        value = result;
+        completed = true;
+      },
+      onError: (Object cause, StackTrace stack) {
+        error = cause;
+        errorStack = stack;
+        completed = true;
+      },
+    ),
+  );
+  final elapsed = Stopwatch()..start();
+  do {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+  } while (!completed && elapsed.elapsed < const Duration(seconds: 10));
+  expect(
+    completed,
+    isTrue,
+    reason: 'פתיחת המסד והמיגרציה צריכות להסתיים אחרי חשיפת החלון',
+  );
+  if (error != null) Error.throwWithStackTrace(error!, errorStack!);
+  return value;
 }
 
 class _TextBookBloc extends MockBloc<TextBookEvent, TextBookState>
