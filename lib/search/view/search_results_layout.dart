@@ -47,7 +47,8 @@ class SearchResultsLayout extends StatefulWidget {
   /// מוני התוצאות בסרגל; [collapsed] כשהסרגל צר.
   final Widget Function(BuildContext context, bool collapsed) countsBuilder;
 
-  /// אזור התוצאות; חלונית התצוגה המקדימה מוצגת רק בפריסה הרחבה.
+  /// אזור התוצאות; התצוגה המקדימה זמינה בכל רוחב. הרכיב שבתוכו בוחר
+  /// בין חלונית צד לשכבה מעל התוצאות לפי המקום הזמין.
   final Widget Function(bool showPreviewPane) resultsBuilder;
 
   /// עץ הקטגוריות עם הספירות.
@@ -153,7 +154,7 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                 Container(
                   clipBehavior: Clip.hardEdge,
                   decoration: _resultsDecoration(context),
-                  child: widget.resultsBuilder(false),
+                  child: widget.resultsBuilder(true),
                 ),
                 ValueListenableBuilder(
                   valueListenable: widget.tab.isLeftPaneOpen,
@@ -295,12 +296,10 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                 flexible: true,
                 widget: widget.countsBuilder(context, collapseMenus),
               ),
-              // לחצן העין קיים רק בפריסה הרחבה — שם יש חלונית תצוגה מקדימה.
-              if (isWideLayout)
-                AppTopBarItem(
-                  dividerBefore: true,
-                  widget: _buildPreviewToggleButton(),
-                ),
+              AppTopBarItem(
+                dividerBefore: true,
+                widget: _buildPreviewToggleButton(),
+              ),
               ...?widget.extraTrailingItems?.call(collapseMenus),
             ]
           : const [],

@@ -49,6 +49,7 @@ import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
+import 'package:otzaria/widgets/layout/adaptive_side_pane.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show
         SemanticResultSource,
@@ -181,6 +182,7 @@ void main() {
     Library? library,
     Stream<LibraryState> libraryStates = const Stream.empty(),
     double? paneWidth,
+    ValueListenable<double>? layoutWidth,
     bool platformSupported = true,
     IndexingBloc? indexingBloc,
     SemanticSearchRepository? semanticRepository,
@@ -229,12 +231,41 @@ void main() {
       initialState: LibraryState(library: library),
     );
     addTearDown(() async {
-      await libraryBloc.close();
-      tab.dispose();
-      await settings.close();
-      await navigation.close();
-      await tabs.close();
+      try {
+        await tester.pumpWidget(const SizedBox.shrink());
+      } finally {
+        tab.dispose();
+        for (final event in tabs.opened) {
+          event.tab.dispose();
+        }
+        await Future.wait([
+          libraryBloc.close(),
+          settings.close(),
+          navigation.close(),
+          tabs.close(),
+        ]);
+      }
     });
+
+    final screen = SemanticSearchResultsScreen(
+      tab: tab,
+      platformSupported: platformSupported,
+      semanticRepository: semanticRepository,
+    );
+    final Widget content;
+    if (layoutWidth == null) {
+      content = Align(child: SizedBox(width: paneWidth, child: screen));
+    } else {
+      tab.isLeftPaneOpen.value = false;
+      content = ValueListenableBuilder<double>(
+        valueListenable: layoutWidth,
+        child: Directionality(textDirection: TextDirection.rtl, child: screen),
+        builder: (context, width, child) => Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(width: width, child: child),
+        ),
+      );
+    }
 
     await tester.pumpWidget(
       MultiBlocProvider(
@@ -249,16 +280,7 @@ void main() {
         child: MaterialApp(
           home: MediaQuery(
             data: const MediaQueryData(size: Size(700, 900)),
-            child: Align(
-              child: SizedBox(
-                width: paneWidth,
-                child: SemanticSearchResultsScreen(
-                  tab: tab,
-                  platformSupported: platformSupported,
-                  semanticRepository: semanticRepository,
-                ),
-              ),
-            ),
+            child: content,
           ),
         ),
       ),
@@ -918,6 +940,133 @@ void main() {
     SemanticDwellBinding.resetForTesting();
   });
 
+
+  ValueNotifier<double> previewLayoutWidth(
+    WidgetTester tester,
+    double width,
+  ) {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 900);
+    final value = ValueNotifier<double>(width);
+    addTearDown(tester.view.reset);
+    addTearDown(value.dispose);
+    return value;
+  }
+
+  Finder firstPreviewResult() => find.descendant(
+    of: find.byKey(const ValueKey('semantic-result-0')),
+    matching: find.text('ספר 1, א'),
+  );
+
+  AdaptiveSidePane previewPane(WidgetTester tester) => tester
+      .widgetList<AdaptiveSidePane>(find.byType(AdaptiveSidePane))
+      .singleWhere((pane) => pane.paneContent is BookPreviewPanel);
+
+  for (final width in [360.0, 799.0, 800.0, 1000.0]) {
+    testWidgets('6080 חיפוש חכם מציג preview ברוחב $width', (tester) async {
+      final available = previewLayoutWidth(tester, width);
+      final harness = await pumpScreen(
+        tester,
+        preview: true,
+        layoutWidth: available,
+      );
+      await tester.tap(firstPreviewResult());
+      await settle(tester);
+
+      expect(harness.tab.previewTarget.value?.filePath, 'id:1');
+      expect(previewPane(tester).isOpen, isTrue);
+      expect(harness.tabs.opened, isEmpty);
+      expect(find.byTooltip('הסתר תצוגה מקדימה'), findsOneWidget);
+      final bounds = tester.getRect(find.byType(BookPreviewPanel));
+      final region = tester.getRect(find.byType(SearchResultsLayout));
+      expect(bounds.left, greaterThanOrEqualTo(region.left - 0.01));
+      expect(bounds.right, lessThanOrEqualTo(region.right + 0.01));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final width in [360.0, 800.0]) {
+    testWidgets('6080 חיפוש חכם מכבד preview כבוי ברוחב $width', (
+      tester,
+    ) async {
+      final available = previewLayoutWidth(tester, width);
+      final harness = await pumpScreen(tester, layoutWidth: available);
+      await tester.tap(firstPreviewResult());
+      await settle(tester);
+
+      expect(harness.tab.previewTarget.value, isNull);
+      expect(harness.tabs.opened, hasLength(1));
+      expect(
+        (harness.tabs.opened.single.tab as TextBookTab).book.title,
+        'ספר 1',
+      );
+      expect(find.byTooltip('הצג תצוגה מקדימה'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('6080 preview חכם נשמר בשינוי רוחב ובפתיחת הסינון', (
+    tester,
+  ) async {
+    final available = previewLayoutWidth(tester, 1000);
+    final harness = await pumpScreen(
+      tester,
+      preview: true,
+      layoutWidth: available,
+    );
+    await tester.tap(firstPreviewResult());
+    await settle(tester);
+    final target = harness.tab.previewTarget.value;
+    expect(target, isNotNull);
+
+    for (final width in [799.0, 360.0, 800.0, 1000.0]) {
+      available.value = width;
+      await settle(tester);
+      expect(harness.tab.previewTarget.value, same(target));
+      expect(previewPane(tester).isOpen, isTrue);
+      expect(harness.tabs.opened, isEmpty);
+    }
+    for (final open in [true, false]) {
+      harness.tab.isLeftPaneOpen.value = open;
+      await settle(tester);
+      expect(harness.tab.previewTarget.value, same(target));
+      expect(previewPane(tester).isOpen, isTrue);
+      expect(harness.tabs.opened, isEmpty);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('6080 סגירת preview חכם צר משאירה את ההעדפה פעילה', (
+    tester,
+  ) async {
+    final available = previewLayoutWidth(tester, 360);
+    final harness = await pumpScreen(
+      tester,
+      preview: true,
+      layoutWidth: available,
+    );
+    await tester.tap(firstPreviewResult());
+    await settle(tester);
+    previewPane(tester).onClose();
+    await settle(tester);
+    expect(harness.tab.previewTarget.value, isNull);
+    expect(harness.tabs.opened, isEmpty);
+    expect(find.byTooltip('הסתר תצוגה מקדימה'), findsOneWidget);
+
+    await tester.tap(firstPreviewResult());
+    await settle(tester);
+    tester
+        .widget<BookPreviewPanel>(find.byType(BookPreviewPanel))
+        .onOpenInReader!(0);
+    await settle(tester);
+    expect(harness.tabs.opened, hasLength(1));
+    expect(
+      (harness.tabs.opened.single.tab as TextBookTab).book.title,
+      'ספר 1',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('גלילה לסוף טוענת עמוד ורושמת results_shown עם ההיסט', (
     tester,
   ) async {
@@ -946,42 +1095,53 @@ void main() {
     expect(find.text('ספר 1, א'), findsOneWidget);
     expect(harness.recorder.searches, hasLength(1));
   });
-  testWidgets('תצוגה מקדימה מושהית מתבטלת כשהחיפוש מתחלף', (tester) async {
-    tester.view.physicalSize = const Size(1000, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final oldItems = [resultItem(1), resultItem(2)];
-    final source = FakeResultsSource(items: oldItems);
-    final harness = await pumpScreen(
-      tester,
-      preview: true,
-      injectedSource: source,
+  for (final width in [360.0, 1000.0]) {
+    testWidgets(
+      'תצוגה מקדימה מושהית מתבטלת כשהחיפוש מתחלף ברוחב $width',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final oldItems = [resultItem(1), resultItem(2)];
+        final source = FakeResultsSource(items: oldItems);
+        final harness = await pumpScreen(
+          tester,
+          preview: true,
+          injectedSource: source,
+        );
+        final pending = Completer<Library>();
+        final library = Library(categories: const [])
+          ..books.addAll([
+            TextBook(id: 1, title: 'ספר 1'),
+            TextBook(id: 3, title: 'ספר 3'),
+          ]);
+        DataRepository.instance.library = pending.future;
+        try {
+          await tester.tap(firstPreviewResult());
+          await tester.pump(const Duration(milliseconds: 350));
+          oldItems[0] = resultItem(3);
+          harness.tab.submit(
+            const SemanticQueryOptions(query: 'שאילתה חדשה'),
+          );
+          await settle(tester);
+          expect(harness.tab.resultsBloc.state.options!.query, 'שאילתה חדשה');
+          expect(harness.tab.previewTarget.value, isNull);
+          pending.complete(library);
+          await settle(tester);
+          expect(
+            harness.tab.previewTarget.value,
+            isNull,
+            reason: 'A preview from the previous search must remain invalid',
+          );
+          expect(harness.tabs.opened, isEmpty);
+        } finally {
+          if (!pending.isCompleted) pending.complete(library);
+          await settle(tester);
+        }
+      },
     );
-    final pending = Completer<Library>();
-    DataRepository.instance.library = pending.future;
-    await tester.tap(find.text('ספר 1, א'));
-    await tester.pump(const Duration(milliseconds: 350));
-    oldItems[0] = resultItem(3);
-    harness.tab.submit(const SemanticQueryOptions(query: 'שאילתה חדשה'));
-    await settle(tester);
-    expect(harness.tab.resultsBloc.state.options!.query, 'שאילתה חדשה');
-    expect(harness.tab.previewTarget.value, isNull);
-    final library = Library(categories: const []);
-    library.books.addAll([
-      TextBook(id: 1, title: 'ספר 1'),
-      TextBook(id: 3, title: 'ספר 3'),
-    ]);
-    pending.complete(library);
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 40)),
-    );
-    expect(
-      harness.tab.previewTarget.value,
-      isNull,
-      reason: 'A preview requested before the new search must be invalidated',
-    );
-  });
+  }
 
   testWidgets('פתיחה מושהית אינה מיוחסת לתוצאה מהחיפוש החדש', (tester) async {
     final items = [resultItem(1), resultItem(2)];

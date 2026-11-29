@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,9 @@ import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/view/tantivy_search_results.dart';
+import 'package:otzaria/search/view/search_results_layout.dart';
+import 'package:otzaria/theme/app_seed_colors.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
@@ -28,7 +32,7 @@ import '../test_helpers/memory_cache_provider.dart';
 
 /// תצוגה מקדימה של תוצאת חיפוש: לחיצה אחת פותחת/סוגרת תצוגה מקדימה
 /// (previewTarget בטאב), לחיצה כפולה פותחת בעיון, וכשהתצוגה כבויה
-/// (לחצן העין) או במסך צר — לחיצה אחת פותחת בעיון כמו קודם.
+/// (לחצן העין) או כשהרכיב אינו מבקש preview — לחיצה אחת פותחת בעיון.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -50,6 +54,9 @@ void main() {
     required bool showPreviewPane,
     bool searchShowPreview = true,
     SearchBloc? providedSearchBloc,
+    ValueListenable<double>? layoutWidth,
+    ThemeData? theme,
+    TextScaler? textScaler,
   }) async {
     final searchBloc = providedSearchBloc ?? _StaticSearchBloc(_searchState());
     final settingsBloc = _MockSettingsBloc();
@@ -68,26 +75,63 @@ void main() {
     );
 
     addTearDown(() async {
-      searchingTab.dispose();
-      await searchBloc.close();
-      await settingsBloc.close();
-      await tabsBloc.close();
+      try {
+        await tester.pumpWidget(const SizedBox.shrink());
+      } finally {
+        searchingTab.dispose();
+        await Future.wait([
+          searchBloc.close(),
+          settingsBloc.close(),
+          tabsBloc.close(),
+        ]);
+      }
     });
+
+    Widget buildResults(bool previewAvailable) => TantivySearchResults(
+      tab: searchingTab,
+      showPreviewPane: showPreviewPane && previewAvailable,
+    );
+    final Widget body;
+    if (layoutWidth == null) {
+      body = buildResults(true);
+    } else {
+      searchingTab.isLeftPaneOpen.value = false;
+      body = ValueListenableBuilder<double>(
+        valueListenable: layoutWidth,
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: SearchResultsLayout(
+            tab: searchingTab,
+            hasQuery: true,
+            onEditSearch: () {},
+            countsBuilder: (_, _) => const Text('תוצאה אחת'),
+            resultsBuilder: buildResults,
+            facetPane: const SizedBox.expand(),
+          ),
+        ),
+        builder: (context, width, child) => Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(width: width, child: child),
+        ),
+      );
+    }
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: theme,
+        builder: textScaler == null
+            ? null
+            : (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+                child: child!,
+              ),
         home: MultiBlocProvider(
           providers: [
             BlocProvider<SearchBloc>.value(value: searchBloc),
             BlocProvider<SettingsBloc>.value(value: settingsBloc),
             BlocProvider<TabsBloc>.value(value: tabsBloc),
           ],
-          child: Scaffold(
-            body: TantivySearchResults(
-              tab: searchingTab,
-              showPreviewPane: showPreviewPane,
-            ),
-          ),
+          child: Scaffold(body: body),
         ),
       ),
     );
@@ -100,8 +144,9 @@ void main() {
     );
   }
 
-  AdaptiveSidePane previewPane(WidgetTester tester) =>
-      tester.widget(find.byType(AdaptiveSidePane));
+  AdaptiveSidePane previewPane(WidgetTester tester) => tester
+      .widgetList<AdaptiveSidePane>(find.byType(AdaptiveSidePane))
+      .singleWhere((pane) => pane.paneContent is BookPreviewPanel);
 
   BookPreviewPanel previewPanel(WidgetTester tester) =>
       tester.widget(find.byType(BookPreviewPanel));
@@ -116,6 +161,10 @@ void main() {
   /// ולפתרון האסינכרוני של זיהוי הספר.
   Future<void> singleTap(WidgetTester tester, Finder finder) async {
     await tester.tap(finder, warnIfMissed: false);
+    await finishPreview(tester);
+  }
+
+  Future<void> finishPreview(WidgetTester tester) async {
     for (var i = 0; i < 6; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -527,7 +576,7 @@ void main() {
     expect(harness.tabsBloc.openedTabs, hasLength(1));
   });
 
-  testWidgets('בלי חלונית תצוגה מקדימה (מסך צר) — לחיצה אחת פותחת בעיון', (
+  testWidgets('כשהרכיב מבקש ללא תצוגה מקדימה — לחיצה אחת פותחת בעיון', (
     tester,
   ) async {
     final harness = await pumpResults(tester, showPreviewPane: false);
@@ -537,6 +586,136 @@ void main() {
     expect(harness.tab.previewTarget.value, isNull);
     expect(harness.tabsBloc.openedTabs, hasLength(1));
   });
+
+  ValueNotifier<double> layoutWidth(WidgetTester tester, double width) {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 900);
+    final value = ValueNotifier<double>(width);
+    addTearDown(tester.view.reset);
+    addTearDown(value.dispose);
+    return value;
+  }
+
+  for (final width in [360.0, 799.0, 800.0, 1000.0]) {
+    testWidgets('6080 לחיצה מציגה preview לפי ההעדפה ברוחב $width', (
+      tester,
+    ) async {
+      final available = layoutWidth(tester, width);
+      final harness = await pumpResults(
+        tester,
+        showPreviewPane: true,
+        layoutWidth: available,
+      );
+      await singleTap(tester, harness.resultFinder);
+      expect(harness.tab.previewTarget.value?.filePath, 'id:1');
+      expect(previewPane(tester).isOpen, isTrue);
+      expect(harness.tabsBloc.openedTabs, isEmpty);
+      expect(find.byTooltip('הסתר תצוגה מקדימה'), findsOneWidget);
+      final bounds = tester.getRect(find.byType(BookPreviewPanel));
+      final region = tester.getRect(find.byType(SearchResultsLayout));
+      expect(bounds.left, greaterThanOrEqualTo(region.left - 0.01));
+      expect(bounds.right, lessThanOrEqualTo(region.right + 0.01));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final width in [360.0, 800.0]) {
+    testWidgets('6080 ההעדפה הכבויה פותחת ספר גם ברוחב $width', (
+      tester,
+    ) async {
+      final available = layoutWidth(tester, width);
+      final harness = await pumpResults(
+        tester,
+        showPreviewPane: true,
+        searchShowPreview: false,
+        layoutWidth: available,
+      );
+      await singleTap(tester, harness.resultFinder);
+      expect(harness.tab.previewTarget.value, isNull);
+      expect(harness.tabsBloc.openedTabs, hasLength(1));
+      expect(find.byTooltip('הצג תצוגה מקדימה'), findsOneWidget);
+    });
+  }
+
+  testWidgets('6080 שינוי רוחב וסינון משמרים את יעד התצוגה', (tester) async {
+    final available = layoutWidth(tester, 1000);
+    final harness = await pumpResults(
+      tester,
+      showPreviewPane: true,
+      layoutWidth: available,
+    );
+    await singleTap(tester, harness.resultFinder);
+    final target = harness.tab.previewTarget.value;
+    expect(target, isNotNull);
+    // הרוחב הפנימי משתנה גם כשסרגל ניווט ורשימת כרטיסיות תופסים מקום.
+    for (final width in [799.0, 360.0, 800.0, 1000.0]) {
+      available.value = width;
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(harness.tab.previewTarget.value, same(target));
+      expect(previewPane(tester).isOpen, isTrue);
+      expect(harness.tabsBloc.openedTabs, isEmpty);
+    }
+    for (final open in [true, false]) {
+      harness.tab.isLeftPaneOpen.value = open;
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(harness.tab.previewTarget.value, same(target));
+      expect(previewPane(tester).isOpen, isTrue);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('6080 Escape סוגר שכבה צרה והפתיחה המפורשת פותחת ספר', (
+    tester,
+  ) async {
+    final available = layoutWidth(tester, 360);
+    final harness = await pumpResults(
+      tester,
+      showPreviewPane: true,
+      layoutWidth: available,
+    );
+    await singleTap(tester, harness.resultFinder);
+    expect(previewPane(tester).isOpen, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(harness.tab.previewTarget.value, isNull);
+    expect(harness.tabsBloc.openedTabs, isEmpty);
+
+    await singleTap(tester, harness.resultFinder);
+    previewPanel(tester).onOpenInReader!(0);
+    await finishPreview(tester);
+    expect(harness.tabsBloc.openedTabs, hasLength(1));
+  });
+
+  for (final appearance in ['light', 'dark', 'white']) {
+    testWidgets('6080 תצוגה צרה ב־$appearance עם RTL וטקסט מוגדל', (
+      tester,
+    ) async {
+      final available = layoutWidth(tester, 360);
+      final scheme = AppThemeData.createColorScheme(
+        appearance == 'white' ? AppSeedColors.white : AppSeedColors.defaultLight,
+        appearance == 'dark' ? Brightness.dark : Brightness.light,
+      );
+      final harness = await pumpResults(
+        tester,
+        showPreviewPane: true,
+        layoutWidth: available,
+        theme: AppThemeData.light(
+          scheme,
+          compactMenuMode: false,
+          variant: appearance == 'white'
+              ? AppThemeVariant.white
+              : AppThemeVariant.standard,
+        ),
+        textScaler: const TextScaler.linear(1.3),
+      );
+      await singleTap(tester, harness.resultFinder);
+      expect(previewPane(tester).isOpen, isTrue);
+      expect(harness.tabsBloc.openedTabs, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
 
 SearchState _searchState({

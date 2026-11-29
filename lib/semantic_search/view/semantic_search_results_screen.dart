@@ -92,7 +92,6 @@ class _SemanticSearchResultsScreenState
     extends State<SemanticSearchResultsScreen>
     with AutomaticKeepAliveClientMixin {
   static const double _loadMoreThreshold = 200;
-  static const double _previewMinWidth = 800;
 
   final ScrollController _scrollController = ScrollController();
   final Map<String, List<InlineSpan>> _snippetCache = {};
@@ -567,11 +566,8 @@ class _SemanticSearchResultsScreenState
               ],
               resultsBuilder: (showPreviewPane) => LayoutBuilder(
                 builder: (context, constraints) {
-                  final body = _buildBody(constraints);
-                  if (!showPreviewPane ||
-                      constraints.maxWidth < _previewMinWidth) {
-                    return body;
-                  }
+                  final body = _buildBody();
+                  if (!showPreviewPane) return body;
                   return _wrapWithPreviewPane(body, constraints);
                 },
               ),
@@ -638,7 +634,7 @@ class _SemanticSearchResultsScreenState
     );
   }
 
-  Widget _buildBody(BoxConstraints constraints) {
+  Widget _buildBody() {
     return BlocBuilder<SemanticResultsBloc, SemanticResultsState>(
       builder: (context, state) {
         switch (state.status) {
@@ -724,18 +720,17 @@ class _SemanticSearchResultsScreenState
                 ),
               );
             }
-            return _buildList(state, constraints);
+            return _buildList(state);
         }
       },
     );
   }
 
-  Widget _buildList(SemanticResultsState state, BoxConstraints constraints) {
-    final showPreview = constraints.maxWidth >= _previewMinWidth;
+  Widget _buildList(SemanticResultsState state) {
     final itemCount = state.items.length + (state.hasMore ? 1 : 0);
     return BlocBuilder<SettingsBloc, SettingsState>(
       builder: (context, settings) {
-        final previewEnabled = showPreview && settings.searchShowPreview;
+        final previewEnabled = settings.searchShowPreview;
         return ValueListenableBuilder<SearchPreviewTarget?>(
           valueListenable: widget.tab.previewTarget,
           builder: (context, previewTarget, _) => ListView.builder(

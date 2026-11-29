@@ -62,9 +62,9 @@ class TantivySearchResults extends StatefulWidget {
   final SearchingTab tab;
   final VoidCallback? onEditSearch;
 
-  /// האם לצרף חלונית תצוגה מקדימה לצד הרשימה (רק בפריסה הרחבה). כשפעילה
-  /// (יחד עם ההגדרה), לחיצה אחת על תוצאה פותחת/סוגרת תצוגה מקדימה ולחיצה
-  /// כפולה פותחת בעיון; אחרת לחיצה אחת פותחת בעיון כרגיל.
+  /// האם לצרף תצוגה מקדימה לרשימה: חלונית צד כשיש מקום ושכבה במסך צר.
+  /// כשהאפשרות פעילה יחד עם ההגדרה, לחיצה אחת פותחת/סוגרת תצוגה מקדימה
+  /// ולחיצה כפולה פותחת בעיון; אחרת לחיצה אחת פותחת בעיון כרגיל.
   final bool showPreviewPane;
 
   const TantivySearchResults({
@@ -642,7 +642,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     }
   }
 
-  /// עוטף את אזור התוצאות בחלונית התצוגה המקדימה (בפריסה הרחבה בלבד).
+  /// עוטף את התוצאות בחלונית שמסתגלת לרוחב בלי לשנות את העדפת המשתמש.
   Widget _wrapWithPreviewPane(Widget mainContent, BoxConstraints constraints) {
     return BlocBuilder<SettingsBloc, SettingsState>(
       buildWhen: (p, c) => p.searchShowPreview != c.searchShowPreview,
