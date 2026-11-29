@@ -200,11 +200,15 @@ class _TocViewerState extends State<TocViewer>
       duration: const Duration(milliseconds: 250),
       curve: Curves.ease,
     );
+    final navigationEpoch = widget.lines.navigationEpoch.value;
     unawaited(
       closePaneAfterNavigation(
         navigation: navigation,
         closePane: () {
-          if (mounted) widget.closeLeftPaneCallback();
+          if (mounted &&
+              widget.lines.navigationEpoch.value == navigationEpoch) {
+            widget.closeLeftPaneCallback();
+          }
         },
       ),
     );

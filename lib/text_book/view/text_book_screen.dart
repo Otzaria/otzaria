@@ -56,6 +56,8 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/view/widgets/reader_back_button.dart';
+import 'package:otzaria/text_book/view/widgets/text_book_toc_dialog.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/book_common/view/reading_history_tooltip.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/data/book_identity.dart';
@@ -242,6 +244,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   Object? _searchViewInputs;
   TextBookSearchView? _searchView;
   TocViewer? _tocView;
+  bool _tocPickerOpen = false;
 
   // בקשה לפתיחת דיאלוג הגדרות צורת הדף מתוך PageShapeScreen (עדכון חי)
   final ValueNotifier<int> _pageShapeOpenSettingsNotifier = ValueNotifier<int>(
@@ -1170,6 +1173,19 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     );
   }
 
+  Future<void> _showTocPicker(BuildContext titleContext) async {
+    if (_tocPickerOpen) return;
+    _tocPickerOpen = true;
+    try {
+      await showTextBookTocDialog(
+        context: titleContext,
+        lines: widget.tab.lines,
+      );
+    } finally {
+      _tocPickerOpen = false;
+    }
+  }
+
   Widget _buildTitle(
     TextBookLoaded state, {
     TextAlign textAlign = TextAlign.end,
@@ -1278,9 +1294,22 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               );
+        final canPickLocation = state.tableOfContents.isNotEmpty;
+        void openPicker() => unawaited(_showTocPicker(context));
+        // לחיצה קצרה פותחת את הבורר; גרירה נשארת בידי SelectionArea כדי
+        // לשמר העתקה מלאה וחלקית של הכותרת, כולל החלק שהושמט בתצוגה.
+        final interactiveTitle = canPickLocation
+            ? InkWell(
+                onTap: openPicker,
+                canRequestFocus: false,
+                excludeFromSemantics: true,
+                borderRadius: AppTokens.borderRadiusAll,
+                child: title,
+              )
+            : title;
         final titleWidget = elided == null
-            ? AppSelectionArea(child: title)
-            : _ElidedTitleSelection(elided: elided, child: title);
+            ? AppSelectionArea(child: interactiveTitle)
+            : _ElidedTitleSelection(elided: elided, child: interactiveTitle);
 
         // אם יש מחבר (או שם מהדורה), מציגים אותו מתחת לכותרת
         final child = subtitle != null && subtitle.isNotEmpty
@@ -1300,14 +1329,37 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               )
             : titleWidget;
 
+        final locationButton = canPickLocation
+            ? Semantics(
+                button: true,
+                hint: context.settingsText('תוכן עניינים'),
+                child: InkWell(
+                  key: const ValueKey('text-book-location-picker'),
+                  onTap: openPicker,
+                  borderRadius: AppTokens.borderRadiusAll,
+                  child: SizedBox(
+                    height: constraints.hasBoundedHeight
+                        ? constraints.maxHeight
+                        : null,
+                    child: Center(child: child),
+                  ),
+                ),
+              )
+            : child;
+
         if (titleOverflows) {
           return Tooltip(
             message: subtitle != null ? '$displayText\n$subtitle' : displayText,
-            child: child,
+            child: locationButton,
           );
         }
 
-        return child;
+        return canPickLocation
+            ? Tooltip(
+                message: context.settingsText('תוכן עניינים'),
+                child: locationButton,
+              )
+            : child;
       },
     );
   }
