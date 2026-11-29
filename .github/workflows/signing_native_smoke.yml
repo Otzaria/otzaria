@@ -34,6 +34,7 @@ jobs:
   windows:
     name: Windows (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -186,6 +187,7 @@ jobs:
   macos:
     name: macOS
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -247,7 +249,7 @@ jobs:
           echo "--- designated requirement and Gatekeeper view (informational)"
           codesign -d -r- "$app" 2>&1 | tail -2
           codesign -dvv "$app" 2>&1 | grep -E 'Authority|Signature|TeamIdentifier|Identifier=' || true
-          spctl --assess --type execute -vv "$app" 2>&1 || true
+          perl -e 'alarm 60; exec @ARGV' spctl --assess --type execute -vv "$app" 2>&1 || true
           echo "--- the signed app still runs"
           .signing-smoke/Otzaria.app/Contents/MacOS/Otzaria && echo "launch ok"
           echo "--- quarantine attribute does not break verification"
@@ -303,6 +305,7 @@ jobs:
   linux:
     name: Linux RPM (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     container: ${{ matrix.container }}
     strategy:
       fail-fast: false
@@ -391,6 +394,7 @@ jobs:
   android:
     name: Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:

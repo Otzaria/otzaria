@@ -30,6 +30,7 @@ jobs:
   android:
     name: published APK verifies against the production keyring
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -70,6 +71,7 @@ jobs:
   linux:
     name: published RPM signed in the release build container
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     container: debian:bookworm-slim
     steps:
       - name: Tools
@@ -114,6 +116,7 @@ jobs:
   windows:
     name: published Windows install tree
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -140,7 +143,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path .real | Out-Null
           gh release download $tag --repo Otzaria/otzaria --pattern 'otzaria-*-windows.exe' --dir .real
           $exe = Get-ChildItem .real\otzaria-*-windows.exe | Select-Object -First 1
-          Start-Process -FilePath $exe.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$PWD\.real\tree" -Wait
+          # wait for the installer process only (-Wait would also wait for an app it launches at the end)
+          $setup = Start-Process -FilePath $exe.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=$PWD\.real\tree" -PassThru
+          if (-not $setup.WaitForExit(600000)) { throw 'the installer did not finish in 10 minutes' }
+          Get-Process -Name otzaria -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Get-ChildItem .real\tree -Recurse -File | Measure-Object | ForEach-Object { "files: $($_.Count)" }
           if (-not (Test-Path .real\tree\otzaria.exe)) { throw 'otzaria.exe not found after install' }
           # an installer also writes its own uninstaller: remove it so only the app tree is signed
@@ -180,6 +186,7 @@ jobs:
   macos:
     name: published macOS app bundle
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -222,7 +229,7 @@ jobs:
           bash tool/signing/macos/sign_app.sh .real/signed.app "$MACOS_SIGNING_IDENTITY" macos/Runner/Release.entitlements
           VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements bash tool/signing/macos/verify_app.sh .real/signed.app "$TEST_SHA256"
           echo "--- Gatekeeper view (informational) and the main executable still runs --version-less check"
-          spctl --assess --type execute -vv .real/signed.app 2>&1 || true
+          perl -e 'alarm 60; exec @ARGV' spctl --assess --type execute -vv .real/signed.app 2>&1 || true
           codesign -dvv .real/signed.app 2>&1 | grep -E 'Authority|Signature|TeamIdentifier' || true
           codesign -d -r- .real/signed.app 2>&1 | tail -1
           ditto -c -k --sequesterRsrc --keepParent .real/signed.app .real/signed.zip
