@@ -136,7 +136,8 @@ class OpenBookmarksAction extends ExternalUriAction {
 /// [tab] — הלשונית הרצויה. אם null, נפתח מסך ההגדרות בלשונית הנוכחית/ראשונה.
 class OpenSettingsTabAction extends ExternalUriAction {
   final SettingsTab? tab;
-  const OpenSettingsTabAction({this.tab});
+  final String? cardId;
+  const OpenSettingsTabAction({this.tab, this.cardId});
 }
 
 /// פתיחת חיפוש כללי בלשונית חדשה והפעלת החיפוש מיידית עם ברירות המחדל
@@ -247,6 +248,7 @@ class ShowInfoAction extends ExternalUriAction {
 /// * `otzaria://open/settings/design`       – הגדרות › מראה
 /// * `otzaria://open/settings/text`         – הגדרות › כתב
 /// * `otzaria://open/settings/library`      – הגדרות › ספרייה
+/// * `otzaria://open/settings/library/attached-databases` – מסדי ספרים אישיים
 /// * `otzaria://open/settings/tools`        – הגדרות › כלים
 /// * `otzaria://open/settings/shortcuts`    – הגדרות › קיצורים
 /// * `otzaria://open/settings/system`       – הגדרות › מערכת
@@ -693,6 +695,16 @@ class ExternalUriRouter {
         return OpenScreenAction(screen);
       }
       return null;
+    }
+
+    if (segments.length == 3 &&
+        firstLower == 'settings' &&
+        segments[1].toLowerCase() == 'library' &&
+        segments[2].toLowerCase() == 'attached-databases') {
+      return const OpenSettingsTabAction(
+        tab: SettingsTab.library,
+        cardId: 'library.attached_libraries',
+      );
     }
 
     // settings/<tab> — פותח הגדרות ומנווט ללשונית הרצויה.
