@@ -1,6 +1,6 @@
 {
   "issue": 5518,
-  "status": "reviewed_wip_waiting_for_6314_ready",
+  "status": "draft_ci_pending",
   "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
   "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
   "scope": "Selectable back-history locations inside text-book reader; preserve existing one-step back, forward history and serialization",
@@ -28,7 +28,7 @@
     "Snapshot from another controller rejected"
   ],
   "overlap": {
-    "checkedAt": "2026-11-29 18:21:28 UTC",
+    "checkedAt": "2026-11-29 18:32:50 UTC",
     "readerBackButton": [],
     "lineController": [],
     "textTab": [
@@ -38,18 +38,20 @@
     "textTabChangesPlanned": false,
     "allFeatureDartExceptCatalogs": [],
     "catalogs": {
-      "checked": 32,
+      "checked": 33,
       "collisions": 0,
       "errors": 0,
-      "asOf": "2026-11-29 18:21:28 UTC"
+      "asOf": "2026-11-29 18:32:50 UTC"
     }
   },
   "localValidation": "unavailable; all execution must be verified through original CI before Ready",
   "publication": {
     "branch": "codex/5518-reader-history-menu-wip-20261129",
-    "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1",
-    "tree": "728f277c62933d0dc35641a7bb969e982e9e4197",
-    "pr": null
+    "head": "114bccd3771a5de943bf8ab5314ec1e6170872d4",
+    "tree": "9bd46d43c85b4d5f4992f740318c2611a4277d38",
+    "pr": 6324,
+    "url": "https://github.com/Otzaria/otzaria/pull/6324",
+    "draft": true
   },
   "assignment": {
     "assignee": "yom-chadash",
@@ -77,7 +79,70 @@
     "commit": "19e00a16531e7121cfbf146af42b7857e974dff3",
     "blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
     "review": "clean static C review",
-    "runtime": "pending CI; verify all 11 printing cases",
-    "followup": "e464da68852c41ddd78efb40a78596de821b0427"
+    "runtime": "11 cases passed on historical7ff (job141452744100) and independently on fc4c; final-head CI still required",
+    "followup": "e464da68852c41ddd78efb40a78596de821b0427",
+    "priorCi": {
+      "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+      "run": 46295333927,
+      "job": 141448150788,
+      "passed": 11,
+      "equivalentBlob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
+      "ownFinalHeadStillRequiresCI": true
+    }
+  },
+  "livePreflight": {
+    "state": "open",
+    "assignees": [
+      "yom-chadash"
+    ],
+    "coveragePrSearch": [],
+    "dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1",
+    "featureDiffUnchangedSincePeerReview": true
+  },
+  "pending": {
+    "candidate": "c838674bd2979fc029f8099df9ec172e19e4ded7",
+    "tree": "980706a14ac1fe2746688d0e753c2ef45bdc4b61",
+    "scope": "Test-only 360/675 real navigation/history with action hit targets/bounds; canonical RPM f571 as second parent",
+    "peerReview": "worker_b clean static review of test delta and exact RPM blobs",
+    "branchUpdated": false,
+    "knownRemaining": "Collect CI114bcc, peer review candidate, publish with lease, verify all final-head workflows and relevant cases, Ready"
+  },
+  "externalUpdate": {
+    "author": "yom-chadash",
+    "at": "2026-11-29T19:13:30Z",
+    "head": "114bccd3771a5de943bf8ab5314ec1e6170872d4",
+    "scope": "Two test files: formatter blank line and actual navigation/history test at 675 with desktop/touch control at700; no production change",
+    "preserved": true
+  },
+  "widthContract": {
+    "decision": "Accept actual allocated center width, with all four arrows moving together to More. 675 was a historical sample, not a product breakpoint;700 preserves desktop/touch distinction.",
+    "source": "docs/design-system/DESIGN_SYSTEM.md §5.2",
+    "review": "worker_b clean static review; root confirmed",
+    "parkedCandidate": "5fc6f964d54c5f1a80d59a6745fb3c654e3cd28f",
+    "parkedPublished": false
+  },
+  "historicalCi": {
+    "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1",
+    "run": 46296830585,
+    "attempt": 2,
+    "passedFeatureCases": 27,
+    "passedExistingHistory": 9,
+    "passedPrinting": 11,
+    "failures": [
+      {
+        "job": 141452758351,
+        "reason": "one formatter blank line"
+      },
+      {
+        "job": 141452744004,
+        "reason": "675 desktop arrows expectation from older button width"
+      },
+      {
+        "job": 141452744060,
+        "reason": "same 675 expectation including built-in retry"
+      }
+    ],
+    "remainingJobs": "completed; all others passed or expected skip"
   }
 }

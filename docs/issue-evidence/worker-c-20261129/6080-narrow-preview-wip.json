@@ -1,13 +1,11 @@
 {
   "issue": 6080,
-  "status": "draft_external_update_ci_pending",
+  "status": "ready",
   "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
   "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
   "change": "Reuse existing AdaptiveSidePane overlay; preview availability follows preference across all widths; remove duplicate semantic800px gates; retain explicit component opt-out.",
   "reviewPlan": "Worker B no concrete objection; will review source/test once complete.",
-  "pending": [
-    "Full existing CI on external head8d351, including31 feature cases; verify live head/open/unmerged before Ready"
-  ],
+  "pending": [],
   "files": [
     "lib/search/view/search_results_layout.dart",
     "lib/semantic_search/view/semantic_search_results_screen.dart",
@@ -88,8 +86,8 @@
     "url": "https://github.com/Otzaria/otzaria/pull/6314",
     "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
     "tree": "b2ae39c9812a27f4e92f1f3c0a94561ac3af4bbf",
-    "draft": true,
-    "state": "draft_external_update_ci_pending"
+    "draft": false,
+    "state": "open"
   },
   "overlap6307": {
     "head": "ab266feee65636d2033e63be64d9baf561b8b256",
@@ -312,5 +310,102 @@
       "integration6307": 37,
       "independentlyRunByC": false
     }
+  },
+  "finalCI": {
+    "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+    "tree": "b2ae39c9812a27f4e92f1f3c0a94561ac3af4bbf",
+    "workflows": [
+      {
+        "id": 46294852542,
+        "name": "Goldens Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46294852601,
+        "name": "Signing Real Artifacts Smoke",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46294852560,
+        "name": "Signing Native Smoke",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46294851284,
+        "name": "PR labels",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46294852586,
+        "name": "UI Baseline Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46294852590,
+        "name": "Lockfile Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46294852534,
+        "name": "Signing Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46294852597,
+        "name": "Flutter Tests",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      }
+    ],
+    "checks": {
+      "total": 40,
+      "success": 37,
+      "expectedSkipped": 3
+    },
+    "featurePassed": 31,
+    "twoFeatureFilesPassed": 89,
+    "shard2": {
+      "job": 141446414781,
+      "passed": 6446,
+      "skipped": 44,
+      "retry": false
+    },
+    "shard4": {
+      "job": 141446414823,
+      "passed": 6172,
+      "skipped": 18,
+      "baseline320SearchPassed": true,
+      "retry": false
+    },
+    "windows": {
+      "job": 141446414738,
+      "passed": 3763,
+      "skipped": 7,
+      "secondStepPassed": 5,
+      "baseline320SearchPassed": true,
+      "retry": false
+    },
+    "externalLocalClaims": {
+      "author": "external updater yom-chadash",
+      "tests": 256,
+      "integration6307": 37,
+      "independentlyRunByC": false
+    },
+    "runtimeEnvironment": "All C execution proof from original GitHub CI; no executor available"
   }
 }

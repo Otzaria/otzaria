@@ -8,7 +8,7 @@
   "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
   "finding": "Inner generic touch long-press competes with ancestor SelectableRegion; preserve-selection recognizer does not join without a selection.",
   "design": "Explicit TouchLongPressBehavior.selectText opt-in in both readers and AppSelectionArea, with package default openMenu. Only touch is omitted from generic long-press; existing-selection, pen and right-click handlers retained.",
-  "verification": "No runtime execution yet. Planned actual selected-content, drag, scroll, touch/pen/mouse/default controls and reader wiring. CI required; no hardware claim.",
+  "verification": "Static reviews complete; package's Analyze Context menu package step and app shard coverage identified. Runtime and physical-device verification not performed.",
   "pendingRelatedIssues": [
     6308,
     6303,
@@ -16,8 +16,8 @@
   ],
   "publication": {
     "branch": "codex/6288-touch-selection-wip-20261129",
-    "head": "77ea9a4d7ba19635e0e6afa0a08ed3b9819bf23e",
-    "tree": "b479e42d8f402291359968f8e17fc3b55fd5c43c",
+    "head": "d00ef785a61bb17c38a65c73bd3db87b4d280dae",
+    "tree": "fb501d4c7b5f20876d1611f9fa12c81ec40df70c",
     "pr": null
   },
   "testsWritten": {
@@ -40,5 +40,120 @@
     "peer": "worker_a",
     "head": "77ea9a4d7ba19635e0e6afa0a08ed3b9819bf23e",
     "result": "clean static review of all four test files; no runtime"
+  },
+  "overlapReview": {
+    "pr6320": {
+      "head": "d4331fe907e4f62f0b0b4147ce6aa47ae7f576b1",
+      "files": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "finding": "Adds paragraph-link gutter and extent estimate, not the ContextMenuRegion long-press options. Preserve both wrappers and new option on merge; no combined runtime test claimed."
+    },
+    "pr6319": {
+      "reviewedProductionAt": "c8582e9966a46cba6ee3d4930a6ffc078e90abac",
+      "finding": "Per-book text width modifies layout metrics; no generic long-press handler change. Fresh live head still required before publication."
+    },
+    "pr5740": {
+      "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+      "finding": "Keyboard preference and finger-side menu placement preserve the generic touch/stylus set. Our opt-in removes touch from that set only; retain5740 keyboard/position callbacks and this option during merge. Nearby constructor/adapter additions may need manual textual resolution."
+    },
+    "pr6309": {
+      "head": "11f16e1e26fa7d9354c76a0dc1ce986b40b275ae",
+      "finding": "Additional report actions in both native and custom selection menus, plus note-preview call sites; leaves the gesture recognizers unchanged. Preserve action builder and touch selection opt-in together. Fixtures extend shared host independently; no combined runtime claim."
+    },
+    "pr6294": {
+      "head": "4fac7fe3b49a154923a22f4574cfcf9f019bbd4d",
+      "finding": "Targum display/copy target only; no context-menu gesture change."
+    },
+    "pr6257": {
+      "head": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf",
+      "finding": "Page controls wrap outer reader and call existing navigation; no touch long-press recognizer change."
+    },
+    "pr5676": {
+      "head": "56420a954756b84a7fdf710f2f7a9f9b459bb9c4",
+      "finding": "Source note-marker injection only; no gesture change."
+    }
+  },
+  "sharedPrinting": {
+    "commit": "e464da68852c41ddd78efb40a78596de821b0427",
+    "blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
+    "featureCodeUnchanged": true,
+    "runtime": "Pending verification in6310/6324; this WIP has noPR or CI yet",
+    "priorCi": {
+      "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+      "run": 46295333927,
+      "job": 141448150788,
+      "passed": 11,
+      "equivalentBlob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
+      "ownFinalHeadStillRequiresCI": true
+    }
+  },
+  "prePublicationBodyPrepared": true,
+  "overlapMap": {
+    "as_of": "2026-11-29 18:57:00 UTC",
+    "count": 83,
+    "prs": [
+      {
+        "number": 6320,
+        "head": "d4331fe907e4f62f0b0b4147ce6aa47ae7f576b1"
+      },
+      {
+        "number": 6319,
+        "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f"
+      },
+      {
+        "number": 6309,
+        "head": "11f16e1e26fa7d9354c76a0dc1ce986b40b275ae"
+      },
+      {
+        "number": 6296,
+        "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079"
+      },
+      {
+        "number": 6294,
+        "head": "4fac7fe3b49a154923a22f4574cfcf9f019bbd4d"
+      },
+      {
+        "number": 6273,
+        "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe"
+      },
+      {
+        "number": 6268,
+        "head": "9365b985b4544af9e95fac9279d530256eae57b2"
+      },
+      {
+        "number": 6257,
+        "head": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf"
+      },
+      {
+        "number": 6223,
+        "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a"
+      },
+      {
+        "number": 6210,
+        "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111"
+      },
+      {
+        "number": 5740,
+        "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3"
+      },
+      {
+        "number": 5676,
+        "head": "56420a954756b84a7fdf710f2f7a9f9b459bb9c4"
+      },
+      {
+        "number": 5658,
+        "head": "38cb403281f00469b53f7921aeaadb2e64bf2405"
+      },
+      {
+        "number": 3036,
+        "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af"
+      },
+      {
+        "number": 2788,
+        "head": "cf9096007504d38de5e129a47f63f72991236157"
+      }
+    ]
   }
 }
