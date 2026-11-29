@@ -1,0 +1,134 @@
+{
+  "asOf": "2026-11-29 23:14:40 UTC",
+  "agent": "worker_b",
+  "current": [
+    {
+      "issue": 6318,
+      "pr": 6341,
+      "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+      "state": "Draft",
+      "previousHeadEvidence": "92f: 31 feature + 141 TabsBloc + 26 plugin groups passed; Windows native process disappeared, cause unknown.",
+      "change": "Independent failure-only diagnostics 8bc, no feature change.",
+      "currentEvidence": "QA, Analyze, Linux build, Goldens, Android, WebView2 and Performance passed; other workflows still pending."
+    },
+    {
+      "issue": 4250,
+      "pr": 6359,
+      "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "state": "Draft",
+      "change": "Share normalized tocText rows between fixture books; precise formatter patch; assertions preserved.",
+      "proof": {
+        "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+        "run": 46319624732,
+        "job": 141524713863,
+        "count": 17,
+        "attempt": 1,
+        "lines": [
+          "2026-11-29T22:59:11.1271063Z 00:02 +3: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: a new link suggestion has a frozen source and requires a target: he",
+          "2026-11-29T22:59:13.2127059Z 00:05 +4: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: a new link suggestion has a frozen source and requires a target: en",
+          "2026-11-29T22:59:14.5029723Z 00:06 +5: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: a source from another provider still sends link suggestions to Otzaria: 8",
+          "2026-11-29T22:59:15.8452198Z 00:07 +6: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: a source from another provider still sends link suggestions to Otzaria: 9",
+          "2026-11-29T22:59:17.3584874Z 00:09 +7: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: restoring a suggestion preserves its exact edited form: ספר היעד, סימן ג: ראיה לאותו עניין",
+          "2026-11-29T22:59:19.4618091Z 00:11 +8: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: restoring a suggestion preserves its exact edited form: ",
+          "2026-11-29T22:59:21.4825680Z 00:13 +9: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: queueing preserves the proposal purpose and structured source",
+          "2026-11-29T22:59:23.0917507Z 00:14 +10: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: unmounting during source lookup does not open or save a draft",
+          "2026-11-29T22:59:24.3079703Z 00:16 +11: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: an obsolete id does not acquire a different structured source",
+          "2026-11-29T22:59:25.9694418Z 00:17 +12: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: an old reader menu retains its source and selection: pageShape=false",
+          "2026-11-29T22:59:27.5158617Z 00:19 +13: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: an old reader menu retains its source and selection: pageShape=true",
+          "2026-11-29T22:59:28.8883574Z 00:20 +14: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: the suggestion form fits 360px at 1.3 scale: he/light",
+          "2026-11-29T22:59:30.2316850Z 00:22 +15: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: the suggestion form fits 360px at 1.3 scale: he/dark",
+          "2026-11-29T22:59:31.5752431Z 00:23 +16: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: the suggestion form fits 360px at 1.3 scale: he/white",
+          "2026-11-29T22:59:32.9332915Z 00:24 +17: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: the suggestion form fits 360px at 1.3 scale: en/light",
+          "2026-11-29T22:59:34.2751172Z 00:26 +18: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: the suggestion form fits 360px at 1.3 scale: en/dark",
+          "2026-11-29T22:59:35.6161172Z 00:27 +19: /home/runner/work/otzaria/otzaria/test/reports/link_suggestion_report_dialog_test.dart: the suggestion form fits 360px at 1.3 scale: en/white"
+        ],
+        "summary": [
+          "2026-11-29T23:02:38.7904802Z 03:30 +863 ~1: All tests passed!"
+        ]
+      }
+    },
+    {
+      "issue": 6033,
+      "pr": 6368,
+      "head": "582786e17ada72673f6e883b4009f926c100326f",
+      "state": "Draft",
+      "tests": 10,
+      "reviewer": "worker_c",
+      "featureFiles": 4,
+      "supportFiles": 30,
+      "support": "8bc0f1c5c7529a9cb1553c42079771219dc222d7",
+      "coverage": "109 live PR heads checked. No 6033 reference; 48 catalogs have no duplicate new key. All six bar hunks apply in unique context to6294."
+    },
+    {
+      "issue": 4165,
+      "state": "claimed; design/source inspection",
+      "assignee": "yom-chadash",
+      "claimedAt": "2026-11-29 23:10:09 UTC",
+      "scope": "Versioned workspace links with official book identities and locations, bounded decode, recipient preview, new workspace without replacing current. Local complete Workspace JSON is not accepted."
+    }
+  ],
+  "outcomes": [
+    {
+      "issue": 4901,
+      "status": "externally assigned",
+      "assignee": "Y-PLONI",
+      "at": "2026-11-29T21:04:30Z",
+      "implementation": "none"
+    },
+    {
+      "issue": 6345,
+      "status": "other work in same account; no duplicate",
+      "assignee": "yom-chadash",
+      "at": "2026-11-29T22:32:07Z",
+      "researchComment": 7263234618
+    },
+    {
+      "issue": 4383,
+      "status": "other work in same account; no duplicate",
+      "assignee": "yom-chadash",
+      "at": "2026-11-29T20:21:41Z"
+    },
+    {
+      "issue": 5216,
+      "status": "exact backoff candidate covered by external PR",
+      "pr": 6299,
+      "head": "bb3fd2106a03fdb373942e44eaef7a79c6be71cb"
+    },
+    {
+      "issue": 2858,
+      "status": "both requested parts under external PR",
+      "pr": 6365,
+      "head": "5c4b0f67c7055437291ebe5184b4a0d6cbf51f4f",
+      "scope": "Bottom reading tabs and outline-based logical PDF location picker",
+      "reportedTests": "Author reports46feature+918consumer; not independently run by this agent"
+    },
+    {
+      "issue": 6002,
+      "status": "external PR active",
+      "pr": 6366,
+      "head": "77d36bf281d044132327c09945aeba8fa89702d3",
+      "scope": "Author name/death-year ordering in library/commentaries; implementation not independently executed"
+    },
+    {
+      "issue": 2542,
+      "status": "external coverage",
+      "pr": 6360,
+      "head": "ab4dab8b54a21a396746ce956882ca75fb9f2397"
+    },
+    {
+      "pr": 6362,
+      "status": "no new4250sourcecapture overlap",
+      "head": "3d2993118c5fcfda7ce5b36eb18c9904fc76fb24",
+      "scope": "Combined changes only overscroll/navigation; frozen report callback remains independent"
+    }
+  ],
+  "environment": "Executor, CUA and artifact archive extraction unavailable; no duplicate capability probes. No local execution claims.",
+  "reviews": [
+    {
+      "issue": 6351,
+      "evidenceCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+      "scope": "planner, OrderedWindow/scorer, query/scope. Two defects fixed and narrow delta reviewed clean.",
+      "execution": false
+    }
+  ]
+}
