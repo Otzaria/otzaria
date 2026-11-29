@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-29T09:54:13.908Z",
+  "updated_at": "2026-11-29T10:02:52.794Z",
   "issue": 6162,
   "subitem": 8,
   "status": "local_uncommitted_wip_executor_unavailable",
@@ -102,5 +102,65 @@
       ]
     }
   ],
-  "restore_instructions": "Recover actual checkout if executor returns. Otherwise reconstruct into a new isolated checkout from base and mark it a reconstruction, not identical recovered source. Re-run all stated pending validation and inspect narrow focus before any PR."
+  "restore_instructions": "Recover actual checkout if executor returns. Otherwise reconstruct into a new isolated checkout from base and mark it a reconstruction, not identical recovered source. Re-run all stated pending validation and inspect narrow focus before any PR.",
+  "other_subitems": {
+    "1": {
+      "status": "behavior_reproduction_needed",
+      "details": "Arrow keys select paragraphs/results in some surfaces and progressively scroll others. Identify intended surface and preserve keyboard navigation; no measured performance regression yet."
+    },
+    "2": {
+      "status": "implementation_pending_executor",
+      "details": "Use existing per-tab RepaintBoundary capture with bounded ownership/cache and hover timing; separate title tooltip/geometry from active-tab snapshots."
+    },
+    "3": {
+      "status": "ready",
+      "pr": 6251
+    },
+    "4": {
+      "status": "partly_existing_cross_user_contract_missing",
+      "details": "Local personalization exists; same-query preference separately6156. Shared cross-user learning lacks consent/data/server contract, so no telemetry added implicitly."
+    },
+    "5": {
+      "status": "implementation_remaining",
+      "details": "Define retained result-set identities and a narrowing action for prior fulltext/semantic searches. No automatic large-feature skip."
+    },
+    "6": {
+      "status": "plugin_inventory_and_license_review_needed",
+      "details": "Need exact tabular-search/biography plugin IDs, versions, source/license and capability scope before moving code into app. Can inventory public plugin catalog; no unknown plugin code copied."
+    },
+    "7": {
+      "status": "ready",
+      "pr": 6251
+    },
+    "8": {
+      "status": "local_uncommitted_wip_after_validation_interrupted",
+      "evidence_file": "6162-section8-wip.json"
+    },
+    "9": {
+      "status": "implementation_pending_executor",
+      "details": "Separate default-off absolute one-unit square-bracket style across both renderers preserving font-independent cache and source/copy. DOM/source-highlight parity required."
+    },
+    "10": {
+      "status": "decompose_remaining_controls",
+      "details": "8/9 cover specific controls. Remaining bounded history count, toolbar commands, wheel/arrow speed and commentary spacing should be reviewed against existing settings; no arbitrary removal/expansion."
+    }
+  },
+  "other_research": {
+    "asof": "2026-11-29",
+    "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+    "square": {
+      "status": "research_only",
+      "option": "Separate default-off reader typography setting. Preserve raw source/copy, existing round-parenthesis5/6 behavior.",
+      "proposed": "Emit a dedicated marker class on complete square-bracket text ranges after text transformations; apply an absolute one-unit font decrement in InlineHtmlDocument and OtzariaWidgetFactory inheritance at render time. Avoid a font-size-dependent percentage/px string in processText, so its font-independent normalized cache remains valid. Need runtime parity tests before selecting implementation.",
+      "html": "DOM text-node range wrapping avoids crossing element tags. Match bracket pairs, union overlaps so nested spans are reduced once; unmatched boundaries stay unchanged; skip injected link-anchor contents and HTML attributes.",
+      "tests": "plain/nested/unclosed/HTML-spanning/anchors/entities/RTL, base fonts14/20/32, nestedsmall, all rendering paths and textscale1.3; settings persistence/live updates; unchanged plain/copy; cachetoggle and source-highlight parity.",
+      "overlap": "6250 RenderSettings neutral TextHighlightTransform, retainedTextLength, DOM-based source mapper must remain."
+    },
+    "thumbnail": {
+      "status": "research_only",
+      "reuse": "TabContentBoundaries already supplies RepaintBoundary per tab; reading_tab_strip already snapshots a non-active tab and uses placeholder for unmounted. kMiniPreviewWidth240/maxheight170 exist.",
+      "scope": "Shared hover wrapper for horizontal and vertical tab titles, including collapsed icon mode; delay capture until real hover threshold, no startup capture/no eager rendering of unopened tabs.",
+      "risks": "Bound GPU image ownership/disposal, leave/drag/close races, stale tab replacement, Offstage debugNeedsPaint, no screenshot of currently active tab substituted for a different one, accessibility/close-button tooltip semantics."
+    }
+  }
 }
