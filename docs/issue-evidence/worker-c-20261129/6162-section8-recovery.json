@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-29T14:54:28.947Z",
+  "updated_at": "2026-11-29T15:19:35.699Z",
   "issue": 6162,
   "subitem": 8,
-  "status": "remote_reconstructed_wip_not_executed",
+  "status": "wip_peer_reviewed_no_execution_no_pr",
   "local_checkout": "/workspace/scratch/dae21e8d5432/worker-c-6162-nav",
   "local_branch": "codex/fix-6162-commentators-navigation",
   "base_commit": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
@@ -441,13 +441,17 @@
     "supportUpdate": "Includes latest support with original ancestry; feature files unchanged."
   },
   "current_remote_checkpoint": {
-    "head": "8c2d4567f31a6e8a0c1b19aa5f58eeec684bacfa",
-    "tree": "b490de640d6aaf340255575c1d731bbb75b08662",
+    "head": "fb2a6a3fd8e8225a8b89dc88b3f488b1da41bc52",
+    "tree": "634d7453f40e5ef7d1bf2275ef4aa2e3c299a32c",
     "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
     "branch": "codex/6162-commentators-navigation-reconstruction",
     "featureFiles": 11,
     "featureReview": "A clean review on original reconstruction; A reviewed two catalog base merges on8c",
     "noLocalExecution": true,
-    "noPR": true
+    "noPR": true,
+    "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
+    "featureBlobsUnchangedFrom": "8c2d4567f31a6e8a0c1b19aa5f58eeec684bacfa",
+    "localExecution": false,
+    "pr": null
   }
 }

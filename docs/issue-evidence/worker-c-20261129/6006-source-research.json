@@ -1,0 +1,18 @@
+{
+  "checkedAt": "2026-11-29T15:07:53.652Z",
+  "sourceRepoCommit": "7766d9c3f1d97811f57df7a1612b7503538175f7",
+  "rawFile": "https://github.com/Sefaria/Sefaria-Data/blob/7766d9c3f1d97811f57df7a1612b7503538175f7/sources/shita%20mekubetzet/Ketubot/P017.txt",
+  "rawBlob": "d771fa9b34d0926ef1473d582606fc6f98e439a5",
+  "historyCommit": "d796cea116a261d4a4bf49a4f6a81e140e06bba7",
+  "historyDate": "2016-03-17T08:12:25Z",
+  "finding": "P017 begins with the missing-pages notice followed by Shita Yeshana. P016 ends with the same Ritva paragraph before the gap; missing content predates Otzaria export/import.",
+  "importer": "https://github.com/Sefaria/Sefaria-Data/blob/7766d9c3f1d97811f57df7a1612b7503538175f7/sources/shita%20mekubetzet/shita_ketubot.py",
+  "importerFinding": "Historical importer iterates P001-P191 and removes typesetting markers; generic versionTitle and sefaria.org source match audit metadata. No printing/scan provenance found in these files. No claim of reproduced Python2 importer.",
+  "comparisonSources": [
+    "https://he.wikisource.org/w/index.php?oldid=1055143",
+    "https://he.wikisource.org/w/index.php?oldid=1055144"
+  ],
+  "accessEvidence": "Web tool could read current WikiSource pages but not fixed oldid URLs. Halachabrura scan catalogue failed 502/400 timeout. Bibliographic search located Warsaw1904 and Jerusalem1952 editions but did not retrieve the relevant scan pages.",
+  "requiredBeforePatch": "Identified authoritative scan or edition for missing end8b/start9a; exact paragraph and link/reference remapping, preserving unchanged text IDs. Do not remove placeholder alone.",
+  "codeChanged": false
+}

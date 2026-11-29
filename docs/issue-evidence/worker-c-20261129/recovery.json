@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29T14:54:28.947Z",
+  "updated_at": "2026-11-29T15:19:35.699Z",
   "queue": [
     6194,
     6174,
@@ -217,21 +217,21 @@
       "assignees": [],
       "url": "https://github.com/Otzaria/otzaria/issues/2892",
       "comments": 1,
-      "outcome": "draft_pr_final_head_ci_running",
-      "checked_at": "2026-11-29T12:58:42.001Z",
+      "outcome": "ready",
+      "checked_at": "2026-11-29T15:19:35.699Z",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/2892#issuecomment-6606257336"
       ],
-      "details": "Prior ab4 head passed all Flutter jobs with actual39feature+19semantic tests. Current af3 includes exact formatter patch and reviewed lifecycle support as parents; all gates running, Analyze passed. No local execution.",
-      "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+      "details": "Final head passed all actual CI workflows; open, unmerged and Ready. All39 feature and19 semantic tests passed on first attempt. An unrelated database-groups fixture cleanup failed once, then all26 tests passed in the existing automatic retry; recorded explicitly.",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "wip_evidence_path": "docs/issue-evidence/worker-c-20261129/2892-wip.json",
       "branch": "codex/2892-heading-section-links",
-      "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
-      "tree": "e400de05833add6b9e7dc0049f069a363cf98f3c",
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "tree": "5da63daa32309451522c3a7091de7a4524236e17",
       "tests": {
-        "newFiles": 4,
-        "plannedCases": 39,
-        "executed": "awaiting_current_head_CI_results"
+        "feature": 39,
+        "semantic": 19,
+        "executed": "final-head CI, first attempt for these files"
       },
       "peer_review": {
         "head": "aa1979de9fc3e3e9159b5e36c776b3021663f293",
@@ -241,49 +241,87 @@
       },
       "validation": {
         "local": "not_run_executor_unavailable",
-        "ci": "running_on_af3efc5b",
+        "ci": "all_final_head_workflows_success",
         "runs": [
           {
-            "id": 46266266056,
-            "name": "Lockfile Guard",
+            "id": 46277228649,
+            "name": "Automerge",
             "status": "completed",
-            "conclusion": "success",
-            "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
+            "conclusion": "skipped",
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+            "attempt": 1
           },
           {
-            "id": 46266265981,
-            "name": "Reporting QA",
-            "status": "in_progress",
-            "conclusion": null,
-            "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
-          },
-          {
-            "id": 46266265974,
-            "name": "Flutter Tests",
-            "status": "in_progress",
-            "conclusion": null,
-            "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
-          },
-          {
-            "id": 46266266067,
+            "id": 46275286725,
             "name": "Goldens Guard",
             "status": "completed",
             "conclusion": "success",
-            "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+            "attempt": 1
           },
           {
-            "id": 46266266050,
+            "id": 46275286745,
+            "name": "Lockfile Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+            "attempt": 1
+          },
+          {
+            "id": 46275286731,
             "name": "UI Baseline Guard",
             "status": "completed",
             "conclusion": "success",
-            "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+            "attempt": 1
           },
           {
-            "id": 46266261902,
+            "id": 46275286746,
+            "name": "Signing Real Artifacts Smoke",
+            "status": "completed",
+            "conclusion": "success",
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+            "attempt": 1
+          },
+          {
+            "id": 46275286707,
+            "name": "Signing Native Smoke",
+            "status": "completed",
+            "conclusion": "success",
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+            "attempt": 1
+          },
+          {
+            "id": 46275286715,
+            "name": "Signing Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+            "attempt": 1
+          },
+          {
+            "id": 46275286726,
+            "name": "Reporting QA",
+            "status": "completed",
+            "conclusion": "success",
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+            "attempt": 1
+          },
+          {
+            "id": 46275286711,
+            "name": "Flutter Tests",
+            "status": "completed",
+            "conclusion": "success",
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+            "attempt": 1
+          },
+          {
+            "id": 46275284279,
             "name": "PR labels",
             "status": "completed",
             "conclusion": "success",
-            "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+            "attempt": 1
           }
         ],
         "screenshots": "not_captured_executor_and_browser_unavailable",
@@ -292,140 +330,12 @@
           "job": 141348361955,
           "status": "success"
         },
-        "checks": [
-          {
-            "id": 141356863472,
-            "name": "Native updater and download assistant (macOS)",
-            "status": "completed",
-            "conclusion": "skipped"
-          },
-          {
-            "id": 141356863332,
-            "name": "Native updater and download assistant (Linux)",
-            "status": "completed",
-            "conclusion": "skipped"
-          },
-          {
-            "id": 141356845617,
-            "name": "Reporting forms, storage and visual QA (Linux)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141356832571,
-            "name": "Test (shard 4/5)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141356832555,
-            "name": "Test (shard 0/5)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141356832553,
-            "name": "Test (shard 1/5)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141356832536,
-            "name": "Test (shard 2/5)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141356832511,
-            "name": "Build (Linux)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141356832510,
-            "name": "Detect native changes",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141356832504,
-            "name": "Test (shard 3/5)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141356832486,
-            "name": "Build (Windows)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141356832463,
-            "name": "Goldens (Windows)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141356832444,
-            "name": "Test (Windows)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141356807776,
-            "name": "pubspec.lock changes",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141356807618,
-            "name": "Golden image changes",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141356807566,
-            "name": "ui_lint baseline growth",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141356807562,
-            "name": "hosted package metadata is coherent",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141356807543,
-            "name": "gate / run-ci label",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141356807397,
-            "name": "gate / run-ci label",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141356807232,
-            "name": "Analyze",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141356798267,
-            "name": "Rerun gated workflows",
-            "status": "completed",
-            "conclusion": "skipped"
-          },
-          {
-            "id": 141356796684,
-            "name": "Drop labels on push",
-            "status": "completed",
-            "conclusion": "success"
-          }
-        ],
+        "checks": {
+          "latest": 40,
+          "bad": 0,
+          "pending": 0,
+          "at": "2026-11-29T15:19:35.699Z"
+        },
         "previousHeadProof": {
           "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
           "run": 46263526847,
@@ -678,12 +588,64 @@
           ],
           "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
           "tree": "e400de05833add6b9e7dc0049f069a363cf98f3c"
+        },
+        "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+        "actual_tests": {
+          "checked_at": "2026-11-29T15:17:04.039Z",
+          "pr": 6268,
+          "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+          "feature_tests": {
+            "heading_section_selection": 8,
+            "heading_section_range": 13,
+            "heading_section_links": 6,
+            "heading_section_context_menu": 12,
+            "total": 39,
+            "attempt": "first"
+          },
+          "semantic_tests": {
+            "count": 19,
+            "attempt": "first",
+            "blob": "d8b652c800cce401c70e427051e8fb6e8c933490",
+            "job": 141385073186
+          },
+          "qa": {
+            "job": 141385063476,
+            "core_passed": 846,
+            "core_skipped": 1,
+            "additional_suites_passed": [
+              4,
+              5
+            ],
+            "python_tests": 11
+          },
+          "retry": {
+            "file": "test/plugins/storage/plugin_system_database_groups_test.dart",
+            "test": "two blocs sharing a repository receive matching groups and order",
+            "error": "FileSystemException: Deletion failed; Directory not empty (errno39)",
+            "location": "tearDown line60",
+            "job": 141385073186,
+            "first": {
+              "passed": 6374,
+              "failed": 1,
+              "skipped": 27
+            },
+            "built_in_retry": {
+              "passed": 26,
+              "failed": 0
+            },
+            "manual_rerun": false
+          },
+          "state": {
+            "open": true,
+            "merged": false,
+            "draft": false
+          }
         }
       },
       "pr": "https://github.com/Otzaria/otzaria/pull/6268",
       "name": "codex/2892-heading-section-links",
       "previousHead": "673cd624bdad806c8d85c614b689cc9d4eaad001",
-      "status": "draft_pr_final_head_ci_running",
+      "status": "ready",
       "ciFix": {
         "from": "673cd624",
         "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
@@ -730,10 +692,13 @@
       },
       "dependencies": [
         {
+          "pr": 6290,
+          "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+          "preservedAsParent": true
+        },
+        {
           "pr": 6278,
-          "head": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
-          "preservedAsParent": true,
-          "reason": "Portable retry/spec, allKeys exclusion, reveal fixture native resource closure, actual ExternalActivation start/dispose guard with regressions"
+          "role": "knownRoots feature support retained in ancestry"
         }
       ],
       "featureBlobsUnchangedFrom9a": true,
@@ -1345,14 +1310,33 @@
       "title": "[דיווח מהתוכנה] חסר בספר שיטה מקובצת על כתובות",
       "url": "https://github.com/Otzaria/otzaria/issues/6006",
       "comments": 1,
-      "outcome": "source_completion_research_pending",
+      "outcome": "source_completion_requires_verified_edition",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/6006#issuecomment-7242604074",
         "https://he.wikisource.org/w/index.php?oldid=1055143",
         "https://he.wikisource.org/w/index.php?oldid=1055144"
       ],
       "details": "Missing text exists in selected Sefaria source itself; database export preserved it. Wikisource has fuller fixed revisions; verify edition/page alignment and preserve existing paragraph/link identities before source completion. Do not just remove the missing-text marker.",
-      "checked_at": "2026-11-29T09:54:13.908Z"
+      "checked_at": "2026-11-29T09:54:13.908Z",
+      "status": "source_completion_requires_verified_edition",
+      "additional_source_evidence": {
+        "checkedAt": "2026-11-29T15:07:53.652Z",
+        "sourceRepoCommit": "7766d9c3f1d97811f57df7a1612b7503538175f7",
+        "rawFile": "https://github.com/Sefaria/Sefaria-Data/blob/7766d9c3f1d97811f57df7a1612b7503538175f7/sources/shita%20mekubetzet/Ketubot/P017.txt",
+        "rawBlob": "d771fa9b34d0926ef1473d582606fc6f98e439a5",
+        "historyCommit": "d796cea116a261d4a4bf49a4f6a81e140e06bba7",
+        "historyDate": "2016-03-17T08:12:25Z",
+        "finding": "P017 begins with the missing-pages notice followed by Shita Yeshana. P016 ends with the same Ritva paragraph before the gap; missing content predates Otzaria export/import.",
+        "importer": "https://github.com/Sefaria/Sefaria-Data/blob/7766d9c3f1d97811f57df7a1612b7503538175f7/sources/shita%20mekubetzet/shita_ketubot.py",
+        "importerFinding": "Historical importer iterates P001-P191 and removes typesetting markers; generic versionTitle and sefaria.org source match audit metadata. No printing/scan provenance found in these files. No claim of reproduced Python2 importer.",
+        "comparisonSources": [
+          "https://he.wikisource.org/w/index.php?oldid=1055143",
+          "https://he.wikisource.org/w/index.php?oldid=1055144"
+        ],
+        "accessEvidence": "Web tool could read current WikiSource pages but not fixed oldid URLs. Halachabrura scan catalogue failed 502/400 timeout. Bibliographic search located Warsaw1904 and Jerusalem1952 editions but did not retrieve the relevant scan pages.",
+        "requiredBeforePatch": "Identified authoritative scan or edition for missing end8b/start9a; exact paragraph and link/reference remapping, preserving unchanged text IDs. Do not remove placeholder alone.",
+        "codeChanged": false
+      }
     },
     "6010": {
       "issue": 6010,
@@ -1747,12 +1731,12 @@
           "pr": 6251
         },
         "8": {
-          "status": "remote_reconstructed_unvalidated",
+          "status": "wip_peer_reviewed_no_execution_no_pr",
           "evidence_file": "6162-section8-wip.json",
           "branch": "codex/6162-commentators-navigation-reconstruction",
-          "head": "7b3363ad732d2c9df6cdab34d3f6a2b741732cff",
-          "tree": "3583aa840ca48c0e9de04ce332c90247a827aacd",
-          "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+          "head": "fb2a6a3fd8e8225a8b89dc88b3f488b1da41bc52",
+          "tree": "634d7453f40e5ef7d1bf2275ef4aa2e3c299a32c",
+          "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
           "pr": null,
           "local_validation": "not_run_executor_unavailable",
           "ci": "not_started_no_pr",
@@ -2010,8 +1994,9 @@
               ]
             }
           },
-          "support": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
-          "support_update_required": null
+          "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
+          "support_update_required": null,
+          "current_overlap_verification": "Pending comparison with conflict-repaired6223a856; no claim of conflict-free combination."
         },
         "9": {
           "status": "remaining_work_product_discussion_open",
@@ -2025,12 +2010,14 @@
       },
       "status": "partially_delivered_remaining_work",
       "section8": {
-        "head": "8c2d4567f31a6e8a0c1b19aa5f58eeec684bacfa",
+        "head": "fb2a6a3fd8e8225a8b89dc88b3f488b1da41bc52",
         "branch": "codex/6162-commentators-navigation-reconstruction",
         "status": "wip_peer_reviewed_no_execution_no_pr",
         "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
         "l10nReview": "A verified two new entries and unchanged current base keys",
-        "next": "After existing CI/conflict repairs; include final support then Draft and actual CI"
+        "next": "Finish existing6223CI, fresh ownership/overlap check, then Draft and actual CI.",
+        "tree": "634d7453f40e5ef7d1bf2275ef4aa2e3c299a32c",
+        "support": "4779cc9c17e9fba0feda9831e351c040080378ad"
       }
     },
     "6174": {
@@ -2045,6 +2032,20 @@
       "assignees": [],
       "title": "[דיווח מהתוכנה] כאשר הש\"ס PDF מוגדל א\"א לגרור עם האצבעות לכרטיסייה הסמוכה",
       "url": "https://github.com/Otzaria/otzaria/issues/6174"
+    },
+    "6183": {
+      "issue": 6183,
+      "pr": 6223,
+      "outcome": "draft_existing_pr_conflict_resolved_ci_running",
+      "status": "draft_existing_pr_conflict_resolved_ci_running",
+      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
+      "tree": "c94c18cba1c4008d5af912f11451cf2a3665bd37",
+      "checked_at": "2026-11-29T15:19:35.699Z",
+      "details": "Updated existing PR with current base and sharedCI4779; preserved20feature files and compact toolbar dimensions. Peer review clean; finalCI ongoing, no known failures.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/pull/6223"
+      ],
+      "evidence_file": "6223-conflict-recovery.json"
     },
     "6194": {
       "issue": 6194,
@@ -2144,470 +2145,25 @@
     }
   },
   "active_ci_review": {
-    "6223": {
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "tree": "c94c18cba1c4008d5af912f11451cf2a3665bd37",
-      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-      "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
-      "parents": [
-        "61c9a370d481ee153d973a00b7e841c698e26258",
-        "4779cc9c17e9fba0feda9831e351c040080378ad"
-      ],
-      "files": 20,
-      "exactOriginalBlobs": 12,
-      "contextAppliedFiles": 7,
-      "manualResolution": "compact toolbar preserves current36px/density/style and original Next/spaceEvenly",
-      "review": "pending B",
-      "localExecution": false
-    },
-    "6268": {
-      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
-      "status": "draft_ci_running",
-      "run": 46275286711,
-      "unchangedFeatureBlobs": 13,
-      "priorHead": "cadb9b1d46934cf66d32aa17246e5d704d448961",
-      "priorResult": "Windows, builds, analyze, goldens and four shards passed; only same artwork assertion and three-file formatter failure."
-    },
-    "6290": {
-      "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
-      "status": "draft_ci_running",
-      "run": 46275098055,
-      "priorHead": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
-      "priorResult": "All Flutter jobs except one artwork contract passed; signing all three platforms and both smoke workflows passed; exact formatter patch and artwork contract corrected."
-    },
-    "pr": 6201,
-    "head": "a977a0cf4a094e98d61b509420f36afe198f11a1",
-    "branch": "codex/6108-read-only-note-shortcuts",
-    "status": "merged_by_maintainer_during_final_gate",
-    "labelsPreserved": [
-      "run-ci",
-      "automerge"
-    ],
-    "reason": "Maintainer rebased, marked ready and merged while prior-head final iOS job was collecting evidence. No Ready/merge/rerun/label changes by C. Previous head had21successful workflows; last iOS job cancelled after all22native+2realFiles tests passed, before final evidence validation. Full-green claim does not extend to new head.",
-    "reviewedQuillDelta": "b6642877fec85ad7674fa4212648fee945353554...de9bf2658dddd5bea63f895d6cab3691323a0c9f",
-    "checkedAt": "2026-11-29T11:18:09.479Z",
-    "sourceChangedByUs": false,
-    "dependency": {
-      "pr": "https://github.com/Otzaria/flutter-quill/pull/1",
-      "head": "de9bf2658dddd5bea63f895d6cab3691323a0c9f",
-      "open": true,
-      "merged": false,
-      "verification": "Current dependency head verified. Maintainer reports35Quill/135app local tests; our old local results apply only to b664. New app headf9CI proves Ctrl+M and read-only note integration."
-    },
-    "validatedHead": "f9cd5a20e46dca8bb33e8334a7f9ab4f7f967c7c",
-    "merge": "7a37a993791eb9148d8358a45c883df658119aac",
-    "mergedBy": "Y-PLONI",
-    "mergedAt": "2026-11-29T11:11:53Z",
-    "featureBlobEquality": {
-      "files": [
-        "pubspec.yaml",
-        "pubspec.lock",
-        "test/personal_notes/personal_note_content_view_read_only_test.dart",
-        "test/shortcuts/keyboard_shortcuts_test.dart"
-      ],
-      "unchanged": true
-    },
-    "ciEvidence": {
-      "flutterRun": 46253185366,
-      "keyboardJob": 141316037381,
-      "windowsJob": 141316037337,
-      "cancelledIosRun": 46253185431,
-      "cancelledIosJob": 141318203327,
-      "iosArtifact": 15307873690
-    },
-    "latestHeadChecks": {
-      "head": "a977a0cf4a094e98d61b509420f36afe198f11a1",
-      "analyze": "success",
-      "heavyTests": "skipped_after_merge_label_removal",
-      "merge": "7a37a993791eb9148d8358a45c883df658119aac",
-      "mergeFlutterRun": 46256042447,
-      "mergeFlutterStatus": "queued_at_last_read",
-      "noRerun": true
-    },
-    "pr6268": {
-      "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
-      "tree": "e400de05833add6b9e7dc0049f069a363cf98f3c",
-      "status": "draft_pr_final_head_ci_running",
-      "priorProof": {
-        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
-        "run": 46263526847,
-        "observed_at": "2026-11-29T13:07:24.678Z",
-        "files": [
-          {
-            "file": "heading_section_range_test.dart",
-            "count": 13,
-            "evidence": [
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:17.5589858Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: כותרת כוללת את תתי הכותרות עד לפני הפרק הבא"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:17.5605245Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: כותרת משנה נעצרת גם בכותרת ברמה גבוהה יותר"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:17.5619267Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: הפרק האחרון כולל את השורה האחרונה בספר"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:17.5634568Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: שם הספר וטקסט רגיל אינם בוחרים טווח"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:17.5648696Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: אינדקס מחוץ לתוכן אינו יוצר טווח"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:17.5662962Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: תוכן שנראה ככותרת בלי ערך תוכן עניינים נשאר פסקה"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:17.5697054Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: ערך תוכן עניינים על פסקה רגילה אינו כותרת תוכן"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:17.5714321Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: כותרת עמומה באותו אינדקס אינה מנחשת את הרמה"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:17.5727150Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: רווחים, attributes ואותיות גדולות בתגית נשמרים"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:17.5739828Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: הגבול הקרוב נבחר גם ברשימת תוכן עניינים לא ממוינת"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:17.5751889Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: כותרות סמוכות יוצרות טווח של שורה אחת"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:17.5764717Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: טווח שכבר נבחר ניתן לשחזור מבני בלי לטעון את תוכנו מחדש"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:17.5778323Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: פרק ארוך אינו נחתך בחלון הטעינה או ב־3000 שורות"
-              }
-            ]
-          },
-          {
-            "file": "heading_section_links_test.dart",
-            "count": 6,
-            "evidence": [
-              {
-                "job": 141348389774,
-                "line": "2026-11-29T12:52:58.2581023Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: שאילתת כותרת טוענת את כל הטווח ללא סינון מפרשים"
-              },
-              {
-                "job": 141348389774,
-                "line": "2026-11-29T12:52:58.2626518Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: בקשות זהות מתאחדות אך הפסקה והטווח אינם אותו מטמון"
-              },
-              {
-                "job": 141348389774,
-                "line": "2026-11-29T12:52:58.2670446Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: שגיאת טווח אינה הופכת כותרת ריקה לתוצאה שמורה"
-              },
-              {
-                "job": 141348389774,
-                "line": "2026-11-29T12:52:58.2711205Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: המפרשים המקומיים והערות inline נאספים רק מתוך גבולות הקטע"
-              },
-              {
-                "job": 141348389774,
-                "line": "2026-11-29T12:52:58.2756527Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: קישורי הקטע משמרים את שורת המקור ומסירים רק הופעות כפולות"
-              },
-              {
-                "job": 141348389774,
-                "line": "2026-11-29T12:52:58.2773816Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: שאילתת פסקה רגילה אינה אוספת פסקאות שכנות"
-              }
-            ]
-          },
-          {
-            "file": "heading_section_selection_test.dart",
-            "count": 8,
-            "evidence": [
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:06.2372009Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: כותרת ללא קישור טוענת גם את המפרש האחרון מעבר לחלון ול־3000"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:06.2707402Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: רענון אחרי שינוי מפרשים אינו מוחק קישורים מקצה הקטע"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:06.2894353Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: בחירה רגילה אחרי הכותרת מחזירה בחירה של פסקה אחת"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:06.3129465Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: השלמת שאילתת כותרת מאוחרת אינה משחזרת בחירה שהוחלפה"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:06.3360317Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: ביטול בחירה בזמן שאילתת הכותרת נשמר בהשלמתה"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:06.3427735Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: אירוע כותרת אינו מנחש טווח עבור פסקה רגילה"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:06.3530872Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: בחירת כותרת מבטלת בחירה ממתינה מקישור קודם"
-              },
-              {
-                "job": 141348389808,
-                "line": "2026-11-29T12:52:06.3784696Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: החלפת בחירה במהלך עיבוד טווח מלא מחשבת את הקישורים הגלויים מחדש"
-              }
-            ]
-          },
-          {
-            "file": "heading_section_context_menu_test.dart",
-            "count": 12,
-            "evidence": [
-              {
-                "job": 141348389806,
-                "line": "2026-11-29T12:53:32.2437462Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד לחיצה על כותרת מבקשת טווח ולחיצה על פסקה נשארת רגילה"
-              },
-              {
-                "job": 141348389806,
-                "line": "2026-11-29T12:53:32.4348961Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד Ctrl ולחיצה על כותרת נשארים בחירה מצטברת של שורה"
-              },
-              {
-                "job": 141348389806,
-                "line": "2026-11-29T12:53:32.6340412Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד תפריט כותרת מציג את ראשון ואחרון ומשאיר את הפרק הבא בחוץ"
-              },
-              {
-                "job": 141348389806,
-                "line": "2026-11-29T12:53:32.7318075Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד פתיחת חלונית הקישורים בוחרת את הטווח של הכותרת"
-              },
-              {
-                "job": 141348389806,
-                "line": "2026-11-29T12:53:33.2532039Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד תפריט הכותרת נפתח ב־RTL וברוחב 360 עם טקסט מוגדל"
-              },
-              {
-                "job": 141348389806,
-                "line": "2026-11-29T12:53:33.3550011Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד תפריט פסקה רגילה אינו כולל מפרש מהפסקה האחרונה"
-              },
-              {
-                "job": 141348389806,
-                "line": "2026-11-29T12:53:33.5686258Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף לחיצה על כותרת מבקשת טווח ולחיצה על פסקה נשארת רגילה"
-              },
-              {
-                "job": 141348389806,
-                "line": "2026-11-29T12:53:33.6528183Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף Ctrl ולחיצה על כותרת נשארים בחירה מצטברת של שורה"
-              },
-              {
-                "job": 141348389806,
-                "line": "2026-11-29T12:53:33.7509110Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף תפריט כותרת מציג את ראשון ואחרון ומשאיר את הפרק הבא בחוץ"
-              },
-              {
-                "job": 141348389806,
-                "line": "2026-11-29T12:53:33.8187430Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף פתיחת חלונית הקישורים בוחרת את הטווח של הכותרת"
-              },
-              {
-                "job": 141348389806,
-                "line": "2026-11-29T12:53:34.0208406Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף תפריט הכותרת נפתח ב־RTL וברוחב 360 עם טקסט מוגדל"
-              },
-              {
-                "job": 141348389806,
-                "line": "2026-11-29T12:53:34.0917326Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף תפריט פסקה רגילה אינו כולל מפרש מהפסקה האחרונה"
-              }
-            ]
-          }
-        ],
-        "semantic": {
-          "job": 141348389808,
-          "count": 19
-        },
-        "windows": {
-          "job": 141348389666,
-          "suite": 3748,
-          "skipped": 7,
-          "extra": 5
-        },
-        "shards": [
-          {
-            "shard": 0,
-            "passed": 6003,
-            "skipped": 42
-          },
-          {
-            "shard": 1,
-            "passed": 6866,
-            "skipped": 7
-          },
-          {
-            "shard": 2,
-            "passed": 6570,
-            "skipped": 27
-          },
-          {
-            "shard": 3,
-            "passed": 6340,
-            "skipped": 35
-          },
-          {
-            "shard": 4,
-            "passed": 5843,
-            "skipped": 27
-          }
-        ],
-        "reporting": {
-          "job": 141348305559,
-          "run": 46263526796,
-          "tests": 846,
-          "skipped": 1,
-          "result": "failure_format_only",
-          "prepared_fix": "8aa41c3c7f1fd64812de7bb93edfb8f5755b2b49"
-        }
+    "updated_at": "2026-11-29T15:19:35.699Z",
+    "prs": [
+      {
+        "number": 6290,
+        "status": "ready",
+        "head": "4779cc9c17e9fba0feda9831e351c040080378ad"
       },
-      "runs": [
-        {
-          "id": 46266266056,
-          "name": "Lockfile Guard",
-          "status": "completed",
-          "conclusion": "success",
-          "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
-        },
-        {
-          "id": 46266265981,
-          "name": "Reporting QA",
-          "status": "in_progress",
-          "conclusion": null,
-          "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
-        },
-        {
-          "id": 46266265974,
-          "name": "Flutter Tests",
-          "status": "in_progress",
-          "conclusion": null,
-          "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
-        },
-        {
-          "id": 46266266067,
-          "name": "Goldens Guard",
-          "status": "completed",
-          "conclusion": "success",
-          "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
-        },
-        {
-          "id": 46266266050,
-          "name": "UI Baseline Guard",
-          "status": "completed",
-          "conclusion": "success",
-          "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
-        },
-        {
-          "id": 46266261902,
-          "name": "PR labels",
-          "status": "completed",
-          "conclusion": "success",
-          "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
-        }
-      ]
-    },
-    "pr6273": {
-      "owner": "worker_a",
-      "candidate": "f9ef58c1dc54796e65eeb28619a1010d10889d4a",
-      "review": "Static clean: preserve card GlobalKeys until selection pruning, fix exact CommentaryContent finder and actual Scrollable viewport for notes; no execution claimed.",
-      "ciFailure": "Two child2 heading reveals plus two fixture finder mismatches. New code awaits original CI."
-    },
-    "current6268": {
-      "pr": 6268,
-      "head": "8d30c18f58599f95c750d7d1ff5b6af120e5e84a",
-      "tree": "d1bb9b0d9958af378b3f73201718ad62681074e9",
-      "status": "draft_ci_running_signing_guard_base_failure",
-      "prior_head_proof": {
-        "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
-        "flutterRun": 46266265974,
-        "jobEvidence": [
-          {
-            "id": 141356832444,
-            "summary": [
-              "2026-11-29T13:28:50.5542044Z 🎉 3748 tests passed, 7 skipped.\r",
-              "2026-11-29T13:29:08.2177735Z 🎉 5 tests passed.\r"
-            ],
-            "url": "https://github.com/Otzaria/otzaria/actions/runs/46266265974/job/141356832444"
-          },
-          {
-            "id": 141356832555,
-            "summary": [
-              "2026-11-29T13:14:57.4916434Z \u001b[36;1m  echo \"כל הטסטים עברו בהצלחה בריצה השנייה (retry)\"\u001b[0m",
-              "2026-11-29T13:27:48.5722709Z 🎉 6003 tests passed, 42 skipped."
-            ],
-            "url": "https://github.com/Otzaria/otzaria/actions/runs/46266265974/job/141356832555"
-          },
-          {
-            "id": 141356832553,
-            "summary": [
-              "2026-11-29T13:14:40.8788626Z \u001b[36;1m  echo \"כל הטסטים עברו בהצלחה בריצה השנייה (retry)\"\u001b[0m",
-              "2026-11-29T13:27:08.7130296Z 🎉 6869 tests passed, 7 skipped."
-            ],
-            "url": "https://github.com/Otzaria/otzaria/actions/runs/46266265974/job/141356832553"
-          },
-          {
-            "id": 141356832536,
-            "summary": [
-              "2026-11-29T13:15:02.3308754Z \u001b[36;1m  echo \"כל הטסטים עברו בהצלחה בריצה השנייה (retry)\"\u001b[0m",
-              "2026-11-29T13:27:02.7897093Z 🎉 6570 tests passed, 27 skipped."
-            ],
-            "url": "https://github.com/Otzaria/otzaria/actions/runs/46266265974/job/141356832536"
-          },
-          {
-            "id": 141356832504,
-            "summary": [
-              "2026-11-29T13:14:39.9081234Z \u001b[36;1m  echo \"כל הטסטים עברו בהצלחה בריצה השנייה (retry)\"\u001b[0m",
-              "2026-11-29T13:28:20.5307214Z ##[error]6339 tests passed, 1 failed, 35 skipped.",
-              "2026-11-29T13:28:29.9716250Z 🎉 7 tests passed.",
-              "2026-11-29T13:28:30.1308608Z כל הטסטים עברו בהצלחה בריצה השנייה (retry)"
-            ],
-            "url": "https://github.com/Otzaria/otzaria/actions/runs/46266265974/job/141356832504"
-          },
-          {
-            "id": 141356832571,
-            "summary": [
-              "2026-11-29T13:15:01.1214832Z \u001b[36;1m  echo \"כל הטסטים עברו בהצלחה בריצה השנייה (retry)\"\u001b[0m",
-              "2026-11-29T13:27:45.1038738Z 🎉 5843 tests passed, 27 skipped."
-            ],
-            "url": "https://github.com/Otzaria/otzaria/actions/runs/46266265974/job/141356832571"
-          }
-        ],
-        "featureCounts": {
-          "heading_section_range_test.dart": 13,
-          "heading_section_links_test.dart": 6,
-          "heading_section_selection_test.dart": 8,
-          "heading_section_context_menu_test.dart": 12
-        },
-        "semantic": 19,
-        "externalActivation": 17,
-        "windowsReveal": 3,
-        "reportingQA": {
-          "run": 46266265981,
-          "job": 141356845617,
-          "passed": 846,
-          "skipped": 1,
-          "failure": "only the two exact formatter hunks in shared support files",
-          "correctedBy": "dca4cd1925d70b2916a6046373d7be50bb09dd65"
-        },
-        "retry": {
-          "file": "test/semantic_search/semantic_compact_pardes_test.dart",
-          "firstRun": "6339 passed, 1 failed, 35 skipped",
-          "secondRun": "7 passed, existing workflow retry",
-          "job": 141356832504
-        }
+      {
+        "number": 6268,
+        "status": "ready",
+        "head": "9365b985b4544af9e95fac9279d530256eae57b2"
+      },
+      {
+        "number": 6223,
+        "status": "draft_ci_running",
+        "head": "a8565f591692c98225f7f6cf6cefd8962fc32568"
       }
-    },
-    "signing_support6290": {
-      "pr": "https://github.com/Otzaria/otzaria/pull/6290",
-      "head": "cb0cc5a38daa976f9a26193b30dddd8307fe605d",
-      "base": "4fcdcf90bf24924629bdc79cd6cc9f1e5364357e",
-      "tree": "9d920078e3aa1094c311d90f4930c6275282740c",
-      "status": "draft_ci_pending",
-      "cause": "Git Bash POSIX path embedded in file: password argument reaches native Windows OpenSSL untranslated.",
-      "change": "Use -passout stdin with input redirect from the same protected temporary password file.",
-      "evidence": "https://github.com/Otzaria/otzaria/actions/runs/46267855896/job/141361966443",
-      "review": "worker_a clean static review, existing real end-to-end regression; no local execution.",
-      "overlap": "6248/6253/6255/6256 keep older env-based script before27e4 hardening. Preserve hardening and stdin when restacking."
-    }
+    ],
+    "semantic_fixture_reuse": "Known timing fix d8b652c8 is test-only and passed19 cases on9365; B authorized byroot to reuse exactblob in6296 without feature2892."
   },
   "secondary_queue": {
     "assigned_at": "2026-11-29T11:58:49.023Z",

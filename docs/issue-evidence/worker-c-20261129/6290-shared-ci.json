@@ -78,7 +78,7 @@
   ],
   "verified": true,
   "pr": 6290,
-  "status": "draft_ci_running",
+  "status": "ready",
   "parentIntegration": "44ae42446ea2a50c3b558aa6212b1e90048adec7",
   "releaseContractParents": [
     "c3f4da7244c41ab30e15c6828606cc8916f82dcf",
@@ -90,52 +90,87 @@
     "settingsDocumentationReappliedOverBase": true
   },
   "checks": {
-    "pr": "https://github.com/Otzaria/otzaria/pull/6290",
-    "status": "draft_ci_running",
-    "head": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
-    "tree": "aa8e64c9ef84baef0da9f9ec6d0120ea69feec4d",
-    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "scope": "Shared signing paths, exact CI cleanup/spec support, and seven release contract test files; no workflow changes or knownRoots feature.",
-    "fileCount": 18,
-    "reviews": [
-      "A: signing paths, Bash bytes and three final deltas; B: original six support blobs and feature exclusion.",
-      "C and A: seven release contract changes; B: both current-base conflict resolutions.",
-      "Five original support blobs and seven release test blobs verified identical; settings documentation reapplied over keyToolsSortMode, all 21 base wiring test methods retained."
-    ],
-    "runs": [
-      {
-        "id": 46272873955,
-        "name": "Signing Guard",
-        "status": "running; Windows unit step active, other jobs success"
-      },
-      {
-        "id": 46272874145,
-        "name": "Flutter Tests",
-        "status": "running; run-ci gate passed"
-      },
-      {
-        "id": 46272874071,
-        "name": "Signing Native Smoke",
-        "status": "success"
-      },
-      {
-        "id": 46272874049,
-        "name": "Signing Real Artifacts Smoke",
-        "status": "success"
-      }
-    ],
-    "localExecution": "Unavailable; no local formatter/analyzer/test success claimed.",
-    "updated": "2026-11-29T14:29:55.090Z"
+    "latest": 39,
+    "bad": 0,
+    "pending": 0
   },
   "noLocalExecution": true,
-  "at": "2026-11-29T14:54:28.947Z",
+  "at": "2026-11-29T15:19:35.699Z",
   "previousHead": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
-  "currentRuns": {
-    "Flutter": 46275098055,
-    "Signing": 46275098008,
-    "NativeSmoke": 46275098054,
-    "RealArtifacts": 46275098145
-  },
+  "currentRuns": [
+    {
+      "id": 46276851117,
+      "name": "Automerge",
+      "status": "completed",
+      "conclusion": "skipped",
+      "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "attempt": 1
+    },
+    {
+      "id": 46275098000,
+      "name": "Goldens Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "attempt": 1
+    },
+    {
+      "id": 46275098036,
+      "name": "Lockfile Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "attempt": 1
+    },
+    {
+      "id": 46275098037,
+      "name": "UI Baseline Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "attempt": 1
+    },
+    {
+      "id": 46275098145,
+      "name": "Signing Real Artifacts Smoke",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "attempt": 1
+    },
+    {
+      "id": 46275098054,
+      "name": "Signing Native Smoke",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "attempt": 1
+    },
+    {
+      "id": 46275098008,
+      "name": "Signing Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "attempt": 1
+    },
+    {
+      "id": 46275098055,
+      "name": "Flutter Tests",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "attempt": 1
+    },
+    {
+      "id": 46275095678,
+      "name": "PR labels",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "attempt": 1
+    }
+  ],
   "knownFailureResolution": {
     "formatterCommit": "581c6d46b86388de95d4bd4b92e724274b723566",
     "artworkCommit": "4779cc9c17e9fba0feda9831e351c040080378ad",
@@ -193,5 +228,55 @@
     "failedJob": 141377519294,
     "uniqueFailure": "assistant art fetch syntax in signing_native_smoke",
     "othersPassed": true
+  },
+  "finalActualProof": {
+    "checked_at": "2026-11-29T15:18:50.679Z",
+    "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+    "state": "open",
+    "merged": false,
+    "draft": false,
+    "all_final_workflows_success": true,
+    "manual_rerun": false,
+    "flutter": {
+      "run": 46275098055,
+      "windows": {
+        "job": 141384474600,
+        "passed": 3763,
+        "skipped": 7,
+        "additional_passed": 5,
+        "reveal_passed": 3
+      },
+      "shard1": {
+        "job": 141384474671,
+        "passed": 6960,
+        "skipped": 11,
+        "activation_passed": 17,
+        "artwork_contract": "passed"
+      }
+    },
+    "signing": {
+      "run": 46275098008,
+      "tested": 237,
+      "windows": {
+        "job": 141384508738,
+        "skipped": 1
+      },
+      "macos": {
+        "job": 141384508727,
+        "skipped": 2
+      },
+      "linux": {
+        "job": 141384508785,
+        "skipped": 2
+      }
+    },
+    "native_smoke": {
+      "run": 46275098054,
+      "actual_jobs": 7
+    },
+    "real_artifacts": {
+      "run": 46275098145,
+      "actual_jobs": 4
+    }
   }
 }

@@ -1,0 +1,27 @@
+{
+  "head_without_fix": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
+  "head_with_fix": "9365b985b4544af9e95fac9279d530256eae57b2",
+  "old_blob": "17e808d011bf76b2bfec64185a2d7cb904ab8b08",
+  "new_blob": "d8b652c800cce401c70e427051e8fb6e8c933490",
+  "same_failure": true,
+  "old_job": 141384641487,
+  "new_job": 141385073186,
+  "old_failure": [
+    "2026-11-29T14:59:12.6318232Z ##[group]❌ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_semantic_bridge_test.dart: קטלוג שהוחלף בזמן הסריקה מבטל משלוח תוצאות (failed)",
+    "2026-11-29T14:59:12.6319695Z Expected: an object with length of <1>",
+    "2026-11-29T14:59:12.6320604Z   Actual: []",
+    "2026-11-29T14:59:12.6321091Z    Which: has length of <0>",
+    "2026-11-29T14:59:12.6321484Z ",
+    "2026-11-29T14:59:12.6321874Z package:matcher                                             expect",
+    "2026-11-29T14:59:12.6322751Z package:flutter_test/src/widget_tester.dart 473:18          expect",
+    "2026-11-29T14:59:12.6323756Z test/plugins/bridge/plugin_semantic_bridge_test.dart 387:5  main.<fn>",
+    "2026-11-29T14:59:12.6325475Z TimeoutException after 0:00:30.000000: Test timed out after 30 seconds. See https://pub.dev/packages/test#timeouts",
+    "2026-11-29T14:59:12.6326703Z dart:isolate  _RawReceivePort._handleMessage",
+    "2026-11-29T14:59:12.6327591Z ##[endgroup]",
+    "2026-11-29T14:59:12.6565189Z ##[group]✅ Passing tests",
+    "2026-11-29T14:59:12.6593968Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_semantic_bridge_test.dart: חסם הזמן חל גם כשספרייה עדיין נטענת"
+  ],
+  "fix": "Explicit backend-entry and catalog gates replace pumpEventQueue scheduling assumption; finally releases and joins the scan.",
+  "new_first_pass": 19,
+  "action": "Evidence only; no change to the already-green PR6278."
+}

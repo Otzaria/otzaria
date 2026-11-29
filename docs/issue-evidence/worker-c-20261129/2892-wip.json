@@ -84,7 +84,7 @@
       "sha": "faada9af3c9872c1889932d2ddb422a993207625"
     }
   ],
-  "status": "draft_ci_running",
+  "status": "ready",
   "overlaps": {
     "manualHunkReview": true,
     "mergeTreeExecuted": false,
@@ -710,17 +710,146 @@
     },
     "updated": "2026-11-29T14:29:55.090Z"
   },
-  "updated_at": "2026-11-29T14:54:28.947Z",
+  "updated_at": "2026-11-29T15:19:35.699Z",
   "supportHead": "4779cc9c17e9fba0feda9831e351c040080378ad",
-  "currentRuns": {
-    "Flutter": 46275286711,
-    "ReportingQA": 46275286726
-  },
+  "currentRuns": [
+    {
+      "id": 46277228649,
+      "name": "Automerge",
+      "status": "completed",
+      "conclusion": "skipped",
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "attempt": 1
+    },
+    {
+      "id": 46275286725,
+      "name": "Goldens Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "attempt": 1
+    },
+    {
+      "id": 46275286745,
+      "name": "Lockfile Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "attempt": 1
+    },
+    {
+      "id": 46275286731,
+      "name": "UI Baseline Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "attempt": 1
+    },
+    {
+      "id": 46275286746,
+      "name": "Signing Real Artifacts Smoke",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "attempt": 1
+    },
+    {
+      "id": 46275286707,
+      "name": "Signing Native Smoke",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "attempt": 1
+    },
+    {
+      "id": 46275286715,
+      "name": "Signing Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "attempt": 1
+    },
+    {
+      "id": 46275286726,
+      "name": "Reporting QA",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "attempt": 1
+    },
+    {
+      "id": 46275286711,
+      "name": "Flutter Tests",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "attempt": 1
+    },
+    {
+      "id": 46275284279,
+      "name": "PR labels",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "attempt": 1
+    }
+  ],
   "priorProof": {
     "head": "cadb9b1d46934cf66d32aa17246e5d704d448961",
     "run": 46273007582,
     "windows": "success",
     "singleFunctionalFailure": "same artwork contract fixed in4779",
     "QA": "three exact formatter deltas fixed in581c"
+  },
+  "finalActualProof": {
+    "checked_at": "2026-11-29T15:17:04.039Z",
+    "pr": 6268,
+    "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+    "feature_tests": {
+      "heading_section_selection": 8,
+      "heading_section_range": 13,
+      "heading_section_links": 6,
+      "heading_section_context_menu": 12,
+      "total": 39,
+      "attempt": "first"
+    },
+    "semantic_tests": {
+      "count": 19,
+      "attempt": "first",
+      "blob": "d8b652c800cce401c70e427051e8fb6e8c933490",
+      "job": 141385073186
+    },
+    "qa": {
+      "job": 141385063476,
+      "core_passed": 846,
+      "core_skipped": 1,
+      "additional_suites_passed": [
+        4,
+        5
+      ],
+      "python_tests": 11
+    },
+    "retry": {
+      "file": "test/plugins/storage/plugin_system_database_groups_test.dart",
+      "test": "two blocs sharing a repository receive matching groups and order",
+      "error": "FileSystemException: Deletion failed; Directory not empty (errno39)",
+      "location": "tearDown line60",
+      "job": 141385073186,
+      "first": {
+        "passed": 6374,
+        "failed": 1,
+        "skipped": 27
+      },
+      "built_in_retry": {
+        "passed": 26,
+        "failed": 0
+      },
+      "manual_rerun": false
+    },
+    "state": {
+      "open": true,
+      "merged": false,
+      "draft": false
+    }
   }
 }
