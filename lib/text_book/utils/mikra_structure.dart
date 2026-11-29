@@ -6,6 +6,7 @@
 /// כמו כל מצב רציף, זה לתצוגה בלבד — הנוסח, השורות והאינדקסים אינם משתנים.
 library;
 
+import 'package:otzaria/text_book/utils/mikra_dorot.dart';
 import 'package:otzaria/text_book/utils/mikra_songs.dart';
 import 'package:otzaria/tools/tikkun_korim/data/aliyot_index.g.dart';
 import 'package:otzaria/tools/tikkun_korim/data/tanach_structure.g.dart';
@@ -392,10 +393,12 @@ class MikraStructure {
     this._nekudot,
     this.songs,
     this._divisions,
+    this._dorot,
   );
 
   /// צורות השירה שבספר (שירת הים, האזינו ועוד), לפי סדרן.
   final List<MikraSong> songs;
+  final Map<int, MikraDorotLabel> _dorot;
 
   final List<MikraLine> lines;
   final Map<int, MikraGutterLabel> _labels;
@@ -479,6 +482,7 @@ class MikraStructure {
       Map<int, MikraDivisionLabel>.unmodifiable(
         _divisionsFor(lines, bookTitle),
       ),
+      Map<int, MikraDorotLabel>.unmodifiable(_dorotFor(lines, bookTitle)),
     );
   }
 
@@ -524,6 +528,12 @@ class MikraStructure {
 
   /// פרשה ועלייה שמתחילות בשורה, או null.
   MikraDivisionLabel? divisionAt(int line) => _divisions[line];
+
+  /// השנה לבריאת העולם שבגליון (באותיות זהב), או null.
+  MikraDorotLabel? dorotAt(int line) => _dorot[line];
+
+  /// יש בספר שנים לבריאת העולם (ולכן גליון רחב יותר בשמאל).
+  bool get hasDorot => _dorot.isNotEmpty;
 
   late final List<int> _divisionStarts = _divisions.keys.toList()..sort();
 
@@ -584,5 +594,29 @@ Map<int, MikraDivisionLabel> _divisionsFor(
       first = false;
     }
   });
+  return result;
+}
+
+/// השנה שבגליון לכל שורת פסוק: בפסוק שהקטע מתחיל בו, ובפסוק הראשון של כל
+/// פרק — הקטע שהפרק בתוכו (בגוון מעומעם).
+Map<int, MikraDorotLabel> _dorotFor(List<MikraLine> lines, String? bookTitle) {
+  final segments = mikraDorotOf(bookTitle);
+  if (segments.isEmpty) return const {};
+  final result = <int, MikraDorotLabel>{};
+  final seen = <(int, int)>{};
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    if (line.kind != MikraLineKind.verse) continue;
+    // פסוק שנמשך בכמה שורות — רק בראשונה.
+    if (!seen.add((line.chapter, line.verse))) continue;
+    final at = mikraDorotSegmentAt(segments, line.chapter, line.verse);
+    if (at == null || (!at.start && line.verse != 1)) continue;
+    result[i] = MikraDorotLabel(
+      years: at.segment.years,
+      what: at.segment.what,
+      start: at.start,
+      opinions: at.segment.opinions,
+    );
+  }
   return result;
 }

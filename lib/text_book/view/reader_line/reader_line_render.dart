@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
+import 'package:otzaria/text_book/utils/mikra_dorot.dart';
 import 'package:otzaria/text_book/utils/mikra_structure.dart';
 import 'package:otzaria/text_book/utils/reading_layout.dart';
 import 'package:otzaria/text_book/view/widgets/selection_gutter_painter.dart';
@@ -47,6 +48,7 @@ class ReaderParagraphLineData {
     this.qere,
     this.nekudot,
     this.division,
+    this.dorot,
   });
 
   final int lineIndex;
@@ -68,6 +70,9 @@ class ReaderParagraphLineData {
   /// פרשה ועלייה שמתחילות בשורה (חומשי התורה).
   final MikraDivisionLabel? division;
 
+  /// השנה לבריאת העולם שבגליון (ספרי מקרא); null — אין.
+  final MikraDorotLabel? dorot;
+
   @override
   bool operator ==(Object other) =>
       other is ReaderParagraphLineData &&
@@ -78,7 +83,8 @@ class ReaderParagraphLineData {
       other.gutter == gutter &&
       listEquals(other.qere, qere) &&
       listEquals(other.nekudot, nekudot) &&
-      other.division == division;
+      other.division == division &&
+      other.dorot == dorot;
 
   @override
   int get hashCode =>
@@ -91,6 +97,7 @@ class ReaderParagraphLineData {
         qere == null ? null : Object.hashAll(qere!),
         nekudot == null ? null : Object.hashAll(nekudot!),
         division,
+        dorot,
       );
 }
 
@@ -102,6 +109,7 @@ class ReaderParagraphLines extends SingleChildRenderObjectWidget {
     this.gutterStyle,
     this.qereStyle,
     this.divisionStyle,
+    this.dorotStyle,
     required super.child,
   });
 
@@ -116,6 +124,9 @@ class ReaderParagraphLines extends SingleChildRenderObjectWidget {
   /// סגנון הפרשה והעלייה; כהה וגדול מ-[gutterStyle].
   final TextStyle? divisionStyle;
 
+  /// סגנון השנה לבריאת העולם (זהב); null — אין.
+  final TextStyle? dorotStyle;
+
   @override
   RenderReaderParagraphLines createRenderObject(BuildContext context) =>
       RenderReaderParagraphLines(
@@ -123,6 +134,7 @@ class ReaderParagraphLines extends SingleChildRenderObjectWidget {
         gutterStyle,
         qereStyle,
         divisionStyle,
+        dorotStyle,
       );
 
   @override
@@ -134,7 +146,8 @@ class ReaderParagraphLines extends SingleChildRenderObjectWidget {
       ..lines = lines
       ..gutterStyle = gutterStyle
       ..qereStyle = qereStyle
-      ..divisionStyle = divisionStyle;
+      ..divisionStyle = divisionStyle
+      ..dorotStyle = dorotStyle;
   }
 }
 
@@ -144,13 +157,51 @@ const double kMikraGutterGap = 10;
 /// רוחב הגליון שמנגד לפרק ולפסוק (ימין): הקרי של הכתיבים.
 const double kMikraQereWidth = 72;
 
+/// השנה לבריאת העולם: בגליון השמאלי, מעבר לפרק ולפסוק ([kMikraDorotFrom] מקצה
+/// הפסקה), ברוחב [kMikraDorotWidth].
+const double kMikraDorotFrom = 48;
+const double kMikraDorotWidth = 64;
+
+/// השנה (או השנים) לבריאת העולם: כל שנה בשורה, ותחת שנה שהספר מביא בה דעות —
+/// מקורה בסוגריים, באותיות קטנות; בראש פרק שבתוך קטע — מעומעם.
+TextSpan mikraDorotSpan(MikraDorotLabel label, TextStyle style) {
+  final color = style.color;
+  final base = label.start || color == null
+      ? style
+      : style.copyWith(color: color.withValues(alpha: color.a * 0.62));
+  final source = base.copyWith(
+    fontSize: (base.fontSize ?? 10) * 0.82,
+    fontWeight: FontWeight.w400,
+  );
+  final items = label.items;
+  return TextSpan(
+    style: base,
+    children: [
+      for (final (i, item) in items.indexed) ...[
+        if (i > 0) const TextSpan(text: '\n'),
+        TextSpan(text: item.year),
+        if (item.source != null)
+          TextSpan(text: '\n(${item.source})', style: source),
+      ],
+    ],
+  );
+}
+
 class RenderReaderParagraphLines extends RenderProxyBox {
   RenderReaderParagraphLines(
     this._lines, [
     this._gutterStyle,
     this._qereStyle,
     this._divisionStyle,
+    this._dorotStyle,
   ]);
+
+  TextStyle? _dorotStyle;
+  set dorotStyle(TextStyle? value) {
+    if (value == _dorotStyle) return;
+    _dorotStyle = value;
+    markNeedsPaint();
+  }
 
   TextStyle? _qereStyle;
   set qereStyle(TextStyle? value) {
@@ -364,6 +415,7 @@ class RenderReaderParagraphLines extends RenderProxyBox {
     }
     super.paint(context, offset);
     _paintGutterLabels(canvas, offset);
+    _paintDorot(canvas, offset);
     _paintRightGutter(canvas, offset);
     _paintNekudot(canvas, offset);
   }
@@ -665,6 +717,42 @@ class RenderReaderParagraphLines extends RenderProxyBox {
         canvas,
         offset + Offset(-kMikraGutterGap - painter.width, entry.top),
       );
+      painter.dispose();
+    }
+  }
+
+  /// השנה לבריאת העולם בכל שורה שיש לה, בגובה השורה.
+  @visibleForTesting
+  List<({double top, MikraDorotLabel label})> dorotEntries() {
+    final entries = <({double top, MikraDorotLabel label})>[];
+    for (final line in _lines) {
+      final label = line.dorot;
+      if (label == null) continue;
+      final extent = lineExtent(line.lineIndex);
+      if (extent == null) continue;
+      entries.add((top: extent.top, label: label));
+    }
+    return entries;
+  }
+
+  /// השנה באותיות זהב, משמאל לפרק ולפסוק; בראש פרק שבתוך קטע — מעומעמת.
+  /// שתי שנים סמוכות — השנייה יורדת מתחת לראשונה.
+  void _paintDorot(Canvas canvas, Offset offset) {
+    final style = _dorotStyle;
+    if (style == null || !hasSize) return;
+    var lastBottom = double.negativeInfinity;
+    for (final entry in dorotEntries()) {
+      final painter = TextPainter(
+        text: mikraDorotSpan(entry.label, style),
+        textDirection: TextDirection.rtl,
+        textAlign: TextAlign.left,
+      )..layout(maxWidth: kMikraDorotWidth - kMikraGutterGap);
+      final top = math.max(entry.top, lastBottom);
+      painter.paint(
+        canvas,
+        offset + Offset(-kMikraDorotFrom - painter.width, top),
+      );
+      lastBottom = top + painter.height;
       painter.dispose();
     }
   }

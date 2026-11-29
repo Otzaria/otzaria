@@ -53,6 +53,7 @@ class ReaderMikraSong extends StatelessWidget {
       height: 1.15,
       color: colorScheme.onSurface.withValues(alpha: 0.65),
     );
+    final dorotStyle = mikraDorotStyle(baseStyle, colorScheme);
     _syncForPlugins();
 
     final rows = mikraSongRows(song, lineContext.lines);
@@ -83,6 +84,11 @@ class ReaderMikraSong extends StatelessWidget {
                       ? null
                       : _verseLabel(row, mikra, gutterStyle),
                 ),
+                if (mikra != null && mikra.hasDorot)
+                  SizedBox(
+                    width: kMikraDorotFrom + kMikraDorotWidth - kMikraGutterWidth,
+                    child: _dorotLabel(row, mikra, dorotStyle),
+                  ),
               ],
             ),
         ],
@@ -190,6 +196,26 @@ class ReaderMikraSong extends StatelessWidget {
         textAlign: TextAlign.left,
       ),
     );
+  }
+
+  /// השנה לבריאת העולם של הפסוק הראשון בשורת השירה שיש לו שנה.
+  Widget? _dorotLabel(
+    List<MikraSongCellPieces> row,
+    MikraStructure mikra,
+    TextStyle style,
+  ) {
+    for (final cell in row) {
+      for (final piece in cell.pieces) {
+        if (!piece.fromStart) continue;
+        final label = mikra.dorotAt(piece.line);
+        if (label == null) continue;
+        return Text.rich(
+          mikraDorotSpan(label, style),
+          textAlign: TextAlign.left,
+        );
+      }
+    }
+    return null;
   }
 
   /// פרק ופסוק של הפסוקים שמתחילים בשורת השירה; כמה — טווח.
