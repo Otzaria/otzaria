@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/workspaces/shared_workspace_catalog.dart';
+import 'package:otzaria/workspaces/shared_workspace_link.dart';
 
 typedef WorkspaceTabs = ({
   List<OpenedTab> tabs,
@@ -46,6 +48,29 @@ class AddWorkspace extends WorkspaceEvent {
 
   @override
   List<Object?> get props => [name, tabs, currentTabIndex];
+}
+
+/// Imports only the references the recipient saw as available in the preview.
+class ImportSharedWorkspace extends WorkspaceEvent {
+  ImportSharedWorkspace({
+    required this.link,
+    required this.catalogIdentity,
+    required Iterable<int> includedBookIndices,
+    required this.onCompleted,
+  }) : includedBookIndices = List.unmodifiable(includedBookIndices);
+
+  final SharedWorkspaceLink link;
+  final Object catalogIdentity;
+  final List<int> includedBookIndices;
+  final void Function(SharedWorkspaceImportResult result) onCompleted;
+
+  @override
+  List<Object?> get props => [
+    link,
+    catalogIdentity,
+    includedBookIndices,
+    onCompleted,
+  ];
 }
 
 /// Event to remove a workspace by its ID.
