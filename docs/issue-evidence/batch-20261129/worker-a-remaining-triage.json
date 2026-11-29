@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29T17:17:24Z",
+  "recorded_at": "2026-11-29 17:38:01 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -380,11 +380,24 @@
       "evidenceScope": "Parent confirmed external implementation despite shared-account assignee; source coverage not independently reread yet."
     },
     "3855": {
-      "status": "research_optional_desktop_top_navigation",
-      "issue": "https://github.com/Otzaria/otzaria/issues/3855",
+      "status": "claimed_preparing_optional_desktop_top_navigation",
+      "issue": 3855,
       "evidence": "https://github.com/Otzaria/otzaria/issues/3855#issuecomment-6610960717",
       "finding": "Requested optional top navigation can reuse _onNavTap but must preserve active marker, pinnedtools, overflow and window drag region; verticaltabs currently coexist withrail. No reproducedbugclaim.",
-      "next": "Read current titlebar/mainwindow/design DD and5740 overlap; implement optional setting with zero side-rail width, focus/state and narrow overflow tests if still absent. Not skipped for size."
+      "next": "Read current titlebar/mainwindow/design DD and5740 overlap; implement optional setting with zero side-rail width, focus/state and narrow overflow tests if still absent. Not skipped for size.",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "claimedAt": "2026-11-29T17:24:01Z",
+      "owner": "yom-chadash",
+      "steps": [
+        "Add persistent opt-in desktopNavigationOnTop through existing SettingsRepository/Bloc/event/state and settings search metadata; preserve default/mobile behavior and backup.",
+        "Add feature-local adaptive header navigation using AppIconButton/AppPopupMenuButton, current screen/pinned tool selection, shared callbacks, tour targets and title-bar drag area.",
+        "Keep PageView tree and side-tab policy stable; collapse rail/divider and bottom bar only when desktop top navigation active.",
+        "Cover settings persistence/external refresh, theme/direction/narrow overflow, active/pinned tools, keyboard and MainWindow state preservation; peer review and original CI with no local-execution claim."
+      ],
+      "localExecution": false,
+      "publicationGate": "PR6310 Ready first; no new feature PR while its CI unresolved",
+      "tourPlan": "Independent visible-item keys and per-menu-session keys; resolve tour geometry via component state, cancel stale step requests and wait for registered layout anchors. Keep controls outside window drag area.",
+      "currentGate": "No publication until PR6310 final-head CI and Ready."
     },
     "4023": {
       "status": "ready_for_review",
@@ -1279,8 +1292,8 @@
     },
     "6020": {
       "issue": 6020,
-      "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
-      "tree": "8544cf7ad52bf4ab98185201a28a820e44ac5829",
+      "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+      "tree": "c40ecc87db9226cb81b7617aa103c3b5f249b6a8",
       "branch": "codex/6020-resolve-history-location-labels",
       "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
@@ -1289,13 +1302,13 @@
           "path": "lib/history/utils/history_location_resolver.dart",
           "mode": "100644",
           "type": "blob",
-          "sha": "6b983628de56cfea3b575588d03e6db7d0ad38b8"
+          "sha": "912e33d0db57bcde53449b8d03d331b3e0c92992"
         },
         {
           "path": "lib/history/view/history_screen.dart",
           "mode": "100644",
           "type": "blob",
-          "sha": "6689571ead19e5446c9b4c995d706f84beb0bb14"
+          "sha": "21dcf52dc29f67192b5cbb6ab2c05315b1223de7"
         },
         {
           "path": "lib/bookmarks/utils/bookmark_location.dart",
@@ -1313,16 +1326,34 @@
           "path": "test/history/view/history_location_display_test.dart",
           "mode": "100644",
           "type": "blob",
-          "sha": "59044a0d03d22687b5b97a40b3afaa282c705396"
+          "sha": "045f1f8707f8fe30c8348e2a9bcd5abe6b009e04"
         }
       ],
-      "status": "draft_ci_running",
+      "status": "draft_ci_fix_published",
       "localExecution": false,
       "tests": "19 unit/repository + 13 widget cases authored; not executed locally.",
       "pr": 6310,
       "reviews": "B production and C fixtures clean; no local execution",
       "url": "https://github.com/Otzaria/otzaria/pull/6310",
-      "updatedAt": "2026-11-29T17:17:24Z"
+      "updatedAt": "2026-11-29 17:38:01 UTC",
+      "previousHead": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
+      "previousCi": {
+        "run": 46288032986,
+        "attempt": 2,
+        "resolver": "19/19 passed in shard1 job141425176225",
+        "widgets": "12/13 passed; the fallback matcher counted EditableText plus the row Text. Same reproducible assertion in initial run and retry.",
+        "other": "Windows, all four other shards, both builds, Goldens and signing workflows passed.",
+        "analyze": "4 diagnostics: two initializing formals, redundant foundation import, redundant cast."
+      },
+      "correction": {
+        "commits": [
+          "47dd8d1173eee900363418d0ed3bcc710ff97d1d",
+          "ca3d8d1b500ab0de2e69af9589e71440d635d432"
+        ],
+        "review": "B static review clean for analyzer and exact Text finder; input query separately asserted.",
+        "localExecution": false,
+        "newHeadCi": "pending"
+      }
     },
     "6043": {
       "status": "existing_requested_full_width_behavior",
@@ -1643,8 +1674,8 @@
   ],
   "active_next_pr": {
     "issue": 6020,
-    "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
-    "tree": "8544cf7ad52bf4ab98185201a28a820e44ac5829",
+    "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+    "tree": "c40ecc87db9226cb81b7617aa103c3b5f249b6a8",
     "branch": "codex/6020-resolve-history-location-labels",
     "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
     "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
@@ -1653,13 +1684,13 @@
         "path": "lib/history/utils/history_location_resolver.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "6b983628de56cfea3b575588d03e6db7d0ad38b8"
+        "sha": "912e33d0db57bcde53449b8d03d331b3e0c92992"
       },
       {
         "path": "lib/history/view/history_screen.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "6689571ead19e5446c9b4c995d706f84beb0bb14"
+        "sha": "21dcf52dc29f67192b5cbb6ab2c05315b1223de7"
       },
       {
         "path": "lib/bookmarks/utils/bookmark_location.dart",
@@ -1677,16 +1708,34 @@
         "path": "test/history/view/history_location_display_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "59044a0d03d22687b5b97a40b3afaa282c705396"
+        "sha": "045f1f8707f8fe30c8348e2a9bcd5abe6b009e04"
       }
     ],
-    "status": "draft_ci_running",
+    "status": "draft_ci_fix_published",
     "localExecution": false,
     "tests": "19 unit/repository + 13 widget cases authored; not executed locally.",
     "pr": 6310,
     "reviews": "B production and C fixtures clean; no local execution",
     "url": "https://github.com/Otzaria/otzaria/pull/6310",
-    "updatedAt": "2026-11-29T17:17:24Z"
+    "updatedAt": "2026-11-29 17:38:01 UTC",
+    "previousHead": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
+    "previousCi": {
+      "run": 46288032986,
+      "attempt": 2,
+      "resolver": "19/19 passed in shard1 job141425176225",
+      "widgets": "12/13 passed; the fallback matcher counted EditableText plus the row Text. Same reproducible assertion in initial run and retry.",
+      "other": "Windows, all four other shards, both builds, Goldens and signing workflows passed.",
+      "analyze": "4 diagnostics: two initializing formals, redundant foundation import, redundant cast."
+    },
+    "correction": {
+      "commits": [
+        "47dd8d1173eee900363418d0ed3bcc710ff97d1d",
+        "ca3d8d1b500ab0de2e69af9589e71440d635d432"
+      ],
+      "review": "B static review clean for analyzer and exact Text finder; input query separately asserted.",
+      "localExecution": false,
+      "newHeadCi": "pending"
+    }
   },
   "additional_preflight": {
     "checked_at": "2026-11-29T12:56:42Z",
