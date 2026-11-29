@@ -1431,6 +1431,85 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
   }
 }
 
+/// שמות פרשות לשורות המבוקשות בלבד, באותו ספר ובאותו מבנה חלופי.
+Map<int, String> _loadSearchParashaLabels({
+  required ReadOnlyDbTarget target,
+  required int bookId,
+  required String bookTitle,
+  required List<int> lineIndices,
+  ReadOnlyConnection? connection,
+}) {
+  if (bookId <= 0 || lineIndices.isEmpty) return const {};
+  sqlite3.Database? db;
+  try {
+    db = connection?.db ?? openReadOnlyTarget(target);
+    final capabilities = connection?.capabilities ?? DbCapabilities.probe(db);
+    if (!capabilities.hasLineAltToc) return const {};
+    final structures = db.select(
+      'SELECT MIN(s.id) AS id FROM alt_toc_structure s '
+      'JOIN book b ON b.id = s.bookId '
+      "WHERE b.id = ? AND b.title = ? AND s.key = 'Parasha'",
+      [bookId, bookTitle],
+    );
+    final structureId = structures.first['id'] as int?;
+    if (structureId == null) return const {};
+    final indices = lineIndices.where((index) => index >= 0).toSet().toList();
+    final labels = <int, String>{};
+    for (var start = 0; start < indices.length; start += 400) {
+      final limit = start + 400;
+      final end = limit < indices.length ? limit : indices.length;
+      final chunk = indices.sublist(start, end);
+      final placeholders = List.filled(chunk.length, '?').join(',');
+      final rows = db.select(
+        '''
+        WITH RECURSIVE ancestors(lineIndex, id, parentId, level, textId) AS (
+          SELECT l.lineIndex, e.id, e.parentId, e.level, e.textId
+          FROM line l
+          JOIN line_alt_toc a ON a.lineId = l.id
+          JOIN alt_toc_entry e ON e.id = a.altTocEntryId
+            AND e.structureId = a.structureId
+          WHERE l.bookId = ? AND e.structureId = ?
+            AND l.lineIndex IN ($placeholders)
+          UNION
+          SELECT a.lineIndex, e.id, e.parentId, e.level, e.textId
+          FROM ancestors a
+          JOIN alt_toc_entry e ON e.id = a.parentId
+          WHERE e.structureId = ?
+        )
+        SELECT a.lineIndex, t.text FROM ancestors a
+        JOIN tocText t ON t.id = a.textId
+        WHERE a.level = 0
+        ORDER BY a.lineIndex, a.id
+        ''',
+        [bookId, structureId, ...chunk, structureId],
+      );
+      for (final row in rows) {
+        final label = parashaHeadingLabel(row['text'] as String);
+        if (label != null) {
+          labels.putIfAbsent(row['lineIndex'] as int, () => label);
+        }
+      }
+    }
+    return labels;
+  } finally {
+    if (connection == null) db?.close();
+  }
+}
+
+Future<Map<int, String>> _runSearchParashaLabelsInIsolate({
+  required ReadOnlyDbTarget target,
+  required int bookId,
+  required String bookTitle,
+  required List<int> lineIndices,
+}) => Isolate.run(
+  () => _loadSearchParashaLabels(
+    target: target,
+    bookId: bookId,
+    bookTitle: bookTitle,
+    lineIndices: lineIndices,
+  ),
+);
+
 /// סמני חלוקה ([markers]) וכותרות נושא ([headings]) לפי `lineIndex`.
 typedef InlineSectionMarks = ({
   Map<int, String> markers,
@@ -1894,6 +1973,13 @@ Object? runRangeRequestOnConnection(
       incomingLimit: args['incomingLimit'] as int?,
       connection: connection,
     ),
+    'searchParashaLabels' => _loadSearchParashaLabels(
+      target: target,
+      bookId: args['bookId'] as int,
+      bookTitle: args['bookTitle'] as String,
+      lineIndices: (args['lineIndices'] as List).cast<int>(),
+      connection: connection,
+    ),
     'inlineSectionMarks' => _loadInlineSectionMarksInIsolate(
       target: target,
       bookTitle: args['bookTitle'] as String,
@@ -2022,6 +2108,10 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
   final Map<int, db_models.Category> _categoriesById = {};
   bool _titlesCached = false;
   int _databaseBookKeysGeneration = 0;
+
+  /// דור הקטלוג לאימות מטמונים של מידע הנגזר ממסדי הספרים.
+  int get catalogGeneration => _databaseBookKeysGeneration;
+
   Future<Set<BookCompositeKey>>? _databaseBookKeysInFlight;
   ({
     String primary,
@@ -2565,6 +2655,20 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       categoryId: categoryId,
     );
   }
+
+  @visibleForTesting
+  static Map<int, String> loadSearchParashaLabelsForTesting({
+    required String dbPath,
+    required int bookId,
+    required String bookTitle,
+    required List<int> lineIndices,
+    bool untrusted = false,
+  }) => _loadSearchParashaLabels(
+    target: (path: dbPath, untrusted: untrusted, immutable: false),
+    bookId: bookId,
+    bookTitle: bookTitle,
+    lineIndices: lineIndices,
+  );
 
   @visibleForTesting
   static Map<int, String> loadDibburHamatchilForTesting({
@@ -5446,6 +5550,45 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           bookTitle: bookTitle,
           categoryId: categoryId,
         ),
+      ),
+    );
+  }
+
+  /// שם הפרשה במיקום תוצאת החיפוש, בלי לשנות את המראה־מקום המקורי.
+  Future<Map<int, String>> getSearchParashaLabels(
+    TextBook book,
+    Iterable<int> lineIndices,
+  ) async {
+    final indices = lineIndices.where((index) => index >= 0).toSet().toList();
+    final bookId = book.id;
+    if (bookId == null || bookId <= 0 || indices.isEmpty) return const {};
+    if (book.isUserBook) {
+      final repository = await UserBooksDatabaseHolder.instance.repository;
+      final reader = UserAltTocRepository(repository.database);
+      final resolvedId = await reader.bookId(
+        id: bookId,
+        title: book.title,
+      );
+      if (resolvedId == null) return const {};
+      return reader.parashaLabelsForLines(resolvedId, indices);
+    }
+    final target = _isolateTargetFor(book.source);
+    if (target == null) {
+      throw const DbReadWorkerUnavailable('Search parasha database is not open');
+    }
+    return _loadOnReadWorker(
+      target,
+      'searchParashaLabels',
+      {
+        'bookId': bookId,
+        'bookTitle': book.title,
+        'lineIndices': indices,
+      },
+      () => _runSearchParashaLabelsInIsolate(
+        target: target,
+        bookId: bookId,
+        bookTitle: book.title,
+        lineIndices: indices,
       ),
     );
   }
