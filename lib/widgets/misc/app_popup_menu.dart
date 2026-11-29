@@ -273,6 +273,7 @@ Future<T?> showAnchoredAppMenu<T>({
   Offset offset = const Offset(0, 4),
   T? initialValue,
   double? minWidth,
+  List<PopupMenuEntry<T>> Function(AppMenuMetrics metrics)? pinnedItemsBuilder,
 }) async {
   final metrics =
       Theme.of(context).extension<AppMenuMetrics>() ??
@@ -280,7 +281,7 @@ Future<T?> showAnchoredAppMenu<T>({
   // ה-route של התפריט נבנה תחת ה-Navigator ולא יורש את ה-Directionality של
   // הפותח (למשל הגדרות באנגלית) — לוכדים ועוטפים כל פריט.
   final textDirection = Directionality.of(context);
-  final items = itemsBuilder(metrics)
+  List<PopupMenuEntry<T>> wrap(List<PopupMenuEntry<T>> entries) => entries
       .map<PopupMenuEntry<T>>(
         (item) => _DirectionalMenuEntry<T>(
           textDirection: textDirection,
@@ -288,7 +289,9 @@ Future<T?> showAnchoredAppMenu<T>({
         ),
       )
       .toList();
-  if (items.isEmpty) return null;
+  final items = wrap(itemsBuilder(metrics));
+  final pinned = wrap(pinnedItemsBuilder?.call(metrics) ?? const []);
+  if (items.isEmpty && pinned.isEmpty) return null;
 
   final renderBox = anchorContext.findRenderObject() as RenderBox;
   final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
@@ -298,10 +301,11 @@ Future<T?> showAnchoredAppMenu<T>({
   );
 
   final menuHeight =
-      items.fold<double>(
+      [...pinned, ...items].fold<double>(
         metrics.menuPadding.vertical,
         (sum, item) => sum + item.height,
       ) +
+      (pinned.isNotEmpty && items.isNotEmpty ? metrics.dividerHeight : 0) +
       8;
   final spaceAbove = targetRect.top;
   final spaceBelow = overlay.size.height - targetRect.bottom;
@@ -321,6 +325,8 @@ Future<T?> showAnchoredAppMenu<T>({
       gap: offset.dy,
       opensBelow: shouldOpenBelow,
       items: items,
+      pinnedItems: pinned,
+      dividerHeight: metrics.dividerHeight,
       initialValue: initialValue,
       transitionDuration: AppMotion.duration(context, AppTokens.animPanelSlide),
       // רוחב מינימלי: רוחב הטריגר, או רוחב התוכן הרצוי (calculateAppMenuPreferredWidth) — הגדול מביניהם.
@@ -351,12 +357,16 @@ class _AnchoredMenuRoute<T> extends PopupRoute<T> {
     required this.opensBelow,
     required this.transitionDuration,
     required this.items,
+    required this.pinnedItems,
+    required this.dividerHeight,
     required this.initialValue,
     required this.constraints,
     required this.semanticLabel,
     required this.barrierLabel,
     required this.capturedThemes,
-  }) : itemKeys = [for (final _ in items) GlobalKey()],
+  }) : itemKeys = [
+         for (final _ in [...pinnedItems, ...items]) GlobalKey(),
+       ],
        super(traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop);
 
   final Rect anchorRect;
@@ -364,7 +374,15 @@ class _AnchoredMenuRoute<T> extends PopupRoute<T> {
   final double gap;
   final bool opensBelow;
   final List<PopupMenuEntry<T>> items;
+
+  /// מעל הרשימה הנגללת ותמיד גלויים; לעולם אינם הנבחר.
+  final List<PopupMenuEntry<T>> pinnedItems;
+  final double dividerHeight;
+
+  /// מפתח לכל פריט ב-[allItems].
   final List<GlobalKey> itemKeys;
+
+  List<PopupMenuEntry<T>> get allItems => [...pinnedItems, ...items];
   final T? initialValue;
   final BoxConstraints constraints;
   final String? semanticLabel;
@@ -397,9 +415,12 @@ class _AnchoredMenuRoute<T> extends PopupRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    final selectedIndex = initialValue == null
+    final indexInItems = initialValue == null
         ? -1
         : items.indexWhere((item) => item.represents(initialValue));
+    final selectedIndex = indexInItems < 0
+        ? -1
+        : indexInItems + pinnedItems.length;
     if (selectedIndex >= 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final itemContext = itemKeys[selectedIndex].currentContext;
@@ -536,7 +557,12 @@ class _AnchoredMenu<T> extends StatelessWidget {
     final animation = route.animation!;
     final theme = Theme.of(context);
     final menuTheme = PopupMenuTheme.of(context);
-    final count = route.items.length;
+    final menuPadding =
+        (menuTheme.menuPadding ?? const EdgeInsets.symmetric(vertical: 8))
+            .resolve(Directionality.of(context));
+    final allItems = route.allItems;
+    final pinnedCount = route.pinnedItems.length;
+    final count = allItems.length;
     final unit = 1.0 / (count + 1.5);
     // ב"לבן" בבהיר הפריט הנבחר מסומן גם בקו למעלה ולמטה. בצדדים הוא נוגע
     // במסגרת התפריט, ולכן שם אין קו שני.
@@ -564,7 +590,7 @@ class _AnchoredMenu<T> extends StatelessWidget {
       return FadeTransition(
         key: route.itemKeys[i],
         opacity: animation.drive(CurveTween(curve: opacity)),
-        child: i == selectedIndex ? selected(route.items[i]) : route.items[i],
+        child: i == selectedIndex ? selected(allItems[i]) : allItems[i],
       );
     }
 
@@ -599,13 +625,34 @@ class _AnchoredMenu<T> extends StatelessWidget {
                 namesRoute: true,
                 explicitChildNodes: true,
                 label: route.semanticLabel,
-                child: SingleChildScrollView(
-                  padding:
-                      menuTheme.menuPadding ??
-                      const EdgeInsets.symmetric(vertical: 8),
-                  child: ListBody(
-                    children: [for (var i = 0; i < count; i++) item(i)],
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (pinnedCount > 0)
+                      Padding(
+                        padding: EdgeInsets.only(top: menuPadding.top),
+                        child: ListBody(
+                          children: [
+                            for (var i = 0; i < pinnedCount; i++) item(i),
+                          ],
+                        ),
+                      ),
+                    if (pinnedCount > 0 && route.items.isNotEmpty)
+                      PopupMenuDivider(height: route.dividerHeight),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: pinnedCount > 0
+                            ? menuPadding.copyWith(top: 0)
+                            : menuPadding,
+                        child: ListBody(
+                          children: [
+                            for (var i = pinnedCount; i < count; i++) item(i),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
