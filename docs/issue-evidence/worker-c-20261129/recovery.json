@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29T10:38:57.332Z",
+  "updated_at": "2026-11-29T10:51:46.254Z",
   "queue": [
     6194,
     6174,
@@ -203,12 +203,14 @@
       "assignees": [],
       "url": "https://github.com/Otzaria/otzaria/issues/2892",
       "comments": 1,
-      "outcome": "implementation_pending_executor",
-      "checked_at": "2026-11-29T09:58:12.828Z",
+      "outcome": "wip_paused_for_ci",
+      "checked_at": "2026-11-29T10:45:31.335Z",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/2892#issuecomment-6606257336"
       ],
-      "details": "Click page heading may select its source-line range through next same/higher TOC level, load all links in range including beyond current window, deduplicate for commentary/links UI while preserving original line anchors. Coordinate heading click with6011 source-link interaction; need range-boundary tests."
+      "details": "Partial implementation held for6201CI. Helper/event/Bloc/range-cache and SimpleTextViewer draft are stored; CombinedView, tests, peer review, formatting and CI are NOT complete. No PR/publication claim. Current base adc66516; F3 merge delta does not touch planned production files.",
+      "base": "adc66516073e2e2c85b8cb9cf78a07feb8bed2fa",
+      "wip_evidence_path": "docs/issue-evidence/worker-c-20261129/2892-wip.json"
     },
     "2996": {
       "issue": 2996,
@@ -1020,6 +1022,29 @@
           "url": "https://github.com/Otzaria/otzaria/pull/6250"
         }
       ]
+    }
+  },
+  "active_ci_review": {
+    "pr": 6201,
+    "head": "f9cd5a20e46dca8bb33e8334a7f9ab4f7f967c7c",
+    "branch": "codex/6108-read-only-note-shortcuts",
+    "status": "draft_ci_running",
+    "labelsPreserved": [
+      "run-ci",
+      "automerge"
+    ],
+    "reason": "Maintainer updated pinned Quill; full CI active, no complete proof yet",
+    "reviewedQuillDelta": "b6642877fec85ad7674fa4212648fee945353554...de9bf2658dddd5bea63f895d6cab3691323a0c9f",
+    "checkedAt": "2026-11-29T10:50:44.827Z",
+    "sourceChangedByUs": false,
+    "dependency": {
+      "pr": 1,
+      "url": "https://github.com/Otzaria/flutter-quill/pull/1",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "head": "de9bf2658dddd5bea63f895d6cab3691323a0c9f",
+      "pinMatches": true
     }
   }
 }
