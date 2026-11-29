@@ -1,4 +1,4 @@
-/// שינויי כותרת בהוספת גרשיים בדלתא הרשמית של הספרייה v39→v40.
+/// שינויי כותרת של ספרים רשמיים, לרבות השבת גרשיים בגרסה 40.
 /// הרשומות הותאמו לפי מזהה ספר, כותרת ומקור מול שני צדי הדלתא.
 const officialBookTitleRenames = <String, ({int id, String title})>{
   "קיצור שע ילקוט יוסף החדש - אבן העזר": (
@@ -112,6 +112,7 @@ const officialBookTitleRenames = <String, ({int id, String title})>{
   "מביט חלק ג": (id: 6290, title: "מבי״ט חלק ג"),
   "מהריא הלוי חלק א": (id: 6291, title: "מהרי״א הלוי חלק א"),
   "מהרם לובלין": (id: 6292, title: "מהר״ם לובלין"),
+  "מהר״ם לובלין": (id: 6292, title: "שו״ת מהר״ם לובלין"),
   "מהרם שיק אבן העזר": (id: 6293, title: "מהר״ם שיק אבן העזר"),
   "מהרם שיק אורח חיים": (id: 6294, title: "מהר״ם שיק אורח חיים"),
   "מהרם שיק חושן משפט": (id: 6295, title: "מהר״ם שיק חושן משפט"),
@@ -650,7 +651,34 @@ const officialBookTitleRenames = <String, ({int id, String title})>{
   "מסעי הירח ומאמריו": (id: 8502, title: "מסעי היר״ח ומאמריו"),
 };
 
-final officialBookOldTitlesById = {
-  for (final entry in officialBookTitleRenames.entries)
-    entry.value.id: entry.key,
-};
+/// Increment when the rename map changes so previously checked notes are revisited.
+const officialBookTitleRenamesRevision = 2;
+
+/// Matches only recorded steps for the same official book ID. Intermediate
+/// titles remain valid while an installed catalog has not reached the last step.
+bool isOfficialBookTitleRename({
+  required String oldTitle,
+  required int bookId,
+  required String currentTitle,
+}) {
+  if (oldTitle == currentTitle) return false;
+  var title = oldTitle;
+  final visited = <String>{};
+  while (visited.add(title)) {
+    final rename = officialBookTitleRenames[title];
+    if (rename == null || rename.id != bookId) return false;
+    if (rename.title == currentTitle) return true;
+    title = rename.title;
+  }
+  return false;
+}
+
+final officialBookOldTitlesById = _indexOldTitlesById();
+
+Map<int, List<String>> _indexOldTitlesById() {
+  final titles = <int, List<String>>{};
+  for (final entry in officialBookTitleRenames.entries) {
+    (titles[entry.value.id] ??= []).add(entry.key);
+  }
+  return titles;
+}

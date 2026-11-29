@@ -225,7 +225,12 @@ class BookDatabaseResolver {
     for (final candidate in candidates) {
       if (!candidate.source.isOfficial) continue;
       final book = await candidate.repository.getBook(rename.id);
-      if (book != null && book.title == rename.title) {
+      if (book != null &&
+          isOfficialBookTitleRename(
+            oldTitle: title,
+            bookId: book.id,
+            currentTitle: book.title,
+          )) {
         return ResolvedDbBookRecord(
           book: book,
           repository: candidate.repository,
