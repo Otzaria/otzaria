@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 23:50:25 UTC",
+  "as_of_utc": "2026-11-29 23:54:04 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -9679,7 +9679,18 @@
         "transient_failure": "GitHub update_ref server error; branch stayed61be, later retry succeeded. This was separate from engine403 permission failure",
         "status": "Draft; current-head actual CI pending"
       },
-      "bad": []
+      "bad": [],
+      "feature_execution_latest": {
+        "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+        "cases": 32,
+        "first_test_attempt": true,
+        "jobs": [
+          141528884312,
+          141528884349,
+          141528884340
+        ],
+        "source": "worker_a completed logs; no full current-head CI completion claim yet"
+      }
     },
     {
       "repo": "Otzaria/otzaria",
@@ -9720,13 +9731,7 @@
         "ui_cases_first_attempt": 17,
         "ui_window": "2026-11-29T22:59:11Z/2026-11-29T22:59:36Z"
       },
-      "pending": [
-        {
-          "id": 46319624846,
-          "name": "Signing Real Artifacts Smoke",
-          "status": "queued"
-        }
-      ],
+      "pending": [],
       "created_observation": {
         "as_of": "2026-11-29 22:27:20 UTC",
         "head": "6c27d1482128ddf408f54bbd05103adcfdccea76",
@@ -9743,7 +9748,7 @@
         "cause": "Not inferred"
       },
       "latest_ci_observation": {
-        "as_of": "2026-11-29 23:48:12 UTC",
+        "as_of": "2026-11-29 23:52:13 UTC",
         "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
         "runs": [
           {
@@ -9753,9 +9758,7 @@
             "event": "pull_request",
             "status": "completed",
             "conclusion": "success",
-            "attempt": 1,
-            "created_at": "2026-11-29T22:46:19Z",
-            "updated_at": "2026-11-29T23:35:30Z"
+            "attempt": 1
           },
           {
             "id": 46319624870,
@@ -9764,9 +9767,7 @@
             "event": "pull_request",
             "status": "completed",
             "conclusion": "success",
-            "attempt": 1,
-            "created_at": "2026-11-29T22:46:19Z",
-            "updated_at": "2026-11-29T23:12:58Z"
+            "attempt": 1
           },
           {
             "id": 46319624860,
@@ -9775,20 +9776,16 @@
             "event": "pull_request",
             "status": "completed",
             "conclusion": "success",
-            "attempt": 1,
-            "created_at": "2026-11-29T22:46:19Z",
-            "updated_at": "2026-11-29T23:27:25Z"
+            "attempt": 1
           },
           {
             "id": 46319624846,
             "name": "Signing Real Artifacts Smoke",
             "workflow_id": 434478326,
             "event": "pull_request",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1,
-            "created_at": "2026-11-29T22:46:19Z",
-            "updated_at": "2026-11-29T22:55:53Z"
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
           },
           {
             "id": 46319624802,
@@ -9797,9 +9794,7 @@
             "event": "pull_request",
             "status": "completed",
             "conclusion": "success",
-            "attempt": 1,
-            "created_at": "2026-11-29T22:46:19Z",
-            "updated_at": "2026-11-29T23:43:18Z"
+            "attempt": 1
           },
           {
             "id": 46319624799,
@@ -9808,9 +9803,7 @@
             "event": "pull_request",
             "status": "completed",
             "conclusion": "success",
-            "attempt": 1,
-            "created_at": "2026-11-29T22:46:19Z",
-            "updated_at": "2026-11-29T22:52:07Z"
+            "attempt": 1
           },
           {
             "id": 46319624758,
@@ -9819,9 +9812,7 @@
             "event": "pull_request",
             "status": "completed",
             "conclusion": "success",
-            "attempt": 1,
-            "created_at": "2026-11-29T22:46:19Z",
-            "updated_at": "2026-11-29T23:22:45Z"
+            "attempt": 1
           },
           {
             "id": 46319624755,
@@ -9830,9 +9821,7 @@
             "event": "pull_request",
             "status": "completed",
             "conclusion": "success",
-            "attempt": 1,
-            "created_at": "2026-11-29T22:46:19Z",
-            "updated_at": "2026-11-29T23:31:37Z"
+            "attempt": 1
           },
           {
             "id": 46319624748,
@@ -9841,9 +9830,7 @@
             "event": "pull_request",
             "status": "completed",
             "conclusion": "success",
-            "attempt": 1,
-            "created_at": "2026-11-29T22:46:19Z",
-            "updated_at": "2026-11-29T23:12:40Z"
+            "attempt": 1
           },
           {
             "id": 46319624732,
@@ -9852,9 +9839,7 @@
             "event": "pull_request",
             "status": "completed",
             "conclusion": "success",
-            "attempt": 1,
-            "created_at": "2026-11-29T22:46:19Z",
-            "updated_at": "2026-11-29T23:03:46Z"
+            "attempt": 1
           },
           {
             "id": 46319624728,
@@ -9863,9 +9848,7 @@
             "event": "pull_request",
             "status": "completed",
             "conclusion": "success",
-            "attempt": 1,
-            "created_at": "2026-11-29T22:46:19Z",
-            "updated_at": "2026-11-29T22:58:25Z"
+            "attempt": 1
           },
           {
             "id": 46319624726,
@@ -9874,9 +9857,7 @@
             "event": "pull_request",
             "status": "completed",
             "conclusion": "success",
-            "attempt": 1,
-            "created_at": "2026-11-29T22:46:19Z",
-            "updated_at": "2026-11-29T22:55:34Z"
+            "attempt": 1
           },
           {
             "id": 46319624697,
@@ -9885,9 +9866,7 @@
             "event": "pull_request",
             "status": "completed",
             "conclusion": "success",
-            "attempt": 1,
-            "created_at": "2026-11-29T22:46:19Z",
-            "updated_at": "2026-11-29T22:49:15Z"
+            "attempt": 1
           },
           {
             "id": 46319622296,
@@ -9896,9 +9875,7 @@
             "event": "pull_request_target",
             "status": "completed",
             "conclusion": "success",
-            "attempt": 1,
-            "created_at": "2026-11-29T22:46:17Z",
-            "updated_at": "2026-11-29T22:52:11Z"
+            "attempt": 1
           }
         ]
       },
@@ -9925,6 +9902,21 @@
         "qa_run": 46319624732,
         "qa_job": 141524713863,
         "source": "worker_b completed logs; root independently verified workflow metadata"
+      },
+      "ready_gate": {
+        "type": "explicit_project_QA_before_Ready",
+        "source_url": "https://github.com/Otzaria/otzaria/pull/6359#issuecomment-7264522218",
+        "author": "dudua99",
+        "author_association": "MEMBER",
+        "created_at": "2026-11-29T23:31:16Z",
+        "verified_by_root_at": "2026-11-29 23:54:04 UTC",
+        "requirements": [
+          "Full final-head CI",
+          "Concrete UI evidence (before/after screenshots or manual validation)"
+        ],
+        "ci_status": "All14workflows passed;62checks59success3skips reported byworker_b",
+        "missing": "UI visual evidence; existing render/artifact route under investigation",
+        "decision": "RetainDraft while completing available evidence; continue6368 repair and4165"
       }
     },
     {
@@ -10820,6 +10812,38 @@
         }
       ],
       "bad": []
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6371,
+      "title": "ספרייה: תצוגת ארון ספרים לבחירה (#4449)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6371",
+      "head": "196f91508adc55fcffcce866efc588320e955c82",
+      "branch": "codex/wip-4449-library-bookshelf",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_a",
+      "related_issues": [
+        4449
+      ],
+      "scope": "Optional bookshelf view preserving open/select/keyboard/actions",
+      "files": 40,
+      "feature_files": 12,
+      "support_files": 28,
+      "support_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "review": "B/C clean; final3blanklines only",
+      "validation": {
+        "new_cases_prepared": 28,
+        "selection_matrix_extended": true,
+        "executed": false
+      },
+      "pending": [
+        "Current-head CI"
+      ]
     }
   ],
   "initial_issue_snapshot": [
@@ -17757,12 +17781,12 @@
   },
   "agent_evidence": {
     "worker_b": {
-      "commit": "6668a68cc40bb5263e22e55dcca4ff34682c4816",
-      "url": "https://github.com/Otzaria/otzaria/blob/6668a68cc40bb5263e22e55dcca4ff34682c4816/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2340.json"
+      "commit": "bbb5c508a138951368f6f86a135bd8b6a9990c3c",
+      "url": "https://github.com/Otzaria/otzaria/blob/bbb5c508a138951368f6f86a135bd8b6a9990c3c/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2351.json"
     },
     "worker_a": {
-      "commit": "2481e67408393d7689976c6888a450e9925882ab",
-      "url": "https://github.com/Otzaria/otzaria/commit/2481e67408393d7689976c6888a450e9925882ab"
+      "commit": "e94085d9e66c6e4d0b1e839f9fa2ac12275ed786",
+      "url": "https://github.com/Otzaria/otzaria/commit/e94085d9e66c6e4d0b1e839f9fa2ac12275ed786"
     },
     "worker_c": {
       "commit": "4804a386d4bc9e2d9c31a8588422c7521e6b09e2",
@@ -17770,10 +17794,10 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 23:50:25 UTC",
-    "managed_total": 72,
+    "as_of": "2026-11-29 23:54:04 UTC",
+    "managed_total": 73,
     "open_ready": 46,
-    "open_draft": 7,
+    "open_draft": 8,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
@@ -17811,6 +17835,11 @@
         "repo": "Otzaria/otzaria",
         "number": 6370,
         "head": "b3c9397c8dd288c3ce2a100dc9a7c149fc08171d"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6371,
+        "head": "196f91508adc55fcffcce866efc588320e955c82"
       }
     ],
     "no_configured_checks": [
@@ -17878,6 +17907,27 @@
           "reason": "Explicit Windows→Word actual manual acceptance remains missing",
           "source_url": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038"
         }
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6359,
+        "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+        "reason": {
+          "type": "explicit_project_QA_before_Ready",
+          "source_url": "https://github.com/Otzaria/otzaria/pull/6359#issuecomment-7264522218",
+          "author": "dudua99",
+          "author_association": "MEMBER",
+          "created_at": "2026-11-29T23:31:16Z",
+          "verified_by_root_at": "2026-11-29 23:54:04 UTC",
+          "requirements": [
+            "Full final-head CI",
+            "Concrete UI evidence (before/after screenshots or manual validation)"
+          ],
+          "ci_status": "All14workflows passed;62checks59success3skips reported byworker_b",
+          "missing": "UI visual evidence; existing render/artifact route under investigation",
+          "decision": "RetainDraft while completing available evidence; continue6368 repair and4165"
+        },
+        "ci_complete": true
       }
     ],
     "active_ci_repair": [
@@ -17885,10 +17935,10 @@
     ],
     "new_pr_ci_pending": [
       6358,
-      6359,
       6361,
       6368,
-      6370
+      6370,
+      6371
     ]
   },
   "outside_queue_outcomes": {
@@ -18169,8 +18219,8 @@
     "local_execution_claimed": false
   },
   "active_work": {
-    "worker_a": "4449 reviewed bookshelf implementation preparing PR;6358 current-head CI pending;6347 Ready external QA preserved.6351 reviewed patch blocked by engine write403.",
-    "worker_b": "6341 Ready after complete CI;6359 Signing pending;6368 one-file formatter repair;4165 implementation44tests andUItests in progress.",
+    "worker_a": "6371 bookshelf Draft published28newcases,6358 all32featurecasespassed andApplepending; fresh4346/2846 preflight.",
+    "worker_b": "6341Ready;6359fullCIpassed but newexplicitUIevidence hold;6368 one-fileformatterrepair;4165 implementation45tests.",
     "worker_c": "6370 hover preview Draft published,38cases awaiting CI;6361 Apple iOS pending;3577 claimed and active.6334/6348 actual Windows manual acceptance remains.",
     "worker_a_3855": {
       "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
@@ -18462,7 +18512,7 @@
       "owner": "worker_a",
       "assignee": "yom-chadash",
       "claimed_at": "2026-11-29 21:39:04 UTC",
-      "status": "Draft6358 published; current-head actual CI pending",
+      "status": "All32featurecases passed current-head firsttestattempt; Apple andFluttersummary pending",
       "scope": "Explicit frozen body-text selection to existing PrintingScreen prebuiltBlocks; enforce maxPrintSegments, preserve source/export profile and protection policy. No selection fallback from commentary to main book.",
       "overlap_review": "Worker A reviewed2788/e696: column/copy mapping changes; selection HTML helper signature unchanged. Preserve captured selection text, safe plain-text fallback when HTML does not match, and verse-number exclusion.",
       "planned_paths": [
@@ -18475,7 +18525,12 @@
       "head": "61be84ba65d377daf41fef6a32565c86bde520ad",
       "new_controls_prepared": 32,
       "pr": 6358,
-      "pr_head": "61be84ba65d377daf41fef6a32565c86bde520ad"
+      "pr_head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+      "actual_feature_jobs": [
+        141528884312,
+        141528884349,
+        141528884340
+      ]
     },
     "worker_a_6351": {
       "issue": 6351,
@@ -18533,12 +18588,12 @@
       "assignee": "yom-chadash",
       "claimed_at": "2026-11-29T23:10:09Z",
       "preflight": "Fresh open/unassigned,zero comments,no numeric or semantic openPR coverage",
-      "status": "Implementation and44tests backed up; correcting peer-reviewed fixture close barrier, UI tests next",
+      "status": "Implementation45tests saved; peer review found sequential handler close barrier, explicit cancellation fix and delayed mutation control added",
       "scope": "Versioned portable workspace share link with official bookIDs and reading locations only; preview before creating new workspace, preserve current workspace; do not serialize local full workspace JSON/file paths",
-      "head_prefix": "3fc170",
+      "head_prefix": "b55241",
       "production_checkpoint": "65976436fb5430bde7ff63a6cb7f54db9aa937f9",
       "branch": "codex/4165-shared-workspace-links-wip",
-      "tests_prepared": 44,
+      "tests_prepared": 45,
       "local_execution_claimed": false
     },
     "worker_c_6029": {
@@ -18568,16 +18623,18 @@
     "worker_a_4449": {
       "issue": 4449,
       "owner": "worker_a",
-      "status": "Reviewed candidate, final settings review and publication preflight",
+      "status": "Draft published with run-ci, current-head CI pending",
       "scope": "Optional bookshelf view using existing design tokens, preserve open/select/keyboard card behavior",
       "preflight": "Worker A fresh open/unassigned and semantic search found no coverage; numeric library1777 is unrelated",
       "claimed_at": "2026-11-29T23:17:19Z",
       "assignee": "yom-chadash",
-      "head": "137ae394177366fe1762fecd571263627e8de340",
+      "head": "196f91508adc55fcffcce866efc588320e955c82",
       "branch": "codex/wip-4449-library-bookshelf",
       "new_tests_prepared": 28,
       "selection_matrix_extended": true,
-      "local_execution_claimed": false
+      "local_execution_claimed": false,
+      "pr": 6371,
+      "feature_files": 12
     },
     "worker_c_3577": {
       "issue": 3577,
@@ -26841,6 +26898,16 @@
       "pr": 6337,
       "head": "ed6309cabaab7a6708ece206d60a3058103ef9ad",
       "status": "External scoped zstd extraction into selected directory; worker_c to verify full coverage"
+    },
+    "SeforimLibrary169": {
+      "repo": "Otzaria/SeforimLibrary",
+      "number": 169,
+      "head": "1d22c08003d3cb83de221b258c4eb457d7d2ec27",
+      "issue": 4928,
+      "observed_at": "2026-11-29 23:50:46 UTC",
+      "status": "External coverage candidate, worker_c checking before duplicate work",
+      "scope": "Versioned public book-links CSV/JSON from final release DB; no release performed; productdecision remains open",
+      "validation_attribution": "Author reports136localtests; not our execution"
     }
   },
   "capability_discovery": {
@@ -27756,18 +27823,18 @@
     "consolidated_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46"
   },
   "managed_metadata_audit_latest": {
-    "as_of": "2026-11-29 23:27:00 UTC",
-    "managed_total": 71,
+    "as_of": "2026-11-29 23:50:46 UTC",
+    "managed_total": 72,
     "open_counts": {
-      "Otzaria/otzaria": 111,
+      "Otzaria/otzaria": 112,
       "Otzaria/otzaria-library": 87,
       "Otzaria/Otzaria_Website": 18,
-      "Otzaria/SeforimLibrary": 3,
+      "Otzaria/SeforimLibrary": 4,
       "Otzaria/flutter-quill": 1,
       "Otzaria/LinkerToOtzaria": 1,
       "Otzaria/otzaria_search_engine": 3
     },
     "drift": [],
-    "method": "Fullpaginated7repo inventory; no unexpected managed state/head change"
+    "method": "Full paginated7repository openPR inventory; no managed state/head drift"
   }
 }
