@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 17:52:12 UTC",
+  "as_of_utc": "2026-11-29 17:58:49 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -5884,7 +5884,98 @@
         "production_semantics_changed": false,
         "previous_result": "19SQL/resolver+12/13UIpassed on80a; onefinder includedEditableText aswellassubtitle. Windows,bothbuilds,4otherLinuxshardspassed."
       },
-      "workflow_inventory_as_of": "2026-11-29 17:51:31 UTC"
+      "workflow_inventory_as_of": "2026-11-29 17:51:31 UTC",
+      "actual_jobs": {
+        "as_of": "2026-11-29 17:57:58 UTC",
+        "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+        "run": 46290342913,
+        "jobs": [
+          {
+            "id": 141432295661,
+            "name": "Analyze",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141432295856,
+            "name": "gate / run-ci label",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141432351576,
+            "name": "Test (Windows)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141432351592,
+            "name": "Build (Windows)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141432351623,
+            "name": "Detect native changes",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141432351639,
+            "name": "Test (shard 3/5)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141432351655,
+            "name": "Goldens (Windows)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141432351656,
+            "name": "Build (Linux)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141432351681,
+            "name": "Test (shard 1/5)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141432351696,
+            "name": "Test (shard 0/5)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141432351778,
+            "name": "Test (shard 4/5)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141432351801,
+            "name": "Test (shard 2/5)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141432919931,
+            "name": "Native updater and download assistant (Linux)",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "id": 141432920629,
+            "name": "Native updater and download assistant (macOS)",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
+      }
     },
     {
       "repo": "Otzaria/otzaria",
@@ -6074,6 +6165,97 @@
         "scope": "One test fixture file: bounded frame pumping while closing Bloc/repository; propagate errors and stack; require completed future; production and all 17 UI cases unchanged.",
         "review": "Worker B",
         "author_attribution": "External actor, not our team"
+      },
+      "actual_jobs": {
+        "as_of": "2026-11-29 17:57:58 UTC",
+        "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+        "run": 46291394855,
+        "jobs": [
+          {
+            "id": 141435664886,
+            "name": "Analyze",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141435665221,
+            "name": "gate / run-ci label",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141435689846,
+            "name": "Goldens (Windows)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141435689858,
+            "name": "Test (Windows)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141435689864,
+            "name": "Build (Linux)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141435689875,
+            "name": "Detect native changes",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141435689880,
+            "name": "Test (shard 2/5)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141435689902,
+            "name": "Test (shard 0/5)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141435689904,
+            "name": "Test (shard 4/5)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141435689906,
+            "name": "Test (shard 1/5)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141435689921,
+            "name": "Build (Windows)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141435689933,
+            "name": "Test (shard 3/5)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141435716550,
+            "name": "Native updater and download assistant (Linux)",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "id": 141435716597,
+            "name": "Native updater and download assistant (macOS)",
+            "status": "completed",
+            "conclusion": "skipped"
+          }
+        ]
       }
     },
     {
@@ -6230,7 +6412,129 @@
         "job": 141433578966,
         "shard": "2/5",
         "observed_at": "2026-11-29 17:52:12 UTC",
-        "status": "Worker C notified to diagnose completed job log; Draft maintained."
+        "status": "Worker C notified to diagnose completed job log; Draft maintained.",
+        "diagnosis": "4 reproducible failures including built-in retry: two 360px preview geometry bounds (left -54.94), two pending timers with semantic preview disabled at 360/800. 16/20 new cases passed. Worker C investigates geometry; worker B reviewing timer fixture. No blind rerun or weakened assertions.",
+        "geometry_diagnosis": {
+          "as_of": "2026-11-29 17:55:03 UTC",
+          "status": "Proposed fixture timing correction awaiting peer review and CI",
+          "finding": "AdaptiveSidePane uses a 300ms AnimatedSlide at 360px. Async book discovery can start animation near the final discovery-pump frames; existing helper measures immediately when target first appears. 799/800/1000 cases pass. Preserve final bounds/overflow assertions and synchronize with actual product animation."
+        },
+        "additional_production_failure": {
+          "as_of": "2026-11-29 17:56:33 UTC",
+          "shard": 4,
+          "test": "small_screens_overflow_test: phone 320x568 search",
+          "finding": "Existing real-search fixture reports 38px RenderFlex overflow including retry after showing the eye action at all widths.",
+          "status": "Worker C preparing scoped responsive layout correction, coordinating AppTopBar second row with external6307; preserve existing test."
+        },
+        "windows": {
+          "job": 141433578889,
+          "finding": "Same existing 320x568 search RenderFlex overflow, no additional failure signature.",
+          "passed": 3762,
+          "failed": 1,
+          "skipped": 7
+        },
+        "semantic_timer": {
+          "review": "Worker B",
+          "finding": "SemanticDwellTracker is reset in existing open-book tests; add same cleanup in finally, no clock advancement or assertion change.",
+          "status": "Proposed patch"
+        }
+      },
+      "actual_jobs": {
+        "as_of": "2026-11-29 17:57:58 UTC",
+        "head": "168932c789fecf48602257d5812077ac0fc5c379",
+        "run": 46290581035,
+        "jobs": [
+          {
+            "id": 141433554057,
+            "name": "Analyze",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141433554314,
+            "name": "gate / run-ci label",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141433578876,
+            "name": "Detect native changes",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141433578889,
+            "name": "Test (Windows)",
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "id": 141433578890,
+            "name": "Build (Linux)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141433578946,
+            "name": "Build (Windows)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141433578966,
+            "name": "Test (shard 2/5)",
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "id": 141433578971,
+            "name": "Test (shard 4/5)",
+            "status": "completed",
+            "conclusion": "failure"
+          },
+          {
+            "id": 141433578983,
+            "name": "Test (shard 0/5)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141433579015,
+            "name": "Test (shard 1/5)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141433579102,
+            "name": "Test (shard 3/5)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141433579115,
+            "name": "Goldens (Windows)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141433599966,
+            "name": "Native updater and download assistant (macOS)",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "id": 141433600053,
+            "name": "Native updater and download assistant (Linux)",
+            "status": "completed",
+            "conclusion": "skipped"
+          },
+          {
+            "id": 141438484322,
+            "name": "CI result",
+            "status": "completed",
+            "conclusion": "failure"
+          }
+        ]
       }
     }
   ],
@@ -10627,7 +10931,21 @@
         "evidence": "https://github.com/Otzaria/otzaria/issues/1172#issuecomment-7247392295",
         "finding": "4860 merged context-menu navigation for side commentary and page shape. Remaining explicit research gap is commentary below: callback null, need route to exact source-line card after build without changing selection, with same-commentator/two-paragraph regression. Optional separate jump action in filter list is different UI scope. Check overlap with 6223 before implementing.",
         "pr": 6273,
-        "last_manager_update": "2026-11-29 16:00:32 UTC"
+        "last_manager_update": "2026-11-29 16:00:32 UTC",
+        "managed_pr_status": {
+          "as_of": "2026-11-29 17:53:51 UTC",
+          "prs": [
+            {
+              "repo": "Otzaria/otzaria",
+              "number": 6273,
+              "state": "open",
+              "draft": false,
+              "merged": false,
+              "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe"
+            }
+          ],
+          "note": "PR status is not a claim that the whole issue is solved; preserve original remaining-scope findings."
+        }
       },
       "1618": {
         "status": "maintainer_product_decision_pending",
@@ -10732,7 +11050,21 @@
         "commit": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
         "scope": "Scoped Ramban Shabbat CSV range correction,12 importer/SQLite regressions; no local execution.",
         "pr": 167,
-        "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a"
+        "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
+        "managed_pr_status": {
+          "as_of": "2026-11-29 17:53:51 UTC",
+          "prs": [
+            {
+              "repo": "Otzaria/SeforimLibrary",
+              "number": 167,
+              "state": "closed",
+              "draft": false,
+              "merged": true,
+              "head": "932fa60da9cb5988602be7d72226b9a070ac050f"
+            }
+          ],
+          "note": "PR status is not a claim that the whole issue is solved; preserve original remaining-scope findings."
+        }
       },
       "4130": {
         "status": "blocked_missing_scroll_input_reproduction",
@@ -10753,7 +11085,21 @@
         "repo": "Otzaria/otzaria-library",
         "commit": "06e87e36e971efc50004a07b2d06df1044647bd2",
         "pr": "Otzaria/otzaria-library#1705",
-        "head": "06e87e36e971efc50004a07b2d06df1044647bd2"
+        "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
+        "managed_pr_status": {
+          "as_of": "2026-11-29 17:53:51 UTC",
+          "prs": [
+            {
+              "repo": "Otzaria/otzaria-library",
+              "number": 1705,
+              "state": "closed",
+              "draft": false,
+              "merged": false,
+              "head": "06e87e36e971efc50004a07b2d06df1044647bd2"
+            }
+          ],
+          "note": "PR status is not a claim that the whole issue is solved; preserve original remaining-scope findings."
+        }
       },
       "4262": {
         "status": "blocked_missing_shift_target_and_keyboard_input",
@@ -10845,7 +11191,22 @@
         "finding": "Pinned-v41 research found87 candidate occurrences, not blanket errors. One verified against1905 Hoffmann printed page52: MekhiltaDeRabbiShimonBenYochai book286/line216095/index105/text[\"\"][13][22], יהורה→יהודה in רבי...ביר שמעון. Other candidates remain unverified.",
         "next": "Inspect narrow edition/address/context correction path in generator and preserve raw line-key hash/IDs; no blanket replacement. C confirms lineKeyHashOverrides exists but no existing edition+address correction abstraction. Larger proofreading workflow still needs design.",
         "pr": "https://github.com/Otzaria/SeforimLibrary/pull/168",
-        "last_manager_update": "2026-11-29 16:00:32 UTC"
+        "last_manager_update": "2026-11-29 16:00:32 UTC",
+        "managed_pr_status": {
+          "as_of": "2026-11-29 17:53:51 UTC",
+          "prs": [
+            {
+              "repo": "Otzaria/SeforimLibrary",
+              "number": 168,
+              "state": "open",
+              "draft": false,
+              "merged": false,
+              "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
+              "scope": "Single approved Mekhilta deRabbi Shimon barYochai Hoffmann1905 segment correction after ID allocation, guarded by edition/address/full content; preserves raw source keys and explicit version."
+            }
+          ],
+          "note": "PR status is not a claim that the whole issue is solved; preserve original remaining-scope findings."
+        }
       },
       "5323": {
         "status": "partial_merged_pr",
@@ -10867,6 +11228,21 @@
           "vectors_passed": 180,
           "contract_passed": 14,
           "local_execution_unavailable": true
+        },
+        "managed_pr_status": {
+          "as_of": "2026-11-29 17:53:51 UTC",
+          "prs": [
+            {
+              "repo": "Otzaria/SeforimLibrary",
+              "number": 164,
+              "state": "closed",
+              "draft": false,
+              "merged": true,
+              "head": "34bcc730dca99624690125153f401d723cd97530",
+              "scope": "Subitem 2: TTS playback order and legacy resume compatibility"
+            }
+          ],
+          "note": "PR status is not a claim that the whole issue is solved; preserve original remaining-scope findings."
         }
       },
       "5593": {
@@ -10934,7 +11310,22 @@
         "finding": "Live dialog still places EmptyLibraryError after target/storage components inside a scrollable body. Confirm already dispatches DownloadLibraryRequested and loading disables duplicate confirm. Visible-error regression can be constructed in a short dialog without knowing original network failure.",
         "next": "Keep error/status visible on short dialog, test immediate/delayed failure and Enter/retry, preserve target/partials. Refs only unless actual private download failure is identified. Await UI runtime/screenshots.",
         "pr": 6298,
-        "last_manager_update": "2026-11-29 16:00:32 UTC"
+        "last_manager_update": "2026-11-29 16:00:32 UTC",
+        "managed_pr_status": {
+          "as_of": "2026-11-29 17:53:51 UTC",
+          "prs": [
+            {
+              "repo": "Otzaria/otzaria",
+              "number": 6298,
+              "state": "open",
+              "draft": false,
+              "merged": false,
+              "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
+              "scope": "Refs5938: download-error visibility in library setup dialog only; no claim to solve unknown original download cause. Two feature files,8 new scenarios."
+            }
+          ],
+          "note": "PR status is not a claim that the whole issue is solved; preserve original remaining-scope findings."
+        }
       },
       "5969": {
         "status": "related_fix_merged_but_report_coverage_unproven",
@@ -10984,7 +11375,22 @@
         "evidence": "https://github.com/Otzaria/otzaria/issues/6020#issuecomment-7242597008",
         "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "finding": "Current code still stores ref verbatim and reads persisted labels without re-resolution. Official new captures reject synthetic bookTitle+index+1 heRef; attached sources do not. Published DB research proves TOC exists. Original history/source not available, so neither historical-record nor attached-source mechanism is proven for reporter.",
-        "next": "Assess lazy display-only refresh of recognizable synthetic official refs by exact book/source/index and catalog generation, preserve bookmark/navigation fields; regression old vs new and same-title sources. Requires recovered runtime/data before claiming fix."
+        "next": "Assess lazy display-only refresh of recognizable synthetic official refs by exact book/source/index and catalog generation, preserve bookmark/navigation fields; regression old vs new and same-title sources. Requires recovered runtime/data before claiming fix.",
+        "managed_pr_status": {
+          "as_of": "2026-11-29 17:53:51 UTC",
+          "prs": [
+            {
+              "repo": "Otzaria/otzaria",
+              "number": 6310,
+              "state": "open",
+              "draft": true,
+              "merged": false,
+              "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+              "scope": "Refs6020: display-onlyrefresh ofverifiedofficialbooknumeric historylabels frombreadcrumb; preservesnavigationtarget/anchor andpersonallabels; excludespersonal/attached/explicitversion. Fivefeaturefiles aboveisolated93e support."
+            }
+          ],
+          "note": "PR status is not a claim that the whole issue is solved; preserve original remaining-scope findings."
+        }
       },
       "6043": {
         "status": "existing_requested_full_width_behavior",
@@ -11323,7 +11729,21 @@
         "repo": "Otzaria/otzaria-library",
         "pr": "Otzaria/otzaria-library#1704",
         "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
-        "remaining": "After library rebuild, verify markers10–12 in application. No duplicate PR needed."
+        "remaining": "After library rebuild, verify markers10–12 in application. No duplicate PR needed.",
+        "managed_pr_status": {
+          "as_of": "2026-11-29 17:53:51 UTC",
+          "prs": [
+            {
+              "repo": "Otzaria/otzaria-library",
+              "number": 1704,
+              "state": "closed",
+              "draft": false,
+              "merged": false,
+              "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a"
+            }
+          ],
+          "note": "PR status is not a claim that the whole issue is solved; preserve original remaining-scope findings."
+        }
       },
       "4003": {
         "number": 4003,
@@ -12076,7 +12496,21 @@
         "details": "Click page heading may select its source-line range through next same/higher TOC level, load all links in range including beyond current window, deduplicate for commentary/links UI while preserving original line anchors. Coordinate heading click with6011 source-link interaction; need range-boundary tests.",
         "repo": "Otzaria/otzaria",
         "pr": 6268,
-        "head": "673cd624bdad806c8d85c614b689cc9d4eaad001"
+        "head": "673cd624bdad806c8d85c614b689cc9d4eaad001",
+        "managed_pr_status": {
+          "as_of": "2026-11-29 17:53:51 UTC",
+          "prs": [
+            {
+              "repo": "Otzaria/otzaria",
+              "number": 6268,
+              "state": "open",
+              "draft": false,
+              "merged": false,
+              "head": "9365b985b4544af9e95fac9279d530256eae57b2"
+            }
+          ],
+          "note": "PR status is not a claim that the whole issue is solved; preserve original remaining-scope findings."
+        }
       },
       "2996": {
         "issue": 2996,
@@ -12443,7 +12877,22 @@
           "https://github.com/Otzaria/otzaria/issues/5760#issuecomment-7106485391",
           "https://github.com/Otzaria/otzaria/issues/5760#issuecomment-7243957009"
         ],
-        "details": "Exact source is book_banners.csv banner112 for book8502. Maintainer permits a PR for order change but requires author coordination before name removal. Need inspect exact credit before deciding any approved partial change; do not add global name filtering or edit heDesc."
+        "details": "Exact source is book_banners.csv banner112 for book8502. Maintainer permits a PR for order change but requires author coordination before name removal. Need inspect exact credit before deciding any approved partial change; do not add global name filtering or edit heDesc.",
+        "managed_pr_status": {
+          "as_of": "2026-11-29 17:53:51 UTC",
+          "prs": [
+            {
+              "repo": "Otzaria/otzaria-library",
+              "number": 1722,
+              "state": "open",
+              "draft": false,
+              "merged": false,
+              "head": "4285952891425a561c02e55710205e860bd786a2",
+              "scope": "One credit cell changes names order only; preserves both contributors and attribution. Refs5760; no removal claim. A peer review clean;431 records parsed."
+            }
+          ],
+          "note": "PR status is not a claim that the whole issue is solved; preserve original remaining-scope findings."
+        }
       },
       "5804": {
         "issue": 5804,
@@ -12612,7 +13061,21 @@
         "checked_at": "2026-11-29T09:54:13.908Z",
         "repo": "Otzaria/SeforimLibrary",
         "pr": 166,
-        "head": "8925afcb0a43f66b7b46bc37b2d54f906ef57406"
+        "head": "8925afcb0a43f66b7b46bc37b2d54f906ef57406",
+        "managed_pr_status": {
+          "as_of": "2026-11-29 17:53:51 UTC",
+          "prs": [
+            {
+              "repo": "Otzaria/SeforimLibrary",
+              "number": 166,
+              "state": "closed",
+              "draft": false,
+              "merged": true,
+              "head": "f69551a4bd9aecffe460a7fc03038d9a9cb433c8"
+            }
+          ],
+          "note": "PR status is not a claim that the whole issue is solved; preserve original remaining-scope findings."
+        }
       },
       "6045": {
         "issue": 6045,
@@ -12671,7 +13134,22 @@
           "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/search/view/search_results_layout.dart"
         ],
         "details": "Current dev forces narrow layout below 800 logical pixels and passes resultsBuilder(false). Need preserve preview preference with a narrow preview surface/back action rather than opening the book implicitly. Boundary, resize and explicit-open regressions required; open-PR overlap review pending.",
-        "checked_at": "2026-11-29T09:54:13.908Z"
+        "checked_at": "2026-11-29T09:54:13.908Z",
+        "managed_pr_status": {
+          "as_of": "2026-11-29 17:53:51 UTC",
+          "prs": [
+            {
+              "repo": "Otzaria/otzaria",
+              "number": 6314,
+              "state": "open",
+              "draft": true,
+              "merged": false,
+              "head": "168932c789fecf48602257d5812077ac0fc5c379",
+              "scope": "Preview atnarrowavailablewidth insteadofsilentlyopeningbook; preserveexistingpreviewpreference/actions.20newcases."
+            }
+          ],
+          "note": "PR status is not a claim that the whole issue is solved; preserve original remaining-scope findings."
+        }
       },
       "6118": {
         "issue": 6118,
@@ -12745,6 +13223,29 @@
             "status": "decompose_remaining_controls",
             "details": "8/9 cover specific controls. Remaining bounded history count, toolbar commands, wheel/arrow speed and commentary spacing should be reviewed against existing settings; no arbitrary removal/expansion."
           }
+        },
+        "managed_pr_status": {
+          "as_of": "2026-11-29 17:53:51 UTC",
+          "prs": [
+            {
+              "repo": "Otzaria/otzaria",
+              "number": 6251,
+              "state": "open",
+              "draft": false,
+              "merged": false,
+              "head": "119da7d4cd620edca9fb77368f558573a4fd22df"
+            },
+            {
+              "repo": "Otzaria/otzaria",
+              "number": 6304,
+              "state": "open",
+              "draft": false,
+              "merged": false,
+              "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+              "scope": "6162 subitem8 only: commentator quick navigation/sort within existing generationgroups. Eleven reviewed feature blobs unchanged. No full6162 closure claim."
+            }
+          ],
+          "note": "PR status is not a claim that the whole issue is solved; preserve original remaining-scope findings."
         }
       },
       "6174": {
@@ -13362,7 +13863,17 @@
   "active_work": {
     "worker_a": "6310 Draft80a:19resolverSQLtests passed;13UI awaitactive shard. Focused4lintrepair47dd reviewed/heldforcombinedupdate. Next3855 ownedroot17:24;4899coveredexternalLinker17.",
     "worker_b": "6311 Draft1e69: PlatformFile testfixtureAPI+2fileformatter failures; reviewedpatch5a7f9d10 ready, waiting16repositorytestevidence.6195reviewedWIP;4614claimedbyB17:25:13.6296Readyfd4fullCI.",
-    "worker_c": "6314Draft168932:2missingValueListenableimports fixed, Breviewclean;newCIpending.5518reviewedWIP1e19/27cases waitsReady6314.6288futureinvestigation,noassignmentyet."
+    "worker_c": "6314Draft168932:2missingValueListenableimports fixed, Breviewclean;newCIpending.5518reviewedWIP1e19/27cases waitsReady6314.6288futureinvestigation,noassignmentyet.",
+    "worker_a_3855": {
+      "head": "48fe4cd77fdcc5d891455d73b2a9cffce5f1ba65",
+      "status": "Production WIP backed up; tests and lifecycle review in progress; no PR; publish after6310 verification.",
+      "review": "Worker B settings/layout, worker C menu/tour"
+    },
+    "worker_b_4614": {
+      "head": "f9223e923a4f032dca57957bf83ac53f1e2e967a",
+      "status": "WIP backed up after C review; no PR; after6311 and6195.",
+      "scope": "Link-target report draft with captured PDF source/list and shared neutral DTO."
+    }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
@@ -15514,7 +16025,7 @@
     "note": "Preflight complete means an evidence-backed disposition or implementation plan, not that all issues have been fixed.",
     "additional_discovered": 15,
     "additional_triage_complete": true,
-    "total_unique_discovered": 235,
+    "total_unique_discovered": 242,
     "additional_triage_done": {
       "worker_b": 5,
       "worker_a": 5,
@@ -15523,7 +16034,16 @@
     "late_discovered": 3,
     "late_triage_completed": 3,
     "total_preflight_completed": 235,
-    "late_pending": []
+    "late_pending": [],
+    "continuing_pending": [
+      2835,
+      4394,
+      6293,
+      6303,
+      6308,
+      6317,
+      6318
+    ]
   },
   "seforim_pr_file_coverage": {
     "repo": "Otzaria/SeforimLibrary",
@@ -17658,5 +18178,85 @@
   "capability_discovery": {
     "as_of": "2026-11-29 17:37:23 UTC",
     "alternative_executor": "No alternate programmingexecutor found amongenabledtools. ContinuewithGitHubCI; noSite/environmentcreation attempted."
+  },
+  "continuing_issue_queue": {
+    "2835": {
+      "number": 2835,
+      "title": "[דיווח מהתוכנה] תצוגת מפרשים",
+      "url": "https://github.com/Otzaria/otzaria/issues/2835",
+      "comments": 5,
+      "owner": "worker_c",
+      "status": "preflight_pending_after_active_ci",
+      "discovered_at": "2026-11-29 17:57:46 UTC"
+    },
+    "4394": {
+      "number": 4394,
+      "title": "[דיווח מהתוכנה] אותיות ציון המפרשים",
+      "url": "https://github.com/Otzaria/otzaria/issues/4394",
+      "comments": 2,
+      "owner": "worker_b",
+      "status": "preflight_pending_after_active_ci",
+      "discovered_at": "2026-11-29 17:57:46 UTC"
+    },
+    "6293": {
+      "number": 6293,
+      "title": "[דיווח מהתוכנה] טיפול כותרות ושאר סימונים בספר מורה נבוכים (otzaria://open/book/3153)",
+      "url": "https://github.com/Otzaria/otzaria/issues/6293",
+      "comments": 0,
+      "owner": "worker_a",
+      "status": "preflight_pending_after_active_ci",
+      "discovered_at": "2026-11-29 17:57:46 UTC"
+    },
+    "6303": {
+      "number": 6303,
+      "title": "[דיווח מהתוכנה] במפרשי הנך",
+      "url": "https://github.com/Otzaria/otzaria/issues/6303",
+      "comments": 1,
+      "owner": "worker_c",
+      "status": "preflight_pending_after_active_ci",
+      "discovered_at": "2026-11-29 17:57:46 UTC"
+    },
+    "6308": {
+      "number": 6308,
+      "title": "[דיווח מהתוכנה] גרירה של טקסט להעתקה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6308",
+      "comments": 1,
+      "owner": "worker_c",
+      "status": "preflight_pending_after_active_ci",
+      "discovered_at": "2026-11-29 17:57:46 UTC"
+    },
+    "6317": {
+      "number": 6317,
+      "title": "[דיווח מהתוכנה] מסך לבן",
+      "url": "https://github.com/Otzaria/otzaria/issues/6317",
+      "comments": 0,
+      "owner": "worker_a",
+      "status": "preflight_pending_after_active_ci",
+      "discovered_at": "2026-11-29 17:57:46 UTC"
+    },
+    "6318": {
+      "number": 6318,
+      "title": "[דיווח מהתוכנה] שינוי גודל מפרשים בכרטיסיה אחת משנה כן גם בכל הכרטיסיות",
+      "url": "https://github.com/Otzaria/otzaria/issues/6318",
+      "comments": 0,
+      "owner": "worker_b",
+      "status": "preflight_pending_after_active_ci",
+      "discovered_at": "2026-11-29 17:57:46 UTC"
+    }
+  },
+  "live_issue_refresh": {
+    "as_of": "2026-11-29 17:57:46 UTC",
+    "open_unassigned": 142,
+    "pages": 2,
+    "newly_discovered": [
+      2835,
+      4394,
+      6293,
+      6303,
+      6308,
+      6317,
+      6318
+    ],
+    "known_issues_not_assumed_fixed": true
   }
 }
