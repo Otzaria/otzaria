@@ -10,15 +10,10 @@ typedef _LocationKey = ({String path, String title, int segment});
 /// העשרת מראי־מקום לתצוגה בלבד, בקבוצות לפי זהות הספר ובדור הקטלוג הנוכחי.
 class SearchResultParashaResolver {
   SearchResultParashaResolver({
-    required Future<IndexedBookResolution> Function(
-      String path, {
-      required String indexedTitle,
-    })
-    resolveBook,
+    required this._resolveBook,
     Future<Map<int, String>> Function(TextBook, Iterable<int>)? loadLabels,
     int Function()? catalogGeneration,
-  }) : _resolveBook = resolveBook,
-       _loadLabels =
+  }) : _loadLabels =
            loadLabels ?? DatabaseLibraryProvider.instance.getSearchParashaLabels,
        _catalogGeneration =
            catalogGeneration ??
