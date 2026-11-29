@@ -293,7 +293,8 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
           label: context.settingsText('עדכון מקובץ'),
           icon: FluentIcons.folder_open_24_regular,
         ),
-      if (widget.supportsLinking && _repository.canSelectNewLocation(library))
+      if (widget.supportsLinking &&
+          AttachedLibrariesRepository.canSelectNewLocation(library))
         AppMenuEntry(
           value: _MenuAction.selectLocation,
           label: context.settingsText('בחר מיקום חדש'),
