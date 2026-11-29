@@ -90,7 +90,8 @@ class ReadingSettingsPanel extends StatelessWidget {
             ),
           );
         }
-        if (currentTab is PdfBookTab || currentTab is PdfCommentatorsTab) {
+        if (currentTab != null &&
+            (currentTab is PdfBookTab || currentTab is PdfCommentatorsTab)) {
           return TabCommentaryFontSizeScope(
             sizes: currentTab.commentaryFontSizes,
             child: const TextSettingsTab(
