@@ -15,7 +15,7 @@ open class MainActivity : FlutterActivity() {
     private var androidUpdateChannel: AndroidUpdateChannel? = null
     private var downloadNetworkChannel: DownloadNetworkChannel? = null
     private var pdfFileExportChannel: PdfFileExportChannel? = null
-    private val pluginFileExports = PluginFileExportChannels()
+    private var pluginFileExportChannel: PluginFileExportChannel? = null
     private var dartActivationListenerReady = false
     private val pendingActivationUris = mutableListOf<String>()
 
@@ -48,9 +48,8 @@ open class MainActivity : FlutterActivity() {
 
         downloadNetworkChannel = DownloadNetworkChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         pdfFileExportChannel = PdfFileExportChannel(this, flutterEngine.dartExecutor.binaryMessenger)
-        pluginFileExports.attach {
-            PluginFileExportChannel(this, flutterEngine.dartExecutor.binaryMessenger)
-        }
+        pluginFileExportChannel?.dispose()
+        pluginFileExportChannel = PluginFileExportChannel(this, flutterEngine.dartExecutor.binaryMessenger)
 
         enqueueIntentUriIfNeeded(intent)
     }
@@ -59,7 +58,7 @@ open class MainActivity : FlutterActivity() {
         if (androidUpdateChannel?.onActivityResult(requestCode, resultCode, data) == true) return
         if (folderImportChannel?.onActivityResult(requestCode, resultCode, data) == true) return
         if (pdfFileExportChannel?.onActivityResult(requestCode, resultCode, data) == true) return
-        if (pluginFileExports.onActivityResult(requestCode, resultCode, data)) return
+        if (pluginFileExportChannel?.onActivityResult(requestCode, resultCode, data) == true) return
         super.onActivityResult(requestCode, resultCode, data)
     }
 
@@ -108,7 +107,8 @@ open class MainActivity : FlutterActivity() {
         downloadNetworkChannel = null
         pdfFileExportChannel?.dispose()
         pdfFileExportChannel = null
-        pluginFileExports.detach()
+        pluginFileExportChannel?.dispose()
+        pluginFileExportChannel = null
         dartActivationListenerReady = false
         super.cleanUpFlutterEngine(flutterEngine)
     }
