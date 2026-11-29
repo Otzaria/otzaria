@@ -1,13 +1,14 @@
 {
   "issue": 6080,
-  "status": "wip_peer_reviewed_tests_unexecuted",
+  "status": "reviewed_wip_waiting_for_6304_ready",
   "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
   "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
   "change": "Reuse existing AdaptiveSidePane overlay; preview availability follows preference across all widths; remove duplicate semantic800px gates; retain explicit component opt-out.",
   "reviewPlan": "Worker B no concrete objection; will review source/test once complete.",
   "pending": [
-    "Static peer review and overlap hunks",
-    "All actual final-head CI after6304"
+    "Runtime verification through existing full CI after Draft publication",
+    "Fresh live head/ownership/PR-coverage check immediately before publication",
+    "Publish only after #6304 is Ready"
   ],
   "files": [
     "lib/search/view/search_results_layout.dart",
@@ -34,5 +35,54 @@
     ],
     "productionFindings": [],
     "localExecution": false
+  },
+  "assignment": {
+    "assignee": "yom-chadash",
+    "ownership": "our_verified_connected_account",
+    "verifiedBy": "root",
+    "verifiedAt": "2026-11-29T16:44:01Z"
+  },
+  "overlapReview": {
+    "mapAt": "2026-11-29T16:44:01Z",
+    "method": "live changed filenames plus stored full per-file patch inspection; no local merge-tree",
+    "entries": [
+      {
+        "pr": 5740,
+        "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+        "paths": [
+          "lib/search/view/search_results_layout.dart",
+          "lib/search/view/tantivy_search_results.dart",
+          "lib/semantic_search/view/semantic_search_results_screen.dart",
+          "test/search/search_result_preview_toggle_test.dart",
+          "test/semantic_search/semantic_results_screen_test.dart"
+        ],
+        "finding": "Adds second-row query display, centralized side-pane dimensions, keyboard Enter and title-width tests. Its patches retain the current 800px preview exclusion and wide-only toggle, so it does not cover this fix. Nearby layout/test additions require preserving both during integration; services import/end-of-main insertion may need textual resolution."
+      },
+      {
+        "pr": 6259,
+        "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
+        "paths": [
+          "lib/search/view/tantivy_search_results.dart"
+        ],
+        "finding": "Adds parasha labels/resolver, including nearby widget fields; our changes in this file are documentation only. No duplicate preview policy."
+      },
+      {
+        "pr": 6222,
+        "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
+        "paths": [
+          "lib/search/view/tantivy_search_results.dart",
+          "lib/semantic_search/view/semantic_search_results_screen.dart"
+        ],
+        "finding": "Captures the originating window for index freshness warnings, plus formatting. Different behavior/hunks from preview width gates."
+      },
+      {
+        "pr": 5667,
+        "head": "59bdd9450298b7bd100191dd2b27521032cd5199",
+        "paths": [
+          "lib/search/view/tantivy_search_results.dart"
+        ],
+        "finding": "Search hit background color/import only; no preview behavior."
+      }
+    ]
   }
 }

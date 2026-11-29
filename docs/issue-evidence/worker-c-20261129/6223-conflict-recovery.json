@@ -463,9 +463,29 @@
     "author": "yom-chadash",
     "createdAt": "2026-11-29T16:12:19Z",
     "changedByThisAgent": false,
-    "status": "draft_ci_running",
+    "status": "ready_verified_external_transition",
     "flutterRun": 46282793274,
     "review": "Read the two Dart diffs and full affected widgets/fixtures: min-width wrapping preserves buttons, target sizes, callbacks and full-width gaps. Tests add200pxText/250pxPDF. No blocking finding. Four screenshots supplied by external author; local346-case evidence belongs to that author, not this agent.",
-    "reviewedAt": "2026-11-29 16:38:46 UTC"
+    "reviewedAt": "2026-11-29 16:38:46 UTC",
+    "validation": {
+      "allWorkflowsSucceeded": 14,
+      "checks": 62,
+      "success": 59,
+      "skipped": 3,
+      "functionalCases": 290,
+      "files": 11,
+      "spacingCases": 50,
+      "newMinimumWidthCases": 10,
+      "allFeatureCasesFirstAttempt": true,
+      "automaticRetry": {
+        "file": "test/plugins/storage/plugin_system_database_groups_test.dart",
+        "job": 141408587108,
+        "test": "two blocs sharing a repository receive matching groups and order",
+        "failure": "Directory not empty during teardown directory deletion",
+        "retryPassed": 26,
+        "manualRerun": false
+      },
+      "verifiedAt": "2026-11-29 16:42:39 UTC"
+    }
   }
 }

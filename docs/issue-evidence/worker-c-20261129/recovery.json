@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29 16:38:46 UTC",
+  "updated_at": "2026-11-29T16:52:00Z",
   "queue": [
     6194,
     6174,
@@ -1529,11 +1529,13 @@
     "6080": {
       "issue": 6080,
       "state": "open",
-      "assignees": [],
+      "assignees": [
+        "yom-chadash"
+      ],
       "title": "[דיווח מהתוכנה] לא עובד תומאה מקדימה",
       "url": "https://github.com/Otzaria/otzaria/issues/6080",
       "comments": 1,
-      "outcome": "wip_peer_reviewed_no_pr",
+      "outcome": "reviewed_wip_waiting_for_6304_ready",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/6080#issuecomment-7242515712",
         "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/search/view/search_results_layout.dart",
@@ -1541,7 +1543,7 @@
         "https://github.com/Otzaria/otzaria/commit/6d6733e8c09da71ca20c0957d8be6e64ca393a8c"
       ],
       "details": "Existing AdaptiveSidePane overlay reused on narrow search results, respecting preview preference. Three production files and two fixture files saved remotely.20 new cases written; no local runtime. B review clean after correcting local function order and one blank line. No PR until6304Ready.",
-      "checked_at": "2026-11-29 16:38:46 UTC",
+      "checked_at": "2026-11-29T16:52:00Z",
       "branch": "codex/6080-narrow-search-preview-wip-20261129",
       "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
       "tree": "10967205a56db50cfaf8d3568cb88fd27e73ccc3",
@@ -1556,9 +1558,59 @@
         "localExecution": false
       },
       "pending": [
-        "Overlap hunks and current ownership before PR",
-        "Actual analyze/formatter/tests/CI"
-      ]
+        "Runtime verification through existing full CI after Draft publication",
+        "Fresh live head/ownership/PR-coverage check immediately before publication",
+        "Publish only after #6304 is Ready"
+      ],
+      "overlap_review": {
+        "mapAt": "2026-11-29T16:44:01Z",
+        "method": "live changed filenames plus stored full per-file patch inspection; no local merge-tree",
+        "entries": [
+          {
+            "pr": 5740,
+            "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+            "paths": [
+              "lib/search/view/search_results_layout.dart",
+              "lib/search/view/tantivy_search_results.dart",
+              "lib/semantic_search/view/semantic_search_results_screen.dart",
+              "test/search/search_result_preview_toggle_test.dart",
+              "test/semantic_search/semantic_results_screen_test.dart"
+            ],
+            "finding": "Adds second-row query display, centralized side-pane dimensions, keyboard Enter and title-width tests. Its patches retain the current 800px preview exclusion and wide-only toggle, so it does not cover this fix. Nearby layout/test additions require preserving both during integration; services import/end-of-main insertion may need textual resolution."
+          },
+          {
+            "pr": 6259,
+            "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
+            "paths": [
+              "lib/search/view/tantivy_search_results.dart"
+            ],
+            "finding": "Adds parasha labels/resolver, including nearby widget fields; our changes in this file are documentation only. No duplicate preview policy."
+          },
+          {
+            "pr": 6222,
+            "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
+            "paths": [
+              "lib/search/view/tantivy_search_results.dart",
+              "lib/semantic_search/view/semantic_search_results_screen.dart"
+            ],
+            "finding": "Captures the originating window for index freshness warnings, plus formatting. Different behavior/hunks from preview width gates."
+          },
+          {
+            "pr": 5667,
+            "head": "59bdd9450298b7bd100191dd2b27521032cd5199",
+            "paths": [
+              "lib/search/view/tantivy_search_results.dart"
+            ],
+            "finding": "Search hit background color/import only; no preview behavior."
+          }
+        ]
+      },
+      "assignment": {
+        "assignee": "yom-chadash",
+        "ownership": "our_verified_connected_account",
+        "verifiedBy": "root",
+        "verifiedAt": "2026-11-29T16:44:01Z"
+      }
     },
     "6106": {
       "issue": 6106,
@@ -2260,7 +2312,7 @@
     }
   },
   "active_ci_review": {
-    "updated_at": "2026-11-29 16:38:46 UTC",
+    "updated_at": "2026-11-29T16:52:00Z",
     "prs": [
       {
         "number": 6290,
@@ -2274,13 +2326,35 @@
       },
       {
         "number": 6223,
-        "status": "draft_external_head_ci_running",
+        "status": "ready",
         "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
         "priorReadyHead": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
         "currentHeadChangedExternally": true,
         "priorValidation": {
           "all14WorkflowsSucceeded": true,
           "automaticRetriesDocumented": 2
+        },
+        "open": true,
+        "merged": false,
+        "validation": {
+          "allWorkflowsSucceeded": 14,
+          "checks": 62,
+          "success": 59,
+          "skipped": 3,
+          "functionalCases": 290,
+          "files": 11,
+          "spacingCases": 50,
+          "newMinimumWidthCases": 10,
+          "allFeatureCasesFirstAttempt": true,
+          "automaticRetry": {
+            "file": "test/plugins/storage/plugin_system_database_groups_test.dart",
+            "job": 141408587108,
+            "test": "two blocs sharing a repository receive matching groups and order",
+            "failure": "Directory not empty during teardown directory deletion",
+            "retryPassed": 26,
+            "manualRerun": false
+          },
+          "verifiedAt": "2026-11-29 16:42:39 UTC"
         }
       },
       {
