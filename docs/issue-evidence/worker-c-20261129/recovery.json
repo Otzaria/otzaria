@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29 18:07:11 UTC",
+  "updated_at": "2026-11-29T18:35:00Z",
   "queue": [
     6194,
     6174,
@@ -95,13 +95,17 @@
       "assignees": [],
       "url": "https://github.com/Otzaria/otzaria/issues/1620",
       "comments": 5,
-      "outcome": "implementation_pending_executor",
-      "checked_at": "2026-11-29T09:58:30.873Z",
+      "outcome": "covered_by_external_pr",
+      "checked_at": "2026-11-29T18:35:00Z",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/1620#issuecomment-5936424950",
-        "https://github.com/Otzaria/otzaria/issues/1620#issuecomment-6604165928"
+        "https://github.com/Otzaria/otzaria/issues/1620#issuecomment-6604165928",
+        "https://github.com/Otzaria/otzaria/pull/6320"
       ],
-      "details": "Maintainer ultimately leaves priority to contributor, no blanket prohibition. Add small paragraph reference indicator using same links-pane filter and original line identities, updating async links and opening selectedline links tab. Coordinate2788/6250/6011; excludecommentary-only and inline-link-only cases; handle mergedparagraphs."
+      "details": "External PR implements paragraph reference indicator in both readers with original line selection, async updates and dedicated tests. C reviewed reader hunks: added gutter/wrapper does not change the touch long-press constructor hooks planned in6288. No independent CI verification or duplicate implementation by C.",
+      "status": "external_pr_open",
+      "pr": 6320,
+      "head": "d4331fe907e4f62f0b0b4147ce6aa47ae7f576b1"
     },
     "2083": {
       "issue": 2083,
@@ -198,14 +202,18 @@
       "assignees": [],
       "url": "https://github.com/Otzaria/otzaria/issues/2830",
       "comments": 3,
-      "outcome": "existing_feature_current_code_verified",
-      "checked_at": "2026-11-29T09:58:13.222Z",
+      "outcome": "existing_feature_and_external_discoverability_pr",
+      "checked_at": "2026-11-29T18:35:00Z",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/2830#issuecomment-6605932713",
         "https://github.com/Otzaria/otzaria/pull/1383",
-        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/search/search_scope_preferences.dart"
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/search/search_scope_preferences.dart",
+        "https://github.com/Otzaria/otzaria/pull/6322"
       ],
-      "details": "Multiple named saved scopes already supported; only same-name save overwrites. Save is hidden for allbooks and while filtering/nested menu. Current addSavedScope on live dev appends new names and replaces only matching names; no duplicate persistence subsystem."
+      "details": "Multiple named scopes already exist. External Refs2830 PR moves existing save action to persistent menu footer across filtering, nested folders and loading; C read its production diff. Persistence behavior remains existing. No duplicate implementation; C did not verify external CI.",
+      "status": "external_pr_open",
+      "pr": 6322,
+      "head": "7376103f798b8f50b87b3099fdeea45d8748c38e"
     },
     "2856": {
       "issue": 2856,
@@ -1125,7 +1133,7 @@
       "url": "https://github.com/Otzaria/otzaria/issues/5518",
       "comments": 1,
       "outcome": "reviewed_wip_waiting_for_6314_ready",
-      "checked_at": "2026-11-29T09:55:24.462Z",
+      "checked_at": "2026-11-29T18:35:00Z",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/5518#issuecomment-7247181142",
         "https://github.com/Otzaria/otzaria/tree/codex/5518-reader-history-menu-wip-20261129"
@@ -1146,7 +1154,7 @@
           "Stale menu after controller history changes must no-op if selected anchor absent",
           "Callback after disposal/controller replacement must not change another tab or notify disposed listeners",
           "Popup width and RTL/keyboard/accessibility remain shared component behavior",
-          "Repeated identical anchors should not duplicate menu choices; stack semantics remain intact"
+          "Repeated identical anchors remain separate selectable occurrences, using owner/revision/index"
         ],
         "tests": [
           "Exact multi-step back/forward route and prior forward tail",
@@ -1160,20 +1168,27 @@
           "Snapshot from another controller rejected"
         ],
         "overlap": {
-          "checkedAt": "2026-11-29T16:44:01Z",
+          "checkedAt": "2026-11-29 18:21:28 UTC",
           "readerBackButton": [],
           "lineController": [],
           "textTab": [
             6289,
             5658
           ],
-          "textTabChangesPlanned": false
+          "textTabChangesPlanned": false,
+          "allFeatureDartExceptCatalogs": [],
+          "catalogs": {
+            "checked": 32,
+            "collisions": 0,
+            "errors": 0,
+            "asOf": "2026-11-29 18:21:28 UTC"
+          }
         },
         "localValidation": "unavailable; all execution must be verified through original CI before Ready",
         "publication": {
           "branch": "codex/5518-reader-history-menu-wip-20261129",
-          "head": "1e19f0f224b0f9bbc856d2b95f863a4c4672301b",
-          "tree": "1ed6943ff8c790d61deee829391b175533b8f147",
+          "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1",
+          "tree": "728f277c62933d0dc35641a7bb969e982e9e4197",
           "pr": null
         },
         "assignment": {
@@ -1197,10 +1212,18 @@
           "production": "worker_b: clean",
           "fixtures": "worker_a: clean; one string interpolation lint fixed",
           "execution": "None locally; 27 new cases and related existing suites pending CI"
+        },
+        "sharedPrinting": {
+          "commit": "19e00a16531e7121cfbf146af42b7857e974dff3",
+          "blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
+          "review": "clean static C review",
+          "runtime": "pending CI; verify all 11 printing cases",
+          "followup": "e464da68852c41ddd78efb40a78596de821b0427"
         }
       },
-      "status": "reviewed_wip_waiting_6314_ready",
-      "head": "1e19f0f224b0f9bbc856d2b95f863a4c4672301b"
+      "status": "reviewed_wip_waiting_for_6314_ready",
+      "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1",
+      "tree": "728f277c62933d0dc35641a7bb969e982e9e4197"
     },
     "5595": {
       "issue": 5595,
@@ -1630,22 +1653,20 @@
       "title": "[דיווח מהתוכנה] לא עובד תומאה מקדימה",
       "url": "https://github.com/Otzaria/otzaria/issues/6080",
       "comments": 1,
-      "outcome": "implemented_waiting_final_head_ci",
+      "outcome": "external_followup_waiting_final_head_ci",
       "evidence": [
         "https://github.com/Otzaria/otzaria/pull/6314",
         "https://github.com/Otzaria/otzaria/issues/6080#issuecomment-7242515712"
       ],
       "details": {
         "issue": 6080,
-        "status": "draft_ci_pending",
+        "status": "draft_external_update_ci_pending",
         "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
         "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
         "change": "Reuse existing AdaptiveSidePane overlay; preview availability follows preference across all widths; remove duplicate semantic800px gates; retain explicit component opt-out.",
         "reviewPlan": "Worker B no concrete objection; will review source/test once complete.",
         "pending": [
-          "Runtime verification through existing full CI after Draft publication",
-          "Fresh live head/ownership/PR-coverage check immediately before publication",
-          "Publish only after #6304 is Ready"
+          "Full existing CI on external head8d351, including31 feature cases; verify live head/open/unmerged before Ready"
         ],
         "files": [
           "lib/search/view/search_results_layout.dart",
@@ -1661,8 +1682,8 @@
           "scope": "360/799/800/1000, preference off, resize, facet visibility, Esc/text and explicit close/semantic, explicit open, RTL/text1.3/themes, late query invalidation"
         },
         "branch": "codex/6080-narrow-search-preview-wip-20261129",
-        "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
-        "tree": "10967205a56db50cfaf8d3568cb88fd27e73ccc3",
+        "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+        "tree": "b2ae39c9812a27f4e92f1f3c0a94561ac3af4bbf",
         "review": {
           "reviewer": "worker_b",
           "status": "clean_static_review_after_two_fixes",
@@ -1725,10 +1746,10 @@
         "pr": {
           "number": 6314,
           "url": "https://github.com/Otzaria/otzaria/pull/6314",
-          "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
-          "tree": "42f13d31f9fc3c9f75a8afc2910ad58c83453528",
+          "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+          "tree": "b2ae39c9812a27f4e92f1f3c0a94561ac3af4bbf",
           "draft": true,
-          "state": "draft_ci_pending"
+          "state": "draft_external_update_ci_pending"
         },
         "overlap6307": {
           "head": "ab266feee65636d2033e63be64d9baf561b8b256",
@@ -1770,19 +1791,193 @@
             "error": "RenderFlex overflowed by38px",
             "fix": "Move extra trailing controls to existing AppTopBar secondary row below600; keep eye and query primary. Same responsive action structure as6307@9b4ba355 without its export feature or query changes.",
             "status": "candidate_unverified"
+          },
+          "resolvedOn": "0e606e48b4cd25fc440a4beed26b59c525017c33",
+          "proof": {
+            "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
+            "tree": "42f13d31f9fc3c9f75a8afc2910ad58c83453528",
+            "workflows": [
+              {
+                "id": 46292934218,
+                "name": "Goldens Guard",
+                "status": "completed",
+                "conclusion": "success",
+                "attempt": 1
+              },
+              {
+                "id": 46292934290,
+                "name": "Lockfile Guard",
+                "status": "completed",
+                "conclusion": "success",
+                "attempt": 1
+              },
+              {
+                "id": 46292934221,
+                "name": "UI Baseline Guard",
+                "status": "completed",
+                "conclusion": "success",
+                "attempt": 1
+              },
+              {
+                "id": 46292934268,
+                "name": "Signing Real Artifacts Smoke",
+                "status": "completed",
+                "conclusion": "success",
+                "attempt": 1
+              },
+              {
+                "id": 46292934264,
+                "name": "Signing Native Smoke",
+                "status": "completed",
+                "conclusion": "success",
+                "attempt": 1
+              },
+              {
+                "id": 46292934214,
+                "name": "Signing Guard",
+                "status": "completed",
+                "conclusion": "success",
+                "attempt": 1
+              },
+              {
+                "id": 46292934251,
+                "name": "Flutter Tests",
+                "status": "completed",
+                "conclusion": "success",
+                "attempt": 1
+              },
+              {
+                "id": 46292931281,
+                "name": "PR labels",
+                "status": "completed",
+                "conclusion": "success",
+                "attempt": 1
+              }
+            ],
+            "checks": {
+              "total": 40,
+              "success": 37,
+              "skipped": 3
+            },
+            "featurePassed": 29,
+            "twoFeatureFilesPassed": 87,
+            "linux320": 141440416974,
+            "windows320": 141440416842,
+            "readiness": "briefly marked ready, then superseded by external child commit; current head requires its own CI",
+            "formatter": "not run by C; app Reporting QA not triggered"
           }
         },
-        "testCases": 29,
+        "testCases": 31,
         "responsiveFixReview": {
           "reviewer": "worker_b",
           "status": "clean_static_review",
           "commit": "0e606e48b4cd25fc440a4beed26b59c525017c33"
+        },
+        "publication": {
+          "branch": "codex/6080-narrow-search-preview-wip-20261129",
+          "pr": 6314,
+          "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+          "tree": "b2ae39c9812a27f4e92f1f3c0a94561ac3af4bbf"
+        },
+        "historicalProof": {
+          "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
+          "tree": "42f13d31f9fc3c9f75a8afc2910ad58c83453528",
+          "workflows": [
+            {
+              "id": 46292934218,
+              "name": "Goldens Guard",
+              "status": "completed",
+              "conclusion": "success",
+              "attempt": 1
+            },
+            {
+              "id": 46292934290,
+              "name": "Lockfile Guard",
+              "status": "completed",
+              "conclusion": "success",
+              "attempt": 1
+            },
+            {
+              "id": 46292934221,
+              "name": "UI Baseline Guard",
+              "status": "completed",
+              "conclusion": "success",
+              "attempt": 1
+            },
+            {
+              "id": 46292934268,
+              "name": "Signing Real Artifacts Smoke",
+              "status": "completed",
+              "conclusion": "success",
+              "attempt": 1
+            },
+            {
+              "id": 46292934264,
+              "name": "Signing Native Smoke",
+              "status": "completed",
+              "conclusion": "success",
+              "attempt": 1
+            },
+            {
+              "id": 46292934214,
+              "name": "Signing Guard",
+              "status": "completed",
+              "conclusion": "success",
+              "attempt": 1
+            },
+            {
+              "id": 46292934251,
+              "name": "Flutter Tests",
+              "status": "completed",
+              "conclusion": "success",
+              "attempt": 1
+            },
+            {
+              "id": 46292931281,
+              "name": "PR labels",
+              "status": "completed",
+              "conclusion": "success",
+              "attempt": 1
+            }
+          ],
+          "checks": {
+            "total": 40,
+            "success": 37,
+            "skipped": 3
+          },
+          "featurePassed": 29,
+          "twoFeatureFilesPassed": 87,
+          "linux320": 141440416974,
+          "windows320": 141440416842,
+          "readiness": "briefly marked ready, then superseded by external child commit; current head requires its own CI",
+          "formatter": "not run by C; app Reporting QA not triggered"
+        },
+        "externalUpdate": {
+          "sha": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+          "author": "yom-chadash",
+          "date": "2026-11-29T18:22:10Z",
+          "files": [
+            "docs/screenshots/issue-6080-ci/after-semantic-320.png",
+            "docs/screenshots/issue-6080-ci/before-semantic-320.png",
+            "lib/semantic_search/view/widgets/semantic_result_card.dart",
+            "test/search/search_result_preview_toggle_test.dart",
+            "test/semantic_search/semantic_results_screen_test.dart"
+          ],
+          "featureTestCases": 31,
+          "review": "C static delta review clean; Wrap retains bounded full width and empty-reference alignment; two additional320px cases preserve boundary assertions and check slide completion",
+          "runtime": "CI pending",
+          "localClaims": {
+            "author": "external updater yom-chadash",
+            "tests": 256,
+            "integration6307": 37,
+            "independentlyRunByC": false
+          }
         }
       },
-      "checked_at": "2026-11-29T16:52:00Z",
+      "checked_at": "2026-11-29T18:35:00Z",
       "branch": "codex/6080-narrow-search-preview-wip-20261129",
-      "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
-      "tree": "42f13d31f9fc3c9f75a8afc2910ad58c83453528",
+      "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+      "tree": "b2ae39c9812a27f4e92f1f3c0a94561ac3af4bbf",
       "review": {
         "reviewer": "worker_b",
         "status": "clean_static_review_after_two_fixes",
@@ -1794,9 +1989,7 @@
         "localExecution": false
       },
       "pending": [
-        "Runtime verification through existing full CI after Draft publication",
-        "Fresh live head/ownership/PR-coverage check immediately before publication",
-        "Publish only after #6304 is Ready"
+        "Full existing CI on external head8d351, including31 feature cases; verify live head/open/unmerged before Ready"
       ],
       "overlap_review": {
         "mapAt": "2026-11-29T16:44:01Z",
@@ -1847,7 +2040,7 @@
         "verifiedBy": "root",
         "verifiedAt": "2026-11-29T16:44:01Z"
       },
-      "status": "draft_ci_pending",
+      "status": "draft_external_update_ci_pending",
       "pr": 6314
     },
     "6106": {
@@ -9274,8 +9467,8 @@
       "details": "New parent assignment; live ownership/comments/coverage not yet read."
     },
     "6288": {
-      "issue": "https://github.com/Otzaria/otzaria/issues/6288",
-      "status": "implementation_wip_no_pr",
+      "issue": 6288,
+      "status": "reviewed_wip_no_pr",
       "open": true,
       "assignees": [],
       "comments": 0,
@@ -9319,17 +9512,33 @@
         ],
         "publication": {
           "branch": "codex/6288-touch-selection-wip-20261129",
-          "head": "c1358cf61acda36521e92617b90bca4f6902051c",
-          "tree": "c7b6f819553f0bdb53d23bd6e47e62dfc0e66165",
+          "head": "77ea9a4d7ba19635e0e6afa0a08ed3b9819bf23e",
+          "tree": "b479e42d8f402291359968f8e17fc3b55fd5c43c",
           "pr": null
         },
         "testsWritten": {
           "package": 10,
           "appSelectionArea": 6,
-          "readerIntegration": "not yet written",
+          "readerIntegration": {
+            "combined": 2,
+            "simple": 2,
+            "replacesExistingSimpleCase": 1
+          },
+          "totalNew": 19,
           "runtime": "not run"
+        },
+        "productionReview": {
+          "peer": "worker_b",
+          "head": "c1358cf61acda36521e92617b90bca4f6902051c",
+          "result": "clean static review, no runtime"
+        },
+        "fixtureReview": {
+          "peer": "worker_a",
+          "head": "77ea9a4d7ba19635e0e6afa0a08ed3b9819bf23e",
+          "result": "clean static review of all four test files; no runtime"
         }
-      }
+      },
+      "head": "77ea9a4d7ba19635e0e6afa0a08ed3b9819bf23e"
     },
     "6303": {
       "issue": 6303,

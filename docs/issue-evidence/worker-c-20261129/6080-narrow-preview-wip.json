@@ -1,14 +1,12 @@
 {
   "issue": 6080,
-  "status": "draft_ci_pending",
+  "status": "draft_external_update_ci_pending",
   "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
   "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
   "change": "Reuse existing AdaptiveSidePane overlay; preview availability follows preference across all widths; remove duplicate semantic800px gates; retain explicit component opt-out.",
   "reviewPlan": "Worker B no concrete objection; will review source/test once complete.",
   "pending": [
-    "Runtime verification through existing full CI after Draft publication",
-    "Fresh live head/ownership/PR-coverage check immediately before publication",
-    "Publish only after #6304 is Ready"
+    "Full existing CI on external head8d351, including31 feature cases; verify live head/open/unmerged before Ready"
   ],
   "files": [
     "lib/search/view/search_results_layout.dart",
@@ -24,8 +22,8 @@
     "scope": "360/799/800/1000, preference off, resize, facet visibility, Esc/text and explicit close/semantic, explicit open, RTL/text1.3/themes, late query invalidation"
   },
   "branch": "codex/6080-narrow-search-preview-wip-20261129",
-  "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
-  "tree": "10967205a56db50cfaf8d3568cb88fd27e73ccc3",
+  "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+  "tree": "b2ae39c9812a27f4e92f1f3c0a94561ac3af4bbf",
   "review": {
     "reviewer": "worker_b",
     "status": "clean_static_review_after_two_fixes",
@@ -88,10 +86,10 @@
   "pr": {
     "number": 6314,
     "url": "https://github.com/Otzaria/otzaria/pull/6314",
-    "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
-    "tree": "42f13d31f9fc3c9f75a8afc2910ad58c83453528",
+    "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+    "tree": "b2ae39c9812a27f4e92f1f3c0a94561ac3af4bbf",
     "draft": true,
-    "state": "draft_ci_pending"
+    "state": "draft_external_update_ci_pending"
   },
   "overlap6307": {
     "head": "ab266feee65636d2033e63be64d9baf561b8b256",
@@ -133,12 +131,186 @@
       "error": "RenderFlex overflowed by38px",
       "fix": "Move extra trailing controls to existing AppTopBar secondary row below600; keep eye and query primary. Same responsive action structure as6307@9b4ba355 without its export feature or query changes.",
       "status": "candidate_unverified"
+    },
+    "resolvedOn": "0e606e48b4cd25fc440a4beed26b59c525017c33",
+    "proof": {
+      "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
+      "tree": "42f13d31f9fc3c9f75a8afc2910ad58c83453528",
+      "workflows": [
+        {
+          "id": 46292934218,
+          "name": "Goldens Guard",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46292934290,
+          "name": "Lockfile Guard",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46292934221,
+          "name": "UI Baseline Guard",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46292934268,
+          "name": "Signing Real Artifacts Smoke",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46292934264,
+          "name": "Signing Native Smoke",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46292934214,
+          "name": "Signing Guard",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46292934251,
+          "name": "Flutter Tests",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46292931281,
+          "name": "PR labels",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "checks": {
+        "total": 40,
+        "success": 37,
+        "skipped": 3
+      },
+      "featurePassed": 29,
+      "twoFeatureFilesPassed": 87,
+      "linux320": 141440416974,
+      "windows320": 141440416842,
+      "readiness": "briefly marked ready, then superseded by external child commit; current head requires its own CI",
+      "formatter": "not run by C; app Reporting QA not triggered"
     }
   },
-  "testCases": 29,
+  "testCases": 31,
   "responsiveFixReview": {
     "reviewer": "worker_b",
     "status": "clean_static_review",
     "commit": "0e606e48b4cd25fc440a4beed26b59c525017c33"
+  },
+  "publication": {
+    "branch": "codex/6080-narrow-search-preview-wip-20261129",
+    "pr": 6314,
+    "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+    "tree": "b2ae39c9812a27f4e92f1f3c0a94561ac3af4bbf"
+  },
+  "historicalProof": {
+    "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
+    "tree": "42f13d31f9fc3c9f75a8afc2910ad58c83453528",
+    "workflows": [
+      {
+        "id": 46292934218,
+        "name": "Goldens Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46292934290,
+        "name": "Lockfile Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46292934221,
+        "name": "UI Baseline Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46292934268,
+        "name": "Signing Real Artifacts Smoke",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46292934264,
+        "name": "Signing Native Smoke",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46292934214,
+        "name": "Signing Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46292934251,
+        "name": "Flutter Tests",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46292931281,
+        "name": "PR labels",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      }
+    ],
+    "checks": {
+      "total": 40,
+      "success": 37,
+      "skipped": 3
+    },
+    "featurePassed": 29,
+    "twoFeatureFilesPassed": 87,
+    "linux320": 141440416974,
+    "windows320": 141440416842,
+    "readiness": "briefly marked ready, then superseded by external child commit; current head requires its own CI",
+    "formatter": "not run by C; app Reporting QA not triggered"
+  },
+  "externalUpdate": {
+    "sha": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+    "author": "yom-chadash",
+    "date": "2026-11-29T18:22:10Z",
+    "files": [
+      "docs/screenshots/issue-6080-ci/after-semantic-320.png",
+      "docs/screenshots/issue-6080-ci/before-semantic-320.png",
+      "lib/semantic_search/view/widgets/semantic_result_card.dart",
+      "test/search/search_result_preview_toggle_test.dart",
+      "test/semantic_search/semantic_results_screen_test.dart"
+    ],
+    "featureTestCases": 31,
+    "review": "C static delta review clean; Wrap retains bounded full width and empty-reference alignment; two additional320px cases preserve boundary assertions and check slide completion",
+    "runtime": "CI pending",
+    "localClaims": {
+      "author": "external updater yom-chadash",
+      "tests": 256,
+      "integration6307": 37,
+      "independentlyRunByC": false
+    }
   }
 }

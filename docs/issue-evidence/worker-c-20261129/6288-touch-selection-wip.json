@@ -16,14 +16,29 @@
   ],
   "publication": {
     "branch": "codex/6288-touch-selection-wip-20261129",
-    "head": "c1358cf61acda36521e92617b90bca4f6902051c",
-    "tree": "c7b6f819553f0bdb53d23bd6e47e62dfc0e66165",
+    "head": "77ea9a4d7ba19635e0e6afa0a08ed3b9819bf23e",
+    "tree": "b479e42d8f402291359968f8e17fc3b55fd5c43c",
     "pr": null
   },
   "testsWritten": {
     "package": 10,
     "appSelectionArea": 6,
-    "readerIntegration": "not yet written",
+    "readerIntegration": {
+      "combined": 2,
+      "simple": 2,
+      "replacesExistingSimpleCase": 1
+    },
+    "totalNew": 19,
     "runtime": "not run"
+  },
+  "productionReview": {
+    "peer": "worker_b",
+    "head": "c1358cf61acda36521e92617b90bca4f6902051c",
+    "result": "clean static review, no runtime"
+  },
+  "fixtureReview": {
+    "peer": "worker_a",
+    "head": "77ea9a4d7ba19635e0e6afa0a08ed3b9819bf23e",
+    "result": "clean static review of all four test files; no runtime"
   }
 }

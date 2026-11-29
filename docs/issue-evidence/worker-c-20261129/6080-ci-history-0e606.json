@@ -1,0 +1,73 @@
+{
+  "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
+  "tree": "42f13d31f9fc3c9f75a8afc2910ad58c83453528",
+  "workflows": [
+    {
+      "id": 46292934218,
+      "name": "Goldens Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1
+    },
+    {
+      "id": 46292934290,
+      "name": "Lockfile Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1
+    },
+    {
+      "id": 46292934221,
+      "name": "UI Baseline Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1
+    },
+    {
+      "id": 46292934268,
+      "name": "Signing Real Artifacts Smoke",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1
+    },
+    {
+      "id": 46292934264,
+      "name": "Signing Native Smoke",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1
+    },
+    {
+      "id": 46292934214,
+      "name": "Signing Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1
+    },
+    {
+      "id": 46292934251,
+      "name": "Flutter Tests",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1
+    },
+    {
+      "id": 46292931281,
+      "name": "PR labels",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1
+    }
+  ],
+  "checks": {
+    "total": 40,
+    "success": 37,
+    "skipped": 3
+  },
+  "featurePassed": 29,
+  "twoFeatureFilesPassed": 87,
+  "linux320": 141440416974,
+  "windows320": 141440416842,
+  "readiness": "briefly marked ready, then superseded by external child commit; current head requires its own CI",
+  "formatter": "not run by C; app Reporting QA not triggered"
+}

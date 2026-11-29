@@ -14,7 +14,7 @@
     "Stale menu after controller history changes must no-op if selected anchor absent",
     "Callback after disposal/controller replacement must not change another tab or notify disposed listeners",
     "Popup width and RTL/keyboard/accessibility remain shared component behavior",
-    "Repeated identical anchors should not duplicate menu choices; stack semantics remain intact"
+    "Repeated identical anchors remain separate selectable occurrences, using owner/revision/index"
   ],
   "tests": [
     "Exact multi-step back/forward route and prior forward tail",
@@ -28,20 +28,27 @@
     "Snapshot from another controller rejected"
   ],
   "overlap": {
-    "checkedAt": "2026-11-29T16:44:01Z",
+    "checkedAt": "2026-11-29 18:21:28 UTC",
     "readerBackButton": [],
     "lineController": [],
     "textTab": [
       6289,
       5658
     ],
-    "textTabChangesPlanned": false
+    "textTabChangesPlanned": false,
+    "allFeatureDartExceptCatalogs": [],
+    "catalogs": {
+      "checked": 32,
+      "collisions": 0,
+      "errors": 0,
+      "asOf": "2026-11-29 18:21:28 UTC"
+    }
   },
   "localValidation": "unavailable; all execution must be verified through original CI before Ready",
   "publication": {
     "branch": "codex/5518-reader-history-menu-wip-20261129",
-    "head": "1e19f0f224b0f9bbc856d2b95f863a4c4672301b",
-    "tree": "1ed6943ff8c790d61deee829391b175533b8f147",
+    "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1",
+    "tree": "728f277c62933d0dc35641a7bb969e982e9e4197",
     "pr": null
   },
   "assignment": {
@@ -65,5 +72,12 @@
     "production": "worker_b: clean",
     "fixtures": "worker_a: clean; one string interpolation lint fixed",
     "execution": "None locally; 27 new cases and related existing suites pending CI"
+  },
+  "sharedPrinting": {
+    "commit": "19e00a16531e7121cfbf146af42b7857e974dff3",
+    "blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
+    "review": "clean static C review",
+    "runtime": "pending CI; verify all 11 printing cases",
+    "followup": "e464da68852c41ddd78efb40a78596de821b0427"
   }
 }
