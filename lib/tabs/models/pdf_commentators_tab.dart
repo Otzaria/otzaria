@@ -60,14 +60,17 @@ class PdfCommentatorsTab extends OpenedTab {
       applyBookSelection:
           active == null && sourceTab.activeCommentators.isEmpty,
       disposeSourceTabOnDispose: true,
-    )..isPinned = json['isPinned'] ?? false;
+    )
+      ..isPinned = json['isPinned'] ?? false
+      ..commentaryFontSizes.restore(json['commentaryFontSizes']);
   }
 
   /// לכל שכפול [sourceTab] משלו: [dispose] של אחד משחרר את הבקרים שלו.
   @override
   OpenedTab clone() =>
       PdfCommentatorsTab.of(sourceTab, applyBookSelection: false)
-        ..isPinned = isPinned;
+        ..isPinned = isPinned
+        ..commentaryFontSizes.restore(commentaryFontSizes.toJson());
 
   /// יורש את הבעלות על [sourceTab] כשטאב הספר שהחזיק אותו נסגר.
   ///
@@ -89,6 +92,7 @@ class PdfCommentatorsTab extends OpenedTab {
   Map<String, dynamic> toJson() => {
     'title': title,
     'type': 'PdfCommentatorsTab',
+    'commentaryFontSizes': ?commentaryFontSizes.toJson(),
     'isPinned': isPinned,
     'sourceTab': sourceTab.toJson(),
     // הכותרת שאליה נווט בכרטיסייה; ה-sourceTab שומר רק את העמוד.
