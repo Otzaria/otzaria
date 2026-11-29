@@ -10,7 +10,10 @@ extension _ContextMenuEntries on ContextMenuRegionState {
     Map<AppContextMenuEntry, List<MenuController>> iconRowControllers,
   ) {
     final contentMaxWidth = maxWidth - metrics.itemPadding.horizontal;
-    return entries.map<Widget>((entry) {
+    _keyboard.beginLevel('', entries.length);
+    return entries.indexed.map<Widget>((indexed) {
+      final (index, entry) = indexed;
+      final id = '$index';
       if (entry.deferredEntry case final pending?) {
         final menuOverlay = _menuOverlayEntry;
         return NotificationListener<SizeChangedLayoutNotification>(
@@ -29,12 +32,16 @@ extension _ContextMenuEntries on ContextMenuRegionState {
               builder: (context, snapshot) {
                 final resolved = snapshot.data;
                 if (resolved == null) return const SizedBox.shrink();
-                return _buildLeafEntry(
-                  context,
-                  resolved,
-                  metrics,
-                  key: widget.menuItemKeysByLabel?[resolved.label ?? ''],
-                  contentMaxWidth: contentMaxWidth,
+                return _kbWrap(
+                  id,
+                  _buildLeafEntry(
+                    context,
+                    resolved,
+                    metrics,
+                    key: widget.menuItemKeysByLabel?[resolved.label ?? ''],
+                    contentMaxWidth: contentMaxWidth,
+                    kbId: id,
+                  ),
                 );
               },
             ),
@@ -42,21 +49,15 @@ extension _ContextMenuEntries on ContextMenuRegionState {
         );
       }
       if (entry.colorRowActions != null) {
-        return _AppContextMenuColorRow(
-          actions: entry.colorRowActions!,
-          metrics: metrics,
-          maxWidth: maxWidth,
-          closeMenu: _closeContextMenu,
-        );
+        return _buildColorRow(entry.colorRowActions!, metrics, maxWidth, id);
       }
       if (entry.iconRowActions != null) {
-        return _AppContextMenuIconRow(
-          presentation: presentation,
-          actions: entry.iconRowActions!,
-          metrics: metrics,
-          menuStyle: _menuStyle(context),
-          closeMenu: _closeContextMenu,
-          submenuControllers: iconRowControllers[entry]!,
+        return _buildIconRow(
+          context,
+          entry.iconRowActions!,
+          metrics,
+          iconRowControllers[entry]!,
+          id,
         );
       }
 
@@ -74,34 +75,120 @@ extension _ContextMenuEntries on ContextMenuRegionState {
         key: widget.menuItemKeysByLabel?[entry.label ?? ''],
         contentMaxWidth: contentMaxWidth,
         submenuMaxWidth: maxWidth,
+        kbId: id,
         submenuControllers: submenuControllers,
       );
-      if (submenu != null) return submenu;
+      if (submenu != null) return _kbWrap(id, submenu);
 
       if (entry.isHighlighted) {
-        return _HoverableHighlightedRow(
-          presentation: presentation,
-          key: widget.menuItemKeysByLabel?[entry.label ?? ''],
-          label: entry.label ?? '',
-          icon: entry.icon,
-          metrics: metrics,
-          onTap: entry.enabled
-              ? () {
-                  _closeContextMenu();
-                  entry.onTap?.call();
-                }
-              : null,
+        final press = entry.enabled
+            ? () {
+                _closeContextMenu();
+                entry.onTap?.call();
+              }
+            : null;
+        _keyboard.register(id, press == null ? null : _KbNode.action(press));
+        return _kbWrap(
+          id,
+          _HoverableHighlightedRow(
+            presentation: presentation,
+            key: widget.menuItemKeysByLabel?[entry.label ?? ''],
+            label: entry.label ?? '',
+            icon: entry.icon,
+            metrics: metrics,
+            onTap: press,
+          ),
         );
       }
 
-      return _buildLeafEntry(
-        context,
-        entry,
-        metrics,
-        key: widget.menuItemKeysByLabel?[entry.label ?? ''],
-        contentMaxWidth: contentMaxWidth,
+      return _kbWrap(
+        id,
+        _buildLeafEntry(
+          context,
+          entry,
+          metrics,
+          key: widget.menuItemKeysByLabel?[entry.label ?? ''],
+          contentMaxWidth: contentMaxWidth,
+          kbId: id,
+        ),
       );
     }).toList();
+  }
+
+  Widget _kbWrap(String id, Widget child) => _KbHighlight(
+    keyboard: _keyboard,
+    id: id,
+    borderRadius: presentation.borderRadius,
+    child: child,
+  );
+
+  Widget _buildColorRow(
+    List<AppContextMenuColorAction> actions,
+    AppMenuMetrics metrics,
+    double maxWidth,
+    String id,
+  ) {
+    final items = [
+      for (final action in actions)
+        action.onTap == null
+            ? null
+            : _KbNode.action(() {
+                _closeContextMenu();
+                action.onTap!.call();
+              }),
+    ];
+    _keyboard.register(
+      id,
+      items.any((item) => item != null) ? _KbNode.row(items) : null,
+    );
+    return _AppContextMenuColorRow(
+      actions: actions,
+      metrics: metrics,
+      maxWidth: maxWidth,
+      closeMenu: _closeContextMenu,
+      keyboard: _keyboard,
+      rowId: id,
+    );
+  }
+
+  Widget _buildIconRow(
+    BuildContext context,
+    List<AppContextMenuIconAction> actions,
+    AppMenuMetrics metrics,
+    List<MenuController> controllers,
+    String id,
+  ) {
+    final items = <_KbNode?>[
+      for (final (i, action) in actions.indexed)
+        if (!action.enabled)
+          null
+        else if (action.submenuBuilder != null)
+          _KbNode.submenu(
+            controller: controllers[i],
+            open: () => _keyboard.opener('$id#$i')?.call(),
+          )
+        else if (action.onTap != null)
+          _KbNode.action(() {
+            _closeContextMenu();
+            action.onTap!.call();
+          })
+        else
+          null,
+    ];
+    _keyboard.register(
+      id,
+      items.any((item) => item != null) ? _KbNode.row(items) : null,
+    );
+    return _AppContextMenuIconRow(
+      presentation: presentation,
+      actions: actions,
+      metrics: metrics,
+      menuStyle: _menuStyle(context),
+      closeMenu: _closeContextMenu,
+      submenuControllers: controllers,
+      keyboard: _keyboard,
+      rowId: id,
+    );
   }
 
   List<AppContextMenuEntry> _normalizeEntries(
@@ -129,17 +216,16 @@ extension _ContextMenuEntries on ContextMenuRegionState {
     double maxWidth,
     VoidCallback rebuildSubmenu,
     int depth,
+    String kbLevel,
   ) {
     final submenuContentMaxWidth = maxWidth - metrics.itemPadding.horizontal;
+    _keyboard.beginLevel(kbLevel, entries.length);
 
-    return entries.map((entry) {
+    return entries.indexed.map((indexed) {
+      final (index, entry) = indexed;
+      final id = '$kbLevel/$index';
       if (entry.colorRowActions != null) {
-        return _AppContextMenuColorRow(
-          actions: entry.colorRowActions!,
-          metrics: metrics,
-          maxWidth: maxWidth,
-          closeMenu: _closeContextMenu,
-        );
+        return _buildColorRow(entry.colorRowActions!, metrics, maxWidth, id);
       }
       if (entry.isDivider) {
         return const Padding(
@@ -155,17 +241,22 @@ extension _ContextMenuEntries on ContextMenuRegionState {
         key: null,
         contentMaxWidth: submenuContentMaxWidth,
         submenuMaxWidth: submenuContentMaxWidth,
+        kbId: id,
         depth: depth,
       );
-      if (submenu != null) return submenu;
+      if (submenu != null) return _kbWrap(id, submenu);
 
-      return _buildLeafEntry(
-        context,
-        entry,
-        metrics,
-        key: entry.key,
-        contentMaxWidth: submenuContentMaxWidth,
-        rebuildSubmenu: rebuildSubmenu,
+      return _kbWrap(
+        id,
+        _buildLeafEntry(
+          context,
+          entry,
+          metrics,
+          key: entry.key,
+          contentMaxWidth: submenuContentMaxWidth,
+          kbId: id,
+          rebuildSubmenu: rebuildSubmenu,
+        ),
       );
     }).toList();
   }
@@ -179,6 +270,7 @@ extension _ContextMenuEntries on ContextMenuRegionState {
     required Key? key,
     required double contentMaxWidth,
     required double submenuMaxWidth,
+    required String kbId,
     Map<AppContextMenuEntry, MenuController>? submenuControllers,
     int depth = 0,
   }) {
@@ -197,6 +289,7 @@ extension _ContextMenuEntries on ContextMenuRegionState {
     }
 
     if (!enabled) {
+      _keyboard.register(kbId, null);
       return MenuItemButton(
         key: key,
         overflowAxis: Axis.vertical,
@@ -224,9 +317,19 @@ extension _ContextMenuEntries on ContextMenuRegionState {
 
     final controller = submenuControllers?[entry] ?? MenuController();
     _submenuControllers[controller] = depth;
+    // הרישום המדויק נעשה בבניית הכפתור; כאן רק כדי שהניווט ימצא את התחנה לפניה.
+    _keyboard.register(
+      kbId,
+      _KbNode.submenu(
+        controller: controller,
+        open: () => _keyboard.opener(kbId)?.call(),
+      ),
+    );
     return _LazyAppSubmenuButton(
       presentation: presentation,
       key: key,
+      keyboard: _keyboard,
+      kbId: kbId,
       entry: entry,
       entriesBuilder: entriesBuilder,
       metrics: metrics,
@@ -249,6 +352,7 @@ extension _ContextMenuEntries on ContextMenuRegionState {
             submenuMaxWidth,
             rebuildSubmenu,
             depth + 1,
+            kbId,
           ),
     );
   }
@@ -259,9 +363,22 @@ extension _ContextMenuEntries on ContextMenuRegionState {
     AppMenuMetrics metrics, {
     required Key? key,
     required double contentMaxWidth,
+    required String kbId,
     VoidCallback? rebuildSubmenu,
   }) {
     final keepOpen = entry.keepOpen && rebuildSubmenu != null;
+    final VoidCallback? press = !entry.enabled
+        ? null
+        : keepOpen
+        ? () {
+            entry.onTap?.call();
+            rebuildSubmenu();
+          }
+        : () {
+            _closeContextMenu();
+            entry.onTap?.call();
+          };
+    _keyboard.register(kbId, press == null ? null : _KbNode.action(press));
     return _wrapWithHoverPreview(
       entry,
       MenuItemButton(
@@ -274,17 +391,7 @@ extension _ContextMenuEntries on ContextMenuRegionState {
           metrics,
           presentation: presentation,
         ),
-        onPressed: !entry.enabled
-            ? null
-            : keepOpen
-            ? () {
-                entry.onTap?.call();
-                rebuildSubmenu();
-              }
-            : () {
-                _closeContextMenu();
-                entry.onTap?.call();
-              },
+        onPressed: press,
         child: buildAppMenuRowContent(
           context,
           metrics,

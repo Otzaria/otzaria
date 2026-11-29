@@ -380,6 +380,168 @@ void main() {
       });
     });
 
+    group('kitveihakodeshapp://book/<id>', () {
+      Uri? normalize(String raw) =>
+          ExternalUriRouter.normalizeUri(Uri.parse(raw));
+
+      test('ממיר לקישור ספר של אוצריא', () {
+        expect(
+          normalize('kitveihakodeshapp://book/1'),
+          Uri.parse('otzaria://open/book/1'),
+        );
+      });
+
+      test('שומר את index', () {
+        expect(
+          normalize('kitveihakodeshapp://book/1?index=4'),
+          Uri.parse('otzaria://open/book/1?index=4'),
+        );
+        expect(
+          normalize('kitveihakodeshapp://book/2236?index=5'),
+          Uri.parse('otzaria://open/book/2236?index=5'),
+        );
+      });
+
+      test('index אפס תקין', () {
+        expect(
+          normalize('kitveihakodeshapp://book/7?index=0'),
+          Uri.parse('otzaria://open/book/7?index=0'),
+        );
+      });
+
+      test('parseUri פותח את הספר במיקום המבוקש', () {
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('kitveihakodeshapp://book/2236?index=5'),
+        ) as OpenBookAction;
+
+        expect(action.bookId, 2236);
+        expect(action.index, 5);
+        expect(action.source, BookSource.official);
+      });
+
+      test('סכמה ו-host אינם רגישים לאותיות', () {
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('KitveiHaKodeshApp://BOOK/12?index=3'),
+        ) as OpenBookAction;
+
+        expect(action.bookId, 12);
+        expect(action.index, 3);
+      });
+
+      test('בלי index פותח את הספר בלי מיקום', () {
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('kitveihakodeshapp://book/9'),
+        ) as OpenBookAction;
+
+        expect(action.bookId, 9);
+        expect(action.index, isNull);
+      });
+
+      test('index לא מספרי או שלילי נשמט והספר נפתח', () {
+        for (final raw in [
+          'kitveihakodeshapp://book/9?index=abc',
+          'kitveihakodeshapp://book/9?index=-3',
+          'kitveihakodeshapp://book/9?index=',
+        ]) {
+          final action = ExternalUriRouter.parseUri(Uri.parse(raw));
+          expect(action, isA<OpenBookAction>(), reason: raw);
+          expect((action as OpenBookAction).bookId, 9, reason: raw);
+          expect(action.index, isNull, reason: raw);
+        }
+      });
+
+      test('אחוזי-קידוד שאינם UTF-8 לא זורקים', () {
+        // זורק FormatException ב-Uri.queryParameters; הקריאה נעשית ב-build.
+        expect(
+          normalize('kitveihakodeshapp://book/1?index=4&x=%F9'),
+          Uri.parse('otzaria://open/book/1?index=4'),
+        );
+        final action = ExternalUriRouter.parseUri(
+          Uri.parse('kitveihakodeshapp://book/1?index=%F9'),
+        );
+        expect(action, isA<OpenBookAction>());
+        expect((action as OpenBookAction).index, isNull);
+        expect(
+          ExternalUriRouter.isDeepLinkText(
+            'kitveihakodeshapp://book/1?index=4&x=%F9',
+          ),
+          isTrue,
+        );
+      });
+
+      test('פרמטרים לא מוכרים אינם מועברים הלאה', () {
+        expect(
+          normalize('kitveihakodeshapp://book/9?index=2&source=user&x=1'),
+          Uri.parse('otzaria://open/book/9?index=2'),
+        );
+      });
+
+      test('מזהה לא תקין נדחה', () {
+        for (final raw in [
+          'kitveihakodeshapp://book/abc',
+          'kitveihakodeshapp://book/0',
+          'kitveihakodeshapp://book/-5',
+          'kitveihakodeshapp://book/',
+          'kitveihakodeshapp://book',
+          'kitveihakodeshapp://book/1.5',
+          'kitveihakodeshapp://book/%F9?index=4',
+        ]) {
+          expect(
+            ExternalUriRouter.parseUri(Uri.parse(raw)),
+            isNull,
+            reason: raw,
+          );
+        }
+      });
+
+      test('host אחר נדחה', () {
+        expect(
+          ExternalUriRouter.parseUri(
+            Uri.parse('kitveihakodeshapp://search?q=abc'),
+          ),
+          isNull,
+        );
+      });
+
+      test('סכמה זרה נדחית', () {
+        for (final raw in [
+          'kitveihakodesh://book/1',
+          'kitveihakodeshapp2://book/1',
+          'https://book/1',
+          '',
+        ]) {
+          expect(normalize(raw), isNull, reason: raw);
+        }
+      });
+
+      test('הטקסט המודבק מזוהה כקישור גם עם רווחים ואותיות גדולות', () {
+        expect(
+          ExternalUriRouter.isDeepLinkText(
+            '  KitveiHaKodeshApp://book/1?index=4 \n',
+          ),
+          isTrue,
+        );
+        expect(ExternalUriRouter.isDeepLinkText('zayit://book/1'), isTrue);
+        expect(ExternalUriRouter.isDeepLinkText('otzaria://open/sdk'), isTrue);
+      });
+
+      test('טקסט שאינו קישור נתמך אינו מזוהה', () {
+        for (final text in [
+          '',
+          '   ',
+          'בראשית',
+          'https://example.com/book/1',
+          'kitveihakodeshapp://book/abc',
+          'kitveihakodeshapp://book/%F9?index=4',
+          'kitveihakodeshapp://',
+          'kitveihakodeshapp:/book/1',
+          'xkitveihakodeshapp://book/1',
+        ]) {
+          expect(ExternalUriRouter.isDeepLinkText(text), isFalse, reason: text);
+        }
+      });
+    });
+
     group('open/pdf/<id>', () {
       test('פותחת ספר PDF לפי מזהה DB', () {
         final action = ExternalUriRouter.parseUri(

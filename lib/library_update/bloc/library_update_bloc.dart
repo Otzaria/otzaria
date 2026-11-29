@@ -14,6 +14,8 @@ import 'package:otzaria/data/data_providers/db_read_worker.dart'
 import 'package:otzaria/data/sqlite/sqlite3_api.dart' show SqliteException;
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/library_update/services/github_rate_limit.dart';
+import 'package:otzaria/library_update/services/library_db_locks.dart'
+    show isSqliteBusy;
 import 'package:otzaria/utils/text/byte_size_text.dart';
 import 'package:seforim_library_updater/seforim_library_updater.dart';
 
@@ -420,9 +422,11 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
       // כל כשל apply (וגם סטייה שהתגלתה אחרי commit) מנותב להורדה מלאה — אחרת
       // כשל שאינו אי-התאמת תוכן משאיר את המשתמש בלולאת שגיאה עד עדכון אפליקציה.
       final diskFull = _isDiskFull(applyError);
+      // נעילה זמנית אינה סטיית תוכן: הורדה מלאה לא תעזור ועלולה להיכשל מאותה סיבה.
+      final dbBusy = _isDatabaseBusy(applyError);
       final mismatchReason = drift != null
           ? LibraryMessages.libraryContentDriftAfterUpdate
-          : !diskFull && applyError is PatchApplyException
+          : !diskFull && !dbBusy && applyError is PatchApplyException
           ? _applyMismatchReason(applyError)
           : null;
       if (mismatchReason != null) {
@@ -461,12 +465,17 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
               ? LibraryMessages.downloadPausedResumable
               : diskFull
               ? LibraryMessages.updateDiskSpaceError
+              : dbBusy
+              ? LibraryMessages.updateDatabaseBusy
               : 'שגיאה בהחלת העדכון',
           hasUpdate: partial?.hasDatabaseChanges ?? false,
           changedBookIds: partial?.changedBookIds ?? const {},
           requiresFullIndexRefresh: requiresFullIndexRefresh,
           appliedReleaseTags: appliedTags,
-          errorMessage: _errorDetail(applyError),
+          // רענון שנכשל בנעילה אחרי החלה מוצלחת: אין patch שנשמר, והעדכון הוחל.
+          errorMessage: refreshFailed && dbBusy
+              ? LibraryMessages.refreshDatabaseBusyDetail
+              : _errorDetail(applyError),
           canResumeDownload: canResume,
         ),
       );
@@ -840,8 +849,13 @@ class LibraryUpdateBloc extends Bloc<LibraryUpdateEvent, LibraryUpdateState> {
     if (error is! LibraryUpdateDiskSpaceException && _isDiskFull(error)) {
       return LibraryMessages.updateDiskSpaceError;
     }
+    if (_isDatabaseBusy(error)) return LibraryMessages.updateDatabaseBusyDetail;
     return error.toString();
   }
+
+  /// מסד הספרייה נעול על ידי חיבור אחר (חריגה ייעודית או SQLITE_BUSY גולמי).
+  static bool _isDatabaseBusy(Object error) =>
+      error is LibraryUpdateDatabaseBusyException || isSqliteBusy(error);
 
   /// חוסר מקום מהבדיקה המקדימה, או דיסק שהתמלא באמצע הכתיבה.
   static bool _isDiskFull(Object error) => switch (error) {

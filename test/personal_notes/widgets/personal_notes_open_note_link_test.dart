@@ -171,6 +171,26 @@ void main() {
     expect(navigated, [7]);
   });
 
+  testWidgets('דיאלוג ההערות דוחה ערכת קישורים שההערה אינה פותחת', (
+    tester,
+  ) async {
+    await pumpReader(tester);
+    showDialog<PersonalNoteLinkTarget>(
+      context: hostContext,
+      builder: (_) => const PersonalNoteLinkDialog(notes: []),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('הדבקת קישור'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'כתובת הקישור'),
+      'kitveihakodeshapp://book/78?index=55',
+    );
+    await tester.tap(find.text('הוסף'));
+    await tester.pumpAndSettle();
+    expect(find.text('קישור לא תקין או לא נתמך'), findsOneWidget);
+  });
+
   Future<void> tapLink(WidgetTester tester, String noteId) async {
     openNoteLink(
       hostContext,
