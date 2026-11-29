@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/foundation.dart';
@@ -26,7 +27,9 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/navigation/view/tab_search_menu.dart';
+import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart';
+import 'package:otzaria/personal_notes/widgets/personal_note_view_dialog.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/view/search_dialog.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -58,6 +61,7 @@ import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/widgets_exports.dart' show ActionButton;
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:provider/provider.dart';
+
 import '../app_report/app_report_test_fakes.dart';
 import '../helpers/memory_settings_cache.dart';
 
@@ -455,6 +459,50 @@ void main() {
       await tester.pump();
 
       expect(tab.toggleCommentatorsPaneNotifier.value, 0);
+    });
+
+    testWidgets('Ctrl+M בתוכן הערה לקריאה אינו סוגר את ההערה', (tester) async {
+      final note = PersonalNote(
+        id: 'read-only-note',
+        bookId: 'Test',
+        lineNumber: 1,
+        displayTitle: 'כותרת',
+        lastKnownLineNumber: null,
+        status: PersonalNoteStatus.located,
+        content: jsonEncode([
+          {'insert': 'תוכן ההערה\n'},
+        ]),
+        contentPlain: 'תוכן ההערה',
+        contentFormat: PersonalNoteContentFormat.quillDelta,
+        createdAt: DateTime(2025),
+        updatedAt: DateTime(2025),
+      );
+      await pumpEditor(
+        tester,
+        child: Builder(
+          builder: (context) => ActionButton.neutral(
+            text: 'פתיחת הערה',
+            onPressed: () => showPersonalNoteViewDialog(context, note),
+          ),
+        ),
+      );
+      await tester.tap(find.text('פתיחת הערה'));
+      await tester.pumpAndSettle();
+      final editor = tester.widget<quill.QuillEditor>(
+        find.byType(quill.QuillEditor),
+      );
+      editor.focusNode.requestFocus();
+      await tester.pump();
+      expect(editor.focusNode.hasFocus, isTrue);
+
+      final previousOpens = ToolsLauncherController.instance.openCount;
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PersonalNoteViewDialog), findsOneWidget);
+      expect(ToolsLauncherController.instance.openCount, previousOpens);
     });
   });
 
