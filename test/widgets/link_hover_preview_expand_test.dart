@@ -20,8 +20,10 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
+import 'package:otzaria/widgets/misc/ctrl_wheel_zoom.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
+import 'package:otzaria/widgets/misc/smooth_wheel_scroll.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -376,8 +378,19 @@ void main() {
       ('כהה', AppSeedColors.defaultDark, Brightness.dark),
       ('לבן', AppSeedColors.white, Brightness.light),
     ]) {
-      for (final size in [const Size(800, 600), const Size(360, 320)]) {
-        testWidgets('$name $size: טעינה, גלגלת, כותרת וקיבוע', (tester) async {
+      for (final (size, coveredAnchor, cursorBeforeLoad) in [
+        (const Size(800, 600), null, null),
+        (const Size(360, 320), null, null),
+        (const Size(800, 600), const Offset(400, 250), null),
+        (const Size(360, 320), const Offset(180, 230), null),
+        (const Size(800, 600), const Offset(400, 250), const Offset(410, 240)),
+      ]) {
+        final pointerScenario = cursorBeforeLoad != null
+            ? 'סמן שזז לפני הטעינה'
+            : coveredAnchor != null
+            ? 'עוגן מכוסה $coveredAnchor'
+            : 'עוגן מחוץ לחלונית';
+        testWidgets('$name $size $pointerScenario', (tester) async {
           tester.view.physicalSize = size;
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
@@ -401,6 +414,8 @@ void main() {
                 )
               : AppThemeData.dark(scheme, compactMenuMode: false);
           late BuildContext host;
+          var zoomed = 0;
+          var wheelSignals = 0;
           await tester.pumpWidget(
             BlocProvider<SettingsBloc>.value(
               value: settings,
@@ -413,17 +428,25 @@ void main() {
                   data: MediaQuery.of(context).copyWith(
                     textScaler: const TextScaler.linear(1.3),
                   ),
-                  child: child!,
+                  child: Listener(
+                    onPointerSignal: (_) => wheelSignals++,
+                    child: child!,
+                  ),
                 ),
                 home: Builder(
                   builder: (context) {
                     host = context;
                     return Scaffold(
-                      body: ListView.builder(
-                        controller: reader,
-                        itemExtent: 50,
-                        itemCount: 100,
-                        itemBuilder: (_, index) => Text('שורת הספר $index'),
+                      body: CtrlWheelZoom(
+                        onZoom: (_) => zoomed++,
+                        child: SmoothWheelScroll(
+                          child: ListView.builder(
+                            controller: reader,
+                            itemExtent: 50,
+                            itemCount: 100,
+                            itemBuilder: (_, index) => Text('שורת הספר $index'),
+                          ),
+                        ),
                       ),
                     );
                   },
@@ -432,6 +455,10 @@ void main() {
             ),
           );
           var opened = 0;
+          final anchor =
+              coveredAnchor ?? Offset(size.width - 20, size.height - 20);
+          final pointer = TestPointer(1, PointerDeviceKind.mouse);
+          await tester.sendEventToBinding(pointer.hover(anchor));
           LinkPreviewOverlay.show(
             host,
             link: Link(
@@ -441,14 +468,19 @@ void main() {
               index2: 1,
               connectionType: 'LINKER',
             ),
-            globalPosition: Offset(size.width - 20, size.height - 20),
+            globalPosition: anchor,
             hoverMode: true,
             onOpen: () => opened++,
           );
           await pumpFrames(tester);
           expect(find.byType(LoadingIndicator), findsOneWidget);
           expect(tester.takeException(), isNull);
-          provider.pending.complete(List.filled(120, 'תוכן הקישור').join(' '));
+          if (cursorBeforeLoad != null) {
+            await tester.sendEventToBinding(pointer.hover(cursorBeforeLoad));
+          }
+          provider.pending.complete(
+            List.filled(120, 'תוכן הקישור').join(' '),
+          );
           await pumpFrames(tester);
 
           expect(tester.takeException(), isNull);
@@ -473,17 +505,59 @@ void main() {
               .last;
           final position = tester.state<ScrollableState>(body).position;
           expect(position.maxScrollExtent, greaterThan(0));
+          if (coveredAnchor != null) {
+            expect(panel.contains(cursorBeforeLoad ?? coveredAnchor), isTrue);
+            await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+            await tester.sendEventToBinding(
+              pointer.scroll(const Offset(0, 50)),
+            );
+            await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+            expect(zoomed, 1);
+            expect(wheelSignals, 1);
+            expect(reader.offset, 0);
+            expect(position.pixels, 0);
+            await tester.sendEventToBinding(
+              pointer.scroll(const Offset(0, 50)),
+            );
+            expect(reader.offset, 0);
+            await pumpFrames(tester);
+            expect(reader.offset, closeTo(50, 0.5));
+            expect(wheelSignals, 2);
+            expect(position.pixels, 0);
+            reader.jumpTo(0);
+            await pumpFrames(tester);
+          }
           final title = find.byIcon(FluentIcons.open_24_regular);
           final titleTop = tester.getTopLeft(title);
-          final pointer = TestPointer(1, PointerDeviceKind.mouse);
+          if (coveredAnchor != null && size.width == 360) {
+            await tester.sendEventToBinding(pointer.down(coveredAnchor));
+            await tester.sendEventToBinding(pointer.up());
+          } else {
+            await tester.sendEventToBinding(
+              pointer.hover(tester.getCenter(body)),
+            );
+          }
           await tester.sendEventToBinding(
-            pointer.hover(tester.getCenter(body)),
+            pointer.scroll(const Offset(0, 100)),
           );
-          await tester.sendEventToBinding(pointer.scroll(const Offset(0, 100)));
           await pumpFrames(tester);
           expect(position.pixels, greaterThan(0));
           expect(reader.offset, 0);
           expect(tester.getTopLeft(title), titleTop);
+          if (coveredAnchor != null && size.width == 800) {
+            await tester.sendEventToBinding(
+              pointer.hover(const Offset(1, 1)),
+            );
+            await pumpFrames(tester);
+            expect(find.byType(LinkHoverPreviewContent), findsNothing);
+            return;
+          }
+          if (coveredAnchor != null) {
+            final wheelOffset = position.pixels;
+            await tester.drag(body, const Offset(0, -100));
+            await pumpFrames(tester);
+            expect(position.pixels, greaterThan(wheelOffset));
+          }
 
           await tester.tap(title);
           expect(opened, 1);
@@ -492,8 +566,10 @@ void main() {
           expect(find.byType(LinkHoverPreviewContent), findsOneWidget);
           final bodyOffset = position.pixels;
           await tester.sendEventToBinding(pointer.hover(const Offset(1, 1)));
-          await tester.sendEventToBinding(pointer.scroll(const Offset(0, 30)));
-          await tester.pump();
+          await tester.sendEventToBinding(
+            pointer.scroll(const Offset(0, 30)),
+          );
+          await pumpFrames(tester);
           expect(reader.offset, greaterThan(0));
           expect(position.pixels, bodyOffset);
           await tester.tapAt(Offset(size.width - 1, size.height - 1));

@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/models/links.dart';
@@ -54,6 +56,7 @@ class LinkPreviewOverlay {
       style: const _PanelStyle.floating(maxHeight: 420),
       onDismissed: onDismissed,
       hoverMode: hoverMode,
+      keepWheelOnAnchor: hoverMode,
     );
   }
 
@@ -121,6 +124,7 @@ class LinkPreviewOverlay {
     OverlayScrollAnchor? scrollAnchor,
     bool scrollOnPinOnly = false,
     bool captureScrollAnchor = true,
+    bool keepWheelOnAnchor = false,
   }) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return null;
@@ -150,6 +154,7 @@ class LinkPreviewOverlay {
         barrierBlocksBelow: barrierBlocksBelow,
         scrollAnchor: anchor,
         scrollOnPinOnly: scrollOnPinOnly,
+        wheelReaderOverlay: keepWheelOnAnchor ? overlay : null,
       ),
     );
     _liveSlots.add(slot);
@@ -323,6 +328,7 @@ class _LinkPreviewPanel extends StatefulWidget {
   /// בתצוגה שצמודה לתפריט העוגן נדרש רק לאחר קיבוע: התפריט עצמו קבוע
   /// במקומו בזמן הריחוף.
   final bool scrollOnPinOnly;
+  final OverlayState? wheelReaderOverlay;
 
   const _LinkPreviewPanel({
     required this.slot,
@@ -336,6 +342,7 @@ class _LinkPreviewPanel extends StatefulWidget {
     this.barrierBlocksBelow = false,
     this.scrollAnchor,
     this.scrollOnPinOnly = false,
+    this.wheelReaderOverlay,
   });
 
   @override
@@ -544,6 +551,17 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
     );
   }
 
+  Widget _pointerRegion(Widget child) {
+    final readerOverlay = widget.wheelReaderOverlay;
+    return readerOverlay == null
+        ? IgnorePointer(ignoring: !_visible, child: child)
+        : _LinkPreviewPointerRegion(
+            ignoring: !_visible,
+            readerOverlay: readerOverlay,
+            child: child,
+          );
+  }
+
   @override
   Widget build(BuildContext context) {
     final style = widget.style;
@@ -585,9 +603,8 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
           // בזמן המדידה הראשונית (טרם _visible) החלונית יושבת בפינה ב-hit-test
           // ומכסה את נקודת הריחוף — היה גונב את ה-hover מהעוגן ומזניק לולאת
           // סגירה-פתיחה (הבהוב). IgnorePointer מוציא אותה מ-hit-test עד שמוצבה.
-          child: IgnorePointer(
-            ignoring: !_visible,
-            child: Opacity(
+          child: _pointerRegion(
+            Opacity(
               opacity: _visible ? 1 : 0,
               child: MouseRegion(
                 onEnter: (_) => _cancelHide(),
@@ -622,6 +639,81 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _LinkPreviewPointerRegion extends IgnorePointer {
+  const _LinkPreviewPointerRegion({
+    required super.ignoring,
+    required super.child,
+    required this.readerOverlay,
+  });
+
+  final OverlayState readerOverlay;
+
+  @override
+  _RenderLinkPreviewPointerRegion createRenderObject(BuildContext context) =>
+      _RenderLinkPreviewPointerRegion(
+        ignoring: ignoring,
+        readerOverlay: readerOverlay,
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderLinkPreviewPointerRegion renderObject,
+  ) {
+    super.updateRenderObject(context, renderObject);
+    renderObject.readerOverlay = readerOverlay;
+  }
+}
+
+class _RenderLinkPreviewPointerRegion extends RenderIgnorePointer {
+  _RenderLinkPreviewPointerRegion({
+    required super.ignoring,
+    required this.readerOverlay,
+  });
+
+  OverlayState readerOverlay;
+  bool _engaged = false;
+  bool _routingToReader = false;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (_routingToReader || ignoring || !size.contains(position)) return false;
+    if (!_engaged) result.add(BoxHitTestEntry(this, position));
+    return hitTestChildren(result, position: position);
+  }
+
+  @override
+  void handleEvent(PointerEvent event, HitTestEntry entry) {
+    if (event is PointerDownEvent ||
+        (event is PointerHoverEvent && event.delta != Offset.zero)) {
+      _engaged = true;
+    }
+    if (_engaged || event is! PointerScrollEvent) return;
+    final overlay = readerOverlay.context.findRenderObject();
+    if (overlay is! RenderBox || !overlay.attached || !overlay.hasSize) return;
+
+    final readerHits = BoxHitTestResult();
+    _routingToReader = true;
+    try {
+      readerHits.addWithPaintTransform(
+        transform: overlay.getTransformTo(null),
+        position: event.position,
+        hitTest: (result, position) =>
+            overlay.hitTest(result, position: position),
+      );
+    } finally {
+      _routingToReader = false;
+    }
+    // הנתיב המשני מוגבל ל-overlay. ה-resolver יכריע פעם אחת בנתיב המקורי.
+    final binding = GestureBinding.instance;
+    binding.dispatchEvent(event.original ?? event, readerHits);
+    binding.pointerSignalResolver.register(
+      event,
+      (signal) => signal.respond(allowPlatformDefault: true),
     );
   }
 }
