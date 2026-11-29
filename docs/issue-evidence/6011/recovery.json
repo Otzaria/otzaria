@@ -1,7 +1,7 @@
 {
   "issue": 6011,
   "repository": "Otzaria/otzaria",
-  "status": "restored_reviewed_remote_wip_waiting6278_ci",
+  "status": "restored_reviewed_remote_wip_declared_base_only_waiting6278_ci",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
   "productionCommit": "6aab962bc2364a0710fe6d268d4854c4f638d4ee",
   "productionTree": "7903900f32d6e1751e23d50a3c9c43feb263e8df",
@@ -248,11 +248,11 @@
     "scope": "Investigate per-book text width extension. Copy-format preference was explicitly rejected in maintainer comment7247934137 and must remain unchanged. Parent authorized routine engineering judgment; width is NOT finally blocked just because comment said maybe. If width only fixed, Refs6195 with partial scope."
   },
   "restoredAttempt": {
-    "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-    "head": "c4cbbbecc522dcee73616e0a859feff5aaedab21",
-    "tree": "d87faf94dcf4f2acd154d0680af1dba1fa39d6ba",
+    "base": "8a7c1acb2643548542b4e0ec1f00b8e0180280b3",
+    "head": "d6e94986debec75b747afcb8f5293bc21753a2f3",
+    "tree": "327f414538606060b606f184ee045b41bd25c10a",
     "branch": "codex/6011-section-source-links",
-    "updatedAt": "2026-11-29T13:31:07.646Z",
+    "updatedAt": "2026-11-29T14:00:56.541Z",
     "paths": [
       "lib/text_book/utils/inline_section_markers.dart",
       "lib/text_book/utils/section_source_links.dart",
@@ -265,19 +265,19 @@
     "testFiles": [
       {
         "path": "test/text_book/utils/section_source_links_test.dart",
-        "tests": 17
+        "tests": 19
       },
       {
         "path": "test/text_book/view/section_source_link_test.dart",
-        "tests": 28
+        "tests": 38
       }
     ],
-    "validation": "API compare support head→WIP is ahead with exact support merge base and only seven feature files. Feature source and tests unchanged; no local or CI execution of restored 45 tests yet.",
-    "peerReview": "Worker C read production and restored tests at4f9a6c18: no production/identity issue; recommended mount-failure cleanup, implemented in27800ebc. Pointer fixture expanded in5e47dd8d to both readers x three themes x widths360/720 x text scale1.3.",
+    "validation": "57 restored tests have not been run locally or by CI; peer C read declared-base guards and regressions clean. No claim from lost interrupted11-entrypoint run.",
+    "peerReview": "C clean on aebb496345963513682b61dc22e5c75b060657ae, including provenance removal without contentIdentityKey change and both-reader hover/tap guards.",
     "support": "Current dev341c includes6250/6249/6265. Merge preserves6278 support ancestry throughdca4. Exactly7 feature files differ from support; their blobs are unchanged.",
     "screenshots": "Old PNGs lost with executor. No new screenshots or local formatter/pre-commit execution claimed.",
     "publicationGate": "PR6278 must finish full exact-head CI and becomeReady before opening this PR.",
-    "mergedSupport": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
+    "mergedSupport": "08e0fa9af15d73a2c8d1e37a1aabbefb3c4c4f73",
     "baseUpdateProof": [
       {
         "path": "lib/text_book/utils/inline_section_markers.dart",
@@ -315,8 +315,28 @@
         "after": null
       }
     ],
-    "supportHead": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
+    "supportHead": "08e0fa9af15d73a2c8d1e37a1aabbefb3c4c4f73",
     "supportPR": 6278,
-    "supportCI": "https://github.com/Otzaria/otzaria/actions/runs/46267750454"
-  }
+    "supportCI": "https://github.com/Otzaria/otzaria/actions/runs/46269277936",
+    "currentContract": "Only an unambiguous virtual SOURCE link with baseProvenance==2 decorates a section label and resolves its old URL. Values0/1/3 and quoted-source-only remain plain. General source menu behavior unchanged.",
+    "knownLimitation": "Real bases lacking declared provenance2, including Tur example from6214, remain plain; absence ofprovenance2 is not proof of no base.",
+    "closingKeyword": "Refs #6011",
+    "proof": {
+      "repository": "Otzaria/SeforimLibrary",
+      "ref": "5e1945856c573989fecde0838367214ef699d98e",
+      "path": "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinksImporter.kt",
+      "rule": "computeBaseProvenance returns2 only for stored source in stored target's sefariaDeclaredBaseTextBookIds;1 title-inferred;0 includes unknown/other inference. Reader copies column unchanged.",
+      "limitation": "Does not identify true unrecorded bases at0. Section labels without explicit2 remain plain; global SOURCE actions unchanged."
+    },
+    "featureBlobs": {
+      "lib/text_book/utils/inline_section_markers.dart": "eadc8ff0609cd31bb85e6b3c44920858c3a6ebe0",
+      "lib/text_book/utils/section_source_links.dart": "b2f6958bd15fe05320262840a44c42f2809e1f22",
+      "lib/text_book/view/combined_view/combined_book_screen.dart": "187762cc08658a4cebee0b2feba0c7260c733f28",
+      "lib/text_book/view/page_shape/simple_text_viewer.dart": "3818d8568912ed9f69f9585bab59cad3ea9176b0",
+      "lib/text_book/view/sibling_commentaries_menu.dart": "01f658f6c4b6818be9b91d97a937b955e1911b61",
+      "test/text_book/utils/section_source_links_test.dart": "4f9ed422b5a59c05a7335fa037948ea75fcc173d",
+      "test/text_book/view/section_source_link_test.dart": "c39eb2e4804541eee9541fce139ede1599ed1943"
+    }
+  },
+  "architectureHistoryWarning": "The original recovery description predates maintainer evidence on6214. Current feature contract below supersedes rank-only source assumptions; historical executed tests are not proof of restored57tests."
 }

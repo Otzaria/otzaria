@@ -1,0 +1,7 @@
+{
+  "repository": "Otzaria/SeforimLibrary",
+  "ref": "5e1945856c573989fecde0838367214ef699d98e",
+  "path": "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinksImporter.kt",
+  "rule": "computeBaseProvenance returns2 only for stored source in stored target's sefariaDeclaredBaseTextBookIds;1 title-inferred;0 includes unknown/other inference. Reader copies column unchanged.",
+  "limitation": "Does not identify true unrecorded bases at0. Section labels without explicit2 remain plain; global SOURCE actions unchanged."
+}

@@ -1,8 +1,8 @@
 {
   "issue": 6011,
-  "head": "c4cbbbecc522dcee73616e0a859feff5aaedab21",
-  "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-  "asOf": "2026-11-29T13:31:07.646Z",
+  "head": "d6e94986debec75b747afcb8f5293bc21753a2f3",
+  "base": "8a7c1acb2643548542b4e0ec1f00b8e0180280b3",
+  "asOf": "2026-11-29T14:00:56.541Z",
   "prs": [
     {
       "number": 6273,
@@ -133,7 +133,7 @@
     "6273Wip": "WorkerA published4aa37195 afterward: commentary-card reveal/notifier lifecycle, reviewed separately; source URI handler unaffected",
     "6162section8Wip": "WorkerC confirmed commentator-tab/PDF/TopBar/order helper only, no reader anchor changes"
   },
-  "supportHead": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
+  "supportHead": "08e0fa9af15d73a2c8d1e37a1aabbefb3c4c4f73",
   "supportMerge": {
     "head": "c4cbbbecc522dcee73616e0a859feff5aaedab21",
     "base": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
@@ -159,5 +159,7 @@
       ]
     },
     "remainingPaths": "unchanged"
-  }
+  },
+  "pendingLiveRefresh": "Historical overlap records retained; refresh all live heads before publication.",
+  "currentContract": "Only an unambiguous virtual SOURCE link with baseProvenance==2 decorates a section label and resolves its old URL. Values0/1/3 and quoted-source-only remain plain. General source menu behavior unchanged."
 }

@@ -1,6 +1,6 @@
 {
   "worker": "worker_b",
-  "asOf": "2026-11-29T12:55:19.452Z",
+  "asOf": "2026-11-29T14:00:56.541Z",
   "repository": "Otzaria/otzaria",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
   "executionStatus": "local executor unavailable; all56 remote preflight complete. Manager authorized API implementation and existing CI for suitable focused changes; no local uncompleted test run is counted as success.",
@@ -531,7 +531,14 @@
         "state": "open",
         "assignees": [],
         "updatedAt": "2026-11-28T20:39:41Z"
-      }
+      },
+      "currentOutcome": "covered_by_active_external_pr",
+      "existingPR": {
+        "url": "https://github.com/Otzaria/otzaria/pull/6289",
+        "head": "ed99bb5314344977f0465b55e1d9766eb2a6ced1",
+        "scope": "Per-tab commentary pane state; source PR live body read. Existing independent implementation; no duplicate work."
+      },
+      "checkedAt": "2026-11-29T13:53:47.009Z"
     },
     {
       "number": 4465,
@@ -656,7 +663,14 @@
         "state": "open",
         "assignees": [],
         "updatedAt": "2026-11-26T18:51:18Z"
-      }
+      },
+      "currentOutcome": "covered_by_active_external_pr",
+      "existingPR": {
+        "url": "https://github.com/Otzaria/otzaria/pull/6283",
+        "head": "87740516",
+        "scope": "Parent live coverage map:implements4003. Read live PR before any implementation."
+      },
+      "checkedAt": "2026-11-29T13:53:10.762Z"
     },
     {
       "number": 3775,

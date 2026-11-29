@@ -2,8 +2,8 @@
   {
     "issue": 6278,
     "kind": "pr_ci",
-    "head": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
-    "status": "Draft; all4432functionalCIpassed, finalformatter-onlyCI46267750454inprogress",
+    "head": "08e0fa9af15d73a2c8d1e37a1aabbefb3c4c4f73",
+    "status": "Draft; final exact-head Flutter active. Shared Windows Signing Guard failure owned by worker C; no parallel patch.",
     "priority": 1
   },
   {
@@ -13,15 +13,15 @@
     "status": "merged_by_maintainer_followup6278_ci",
     "priority": 0,
     "merge": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-    "followupHead": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
+    "followupHead": "08e0fa9af15d73a2c8d1e37a1aabbefb3c4c4f73",
     "followupPR": 6278
   },
   {
     "issue": 6011,
     "kind": "issue",
-    "head": "c4cbbbecc522dcee73616e0a859feff5aaedab21",
+    "head": "d6e94986debec75b747afcb8f5293bc21753a2f3",
     "branch": "codex/6011-section-source-links",
-    "status": "restored_reviewed_unrun_waiting6278",
+    "status": "57 restored tests unrun; C review clean; explicit declared base only; waiting6278Ready",
     "priority": 2
   },
   {
@@ -29,7 +29,7 @@
     "kind": "follow_up",
     "scope": "Explicit select-new-location action preserving attached-library identity and preferences when portable root does not move",
     "research": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357",
-    "status": "authorized_preflight_after6011",
+    "status": "standalone_linked_file_design_in_progress_no_code",
     "priority": 3
   },
   {
@@ -81,6 +81,12 @@
     "kind": "partial_issue_follow_up",
     "scope": "Remaining indexing/storage diagnosis beyond informational UI covered by6254; measure where needed",
     "status": "research_and_coverage_review_queued",
+    "priority": 5
+  },
+  {
+    "issue": 6287,
+    "kind": "new_issue_preflight",
+    "status": "live open/unassigned/no research comments; SOURCE links for Magen Avraham before siman8 require data diagnosis; no implementation yet",
     "priority": 5
   }
 ]
