@@ -546,8 +546,15 @@ Future<void> main() async {
 
   group('ברירת המחדל השמורה חלה על חיפוש חדש בספר (issue #1937)', () {
     tearDown(() {
-      SearchDefaults.saveDistanceDefault(0, mode: SearchMode.exact);
-      SearchDefaults.saveExactDefaults(const {});
+      SearchDefaults.saveDistanceDefault(
+        0,
+        mode: SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      );
+      SearchDefaults.saveExactDefaults(
+        const {},
+        scope: SearchDefaultsScope.inBook,
+      );
     });
 
     testWidgets('בלי ברירת מחדל שמורה ההקלדה נשארת חיפוש מקומי', (
@@ -572,7 +579,11 @@ Future<void> main() async {
     });
 
     testWidgets('מרווח שנקבע כברירת מחדל חל על הקלדה בספר', (tester) async {
-      SearchDefaults.saveDistanceDefault(3, mode: SearchMode.exact);
+      SearchDefaults.saveDistanceDefault(
+        3,
+        mode: SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      );
       final repository = _RecordingSearchRepository(results: const []);
       final harness = await pumpSearchView(
         tester,
@@ -589,7 +600,11 @@ Future<void> main() async {
     testWidgets(
       'מרווח שמור אינו חוסם חלק ממילה בשאילתה של מילה אחת (issue #3501)',
       (tester) async {
-        SearchDefaults.saveDistanceDefault(3, mode: SearchMode.exact);
+        SearchDefaults.saveDistanceDefault(
+          3,
+          mode: SearchMode.exact,
+          scope: SearchDefaultsScope.inBook,
+        );
         final repository = _RecordingSearchRepository(results: const []);
         final simpleQueries = <String>[];
         final harness = await pumpSearchView(
@@ -614,9 +629,21 @@ Future<void> main() async {
     testWidgets(
       'מצב מתקדם שמור אינו חוסם חלק ממילה בשאילתה של מילה אחת (issue #4078)',
       (tester) async {
-        SearchDefaults.saveModeDefault(SearchMode.advanced);
-        SearchDefaults.saveDistanceDefault(10, mode: SearchMode.advanced);
-        addTearDown(() => SearchDefaults.saveModeDefault(SearchMode.exact));
+        SearchDefaults.saveModeDefault(
+          SearchMode.advanced,
+          scope: SearchDefaultsScope.inBook,
+        );
+        SearchDefaults.saveDistanceDefault(
+          10,
+          mode: SearchMode.advanced,
+          scope: SearchDefaultsScope.inBook,
+        );
+        addTearDown(
+          () => SearchDefaults.saveModeDefault(
+            SearchMode.exact,
+            scope: SearchDefaultsScope.inBook,
+          ),
+        );
         final repository = _RecordingSearchRepository(results: const []);
         final harness = await pumpSearchView(
           tester,
@@ -637,9 +664,21 @@ Future<void> main() async {
     testWidgets(
       'מרווח ו"בכל סדר" שמורים: החזרת מצב ה-bloc אינה מחזירה מילה אחת למנוע',
       (tester) async {
-        SearchDefaults.saveDistanceDefault(3, mode: SearchMode.exact);
-        SearchDefaults.saveAnyOrderDefault(true);
-        addTearDown(() => SearchDefaults.saveAnyOrderDefault(false));
+        SearchDefaults.saveDistanceDefault(
+          3,
+          mode: SearchMode.exact,
+          scope: SearchDefaultsScope.inBook,
+        );
+        SearchDefaults.saveAnyOrderDefault(
+          true,
+          scope: SearchDefaultsScope.inBook,
+        );
+        addTearDown(
+          () => SearchDefaults.saveAnyOrderDefault(
+            false,
+            scope: SearchDefaultsScope.inBook,
+          ),
+        );
         final repository = _RecordingSearchRepository(results: const []);
         final harness = await pumpSearchView(
           tester,
@@ -661,9 +700,21 @@ Future<void> main() async {
     testWidgets(
       '"בכל סדר" שמור נשאר אחרי הד ה-bloc של מילה אחת (issue #3690)',
       (tester) async {
-        SearchDefaults.saveDistanceDefault(3, mode: SearchMode.exact);
-        SearchDefaults.saveAnyOrderDefault(true);
-        addTearDown(() => SearchDefaults.saveAnyOrderDefault(false));
+        SearchDefaults.saveDistanceDefault(
+          3,
+          mode: SearchMode.exact,
+          scope: SearchDefaultsScope.inBook,
+        );
+        SearchDefaults.saveAnyOrderDefault(
+          true,
+          scope: SearchDefaultsScope.inBook,
+        );
+        addTearDown(
+          () => SearchDefaults.saveAnyOrderDefault(
+            false,
+            scope: SearchDefaultsScope.inBook,
+          ),
+        );
         final repository = _RecordingSearchRepository(results: const []);
         final harness = await pumpSearchView(
           tester,
@@ -686,7 +737,9 @@ Future<void> main() async {
     testWidgets('אפשרויות שנקבעו כברירת מחדל חלות על כל מילה בשאילתה שהוקלדה', (
       tester,
     ) async {
-      SearchDefaults.saveExactDefaults(const {'קידומות דקדוקיות': true});
+      SearchDefaults.saveExactDefaults(const {
+        'קידומות דקדוקיות': true,
+      }, scope: SearchDefaultsScope.inBook);
       final repository = _RecordingSearchRepository(results: const []);
       final harness = await pumpSearchView(
         tester,
@@ -885,8 +938,15 @@ Future<void> main() async {
   );
 
   testWidgets('עריכת חיפוש מתקדם משוחזר משמרת את ההגדרות', (tester) async {
-    SearchDefaults.saveModeDefault(SearchMode.exact);
-    SearchDefaults.saveDistanceDefault(0, mode: SearchMode.exact);
+    SearchDefaults.saveModeDefault(
+      SearchMode.exact,
+      scope: SearchDefaultsScope.inBook,
+    );
+    SearchDefaults.saveDistanceDefault(
+      0,
+      mode: SearchMode.exact,
+      scope: SearchDefaultsScope.inBook,
+    );
     final repository = _RecordingSearchRepository(results: const []);
     final harness = await pumpSearchView(
       tester,
@@ -1371,10 +1431,22 @@ Future<void> main() async {
     testWidgets('השאילתה מתוצאה גלובלית נושאת את מקורה רק עד שנערכת', (
       tester,
     ) async {
+      SearchDefaults.saveModeDefault(SearchMode.advanced);
+      SearchDefaults.saveDistanceDefault(9, mode: SearchMode.advanced);
+      SearchDefaults.saveModeDefault(
+        SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      );
+      SearchDefaults.saveDistanceDefault(
+        3,
+        mode: SearchMode.exact,
+        scope: SearchDefaultsScope.inBook,
+      );
       final harness = await pumpSearchView(
         tester,
         searchRepository: _RecordingSearchRepository(results: const []),
         initialQuery: 'שמים',
+        searchDistance: 5,
         searchOrigin: InBookSearchOrigin.globalResult,
         simpleSearchRunner: noResults,
       );
@@ -1386,6 +1458,7 @@ Future<void> main() async {
         harness.bloc.searchTextUpdates.last.searchOrigin,
         InBookSearchOrigin.globalResult,
       );
+      expect(harness.bloc.searchTextUpdates.last.searchDistance, 5);
 
       await harness.type('ארץ');
       await harness.settle();
@@ -1393,6 +1466,9 @@ Future<void> main() async {
         harness.bloc.searchTextUpdates.last.searchOrigin,
         InBookSearchOrigin.inBook,
       );
+      expect(harness.bloc.searchTextUpdates.last.searchMode, SearchMode.exact);
+      expect(harness.bloc.searchTextUpdates.last.searchDistance, 3);
+      expect(SearchDefaults.loadModeDefault(), SearchMode.advanced);
     });
 
     testWidgets('איפוס מבטל את ההורשה ומשאיר את מתג מילים שלמות', (
