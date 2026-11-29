@@ -252,6 +252,9 @@ class SettingsRepository {
   /// CSV של סדר הכלים המובנים שהמשתמש קבע. הסדר משמעותי — אינו ממוין.
   static const String keyBuiltInToolsOrder = 'key-builtin-tools-order';
 
+  /// מצב התצוגה במשגר, בנפרד מסדר הגרירה האישי.
+  static const String keyToolsSortMode = 'key-tools-sort-mode';
+
   // Protected Mode Settings
   static const String keyProtectedModeEnabled = 'key-protected-mode-enabled';
   static const String keyProtectedModePasswordHash =
@@ -424,6 +427,7 @@ class SettingsRepository {
     keyBundledPluginsUpgradeCheckedVersion,
     keyBuiltInToolsPinnedToNavRail,
     keyBuiltInToolsOrder,
+    keyToolsSortMode,
     keyProtectedModeEnabled,
     keyProtectedModePasswordHash,
     keyCalendarNotificationsEnabled,
