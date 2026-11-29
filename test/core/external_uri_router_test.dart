@@ -484,6 +484,7 @@ void main() {
           'kitveihakodeshapp://book/',
           'kitveihakodeshapp://book',
           'kitveihakodeshapp://book/1.5',
+          'kitveihakodeshapp://book/%F9?index=4',
         ]) {
           expect(
             ExternalUriRouter.parseUri(Uri.parse(raw)),
@@ -531,6 +532,7 @@ void main() {
           'בראשית',
           'https://example.com/book/1',
           'kitveihakodeshapp://book/abc',
+          'kitveihakodeshapp://book/%F9?index=4',
           'kitveihakodeshapp://',
           'kitveihakodeshapp:/book/1',
           'xkitveihakodeshapp://book/1',

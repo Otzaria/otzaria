@@ -993,6 +993,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
   /// מנסה לטפל בקישור ישיר — מחזיר true אם הטיפול הצליח.
   /// השדה מנוקה ודיאלוג נסגר רק לאחר אימות הצלחת הטיפול.
   Future<bool> _tryHandleDeepLink(String text) async {
+    if (_openingResults || !_dialogIsCurrent) return false;
     final uri = Uri.tryParse(text.trim());
     if (uri == null) return false;
     final normalized = ExternalUriRouter.normalizeUri(uri);
@@ -1012,16 +1013,20 @@ class _FindRefDialogState extends State<FindRefDialog> {
       return true;
     }
 
-    final handled = await _host.handleDeepLink(normalized.toString());
-
-    if (handled && mounted) {
-      final focusRepository = context.read<FocusRepository>();
-      focusRepository.findRefSearchController.clear();
-      BlocProvider.of<FindRefBloc>(context).add(const SearchRefRequested(''));
-      BlocProvider.of<FindRefBloc>(context).add(ClearSearchRequested());
-      Navigator.of(context).pop();
+    final navigator = Navigator.of(context);
+    _openingResults = true;
+    try {
+      final handled = await _host.handleDeepLink(normalized.toString());
+      if (handled && _dialogIsCurrent) {
+        _focus.findRefSearchController.clear();
+        _findRefBloc.add(const SearchRefRequested(''));
+        _findRefBloc.add(ClearSearchRequested());
+        navigator.pop();
+      }
+      return handled;
+    } finally {
+      _openingResults = false;
     }
-    return handled;
   }
 
   /// פותח את דיאלוג החיפוש עם [query] מוכן בשדה — ללא הרצת חיפוש.

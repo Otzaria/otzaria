@@ -1223,6 +1223,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   }) {
     return DatabaseLibraryProvider.operationQueue.enqueue(() async {
       await initializeSqliteTempDirectory();
+      _throwIfCancelled(isCancelled);
       final report = LibraryUpdateLockReport(
         runId: runId,
         fromVersion: step.fromVersion,
@@ -1280,6 +1281,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         if (!concurrentReads) {
           await _requireWriteLock(dbPath, report, isCancelled);
         }
+        _throwIfCancelled(isCancelled);
         // ללא גיבוי מלא: ה-apply עטוף ב-transaction יחיד של SQLite, אז קריסה
         // באמצע מתגלגלת אחורה אוטומטית — ה-DB תמיד נשאר תקין (מקור או יעד).
         applyStarted = true;
@@ -1316,15 +1318,14 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         if (error is sqlite3.SqliteException && error.resultCode == 8) {
           throw LibraryUpdateReadOnlyException(p.dirname(dbPath));
         }
+        final sqliteError = sqliteBusyCause(error);
         busyFailure = switch (error) {
           LibraryUpdateDatabaseBusyException() => error,
-          _ when isSqliteBusy(error) => LibraryUpdateDatabaseBusyException(
+          _ when sqliteError != null => LibraryUpdateDatabaseBusyException(
             stage: 'apply',
-            primaryCode: sqliteBusyCode,
-            extendedCode: error is sqlite3.SqliteException
-                ? error.extendedResultCode
-                : null,
-            cause: error,
+            primaryCode: sqliteError.resultCode,
+            extendedCode: sqliteError.extendedResultCode,
+            cause: sqliteError,
           ),
           _ => null,
         };
@@ -1410,6 +1411,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
         ));
         return;
       } on sqlite3.SqliteException catch (error, stackTrace) {
+        _throwIfCancelled(isCancelled);
         report.writeLockAttempts.add((
           acquired: false,
           code: error.resultCode,

@@ -379,7 +379,12 @@ class ExternalUriRouter {
     if (scheme != _zayitScheme && scheme != _kitveiHaKodeshScheme) return null;
     if (uri.host.toLowerCase() != 'book') return null;
 
-    final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    final List<String> segments;
+    try {
+      segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    } on FormatException {
+      return null;
+    }
     if (segments.isEmpty) return null;
     final bookId = int.tryParse(segments[0]);
     if (bookId == null || bookId <= 0) return null;
