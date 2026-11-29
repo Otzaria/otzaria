@@ -56,7 +56,8 @@ fi
 gpg --homedir "$home" --batch --armor --export "$primary" >"$home/public.asc"
 rpmkeys --dbpath "$rpmdb" --import "$home/public.asc"
 
-sign_cmd="%{__gpg} gpg --homedir $home --batch --no-verbose --no-armor --pinentry-mode loopback --passphrase-file $home/pass --no-secmem-warning -u %{_gpg_name} -sbo %{__signature_filename} %{__plaintext_filename}"
+# rpm >= 4.15 runs the macro through the shell: no separate argv[0] token before the options.
+sign_cmd="%{__gpg} --homedir $home --batch --no-verbose --no-armor --pinentry-mode loopback --passphrase-file $home/pass --no-secmem-warning -u %{_gpg_name} -sbo %{__signature_filename} %{__plaintext_filename}"
 for pkg in "${packages[@]}"; do
   rpmsign --define "_gpg_path $home" --define "_gpg_name $subkey!" \
           --define "__gpg_sign_cmd $sign_cmd" --addsign "$pkg" >/dev/null

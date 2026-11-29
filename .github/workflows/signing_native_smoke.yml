@@ -217,7 +217,7 @@ jobs:
           <key>CFBundleName</key><string>Otzaria</string><key>CFBundleVersion</key><string>1</string></dict></plist>
           EOF
           cd ..
-          codesign --force --sign - "$app/Contents/Frameworks/libx.dylib"
+          codesign --force --sign - "$app/Contents/Frameworks/libx.dylib" "$app/Contents/Frameworks/Foo.framework" "$app/Contents/MacOS/zstd" "$app/Contents/MacOS/otzaria-atomic-swap"
           codesign --force --sign - "$app"
           codesign --verify --deep --strict "$app"
 
@@ -388,6 +388,11 @@ jobs:
             -dname "CN=Otzaria Test" -keyalg RSA -keysize 3072 -validity 365 >/dev/null 2>&1
           keytool -genkeypair -keystore other.jks -storepass testpass1 -keypass testpass1 -alias o \
             -dname "CN=Someone Else" -keyalg RSA -keysize 3072 -validity 365 >/dev/null 2>&1
+          # apksigner insists on a binary AndroidManifest.xml: let aapt2 make one.
+          aapt2=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 | sort -V | tail -1)
+          jar=$(ls -d "$ANDROID_SDK_ROOT"/platforms/android-*/android.jar | sort -V | tail -1)
+          printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.otzaria.smoke"><application/></manifest>' >AndroidManifest.xml
+          "$aapt2" link -o unsigned.apk --manifest AndroidManifest.xml -I "$jar" --min-sdk-version 24 --target-sdk-version 34
           printf 'dex' >classes.dex && zip -q unsigned.apk classes.dex
           "$apksigner" sign --ks test.jks --ks-pass pass:testpass1 --min-sdk-version 24 --in unsigned.apk --out good.apk
           "$apksigner" sign --ks other.jks --ks-pass pass:testpass1 --min-sdk-version 24 --in unsigned.apk --out other.apk
