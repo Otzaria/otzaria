@@ -1,6 +1,6 @@
 {
   "worker": "worker_b",
-  "asOf": "2026-11-29T09:59:28.691Z",
+  "asOf": "2026-11-29T10:03:18.801Z",
   "repository": "Otzaria/otzaria",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
   "executionStatus": "local executor unavailable; read-only remote preflight, no new code PR",
@@ -323,21 +323,141 @@
         "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/.github/workflows/pdf_mobile_export_android.yml"
       ],
       "next": "Implement shared/reused 429-only build wrapper with bounded60/120s backoff, complete per-attempt log artifact, fake-process tests429→success/persistent429/404/compiler error; run actual PDF workflow. Inspect newer iOS/plugin lifecycle log entries separately and do not treat all ledger reports as the same cause. Do not loosen assertions or add blind reruns."
+    },
+    {
+      "number": 5038,
+      "status": "blocked-missing-original-index-open-error",
+      "reason": "The intentional temporary-index pause is downstream of failure to open the disk index, not a pause-state bug. Merged4783 records Search Index Open Failure with original error, stack and path; that logger remains in current dev. No error/stack or local/external/synced path identity was supplied after the diagnosis.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/5038#issuecomment-6927093911",
+        "https://github.com/Otzaria/otzaria/pull/4783",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/data/data_providers/tantivy_data_provider.dart"
+      ],
+      "next": "Use an authorized diagnostic log to distinguish permissions, lock, corrupt index or missing path; repair the actual failure and verify restart. Do not index into temporary storage or remove the protective pause. Similar library-update permissions report5043 is not proven identical."
+    },
+    {
+      "number": 4986,
+      "status": "conditional-coverage-merged-pr-retest-needed",
+      "pr": 5967,
+      "mergeCommit": "226bcabae39cabc43ff739e1f9b06272272c3716",
+      "reason": "Merged5967 fixes the exact divergence for attached books with embedded rows and a missing/different sidecar file. Current provider still prefers stored rows for attached commentary. Research verified the four real Rashi Genesis lines and links in v41. Reporter source identity/installed library/build are unknown, so official versus attached-file case cannot be inferred from screenshots.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4986#issuecomment-7245076047",
+        "https://github.com/Otzaria/otzaria/pull/5967",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/data/data_providers/database_library_provider.dart"
+      ],
+      "next": "No duplicate reader fix until current repro identifies source/book/fileType/filePath/stored rows/link.targetSource in both openings. Preserve embedded-versus-file fallback and sparse/missing-range tests."
+    },
+    {
+      "number": 4932,
+      "status": "candidate-mechanism-already-fixed-retest-needed",
+      "pr": 5309,
+      "mergeCommit": "5d52de23739df80f61dbf88f6c022ea74df11a94",
+      "reason": "Merged5309 separates DNS SocketException/timeout/empty replies from actual AttachedUpdateHostRejected. Current dev policy preserves that distinction and rejects nonpublic redirects. Screenshot error is compatible with historical misclassification, but no failing URL/DNS/log proves that cause in the reported installation.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4932#issuecomment-7245147327",
+        "https://github.com/Otzaria/otzaria/pull/5309",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/attached_libraries/repository/update/attached_update_host_policy.dart"
+      ],
+      "next": "No duplicate fix or blanket GitHub exemption. Current failing URL/redirect and precise rejection/network log are needed; preserve private IP/HTTP/explicit IP negative tests."
+    },
+    {
+      "number": 4901,
+      "status": "candidate-upstream-linker-attribution-fix",
+      "repository": "Otzaria/LinkerToOtzaria",
+      "reason": "Research proves three missing references in Arukh LaNer Yevamot line352 are absent in exact v41 linker output, although pinned NER recognizes all4. Acronym guard rejects א״כ/לענ״ד, and Dicta fallback loses source-work identity; removing the guard alone misroutes self-reference to Bavli. OpenPR17 changes nearby relative-reference recovery but does not cover this paragraph/Dicta self-attribution contract.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4901#issuecomment-7245538363",
+        "https://github.com/Otzaria/LinkerToOtzaria/pull/17",
+        "https://github.com/Otzaria/LinkerToOtzaria/blob/main/src/link_books.py"
+      ],
+      "next": "Coordinate with PR17; preserve Dicta work identity plus daf map, distinguish connective acronyms from named works, and run the full real resolver on all4references with negative ownership controls. Regenerate/import output; do not patch app anchors or source wording. Repository push:false, so any contribution needs a legitimate writable personal fork, not an ACL workaround.",
+      "currentSource": "Current main already has a discourse-abbreviation set containing א״כ and explicit self-writing recognition; however process_batch still sets relative_source=None for non-Sefaria/Dicta input. Therefore replay current source before assuming every historical filter behavior persists. PR17 is by Y-PLONI and concerns other recovery cases, so coordination is required."
+    },
+    {
+      "number": 4888,
+      "status": "assigned-existing-pr",
+      "assignee": "Y-PLONI",
+      "pr": 6242,
+      "reason": "Live issue is explicitly assigned to Y-PLONI. Existing PR6242 is already associated with the Android plugin saving gap; no new B work should duplicate the assigned implementation.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4888",
+        "https://github.com/Otzaria/otzaria/pull/6242"
+      ],
+      "next": "Track the assigned PR. The older all-files permission explanation is not the complete problem; preserve the research's Android URI/host-confirmed save contract."
+    },
+    {
+      "number": 4614,
+      "status": "candidate-link-target-report-draft",
+      "reason": "Existing report action reports target book text, but lacks origin link identity and proposed more precise destination. Research provides a bounded extension of the existing report draft, requiring no new server or automatic rewrite. No matching open PR was found in current snapshot.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4614#issuecomment-7247181495"
+      ],
+      "next": "Pass source book/location, exact anchor identity/text, current target/range, and editable proposed target into existing report flow; preserve draft and explicit submission. Validate duplicate anchors, attached versus official identity, source≠target and cancellation/lifecycle. Coordinate existing report seed work6251 and pending note popup reporting5891. Do not auto-narrow valid chapter links."
+    },
+    {
+      "number": 4560,
+      "status": "candidate-per-tab-commentary-pane-snapshot",
+      "reason": "Merged5461 preserves explicit commentator selections including an empty list. The remaining side-commentary pane open state is local _paneOpen and is absent from TextBookTab snapshot; showLeftPane is navigation and isPinned is the whole tab. General auto-open and PR6220's per-book default do not preserve different pane states across tabs of the same book.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4560#issuecomment-7245448119",
+        "https://github.com/Otzaria/otzaria/pull/5461",
+        "https://github.com/Otzaria/otzaria/pull/6220"
+      ],
+      "next": "Add nullable explicit pane-open snapshot state to text tab/duplication/workspaces; restored true/false outranks auto-open, absent preserves current global/per-book defaults. Cover three same-book tabs, delayed commentators, empty selection, manual close and modes without side pane. Review layering with6220 instead of copying its per-book preference."
+    },
+    {
+      "number": 4465,
+      "status": "blocked-missing-plugin-and-symptom",
+      "reason": "Issue says only plugins do not open, 'copied', and 'on computer'. Maintainer already asked plugin name, actual failure state and whether copied manually; no answer or public log exists. It cannot be distinguished between invalid installation, missing dependency, WebView startup, permissions or plugin error.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4465#issuecomment-7003786238"
+      ],
+      "next": "Needs a named plugin/version, copy/install procedure and actual error/log for a faithful reproduction. No speculative broad plugin startup change and no repeat contact."
+    },
+    {
+      "number": 4451,
+      "status": "candidate-opt-in-selection-actions-scope-review",
+      "reason": "Maintainer did not endorse automatically opening the full context menu, but suggested a smaller set of controls. Existing readers deliberately suppress Flutter selection toolbar and already have a quick-action row. A default-off opt-in for that row is a plausible bounded implementation; the toolbar behavior remains to be chosen explicitly rather than assumed to be full-menu auto-open.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4451#issuecomment-6711763140",
+        "https://github.com/Otzaria/otzaria/issues/4451#issuecomment-7247239974"
+      ],
+      "next": "Evaluate reusing quick actions only after mouse selection completes; freeze source/range, preserve focus, close on selection/scroll/tab changes, avoid blocking drag. Test double-click, cross-paragraph/source-commentary, keyboard selection, Escape/Ctrl+C/right click. Treat text readers as scope; PDF/plugins need separate contracts. Do not dismiss solely because maintainer said 'maybe'; resolve bounded opt-in scope with manager before implementation."
+    },
+    {
+      "number": 4383,
+      "status": "candidate-catalog-alias-transparency-partial",
+      "reason": "Research verified two distinct source schemas/text segmentations (634 versus950 paragraphs) and existing qualified attribution metadata, so deleting/merging one edition would break identity without a scholarly collation. A source-maintained alias connecting Ritva and Shita Berakhot can improve discoverability while preserving both editions.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4383#issuecomment-7245609484"
+      ],
+      "next": "Inspect current Acronymizer and metadata source; add a clear alternate-edition alias and description if still absent. Refs only, keep both result labels/book IDs/links/bookmarks distinct. Full editorial selection/merger requires verified paragraph correspondence and attribution evidence; do not infer duplicate records from similar text."
+    },
+    {
+      "number": 4327,
+      "status": "covered-by-open-pr",
+      "pr": 3442,
+      "head": "107fed4c6c53706284265019945f875ae820fb3f",
+      "reason": "Live PR3442 explicitly fixes4327 and retains the same head tested in the research. It replaces ambiguous prefix matching with exact normalized collective commentator identity across category save/restore. Real Berakhot data distinguishes regular Tosafot from Tosafot HaRosh; no separate B fix is needed.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4327#issuecomment-7245609801",
+        "https://github.com/Otzaria/otzaria/pull/3442"
+      ],
+      "next": "Track existing PR and generator105/library545 metadata companions for non-Sefaria books. Preserve deliberately selected HaRosh and old/missing collective metadata behavior."
+    },
+    {
+      "number": 4250,
+      "status": "candidate-user-link-proposal-existing-report-flow",
+      "reason": "User asks for a way to submit proposed links for maintainer validation; there are no follow-up research comments. A manual proposal draft can reuse the bounded source/target context work in4614 without a voting system or automatic library mutation. No matching open PR was found.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4250",
+        "https://github.com/Otzaria/otzaria/issues/4614#issuecomment-7247181495"
+      ],
+      "next": "Assess one coherent4614/4250 implementation: refine existing link versus propose new link from selected text, with explicit source identity/range and editable target, existing report submission/consent. Public incorporation remains maintainer validation. Do not introduce incentive/account infrastructure without a specified contract."
     }
   ],
   "pending": [
-    5038,
-    4986,
-    4932,
-    4901,
-    4888,
-    4614,
-    4560,
-    4465,
-    4451,
-    4383,
-    4327,
-    4250,
     4165,
     4035,
     4003,
