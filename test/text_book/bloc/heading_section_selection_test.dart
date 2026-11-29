@@ -4,10 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/models/link_types.dart';
+import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/link_processing.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
 
@@ -16,7 +19,14 @@ void main() {
 
   setUp(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
+    CommentaryService.clearEraCache();
+    CommentaryService.seedEraCache({
+      for (final title in ['מראה מקום א', 'מראה מקום ב', 'מראה מקום ג'])
+        title: CommentaryEra.other,
+      for (var i = 0; i < 1000; i++) 'מראה מקום $i': CommentaryEra.other,
+    });
   });
+  tearDown(CommentaryService.clearEraCache);
 
   test('כותרת ללא קישור טוענת גם את המפרש האחרון מעבר לחלון ול־3000', () async {
     final repository = _Repository();
@@ -32,9 +42,26 @@ void main() {
     expect(repository.calls.single.start, 0);
     expect(repository.calls.single.end, greaterThanOrEqualTo(4002));
     expect(state.visibleLinks.map((link) => link.index1), [2, 4003]);
+    expect(
+      state.visibleLinks.every(
+        (link) => link.connectionType == LinkTypes.reference,
+      ),
+      isTrue,
+    );
+    final commentaries = await _selectedCommentaryLinks(state);
+    expect(commentaries.map((link) => link.index1), [2, 4003]);
+    expect(
+      commentaries.every(
+        (link) => link.connectionType == LinkTypes.commentary,
+      ),
+      isTrue,
+    );
     expect(state.linksByLine[1], isNull);
-    expect(state.linksByLine[4003]!.single.index2, 19);
-    expect(state.linksByLine[4003]!.single.path2, 'מפרש אחרון');
+    final lastCommentary = state.linksByLine[4003]!.singleWhere(
+      (link) => link.connectionType == LinkTypes.commentary,
+    );
+    expect(lastCommentary.index2, 19);
+    expect(lastCommentary.path2, 'מפרש אחרון');
   });
 
   test('רענון אחרי שינוי מפרשים אינו מוחק קישורים מקצה הקטע', () async {
@@ -57,6 +84,13 @@ void main() {
       containsAll([2, 4003]),
     );
     expect(_loaded(bloc).selectedIndices, hasLength(4003));
+    final commentaries = await _selectedCommentaryLinks(_loaded(bloc));
+    expect(commentaries.map((link) => link.index1), [2, 4003]);
+    final activeOnly = await _selectedCommentaryLinks(
+      _loaded(bloc),
+      commentators: _loaded(bloc).activeCommentators,
+    );
+    expect(activeOnly.map((link) => link.index1), [2]);
   });
 
   test('בחירה רגילה אחרי הכותרת מחזירה בחירה של פסקה אחת', () async {
@@ -140,9 +174,9 @@ void main() {
         (i) => Link(
           heRef: 'קישור $i',
           index1: i.isEven ? 2 : 4003,
-          path2: 'מפרש $i',
+          path2: 'מראה מקום $i',
           index2: 1,
-          connectionType: 'commentary',
+          connectionType: LinkTypes.reference,
         ),
       );
       final finished = bloc.stream.firstWhere(
@@ -178,6 +212,16 @@ void main() {
 }
 
 TextBookLoaded _loaded(TextBookBloc bloc) => bloc.state as TextBookLoaded;
+
+Future<List<Link>> _selectedCommentaryLinks(
+  TextBookLoaded state, {
+  List<String> commentators = const ['מפרש ראשון', 'מפרש אחרון'],
+}) => getCommentaryLinksForLines(
+  indexes: state.selectedIndices.toList(),
+  links: state.links,
+  linksByLine: state.linksByLine,
+  commentatorsToShow: commentators,
+);
 
 TextBookBloc _bloc(
   _Repository repository, {
@@ -247,21 +291,29 @@ class _Repository implements TextBookRepository {
     ));
     await gate?.future;
     return [
-      for (final (line, title) in [
-        (2, 'מפרש ראשון'),
-        (4003, 'מפרש אחרון'),
-        (4004, 'מפרש הפרק הבא'),
+      for (final (line, title, reference) in [
+        (2, 'מפרש ראשון', 'מראה מקום א'),
+        (4003, 'מפרש אחרון', 'מראה מקום ב'),
+        (4004, 'מפרש הפרק הבא', 'מראה מקום ג'),
       ])
         if (line >= startIndex + 1 &&
             line <= endIndex + 1 &&
-            (targetBookTitles == null || targetBookTitles.contains(title)))
+            (targetBookTitles == null || targetBookTitles.contains(title))) ...[
           Link(
             heRef: title,
             index1: line,
             path2: title,
             index2: 19,
-            connectionType: 'commentary',
+            connectionType: LinkTypes.commentary,
           ),
+          Link(
+            heRef: reference,
+            index1: line,
+            path2: reference,
+            index2: 1,
+            connectionType: LinkTypes.reference,
+          ),
+        ],
     ];
   }
 
