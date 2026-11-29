@@ -370,7 +370,7 @@ void main() {
     expect(find.text('בראשית ו:ט · פרשת נח'), findsOneWidget);
     await tester.tap(find.byTooltip('העתק טקסט'));
     await tester.pump();
-    expect(copied, 'בראשית ו:ט\nנח מצא חן');
+    expect(copied, 'בראשית, ו:ט\nנח מצא חן');
   });
 
   testWidgets('לחיצה על תוצאה חוצת גבול שומרת מיקום ושורות הדגשה', (
