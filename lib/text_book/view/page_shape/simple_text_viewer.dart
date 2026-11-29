@@ -99,6 +99,7 @@ import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
+import 'package:otzaria/text_book/utils/mikra_citation.dart';
 import 'package:otzaria/text_book/utils/mikra_selection.dart';
 import 'package:otzaria/text_book/utils/mikra_structure.dart';
 import 'package:otzaria/text_book/utils/reading_segments.dart';
@@ -2805,6 +2806,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       fontFamily: widget.fontFamily ?? settingsState.fontFamily,
       fontSize: widget.fontSize,
       plainTextOnly: plainTextOnly,
+      sourceCitation: loaded == null || !widget.isMainText
+          ? null
+          : _torahCitation(loaded, settingsState, widget.content),
     );
   }
 
@@ -2917,6 +2921,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             ? sourceWidget.content
             : mikraCopyContent(sourceWidget.content, selectedIndex),
         plainTextFilter: mikra == null ? null : mikraCopyText,
+        sourceCitation: sourceWidget.isMainText
+            ? _torahCitation(textBookState, settingsState, sourceWidget.content)
+            : null,
         textBookState: textBookState,
         protection: protection,
         segmentCount: selectionSegmentCount(
@@ -3681,6 +3688,26 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           ),
         ),
       );
+
+  /// ציון המקור בתורה להעתקה עם «שם וכותרת» (פרשה ועלייה), לפי ההגדרות.
+  String? Function(int index)? _torahCitation(
+    TextBookLoaded state,
+    SettingsState settings,
+    List<String> lines,
+  ) {
+    if (settings.torahCopyCitation == TorahCopyCitation.chapter ||
+        !identical(lines, state.content)) {
+      return null;
+    }
+    final mikra = mikraTextStructureOf(state);
+    if (mikra == null) return null;
+    return (index) => torahCitationHeader(
+      mikra: mikra,
+      line: index,
+      bookTitle: state.book.title,
+      style: settings.torahCopyCitation,
+    );
+  }
 
   /// [SourceSelection.resolve] בעמודות השורה הרגילה: במקרא התצוגה מסירה את
   /// מספר הפסוק מתחילת השורה, והצרכנים (הערות, תוספים, דיווח) מצפים לעמודה

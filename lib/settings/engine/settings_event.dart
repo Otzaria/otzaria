@@ -311,6 +311,15 @@ class UpdateCopyWithHeaders extends SettingsEvent {
   List<Object?> get props => [copyWithHeaders];
 }
 
+class UpdateTorahCopyCitation extends SettingsEvent {
+  final String torahCopyCitation;
+
+  const UpdateTorahCopyCitation(this.torahCopyCitation);
+
+  @override
+  List<Object?> get props => [torahCopyCitation];
+}
+
 class UpdateCopyHeaderFormat extends SettingsEvent {
   final String copyHeaderFormat;
 

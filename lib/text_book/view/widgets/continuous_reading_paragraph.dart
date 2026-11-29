@@ -56,6 +56,9 @@ class ContinuousReadingParagraphLine {
   /// נקוד על שבשורה, לציור (ספרי מקרא).
   final List<MikraNekuda>? nekudot;
 
+  /// פרשה ועלייה לגליון הצדדי (חומשי התורה).
+  final MikraDivisionLabel? division;
+
   const ContinuousReadingParagraphLine({
     required this.lineIndex,
     this.text = '',
@@ -68,6 +71,7 @@ class ContinuousReadingParagraphLine {
     this.gutter,
     this.qere,
     this.nekudot,
+    this.division,
   });
 }
 
@@ -160,6 +164,7 @@ class ContinuousReadingParagraph extends StatefulWidget {
 
   /// סגנון ציוני הגליון; null — אין גליון.
   final TextStyle? gutterStyle;
+  final TextStyle? divisionStyle;
 
   /// סגנון הקרי בגליון שמנגד; null — אין.
   final TextStyle? qereStyle;
@@ -178,6 +183,7 @@ class ContinuousReadingParagraph extends StatefulWidget {
     this.headingColor,
     this.gutterStyle,
     this.qereStyle,
+    this.divisionStyle,
   });
 
   @override
@@ -245,6 +251,7 @@ class _ContinuousReadingParagraphState
           gutter: line.gutter,
           qere: line.qere,
           nekudot: line.nekudot,
+          division: line.division,
         ),
       );
       for (final range in line.frameRanges) {
@@ -290,6 +297,7 @@ class _ContinuousReadingParagraphState
       lines: lineData,
       gutterStyle: widget.gutterStyle,
       qereStyle: widget.qereStyle,
+      divisionStyle: widget.divisionStyle,
       child: result,
     );
     // סימונים מורמים: ספירת המופעים רצה על הפסקה כולה, באותו סדר שהשכבה

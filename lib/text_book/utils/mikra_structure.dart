@@ -7,6 +7,8 @@
 library;
 
 import 'package:otzaria/text_book/utils/mikra_songs.dart';
+import 'package:otzaria/tools/tikkun_korim/data/aliyot_index.g.dart';
+import 'package:otzaria/tools/tikkun_korim/data/tanach_structure.g.dart';
 import 'package:otzaria/utils/text/numeral_formats.dart';
 
 enum MikraLineKind { bookTitle, chapterTitle, verse, other }
@@ -30,6 +32,29 @@ class MikraGutterLabel {
 
   @override
   String toString() => chapter == null ? verse : '$chapter:$verse';
+}
+
+/// ציון החלוקה המסורתית בגליון: שם הפרשה (בפסוק הראשון בה) והעלייה.
+class MikraDivisionLabel {
+  const MikraDivisionLabel({this.parasha, required this.aliyah});
+
+  /// שם הפרשה, רק בעלייה הראשונה שלה.
+  final String? parasha;
+
+  /// שם העלייה: ראשון, שני, שלישי ...
+  final String aliyah;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MikraDivisionLabel &&
+      other.parasha == parasha &&
+      other.aliyah == aliyah;
+
+  @override
+  int get hashCode => Object.hash(parasha, aliyah);
+
+  @override
+  String toString() => parasha == null ? aliyah : '$parasha $aliyah';
 }
 
 class MikraLine {
@@ -366,6 +391,7 @@ class MikraStructure {
     this._qere,
     this._nekudot,
     this.songs,
+    this._divisions,
   );
 
   /// צורות השירה שבספר (שירת הים, האזינו ועוד), לפי סדרן.
@@ -375,11 +401,13 @@ class MikraStructure {
   final Map<int, MikraGutterLabel> _labels;
   final Map<int, List<MikraQere>> _qere;
   final Map<int, List<MikraNekuda>> _nekudot;
+  final Map<int, MikraDivisionLabel> _divisions;
 
   /// ספר מקרא מזוהה כשכל שורה היא כותרת או פסוק, ויש בו כותרות פרק.
   /// מחזיר null לכל ספר אחר — והתצוגה נשארת כמות שהיא.
   ///
-  /// [bookTitle] — שם הספר במסד ("שמות"), לצורות השירה שבו.
+  /// [bookTitle] — שם הספר במסד ("שמות"): לצורות השירה שבו, ובחמשה חומשי
+  /// תורה — לפרשות ולעליות בגליון.
   static MikraStructure? parse(List<String> content, {String? bookTitle}) {
     if (content.length < 3) return null;
     final lines = <MikraLine>[];
@@ -448,6 +476,9 @@ class MikraStructure {
         for (final song in mikraSongsOf(bookTitle))
           if (song.lastLine < content.length) song,
       ],
+      Map<int, MikraDivisionLabel>.unmodifiable(
+        _divisionsFor(lines, bookTitle),
+      ),
     );
   }
 
@@ -491,9 +522,67 @@ class MikraStructure {
   /// ציון הגליון של שורה, או null לשורה שאינה פסוק.
   MikraGutterLabel? gutterLabelAt(int line) => _labels[line];
 
+  /// פרשה ועלייה שמתחילות בשורה, או null.
+  MikraDivisionLabel? divisionAt(int line) => _divisions[line];
+
+  late final List<int> _divisionStarts = _divisions.keys.toList()..sort();
+
+  /// הפרשה והעלייה שהשורה [line] בתוכן; null לפני העלייה הראשונה, ובספר
+  /// שאין בו פרשות (שאינו בתורה).
+  ({String parasha, String aliyah})? citationAt(int line) {
+    String? parasha;
+    String? aliyah;
+    for (final start in _divisionStarts) {
+      if (start > line) break;
+      final label = _divisions[start]!;
+      aliyah = label.aliyah;
+      parasha = label.parasha ?? parasha;
+    }
+    if (parasha == null || aliyah == null) return null;
+    return (parasha: parasha, aliyah: aliyah);
+  }
+
   /// פתוחה/סתומה בשורה — לרינדור (שבירה/ריווח).
   bool petuchaAt(int line) =>
       line >= 0 && line < lines.length && lines[line].petucha;
   bool setumaAt(int line) =>
       line >= 0 && line < lines.length && lines[line].setuma;
+}
+
+/// הפרשות והעליות של ספר בתורה, לפי טבלת תיקון קוראים: שורת הפסוק שבה כל עלייה
+/// מתחילה. פרשות מחוברות ומפטיר אינן מסומנות (הן חוזרות על פסוקים קיימים).
+Map<int, MikraDivisionLabel> _divisionsFor(
+  List<MikraLine> lines,
+  String? bookTitle,
+) {
+  final book = bookTitle == null ? null : kAliyotIndex[bookTitle];
+  if (book is! Map) return const {};
+  final firstLineOfVerse = <int, int>{};
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    if (line.kind != MikraLineKind.verse) continue;
+    firstLineOfVerse.putIfAbsent(line.chapter * 1000 + line.verse, () => i);
+  }
+  final result = <int, MikraDivisionLabel>{};
+  book.forEach((parasha, aliyot) {
+    if (parasha is! String || parasha.contains('-') || aliyot is! List) return;
+    var first = true;
+    for (final aliya in aliyot) {
+      if (aliya is! Map) continue;
+      final name = kAliyaDisplayNames[aliya['aliya']];
+      if (name == null || name == 'מפטיר') continue;
+      final parts = '${aliya['from']}'.split(':');
+      if (parts.length != 2) continue;
+      final key =
+          (int.tryParse(parts[0]) ?? 0) * 1000 + (int.tryParse(parts[1]) ?? 0);
+      final line = firstLineOfVerse[key];
+      if (line == null) continue;
+      result[line] = MikraDivisionLabel(
+        parasha: first ? parasha : null,
+        aliyah: name,
+      );
+      first = false;
+    }
+  });
+  return result;
 }

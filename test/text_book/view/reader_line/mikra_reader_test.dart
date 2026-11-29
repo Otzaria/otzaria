@@ -115,6 +115,10 @@ void main() {
       // כותרת פרק ב׳ היא שורה במקומה, ריקה בתצוגה.
       expect(byLine[6]!.htmlText, '');
       expect(byLine[6]!.gutter, isNull);
+      expect(
+        byLine[2]!.division,
+        const MikraDivisionLabel(parasha: 'בראשית', aliyah: 'ראשון'),
+      );
     });
 
     testWidgets('$screen: לחיצה בפסוק בוחרת את שורת המקור שלו', (
@@ -274,6 +278,30 @@ void main() {
         containsAll([49, 50, 51, 52, 53, 54, 55, 56]),
       );
     });
+
+    for (final continuous in [true, false]) {
+      testWidgets('$screen: העתקה עם ציון מקור אמיתי — רצף=$continuous', (
+        tester,
+      ) async {
+        final copied = <String>[];
+        debugSelectedTextCopyHandler = (content) =>
+            copied.add(content.plainText);
+        addTearDown(() => debugSelectedTextCopyHandler = null);
+        await _pump(
+          tester,
+          simple: simple,
+          continuous: continuous,
+          settings: SettingsState.initial().copyWith(
+            copyWithHeaders: 'book_and_path',
+            copyHeaderFormat: 'same_line_after_brackets',
+            torahCopyCitation: 'book_parasha_aliyah',
+          ),
+        );
+        await _selectWord(tester, _textRect(tester, 'יכל'));
+        await _pressCtrlC(tester, copied);
+        expect(copied.single, endsWith('(בראשית, פרשת בראשית, ראשון)'));
+      });
+    }
   }
 
   testWidgets('ספר שאינו מקרא — בלי שינוי (מספר הפסוק נשאר בטקסט)', (

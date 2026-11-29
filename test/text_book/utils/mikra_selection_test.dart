@@ -5,6 +5,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:characters/characters.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/models/plugin_highlight.dart';
 import 'package:otzaria/plugins/models/plugin_reader_selection.dart';
 import 'package:otzaria/plugins/models/text_source_map.dart';
@@ -237,6 +238,51 @@ void main() {
       expect(copy!.plainText, 'קרש תאב:');
       expect(copy.htmlText, isNot(contains('{פ}')));
       expect(copy.htmlText, isNot(contains('(א)')));
+    });
+
+    test('ציון מקור אמיתי ב«שם וכותרת» — בחירה', () async {
+      final copy = await buildSelectedTextCopy(
+        plainText: 'זחט יכל:',
+        selectedIndex: 3,
+        sourceContent: mikraCopyContent(_book, 3),
+        textBookState: null,
+        headerBookOverride: TextBook(title: 'ויקרא'),
+        settingsState: SettingsState.initial().copyWith(
+          copyWithHeaders: 'book_and_path',
+          copyHeaderFormat: 'same_line_after_brackets',
+        ),
+        plainTextFilter: mikraCopyText,
+        sourceCitation: (index) => index == 3 ? 'ויקרא, פרשת אמור, ששי' : null,
+      );
+      expect(copy!.plainText, 'זחט יכל: (ויקרא, פרשת אמור, ששי)');
+    });
+
+    test('ציון מקור אינו חל ב«שם הספר» בלבד', () async {
+      final copy = await buildSelectedTextCopy(
+        plainText: 'זחט יכל:',
+        selectedIndex: 3,
+        sourceContent: _book,
+        textBookState: null,
+        headerBookOverride: TextBook(title: 'ויקרא'),
+        settingsState: SettingsState.initial().copyWith(
+          copyWithHeaders: 'book_name',
+          copyHeaderFormat: 'same_line_after_brackets',
+        ),
+        sourceCitation: (_) => 'אמור, ששי',
+      );
+      expect(copy!.plainText, 'זחט יכל: (ויקרא)');
+    });
+
+    test('ציון מקור אמיתי ב«שם וכותרת» — פסקה', () async {
+      final copy = await buildParagraphCopyText(
+        processedText: mikraCopyHtml(_book[3]),
+        index: 3,
+        copyWithHeaders: 'book_and_path',
+        copyHeaderFormat: 'same_line_after_brackets',
+        headerBook: TextBook(title: 'ויקרא'),
+        sourceCitation: (_) => 'אמור, ששי',
+      );
+      expect(copy.plainText, 'זחט יכל: (אמור, ששי)');
     });
 
     test('mikraCopyContent משנה רק את השורה הנבחרת, לא את המקור', () {
