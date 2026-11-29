@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 10:01:38 UTC",
+  "recorded_at": "2026-11-29 10:21:45 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -60,12 +60,150 @@
     1172
   ],
   "outcomes": {
+    "4498": {
+      "status": "known_query_requires_post_fix_performance_measurement",
+      "issue": "https://github.com/Otzaria/otzaria/issues/4498",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/4498#issuecomment-7245812988",
+      "finding": "Query כיסוי של ברזל inArukhHaShulchan andSSDknown; don'taskagain. Related5072cache and5252enginecancellationmerged, but20snotreproduced. Exactactiveoptions, first/repeat andtyping/paste timingsstillmissing.",
+      "next": "Benchmark knownquerywithactualoptions oncurrentbuild, separateloading/search/render. Do not equate relatedmergedfix with provenresolution."
+    },
+    "4601": {
+      "status": "blocked_missing_verified_rashba_source_content",
+      "issue": "https://github.com/Otzaria/otzaria/issues/4601",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/4601#issuecomment-7245734419",
+      "finding": "Pinned source all3Hebreweditions haveonly12paragraphs/4responsa150,253,395,413; v41matches. Full partIrequiresverifiedsource andaddress/IDmapping; no importer filteringbugproven.",
+      "next": "Check authoritative complete transcription. Could add accurate partial-contentdescription separately withRefs; doesnotresolve missingtext. No placeholderTOC or renumbering."
+    },
+    "4763": {
+      "status": "existing_workspace_scoped_commentary_presets",
+      "issue": "https://github.com/Otzaria/otzaria/issues/4763",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/4763#issuecomment-7247194933",
+      "finding": "Existing book-in-workspace scope supports two arrangements across two workspaces and precedence overbook/category. Same-workspace named presets are separate unapproved product extension; maintainer uncertain. Existing test explicitlycoversTaz/MagenAvraham vsMishnahBerurah.",
+      "next": "Confirm current branch scope and actual saved-state test evidence; do not invent newpresetselector without clear requirement."
+    },
+    "4899": {
+      "status": "viable_narrow_rif_absolute_daf_rule",
+      "issue": "https://github.com/Otzaria/otzaria/issues/4899",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/4899#issuecomment-7245302639",
+      "finding": "Exact RifBM4b:2/index36 has structural link toBM5a but no char anchor on(דף ה.). Research proves resolver excludesRif while models detect source marker. Need narrow absolute parenthesized citation with verifiedtractate metadata, excludingrelative/explicitotherwork.",
+      "next": "Inspect live LinkerToOtzaria policy/openPRs and tests. Re-link affected books and validate citation→link_anchor→consumer chain; do not globally supply tractate to allbareRefs."
+    },
+    "4922": {
+      "status": "viable_biography_content_correction_with_source_review",
+      "issue": "https://github.com/Otzaria/otzaria/issues/4922",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/4922#issuecomment-7245178070",
+      "finding": "Exact Q124715492 biography supplied in v0.3.1. Burial has conflicting cached sources; family+Hamichlol specify Ponevezh. Six teacher/student relations are family testimony, not independently verified by audit; preserve existing relations unless evidence rejects them.",
+      "next": "Read toldot repo instructions/schema/CI/currentPRs, verify burial source and attribute approved relationship additions. Fix source record and bundle workflow, not renderer or libraryDB."
+    },
+    "4941": {
+      "status": "viable_metadata_network_error_explanation",
+      "issue": "https://github.com/Otzaria/otzaria/issues/4941",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/4941#issuecomment-7244844517",
+      "finding": "Screenshot/research establishes DNS11001 before releases/latest metadata, not corrupt local library. Current raw exception UX can be improved with precise metadata-stage message and retry; no false resume guarantee.",
+      "next": "Candidate UI/BLoC diagnostics improvement with DNS/HTTP/invalidJSON distinctions, preserving technical log and target. Pair scope with5938 only if clear common error presentation; no network-bypass or guessed asset URL."
+    },
+    "4991": {
+      "status": "research_source_split_and_identity_migration",
+      "issue": "https://github.com/Otzaria/otzaria/issues/4991",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/4991",
+      "finding": "Concrete request to split PriMegadim EshelAvraham/MishbetzotZahav into separate books; only maintainer mention, no technical audit. Need inspect exact imported source/book composition rather than presume that current title combines both.",
+      "next": "Map source sections and canonical refs, determine current catalogs/duplicates and migration of bookmarks/link IDs; not skipped for size."
+    },
+    "5044": {
+      "status": "blocked_webview_creation_stage_and_runtime_evidence",
+      "issue": "https://github.com/Otzaria/otzaria/issues/5044",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/5044#issuecomment-7244940559",
+      "finding": "HRESULT0x80070002 proves failed WebView creation but report lacks environment/controller stage and detected runtime version. Current app already checks runtime/write access and offers official install+retry, with newer stage diagnostics; cannot attribute missing plugin/book file.",
+      "next": "Use existing creation diagnostics on actual Windows failure; do not add duplicate installer, clear user data or change GPU based on HRESULT alone."
+    },
+    "5272": {
+      "status": "viable_verified_single_content_correction",
+      "issue": "https://github.com/Otzaria/otzaria/issues/5272",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/5272#issuecomment-7242385514",
+      "finding": "Pinned-v41 research found87 candidate occurrences, not blanket errors. One verified against1905 Hoffmann printed page52: MekhiltaDeRabbiShimonBenYochai book286/line216095/index105/text[\"\"][13][22], יהורה→יהודה in רבי...ביר שמעון. Other candidates remain unverified.",
+      "next": "Inspect narrow edition/address/context correction path in generator and preserve raw line-key hash/IDs; no blanket replacement. C confirms lineKeyHashOverrides exists but no existing edition+address correction abstraction. Larger proofreading workflow still needs design."
+    },
     "5323": {
-      "status": "research_concrete_yemot_group_order_fix",
+      "status": "ready_pr_full_ci",
       "issue": "https://github.com/Otzaria/otzaria/issues/5323",
       "evidence": "https://github.com/Otzaria/otzaria/issues/5323#issuecomment-7244681589",
       "finding": "Playback uses descending numeric names; groups currently allocated ascending desired group order, causing changed before new. Section2 can be fixed in upload_plan with resume-plan compatibility. Section1 needs actual software-extension configuration;3/4 explicitly excluded.",
-      "next": "Read current SeforimLibrary instructions/tests/workflows/openPRs; candidate isolated Python fix validated by existing CI if executor remains unavailable."
+      "next": "Section2 implemented and ready. Section1 still needs actual extension configuration;3/4 excluded by maintainer.",
+      "pr": "https://github.com/Otzaria/SeforimLibrary/pull/164",
+      "head": "6758ee7d113fad081174c78b731640ff75480d3c",
+      "tests": {
+        "announcer": "85 passed, no skips; CI job141307901594",
+        "gradle": "1857 passed,0failed,1skipped; job141307901745"
+      },
+      "remaining": "No pending CI; all6checks and2workflows succeeded on finalhead6758ee7d.",
+      "ci": {
+        "head": "6758ee7d113fad081174c78b731640ff75480d3c",
+        "workflows": [
+          {
+            "id": 46250656002,
+            "name": "contract",
+            "head": "6758ee7d113fad081174c78b731640ff75480d3c",
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 46250656047,
+            "name": "CI - Tests",
+            "head": "6758ee7d113fad081174c78b731640ff75480d3c",
+            "attempt": 1,
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ],
+        "checks": [
+          {
+            "id": 141307901745,
+            "name": "test",
+            "conclusion": "success",
+            "url": "https://github.com/Otzaria/SeforimLibrary/actions/runs/46250656047/job/141307901745"
+          },
+          {
+            "id": 141307901605,
+            "name": "blacklist",
+            "conclusion": "success",
+            "url": "https://github.com/Otzaria/SeforimLibrary/actions/runs/46250656047/job/141307901605"
+          },
+          {
+            "id": 141307901594,
+            "name": "announcer",
+            "conclusion": "success",
+            "url": "https://github.com/Otzaria/SeforimLibrary/actions/runs/46250656047/job/141307901594"
+          },
+          {
+            "id": 141307901586,
+            "name": "contracts",
+            "conclusion": "success",
+            "url": "https://github.com/Otzaria/SeforimLibrary/actions/runs/46250656047/job/141307901586"
+          },
+          {
+            "id": 141307901321,
+            "name": "vectors",
+            "conclusion": "success",
+            "url": "https://github.com/Otzaria/SeforimLibrary/actions/runs/46250656047/job/141307901321"
+          },
+          {
+            "id": 141307900739,
+            "name": "contract",
+            "conclusion": "success",
+            "url": "https://github.com/Otzaria/SeforimLibrary/actions/runs/46250656002/job/141307900739"
+          }
+        ],
+        "announcer": [
+          "2026-11-29T10:06:39.4787827Z ##[group]Run python .github/scripts/library_announce/test_library_update_announce.py",
+          "2026-11-29T10:06:39.4788782Z \u001b[36;1mpython .github/scripts/library_announce/test_library_update_announce.py\u001b[0m",
+          "2026-11-29T10:06:44.1387663Z Ran 85 tests in 4.166s",
+          "2026-11-29T10:06:44.1388155Z OK"
+        ],
+        "gradle": [
+          "2026-11-29T10:07:04.7152043Z tests: allTests 1857 passed, 0 failed, 1 skipped (241 test classes)"
+        ]
+      }
     },
     "5593": {
       "status": "excluded_assigned",

@@ -1,6 +1,6 @@
 {
-  "recorded_at": "2026-11-29 10:01:38 UTC",
-  "status": "unpublished_local_only_environment_unavailable",
+  "recorded_at": "2026-11-29 10:21:45 UTC",
+  "status": "reconstruction_saved_remotely_tests_in_progress",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
   "paths": [
@@ -332,5 +332,21 @@
       "explicit_test_proof_job": 141290709702,
       "tests_verified": 9
     }
-  ]
+  ],
+  "reconstruction": {
+    "branch": "codex/fix-6027-search-parasha-20261129",
+    "head": "50be717ff5e8ad421d3f60bb13ab174dbeecd5d4",
+    "tree": "9d145c3a23d89e237bb5a5176d2e0b98f6a6a878",
+    "base": "ec0aab116fc442acd966077a21e993f43fb69900",
+    "files": [
+      "lib/data/data_providers/database_library_provider.dart",
+      "lib/user_content_import/repository/user_alt_toc_repository.dart",
+      "lib/search/services/search_result_parasha_resolver.dart",
+      "lib/search/view/tantivy_search_results.dart",
+      "test/data_providers/database_library_provider_search_parasha_test.dart"
+    ],
+    "tests": "13 SQL/source/worker tests authored; not executed yet. Resolver, personal-repository and UI tests in progress. Historical local results do not validate this reconstruction.",
+    "review": "Worker B reviewing production on50be717f",
+    "ci": "No PR or workflow run started yet"
+  }
 }
