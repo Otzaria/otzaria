@@ -1,8 +1,10 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
+import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
 
@@ -266,6 +268,110 @@ void main() {
       reason: 'תפריט הלחיצה הימנית לא צריך להתחרות בבחירת המגע',
     );
   });
+
+  for (final appearance in ['light', 'dark', 'white']) {
+    for (final width in [360.0, 1000.0]) {
+      testWidgets(
+        'Windows: first touch selects, next hold copies in $appearance/$width',
+        (tester) async {
+          await tester.binding.setSurfaceSize(Size(width, 700));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          String? clipboardText;
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            (call) async {
+              if (call.method == 'Clipboard.setData') {
+                clipboardText = (call.arguments as Map)['text'] as String?;
+              }
+              return null;
+            },
+          );
+          addTearDown(
+            () => tester.binding.defaultBinaryMessenger
+                .setMockMethodCallHandler(SystemChannels.platform, null),
+          );
+          addTearDown(() async {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump(Duration.zero);
+          });
+          const text = 'ראשית התורה אמת לעולם';
+          const word = 'התורה';
+          final seed = appearance == 'white'
+              ? AppSeedColors.white
+              : AppSeedColors.defaultLight;
+          final brightness = appearance == 'dark'
+              ? Brightness.dark
+              : Brightness.light;
+          final theme = AppThemeData.light(
+            AppThemeData.createColorScheme(seed, brightness),
+            variant: AppThemeVariant.ofSeed(seed),
+          );
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: const TextScaler.linear(1.3),
+                ),
+                child: Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: child!,
+                ),
+              ),
+              home: const Scaffold(
+                body: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: AppSelectionArea(
+                    child: Text(text, style: TextStyle(fontSize: 20)),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(
+              of: find.text(text),
+              matching: find.byType(RichText),
+            ),
+          );
+          final start = text.indexOf(word);
+          final box = paragraph.getBoxesForSelection(
+            TextSelection(
+              baseOffset: start,
+              extentOffset: start + word.length,
+            ),
+          ).single;
+          final position = paragraph.localToGlobal(box.toRect().center);
+          Future<void> hold() async {
+            final gesture = await tester.createGesture(
+              kind: PointerDeviceKind.touch,
+            );
+            addTearDown(gesture.removePointer);
+            await gesture.down(position);
+            await tester.pump(
+              kLongPressTimeout + const Duration(milliseconds: 20),
+            );
+            await gesture.up();
+            await tester.pumpAndSettle();
+          }
+
+          await hold();
+          expect(find.byType(MenuItemButton), findsNothing);
+          await hold();
+          expect(find.text('העתק'), findsOneWidget);
+          await tester.tap(find.text('העתק'));
+          await tester.pumpAndSettle();
+          expect(
+            clipboardText,
+            word,
+            reason: 'הבחירה היא המילה שנבחרה במגע, ולא הפסקה השלמה',
+          );
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      );
+    }
+  }
 
   group('תוכן ספר מוגן', () {
     late List<String> clipboard;

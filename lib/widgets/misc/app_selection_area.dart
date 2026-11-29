@@ -150,6 +150,7 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
             _selectedText = selection?.plainText;
           },
           child: AppContextMenuRegion(
+            touchLongPressBehavior: TouchLongPressBehavior.selectText,
             openOnLongPress: !useNativeTouchMenu,
             // לחיצה ימנית על הטקסט המסומן לא תשחרר את הבחירה (ברירת המחדל של
             // SelectableRegion ב-Windows); לחיצה מחוץ לבחירה מבטלת כרגיל.
