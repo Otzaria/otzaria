@@ -12,6 +12,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/per_book_display_settings.dart';
+
 import '../../helpers/memory_settings_cache.dart';
 
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
