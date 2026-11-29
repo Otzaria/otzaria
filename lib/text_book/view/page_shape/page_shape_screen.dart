@@ -1416,7 +1416,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     final pageMaxWidth = _applyTextMaxWidth
         ? resolveTextColumnMaxWidth(
             setting: context.select<SettingsBloc, double>(
-              (bloc) => bloc.state.textMaxWidth,
+              (bloc) => bloc.state.textMaxWidthForBook(state.textMaxWidth),
             ),
             availableWidth: pageConstraints.maxWidth,
           )

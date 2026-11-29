@@ -288,6 +288,9 @@ class TextBookLoaded extends TextBookState {
   /// גודל גופן המפרשים ומרווח השורות שנשמרו לספר זה (#2306); null = הכללי.
   final double? commentatorsFontSize;
   final double? lineHeight;
+
+  /// רוחב עמודת הטקסט שנשמר לספר; null יורש את ההגדרה הכללית.
+  final double? textMaxWidth;
   final bool showSplitView;
   final bool showPageShapeView;
   final List<String> activeCommentators;
@@ -415,6 +418,7 @@ class TextBookLoaded extends TextBookState {
     required this.fontSize,
     this.commentatorsFontSize,
     this.lineHeight,
+    this.textMaxWidth,
     required this.showSplitView,
     this.showPageShapeView = false,
     required this.activeCommentators,
@@ -629,6 +633,8 @@ class TextBookLoaded extends TextBookState {
     bool clearCommentatorsFontSize = false,
     double? lineHeight,
     bool clearLineHeight = false,
+    double? textMaxWidth,
+    bool clearTextMaxWidth = false,
     bool? showLeftPane,
     bool? showSplitView,
     bool? showPageShapeView,
@@ -784,6 +790,8 @@ class TextBookLoaded extends TextBookState {
           ? null
           : commentatorsFontSize ?? this.commentatorsFontSize,
       lineHeight: clearLineHeight ? null : lineHeight ?? this.lineHeight,
+      textMaxWidth:
+          clearTextMaxWidth ? null : textMaxWidth ?? this.textMaxWidth,
       showLeftPane: showLeftPane ?? this.showLeftPane,
       showSplitView: showSplitView ?? this.showSplitView,
       showPageShapeView: showPageShapeView ?? this.showPageShapeView,
@@ -903,6 +911,7 @@ class TextBookLoaded extends TextBookState {
     fontSize,
     commentatorsFontSize,
     lineHeight,
+    textMaxWidth,
     showLeftPane,
     showSplitView,
     showPageShapeView,
