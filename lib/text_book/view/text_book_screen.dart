@@ -2811,13 +2811,16 @@ bool _handleGlobalKeyEvent(
     return true;
   }
 
-  // תוצאת החיפוש הבאה / הקודמת (כמו החצים בחלונית החיפוש)
-  if (ShortcutHelper.matchesShortcut(event, findNextShortcut)) {
-    moveBetweenSearchResults(1);
-    return true;
-  }
-  if (ShortcutHelper.matchesShortcut(event, findPreviousShortcut)) {
-    moveBetweenSearchResults(-1);
+  final searchResultStep =
+      ShortcutHelper.matchesShortcut(event, findNextShortcut)
+      ? 1
+      : ShortcutHelper.matchesShortcut(event, findPreviousShortcut)
+      ? -1
+      : 0;
+  if (searchResultStep != 0 &&
+      AppWindowKeys.isActiveWindow(context) &&
+      identical(context.read<TabsBloc>().state.activePane, tab)) {
+    moveBetweenSearchResults(searchResultStep);
     return true;
   }
 
