@@ -1,7 +1,24 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 20:54:02 UTC",
+  "as_of": "2026-11-29 21:00:49 UTC",
   "rows": [
+    {
+      "number": 6344,
+      "title": "fix(shortcuts): \"התאמה אישית\" ו\"ללא קיצור\" קבועים בראש תפריט הקיצור",
+      "head": "b94388c8bae6280d6c9cc5e0d34a25aa538af8a3",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "docs/design-system/DESIGN_SYSTEM.md",
+        "lib/shortcuts/view/shortcut_dropdown_tile.dart",
+        "lib/widgets/misc/app_dropdown_field.dart",
+        "lib/widgets/misc/app_popup_menu.dart",
+        "test/design_system/contracts/components_contract_test.dart",
+        "test/settings/tabs/shortcuts_settings_tab_reads_test.dart",
+        "test/shortcuts/shortcut_dropdown_conflict_test.dart",
+        "test/widgets/app_dropdown_field_test.dart"
+      ],
+      "checked_at": "2026-11-29 21:00:49 UTC"
+    },
     {
       "number": 6341,
       "title": "קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318)",
@@ -279,7 +296,7 @@
     {
       "number": 6332,
       "title": "תוספים: התקדמות וביטול הורדה בבעלות המופע (#2083)",
-      "head": "822dcc5f4de238c5599dc931ba223d4b7ea17cd3",
+      "head": "04c43b30fc68eda1b5eab3faeb1696d273dc31e4",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/API_REFERENCE.md",
@@ -317,7 +334,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 19:49:34 UTC"
+      "checked_at": "2026-11-29 21:00:49 UTC"
     },
     {
       "number": 6331,
@@ -421,7 +438,7 @@
     {
       "number": 6326,
       "title": "דיווח: הצעת יעד מדויק לקישור מתוך המקור שבו הופיע",
-      "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
+      "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -457,6 +474,10 @@
         "test/reports/link_target_report_dialog_test.dart",
         "test/settings/engine/settings_repository_all_keys_test.dart",
         "test/text_book/utils/link_target_report_context_test.dart",
+        "tool/perf_probe/run_installed_pdf_ios.py",
+        "tool/perf_probe/run_installed_plugin_android.py",
+        "tool/perf_probe/test_installed_pdf_ios.py",
+        "tool/perf_probe/test_installed_plugin_android.py",
         "tool/signing/linux/sign_rpm.sh",
         "tool/signing/providers/openpgp.py",
         "tool/signing/scripts/new_macos_identity.sh",
@@ -466,7 +487,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 20:03:51 UTC"
+      "checked_at": "2026-11-29 21:00:49 UTC"
     },
     {
       "number": 6325,
@@ -3399,5 +3420,5 @@
     }
   ],
   "errors": [],
-  "full_inventory_as_of": "2026-11-29 20:32:25 UTC"
+  "full_inventory_as_of": "2026-11-29 20:59:24 UTC"
 }
