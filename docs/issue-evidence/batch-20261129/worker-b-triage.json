@@ -1,9 +1,9 @@
 {
   "worker": "worker_b",
-  "asOf": "2026-11-29T10:03:18.801Z",
+  "asOf": "2026-11-29T10:11:37.339Z",
   "repository": "Otzaria/otzaria",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
-  "executionStatus": "local executor unavailable; read-only remote preflight, no new code PR",
+  "executionStatus": "local executor unavailable; all56 remote preflight complete. Manager authorized API implementation and existing CI for suitable focused changes; no local uncompleted test run is counted as success.",
   "queue": [
     6195,
     6185,
@@ -103,7 +103,12 @@
         "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/book_common/view/commentary_search_pane.dart",
         "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/test/book_common/view/commentary_search_pane_test.dart"
       ],
-      "validation": "Read code, wiring, tests; no runtime due environment unavailable. Not claiming reporter-specific resolution."
+      "validation": "Read code, wiring, tests; no runtime due environment unavailable. Not claiming reporter-specific resolution.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T17:19:30Z"
+      }
     },
     {
       "number": 6102,
@@ -114,7 +119,12 @@
         "https://github.com/Otzaria/otzaria/issues/6102#issuecomment-7200940956",
         "https://github.com/Otzaria/otzaria_search_engine/blob/refactor/rust/src/hebrew_query.rs"
       ],
-      "next": "Respect explicit undertaking; no duplicate PR. Reassess only if handoff/no longer active is evident."
+      "next": "Respect explicit undertaking; no duplicate PR. Reassess only if handoff/no longer active is evident.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-26T18:52:11Z"
+      }
     },
     {
       "number": 6078,
@@ -135,7 +145,12 @@
         "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/semantic_search/repository/semantic_data_ownership.dart",
         "https://github.com/Otzaria/otzaria/pull/4790"
       ],
-      "next": "Audit released model manifests/hash catalog, identify onlyfullyknownlegacyassets, preserve foreign/failed/cancelled installs, add migration/lockedfiletests."
+      "next": "Audit released model manifests/hash catalog, identify onlyfullyknownlegacyassets, preserve foreign/failed/cancelled installs, add migration/lockedfiletests.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T16:46:02Z"
+      }
     },
     {
       "number": 6033,
@@ -145,7 +160,12 @@
         "https://github.com/Otzaria/otzaria/issues/6033#issuecomment-7242596480",
         "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/text_display/view/text_display_bar_button.dart"
       ],
-      "next": "Consider focused navigation/action toglobaldisplaysettings if useful, Refs scope. Do notsilentlyturnlocalhide global; verify same-tab/reopen separately."
+      "next": "Consider focused navigation/action toglobaldisplaysettings if useful, Refs scope. Do notsilentlyturnlocalhide global; verify same-tab/reopen separately.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T16:54:39Z"
+      }
     },
     {
       "number": 6019,
@@ -155,7 +175,12 @@
         "https://github.com/Otzaria/otzaria/issues/6019#issuecomment-7242592111",
         "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/navigation/view/reading_tabs_side_panel.dart"
       ],
-      "next": "When runtime returns, run existing hover suite if needed; do not claim reporter-specific resolution."
+      "next": "When runtime returns, run existing hover suite if needed; do not claim reporter-specific resolution.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T16:53:29Z"
+      }
     },
     {
       "number": 6013,
@@ -164,7 +189,12 @@
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/6013#issuecomment-7242561793"
       ],
-      "next": "Actualcommentarysearchwidget+globalshortcutmanager, HebrewcharacterphysicalT inside/outsideinput, repeat/Ctrl/F3/TextField/Quill. Ifpassrecordcovered,iffailfixspecificbypass."
+      "next": "Actualcommentarysearchwidget+globalshortcutmanager, HebrewcharacterphysicalT inside/outsideinput, repeat/Ctrl/F3/TextField/Quill. Ifpassrecordcovered,iffailfixspecificbypass.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T16:51:08Z"
+      }
     },
     {
       "number": 6007,
@@ -174,7 +204,12 @@
         "https://github.com/Otzaria/otzaria/issues/6007#issuecomment-7242592766"
       ],
       "next": "VerifycurrentpublicsourceandRambam siteaccess; ifsourceavailable implementconversion/completeness+correctlinks. Keepthree synchronizedsectionsfeatureseparate, notauto-skip bysize.",
-      "sourceAccess": "2026-11-29: direct web open of https://rambam.genizah.org/ unavailable via the tool; no complete source was retrieved. This is an access limitation, not proof the content is absent."
+      "sourceAccess": "2026-11-29: direct web open of https://rambam.genizah.org/ unavailable via the tool; no complete source was retrieved. This is an access limitation, not proof the content is absent.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T17:46:58Z"
+      }
     },
     {
       "number": 6002,
@@ -184,7 +219,12 @@
         "https://github.com/Otzaria/otzaria/issues/6002#issuecomment-7242593210",
         "https://github.com/Otzaria/otzaria/issues/6002#issuecomment-7242947426"
       ],
-      "next": "Auditbiographydatecoverage/multipleauthors, preservebasecommentarypriority ordocumentmode, designsharedresolverwithunknownperiodfallback;coordinateC6162generationnavigation ifsharedmetadata."
+      "next": "Auditbiographydatecoverage/multipleauthors, preservebasecommentarypriority ordocumentmode, designsharedresolverwithunknownperiodfallback;coordinateC6162generationnavigation ifsharedmetadata.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T17:21:01Z"
+      }
     },
     {
       "number": 6069,
@@ -204,7 +244,12 @@
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/5987#issuecomment-7242662281"
       ],
-      "next": "Alternate canonical numbering would require explicit corpus policy and compatibility mapping; do not patch row/TOC alone."
+      "next": "Alternate canonical numbering would require explicit corpus policy and compatibility mapping; do not patch row/TOC alone.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T17:56:05Z"
+      }
     },
     {
       "number": 5951,
@@ -216,7 +261,12 @@
         "https://github.com/Otzaria/otzaria/pull/5720",
         "https://github.com/Otzaria/otzaria/issues/5951#issuecomment-7141792542"
       ],
-      "next": "No duplicate PR; require minimal current-build Word/query only if still reproducible."
+      "next": "No duplicate PR; require minimal current-build Word/query only if still reproducible.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-24T19:13:53Z"
+      }
     },
     {
       "number": 5927,
@@ -249,7 +299,12 @@
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/5907#issuecomment-7242662900"
       ],
-      "next": "No engine normalization change or full reindex. A fresh failing query copied from source with scope/index metadata would be a new actionable case."
+      "next": "No engine normalization change or full reindex. A fresh failing query copied from source with scope/index metadata would be a new actionable case.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T18:11:42Z"
+      }
     },
     {
       "number": 5891,
@@ -258,7 +313,12 @@
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/5891#issuecomment-7243867412"
       ],
-      "next": "Pass book/line/note identity and existing report callback to popup; test selected/allnote and two notes. Refs5891, explicitly leave private historical diff issue unresolved; never submit merged note text as base Git line."
+      "next": "Pass book/line/note identity and existing report callback to popup; test selected/allnote and two notes. Refs5891, explicitly leave private historical diff issue unresolved; never submit merged note text as base Git line.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T18:32:27Z"
+      }
     },
     {
       "number": 5863,
@@ -270,7 +330,12 @@
         "https://github.com/Otzaria/otzaria/pull/5249",
         "https://github.com/Otzaria/otzaria/issues/5863#issuecomment-7243895247"
       ],
-      "next": "Confirm currentcoveredOnly wiring; do not silently widen explicitscope or duplicatefix."
+      "next": "Confirm currentcoveredOnly wiring; do not silently widen explicitscope or duplicatefix.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T18:34:34Z"
+      }
     },
     {
       "number": 5781,
@@ -279,7 +344,12 @@
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/5781#issuecomment-7247156814"
       ],
-      "next": "Checkcurrenthelp discoverability. Ifaddingfocused help, useRefs; no duplicate scrollengine. Preserve backgroundstop,link/tabexceptions andframe-independent speed."
+      "next": "Checkcurrenthelp discoverability. Ifaddingfocused help, useRefs; no duplicate scrollengine. Preserve backgroundstop,link/tabexceptions andframe-independent speed.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T23:02:27Z"
+      }
     },
     {
       "number": 5698,
@@ -292,7 +362,12 @@
         "https://github.com/Otzaria/otzaria/pull/5099",
         "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/widgets/text/rtl_selection_shortcuts.dart"
       ],
-      "next": "If an authorized original log or a current reproducible sequence becomes available, check build and priming state. Preserve both finally regressions and test copy shortcut/menu on any new failure."
+      "next": "If an authorized original log or a current reproducible sequence becomes available, check build and priming state. Preserve both finally regressions and test copy shortcut/menu on any new failure.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T19:01:51Z"
+      }
     },
     {
       "number": 5525,
@@ -302,7 +377,12 @@
         "https://github.com/Otzaria/otzaria/issues/5525",
         "https://github.com/Otzaria/otzaria/pull/4790"
       ],
-      "next": "Locate the exact public passage, record current model/vector identity and scoped/global ranks, then compare passage-only versus existing title/section context in an evaluation. Do not claim all semantic relevance can be fixed by forced lexical title matching or duplicate4790. Environment currently blocks the runtime experiment."
+      "next": "Locate the exact public passage, record current model/vector identity and scoped/global ranks, then compare passage-only versus existing title/section context in an evaluation. Do not claim all semantic relevance can be fixed by forced lexical title matching or duplicate4790. Environment currently blocks the runtime experiment.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-19T03:53:10Z"
+      }
     },
     {
       "number": 5322,
@@ -312,7 +392,12 @@
         "https://github.com/Otzaria/otzaria/issues/5322#issuecomment-7024447011",
         "https://github.com/Otzaria/otzaria/issues/5322#issuecomment-7098030388"
       ],
-      "next": "Requires an authorized complete source and the requested author consent before a content contribution. Do not contact the author/reporter without authorization or infer permission from archive availability."
+      "next": "Requires an authorized complete source and the requested author consent before a content contribution. Do not contact the author/reporter without authorization or infer permission from archive availability.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-23T10:28:37Z"
+      }
     },
     {
       "number": 5216,
@@ -322,7 +407,12 @@
         "https://github.com/Otzaria/otzaria/issues/5216#issuecomment-7242419305",
         "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/.github/workflows/pdf_mobile_export_android.yml"
       ],
-      "next": "Implement shared/reused 429-only build wrapper with bounded60/120s backoff, complete per-attempt log artifact, fake-process tests429→success/persistent429/404/compiler error; run actual PDF workflow. Inspect newer iOS/plugin lifecycle log entries separately and do not treat all ledger reports as the same cause. Do not loosen assertions or add blind reruns."
+      "next": "Implement shared/reused 429-only build wrapper with bounded60/120s backoff, complete per-attempt log artifact, fake-process tests429→success/persistent429/404/compiler error; run actual PDF workflow. Inspect newer iOS/plugin lifecycle log entries separately and do not treat all ledger reports as the same cause. Do not loosen assertions or add blind reruns.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-29T07:54:22Z"
+      }
     },
     {
       "number": 5038,
@@ -333,7 +423,12 @@
         "https://github.com/Otzaria/otzaria/pull/4783",
         "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/data/data_providers/tantivy_data_provider.dart"
       ],
-      "next": "Use an authorized diagnostic log to distinguish permissions, lock, corrupt index or missing path; repair the actual failure and verify restart. Do not index into temporary storage or remove the protective pause. Similar library-update permissions report5043 is not proven identical."
+      "next": "Use an authorized diagnostic log to distinguish permissions, lock, corrupt index or missing path; repair the actual failure and verify restart. Do not index into temporary storage or remove the protective pause. Similar library-update permissions report5043 is not proven identical.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-16T19:39:51Z"
+      }
     },
     {
       "number": 4986,
@@ -346,7 +441,12 @@
         "https://github.com/Otzaria/otzaria/pull/5967",
         "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/data/data_providers/database_library_provider.dart"
       ],
-      "next": "No duplicate reader fix until current repro identifies source/book/fileType/filePath/stored rows/link.targetSource in both openings. Preserve embedded-versus-file fallback and sparse/missing-range tests."
+      "next": "No duplicate reader fix until current repro identifies source/book/fileType/filePath/stored rows/link.targetSource in both openings. Preserve embedded-versus-file fallback and sparse/missing-range tests.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T20:09:21Z"
+      }
     },
     {
       "number": 4932,
@@ -359,7 +459,12 @@
         "https://github.com/Otzaria/otzaria/pull/5309",
         "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/attached_libraries/repository/update/attached_update_host_policy.dart"
       ],
-      "next": "No duplicate fix or blanket GitHub exemption. Current failing URL/redirect and precise rejection/network log are needed; preserve private IP/HTTP/explicit IP negative tests."
+      "next": "No duplicate fix or blanket GitHub exemption. Current failing URL/redirect and precise rejection/network log are needed; preserve private IP/HTTP/explicit IP negative tests.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T20:15:04Z"
+      }
     },
     {
       "number": 4901,
@@ -372,7 +477,12 @@
         "https://github.com/Otzaria/LinkerToOtzaria/blob/main/src/link_books.py"
       ],
       "next": "Coordinate with PR17; preserve Dicta work identity plus daf map, distinguish connective acronyms from named works, and run the full real resolver on all4references with negative ownership controls. Regenerate/import output; do not patch app anchors or source wording. Repository push:false, so any contribution needs a legitimate writable personal fork, not an ACL workaround.",
-      "currentSource": "Current main already has a discourse-abbreviation set containing א״כ and explicit self-writing recognition; however process_batch still sets relative_source=None for non-Sefaria/Dicta input. Therefore replay current source before assuming every historical filter behavior persists. PR17 is by Y-PLONI and concerns other recovery cases, so coordination is required."
+      "currentSource": "Current main already has a discourse-abbreviation set containing א״כ and explicit self-writing recognition; however process_batch still sets relative_source=None for non-Sefaria/Dicta input. Therefore replay current source before assuming every historical filter behavior persists. PR17 is by Y-PLONI and concerns other recovery cases, so coordination is required.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T20:47:13Z"
+      }
     },
     {
       "number": 4888,
@@ -384,7 +494,14 @@
         "https://github.com/Otzaria/otzaria/issues/4888",
         "https://github.com/Otzaria/otzaria/pull/6242"
       ],
-      "next": "Track the assigned PR. The older all-files permission explanation is not the complete problem; preserve the research's Android URI/host-confirmed save contract."
+      "next": "Track the assigned PR. The older all-files permission explanation is not the complete problem; preserve the research's Android URI/host-confirmed save contract.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [
+          "Y-PLONI"
+        ],
+        "updatedAt": "2026-11-29T07:31:09Z"
+      }
     },
     {
       "number": 4614,
@@ -393,7 +510,12 @@
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/4614#issuecomment-7247181495"
       ],
-      "next": "Pass source book/location, exact anchor identity/text, current target/range, and editable proposed target into existing report flow; preserve draft and explicit submission. Validate duplicate anchors, attached versus official identity, source≠target and cancellation/lifecycle. Coordinate existing report seed work6251 and pending note popup reporting5891. Do not auto-narrow valid chapter links."
+      "next": "Pass source book/location, exact anchor identity/text, current target/range, and editable proposed target into existing report flow; preserve draft and explicit submission. Validate duplicate anchors, attached versus official identity, source≠target and cancellation/lifecycle. Coordinate existing report seed work6251 and pending note popup reporting5891. Do not auto-narrow valid chapter links.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T23:04:32Z"
+      }
     },
     {
       "number": 4560,
@@ -404,7 +526,12 @@
         "https://github.com/Otzaria/otzaria/pull/5461",
         "https://github.com/Otzaria/otzaria/pull/6220"
       ],
-      "next": "Add nullable explicit pane-open snapshot state to text tab/duplication/workspaces; restored true/false outranks auto-open, absent preserves current global/per-book defaults. Cover three same-book tabs, delayed commentators, empty selection, manual close and modes without side pane. Review layering with6220 instead of copying its per-book preference."
+      "next": "Add nullable explicit pane-open snapshot state to text tab/duplication/workspaces; restored true/false outranks auto-open, absent preserves current global/per-book defaults. Cover three same-book tabs, delayed commentators, empty selection, manual close and modes without side pane. Review layering with6220 instead of copying its per-book preference.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T20:39:41Z"
+      }
     },
     {
       "number": 4465,
@@ -413,7 +540,12 @@
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/4465#issuecomment-7003786238"
       ],
-      "next": "Needs a named plugin/version, copy/install procedure and actual error/log for a faithful reproduction. No speculative broad plugin startup change and no repeat contact."
+      "next": "Needs a named plugin/version, copy/install procedure and actual error/log for a faithful reproduction. No speculative broad plugin startup change and no repeat contact.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-24T13:34:32Z"
+      }
     },
     {
       "number": 4451,
@@ -423,7 +555,12 @@
         "https://github.com/Otzaria/otzaria/issues/4451#issuecomment-6711763140",
         "https://github.com/Otzaria/otzaria/issues/4451#issuecomment-7247239974"
       ],
-      "next": "Evaluate reusing quick actions only after mouse selection completes; freeze source/range, preserve focus, close on selection/scroll/tab changes, avoid blocking drag. Test double-click, cross-paragraph/source-commentary, keyboard selection, Escape/Ctrl+C/right click. Treat text readers as scope; PDF/plugins need separate contracts. Do not dismiss solely because maintainer said 'maybe'; resolve bounded opt-in scope with manager before implementation."
+      "next": "Evaluate reusing quick actions only after mouse selection completes; freeze source/range, preserve focus, close on selection/scroll/tab changes, avoid blocking drag. Test double-click, cross-paragraph/source-commentary, keyboard selection, Escape/Ctrl+C/right click. Treat text readers as scope; PDF/plugins need separate contracts. Do not dismiss solely because maintainer said 'maybe'; resolve bounded opt-in scope with manager before implementation.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T23:09:35Z"
+      }
     },
     {
       "number": 4383,
@@ -432,7 +569,12 @@
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/4383#issuecomment-7245609484"
       ],
-      "next": "Inspect current Acronymizer and metadata source; add a clear alternate-edition alias and description if still absent. Refs only, keep both result labels/book IDs/links/bookmarks distinct. Full editorial selection/merger requires verified paragraph correspondence and attribution evidence; do not infer duplicate records from similar text."
+      "next": "Inspect current Acronymizer and metadata source; add a clear alternate-edition alias and description if still absent. Refs only, keep both result labels/book IDs/links/bookmarks distinct. Full editorial selection/merger requires verified paragraph correspondence and attribution evidence; do not infer duplicate records from similar text.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T20:52:45Z"
+      }
     },
     {
       "number": 4327,
@@ -444,7 +586,12 @@
         "https://github.com/Otzaria/otzaria/issues/4327#issuecomment-7245609801",
         "https://github.com/Otzaria/otzaria/pull/3442"
       ],
-      "next": "Track existing PR and generator105/library545 metadata companions for non-Sefaria books. Preserve deliberately selected HaRosh and old/missing collective metadata behavior."
+      "next": "Track existing PR and generator105/library545 metadata companions for non-Sefaria books. Preserve deliberately selected HaRosh and old/missing collective metadata behavior.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T20:52:46Z"
+      }
     },
     {
       "number": 4250,
@@ -454,30 +601,319 @@
         "https://github.com/Otzaria/otzaria/issues/4250",
         "https://github.com/Otzaria/otzaria/issues/4614#issuecomment-7247181495"
       ],
-      "next": "Assess one coherent4614/4250 implementation: refine existing link versus propose new link from selected text, with explicit source identity/range and editable target, existing report submission/consent. Public incorporation remains maintainer validation. Do not introduce incentive/account infrastructure without a specified contract."
+      "next": "Assess one coherent4614/4250 implementation: refine existing link versus propose new link from selected text, with explicit source identity/range and editable target, existing report submission/consent. Public incorporation remains maintainer validation. Do not introduce incentive/account infrastructure without a specified contract.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-05T12:55:53Z"
+      }
+    },
+    {
+      "number": 4035,
+      "status": "core-need-covered-background-action-optional",
+      "pr": 4777,
+      "mergeCommit": "9890279776fb4b77e555a06117cf7134a70836f8",
+      "reason": "Maintainer's proposed multi-select alternative was merged4777: Ctrl/Shift selection and open selected avoids returning to library for each book, supports formats and one navigation. An explicit background/new-copy context action remains absent and is a distinct optional behavior, not an unfixed multi-open bug.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4035#issuecomment-7247196025",
+        "https://github.com/Otzaria/otzaria/pull/4777"
+      ],
+      "next": "If extending explicit background action, carry inBackground through existing book coordinator/Talmud format choice and preserve active tab as well as screen; navigate:false alone is insufficient. Define duplicate-book behavior and empty reader. Coordinate newer6225 bookOpeningEvent policy. Do not claim4777 provides a background menu item.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T23:05:46Z"
+      }
+    },
+    {
+      "number": 4165,
+      "status": "candidate-versioned-workspace-sharing",
+      "reason": "The requested single-link sharing of a source-sheet workspace has no research comments or matching PR. Current Workspace serializes full local OpenedTab state for persistence, including pane/tab state; that internal JSON is not an appropriate public share payload. A bounded portable reading-link representation can reuse existing book deeplinks and workspace creation.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4165",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/workspaces/workspace.dart"
+      ],
+      "next": "Design versioned, size/count-bounded public payload of shareable book identities/positions/marks and ordering, with preview before creating a new workspace and graceful missing books. Exclude local paths, plugin state and private notes; preserve active/layout state where portable. Check URI platform size and fallback file export without requiring a hosted service. This is real implementation work, not skipped for size; do not dump Workspace.toJson into a URL.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-04T18:42:16Z"
+      }
+    },
+    {
+      "number": 4003,
+      "status": "candidate-separate-text-search-exclusion-with-open-discussion",
+      "reason": "Research identifies one global hidden-book selection used by library, FindRef and indexing. Requested search-only exclusion is a distinct default-empty preference; existing selection must retain global meaning. A developer asked for maintainer direction and no answer resolving that scope is present, so implementation must first recheck that discussion rather than silently broaden it.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4003#issuecomment-6611463497",
+        "https://github.com/Otzaria/otzaria/issues/4003#issuecomment-7200892509",
+        "https://github.com/Otzaria/otzaria/issues/4003#issuecomment-7200925141"
+      ],
+      "next": "Evaluate scoped backward-compatible preference: indexing/search exclusion union, library/FindRef only general hidden set, correct removals/reindex and counts. Cover categories, restored settings, re-include and metadata/source identity. Keep distinction from semantic coverage/filtering explicit; no automatic destructive rebuild or legacy setting reinterpretation.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-26T18:51:18Z"
+      }
+    },
+    {
+      "number": 3775,
+      "status": "candidate-verified-library-note-markup-fix",
+      "repository": "Otzaria/otzaria-library",
+      "reason": "Research tracks all39 missing footnote anchors to malformed source nesting. Live source still has 39 malformed note headers; body markers/links exist and v41 preserves all note content. Fix source39 wrappers, not app-wide sup handling or database flags. No overlapping library/application PR found.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/3775#issuecomment-7245848247",
+        "https://github.com/Otzaria/otzaria-library/blob/main/MoreBooks/%D7%A1%D7%A4%D7%A8%D7%99%D7%9D/%D7%90%D7%95%D7%A6%D7%A8%D7%99%D7%90/%D7%A1%D7%A4%D7%A8%D7%99%20%D7%9E%D7%95%D7%A1%D7%A8/%D7%90%D7%97%D7%A8%D7%95%D7%A0%D7%99%D7%9D/%D7%94%D7%A2%D7%A8%D7%95%D7%AA%20%D7%A2%D7%9C%20%D7%9E%D7%90%D7%9E%D7%A8%20%D7%93%D7%91%D7%A8%20%D7%AA%D7%95%D7%A8%D7%94.txt"
+      ],
+      "sourceBlob": "dffbff0f72f3f50f01f10db09a81a7d5d61f2ad3",
+      "next": "Normalize only verified <sup><small>N</sup>…</small> wrappers to <small><sup>N</sup>…</small>, preserve all text/line counts/link mapping. Run existing HearotCompanionMerge and source validation; assert39hasMarker/offsets, distinct10/11/12hover targets, no duplicate trailing notes and unmarked-note control. Publish source PR plus appropriate regression, then library regeneration.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T21:12:21Z"
+      }
+    },
+    {
+      "number": 3580,
+      "status": "blocked-missing-performance-reproducer",
+      "reason": "Both exact and semantic search were reported slow with no query, scope or timings. Existing diagnostics5123 are instrumentation, not a proven fix. Maintainers already requested first/repeat query and time-to-first-result; no response exists. Static counts/tree and ensureOpen paths are measurement points, not evidence of the reported bottleneck.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/3580#issuecomment-6927091241",
+        "https://github.com/Otzaria/otzaria/issues/3580#issuecomment-7004255957"
+      ],
+      "next": "Requires reproducible query/configuration/current build, corpus/model/index activity and cold/warm timings. Measure engine wait/counts/tree/results separately; compare output correctness. Do not speculate an optimization fixes the reporter or disable counts.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-24T13:33:42Z"
+      }
+    },
+    {
+      "number": 3472,
+      "status": "blocked-external-application-contract-and-reproduction",
+      "reason": "Local Otzar launch remains an active problem, not web fallback. The prior F1 automation PR3601 was closed unmerged and research identifies coordinate clicks, timeout continuation without control detection, no target-success validation and page1/closed-app gaps. No verified supported IPC/UIA contract or reproducible installed Otzar version is available.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/3472#issuecomment-7246808968",
+        "https://github.com/Otzaria/otzaria/pull/3601"
+      ],
+      "next": "Needs a real authorized Windows/Otzar installation or documented main-window API. Prefer supported protocol; otherwise prove semantic control identity/readiness/result and stop on lost focus. Test open/closed/minimized, explicit page1, adjacent requests, history and workspace restart. Do not revive blind keyboard/coordinate automation or run the attached executable without need.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T22:32:35Z"
+      }
+    },
+    {
+      "number": 3433,
+      "status": "candidate-action-aware-shortcut-hints",
+      "reason": "Existing hover shortcuts and launch-count tour do not count repeated mouse use of a particular command. Research specifies a local action/source counter: third pointer activation suggests configured shortcut, shortcut use resets, absent/disabled shortcut suppresses. No matching open PR found.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/3433#issuecomment-6608485067"
+      ],
+      "next": "Integrate stable action IDs and invocation source into existing tip/shortcut infrastructure, with local cooldown/dismissal and current customized shortcut formatting. Keyboard Enter on a button must not count as mouse. Cover reset/changed/removed shortcuts and window lifecycle. Inventory all registered shortcut controls; if first PR wires only a subset, useRefs and explicitly retain remaining scope.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-03T15:51:16Z"
+      }
+    },
+    {
+      "number": 3195,
+      "status": "candidate-reader-copy-plugin-api-with-policy",
+      "reason": "Reporter clarified reader text copy, not arbitrary plugin text. Built-in Copy As already handles formatting and publisher limits; current bridge has no matching reader-copy action in inspected source. An API extension must reuse the guarded reader selection copy rather than expose unfiltered book content.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/3195#issuecomment-6606938602",
+        "https://github.com/Otzaria/otzaria/issues/3195#issuecomment-6607008844",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/plugins/bridge/plugin_bridge_adapter.dart"
+      ],
+      "next": "Specify the missing host clipboard write contract for already authorized plugin content, or a guarded reader-copy operation with profile options. Reuse existing getSelection publisher limits; arbitrary output strings do not themselves carry provable publisher provenance. Require explicit permission/user action and correct source-window ownership; test revoked permission, stale selection/tab, clipboard errors and formatting. Do not expand book extraction permissions.",
+      "currentSource": "The bridge already exposes a selection payload with limitTextToCopySegments/protection and source-aware text filtering; no Clipboard/writeClipboard operation was found. Preserve this existing guarded extraction boundary.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-03T15:30:59Z"
+      }
+    },
+    {
+      "number": 2962,
+      "status": "blocked-missing-cold-start-plugin-timing",
+      "pr": 4014,
+      "mergeCommit": "5c2105a87c3cfcd9d46011c5ac527a399b018895",
+      "reason": "Live4014 is merged and removed synchronous crash-marker disk IO. WebView still correctly waits for persisted crash guard. Research separates marker, native controller, bridge registration, SDK plugin.ready and picker phases, but no plugin names/versions/OS/log or precise stopped phase identifies the reported minutes-long cold-start delay.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/2962#issuecomment-7246634654",
+        "https://github.com/Otzaria/otzaria/pull/4014"
+      ],
+      "next": "Measure same named plugin/PDF after reboot versus warm start; collect per-phase times and picker outcome. Do not remove pre-native crash persistence or label all startup delay fixed by4014. Existing lifecycle tests cover close/retry/parallel ready plugin.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T22:17:43Z"
+      }
+    },
+    {
+      "number": 2858,
+      "status": "candidate-two-independent-reader-ui-extensions",
+      "reason": "Current dev still offers only top/side reading-tabs placement, and PDF location title is selectable text while only file-page counter is interactive. No dedicated covering PR found. Both requested additions remain concrete: bottom tabs and a logical daf/amud picker based on the book outline.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/2858#issuecomment-6606215468",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/settings/tabs/design_settings_tab.dart",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/pdf_book/view/pdf_book_screen.dart"
+      ],
+      "next": "Prefer separate focused Refs PRs: reuse existing tab strip at bottom with persisted setting/context menu and unchanged reader state; independently open outline-based daf/amud picker and call existing jump path preserving zoom/pair lock. Test bottom/RTL/narrow/multiwindow/restart and PDF two sides/missing TOC/asynchronous load. Coordinate5740 responsive UI and C's navigation work; no page arithmetic assumption.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-03T14:18:58Z"
+      }
+    },
+    {
+      "number": 2832,
+      "status": "not-reproduced-known-query-retained",
+      "query": "לומר + לנכרי + לבשל + בשביל + אחר + התענית",
+      "reason": "Latest research recovered the query from screenshots; it is not missing. Screenshot zero has active filter and earlier timestamp than30/450results, so file order does not establish scrolling caused data loss. Reporter says it never recurred and forgot actions. Existing empty-page/session/mode/fallback tests cover contracts, not this historical transition.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/2832#issuecomment-7246635027",
+        "https://github.com/Otzaria/otzaria/issues/2832#issuecomment-7004600419"
+      ],
+      "next": "Use retained query for bounded current-model evaluation with scroll-only versus exact filter transition; need actual scope/actions/build or authorized log to attribute occurrence. Capture generation/searchId/offset/facets/restart/mode/fallback/count. No index deletion, disabled filters or duplicate empty-page fix.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T22:17:44Z"
+      }
+    },
+    {
+      "number": 2786,
+      "status": "existing-draft-with-explicit-deferral-and-future-phases",
+      "pr": 2788,
+      "head": "cf9096007504d38de5e129a47f63f72991236157",
+      "reason": "Live2788 is an open Draft implementing phase1 traditional continuous Tanakh layout. Maintainer explicitly deferred features before version1 and author agreed to keep it as a plugin meanwhile; no later reversal in PR comments. It does not cover requested phases2–4 (song/ketiv-qere/forms, merged-book display, citation-conversion tool).",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/pull/2788",
+        "https://github.com/Otzaria/otzaria/pull/2788#issuecomment-6273819938",
+        "https://github.com/Otzaria/otzaria/issues/2786#issuecomment-6605851943"
+      ],
+      "next": "Do not create duplicate phase1 or silently close all phases with it. Existing owner/explicit deferral govern this work; later phases remain scoped follow-up with source-row identities intact. Recheck product decision when resuming.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-03T14:03:14Z"
+      }
+    },
+    {
+      "number": 2542,
+      "status": "candidate-application-ui-scale",
+      "reason": "Current App builder composes theme/context/native-DPI plumbing without a user percentage scale; existing density, reader font and PDF zoom are separate settings. Research proposes persisted100/125/150/reset for layout, text, icons, menus and all windows. No dedicated covering PR identified.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/2542#issuecomment-6605361788",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/app.dart"
+      ],
+      "next": "Implement root-level logical UI scale coherently with OS DPR/text scaling, nested overlays/hit tests and separate content zoom. Preserve100% default and per-window synchronization. Requires responsive narrow/RTL/multi-DPI/menu/dialog/coordinate tests and real UI evidence. Coordinate5740 layout changes; changing font size alone is incomplete. Not skipped solely for size.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-03T13:41:20Z"
+      }
+    },
+    {
+      "number": 2467,
+      "status": "cleanup-covered-existing-pr-assembly-progress-candidate",
+      "pr": 6094,
+      "head": "8576ee2c1eb5ed1824ea3723294cbbb5b07f5ff3",
+      "reason": "Live6094 is an open Draft implementing retire-previous after verified session warmup with coordinated lifecycle and temporary engine pin. Maintainer assigned implementation in comments; no duplicate cleanup. Separate verified gap remains: split-segment assembly has no progress reporting, and6094 does not address it. Historical23% stall was not tied to assembly by a log.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/2467#issuecomment-7246989086",
+        "https://github.com/Otzaria/otzaria/pull/6094"
+      ],
+      "next": "Track6094 for signed engine/lock and exact generation/fallback integrity. A separate Refs2467 progress change may report assembling phase and copied bytes without double-counting download totals; test slow multi-part join, cancellation and errors. Never delete segments directly. Reporter Windows11 and prior>3GB already known; deleted historical manifests cannot be reconstructed.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T22:47:52Z"
+      }
+    },
+    {
+      "number": 2366,
+      "status": "covered-by-merged-generator-fix-and-verified-output",
+      "pr": 87,
+      "repository": "Otzaria/SeforimLibrary",
+      "mergeCommit": "2eec7c4d593ffd609b7d3db24cde46cb8d4e902f",
+      "reason": "Research maps exact photographed Bilvavi paragraph to v41 line337 and raw linker end54→visible47. Merged generator87 extends matching citation closing bracket before raw→visible mapping; released anchor[30,48) includes both brackets. Both actual renderer paths were checked in the research and preserve closing-bracket color/link. Do not add broad consumer expansion.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/2366#issuecomment-7247052796",
+        "https://github.com/Otzaria/SeforimLibrary/pull/87"
+      ],
+      "next": "Current known data/example covered. If reporter reproduces, compare exact local binary/library and text identity; prior question already sent. Preserve note/next-citation boundaries and target identity.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-28T22:53:23Z"
+      }
+    },
+    {
+      "number": 2167,
+      "status": "explicitly-deferred-personal-notes-search-extension",
+      "reason": "Maintainer explicitly removed it from0.9.99 and clarified that future implementation plan is not a decision to implement. Existing notes manager searches across notes. Proposed future integration is a separate notes section over personal_notes.db, not book index; later detailed plan specifies shared query layer and migration/measurement.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/2167#issuecomment-7028501020",
+        "https://github.com/Otzaria/otzaria/issues/2167#issuecomment-7030704165",
+        "https://github.com/Otzaria/otzaria/issues/2167#issuecomment-7030793471"
+      ],
+      "next": "Retain explicit product deferral rather than duplicate code. When authorized scope resumes: benchmark10knotes LIKE versusFTS5, shared background cancellable query, derived content_search migration/import, direct notes viewing and separate counts/filter semantics. No book indexing or index popup. Not dismissed merely for size.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-20T04:53:18Z"
+      }
+    },
+    {
+      "number": 1636,
+      "status": "explicitly-deferred-caret-reading-mode",
+      "reason": "Maintainer explicitly says to consider carefully after version1. Research identifies a genuine optional caret-reading mode, not a mouse-pointer shape change; RTL selection shortcuts do not supply it.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/1636#issuecomment-5896683305",
+        "https://github.com/Otzaria/otzaria/issues/1636#issuecomment-6604197400"
+      ],
+      "next": "Retain explicit deferral. Future implementation requires grapheme-aware source position, visible caret/scroll, focus and bidi arrow contracts distinct from selection/book navigation; preserve mode-off behavior. Do not replace selection widgets with editable text.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-03T12:49:06Z"
+      }
+    },
+    {
+      "number": 1617,
+      "status": "explicitly-deferred-draggable-reading-marker",
+      "reason": "Maintainer explicitly deferred deciding the feature until afterversion1, uncertain whether it should be added. Research separates page bookmark from draggable location marker and identifies unresolved PDF/text/persistence scope. Existing annotation PR3036 is related drawing work, not evidence this feature is accepted.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/1617#issuecomment-5888484239",
+        "https://github.com/Otzaria/otzaria/issues/1617#issuecomment-6604116572"
+      ],
+      "next": "Retain decision deferral. If resumed forPDF, normalized page-relative coordinates, explicit enable/disable and persistence contract, zoom/pair/rotation/drag/selection tests; coordinate3036.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-03T12:45:02Z"
+      }
+    },
+    {
+      "number": 593,
+      "status": "not-a-fix-request-wiki-audit-log",
+      "reason": "Issue intentionally records wiki edits so maintainers can subscribe and inspect changes. Human discussion confirms that purpose; the remaining comments are edit notifications, not an unimplemented feature or reported bug.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/593",
+        "https://github.com/Otzaria/otzaria/issues/593#issuecomment-5080068094"
+      ],
+      "next": "No code PR and no issue closure. Preserve the tracking log.",
+      "liveIssue": {
+        "state": "open",
+        "assignees": [],
+        "updatedAt": "2026-11-05T14:22:26Z"
+      }
     }
   ],
-  "pending": [
-    4165,
-    4035,
-    4003,
-    3775,
-    3580,
-    3472,
-    3433,
-    3195,
-    2962,
-    2858,
-    2832,
-    2786,
-    2542,
-    2467,
-    2366,
-    2167,
-    1636,
-    1617,
-    593
-  ],
+  "pending": [],
   "notes": [
     "Current issue state and comments checked at preflight; recheck live ownership/head before implementation.",
     "Read-only source verification is not a runtime reproduction.",
@@ -489,5 +925,15 @@
     "library": 14,
     "generator": 6
   },
-  "recovery6011": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/6011/recovery.json"
+  "recovery6011": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/6011/recovery.json",
+  "remoteImplementationCandidates": [
+    3775,
+    5216,
+    6195,
+    4560,
+    6069,
+    5891,
+    4614,
+    4250
+  ]
 }
