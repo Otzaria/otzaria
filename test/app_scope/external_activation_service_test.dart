@@ -263,7 +263,6 @@ void main() {
     );
   });
 
-
   group('disposal', () {
     test('a pending start cannot register a watcher after disposal', () async {
       final requested = Completer<void>();
@@ -305,64 +304,70 @@ void main() {
       expect(delivered, isEmpty);
     });
 
-    test('concurrent disposal calls await the same native cancellation', () async {
-      final cancellation = Completer<void>();
-      var cancellations = 0;
-      final events = StreamController<FileSystemEvent>(
-        onCancel: () {
-          cancellations++;
-          return cancellation.future;
-        },
-      );
-      final svc = service(watchDirectory: (_) => events.stream);
-      addTearDown(() async {
-        if (!cancellation.isCompleted) cancellation.complete();
-        await svc.dispose();
-        await events.close();
-      });
-      await svc.start();
-
-      final first = svc.dispose();
-      final second = svc.dispose();
-      expect(identical(first, second), isTrue);
-      var completed = false;
-      final completion = second.then((_) => completed = true);
-      await pumpEventQueue();
-      expect(cancellations, 1);
-      expect(completed, isFalse);
-
-      cancellation.complete();
-      await Future.wait([first, second]);
-      await completion;
-      expect(completed, isTrue);
-      expect(cancellations, 1);
-    });
-
-    test('a cancellation failure is reported to every disposal caller', () async {
-      final failure = StateError('controlled watcher cancellation failure');
-      final cancellation = Completer<void>();
-      final events = StreamController<FileSystemEvent>(
-        onCancel: () => cancellation.future,
-      );
-      final svc = service(watchDirectory: (_) => events.stream);
-      addTearDown(() async {
-        if (!cancellation.isCompleted) cancellation.complete();
-        await svc.dispose().then<void>(
-          (_) {},
-          onError: (Object error, StackTrace _) => expect(error, same(failure)),
+    test(
+      'concurrent disposal calls await the same native cancellation',
+      () async {
+        final cancellation = Completer<void>();
+        var cancellations = 0;
+        final events = StreamController<FileSystemEvent>(
+          onCancel: () {
+            cancellations++;
+            return cancellation.future;
+          },
         );
-        await events.close();
-      });
-      await svc.start();
+        final svc = service(watchDirectory: (_) => events.stream);
+        addTearDown(() async {
+          if (!cancellation.isCompleted) cancellation.complete();
+          await svc.dispose();
+          await events.close();
+        });
+        await svc.start();
 
-      final first = svc.dispose();
-      final second = svc.dispose();
-      final firstFailure = expectLater(first, throwsA(same(failure)));
-      final secondFailure = expectLater(second, throwsA(same(failure)));
-      cancellation.completeError(failure, StackTrace.current);
-      await Future.wait([firstFailure, secondFailure]);
-      expect(identical(first, second), isTrue);
-    });
+        final first = svc.dispose();
+        final second = svc.dispose();
+        expect(identical(first, second), isTrue);
+        var completed = false;
+        final completion = second.then((_) => completed = true);
+        await pumpEventQueue();
+        expect(cancellations, 1);
+        expect(completed, isFalse);
+
+        cancellation.complete();
+        await Future.wait([first, second]);
+        await completion;
+        expect(completed, isTrue);
+        expect(cancellations, 1);
+      },
+    );
+
+    test(
+      'a cancellation failure is reported to every disposal caller',
+      () async {
+        final failure = StateError('controlled watcher cancellation failure');
+        final cancellation = Completer<void>();
+        final events = StreamController<FileSystemEvent>(
+          onCancel: () => cancellation.future,
+        );
+        final svc = service(watchDirectory: (_) => events.stream);
+        addTearDown(() async {
+          if (!cancellation.isCompleted) cancellation.complete();
+          await svc.dispose().then<void>(
+            (_) {},
+            onError: (Object error, StackTrace _) => expect(error, same(failure)),
+          );
+          await events.close();
+        });
+        await svc.start();
+
+        final first = svc.dispose();
+        final second = svc.dispose();
+        final firstFailure = expectLater(first, throwsA(same(failure)));
+        final secondFailure = expectLater(second, throwsA(same(failure)));
+        cancellation.completeError(failure, StackTrace.current);
+        await Future.wait([firstFailure, secondFailure]);
+        expect(identical(first, second), isTrue);
+      },
+    );
   });
 
   group('Dart windows in one isolate', () {
