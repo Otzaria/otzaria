@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# בונה את Otzaria-Download-Assistant-macos.zip (Universal: arm64 + x86_64, חתימה ad-hoc).
+# בונה את Otzaria-Download-Assistant-macos.zip (Universal: arm64 + x86_64).
 # התג המוטבע מגיע רק ממשתנה הסביבה OTZARIA_ASSISTANT_RELEASE_TAG, לעולם לא מארגומנט.
 set -euo pipefail
 
@@ -138,8 +138,14 @@ $ICON_PLIST
 EOF
 plutil -lint "$APP/Contents/Info.plist"
 
-codesign --force --sign - "$APP"
-codesign --verify --verbose "$APP"
+identity=${MACOS_SIGNING_IDENTITY:--}
+sign_args=(--force --sign "$identity" --timestamp=none)
+if [ "$identity" != "-" ]; then
+  : "${MACOS_SIGNING_SHA256:?}"
+  sign_args+=(--keychain "${MACOS_SIGNING_KEYCHAIN:?}")
+fi
+codesign "${sign_args[@]}" "$APP"
+bash "$REPO_ROOT/tool/signing/macos/verify_app.sh" "$APP" ${MACOS_SIGNING_SHA256:+"$MACOS_SIGNING_SHA256"}
 
 (cd "$OUT_DIR" && ditto -c -k --keepParent "$APP_NAME.app" "$ZIP_NAME")
 echo "Built $OUT_DIR/$ZIP_NAME (tag: ${TAG:-<none>})"
