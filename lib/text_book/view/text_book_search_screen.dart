@@ -121,6 +121,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
   final _regexSnippetHighlighter = UserRegexSnippetHighlighter();
   bool _resultsTruncated = false;
   bool _isSearching = false;
+  String _searchRequestText = '';
 
   /// הודעת שגיאה אחרונה בחיפוש (כשל מנוע/FFI). ראו doc ב-[SearchPaneBase].
   String? _searchErrorMessage;
@@ -479,7 +480,8 @@ class TextBookSearchViewState extends State<TextBookSearchView>
   Future<void> _searchTextUpdated() async {
     final requestId = ++_activeSearchRequestId;
     _engineSearch.cancel();
-    final searchable = _searchableQuery(searchTextController.text);
+    _searchRequestText = searchTextController.text;
+    final searchable = _searchableQuery(_searchRequestText);
     if (searchable == null) {
       setState(() {
         searchResults = [];
@@ -892,8 +894,15 @@ class TextBookSearchViewState extends State<TextBookSearchView>
     }
   }
 
-  /// מעבר לתוצאה הבאה (offset חיובי) או הקודמת (שלילי); גם מקיצורי המקלדת.
+  /// מדפדף בקיצור מקלדת, אחרי שתוצאות השאילתה שבשדה מוכנות.
   void moveBetweenResults(int offset) {
+    if (_isSearching || _searchRequestText != searchTextController.text) {
+      return;
+    }
+    _moveBetweenResults(offset);
+  }
+
+  void _moveBetweenResults(int offset) {
     if (searchResults.isEmpty) {
       return;
     }
@@ -1298,9 +1307,9 @@ class TextBookSearchViewState extends State<TextBookSearchView>
         ),
       ],
       hintText: 'חפש כאן...',
-      onSubmitted: () => moveBetweenResults(1),
-      onArrowDown: () => moveBetweenResults(1),
-      onArrowUp: () => moveBetweenResults(-1),
+      onSubmitted: () => _moveBetweenResults(1),
+      onArrowDown: () => _moveBetweenResults(1),
+      onArrowUp: () => _moveBetweenResults(-1),
       onAdvancedSearch: () async {
         final book =
             (context.read<TextBookBloc>().state as TextBookLoaded).book;
@@ -1375,8 +1384,8 @@ class TextBookSearchViewState extends State<TextBookSearchView>
           total: searchResults.length,
           previousTooltip: 'התוצאה הקודמת',
           nextTooltip: 'התוצאה הבאה',
-          onPrevious: isAtFirstResult ? null : () => moveBetweenResults(-1),
-          onNext: isAtLastResult ? null : () => moveBetweenResults(1),
+          onPrevious: isAtFirstResult ? null : () => _moveBetweenResults(-1),
+          onNext: isAtLastResult ? null : () => _moveBetweenResults(1),
         ),
       ),
     );

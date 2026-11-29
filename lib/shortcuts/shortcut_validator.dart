@@ -115,7 +115,7 @@ class ShortcutValidator {
       'key-shortcut-previous-pdf-location';
   static const String nextPdfLocationKey = 'key-shortcut-next-pdf-location';
 
-  /// מעבר בין התאמות החיפוש בתוך ספר PDF פתוח.
+  /// מעבר בין התאמות החיפוש בתוך ספר פתוח.
   static const String findNextKey = 'key-shortcut-find-next';
   static const String findPreviousKey = 'key-shortcut-find-previous';
 

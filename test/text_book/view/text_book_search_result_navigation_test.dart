@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,12 +39,13 @@ Future<void> main() async {
   });
 
   testWidgets(
-    'מעבר בין תוצאות בוחר את התוצאה הבאה והקודמת ונעצר בגבולות הרשימה',
+    'ניווט בתוצאות נעצר בגבולות וממתין לתוצאות השאילתה הנוכחית',
     (tester) async {
       final bloc = _RecordingTextBookBloc(_loadedState());
       final settingsBloc = StubSettingsBloc(SettingsState.initial());
       final focusNode = FocusNode();
       final viewKey = GlobalKey<TextBookSearchViewState>();
+      final pendingResults = Completer<List<TextSearchResult>>();
       addTearDown(() async {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
@@ -66,15 +69,18 @@ Future<void> main() async {
                 focusNode: focusNode,
                 closeLeftPaneCallback: () {},
                 initialQuery: '',
-                simpleSearchRunner: (content, query) async => [
-                  for (var i = 0; i < 3; i++)
-                    TextSearchResult(
-                      snippet: 'תוצאה $i',
-                      index: i,
-                      query: query,
-                      address: 'כתובת-$i',
-                    ),
-                ],
+                simpleSearchRunner: (content, query) async {
+                  if (query == 'אג') return pendingResults.future;
+                  return [
+                    for (var i = 0; i < 3; i++)
+                      TextSearchResult(
+                        snippet: 'תוצאה $i',
+                        index: i,
+                        query: query,
+                        address: 'כתובת-$i',
+                      ),
+                  ];
+                },
               ),
             ),
           ),
@@ -100,6 +106,20 @@ Future<void> main() async {
       view.moveBetweenResults(-1);
 
       expect(bloc.selectedIndexes, [1, 2, 1, 0]);
+
+      await tester.enterText(find.byType(TextField).first, 'אג');
+      view.moveBetweenResults(1);
+      expect(bloc.selectedIndexes, [1, 2, 1, 0], reason: 'ההשהיה אחרי הקלדה');
+      await tester.pump(kSearchFieldDebounce);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      view.moveBetweenResults(1);
+      expect(bloc.selectedIndexes, [1, 2, 1, 0], reason: 'החיפוש עדיין ממתין');
+
+      pendingResults.complete(const []);
+      await tester.pump();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      view.moveBetweenResults(1);
+      expect(bloc.selectedIndexes, [1, 2, 1, 0], reason: 'אין תוצאות');
     },
     skip: !engineReady,
   );
