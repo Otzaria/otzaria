@@ -146,9 +146,9 @@ void main() {
   );
 
   /// הרווח האופקי בין שני כפתורי הסרגל הסמוכים.
-  double toolGap(WidgetTester tester) {
-    final a = buttonRect(tester, 'כווץ את כל המפרשים');
-    final b = buttonRect(tester, 'פתח כרטיסיית מפרשים');
+  double toolGap(WidgetTester tester, String first, String second) {
+    final a = buttonRect(tester, first);
+    final b = buttonRect(tester, second);
     return a.left >= b.right ? a.left - b.right : b.left - a.right;
   }
 
@@ -182,12 +182,22 @@ void main() {
   for (final pdf in [false, true]) {
     final name = pdf ? 'PDF' : 'טקסט';
     testWidgets('רווח הכלים מצטמצם במצומצם — $name', (tester) async {
+      const adjacent = [
+        ('בחירת מפרשים', 'כווץ את כל המפרשים'),
+        ('כווץ את כל המפרשים', 'פתח כרטיסיית מפרשים'),
+        ('פתח כרטיסיית מפרשים', 'המפרש הבא'),
+        ('המפרש הבא', 'חיפוש'),
+      ];
       await pumpPanel(tester, compact: false, pdf: pdf);
-      final regular = toolGap(tester);
+      final regular = [
+        for (final (first, second) in adjacent) toolGap(tester, first, second),
+      ];
       await pumpPanel(tester, compact: true, pdf: pdf);
-      final compact = toolGap(tester);
-      expect(regular, 16);
-      expect(compact, 8);
+      final compact = [
+        for (final (first, second) in adjacent) toolGap(tester, first, second),
+      ];
+      expect(regular, everyElement(16));
+      expect(compact, everyElement(8));
     }, variant: platforms);
 
     testWidgets('כפתורי הסרגל מוקטנים בדסקטופ ובמגע ללא שינוי — $name', (
@@ -198,6 +208,7 @@ void main() {
         'בחירת מפרשים',
         'כווץ את כל המפרשים',
         'פתח כרטיסיית מפרשים',
+        'המפרש הבא',
       ];
       Future<List<(Size, Size)>> measure(bool compact) async {
         await pumpPanel(tester, compact: compact, pdf: pdf);
@@ -273,6 +284,33 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byTooltip('חיפוש'), findsOneWidget);
       expect(find.byType(CommentaryContent), findsOneWidget);
+    }, variant: platforms);
+
+    testWidgets('חמש פעולות נשארות גלויות ברוחב המזערי של החלונית — $name', (
+      tester,
+    ) async {
+      final width = pdf ? 250.0 : 200.0;
+      await pumpPanel(
+        tester,
+        compact: false,
+        pdf: pdf,
+        scale: 1.3,
+        size: Size(width, 640),
+      );
+      for (final tooltip in [
+        'בחירת מפרשים',
+        'כווץ את כל המפרשים',
+        'פתח כרטיסיית מפרשים',
+        'המפרש הבא',
+        'חיפוש',
+      ]) {
+        expect(find.byTooltip(tooltip).hitTestable(), findsOneWidget);
+        final rect = buttonRect(tester, tooltip);
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(width));
+        expect(rect.height, greaterThanOrEqualTo(minTarget(tester)));
+      }
+      expect(tester.takeException(), isNull);
     }, variant: platforms);
   }
 }
