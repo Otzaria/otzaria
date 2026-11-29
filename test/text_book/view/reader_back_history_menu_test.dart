@@ -23,7 +23,7 @@ Future<void> _visit(LineScrollController lines, List<int> places) async {
   }
 }
 
-String _describe(ReadingAnchor anchor) => 'מיקום ' + anchor.line.toString();
+String _describe(ReadingAnchor anchor) => 'מיקום ${anchor.line}';
 
 Finder _arrow() => find.descendant(
   of: find.byKey(const ValueKey('reader-back-location')),
