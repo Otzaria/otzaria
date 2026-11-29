@@ -439,14 +439,18 @@ class SignedRelease {
   }
 }
 
-/// Checks one detached signature of [data] with [key] and the pinned set.
-void checkDetachedSignature({
-  required OpenPgpKeyBundle key,
+/// Checks one detached signature of [data] with a signing subkey of a PINNED primary key of
+/// [keyring]. Every other key of the file is ignored. Returns the primary fingerprint of the
+/// key that signed.
+String checkDetachedSignature({
+  required OpenPgpKeyring keyring,
   required Set<String> pinned,
   required Uint8List data,
   required Uint8List armoredSignature,
   required DateTime now,
   required String what,
+  Set<String>? revokedSubkeys,
+  DateTime? minimumKeyUpdate,
 }) {
   if (armoredSignature.length > kMaxSignatureBytes) {
     _fail(
@@ -455,25 +459,32 @@ void checkDetachedSignature({
     );
   }
   try {
-    final info = key.verifyDetached(
+    final info = keyring.verifyDetachedPinned(
+      pinnedFingerprints: pinned,
       data: data,
       signature: dearmor(
         utf8.decode(armoredSignature),
         expectedLabel: 'PGP SIGNATURE',
       ),
       now: now,
+      revokedSubkeys: revokedSubkeys,
+      minimumKeyUpdate: minimumKeyUpdate,
     );
     if (!pinned.contains(info.primaryFingerprint)) {
       throw OpenPgpException('signed by an unpinned key');
     }
+    return info.primaryFingerprint;
   } on Object catch (e) {
     _fail(ReleaseVerificationFailure.badSignature, '$what: $e');
   }
 }
 
-/// Parses the public key block shipped with a release and requires its PRIMARY key to be
-/// pinned. The block itself is never trusted, only compared with the pins.
-OpenPgpKeyBundle pinnedKeyFromBlock(Uint8List keyBlock, Set<String> pinned) {
+/// Parses the public key file shipped with a release and requires a PRIMARY key that is
+/// pinned. The file itself is never trusted, only compared with the pins: keys that are not
+/// pinned are never read, a stand-alone revocation certificate or a repeated copy of the key
+/// in a later armor block takes effect, and during a key migration both pinned primary keys
+/// may be in the file.
+OpenPgpKeyring pinnedKeyringFromBlock(Uint8List keyBlock, Set<String> pinned) {
   if (pinned.isEmpty) {
     _fail(
       ReleaseVerificationFailure.untrustedKey,
@@ -486,22 +497,25 @@ OpenPgpKeyBundle pinnedKeyFromBlock(Uint8List keyBlock, Set<String> pinned) {
       'the key block is too large',
     );
   }
-  final OpenPgpKeyBundle key;
+  final OpenPgpKeyring keyring;
   try {
-    key = parsePublicKeyBlock(utf8.decode(keyBlock));
+    keyring = OpenPgpKeyring.parse(
+      utf8.decode(keyBlock),
+      pinnedFingerprints: pinned,
+    );
   } on Object catch (e) {
     _fail(
       ReleaseVerificationFailure.untrustedKey,
       'unreadable release key: $e',
     );
   }
-  if (!pinned.contains(key.primary.fingerprint)) {
+  if (keyring.pinned(pinned).isEmpty) {
     _fail(
       ReleaseVerificationFailure.untrustedKey,
-      'the release key ${key.primary.fingerprint} is not a pinned key',
+      'the release key file holds no pinned key (pins: ${pinned.join(', ')})',
     );
   }
-  return key;
+  return keyring;
 }
 
 /// Normalised set of pinned fingerprints.
@@ -517,19 +531,23 @@ Set<String> normalizePins(Iterable<String> pins) => {
   required Uint8List keyBlock,
   required Iterable<String> pinnedFingerprints,
   required DateTime now,
+  Iterable<String> revokedSubkeys = const [],
+  DateTime? minimumKeyUpdate,
 }) {
   final pins = normalizePins(pinnedFingerprints);
-  final key = pinnedKeyFromBlock(keyBlock, pins);
+  final keyring = pinnedKeyringFromBlock(keyBlock, pins);
   if (sums.length > kMaxSignedListBytes) {
     _fail(ReleaseVerificationFailure.malformed, 'SHA256SUMS is too large');
   }
-  checkDetachedSignature(
-    key: key,
+  final signer = checkDetachedSignature(
+    keyring: keyring,
     pinned: pins,
     data: sums,
     armoredSignature: sumsSignature,
     now: now,
     what: 'SHA256SUMS',
+    revokedSubkeys: normalizePins(revokedSubkeys),
+    minimumKeyUpdate: minimumKeyUpdate,
   );
   final String text;
   try {
@@ -537,13 +555,14 @@ Set<String> normalizePins(Iterable<String> pins) => {
   } on FormatException {
     _fail(ReleaseVerificationFailure.malformed, 'SHA256SUMS is not UTF-8');
   }
-  return (sums: parseSums(text), signer: key.primary.fingerprint);
+  return (sums: parseSums(text), signer: signer);
 }
 
 /// The whole offline check of one release: both lists signed by a pinned key, the manifest
 /// describing [kReleaseProject] in [expectedRepository] and (when given) exactly
 /// [expectedTag], not older than [installedVersion], and every manifest asset present in
-/// SHA256SUMS with the same digest.
+/// SHA256SUMS with the same digest. [revokedSubkeys] and [minimumKeyUpdate] come from the
+/// caller's own trusted source (the application): see `trusted_release_keys.dart`.
 SignedRelease verifySignedRelease({
   required Uint8List sums,
   required Uint8List sumsSignature,
@@ -555,27 +574,33 @@ SignedRelease verifySignedRelease({
   String? expectedTag,
   String? installedVersion,
   String expectedRepository = kReleaseRepository,
+  Iterable<String> revokedSubkeys = const [],
+  DateTime? minimumKeyUpdate,
 }) {
   final pins = normalizePins(pinnedFingerprints);
-  final key = pinnedKeyFromBlock(keyBlock, pins);
+  final keyring = pinnedKeyringFromBlock(keyBlock, pins);
   if (manifest.length > kMaxSignedListBytes) {
     _fail(ReleaseVerificationFailure.malformed, 'the manifest is too large');
   }
-  checkDetachedSignature(
-    key: key,
+  final signer = checkDetachedSignature(
+    keyring: keyring,
     pinned: pins,
     data: sums,
     armoredSignature: sumsSignature,
     now: now,
     what: 'SHA256SUMS',
+    revokedSubkeys: normalizePins(revokedSubkeys),
+    minimumKeyUpdate: minimumKeyUpdate,
   );
   checkDetachedSignature(
-    key: key,
+    keyring: keyring,
     pinned: pins,
     data: manifest,
     armoredSignature: manifestSignature,
     now: now,
     what: 'otzaria-release-assets.json',
+    revokedSubkeys: normalizePins(revokedSubkeys),
+    minimumKeyUpdate: minimumKeyUpdate,
   );
 
   final parsedManifest = SignedReleaseManifest.parse(
@@ -631,7 +656,7 @@ SignedRelease verifySignedRelease({
     releaseTag: parsedManifest.releaseTag,
     sums: parsedSums,
     manifest: parsedManifest,
-    signerFingerprint: key.primary.fingerprint,
+    signerFingerprint: signer,
   );
 }
 

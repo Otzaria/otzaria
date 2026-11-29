@@ -1162,9 +1162,6 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       );
       // החתימה נבדקת על הקובץ שהורד לפני שהוא משנה שם או נפרס: קובץ שאינו תואם
       // לרשימה החתומה של הגרסה לא מגיע לדיסק כמתקין (signature/release_verification.dart).
-<<<<<<< upstream/dev
-=======
-      final verifier = await _releaseVerifier();
       final constraints = releaseAssetConstraints(
         operatingSystem: Platform.operatingSystem,
         isArm64Machine: Platform.isWindows
@@ -1173,7 +1170,6 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       );
       final assetName = Uri.parse(url).pathSegments.last;
       VerifiedFile? verified;
->>>>>>> f259ec1fc
       await downloadReleaseFile(
         installerFile,
         url,
@@ -1225,7 +1221,6 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
     pinnedFingerprints: releasePinsForTesting ?? kTrustedReleaseKeyFingerprints,
     // גרסה שאינה חדשה מהמותקנת (rollback/replay) נדחית גם כשהחתימה תקינה.
     installedVersion: _currentVersion,
-    log: debugPrint,
   );
 
   /// האם זו התקנת Linux ניידת — `portable.marker`, או עותק מחבילת ה-FULL

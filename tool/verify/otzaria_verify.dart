@@ -32,24 +32,25 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' as crypto;
+
 import '../../lib/update/signature/openpgp.dart' show OpenPgpException;
 import '../../lib/update/signature/release_data.dart';
-import '../../lib/update/signature/release_verification.dart' show sha256OfFile;
 
 const int exitOk = 0;
 const int exitUsage = 2;
 const int exitUnreadable = 3;
 
 int exitCodeFor(ReleaseVerificationFailure code) => switch (code) {
-      ReleaseVerificationFailure.unsigned => 10,
-      ReleaseVerificationFailure.badSignature => 11,
-      ReleaseVerificationFailure.untrustedKey => 12,
-      ReleaseVerificationFailure.mismatch => 13,
-      ReleaseVerificationFailure.wrongRelease => 14,
-      ReleaseVerificationFailure.malformed => 15,
-      ReleaseVerificationFailure.rollback => 16,
-      ReleaseVerificationFailure.network => 3,
-    };
+  ReleaseVerificationFailure.unsigned => 10,
+  ReleaseVerificationFailure.badSignature => 11,
+  ReleaseVerificationFailure.untrustedKey => 12,
+  ReleaseVerificationFailure.mismatch => 13,
+  ReleaseVerificationFailure.wrongRelease => 14,
+  ReleaseVerificationFailure.malformed => 15,
+  ReleaseVerificationFailure.rollback => 16,
+  ReleaseVerificationFailure.network => 3,
+};
 
 class _Usage implements Exception {
   _Usage(this.message);
@@ -132,6 +133,11 @@ Uint8List _read(String path, int maxBytes) {
   return file.readAsBytesSync();
 }
 
+/// SHA-256 of a file, streamed. (The in-app verifier has its own Flutter-side variant that hashes
+/// in a background isolate; this tool has no Flutter, so it uses `package:crypto` directly.)
+Future<String> sha256OfFile(File file) async =>
+    (await crypto.sha256.bind(file.openRead()).first).toString();
+
 String _baseName(String path) {
   final parts = path.split(RegExp(r'[\\/]'));
   return parts.last;
@@ -150,10 +156,13 @@ Future<int> run(
 
   if (args.isEmpty || args.first != 'verify') {
     err.writeln(
-        'usage: otzaria_verify verify --fingerprint <fpr> --sums <f> ...');
-    return finish(
-        {'ok': false, 'code': 'usage', 'detail': 'expected the verify command'},
-        exitUsage);
+      'usage: otzaria_verify verify --fingerprint <fpr> --sums <f> ...',
+    );
+    return finish({
+      'ok': false,
+      'code': 'usage',
+      'detail': 'expected the verify command',
+    }, exitUsage);
   }
   final _Options o;
   try {
@@ -174,22 +183,31 @@ Future<int> run(
     }
   } on _Usage catch (e) {
     err.writeln(e.message);
-    return finish(
-        {'ok': false, 'code': 'usage', 'detail': e.message}, exitUsage);
+    return finish({
+      'ok': false,
+      'code': 'usage',
+      'detail': e.message,
+    }, exitUsage);
   } on FileSystemException catch (e) {
     err.writeln('cannot read ${e.path}');
-    return finish(
-        {'ok': false, 'code': 'unreadable', 'detail': 'cannot read ${e.path}'},
-        exitUnreadable);
+    return finish({
+      'ok': false,
+      'code': 'unreadable',
+      'detail': 'cannot read ${e.path}',
+    }, exitUnreadable);
   }
 
   final DateTime now;
   try {
-    now =
-        o.now == null ? DateTime.now().toUtc() : DateTime.parse(o.now!).toUtc();
+    now = o.now == null
+        ? DateTime.now().toUtc()
+        : DateTime.parse(o.now!).toUtc();
   } on FormatException {
-    return finish(
-        {'ok': false, 'code': 'usage', 'detail': 'bad --now'}, exitUsage);
+    return finish({
+      'ok': false,
+      'code': 'usage',
+      'detail': 'bad --now',
+    }, exitUsage);
   }
 
   try {
@@ -226,7 +244,8 @@ Future<int> run(
       signer = verified.signer;
       if (o.installed != null || o.tag != null) {
         throw _Usage(
-            '--tag and --installed-version need --manifest (the signed tag)');
+          '--tag and --installed-version need --manifest (the signed tag)',
+        );
       }
     }
 
@@ -319,8 +338,11 @@ Future<int> run(
     }, exitCodeFor(e.code));
   } on _Usage catch (e) {
     err.writeln(e.message);
-    return finish(
-        {'ok': false, 'code': 'usage', 'detail': e.message}, exitUsage);
+    return finish({
+      'ok': false,
+      'code': 'usage',
+      'detail': e.message,
+    }, exitUsage);
   } on FileSystemException catch (e) {
     err.writeln('cannot read ${e.path}');
     return finish({
@@ -329,8 +351,11 @@ Future<int> run(
       'detail': 'cannot read ${e.path}',
     }, exitUnreadable);
   } on OpenPgpException catch (e) {
-    return finish(
-        {'ok': false, 'code': 'untrustedKey', 'detail': e.message}, 12);
+    return finish({
+      'ok': false,
+      'code': 'untrustedKey',
+      'detail': e.message,
+    }, 12);
   }
 }
 
