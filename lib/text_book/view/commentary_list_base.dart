@@ -1936,6 +1936,7 @@ class CommentaryListBaseState extends State<CommentaryListBase>
               current.availableCommentators,
             ) ||
             previous.commentatorsLoaded != current.commentatorsLoaded ||
+            previous.linksLoading != current.linksLoading ||
             previous.links != current.links || // השוואת רפרנס לביצועים
             // שורות קבועות (מפרש מתחת לשורה) אינן תלויות בגלילה.
             (widget.indexes == null &&
