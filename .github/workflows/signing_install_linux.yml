@@ -29,6 +29,10 @@ on:
         description: 'Release whose packages are installed (empty = the latest release)'
         required: false
         default: ''
+      source_run:
+        description: 'Run id (in THIS repository) of a build whose otzaria-linux-{rpm,deb}[-arm64] artifacts are installed instead of a published release, e.g. a build of the current dev branch'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -41,8 +45,19 @@ env:
   RELEASE_REPO: Otzaria/otzaria
 
 jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
   rpm:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: RPM in Fedora (${{ matrix.arch }})
+    permissions:
+      contents: read
+      actions: read
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -57,16 +72,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Download the published RPM
+      - name: Get the RPM (a published release, or the artifact of a build run)
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_TAG: ${{ inputs.release_tag }}
+          SOURCE_RUN: ${{ inputs.source_run }}
         run: |
           set -euo pipefail
-          tag=${INPUT_TAG:-$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)}
-          echo "release: $tag"
           mkdir -p "$RUNNER_TEMP/real" "$RUNNER_TEMP/report"
-          gh release download "$tag" --repo "$RELEASE_REPO" --pattern "*.$ARCH.rpm" --dir "$RUNNER_TEMP/real"
+          if [ -n "$SOURCE_RUN" ]; then
+            suffix=''; [ "$ARCH" != aarch64 ] || suffix='-arm64'
+            echo "artifact of run $SOURCE_RUN"
+            gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "otzaria-linux-rpm$suffix" --dir "$RUNNER_TEMP/real"
+            find "$RUNNER_TEMP/real" -name '*.rpm' -exec mv -t "$RUNNER_TEMP/real" {} +
+          else
+            tag=${INPUT_TAG:-$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)}
+            echo "release: $tag"
+            gh release download "$tag" --repo "$RELEASE_REPO" --pattern "*.$ARCH.rpm" --dir "$RUNNER_TEMP/real"
+          fi
           ls -l "$RUNNER_TEMP/real"
           [ "$(ls "$RUNNER_TEMP/real"/*.rpm | wc -l)" = 1 ]
       - name: The dependency filters on the release toolchain (debian:bookworm, rpm 4.18)
@@ -96,7 +119,12 @@ jobs:
           if-no-files-found: ignore
 
   deb:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: DEB in ${{ matrix.image }} (${{ matrix.arch }})
+    permissions:
+      contents: read
+      actions: read
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -115,16 +143,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Download the published DEB
+      - name: Get the DEB (a published release, or the artifact of a build run)
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_TAG: ${{ inputs.release_tag }}
+          SOURCE_RUN: ${{ inputs.source_run }}
         run: |
           set -euo pipefail
-          tag=${INPUT_TAG:-$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)}
-          echo "release: $tag"
           mkdir -p "$RUNNER_TEMP/real" "$RUNNER_TEMP/report"
-          gh release download "$tag" --repo "$RELEASE_REPO" --pattern "$PATTERN" --dir "$RUNNER_TEMP/real"
+          if [ -n "$SOURCE_RUN" ]; then
+            suffix=''; [ "$ARCH" != aarch64 ] || suffix='-arm64'
+            echo "artifact of run $SOURCE_RUN"
+            gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "otzaria-linux-deb$suffix" --dir "$RUNNER_TEMP/real"
+            find "$RUNNER_TEMP/real" -name '*.deb' -exec mv -t "$RUNNER_TEMP/real" {} +
+          else
+            tag=${INPUT_TAG:-$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)}
+            echo "release: $tag"
+            gh release download "$tag" --repo "$RELEASE_REPO" --pattern "$PATTERN" --dir "$RUNNER_TEMP/real"
+          fi
           ls -l "$RUNNER_TEMP/real"
           [ "$(ls "$RUNNER_TEMP/real"/*.deb | wc -l)" = 1 ]
       - name: Install and verify in a clean container
@@ -145,7 +181,12 @@ jobs:
           if-no-files-found: ignore
 
   full-and-swap:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: FULL package structure and atomic swap (${{ matrix.arch }})
+    permissions:
+      contents: read
+      actions: read
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -161,15 +202,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Download the published DEB (its application tree stands in for the FULL bundle)
+      - name: Get the DEB (its application tree stands in for the FULL bundle)
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_TAG: ${{ inputs.release_tag }}
+          SOURCE_RUN: ${{ inputs.source_run }}
         run: |
           set -euo pipefail
-          tag=${INPUT_TAG:-$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)}
           mkdir -p "$RUNNER_TEMP/real" "$RUNNER_TEMP/report"
-          gh release download "$tag" --repo "$RELEASE_REPO" --pattern "$PATTERN" --dir "$RUNNER_TEMP/real"
+          if [ -n "$SOURCE_RUN" ]; then
+            suffix=''; [ "$ARCH" != aarch64 ] || suffix='-arm64'
+            gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "otzaria-linux-deb$suffix" --dir "$RUNNER_TEMP/real"
+            find "$RUNNER_TEMP/real" -name '*.deb' -exec mv -t "$RUNNER_TEMP/real" {} +
+          else
+            tag=${INPUT_TAG:-$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)}
+            gh release download "$tag" --repo "$RELEASE_REPO" --pattern "$PATTERN" --dir "$RUNNER_TEMP/real"
+          fi
           ls -l "$RUNNER_TEMP/real"
       - name: Pack like the release does, extract, start, swap, roll back
         run: |
@@ -189,6 +237,8 @@ jobs:
           if-no-files-found: ignore
 
   assistant:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: Download assistant (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
@@ -235,6 +285,8 @@ jobs:
             bash /src/tool/signing/linux/check_assistant_tarball.sh /real/Otzaria-Download-Assistant-linux-$ARCH.tar.gz $ARCH
 
   raw-artifact:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: What an Actions artifact does to modes and symlinks
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -262,6 +314,8 @@ jobs:
           if [ -L "$RUNNER_TEMP/raw-back/lib/libfoo.so" ]; then echo "symlinks survived"; else echo "FINDING: symlinks did not survive the artifact round trip"; fi
 
   dart-update-tests:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: Dart tests of the update path (x86_64)
     runs-on: ubuntu-latest
     timeout-minutes: 40

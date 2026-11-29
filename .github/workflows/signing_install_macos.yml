@@ -51,7 +51,15 @@ env:
   PREVIOUS_TAG: '0.9.98.2+807'
 
 jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
   real-app:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     # macos-13 no longer has runners (a job queued on it never starts); macos-15-intel is the Intel runner.
     name: real app (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -289,6 +297,8 @@ jobs:
           if [ -n "${MACOS_SIGNING_KEYCHAIN:-}" ] && [ -e "$MACOS_SIGNING_KEYCHAIN" ]; then echo "keychain still exists"; exit 1; fi
 
   update-package:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: differential update package (macOS)
     runs-on: macos-latest
     timeout-minutes: 60
