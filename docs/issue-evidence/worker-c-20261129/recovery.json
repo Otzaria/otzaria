@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29T10:51:46.254Z",
+  "updated_at": "2026-11-29T11:18:09.479Z",
   "queue": [
     6194,
     6174,
@@ -203,14 +203,33 @@
       "assignees": [],
       "url": "https://github.com/Otzaria/otzaria/issues/2892",
       "comments": 1,
-      "outcome": "wip_paused_for_ci",
-      "checked_at": "2026-11-29T10:45:31.335Z",
+      "outcome": "remote_wip_peer_reviewed_pending_ci",
+      "checked_at": "2026-11-29T11:18:09.479Z",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/2892#issuecomment-6606257336"
       ],
-      "details": "Partial implementation held for6201CI. Helper/event/Bloc/range-cache and SimpleTextViewer draft are stored; CombinedView, tests, peer review, formatting and CI are NOT complete. No PR/publication claim. Current base adc66516; F3 merge delta does not touch planned production files.",
-      "base": "adc66516073e2e2c85b8cb9cf78a07feb8bed2fa",
-      "wip_evidence_path": "docs/issue-evidence/worker-c-20261129/2892-wip.json"
+      "details": "Complete production change and four regression files saved remotely; peer A code review clean. Ten changed files. No local formatter/analyzer/test execution (executor unavailable); no CI or screenshots yet. Holding Draft publication during6201CI review; maintainer subsequently merged6201. Full selected heading range uses original indices; source/sibling line caches remain separate. Manual overlap hunk review complete; direct tap-handler overlap with5688 documented, no merge-tree execution.",
+      "base": "3c77b04860cd401c062a45e60db44e59bfce69a5",
+      "wip_evidence_path": "docs/issue-evidence/worker-c-20261129/2892-wip.json",
+      "branch": "codex/2892-heading-section-links",
+      "head": "aa1979de9fc3e3e9159b5e36c776b3021663f293",
+      "tree": "c4c73f0f8eec3c4ca6056dbf31dd7eefb667f46b",
+      "tests": {
+        "newFiles": 4,
+        "plannedCases": 39,
+        "executed": false
+      },
+      "peer_review": {
+        "head": "aa1979de9fc3e3e9159b5e36c776b3021663f293",
+        "reviewer": "worker_a",
+        "result": "No blocker in code review; no execution",
+        "scope": "TOC range, original source indices, separate source-line cache, complete-target retention, selection during async processing, ordinary and Ctrl clicks"
+      },
+      "validation": {
+        "local": "not_run_executor_unavailable",
+        "ci": "not_started_no_pr",
+        "screenshots": "not_captured_executor_and_browser_unavailable"
+      }
     },
     "2996": {
       "issue": 2996,
@@ -968,7 +987,17 @@
       "blob": "02645b924fee3972ef9b9817dbe01b1dbce1637c",
       "tree": "3a7df9ea3d12eef348a8f5c866a56cb76a7a8e77",
       "remote_head": "a22d9f959e99036480cdc10285c7f8d609dd695b",
-      "reason": "Connector size limit16MiB, ordinary git push lacks auth, supported browser upload timed out. Upload retry explicitly stopped; no complete PR published."
+      "reason": "Connector size limit16MiB, ordinary git push lacks auth, supported browser upload timed out. Upload retry explicitly stopped; no complete PR published.",
+      "latest_capability_probe": {
+        "checked_at": "2026-11-29T11:18:09.479Z",
+        "skill": "c7/control-browser",
+        "tool": "browser_js",
+        "result": "Browser access requires the originating browser context. Open ChatGPT in the browser with the connected extension and try again.",
+        "mutation": false,
+        "tabs_opened": false,
+        "commit_created": false,
+        "stop": "No further upload/browser retries."
+      }
     }
   },
   "base_dev": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -1026,25 +1055,44 @@
   },
   "active_ci_review": {
     "pr": 6201,
-    "head": "f9cd5a20e46dca8bb33e8334a7f9ab4f7f967c7c",
+    "head": "a977a0cf4a094e98d61b509420f36afe198f11a1",
     "branch": "codex/6108-read-only-note-shortcuts",
-    "status": "draft_ci_running",
+    "status": "merged_by_maintainer_during_final_gate",
     "labelsPreserved": [
       "run-ci",
       "automerge"
     ],
-    "reason": "Maintainer updated pinned Quill; full CI active, no complete proof yet",
+    "reason": "Maintainer rebased, marked ready and merged while prior-head final iOS job was collecting evidence. No Ready/merge/rerun/label changes by C. Previous head had21successful workflows; last iOS job cancelled after all22native+2realFiles tests passed, before final evidence validation. Full-green claim does not extend to new head.",
     "reviewedQuillDelta": "b6642877fec85ad7674fa4212648fee945353554...de9bf2658dddd5bea63f895d6cab3691323a0c9f",
-    "checkedAt": "2026-11-29T10:50:44.827Z",
+    "checkedAt": "2026-11-29T11:18:09.479Z",
     "sourceChangedByUs": false,
     "dependency": {
-      "pr": 1,
-      "url": "https://github.com/Otzaria/flutter-quill/pull/1",
-      "state": "open",
-      "draft": false,
-      "merged": false,
+      "pr": "https://github.com/Otzaria/flutter-quill/pull/1",
       "head": "de9bf2658dddd5bea63f895d6cab3691323a0c9f",
-      "pinMatches": true
+      "open": true,
+      "merged": false,
+      "verification": "Current dependency head verified. Maintainer reports35Quill/135app local tests; our old local results apply only to b664. New app headf9CI proves Ctrl+M and read-only note integration."
+    },
+    "validatedHead": "f9cd5a20e46dca8bb33e8334a7f9ab4f7f967c7c",
+    "merge": "7a37a993791eb9148d8358a45c883df658119aac",
+    "mergedBy": "Y-PLONI",
+    "mergedAt": "2026-11-29T11:11:53Z",
+    "featureBlobEquality": {
+      "files": [
+        "pubspec.yaml",
+        "pubspec.lock",
+        "test/personal_notes/personal_note_content_view_read_only_test.dart",
+        "test/shortcuts/keyboard_shortcuts_test.dart"
+      ],
+      "unchanged": true
+    },
+    "ciEvidence": {
+      "flutterRun": 46253185366,
+      "keyboardJob": 141316037381,
+      "windowsJob": 141316037337,
+      "cancelledIosRun": 46253185431,
+      "cancelledIosJob": 141318203327,
+      "iosArtifact": 15307873690
     }
   }
 }
