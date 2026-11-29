@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_inappwebview_windows/flutter_inappwebview_windows.dart';
-import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/core/windowing/device_chrome.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
@@ -720,9 +720,10 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       navigationAction,
     );
     if (target == null) return;
-    await AppWindowKeys.of(
-      context,
-    ).mainWindowScreen.currentState?.handleInternalDeepLink(
+    final sourceWindow = context
+        .getInheritedWidgetOfExactType<AppWindowScope>()
+        ?.keys;
+    await sourceWindow?.mainWindowScreen.currentState?.handleInternalDeepLink(
       target.toString(),
     );
   }
@@ -857,7 +858,9 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       shouldOverrideUrlLoading: (controller, navigationAction) =>
           pluginNavigationPolicy(
             navigationAction,
-            onDeepLink: _dispatchPluginDeepLink,
+            onDeepLink: (uri, action) async {
+              if (currentAttempt()) await _dispatchPluginDeepLink(uri, action);
+            },
           ),
       shouldInterceptRequest: (controller, request) =>
           interceptPluginRequest(request),
