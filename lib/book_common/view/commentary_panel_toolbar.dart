@@ -1,8 +1,10 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_input_tokens.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/misc/commentators_filter_button.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field_button.dart';
 
@@ -37,6 +39,9 @@ class CommentaryPanelToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final gap = SizedBox(
+      width: AppDensity.of(context).spacing(AppTokens.spaceMD),
+    );
     final theme = Theme.of(context);
     final desktopCompact =
         theme.extension<AppMenuMetrics>()?.compactMenus == true;
@@ -58,41 +63,49 @@ class CommentaryPanelToolbar extends StatelessWidget {
       // גובה השורה כשדה החיפוש המצומצם, כדי שפתיחת החיפוש לא תזיז את הרשימה.
       child: SizedBox(
         height: desktopCompact ? AppInputTokens.compactHeight : null,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            CommentatorsFilterButton(onPressed: onOpenFilter),
-            if (onToggleAllExpanded != null) ...[
-              IconButton(
-                icon: Icon(
-                  allExpanded
-                      ? FluentIcons.arrow_collapse_all_24_regular
-                      : FluentIcons.arrow_expand_all_24_regular,
+        child: Center(
+          heightFactor: 1,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CommentatorsFilterButton(onPressed: onOpenFilter),
+              if (onToggleAllExpanded != null) ...[
+                Flexible(child: gap),
+                IconButton(
+                  icon: Icon(
+                    allExpanded
+                        ? FluentIcons.arrow_collapse_all_24_regular
+                        : FluentIcons.arrow_expand_all_24_regular,
+                  ),
+                  tooltip: allExpanded
+                      ? 'כווץ את כל המפרשים'
+                      : 'הרחב את כל המפרשים',
+                  onPressed: onToggleAllExpanded,
                 ),
-                tooltip: allExpanded
-                    ? 'כווץ את כל המפרשים'
-                    : 'הרחב את כל המפרשים',
-                onPressed: onToggleAllExpanded,
-              ),
-            ],
-            if (onOpenInNewTab != null) ...[
+              ],
+              if (onOpenInNewTab != null) ...[
+                Flexible(child: gap),
+                IconButton(
+                  icon: const Icon(FluentIcons.open_24_regular),
+                  tooltip: openInNewTabTooltip,
+                  onPressed: onOpenInNewTab,
+                ),
+              ],
+              Flexible(child: gap),
               IconButton(
-                icon: const Icon(FluentIcons.open_24_regular),
-                tooltip: openInNewTabTooltip,
-                onPressed: onOpenInNewTab,
+                icon: const Icon(FluentIcons.arrow_down_24_regular),
+                tooltip: context.settingsText('המפרש הבא'),
+                onPressed: onNextCommentator,
+              ),
+              Flexible(child: gap),
+              IconButton(
+                icon: const Icon(FluentIcons.search_24_regular),
+                tooltip: 'חיפוש',
+                onPressed: onOpenSearch,
               ),
             ],
-            IconButton(
-              icon: const Icon(FluentIcons.arrow_down_24_regular),
-              tooltip: context.settingsText('המפרש הבא'),
-              onPressed: onNextCommentator,
-            ),
-            IconButton(
-              icon: const Icon(FluentIcons.search_24_regular),
-              tooltip: 'חיפוש',
-              onPressed: onOpenSearch,
-            ),
-          ],
+          ),
         ),
       ),
     );
