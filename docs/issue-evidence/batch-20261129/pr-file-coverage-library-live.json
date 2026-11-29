@@ -1,7 +1,7 @@
 {
   "repo": "Otzaria/otzaria-library",
-  "as_of": "2026-11-29 21:43:58 UTC",
-  "full_inventory_as_of": "2026-11-29 21:41:18 UTC",
+  "as_of": "2026-11-29 21:59:41 UTC",
+  "full_inventory_as_of": "2026-11-29 21:59:41 UTC",
   "rows": [
     {
       "number": 1819,
@@ -829,6 +829,17 @@
         "ForDB/book_info.csv",
         "ForDB/book_info_identity.json"
       ]
+    },
+    {
+      "number": 1820,
+      "title": "מידע על ספרים מהאתר: מעשה נורא (מעשה ר יוסף דילה ריינה)",
+      "head": "6eaf7a306f6baf02d7f6064034e83c3bec285581",
+      "baseSha": "6d8bb7fbe5ed0de1672a6352acaf41a6d3c43bd7",
+      "files": [
+        "ForDB/book_info.csv",
+        "ForDB/book_info_identity.json"
+      ],
+      "checked_at": "2026-11-29 21:59:41 UTC"
     }
   ],
   "errors": []
