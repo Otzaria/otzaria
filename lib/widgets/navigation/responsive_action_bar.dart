@@ -29,6 +29,7 @@ enum ToolbarActionId {
   parallelEdition,
   companionBook,
   // כרטיסיות מפרשים (טקסט ו-PDF)
+  goToLocation,
   expandAll,
   bookmarkAdd,
   print,
@@ -80,6 +81,7 @@ const List<ToolbarActionId> toolbarOverflowOrder = [
   ToolbarActionId.parallelEdition,
   ToolbarActionId.companionBook,
   // כרטיסיות מפרשים
+  ToolbarActionId.goToLocation,
   ToolbarActionId.expandAll,
   ToolbarActionId.bookmarkAdd,
   ToolbarActionId.print,

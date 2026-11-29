@@ -391,6 +391,14 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     return lines;
   }
 
+  void _openNavigationPane() {
+    if (!mounted) return;
+    setState(() => _navPaneOpen = true);
+    _navTabController.index = 0;
+    _scrollNavToSelectedHeading();
+    _focusNavigationSearch(allowNarrow: true);
+  }
+
   void _openSearchPanel() {
     setState(() => _navPaneOpen = true);
     _navTabController.animateTo(_searchTabIndex);
@@ -837,14 +845,14 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
     }
   }
 
-  void _focusNavigationSearch() {
+  void _focusNavigationSearch({bool allowNarrow = false}) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
           !_navPaneOpen ||
           _navTabController.index != 0 ||
           !TickerMode.valuesOf(context).enabled ||
           ModalRoute.of(context)?.isCurrent == false ||
-          !NavPanelSearch.isWide(context)) {
+          (!allowNarrow && !NavPanelSearch.isWide(context))) {
         return;
       }
       final activePane = context.read<TabsBloc?>()?.state.activePane;
@@ -990,6 +998,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       ),
       onPrint: () => _panelKey.currentState?.printDisplayedCommentaries(),
       onSearch: _openSearchPanel,
+      onGoToLocation: _openNavigationPane,
       allExpanded: _allExpandedInChild,
       onToggleAllExpanded: () => _panelKey.currentState?.toggleAllExpanded(),
       onAddBookmark: () => _addBookmark(context),

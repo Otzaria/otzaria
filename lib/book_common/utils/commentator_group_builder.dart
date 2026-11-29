@@ -100,6 +100,28 @@ List<CommentatorGroup> buildCommentatorGroups(
   return _anchorNotesAfterBase(groups);
 }
 
+/// מסדר את הבחירה לפי קבוצות הדורות, בלי לשנות את חבריה.
+/// כותרות שאינן בקבוצות נשארות בסוף, בסדר הבחירה שלהן.
+List<String> sortSelectedCommentatorsByEra(
+  List<String> selected,
+  List<CommentatorGroup> groups,
+) {
+  final order = <String, int>{};
+  for (final group in groups) {
+    for (final title in group.commentators) {
+      order.putIfAbsent(title, () => order.length);
+    }
+  }
+  final indexed = selected.indexed.toList()
+    ..sort((a, b) {
+      final byEra = (order[a.$2] ?? order.length).compareTo(
+        order[b.$2] ?? order.length,
+      );
+      return byEra != 0 ? byEra : a.$1.compareTo(b.$1);
+    });
+  return [for (final entry in indexed) entry.$2];
+}
+
 /// מעביר כל ספר "הערות על XX" לקבוצת הדור של XX ומציב אותו מיד אחרי XX,
 /// כך שההערות לא נשמטות לקבוצה נפרדת מהספר שעליו נכתבו.
 /// ספר-הערות שבסיסו אינו זמין נשאר במקומו.

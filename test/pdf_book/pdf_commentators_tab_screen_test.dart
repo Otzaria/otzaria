@@ -78,12 +78,112 @@ Widget _wrap(
   ),
 );
 
+Future<void> _tapQuickAction(WidgetTester tester, String label) async {
+  final button = find.byTooltip(label).hitTestable();
+  if (button.evaluate().isNotEmpty) {
+    await tester.tap(button.first);
+  } else {
+    await tester.tap(find.byTooltip('עוד פעולות'));
+    await tester.pumpAndSettle();
+    final item = find.text(label).last;
+    await tester.ensureVisible(item);
+    await tester.tap(item);
+  }
+  await tester.pumpAndSettle();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
+
+
+  for (final width in [360.0, 1600.0]) {
+    testWidgets('6162 דלג למקום חוזר לניווט וממקד במפרשי PDF: $width', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final source = PdfBookTab(
+        book: PdfBook(title: 'PDF ניווט', path: '/tmp/navigation.pdf'),
+        pageNumber: 1,
+      );
+      source.pdfHeadings = PdfHeadings(
+        bookTitle: 'PDF ניווט',
+        headingsMap: {'פרק א': 1, 'פרק ב': 10},
+      );
+      source.currentTitle.value = 'פרק א';
+      source.currentTextLineNumber = 1;
+      source.currentTextLineNumberEnd = 9;
+      final tab = PdfCommentatorsTab(sourceTab: source);
+      final settings = _FakeSettingsBloc();
+      final notes = _FakePersonalNotesBloc();
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        tab.dispose();
+        source.dispose();
+        await settings.close();
+        await notes.close();
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(1.3),
+              ),
+              child: child!,
+            ),
+          ),
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<SettingsBloc>.value(value: settings),
+              BlocProvider<PersonalNotesBloc>.value(value: notes),
+            ],
+            child: Scaffold(body: PdfCommentatorsTabScreen(tab: tab)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _tapQuickAction(tester, 'חיפוש');
+      expect(
+        tester.widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader))
+            .controller.index,
+        2,
+      );
+      await _tapQuickAction(tester, 'דלג למקום');
+      expect(
+        tester.widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader))
+            .controller.index,
+        0,
+      );
+      final field = find.widgetWithText(TextField, 'איתור כותרת...');
+      EditableText editor() => tester.widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
+      expect(editor().focusNode.hasFocus, isTrue);
+      await tester.enterText(field, 'פרק ב');
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(NavTreeTile, 'פרק ב'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel))
+            .lineStartOverride,
+        10,
+      );
+      expect(source.currentTitle.value, 'פרק א');
+      await tester.tap(find.byType(NavPanelToggleButton));
+      await tester.pumpAndSettle();
+      await _tapQuickAction(tester, 'דלג למקום');
+      expect(editor().controller.text, 'פרק ב');
+      expect(editor().focusNode.hasFocus, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('זום בכרטיסיית מפרשי PDF שולח צעדים לשני הכיוונים', (
     tester,
