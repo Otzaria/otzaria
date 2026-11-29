@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 13:58:00 UTC",
+  "as_of_utc": "2026-11-29 14:10:10 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -1119,94 +1119,148 @@
       "number": 6213,
       "title": "קורא הטקסט: הצגת מקור פעם אחת בתפריט הקישורים (#6076)",
       "url": "https://github.com/Otzaria/otzaria/pull/6213",
-      "head": "7f4d44383a976e19727ec19a3654920aa59bc56b",
+      "head": "4786f5600a7414044240471323ddc5e46fb99413",
       "branch": "codex/6076-deduplicate-source-menu",
       "base": "dev",
-      "state": "open",
+      "state": "closed",
       "draft": false,
-      "merged": false,
+      "merged": true,
       "mergeable": null,
-      "checks": 25,
+      "checks": null,
       "pending": [],
       "bad": [],
       "related_issues": [
         6076
       ],
-      "workflows": [
-        {
-          "id": 46235683173,
-          "workflow_id": 420045982,
-          "name": "Automerge",
-          "event": "pull_request_target",
-          "suite": 125072346168,
-          "status": "completed",
-          "conclusion": "skipped",
-          "attempt": 1
-        },
-        {
-          "id": 46216721695,
-          "workflow_id": 420045994,
-          "name": "PR labels",
-          "event": "pull_request_target",
-          "suite": 125021896190,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46216721380,
-          "workflow_id": 408208406,
-          "name": "Goldens Guard",
-          "event": "pull_request",
-          "suite": 125021895411,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46216721305,
-          "workflow_id": 373160337,
-          "name": "Lockfile Guard",
-          "event": "pull_request",
-          "suite": 125021895234,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46216721294,
-          "workflow_id": 408208404,
-          "name": "UI Baseline Guard",
-          "event": "pull_request",
-          "suite": 125021895200,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46216716106,
-          "workflow_id": 408657591,
-          "name": "Reporting QA",
-          "event": "pull_request",
-          "suite": 125021882270,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 2
-        },
-        {
-          "id": 46216716067,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "suite": 125021882179,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 2
-        }
-      ],
+      "workflows": [],
       "unmapped": [],
       "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
-      "mergeable_state": "unknown"
+      "mergeable_state": "unknown",
+      "historical_ci": {
+        "head": "7f4d44383a976e19727ec19a3654920aa59bc56b",
+        "checks": 25,
+        "workflows": [
+          {
+            "id": 46235683173,
+            "workflow_id": 420045982,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "suite": 125072346168,
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46216721695,
+            "workflow_id": 420045994,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "suite": 125021896190,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46216721380,
+            "workflow_id": 408208406,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "suite": 125021895411,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46216721305,
+            "workflow_id": 373160337,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "suite": 125021895234,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46216721294,
+            "workflow_id": 408208404,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "suite": 125021895200,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46216716106,
+            "workflow_id": 408657591,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "suite": 125021882270,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46216716067,
+            "workflow_id": 273936694,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "suite": 125021882179,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ]
+      },
+      "merge_commit": "0c9c54ca2375eee843892d20e24e01708e47531d",
+      "closed_at": "2026-11-29T13:56:04Z",
+      "merged_at": "2026-11-29T13:56:04Z",
+      "merged_feature_identity": {
+        "n": 6213,
+        "old": "7f4d44383a976e19727ec19a3654920aa59bc56b",
+        "current": "4786f5600a7414044240471323ddc5e46fb99413",
+        "files": [
+          {
+            "path": "lib/text_book/utils/reader_menu_entries.dart",
+            "old": "10959947c6e6c6d7287df344d61d2a08630bde31",
+            "current": "0f90cf41daaf85f059aa2521c8e16ce3f2bb172d",
+            "identical": false
+          },
+          {
+            "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
+            "old": "b4b2e7d61f8557b5d18104f8caa27d1d555288b6",
+            "current": "c9e98b2f15f354378018aca321dd7203528821de",
+            "identical": false
+          },
+          {
+            "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+            "old": "3679d0a8857b29dc40228c2aff8f9b4511afc84d",
+            "current": "037006586d8e910d4af781f2e5300a61e1c8b702",
+            "identical": false
+          },
+          {
+            "path": "lib/text_book/view/sibling_commentaries_menu.dart",
+            "old": "485bc1227a55c6b7654edaeeac4b99a9f363696d",
+            "current": "485bc1227a55c6b7654edaeeac4b99a9f363696d",
+            "identical": true
+          },
+          {
+            "path": "test/text_book/sibling_commentaries_menu_test.dart",
+            "old": "908935e6b207372fe4ba0309ff909b1afeb30308",
+            "current": "908935e6b207372fe4ba0309ff909b1afeb30308",
+            "identical": true
+          },
+          {
+            "path": "test/text_book/view/source_link_context_menu_test.dart",
+            "old": "062f4fd4ddab334968b9a76d1b530cbb681d8577",
+            "current": "37415d2b7d567750fcff3528460d6175b244dcdc",
+            "identical": false
+          }
+        ],
+        "all_identical": false
+      },
+      "final_head_validation_pending": true,
+      "integration_review": "worker_b reviewing maintainer delta in four files as part of6011"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -2150,84 +2204,114 @@
       "number": 6203,
       "title": "כלים: הצגת תיאור התוסף בריחוף ממושך",
       "url": "https://github.com/Otzaria/otzaria/pull/6203",
-      "head": "02c6867a209b2143efbda54ac0462568181a5e17",
+      "head": "e0020808aa4d36c18b3cc549ce60b35583cae3d6",
       "branch": "codex/fix-6000-plugin-description-tooltip-20261129",
       "base": "dev",
-      "state": "open",
+      "state": "closed",
       "draft": false,
-      "merged": false,
+      "merged": true,
       "mergeable": null,
-      "checks": 23,
+      "checks": null,
       "pending": [],
       "bad": [],
       "related_issues": [
         6000
       ],
-      "workflows": [
-        {
-          "id": 46209310321,
-          "workflow_id": 420045994,
-          "name": "PR labels",
-          "event": "pull_request_target",
-          "suite": 125002550332,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209310287,
-          "workflow_id": 420045982,
-          "name": "Automerge",
-          "event": "pull_request_target",
-          "suite": 125002550210,
-          "status": "completed",
-          "conclusion": "skipped",
-          "attempt": 1
-        },
-        {
-          "id": 46209310003,
-          "workflow_id": 408208404,
-          "name": "UI Baseline Guard",
-          "event": "pull_request",
-          "suite": 125002549424,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209309988,
-          "workflow_id": 408208406,
-          "name": "Goldens Guard",
-          "event": "pull_request",
-          "suite": 125002549388,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209309987,
-          "workflow_id": 373160337,
-          "name": "Lockfile Guard",
-          "event": "pull_request",
-          "suite": 125002549382,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209305744,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "suite": 125002537736,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 2
-        }
-      ],
+      "workflows": [],
       "unmapped": [],
       "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
-      "mergeable_state": "unknown"
+      "mergeable_state": "unknown",
+      "historical_ci": {
+        "head": "02c6867a209b2143efbda54ac0462568181a5e17",
+        "checks": 23,
+        "workflows": [
+          {
+            "id": 46209310321,
+            "workflow_id": 420045994,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "suite": 125002550332,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46209310287,
+            "workflow_id": 420045982,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "suite": 125002550210,
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46209310003,
+            "workflow_id": 408208404,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "suite": 125002549424,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46209309988,
+            "workflow_id": 408208406,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "suite": 125002549388,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46209309987,
+            "workflow_id": 373160337,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "suite": 125002549382,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46209305744,
+            "workflow_id": 273936694,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "suite": 125002537736,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ]
+      },
+      "merge_commit": "98c87d989a7f670a1c566982d101ebc3b867c188",
+      "closed_at": "2026-11-29T13:51:28Z",
+      "merged_at": "2026-11-29T13:51:28Z",
+      "merged_feature_identity": {
+        "n": 6203,
+        "old": "02c6867a209b2143efbda54ac0462568181a5e17",
+        "current": "e0020808aa4d36c18b3cc549ce60b35583cae3d6",
+        "files": [
+          {
+            "path": "lib/tools/view/tools_launcher_panel.dart",
+            "old": "57a0cb109efde7255033bdbd9fe6ca1b0de2a08a",
+            "current": "57a0cb109efde7255033bdbd9fe6ca1b0de2a08a",
+            "identical": true
+          },
+          {
+            "path": "test/tools/tools_launcher_panel_test.dart",
+            "old": "8725b851564d90999f3ecc8512e3d8c9271f4443",
+            "current": "8725b851564d90999f3ecc8512e3d8c9271f4443",
+            "identical": true
+          }
+        ],
+        "all_identical": true
+      },
+      "final_head_validation_pending": false,
+      "integration_review": "Root verified both feature file blob SHAs identical to previously tested head. No new-head CI claim."
     },
     {
       "repo": "Otzaria/otzaria",
@@ -2543,84 +2627,126 @@
       "number": 6199,
       "title": "תיקון #6145 — גלילת תוספים במגע גם ב-Windows, סידור בלחיצה ארוכה",
       "url": "https://github.com/Otzaria/otzaria/pull/6199",
-      "head": "db41d0a4e9441a111655c005a297eff4a348005f",
+      "head": "815210c12f7012efe7a1e7e1a9824cf6eaee1bcb",
       "branch": "codex/fix-6145-touch-tool-reorder-20261129",
       "base": "dev",
-      "state": "open",
+      "state": "closed",
       "draft": false,
-      "merged": false,
+      "merged": true,
       "mergeable": null,
-      "checks": 23,
+      "checks": null,
       "pending": [],
       "bad": [],
       "related_issues": [
         6145
       ],
-      "workflows": [
-        {
-          "id": 46208068176,
-          "workflow_id": 420045994,
-          "name": "PR labels",
-          "event": "pull_request_target",
-          "suite": 124999299321,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46208068120,
-          "workflow_id": 420045982,
-          "name": "Automerge",
-          "event": "pull_request_target",
-          "suite": 124999299226,
-          "status": "completed",
-          "conclusion": "skipped",
-          "attempt": 1
-        },
-        {
-          "id": 46208067843,
-          "workflow_id": 373160337,
-          "name": "Lockfile Guard",
-          "event": "pull_request",
-          "suite": 124999298515,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46208067839,
-          "workflow_id": 408208404,
-          "name": "UI Baseline Guard",
-          "event": "pull_request",
-          "suite": 124999298509,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46208067806,
-          "workflow_id": 408208406,
-          "name": "Goldens Guard",
-          "event": "pull_request",
-          "suite": 124999298444,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46208061921,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "suite": 124999283019,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 2
-        }
-      ],
+      "workflows": [],
       "unmapped": [],
       "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
-      "mergeable_state": "unknown"
+      "mergeable_state": "unknown",
+      "historical_ci": {
+        "head": "db41d0a4e9441a111655c005a297eff4a348005f",
+        "checks": 23,
+        "workflows": [
+          {
+            "id": 46208068176,
+            "workflow_id": 420045994,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "suite": 124999299321,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46208068120,
+            "workflow_id": 420045982,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "suite": 124999299226,
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46208067843,
+            "workflow_id": 373160337,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "suite": 124999298515,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46208067839,
+            "workflow_id": 408208404,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "suite": 124999298509,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46208067806,
+            "workflow_id": 408208406,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "suite": 124999298444,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46208061921,
+            "workflow_id": 273936694,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "suite": 124999283019,
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ]
+      },
+      "merge_commit": "639934f0549e30e2e9b3f3260d1f7d07a40c5321",
+      "closed_at": "2026-11-29T14:00:19Z",
+      "merged_at": "2026-11-29T14:00:19Z",
+      "merged_feature_identity": {
+        "n": 6199,
+        "old": "db41d0a4e9441a111655c005a297eff4a348005f",
+        "current": "815210c12f7012efe7a1e7e1a9824cf6eaee1bcb",
+        "files": [
+          {
+            "path": "lib/settings/panels/tools_management_panel.dart",
+            "old": "84d32167bbddcb981ec51273152d26a14486dec8",
+            "current": "84d32167bbddcb981ec51273152d26a14486dec8",
+            "identical": true
+          },
+          {
+            "path": "lib/settings/widgets/plugin_reorder_draggable.dart",
+            "old": "a23b60845c8dab342f4e66ceb98eda1d855e877b",
+            "current": "4e2c3f5778f911e424ff53e2a03b4dd173d5b9f1",
+            "identical": false
+          },
+          {
+            "path": "test/settings/panels/tools_management_panel_test.dart",
+            "old": "986a8a3276dd85bf14aabec277cdaa7d5883a92e",
+            "current": "986a8a3276dd85bf14aabec277cdaa7d5883a92e",
+            "identical": true
+          },
+          {
+            "path": "test/settings/widgets/plugin_reorder_draggable_test.dart",
+            "old": "dd316e77d8981b3cf05eda7207279e4ef6cb46a0",
+            "current": "0721be0180189c365e250926706f24c0fef0523a",
+            "identical": false
+          }
+        ],
+        "all_identical": false
+      },
+      "final_head_validation_pending": true,
+      "integration_review": "worker_a reviewing maintainer delta in two files"
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -3821,7 +3947,55 @@
           "conclusion": "success",
           "attempt": 1
         }
-      ]
+      ],
+      "current_job_observation": {
+        "head": "8b9902800eec9ed4ec04246874d892b9909aa6c1",
+        "passed": [
+          "Analyze",
+          "gate / run-ci label",
+          "Build (Linux)",
+          "Detect native changes",
+          "Goldens (Windows)"
+        ],
+        "failed": [],
+        "pending": [
+          {
+            "id": 141368966884,
+            "name": "Test (Windows)",
+            "status": "in_progress"
+          },
+          {
+            "id": 141368966890,
+            "name": "Build (Windows)",
+            "status": "in_progress"
+          },
+          {
+            "id": 141368966958,
+            "name": "Test (shard 3/5)",
+            "status": "in_progress"
+          },
+          {
+            "id": 141368966965,
+            "name": "Test (shard 2/5)",
+            "status": "in_progress"
+          },
+          {
+            "id": 141368966974,
+            "name": "Test (shard 4/5)",
+            "status": "in_progress"
+          },
+          {
+            "id": 141368967011,
+            "name": "Test (shard 1/5)",
+            "status": "in_progress"
+          },
+          {
+            "id": 141368967032,
+            "name": "Test (shard 0/5)",
+            "status": "in_progress"
+          }
+        ]
+      }
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -4037,7 +4211,44 @@
           "conclusion": "success",
           "attempt": 1
         }
-      ]
+      ],
+      "current_job_observation": {
+        "head": "66904674588106c1302c0648be95292b85349a39",
+        "passed": [
+          "Analyze",
+          "gate / run-ci label",
+          "Test (Windows)",
+          "Build (Linux)",
+          "Goldens (Windows)",
+          "Build (Windows)",
+          "Detect native changes",
+          "Test (shard 2/5)"
+        ],
+        "failed": [
+          {
+            "id": 141366690677,
+            "name": "Test (shard 3/5)",
+            "conclusion": "failure"
+          },
+          {
+            "id": 141366690698,
+            "name": "Test (shard 1/5)",
+            "conclusion": "failure"
+          },
+          {
+            "id": 141366690769,
+            "name": "Test (shard 4/5)",
+            "conclusion": "failure"
+          }
+        ],
+        "pending": [
+          {
+            "id": 141366690818,
+            "name": "Test (shard 0/5)",
+            "status": "in_progress"
+          }
+        ]
+      }
     },
     {
       "repo": "Otzaria/otzaria",
@@ -4192,7 +4403,59 @@
           "conclusion": "success",
           "attempt": 1
         }
-      ]
+      ],
+      "final_head_partial_validation": {
+        "head": "08e0fa9af15d73a2c8d1e37a1aabbefb3c4c4f73",
+        "native_smoke": {
+          "run": 46269277987,
+          "jobs": 8,
+          "result": "all executed and passed including gates"
+        },
+        "real_artifacts_smoke": {
+          "run": 46269278007,
+          "jobs": 5,
+          "result": "all executed and passed including gates"
+        },
+        "flutter": "Analyze,Goldens,Linux build passed; remaining running",
+        "signing_guard": "Shared baseline Windows OpenPGP and bash parsing failure;155 tests with4failures+11errors; C repairing."
+      },
+      "current_job_observation": {
+        "head": "08e0fa9af15d73a2c8d1e37a1aabbefb3c4c4f73",
+        "passed": [
+          "Analyze",
+          "gate / run-ci label",
+          "Goldens (Windows)",
+          "Build (Linux)",
+          "Test (Windows)",
+          "Build (Windows)",
+          "Test (shard 4/5)",
+          "Detect native changes"
+        ],
+        "failed": [
+          {
+            "id": 141366659160,
+            "name": "Test (shard 3/5)",
+            "conclusion": "failure"
+          },
+          {
+            "id": 141366659169,
+            "name": "Test (shard 1/5)",
+            "conclusion": "failure"
+          },
+          {
+            "id": 141366659202,
+            "name": "Test (shard 2/5)",
+            "conclusion": "failure"
+          }
+        ],
+        "pending": [
+          {
+            "id": 141366659222,
+            "name": "Test (shard 0/5)",
+            "status": "in_progress"
+          }
+        ]
+      }
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -8851,9 +9114,11 @@
         "finding": "Research distinguishes expanding an arrow (no query change) from selecting a book/category (new scoped semantic search, may produce new ranking). Report never supplies query, target or distinction despite follow-up. No evidence to change retrieval policy."
       },
       "2553": {
-        "status": "needs_current_reproduction_after_existing_fix",
+        "status": "partial_external_pr_coverage",
         "evidence": "https://github.com/Otzaria/otzaria/issues/2553#issuecomment-6979181522",
-        "finding": "Updated research disproves old unconditional-spinner diagnosis: completed empty commentary load already returns EmptyState, spinner requires not loaded. Exact book, location and reader mode were requested but absent. Verify current branch before deciding whether any remaining bug exists."
+        "finding": "A reviewed actual diff: linksLoading added to buildWhen, two loading↔empty regressions. Refs only; original reported symptom not reproduced. No duplicate implementation.",
+        "external_pr": 6271,
+        "external_head": "ff196252fc546439ec0384f67e66104e4fb8c4d9"
       },
       "2817": {
         "status": "maintainer_deferred",
@@ -9507,7 +9772,7 @@
       },
       "4003": {
         "number": 4003,
-        "status": "candidate-separate-text-search-exclusion-with-open-discussion",
+        "status": "active_external_pr_coverage_reviewed",
         "reason": "Research identifies one global hidden-book selection used by library, FindRef and indexing. Requested search-only exclusion is a distinct default-empty preference; existing selection must retain global meaning. A developer asked for maintainer direction and no answer resolving that scope is present, so implementation must first recheck that discussion rather than silently broaden it.",
         "evidence": [
           "https://github.com/Otzaria/otzaria/issues/4003#issuecomment-6611463497",
@@ -9519,7 +9784,10 @@
           "state": "open",
           "assignees": [],
           "updatedAt": "2026-11-26T18:51:18Z"
-        }
+        },
+        "external_pr": 6283,
+        "external_head": "877405160b48a3d40d12171207ce8a930711c4aa",
+        "coverage_review": "worker_b read PR body and confirmed active implementation; no duplicate change."
       },
       "4035": {
         "number": 4035,
@@ -9631,7 +9899,7 @@
       },
       "4560": {
         "number": 4560,
-        "status": "candidate-per-tab-commentary-pane-snapshot",
+        "status": "active_external_pr_coverage_reviewed",
         "reason": "Merged5461 preserves explicit commentator selections including an empty list. The remaining side-commentary pane open state is local _paneOpen and is absent from TextBookTab snapshot; showLeftPane is navigation and isPinned is the whole tab. General auto-open and PR6220's per-book default do not preserve different pane states across tabs of the same book.",
         "evidence": [
           "https://github.com/Otzaria/otzaria/issues/4560#issuecomment-7245448119",
@@ -9643,7 +9911,10 @@
           "state": "open",
           "assignees": [],
           "updatedAt": "2026-11-28T20:39:41Z"
-        }
+        },
+        "external_pr": 6289,
+        "external_head": "ed99bb5314344977f0465b55e1d9766eb2a6ced1",
+        "coverage_review": "worker_b read PR body and confirmed active implementation; no duplicate change."
       },
       "4614": {
         "number": 4614,
@@ -11160,7 +11431,8 @@
         ],
         "status": "Preflight5/5; not final blocked classification."
       },
-      "last_reported_commit": "00a204df"
+      "last_reported_commit": "00a204df",
+      "latest_checkpoint": "8190dbc192e4eecec24d8f56bb6890bdd47baa65"
     },
     "worker_a": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-a-recovery-20261129-095232/docs/issue-evidence/batch-20261129",
@@ -11183,8 +11455,9 @@
         ],
         "status": "Preflight5/5 complete; disposition is not claim of implementation."
       },
-      "latest_checkpoint": "b9c653eb4e769fb6b1a7a160edbbda520e875ded",
-      "url": "https://github.com/Otzaria/otzaria/blob/b9c653eb4e769fb6b1a7a160edbbda520e875ded/docs/issue-evidence/batch-20261129/worker-a-additional-triage.json"
+      "latest_checkpoint": "282dab452ad3c9e0ef7c5502adc2ea9622255cb8",
+      "url": "https://github.com/Otzaria/otzaria/blob/b9c653eb4e769fb6b1a7a160edbbda520e875ded/docs/issue-evidence/batch-20261129/worker-a-additional-triage.json",
+      "note": "Evidence formatting repaired; no source-code mutation."
     },
     "worker_c": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
@@ -11209,11 +11482,11 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 13:58:00 UTC",
+    "as_of": "2026-11-29 14:05:46 UTC",
     "managed_total": 48,
-    "open_ready": 29,
+    "open_ready": 26,
     "open_draft": 4,
-    "merged": 8,
+    "merged": 11,
     "closed_without_merge": 7,
     "pending": [
       {
@@ -11357,9 +11630,11 @@
       "status": "maintainer_explicit_product_objection"
     },
     "6000": {
-      "status": "ready_pr",
+      "status": "merged_by_maintainer",
       "repo": "Otzaria/otzaria",
-      "pr": 6203
+      "pr": 6203,
+      "head": "e0020808aa4d36c18b3cc549ce60b35583cae3d6",
+      "merge_commit": "98c87d989a7f670a1c566982d101ebc3b867c188"
     },
     "6011": {
       "status": "production_wip_saved_tests_require_recovery",
@@ -11395,9 +11670,11 @@
       "pr": 6208
     },
     "6076": {
-      "status": "ready_pr",
+      "status": "merged_by_maintainer",
       "repo": "Otzaria/otzaria",
-      "pr": 6213
+      "pr": 6213,
+      "head": "4786f5600a7414044240471323ddc5e46fb99413",
+      "merge_commit": "0c9c54ca2375eee843892d20e24e01708e47531d"
     },
     "6097": {
       "status": "ready_pr",
@@ -11433,9 +11710,11 @@
       "remaining": "Storage-leak allegation beyond clear storage explanations/settings alternatives"
     },
     "6145": {
-      "status": "ready_pr",
+      "status": "merged_by_maintainer",
       "repo": "Otzaria/otzaria",
-      "pr": 6199
+      "pr": 6199,
+      "head": "815210c12f7012efe7a1e7e1a9824cf6eaee1bcb",
+      "merge_commit": "639934f0549e30e2e9b3f3260d1f7d07a40c5321"
     },
     "6150": {
       "status": "maintainer_explicit_product_objection"
@@ -11517,9 +11796,9 @@
     "local_execution_claimed": false
   },
   "active_work": {
-    "worker_a": "6273 final66904674 running; shared Signing Guard Windows failure delegated toC. A reads workflow parse-as-bash fixture.6112 reviewed WIP next.",
-    "worker_b": "6278 final08e0 running; shared Signing Guard Windows failure delegated toC.6011 reviewed aebb4963 next;6158 explicit single-file rebind WIP underway. External6283/6289 cover4003/4560.",
-    "worker_c": "6268 final8b99028 running.6290 minimal-spec support commit8dce33a8 held before ref update while repairing14 new baseline OpenPGP Windows path cases. Existing macOS identity fix still passes.1722 Ready.6162/8 reviewed WIP next."
+    "worker_a": "6273 current669: Windows/builds/ReportingQA passed; Linux shards3/1/4 fail, diagnosing3 first. Supports GPG/Bash review.6112 next.",
+    "worker_b": "6278 current08e: Windows/builds/native+real-artifact smoke passed; Linux shards1/3/2 fail, diagnosing1 first.6290 extraction reviewed.6011 next.",
+    "worker_c": "6290 common CI support extraction from validated6278 blobs, excluding6158 feature. GPG+Bash review fixes in progress.6268 final8b990 CI running; next6162/8."
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
@@ -14084,9 +14363,9 @@
           ]
         },
         "6235": {
-          "status": "viable_category_parent_correction",
-          "finding": "Two exact titles verified: ראב\"ד על ספרא (Sefaria metadata path מדרש>הלכה>מפרשים) and חפץ חיים על ספרא (מדרש/הלכה/מפרשים); base ספרא is מדרש>הלכה. Current book_moves.csv has no rule for these titles. This is a concrete parent-category correction, distinct from the global flattening proposal; final imported hierarchy still needs checking before authoring moves.",
-          "next": "Read the category construction/runtime BookMoves consumer to establish the actual Sifra folder and required move(s); implement only these two commentaries with real ForDB dry-run if still uncovered. Do not include6236, now assigned elsewhere.",
+          "status": "ready_all_current_head_ci_success",
+          "finding": "Actual ForDB validator created the Sifra category leaf and moved only the two requested commentaries, preserving book IDs3129/287. Base Sifra remains in Halakha, which matches the explicit issue scope.",
+          "next": "Await maintainer review; no further implementation required for this request.",
           "issue": "https://github.com/Otzaria/otzaria/issues/6235",
           "live_state": "open",
           "live_assignees": [],
@@ -14102,7 +14381,77 @@
             "https://github.com/Otzaria/otzaria/issues/6235",
             "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/sefaria_metadata_changes.csv",
             "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_moves.csv"
-          ]
+          ],
+          "head": "58d569ab9a2897c966829ee7047d499c0a762804",
+          "branch": "codex/fix-6235-sifra-commentary-category-20261129",
+          "remaining": "Maintainer review/merge only.",
+          "validationLocal": "JS CSV parse/delta comparison only; no Python/Kotlin/GUI execution.",
+          "pr": 1716,
+          "url": "https://github.com/Otzaria/otzaria-library/pull/1716",
+          "review": "worker_c clean",
+          "ci": {
+            "head": "58d569ab9a2897c966829ee7047d499c0a762804",
+            "runs": [
+              46267663886,
+              46267663806
+            ],
+            "jobs": [
+              141361202313,
+              141361202326
+            ],
+            "workflows": 2,
+            "checks": 2,
+            "python": {
+              "total": 317,
+              "skipped": 2,
+              "failed": 0,
+              "summaries": [
+                "2026-11-29T13:29:04.6474132Z Ran 80 tests in 0.129s",
+                "2026-11-29T13:29:04.6474423Z OK (skipped=1)",
+                "2026-11-29T13:29:05.1079964Z Ran 30 tests in 0.398s",
+                "2026-11-29T13:29:05.1080216Z OK",
+                "2026-11-29T13:29:06.5958358Z Ran 52 tests in 1.399s",
+                "2026-11-29T13:29:06.5958624Z OK",
+                "2026-11-29T13:29:06.8774199Z Ran 23 tests in 0.234s",
+                "2026-11-29T13:29:06.8774699Z OK",
+                "2026-11-29T13:29:06.9718408Z Ran 5 tests in 0.047s",
+                "2026-11-29T13:29:06.9719077Z OK",
+                "2026-11-29T13:29:10.0697101Z Ran 13 tests in 0.028s",
+                "2026-11-29T13:29:10.0697412Z OK",
+                "2026-11-29T13:29:12.5093713Z Ran 114 tests in 1.606s",
+                "2026-11-29T13:29:12.5094173Z OK (skipped=1)"
+              ]
+            },
+            "fordb": {
+              "selfTests": 216,
+              "downloadContractTests": 19,
+              "locks": 6623,
+              "archiveSha256": "88012a9e8ad1d11c812dd9ae7f1d66c9ebcdf14662d38c74508e421723211596",
+              "actualTask": ":sefariasqlite:validateForDbInputs",
+              "bookIds": {
+                "raavad": 3129,
+                "chafetzChaim": 287
+              },
+              "destinationCreated": true,
+              "destination": "מדרש/הלכה/ספרא",
+              "evidence": [
+                "2026-11-29T13:30:08.8316424Z Ran 216 tests in 15.981s",
+                "2026-11-29T13:30:13.2012126Z lock matches: 6623 locked values checked",
+                "2026-11-29T13:30:24.9394204Z Ran 19 tests in 9.744s",
+                "2026-11-29T13:31:22.4252971Z Calculating task graph as no cached configuration is available for tasks: :sefariasqlite:validateForDbInputs",
+                "2026-11-29T13:32:43.0241713Z > Task :sefariasqlite:validateForDbInputs",
+                "2026-11-29T13:32:43.0243945Z Info: (ValidateForDbInputs) Reading pinned ForDB archive /home/runner/work/otzaria-library/otzaria-library/fordb_candidate.zip (sha256=88012a9e8ad1d11c812dd9ae7f1d66c9ebcdf14662d38c74508e421723211596)",
+                "2026-11-29T13:32:43.0317356Z Info: (ValidateForDbInputs) Created category 'ספרא' (id=1620, parentId=41, level=2)",
+                "2026-11-29T13:32:43.0318144Z Info: (ValidateForDbInputs) Moved book 'ראב\"ד על ספרא' (id=3129) -> 'מדרש/הלכה/ספרא' (catId=1620)",
+                "2026-11-29T13:32:43.0318930Z Info: (ValidateForDbInputs) Moved book 'חפץ חיים על ספרא' (id=287) -> 'מדרש/הלכה/ספרא' (catId=1620)",
+                "2026-11-29T13:32:51.7291779Z Info: (ValidateForDbInputs) Created category 'ספרא' (id=1620, parentId=41, level=2)",
+                "2026-11-29T13:32:51.7292985Z Info: (ValidateForDbInputs) Moved book 'ראב\"ד על ספרא' (id=3129) -> 'מדרש/הלכה/ספרא' (catId=1620)",
+                "2026-11-29T13:32:51.7294260Z Info: (ValidateForDbInputs) Moved book 'חפץ חיים על ספרא' (id=287) -> 'מדרש/הלכה/ספרא' (catId=1620)",
+                "2026-11-29T13:33:44.8249762Z BUILD SUCCESSFUL in 2m 28s"
+              ]
+            },
+            "localExecution": false
+          }
         },
         "6236": {
           "status": "excluded_assigned_to_dudua99",
@@ -14127,9 +14476,9 @@
           ]
         },
         "6237": {
-          "status": "needs_catalogue_order_and_era_policy",
-          "finding": "Current category browsing intentionally sorts books by Book.order and subcategories by normalized category.order, not alphabet/date. book_info.csv classifies Emunot VeDeot and all other checked Saadia titles as ראשונים; its complete generationName set has no גאונים category at all. Existing thought categories likewise omit Geonim. Therefore a one-cell change is not an established supported data correction.",
-          "next": "Treat the two requests separately: choose whether catalogue order should be replaced or an optional view added; for era classification, inspect generator era taxonomy and choose a supported Geonim/category policy before altering one book. No arbitrary name/year sorting or unsupported CSV generation introduced.",
+          "status": "candidate_integrated_era_and_catalogue_order_research",
+          "finding": "Category browsing uses Book.order and normalized category.order. book_info generationName currently has only broad eras, but subGenerationName already includes גאונים; Emunot VeDeot is currently broad ראשונים with empty subtype. Generator accepts and seeds generationName strings, while app CommentaryEra sends unknown גאונים to other. An integrated data/UI treatment is possible and is not blocked merely by its cross-repository scope.",
+          "next": "Inspect existing גאונים subtype rows and the consumers of per-book periods/category paths to derive an exact rule; coordinate with C6162/8 and B6002. Separate changing/optionally selecting catalogue order from introducing the requested Geonim group; only mark a product decision pending if the required choice remains genuinely unspecified.",
           "issue": "https://github.com/Otzaria/otzaria/issues/6237",
           "live_state": "open",
           "live_assignees": [],
@@ -14145,9 +14494,268 @@
             "https://github.com/Otzaria/otzaria/issues/6237",
             "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/library/view/library_browser.dart",
             "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/search/utils/search_catalogue_order_helper.dart",
-            "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_info.csv"
-          ]
+            "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_info.csv",
+            "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/services/commentary_service.dart"
+          ],
+          "era_data": {
+            "gaonic_subtype_rows": 19,
+            "saadia_exact_author_rows": 9,
+            "consumer": "generationName only",
+            "execution": "JS CSV parse and source read only"
+          }
         }
+      },
+      "refinement": {
+        "recorded_at": "2026-11-29 13:48:49 UTC",
+        "eraEvidence": {
+          "header": [
+            "bookName",
+            "authorName",
+            "generationName",
+            "subGenerationName",
+            "startYear",
+            "endYear"
+          ],
+          "geonimRows": [
+            [
+              "אגרת רב שרירא גאון",
+              "רב שרירא גאון",
+              "ראשונים",
+              "גאונים",
+              "1038",
+              "1492"
+            ],
+            [
+              "אלדד הדני",
+              "",
+              "ראשונים",
+              "גאונים",
+              "",
+              ""
+            ],
+            [
+              "דקדוקי הטעמים",
+              "",
+              "ראשונים",
+              "גאונים",
+              "",
+              ""
+            ],
+            [
+              "הערות על משפטי שבועות",
+              "רב האי גאון",
+              "ראשונים",
+              "גאונים",
+              "939",
+              "1038"
+            ],
+            [
+              "הערות על משפטי שבועות - הערות סיום",
+              "רב האי גאון",
+              "ראשונים",
+              "גאונים",
+              "939",
+              "1038"
+            ],
+            [
+              "הערות על שיר הדינין",
+              "רב האי גאון",
+              "ראשונים",
+              "גאונים",
+              "939",
+              "1038"
+            ],
+            [
+              "הערות על שיר משפטי שבועות",
+              "רב האי גאון",
+              "ראשונים",
+              "גאונים",
+              "939",
+              "1038"
+            ],
+            [
+              "חבור יפה מהישועה",
+              "רב ניסים גאון",
+              "ראשונים",
+              "גאונים",
+              "990",
+              "1062"
+            ],
+            [
+              "משפטי שבועות",
+              "רב האי גאון",
+              "ראשונים",
+              "גאונים",
+              "939",
+              "1038"
+            ],
+            [
+              "משפטי שבועות (נוסח כתב היד)",
+              "רב האי גאון",
+              "ראשונים",
+              "גאונים",
+              "939",
+              "1038"
+            ],
+            [
+              "סדר תנאים ואמוראים",
+              "",
+              "ראשונים",
+              "גאונים",
+              "",
+              ""
+            ],
+            [
+              "רב נסים גאון על מסכת ברכות",
+              "רב נסים גאון",
+              "ראשונים",
+              "גאונים",
+              "990",
+              "1057"
+            ],
+            [
+              "רב נסים גאון על מסכת עירובין",
+              "רב נסים גאון",
+              "ראשונים",
+              "גאונים",
+              "990",
+              "1057"
+            ],
+            [
+              "רב נסים גאון על מסכת שבת",
+              "רב נסים גאון",
+              "ראשונים",
+              "גאונים",
+              "990",
+              "1057"
+            ],
+            [
+              "שיר הדינין",
+              "רב האי גאון",
+              "ראשונים",
+              "גאונים",
+              "939",
+              "1038"
+            ],
+            [
+              "שיר משפטי שבועות",
+              "רב האי גאון",
+              "ראשונים",
+              "גאונים",
+              "939",
+              "1038"
+            ],
+            [
+              "תורת הגאונים - בראשית",
+              "הרב ישי רונן",
+              "ראשונים",
+              "גאונים",
+              "",
+              ""
+            ],
+            [
+              "תורת הגאונים - ישעיה",
+              "הרב ישי רונן",
+              "ראשונים",
+              "גאונים",
+              "",
+              ""
+            ],
+            [
+              "תשובות רב נטרונאי גאון",
+              "",
+              "ראשונים",
+              "גאונים",
+              "",
+              ""
+            ]
+          ],
+          "saadiaRows": [
+            [
+              "האמונות והדעות",
+              "רב סעדיה גאון",
+              "ראשונים",
+              "",
+              "882",
+              "942"
+            ],
+            [
+              "ספר המצוות לרס\"ג",
+              "רב סעדיה גאון",
+              "ראשונים",
+              "",
+              "882",
+              "942"
+            ],
+            [
+              "ספר שבעים המילים הבודדות",
+              "רב סעדיה גאון",
+              "ראשונים",
+              "",
+              "882",
+              "942"
+            ],
+            [
+              "רבינו סעדיה גאון על נחמיה",
+              "רב סעדיה גאון",
+              "ראשונים",
+              "",
+              "882",
+              "942"
+            ],
+            [
+              "רס\"ג על ספר יצירה",
+              "רב סעדיה גאון",
+              "ראשונים",
+              "",
+              "882",
+              "942"
+            ],
+            [
+              "שרח - ליקוטים מפי רס״ג והוספות",
+              "רב סעדיה גאון",
+              "ראשונים",
+              "",
+              "882",
+              "942"
+            ],
+            [
+              "תפסיר רס\"ג",
+              "רב סעדיה גאון",
+              "ראשונים",
+              "",
+              "882",
+              "942"
+            ],
+            [
+              "תפסיר רס״ג למגילת אסתר",
+              "רב סעדיה גאון",
+              "ראשונים",
+              "",
+              "882",
+              "942"
+            ],
+            [
+              "תרגום ותפסיר רס״ג",
+              "רב סעדיה גאון",
+              "ראשונים",
+              "",
+              "882",
+              "942"
+            ]
+          ],
+          "sourceMain": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
+          "observations": {
+            "geonimSubtypeRows": 19,
+            "saadiaExactAuthorRows": 9,
+            "broad": "All examined Gaonim subtype rows remain generationName ראשונים",
+            "generationConsumer": "applyGenerations consumes only generationName; subGenerationName/startYear/endYear are parsed but not used for book_generation.",
+            "catalogueOrder": "Book.order/category.order separate from era mapping; do not conflate with C's commentator-selection sort.",
+            "candidate": "Coordinate narrowly scoped canonical period data, CommentaryEra support, and requested Emunot VeDeot category; optional library sort is a separate implementation decision.",
+            "localExecution": false
+          }
+        },
+        "statement": "generationName is the broad era, subGenerationName contains finer Geonim attribution;19 existing rows already distinguish them. Nine exact Saadia Gaon author rows remain broad Rishonim with empty subtype. Reader/sort changes require coordinated source-aware interpretation, not blind conversion of all broad-era rows."
       }
     },
     "worker_c": {
@@ -14525,7 +15133,21 @@
       ],
       "additional_fixture": "Workflow parse-as-bash failure under read-only diagnosis by worker_a"
     },
-    "constraints": "Preserve signing policy, rejection assertions, workflow gates, real tool/platform coverage. No Ready until actual final-head checks pass."
+    "constraints": "Preserve signing policy, rejection assertions, workflow gates, real tool/platform coverage. No Ready until actual final-head checks pass.",
+    "support_scope_decision": {
+      "reason": "6290 standalone Flutter also fails two known baseline defects already fixed in6278, so spec-only support is insufficient.",
+      "scope": "Exact reviewed CI repair blobs from6278: generated spec, allKeys contract, ExternalActivationService lifecycle and tests, Windows fixture/native cleanup; plus signing Windows fixes. Exclude knownRoots feature and6158 regression.",
+      "ancestry": "Create independent CI support commit on6290, preserve original cb0; A/B/C consume same support ancestry. No circular PR dependency or human-merge prerequisite.",
+      "review": "worker_b verifies extraction and exact blob identity; worker_a reviews GPG/Bash and final delta",
+      "gpg_review": "4d1 reviewed; narrow gpgconf selection correction and binary stdin to preserve LF in Bash parser fixture pending."
+    },
+    "support_extraction": {
+      "commit_prefix": "e2d403e7",
+      "reviewer": "worker_b",
+      "files": 6,
+      "identity": "Each support blob SHA exactly matches previously reviewed version; excludes knownRoots and6158 regression; no full6278 ancestry copied.",
+      "publication": "Awaiting final GPG/Bash delta review"
+    }
   },
   "external_coverage_candidates": [
     {
