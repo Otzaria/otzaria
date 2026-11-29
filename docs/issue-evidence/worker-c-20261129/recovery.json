@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29 20:09:30 UTC",
+  "updated_at": "2026-11-29T20:31:00Z",
   "queue": [
     6194,
     6174,
@@ -2832,27 +2832,37 @@
         "external114bccLocalClaims": "Preserved and attributed, not assigned to this head"
       },
       "6334": {
+        "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af",
+        "tree": "fad478133cd55dfa6c72eeec97183f8b3cedee17",
         "pr": 6334,
-        "head": "9cadd9a67cc331ab787291cd4ef1f0eb18025118",
-        "tree": "6fcaac1055edd67ed5b43a6d30202b54f8ee9a10",
-        "draft": true,
-        "branch": "codex/6288-touch-selection-wip-20261129",
-        "flutter": 46303273500,
-        "analyzeFailure": {
-          "job": 141473444559,
-          "reason": "missing required compactMenuMode in theme fixture"
+        "flutterRun": 46306295113,
+        "reportingQaRun": 46306295124,
+        "attempt": 1,
+        "observedAt": "2026-11-29T20:31:00Z",
+        "execution": "queued",
+        "featureCases": 25,
+        "previousHead": "9cadd9a67cc331ab787291cd4ef1f0eb18025118",
+        "previousFailures": {
+          "compile": "required compactMenuMode missing in one AppThemeData.light fixture",
+          "format": "four gesture fixture files",
+          "behavior": "raw paragraph pointer listener dispatched a delayed single tap after stationary touch long press and cleared the selection on release; both extend=false reader regressions failed while moved selections passed"
         },
-        "qaFailure": {
-          "job": 141474024643,
-          "reason": "formatter output in four fixture files"
-        },
-        "candidateFix": "89f1913cfe293adf36027d6a5b51eaee201f975f",
-        "publishedFix": false,
-        "review": "pending A",
-        "supportAncestry": {
-          "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
-          "comparison": "ahead; merge-base is93e; only 9 feature+printing+2RPM files differ"
-        }
+        "fixes": [
+          {
+            "commit": "89f1913cfe293adf36027d6a5b51eaee201f975f",
+            "scope": "exact QA formatter output in four tests plus required compactMenuMode:false",
+            "peer": "worker_a",
+            "review": "clean, static only"
+          },
+          {
+            "commit": "a86f7dd8c966062845cb94b409b7d0e6d72860af",
+            "scope": "cancel raw paragraph tap candidate at kLongPressTimeout for primary touch/stylus/invertedStylus; preserve mouse behavior; five focused controls",
+            "peer": "worker_b",
+            "review": "clean, static only"
+          }
+        ],
+        "overlap": "93-PR map has no EnhancedGestureDetector production/test overlap; live dev678 unchanged; 6294 delta to 2df2c07 changes Targum display targets and preference slots, not gestures",
+        "localExecution": false
       }
     }
   },
@@ -9463,14 +9473,14 @@
     },
     "6308": {
       "issue": 6308,
-      "status": "assigned_research_no_code",
+      "status": "assigned_design_research_no_code",
       "assignee": "yom-chadash",
       "assignmentEventUtc": "2026-11-29T19:55:26Z",
       "issueUrl": "https://github.com/Otzaria/otzaria/issues/6308",
       "research": "https://github.com/Otzaria/otzaria/issues/6308#issuecomment-7259984226",
       "scope": "Preserve existing text selection through native mouse drag. Internal drops into search/find-ref remain a separate request; use Refs.",
       "finding": "Raw Listener captures text but SelectableRegion's mouse recognizer clears/collapses the range on pointer down. Public API does not restore an arbitrary range, so evaluate winning the existing-selection gesture before collapse.",
-      "proposedDesign": "Selective eager gesture recognizer for primary mouse inside the live selected rectangles when captureContent is available; existing native drag threshold/payload/protection unchanged. Ordinary click must still focus and collapse using public selection events. Shift, consecutive-click word/paragraph selection, touch, stylus and other buttons retain normal paths. Cancel/unmount and scope identity must be guarded.",
+      "proposedDesign": null,
       "sdkEvidence": {
         "repo": "flutter/flutter",
         "ref": "3.47.9",
@@ -9494,7 +9504,20 @@
         "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
         "scope": "Platform support/format expansion only; does not fix selection collapse"
       },
-      "next": "Re-read source/API and obtain focused peer design review before implementation"
+      "next": "Find a public gesture/selection boundary preserving parent tap tracking and real root selection; do not implement eager or paint-only preservation as a finished fix.",
+      "rejectedDesigns": [
+        {
+          "approach": "Selective eager arena recognizer",
+          "finding": "Rejecting the ancestor TapAndPan recognizer resets its consecutive-tap tracker; exempting the later clicks alone fails double/triple-click starting inside existing selection.",
+          "evidence": "flutter/flutter@3.47.9 tap_and_drag.dart rejectGesture/reset"
+        },
+        {
+          "approach": "Guard selection events in a child StaticSelectionContainerDelegate",
+          "finding": "Ancestor MultiSelectableSelectionContainerDelegate.handleClearSelection independently clears selection start/end indexes. Keeping child paint/range alone leaves root geometry/status none after native cancel; does not prove real selection preservation.",
+          "evidence": "flutter/flutter@3.47.9 selectable_region.dart handleClearSelection/getSelectionGeometry"
+        }
+      ],
+      "updatedAt": "2026-11-29T20:31:00Z"
     }
   }
 }

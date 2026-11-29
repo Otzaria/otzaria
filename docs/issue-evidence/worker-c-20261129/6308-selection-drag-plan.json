@@ -1,13 +1,13 @@
 {
   "issue": 6308,
-  "status": "assigned_research_no_code",
+  "status": "assigned_design_research_no_code",
   "assignee": "yom-chadash",
   "assignmentEventUtc": "2026-11-29T19:55:26Z",
   "issueUrl": "https://github.com/Otzaria/otzaria/issues/6308",
   "research": "https://github.com/Otzaria/otzaria/issues/6308#issuecomment-7259984226",
   "scope": "Preserve existing text selection through native mouse drag. Internal drops into search/find-ref remain a separate request; use Refs.",
   "finding": "Raw Listener captures text but SelectableRegion's mouse recognizer clears/collapses the range on pointer down. Public API does not restore an arbitrary range, so evaluate winning the existing-selection gesture before collapse.",
-  "proposedDesign": "Selective eager gesture recognizer for primary mouse inside the live selected rectangles when captureContent is available; existing native drag threshold/payload/protection unchanged. Ordinary click must still focus and collapse using public selection events. Shift, consecutive-click word/paragraph selection, touch, stylus and other buttons retain normal paths. Cancel/unmount and scope identity must be guarded.",
+  "proposedDesign": null,
   "sdkEvidence": {
     "repo": "flutter/flutter",
     "ref": "3.47.9",
@@ -31,5 +31,18 @@
     "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
     "scope": "Platform support/format expansion only; does not fix selection collapse"
   },
-  "next": "Re-read source/API and obtain focused peer design review before implementation"
+  "next": "Find a public gesture/selection boundary preserving parent tap tracking and real root selection; do not implement eager or paint-only preservation as a finished fix.",
+  "rejectedDesigns": [
+    {
+      "approach": "Selective eager arena recognizer",
+      "finding": "Rejecting the ancestor TapAndPan recognizer resets its consecutive-tap tracker; exempting the later clicks alone fails double/triple-click starting inside existing selection.",
+      "evidence": "flutter/flutter@3.47.9 tap_and_drag.dart rejectGesture/reset"
+    },
+    {
+      "approach": "Guard selection events in a child StaticSelectionContainerDelegate",
+      "finding": "Ancestor MultiSelectableSelectionContainerDelegate.handleClearSelection independently clears selection start/end indexes. Keeping child paint/range alone leaves root geometry/status none after native cancel; does not prove real selection preservation.",
+      "evidence": "flutter/flutter@3.47.9 selectable_region.dart handleClearSelection/getSelectionGeometry"
+    }
+  ],
+  "updatedAt": "2026-11-29T20:31:00Z"
 }

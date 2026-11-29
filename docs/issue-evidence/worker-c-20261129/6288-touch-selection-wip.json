@@ -1,6 +1,6 @@
 {
   "issue": 6288,
-  "status": "draft_ci_fixture_fix_pending_review",
+  "status": "draft_ci_in_progress",
   "assigned": {
     "login": "yom-chadash",
     "at": "2026-11-29T17:37:50Z"
@@ -157,26 +157,36 @@
     ]
   },
   "currentCi": {
+    "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af",
+    "tree": "fad478133cd55dfa6c72eeec97183f8b3cedee17",
     "pr": 6334,
-    "head": "9cadd9a67cc331ab787291cd4ef1f0eb18025118",
-    "tree": "6fcaac1055edd67ed5b43a6d30202b54f8ee9a10",
-    "draft": true,
-    "branch": "codex/6288-touch-selection-wip-20261129",
-    "flutter": 46303273500,
-    "analyzeFailure": {
-      "job": 141473444559,
-      "reason": "missing required compactMenuMode in theme fixture"
+    "flutterRun": 46306295113,
+    "reportingQaRun": 46306295124,
+    "attempt": 1,
+    "observedAt": "2026-11-29T20:31:00Z",
+    "execution": "queued",
+    "featureCases": 25,
+    "previousHead": "9cadd9a67cc331ab787291cd4ef1f0eb18025118",
+    "previousFailures": {
+      "compile": "required compactMenuMode missing in one AppThemeData.light fixture",
+      "format": "four gesture fixture files",
+      "behavior": "raw paragraph pointer listener dispatched a delayed single tap after stationary touch long press and cleared the selection on release; both extend=false reader regressions failed while moved selections passed"
     },
-    "qaFailure": {
-      "job": 141474024643,
-      "reason": "formatter output in four fixture files"
-    },
-    "candidateFix": "89f1913cfe293adf36027d6a5b51eaee201f975f",
-    "publishedFix": false,
-    "review": "pending A",
-    "supportAncestry": {
-      "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
-      "comparison": "ahead; merge-base is93e; only 9 feature+printing+2RPM files differ"
-    }
+    "fixes": [
+      {
+        "commit": "89f1913cfe293adf36027d6a5b51eaee201f975f",
+        "scope": "exact QA formatter output in four tests plus required compactMenuMode:false",
+        "peer": "worker_a",
+        "review": "clean, static only"
+      },
+      {
+        "commit": "a86f7dd8c966062845cb94b409b7d0e6d72860af",
+        "scope": "cancel raw paragraph tap candidate at kLongPressTimeout for primary touch/stylus/invertedStylus; preserve mouse behavior; five focused controls",
+        "peer": "worker_b",
+        "review": "clean, static only"
+      }
+    ],
+    "overlap": "93-PR map has no EnhancedGestureDetector production/test overlap; live dev678 unchanged; 6294 delta to 2df2c07 changes Targum display targets and preference slots, not gestures",
+    "localExecution": false
   }
 }
