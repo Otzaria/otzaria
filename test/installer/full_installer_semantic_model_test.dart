@@ -20,6 +20,9 @@ void main() {
   final helper = File(
     'installer/preserve_semantic_model.iss',
   ).readAsStringSync();
+  final cleanupHelper = File(
+    'installer/library_staging_cleanup.iss',
+  ).readAsStringSync();
   final folderConstant =
       "SemanticModelFolderName = '$kSemanticModelFolderName';";
   final skip = compiler == null ? 'נדרש Free Pascal לבדיקת ההחלפה' : false;
@@ -60,6 +63,24 @@ void main() {
         );
       });
 
+      test('מנקה את תיקיות החילוץ ב־finally גם ביציאה בגלל חריגה', () {
+        expect(script, contains('#include "library_staging_cleanup.iss"'));
+        expect(
+          swap,
+          matches(RegExp(r'finally\s+CleanupLibraryStaging\(')),
+        );
+        if (variant.parts) {
+          expect(
+            swap,
+            matches(
+              RegExp(
+                r'if WithIndex then\s+CleanupLibraryStaging\(IndexStagingRoot\)',
+              ),
+            ),
+          );
+        }
+      });
+
       setUpAll(() async {
         swap = _routine(script, variant.routine);
         if (compiler == null) return;
@@ -81,6 +102,7 @@ void main() {
               '{EXTRACTED_ROUTINES}',
               [
                 _routine(helper, 'function CopySemanticModelDirectory('),
+                _routine(cleanupHelper, 'procedure CleanupLibraryStaging('),
                 swap,
               ].join('\n\n'),
             );
@@ -108,9 +130,25 @@ void main() {
         'copy-fails': 'כשל העתקת מודל משאיר את הספרייה והמודל המקוריים',
         'mkdir-fails': 'כשל יצירת תיקיית המודל עוצר לפני החלפת הספרייה',
         'swap-fails': 'כשל בהחלפת הספרייה משחזר גם את המודל הקיים',
+        'books-backup-fails':
+            'כשל בגיבוי הספרייה שומר את המקור ומנקה את החילוץ',
+        'extract-aborts': 'ביטול אחרי חילוץ חלקי מנקה את התיקיות הזמניות',
+        'extract-raises': 'חריגה אחרי חילוץ חלקי מנקה בלי להחליף את החריגה',
+        'missing-database': 'חבילה ללא מסד ספרים אינה נשארת בתיקיית החילוץ',
+        'cleanup-fails': 'כשל מחיקה מתועד בלי להסתיר את כשל החילוץ',
+        'cleanup-raises': 'חריגה בניקוי מתועדת בלי להחליף את חריגת החילוץ',
+        'custom-path-extract-raises':
+            'כשל בנתיב ספרים מותאם מנקה גם אינדקס בנתיב נפרד',
+        if (!variant.parts)
+          'tar-extract-aborts':
+              'כשל בחילוץ ארכיון ספרים מנקה גם קבצים שחולצו קודם',
         if (variant.parts) ...{
           'index-swap-fails': 'כשל בהחלפת האינדקס משחזר גם את הספרייה והמודל',
           'no-index': 'עדכון ללא אינדקס משמר את האינדקס והמודל הקיימים',
+          'library-unpack-fails': 'כשל חילוץ מדווח מנקה את תיקיות ההכנה',
+          'index-unpack-fails': 'כשל חילוץ אינדקס מנקה גם את הספרייה המוכנה',
+          'index-extract-raises': 'חריגה בחילוץ אינדקס מנקה את שתי התיקיות',
+          'index-backup-fails': 'כשל גיבוי אינדקס משחזר את הספרייה ומנקה חילוץ',
         },
       }.entries) {
         test(scenario.value, () async {
