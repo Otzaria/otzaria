@@ -305,6 +305,28 @@ void main() {
       expect(tabsBox.get('key-current-tab'), 0);
     });
 
+    test('נתיב שכבר נמצא בשורש הנוכחי אינו משוכתב מכפילות', () async {
+      final oldRoot = p.dirname(dataRoot);
+      await writeRootRecord(oldRoot);
+      final library = p.join(dataRoot, 'library');
+      await Settings.setValue(SettingsRepository.keyLibraryPath, library);
+      await Settings.setValue(
+        SettingsRepository.keyIndexPath,
+        p.join(oldRoot, 'old-index'),
+      );
+
+      await PortablePaths.migrateIfMoved();
+
+      expect(
+        Settings.getValue<String>(SettingsRepository.keyLibraryPath),
+        library,
+      );
+      expect(
+        Settings.getValue<String>(SettingsRepository.keyIndexPath),
+        p.join(dataRoot, 'old-index'),
+      );
+    });
+
     test('שורש זז — prefix חלקי של תיקייה אחות לא משוכתב', () async {
       final oldRoot = p.join(Directory.systemTemp.path, 'old_stick', 'data');
       await writeRootRecord(oldRoot);
@@ -338,11 +360,9 @@ void main() {
 
       await PortablePaths.migrateIfMoved();
 
-      final decoded =
-          jsonDecode(
-                Settings.getValue<String>(SettingsRepository.keyCustomFolders)!,
-              )
-              as List;
+      final decoded = jsonDecode(
+        Settings.getValue<String>(SettingsRepository.keyCustomFolders)!,
+      ) as List;
       expect(
         (decoded.first as Map)['path'],
         p.join(dataRoot, 'my_books'),
