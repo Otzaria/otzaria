@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 19:34:32 UTC",
+  "recorded_at": "2026-11-29 19:52:44 UTC",
   "status": "6298 Ready after final-head CI; 5272 full-source/ID/link/version regression WIP under review; then functional 5639 option and 4453.",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -781,302 +781,14 @@
     "next": "Do not publish duplicate; WIP remains archived."
   },
   "active_next_pr": {
-    "issue": 3855,
-    "pr": 6325,
-    "url": "https://github.com/Otzaria/otzaria/pull/6325",
-    "status": "draft; CI of corrected head in progress",
-    "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
-    "tree": "6e2d39a36c6a8b3fbd79bf972962bfaa267afdd7",
-    "branch": "codex/wip-3855-desktop-top-navigation-20261129",
-    "base": "dev",
-    "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "reviewedFeatureHead": "598b9e6fde2716d18973a962571ccd3fa38e5bef",
-    "featureBlobsUnchanged": true,
-    "printingSupport": "e464da68852c41ddd78efb40a78596de821b0427",
-    "localExecution": false,
-    "authoredCases": 54,
-    "review": "B settings/main/titlebar/frame plus related fixtures; C menu/tour/lifecycle plus related fixtures. All concrete findings fixed and reviewed.",
-    "initialFlutterRun": 46297834271,
-    "runCi": true,
-    "overlap6323": {
-      "head": "18d14df841b9db20046f33f6a8a3c48d904418de",
-      "path": "lib/navigation/view/main_window_screen.dart",
-      "finding": "cardId added to OpenSettingsTabAction/openTab at a distinct hunk; current top navigation and tour changes preserve this unrelated section."
-    },
-    "firstCiFailure": {
-      "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
-      "flutterRun": 46297834271,
-      "failures": {
-        "windows": 141457268868,
-        "shard0": 141457268979,
-        "analyze": 141457236222,
-        "qa": 141457822380
-      },
-      "cause": "12 titlebar variants assert readingSettingsOpened before AppDragToMoveArea onDoubleTap timer resolves single tap; existing custom_title_bar_test:1282 advances kDoubleTapTimeout+50ms for same wrapper",
-      "fix": "explicit gestures import and advance known gesture timeout; keep count1 and add no-window-action assertion; 2 null-aware-elements lint and7 formatter deltas",
-      "otherShards": "1,2,3,4 success",
-      "localRun": false
-    },
-    "fixReview": "C clean, all7diffs; no local run",
-    "latestFlutterRun": 46300743140,
-    "latestQaRun": 46300743350,
-    "overlap6330": {
-      "head": "3aaabbdb1ab69480eef7d7a7151ce1ea68a34055",
-      "integration": "Its invocation listener must also wrap new top navigation when combined; preserve takeSource, pinned tools, tour rects",
-      "combinedMergeTested": false
-    }
+    "number": 6333,
+    "issue": 6237,
+    "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
+    "status": "draft_ci_running"
   },
   "next_investigation": {
-    "issue": 6237,
-    "status": "research_preparing_integrated_geonim_group",
-    "claimedByRoot": {
-      "login": "yom-chadash",
-      "at": "2026-11-29T18:38:20Z"
-    },
-    "scope": "Explicit Geonim generation and Emunot VeDeot classification, separate from within-era chronology / issue6002",
-    "codeFindings": {
-      "enum": "CommentaryEra has no Geonim; unknown falls back toother",
-      "split": "text_manipulation _eraCategories independently excludes Geonim",
-      "generationCache": "Derives order map from CommentaryEra.values",
-      "indexFacets": "period strings derive from enum after generation cache",
-      "selectionSorting": "PR6304 consumes ordered groups only; no per-year logic"
-    },
-    "metadata": {
-      "explicitGaonicSubtypes": 19,
-      "saadiaRows": 9,
-      "reportedBook": "האמונות והדעות",
-      "currentGeneration": "ראשונים",
-      "currentSubtype": "",
-      "sourceRowYears": [
-        "882",
-        "942"
-      ],
-      "warning": "Do not infer all Geonim by title regex; metadata has later compilations including אוצר הגאונים and תשובת הגאונים whose existing era remains Acharonim.",
-      "candidateRows": [
-        {
-          "title": "אגרת רב שרירא גאון",
-          "author": "רב שרירא גאון",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "אלדד הדני",
-          "author": "",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "דקדוקי הטעמים",
-          "author": "",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "האמונות והדעות",
-          "author": "רב סעדיה גאון",
-          "generation": "ראשונים",
-          "subgeneration": ""
-        },
-        {
-          "title": "הערות על משפטי שבועות",
-          "author": "רב האי גאון",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "הערות על משפטי שבועות - הערות סיום",
-          "author": "רב האי גאון",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "הערות על שיר הדינין",
-          "author": "רב האי גאון",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "הערות על שיר משפטי שבועות",
-          "author": "רב האי גאון",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "חבור יפה מהישועה",
-          "author": "רב ניסים גאון",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "משפטי שבועות",
-          "author": "רב האי גאון",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "משפטי שבועות (נוסח כתב היד)",
-          "author": "רב האי גאון",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "סדר תנאים ואמוראים",
-          "author": "",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "ספר המצוות לרס\"ג",
-          "author": "רב סעדיה גאון",
-          "generation": "ראשונים",
-          "subgeneration": ""
-        },
-        {
-          "title": "ספר שבעים המילים הבודדות",
-          "author": "רב סעדיה גאון",
-          "generation": "ראשונים",
-          "subgeneration": ""
-        },
-        {
-          "title": "רב נסים גאון על מסכת ברכות",
-          "author": "רב נסים גאון",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "רב נסים גאון על מסכת עירובין",
-          "author": "רב נסים גאון",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "רב נסים גאון על מסכת שבת",
-          "author": "רב נסים גאון",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "רבינו סעדיה גאון על נחמיה",
-          "author": "רב סעדיה גאון",
-          "generation": "ראשונים",
-          "subgeneration": ""
-        },
-        {
-          "title": "רס\"ג על ספר יצירה",
-          "author": "רב סעדיה גאון",
-          "generation": "ראשונים",
-          "subgeneration": ""
-        },
-        {
-          "title": "שיר הדינין",
-          "author": "רב האי גאון",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "שיר משפטי שבועות",
-          "author": "רב האי גאון",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "שרח - ליקוטים מפי רס״ג והוספות",
-          "author": "רב סעדיה גאון",
-          "generation": "ראשונים",
-          "subgeneration": ""
-        },
-        {
-          "title": "תורת הגאונים - בראשית",
-          "author": "הרב ישי רונן",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "תורת הגאונים - ישעיה",
-          "author": "הרב ישי רונן",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        },
-        {
-          "title": "תפסיר רס\"ג",
-          "author": "רב סעדיה גאון",
-          "generation": "ראשונים",
-          "subgeneration": ""
-        },
-        {
-          "title": "תפסיר רס״ג למגילת אסתר",
-          "author": "רב סעדיה גאון",
-          "generation": "ראשונים",
-          "subgeneration": ""
-        },
-        {
-          "title": "תרגום ותפסיר רס״ג",
-          "author": "רב סעדיה גאון",
-          "generation": "ראשונים",
-          "subgeneration": ""
-        },
-        {
-          "title": "תשובות רב נטרונאי גאון",
-          "author": "",
-          "generation": "ראשונים",
-          "subgeneration": "גאונים"
-        }
-      ],
-      "exclusions": [
-        {
-          "title": "אוצר הגאונים ברכות",
-          "author": "הרב בנימין מנשה לוין",
-          "generation": "אחרונים"
-        },
-        {
-          "title": "אספת גאונים",
-          "author": "",
-          "generation": "אחרונים"
-        },
-        {
-          "title": "דברי גאונים",
-          "author": "",
-          "generation": "אחרונים"
-        },
-        {
-          "title": "תשובת הגאונים (מהר״ל, והרב יעקב בן הרב יצחק הלוי פולק)",
-          "author": "",
-          "generation": "אחרונים"
-        }
-      ]
-    },
-    "questionsToResolve": [
-      "exact taxonomy source/target category for reported book and identity-preserving move",
-      "scope of normalizing explicit existing subtype rows versus only reported book",
-      "all enum/index/order consumers and tests, including attached libraries/index facets",
-      "existing generator/library CI guards for generationName and data moves"
-    ],
-    "noLocalExecution": true,
-    "noFeatureBranch": true,
-    "categoryMove": {
-      "title": "האמונות והדעות",
-      "source": "מחשבת ישראל/ראשונים",
-      "destination": "מחשבת ישראל/גאונים",
-      "verifiedSource": "ForDB/sefaria_metadata_changes.csv",
-      "consumer": "applyBookMove updates categoryId only and requires a unique title+source; existing destination leaf is reused or created with stable BookMoveLeafIds"
-    },
-    "noChronologicalSort": true,
-    "scopeRefs": true,
-    "scopeNote": "Covers the requested Geonim distinction. Optional sorting inside subcategories (part a) is separate; do not close the full issue merely for part b.",
-    "anticipatedPaths": {
-      "app": [
-        "lib/services/commentary_service.dart",
-        "lib/utils/text/text_manipulation.dart",
-        "test/services/commentary_group_era_sort_test.dart",
-        "test/utils/split_by_era_test.dart",
-        "test/data/cache/generation_cache_warm_up_test.dart"
-      ],
-      "data": [
-        "ForDB/book_info.csv",
-        "ForDB/book_moves.csv"
-      ]
-    },
-    "nextAfter6325": true
+    "issue": 3200,
+    "status": "investigating_admin_approved_pdf_export"
   },
   "completed_since_previous_checkpoint": [
     {
@@ -3281,8 +2993,8 @@
     "issue": 3855,
     "pr": 6325,
     "url": "https://github.com/Otzaria/otzaria/pull/6325",
-    "status": "draft_ci_running",
-    "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
+    "status": "ready",
+    "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
     "tree": "5310af398ad729a23aa127f12c344963156e2658",
     "branch": "codex/wip-3855-desktop-top-navigation-20261129",
     "base": "dev",
@@ -3299,7 +3011,129 @@
       "head": "18d14df841b9db20046f33f6a8a3c48d904418de",
       "path": "lib/navigation/view/main_window_screen.dart",
       "finding": "cardId added to OpenSettingsTabAction/openTab at a distinct hunk; current top navigation and tour changes preserve this unrelated section."
-    }
+    },
+    "number": 6325,
+    "proof": {
+      "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+      "run": 46300743140,
+      "cases": [
+        {
+          "name": "desktop_top_navigation_test.dart",
+          "job": 141465640352,
+          "passed": 25,
+          "first": "2026-11-29T19:39:19.3632256Z ✅ D:/a/otzaria/otzaria/test/navigation/desktop_top_navigation_test.dart: destinations stay accessible: light / TextDirection.rtl / 360.0",
+          "last": "2026-11-29T19:39:23.2730773Z ✅ D:/a/otzaria/otzaria/test/navigation/desktop_top_navigation_test.dart: the tour scrolls a long menu to its requested destination"
+        },
+        {
+          "name": "desktop_top_navigation_title_bar_test.dart",
+          "job": 141465640352,
+          "passed": 15,
+          "first": "2026-11-29T19:39:21.5450779Z ✅ D:/a/otzaria/otzaria/test/navigation/desktop_top_navigation_title_bar_test.dart: title navigation fits reading chrome: light/false/360.0 (variant: TargetPlatform.windows)",
+          "last": "2026-11-29T19:39:24.5285997Z ✅ D:/a/otzaria/otzaria/test/navigation/desktop_top_navigation_title_bar_test.dart: navigation buttons do not start window dragging: 1600.0 (variant: TargetPlatform.windows)"
+        },
+        {
+          "name": "main_navigation_frame_test.dart",
+          "job": 141465640352,
+          "passed": 4,
+          "first": "2026-11-29T19:39:36.9802063Z ✅ D:/a/otzaria/otzaria/test/navigation/main_navigation_frame_test.dart: moving navigation preserves the reading subtree: 360.0 / TextDirection.rtl",
+          "last": "2026-11-29T19:39:37.7566111Z ✅ D:/a/otzaria/otzaria/test/navigation/main_navigation_frame_test.dart: moving navigation preserves the reading subtree: 1600.0 / TextDirection.ltr"
+        },
+        {
+          "name": "desktop_top_navigation_settings_test.dart",
+          "job": 141465640555,
+          "passed": 10,
+          "first": "2026-11-29T19:35:58.3088201Z ✅ /home/runner/work/otzaria/otzaria/test/settings/desktop_top_navigation_settings_test.dart: top navigation is opt-in, including initial state",
+          "last": "2026-11-29T19:36:00.5955946Z ✅ /home/runner/work/otzaria/otzaria/test/settings/desktop_top_navigation_settings_test.dart: mobile has no desktop navigation switch"
+        }
+      ],
+      "total": 54,
+      "featureRetry": false,
+      "suiteRetries": [
+        {
+          "job": 141465640548,
+          "file": "test/plugins/storage/plugin_system_database_groups_test.dart",
+          "case": "two blocs sharing a repository receive matching groups and order",
+          "retryPassed": 26
+        },
+        {
+          "job": 141465640561,
+          "files": [
+            "test/find_ref/find_ref_personal_books_test.dart",
+            "test/printing/printing_screen_divine_names_test.dart"
+          ],
+          "initialFailures": 2,
+          "retryPassed": 34
+        }
+      ],
+      "allChecks": {
+        "total": 44,
+        "success": 41,
+        "skipped": 3
+      },
+      "workflows": [
+        {
+          "id": 46300743180,
+          "name": "UI Baseline Guard",
+          "attempt": 1,
+          "result": "success"
+        },
+        {
+          "id": 46300743030,
+          "name": "Lockfile Guard",
+          "attempt": 1,
+          "result": "success"
+        },
+        {
+          "id": 46300743049,
+          "name": "Signing Guard",
+          "attempt": 1,
+          "result": "success"
+        },
+        {
+          "id": 46300743112,
+          "name": "Signing Real Artifacts Smoke",
+          "attempt": 1,
+          "result": "success"
+        },
+        {
+          "id": 46300743123,
+          "name": "Signing Native Smoke",
+          "attempt": 1,
+          "result": "success"
+        },
+        {
+          "id": 46300743350,
+          "name": "Reporting QA",
+          "attempt": 1,
+          "result": "success"
+        },
+        {
+          "id": 46300743048,
+          "name": "Windows WebView2 Smoke",
+          "attempt": 1,
+          "result": "success"
+        },
+        {
+          "id": 46300743140,
+          "name": "Flutter Tests",
+          "attempt": 1,
+          "result": "success"
+        },
+        {
+          "id": 46300742997,
+          "name": "Goldens Guard",
+          "attempt": 1,
+          "result": "success"
+        },
+        {
+          "id": 46300739766,
+          "name": "PR labels",
+          "attempt": 1,
+          "result": "success"
+        }
+      ]
+    },
+    "timestamp": "2026-11-29 19:51:46 UTC"
   },
   "coordinated_6237": {
     "issue": 6237,
@@ -3364,12 +3198,12 @@
       "releaseDependency": "Website deployed and app support available before data publication"
     },
     "app": {
-      "head": "8e3df0bd15ecf974b290eb47ef7786d20775c84a",
-      "tree": "1f0df81340ce6c1f0a523c68ebff81c5331f0eab",
+      "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
+      "tree": "7c57b682a0207fd086edc95ee07da8f17f477d5f",
       "branch": "codex/6237-geonim-era",
       "base": "e464da68852c41ddd78efb40a78596de821b0427",
-      "status": "WIP remotely backed; no PR or executed tests",
-      "newTests": 22,
+      "status": "draft_ci_running",
+      "newTests": 23,
       "productionPaths": [
         "lib/services/commentary_service.dart",
         "lib/utils/text/text_manipulation.dart",
@@ -3392,7 +3226,138 @@
         "test/data/cache/generation_cache_warm_up_test.dart",
         "test/indexing/utils/book_facet_metadata_cache_test.dart"
       ],
-      "review": "B production and C fixture reviews requested"
+      "review": "B production and C fixture reviews requested",
+      "entries": [
+        {
+          "path": "lib/services/commentary_service.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dbb26b528b61d6e99a8f3e4cee165cb2eca963ed"
+        },
+        {
+          "path": "lib/utils/text/text_manipulation.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c9849f651622ca8173972cc58386d833d3abfc55"
+        },
+        {
+          "path": "lib/book_common/utils/commentator_group_builder.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b32ef0e50401d87ea589ee0bfdcf06d1616dcd4e"
+        },
+        {
+          "path": "lib/widgets/lists/commentators_selection_panel.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "556b6b11f3d63af1d174aae26b9b3d3c7ad7dd2f"
+        },
+        {
+          "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8355387a38d016c45287408fc830163e02e7c200"
+        },
+        {
+          "path": "lib/user_content_import/models/user_import_models.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1c5f98e3e374e200a85b409ffac94bf9dac97f47"
+        },
+        {
+          "path": "lib/find_ref/repository/reference_books_cache.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dda93ad96ca57d9f11a78ae4cf8de6704179966b"
+        },
+        {
+          "path": "lib/find_ref/repository/find_ref_repository.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "eba119a73d0ff37b49cec65212e701cee4229f67"
+        },
+        {
+          "path": "test/utils/split_by_era_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c904b5fb5c912f1bf926768f1e6c41970bf1f6b3"
+        },
+        {
+          "path": "test/book_common/utils/commentator_group_builder_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "998da35ad3b0a082e3d65790ea9d64686c582e61"
+        },
+        {
+          "path": "test/find_ref/reference_books_cache_era_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f16ba103e44d078c434c290c4d453daba2eddc52"
+        },
+        {
+          "path": "test/user_content_import/user_import_parser_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "65aad072412a5d080f4512ea9682ab889153c4b9"
+        },
+        {
+          "path": "test/services/geonim_era_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "edbb8c944db4339248feb3ebbe890f611ee5f705"
+        },
+        {
+          "path": "test/widgets/lists/geonim_selection_panel_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fc875afe7a1243155307c8c6e1d0d8de54e5b2e6"
+        },
+        {
+          "path": "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "24bc3953c7025e658a7448fc9edb47a3dca1b1fc"
+        },
+        {
+          "path": "test/find_ref/find_ref_repository_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "70368c06f2829bcd433fca7841288d5db7bb4deb"
+        },
+        {
+          "path": "test/data/cache/generation_cache_warm_up_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0e2b2ad367f992b344d70676aef0ede01329066d"
+        },
+        {
+          "path": "test/indexing/utils/book_facet_metadata_cache_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0d6df94ae983444a6516fcff29c37b371898f069"
+        },
+        {
+          "path": "lib/library/view/library_browser.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d4d5c6fd8352be0f326ae53d4859752de2e63189"
+        },
+        {
+          "path": "test/library/view/library_topics_chips_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "90bcfa141a8468d67f098392f4129755824a49d3"
+        }
+      ],
+      "support": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "number": 6333,
+      "reviews": {
+        "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
+        "production": "B clean 8e3df0bd; chip delta d0a6038c clean",
+        "fixtures": "C clean 10 original fixture files on 8e3df0bd; B chip fixture clean d0a6038c",
+        "newTests": 23,
+        "localExecution": false
+      }
     }
   }
 }

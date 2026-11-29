@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 19:34:32 UTC",
+  "recorded_at": "2026-11-29 19:52:44 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -343,14 +343,17 @@
       "finding": "Maintainer explicitly says not to implement now; research repeats deferral. No change to hover-preview policy or new PR."
     },
     "3200": {
-      "status": "research_admin_authorized_safer_pdf_export",
+      "status": "claimed_investigation",
       "issue": "https://github.com/Otzaria/otzaria/issues/3200",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/3200#issuecomment-6606991680",
         "https://github.com/Otzaria/otzaria/issues/3200#issuecomment-6985670552"
       ],
       "finding": "Existing password protects both printing save and OS picker. Requested USBexport can use explicitadmin-enabled approved destinations and internal/direct writer while preserving default protection/bookexport restrictions.",
-      "next": "Inspect current Saferpolicy/authorizedroots/removable-drive API and overlap. Design optinadminpolicy + canonicalpath/symlink/disconnect/cancel tests; never remove password check globally. Printbasket remains separate. Not skipped for size."
+      "next": "Inspect current Saferpolicy/authorizedroots/removable-drive API and overlap. Design optinadminpolicy + canonicalpath/symlink/disconnect/cancel tests; never remove password check globally. Printbasket remains separate. Not skipped for size.",
+      "owner": "yom-chadash",
+      "claimed_at": "2026-11-29 19:52:44 UTC",
+      "coverage": "Fresh 88 open app PR title/body scan had no explicit #3200 reference; source investigation ongoing"
     },
     "3435": {
       "status": "blocked_word_focus_plugin_keyboard_reproduction",
@@ -380,7 +383,7 @@
       "evidenceScope": "Parent confirmed external implementation despite shared-account assignee; source coverage not independently reread yet."
     },
     "3855": {
-      "status": "draft_ci_running",
+      "status": "ready_all_current_head_ci_success",
       "issue": 3855,
       "evidence": "https://github.com/Otzaria/otzaria/issues/3855#issuecomment-6610960717",
       "finding": "Requested optional top navigation can reuse _onNavTap but must preserve active marker, pinnedtools, overflow and window drag region; verticaltabs currently coexist withrail. No reproducedbugclaim.",
@@ -513,7 +516,7 @@
           "test/navigation/desktop_top_navigation_title_bar_test.dart"
         ]
       },
-      "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
+      "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
       "reviews": {
         "B": "Production settings/main/titlebar/frame and settings/frame fixtures clean",
         "C": "Production menu/tour and menu/titlebar fixtures clean; record mismatch and cleanup findings fixed in81e/598"
@@ -534,6 +537,126 @@
         "head": "18d14df841b9db20046f33f6a8a3c48d904418de",
         "path": "lib/navigation/view/main_window_screen.dart",
         "finding": "cardId added to OpenSettingsTabAction/openTab at a distinct hunk; current top navigation and tour changes preserve this unrelated section."
+      },
+      "ci": {
+        "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+        "run": 46300743140,
+        "cases": [
+          {
+            "name": "desktop_top_navigation_test.dart",
+            "job": 141465640352,
+            "passed": 25,
+            "first": "2026-11-29T19:39:19.3632256Z ✅ D:/a/otzaria/otzaria/test/navigation/desktop_top_navigation_test.dart: destinations stay accessible: light / TextDirection.rtl / 360.0",
+            "last": "2026-11-29T19:39:23.2730773Z ✅ D:/a/otzaria/otzaria/test/navigation/desktop_top_navigation_test.dart: the tour scrolls a long menu to its requested destination"
+          },
+          {
+            "name": "desktop_top_navigation_title_bar_test.dart",
+            "job": 141465640352,
+            "passed": 15,
+            "first": "2026-11-29T19:39:21.5450779Z ✅ D:/a/otzaria/otzaria/test/navigation/desktop_top_navigation_title_bar_test.dart: title navigation fits reading chrome: light/false/360.0 (variant: TargetPlatform.windows)",
+            "last": "2026-11-29T19:39:24.5285997Z ✅ D:/a/otzaria/otzaria/test/navigation/desktop_top_navigation_title_bar_test.dart: navigation buttons do not start window dragging: 1600.0 (variant: TargetPlatform.windows)"
+          },
+          {
+            "name": "main_navigation_frame_test.dart",
+            "job": 141465640352,
+            "passed": 4,
+            "first": "2026-11-29T19:39:36.9802063Z ✅ D:/a/otzaria/otzaria/test/navigation/main_navigation_frame_test.dart: moving navigation preserves the reading subtree: 360.0 / TextDirection.rtl",
+            "last": "2026-11-29T19:39:37.7566111Z ✅ D:/a/otzaria/otzaria/test/navigation/main_navigation_frame_test.dart: moving navigation preserves the reading subtree: 1600.0 / TextDirection.ltr"
+          },
+          {
+            "name": "desktop_top_navigation_settings_test.dart",
+            "job": 141465640555,
+            "passed": 10,
+            "first": "2026-11-29T19:35:58.3088201Z ✅ /home/runner/work/otzaria/otzaria/test/settings/desktop_top_navigation_settings_test.dart: top navigation is opt-in, including initial state",
+            "last": "2026-11-29T19:36:00.5955946Z ✅ /home/runner/work/otzaria/otzaria/test/settings/desktop_top_navigation_settings_test.dart: mobile has no desktop navigation switch"
+          }
+        ],
+        "total": 54,
+        "featureRetry": false,
+        "suiteRetries": [
+          {
+            "job": 141465640548,
+            "file": "test/plugins/storage/plugin_system_database_groups_test.dart",
+            "case": "two blocs sharing a repository receive matching groups and order",
+            "retryPassed": 26
+          },
+          {
+            "job": 141465640561,
+            "files": [
+              "test/find_ref/find_ref_personal_books_test.dart",
+              "test/printing/printing_screen_divine_names_test.dart"
+            ],
+            "initialFailures": 2,
+            "retryPassed": 34
+          }
+        ],
+        "allChecks": {
+          "total": 44,
+          "success": 41,
+          "skipped": 3
+        },
+        "workflows": [
+          {
+            "id": 46300743180,
+            "name": "UI Baseline Guard",
+            "attempt": 1,
+            "result": "success"
+          },
+          {
+            "id": 46300743030,
+            "name": "Lockfile Guard",
+            "attempt": 1,
+            "result": "success"
+          },
+          {
+            "id": 46300743049,
+            "name": "Signing Guard",
+            "attempt": 1,
+            "result": "success"
+          },
+          {
+            "id": 46300743112,
+            "name": "Signing Real Artifacts Smoke",
+            "attempt": 1,
+            "result": "success"
+          },
+          {
+            "id": 46300743123,
+            "name": "Signing Native Smoke",
+            "attempt": 1,
+            "result": "success"
+          },
+          {
+            "id": 46300743350,
+            "name": "Reporting QA",
+            "attempt": 1,
+            "result": "success"
+          },
+          {
+            "id": 46300743048,
+            "name": "Windows WebView2 Smoke",
+            "attempt": 1,
+            "result": "success"
+          },
+          {
+            "id": 46300743140,
+            "name": "Flutter Tests",
+            "attempt": 1,
+            "result": "success"
+          },
+          {
+            "id": 46300742997,
+            "name": "Goldens Guard",
+            "attempt": 1,
+            "result": "success"
+          },
+          {
+            "id": 46300739766,
+            "name": "PR labels",
+            "attempt": 1,
+            "result": "success"
+          }
+        ]
       }
     },
     "4023": {
@@ -1833,7 +1956,7 @@
       ]
     },
     "6237": {
-      "status": "claimed_candidate_integrated_geonim_group",
+      "status": "draft_app_ci_running_data_website_ready",
       "finding": "Category browsing uses Book.order and normalized category.order. book_info generationName currently has only broad eras, but subGenerationName already includes גאונים; Emunot VeDeot is currently broad ראשונים with empty subtype. Generator accepts and seeds generationName strings, while app CommentaryEra sends unknown גאונים to other. An integrated data/UI treatment is possible and is not blocked merely by its cross-repository scope.",
       "next": "Inspect existing גאונים subtype rows and the consumers of per-book periods/category paths to derive an exact rule; coordinate with C6162/8 and B6002. Separate changing/optionally selecting catalogue order from introducing the requested Geonim group; only mark a product decision pending if the required choice remains genuinely unspecified.",
       "issue": "https://github.com/Otzaria/otzaria/issues/6237",
@@ -2118,7 +2241,16 @@
         "open": true,
         "verifiedChronologyPr": null,
         "related6304Scope": "Sort by existing era groups only"
-      }
+      },
+      "app": 6333,
+      "appHead": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
+      "website": 333,
+      "data": 1746,
+      "newAppTests": 23,
+      "localAppExecution": false,
+      "review": "B production and library-chip delta clean; C fixture review clean",
+      "releaseCondition": "website deployment and supporting app release before catalogue publication",
+      "owner": "yom-chadash"
     },
     "6277": {
       "status": "needs_component_and_reproduction_details",
@@ -2222,50 +2354,10 @@
     6157
   ],
   "active_next_pr": {
-    "issue": 3855,
-    "pr": 6325,
-    "url": "https://github.com/Otzaria/otzaria/pull/6325",
-    "status": "draft; CI of corrected head in progress",
-    "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
-    "tree": "6e2d39a36c6a8b3fbd79bf972962bfaa267afdd7",
-    "branch": "codex/wip-3855-desktop-top-navigation-20261129",
-    "base": "dev",
-    "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "reviewedFeatureHead": "598b9e6fde2716d18973a962571ccd3fa38e5bef",
-    "featureBlobsUnchanged": true,
-    "printingSupport": "e464da68852c41ddd78efb40a78596de821b0427",
-    "localExecution": false,
-    "authoredCases": 54,
-    "review": "B settings/main/titlebar/frame plus related fixtures; C menu/tour/lifecycle plus related fixtures. All concrete findings fixed and reviewed.",
-    "initialFlutterRun": 46297834271,
-    "runCi": true,
-    "overlap6323": {
-      "head": "18d14df841b9db20046f33f6a8a3c48d904418de",
-      "path": "lib/navigation/view/main_window_screen.dart",
-      "finding": "cardId added to OpenSettingsTabAction/openTab at a distinct hunk; current top navigation and tour changes preserve this unrelated section."
-    },
-    "firstCiFailure": {
-      "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
-      "flutterRun": 46297834271,
-      "failures": {
-        "windows": 141457268868,
-        "shard0": 141457268979,
-        "analyze": 141457236222,
-        "qa": 141457822380
-      },
-      "cause": "12 titlebar variants assert readingSettingsOpened before AppDragToMoveArea onDoubleTap timer resolves single tap; existing custom_title_bar_test:1282 advances kDoubleTapTimeout+50ms for same wrapper",
-      "fix": "explicit gestures import and advance known gesture timeout; keep count1 and add no-window-action assertion; 2 null-aware-elements lint and7 formatter deltas",
-      "otherShards": "1,2,3,4 success",
-      "localRun": false
-    },
-    "fixReview": "C clean, all7diffs; no local run",
-    "latestFlutterRun": 46300743140,
-    "latestQaRun": 46300743350,
-    "overlap6330": {
-      "head": "3aaabbdb1ab69480eef7d7a7151ce1ea68a34055",
-      "integration": "Its invocation listener must also wrap new top navigation when combined; preserve takeSource, pinned tools, tour rects",
-      "combinedMergeTested": false
-    }
+    "number": 6333,
+    "issue": 6237,
+    "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
+    "status": "draft_ci_running"
   },
   "additional_preflight": {
     "checked_at": "2026-11-29T12:56:42Z",
@@ -2451,12 +2543,14 @@
         ]
       },
       "6237": {
-        "status": "in_progress_coordinated_prs",
+        "status": "draft_app_ci_running_data_website_ready",
         "finding": "Category browsing uses Book.order and normalized category.order. book_info generationName currently has only broad eras, but subGenerationName already includes גאונים; Emunot VeDeot is currently broad ראשונים with empty subtype. Generator accepts and seeds generationName strings, while app CommentaryEra sends unknown גאונים to other. An integrated data/UI treatment is possible and is not blocked merely by its cross-repository scope.",
-        "next": "Inspect existing גאונים subtype rows and the consumers of per-book periods/category paths to derive an exact rule; coordinate with C6162/8 and B6002. Separate changing/optionally selecting catalogue order from introducing the requested Geonim group; only mark a product decision pending if the required choice remains genuinely unspecified.",
+        "next": "Validate final-head app CI; coordinate the app release before catalogue publication.",
         "issue": "https://github.com/Otzaria/otzaria/issues/6237",
         "live_state": "open",
-        "live_assignees": [],
+        "live_assignees": [
+          "yom-chadash"
+        ],
         "comments": [
           {
             "id": 7252875423,
@@ -2480,8 +2574,9 @@
         },
         "website": 333,
         "data": 1746,
-        "appHead": "8e3df0bd15ecf974b290eb47ef7786d20775c84a",
-        "scope": "Independent Geonim group; within-era chronological sorting excluded (6002 external ownership)"
+        "appHead": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
+        "scope": "Independent Geonim group; within-era chronological sorting excluded (6002 external ownership)",
+        "app": 6333
       }
     },
     "refinement": {
@@ -3223,124 +3318,8 @@
     }
   },
   "prepared_next": {
-    "head": "598b9e6fde2716d18973a962571ccd3fa38e5bef",
-    "tree": "947c52fea948eab345a1fc6492d6f94f673f3526",
-    "branch": "codex/wip-3855-desktop-top-navigation-20261129",
-    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
-    "entries": [
-      {
-        "path": "lib/settings/engine/settings_repository.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "21bac7d3b23610046d8bb81458ad2a45453f160b"
-      },
-      {
-        "path": "lib/settings/engine/settings_state.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "95339bb1439999c882f4231d30e8a7938e281aef"
-      },
-      {
-        "path": "lib/settings/engine/settings_event.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "06a4ecad10385e6e9c524a8563a11f1669d9a102"
-      },
-      {
-        "path": "lib/settings/engine/settings_bloc.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "fcaaaa71286b4ddaabbf4b196393f806d25ea83e"
-      },
-      {
-        "path": "lib/settings/tabs/design_settings_tab.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "eab86af4cc5c2b8c7f15a2e4526617fac717bd17"
-      },
-      {
-        "path": "lib/settings/l10n/settings_en.arb",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "92c0e62da06ca1af3081c46ed31cd13ea8360189"
-      },
-      {
-        "path": "lib/settings/l10n/settings_catalogs.g.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "2bd55b94255a55d1bf5df1567cb24bb49c613239"
-      },
-      {
-        "path": "lib/navigation/view/custom_title_bar.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "4cd9bead152fa4f40512aea8caa5f2c6364d6518"
-      },
-      {
-        "path": "lib/navigation/view/main_window_screen.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "8e209327816e9ac7aa2658a021a824921fa6c556"
-      },
-      {
-        "path": "lib/navigation/view/widgets/main_navigation_frame.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "f1ca7278f3aecb3af7619fd4dbe0cce56aba66d7"
-      },
-      {
-        "path": "lib/navigation/view/widgets/desktop_top_navigation.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "c59d44cedd9379bbdf7cfd53151d1d2b2fff0ad5"
-      },
-      {
-        "path": "test/settings/desktop_top_navigation_settings_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "d029eacd524765da2a6a06dca4867cd8f29a562c"
-      },
-      {
-        "path": "test/navigation/desktop_top_navigation_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "e23770e6576d1eaa3769e652bd948274d8d5813a"
-      },
-      {
-        "path": "test/navigation/main_navigation_frame_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "372071258b124b25d78924036e26e16a6f6afa86"
-      },
-      {
-        "path": "test/navigation/desktop_top_navigation_title_bar_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "3d644fa4d69f61c3c4d4d79e7b36a77f658f27f2"
-      }
-    ],
-    "status": "production_and_fixture_static_reviews_clean_tests_unrun_no_pr",
-    "localExecution": false,
-    "previous": "81eab4df29a933cc4d8d622c9e765643e81ef789",
-    "cleanupReview": "C suggested Future.wait and finally disposing window changes; implemented",
-    "reviews": {
-      "B": "Production settings/main/titlebar/frame and settings/frame fixtures clean",
-      "C": "Production menu/tour and menu/titlebar fixtures clean; record mismatch and cleanup findings fixed in81e/598"
-    },
-    "overlapReviews": {
-      "pr5740": {
-        "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
-        "review": "Read actual hunks in title bar, main window and settings engine. Changes concern dialog teardown, plugin theme/fullscreen wrapper and commentary pane default width. None edits top-navigation layout, callbacks, tour target handoff or the new preference. Existing whole-branch conflicts are not assessed; generated catalog additions require retention and regeneration.",
-        "localMergeExecution": false
-      },
-      "pr6319": {
-        "head": "d256b3f2515ccd7067669546e521734c315020f8",
-        "finding": "settings_repository hunk is the identical shared allKeys documentation support; settings_state adds textMaxWidthForBook after lineHeightForBook, disjoint from desktopNavigationOnTop state/event fields.",
-        "runtimeCombined": false
-      },
-      "pr6225": "Neighboring insertion sites in settings engine/state/design card: preserve both independent preferences when merging. Generated catalogs need both keys and regeneration."
-    }
+    "issue": 3200,
+    "status": "investigating_admin_approved_pdf_export"
   },
   "prepared_later": {
     "head": "98138a5722c51bc4637a3718d67c447faee1bea5",
@@ -3676,12 +3655,12 @@
       "releaseDependency": "Website deployed and app support available before data publication"
     },
     "app": {
-      "head": "8e3df0bd15ecf974b290eb47ef7786d20775c84a",
-      "tree": "1f0df81340ce6c1f0a523c68ebff81c5331f0eab",
+      "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
+      "tree": "7c57b682a0207fd086edc95ee07da8f17f477d5f",
       "branch": "codex/6237-geonim-era",
       "base": "e464da68852c41ddd78efb40a78596de821b0427",
-      "status": "WIP remotely backed; no PR or executed tests",
-      "newTests": 22,
+      "status": "draft_ci_running",
+      "newTests": 23,
       "productionPaths": [
         "lib/services/commentary_service.dart",
         "lib/utils/text/text_manipulation.dart",
@@ -3704,7 +3683,138 @@
         "test/data/cache/generation_cache_warm_up_test.dart",
         "test/indexing/utils/book_facet_metadata_cache_test.dart"
       ],
-      "review": "B production and C fixture reviews requested"
+      "review": "B production and C fixture reviews requested",
+      "entries": [
+        {
+          "path": "lib/services/commentary_service.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dbb26b528b61d6e99a8f3e4cee165cb2eca963ed"
+        },
+        {
+          "path": "lib/utils/text/text_manipulation.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c9849f651622ca8173972cc58386d833d3abfc55"
+        },
+        {
+          "path": "lib/book_common/utils/commentator_group_builder.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b32ef0e50401d87ea589ee0bfdcf06d1616dcd4e"
+        },
+        {
+          "path": "lib/widgets/lists/commentators_selection_panel.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "556b6b11f3d63af1d174aae26b9b3d3c7ad7dd2f"
+        },
+        {
+          "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "8355387a38d016c45287408fc830163e02e7c200"
+        },
+        {
+          "path": "lib/user_content_import/models/user_import_models.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1c5f98e3e374e200a85b409ffac94bf9dac97f47"
+        },
+        {
+          "path": "lib/find_ref/repository/reference_books_cache.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "dda93ad96ca57d9f11a78ae4cf8de6704179966b"
+        },
+        {
+          "path": "lib/find_ref/repository/find_ref_repository.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "eba119a73d0ff37b49cec65212e701cee4229f67"
+        },
+        {
+          "path": "test/utils/split_by_era_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c904b5fb5c912f1bf926768f1e6c41970bf1f6b3"
+        },
+        {
+          "path": "test/book_common/utils/commentator_group_builder_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "998da35ad3b0a082e3d65790ea9d64686c582e61"
+        },
+        {
+          "path": "test/find_ref/reference_books_cache_era_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f16ba103e44d078c434c290c4d453daba2eddc52"
+        },
+        {
+          "path": "test/user_content_import/user_import_parser_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "65aad072412a5d080f4512ea9682ab889153c4b9"
+        },
+        {
+          "path": "test/services/geonim_era_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "edbb8c944db4339248feb3ebbe890f611ee5f705"
+        },
+        {
+          "path": "test/widgets/lists/geonim_selection_panel_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fc875afe7a1243155307c8c6e1d0d8de54e5b2e6"
+        },
+        {
+          "path": "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "24bc3953c7025e658a7448fc9edb47a3dca1b1fc"
+        },
+        {
+          "path": "test/find_ref/find_ref_repository_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "70368c06f2829bcd433fca7841288d5db7bb4deb"
+        },
+        {
+          "path": "test/data/cache/generation_cache_warm_up_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0e2b2ad367f992b344d70676aef0ede01329066d"
+        },
+        {
+          "path": "test/indexing/utils/book_facet_metadata_cache_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0d6df94ae983444a6516fcff29c37b371898f069"
+        },
+        {
+          "path": "lib/library/view/library_browser.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d4d5c6fd8352be0f326ae53d4859752de2e63189"
+        },
+        {
+          "path": "test/library/view/library_topics_chips_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "90bcfa141a8468d67f098392f4129755824a49d3"
+        }
+      ],
+      "support": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "number": 6333,
+      "reviews": {
+        "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
+        "production": "B clean 8e3df0bd; chip delta d0a6038c clean",
+        "fixtures": "C clean 10 original fixture files on 8e3df0bd; B chip fixture clean d0a6038c",
+        "newTests": 23,
+        "localExecution": false
+      }
     }
   }
 }
