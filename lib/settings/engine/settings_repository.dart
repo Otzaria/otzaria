@@ -78,6 +78,8 @@ class SettingsRepository {
   static const String keyCopyWithHeaders = 'key-copy-with-headers';
   static const String keyCopyHeaderFormat = 'key-copy-header-format';
 
+  /// ציון המקור בתורה בהעתקה עם «שם וכותרת»: פרק / ספר-פרשה-עלייה / פרשה-עלייה.
+  static const String keyTorahCopyCitation = 'key-torah-copy-citation';
   static const String keyIsFullscreen = 'key-is-fullscreen';
   static const String keyRestoreAllWindows = 'key-restore-all-windows';
   static const String keyLibraryViewMode = 'key-library-view-mode';
@@ -361,6 +363,7 @@ class SettingsRepository {
     keyCalendarEvents,
     keyCopyWithHeaders,
     keyCopyHeaderFormat,
+    keyTorahCopyCitation,
     keyIsFullscreen,
     keyRestoreAllWindows,
     keyLibraryViewMode,
@@ -620,6 +623,10 @@ class SettingsRepository {
       'copyHeaderFormat': _settings.getValue<String>(
         keyCopyHeaderFormat,
         defaultValue: 'same_line_after_brackets',
+      ),
+      'torahCopyCitation': _settings.getValue<String>(
+        keyTorahCopyCitation,
+        defaultValue: 'chapter',
       ),
       'libraryViewMode': _settings.getValue<String>(
         keyLibraryViewMode,
@@ -1021,6 +1028,10 @@ class SettingsRepository {
 
   Future<void> updateCopyHeaderFormat(String value) async {
     await _settings.setValue(keyCopyHeaderFormat, value);
+  }
+
+  Future<void> updateTorahCopyCitation(String value) async {
+    await _settings.setValue(keyTorahCopyCitation, value);
   }
 
   Future<void> updateIsFullscreen(bool value) async {
@@ -1508,6 +1519,7 @@ class SettingsRepository {
     await _settings.setValue(keyCalendarEvents, '[]');
     await _settings.setValue(keyCopyWithHeaders, 'none');
     await _settings.setValue(keyCopyHeaderFormat, 'same_line_after_brackets');
+    await _settings.setValue(keyTorahCopyCitation, 'chapter');
     await _settings.setValue(keyIsFullscreen, false);
     await _settings.setValue(keyLibraryViewMode, 'grid');
     await _settings.setValue(keyLibraryShowPreview, true);

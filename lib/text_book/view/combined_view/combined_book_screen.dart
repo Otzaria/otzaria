@@ -96,6 +96,7 @@ import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/text_book/utils/note_inline_render.dart';
+import 'package:otzaria/text_book/utils/mikra_citation.dart';
 import 'package:otzaria/text_book/utils/mikra_selection.dart';
 import 'package:otzaria/text_book/utils/mikra_structure.dart';
 import 'package:otzaria/text_book/utils/reading_segments.dart';
@@ -1754,6 +1755,9 @@ class _CombinedViewState extends State<CombinedView> {
       fontFamily: settingsState.fontFamily,
       fontSize: widget.textSize,
       plainTextOnly: plainTextOnly,
+      sourceCitation: loaded == null
+          ? null
+          : _torahCitation(loaded, settingsState, widget.data),
     );
   }
 
@@ -1857,6 +1861,11 @@ class _CombinedViewState extends State<CombinedView> {
         // הכותרות (שם הספר והפרק) נגזרות מהשורות המקוריות.
         headerContentOverride: mikra == null ? null : widget.data,
         plainTextFilter: mikra == null ? null : mikraCopyText,
+        sourceCitation: _torahCitation(
+          textBookState,
+          settingsState,
+          widget.data,
+        ),
         textBookState: textBookState,
         segmentCount: selectionSegmentCount(
           start: lineStart,
@@ -3387,6 +3396,26 @@ class _CombinedViewState extends State<CombinedView> {
           ),
         ),
       ),
+    );
+  }
+
+  /// ציון המקור בתורה להעתקה עם «שם וכותרת» (פרשה ועלייה), לפי ההגדרות.
+  String? Function(int index)? _torahCitation(
+    TextBookLoaded state,
+    SettingsState settings,
+    List<String> lines,
+  ) {
+    if (settings.torahCopyCitation == TorahCopyCitation.chapter ||
+        !identical(lines, state.content)) {
+      return null;
+    }
+    final mikra = mikraTextStructureOf(state);
+    if (mikra == null) return null;
+    return (index) => torahCitationHeader(
+      mikra: mikra,
+      line: index,
+      bookTitle: state.book.title,
+      style: settings.torahCopyCitation,
     );
   }
 

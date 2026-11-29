@@ -126,8 +126,9 @@ bool readerLineInParagraph(
     layout.lineCountOf(layout.itemForLine(line)) > 1 &&
     (mikra?.isHiddenLine(line) == true || !isReaderBlockLine(lines[line]));
 
-/// רוחב הגליון של ספר מקרא: פרק ופסוק (שמאל).
+/// רוחבי הגליונות של ספר מקרא: פרק ופסוק (שמאל), פרשה ועלייה (ימין).
 const double kMikraGutterWidth = 48;
+const double kMikraDivisionWidth = 72;
 
 /// כותרות בלוק נשמרות בהעתקה רגילה; כותרות בתוך פסקה רציפה מטופלות בנפרד.
 List<String> readerSelectionBlockHeadings({
@@ -404,6 +405,7 @@ ContinuousReadingParagraphLine readerParagraphLine(
       final List<MikraNekuda> n when n.isNotEmpty => n,
       _ => null,
     },
+    division: ctx.mikra?.divisionAt(spec.lineIndex),
   );
 }
 
@@ -478,6 +480,14 @@ class ReaderParagraphRun extends StatelessWidget {
                 height: 1.15,
                 color: colorScheme.onSurface.withValues(alpha: 0.65),
               ),
+        // פרשה ועלייה: גדולים וכהים יותר ממספורי הדפוסים.
+        divisionStyle: lineContext.mikra == null
+            ? null
+            : baseStyle.copyWith(
+                fontSize: (baseStyle.fontSize ?? 18) * 0.72,
+                height: 1.2,
+                color: colorScheme.onSurface.withValues(alpha: 0.75),
+              ),
         textAlign: specs.isEmpty || specs.first.settings.justifyText
             ? TextAlign.justify
             : TextAlign.right,
@@ -491,7 +501,7 @@ class ReaderParagraphRun extends StatelessWidget {
     return lineContext.mikra == null
         ? paragraph
         : Padding(
-            // התחלה (ימין): הקרי. סוף (שמאל): פרק ופסוק כבדפוסים.
+            // התחלה (ימין): הקרי, ובתורה גם פרשה ועלייה. סוף (שמאל): פרק ופסוק כבדפוסים.
             padding: const EdgeInsetsDirectional.only(
               start: kMikraQereWidth,
               end: kMikraGutterWidth,

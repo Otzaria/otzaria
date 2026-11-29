@@ -4,7 +4,9 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/text_book/utils/mikra_citation.dart';
 import 'package:otzaria/text_book/utils/mikra_structure.dart';
+import 'package:otzaria/utils/text/numeral_formats.dart';
 import 'package:otzaria/text_book/utils/reading_layout.dart';
 import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
 
@@ -237,6 +239,59 @@ void main() {
   });
 
   group('גליון', () {
+    testWidgets('קרי בשורה שבה מתחילה עלייה — אינו חופף את העלייה', (
+      tester,
+    ) async {
+      const words = 'אבג דהו זחט יכל מנס עפצ קרש תאב';
+      final lines = [
+        const ReaderParagraphLineData(
+          lineIndex: 2,
+          range: TextRange(start: 0, end: words.length),
+          division: MikraDivisionLabel(parasha: 'בראשית', aliyah: 'ראשון'),
+          qere: [
+            MikraQere(letterOffset: 3, qere: 'קרי'),
+            MikraQere(letterOffset: 6, qere: 'עוד', note: kMikraQereOnly),
+          ],
+        ),
+      ];
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: Align(
+            alignment: Alignment.topRight,
+            child: SizedBox(
+              width: 400,
+              child: ReaderParagraphLines(
+                lines: lines,
+                qereStyle: const TextStyle(fontSize: 10),
+                divisionStyle: const TextStyle(fontSize: 12),
+                child: const Text(words, style: TextStyle(fontSize: 14)),
+              ),
+            ),
+          ),
+        ),
+      );
+      final render = tester.renderObject<RenderReaderParagraphLines>(
+        find.byType(ReaderParagraphLines),
+      );
+      final boxes = render.rightGutterBoxes();
+      // העלייה (שתי שורות: פרשה ועלייה) ושני הקריים.
+      expect(boxes, hasLength(3));
+      // העלייה נשארת בגובה השורה.
+      expect(boxes.first.top, 0);
+      for (var i = 0; i < boxes.length; i++) {
+        for (var j = i + 1; j < boxes.length; j++) {
+          final a = boxes[i];
+          final b = boxes[j];
+          expect(
+            a.bottom <= b.top + 0.01 || b.bottom <= a.top + 0.01,
+            isTrue,
+            reason: 'תיבות $i ו-$j חופפות: $a / $b',
+          );
+        }
+      }
+    });
+
     testWidgets('הקרי בגובה שורת התצוגה שבה הכתיב', (tester) async {
       // שורה ארוכה שנשברת לכמה שורות תצוגה; כתיב בתחילתה ואחד בסופה.
       const words =
@@ -346,6 +401,103 @@ void main() {
       final tops = entries.map((e) => e.top).toList();
       expect(tops.toSet().length, tops.length);
       expect(entries.length, lessThanOrEqualTo(3));
+    });
+  });
+
+  group('פרשות ועליות (בראשית)', () {
+    // ספר סינתטי: פרק א׳ 31 פסוקים, פרק ב׳ 25, פרק ג׳ 24 — מבנה בראשית.
+    List<String> torahBook() {
+      final lines = <String>['<h1>בראשית</h1>'];
+      const counts = {1: 31, 2: 25, 3: 24};
+      counts.forEach((chapter, verses) {
+        lines.add('<h2>פרק ${toHebrewNumeral(chapter)}</h2>');
+        for (var v = 1; v <= verses; v++) {
+          lines.add('(${toHebrewNumeral(v)}) אבג דהו');
+        }
+      });
+      return lines;
+    }
+
+    int lineOf(int chapter, int verse) {
+      var line = 1;
+      const counts = {1: 31, 2: 25, 3: 24};
+      for (final entry in counts.entries) {
+        line++; // כותרת פרק
+        if (entry.key == chapter) return line + verse - 1;
+        line += entry.value;
+      }
+      throw ArgumentError('אין פסוק');
+    }
+
+    test('הפרשה בעלייה הראשונה, והעליות לפי הטבלה', () {
+      final m = MikraStructure.parse(torahBook(), bookTitle: 'בראשית')!;
+      expect(
+        m.divisionAt(lineOf(1, 1)),
+        const MikraDivisionLabel(parasha: 'בראשית', aliyah: 'ראשון'),
+      );
+      expect(
+        m.divisionAt(lineOf(2, 4)),
+        const MikraDivisionLabel(aliyah: 'שני'),
+      );
+      expect(
+        m.divisionAt(lineOf(2, 20)),
+        const MikraDivisionLabel(aliyah: 'שלישי'),
+      );
+      expect(
+        m.divisionAt(lineOf(3, 22)),
+        const MikraDivisionLabel(aliyah: 'רביעי'),
+      );
+      expect(m.divisionAt(lineOf(1, 2)), isNull);
+    });
+
+    test('ציון מקור לשורה: הפרשה והעלייה שהיא בתוכן', () {
+      final m = MikraStructure.parse(torahBook(), bookTitle: 'בראשית')!;
+      expect(m.citationAt(lineOf(1, 1)), (parasha: 'בראשית', aliyah: 'ראשון'));
+      expect(m.citationAt(lineOf(2, 3)), (parasha: 'בראשית', aliyah: 'ראשון'));
+      expect(m.citationAt(lineOf(2, 4)), (parasha: 'בראשית', aliyah: 'שני'));
+      expect(m.citationAt(lineOf(3, 21)), (parasha: 'בראשית', aliyah: 'שלישי'));
+      expect(m.citationAt(lineOf(3, 24)), (parasha: 'בראשית', aliyah: 'רביעי'));
+      // כותרת פרק ב׳ (באמצע עלייה א׳) — העלייה שהיא בתוכה.
+      expect(m.citationAt(lineOf(2, 1) - 1)?.aliyah, 'ראשון');
+      // לפני העלייה הראשונה: שם הספר וכותרת פרק א׳.
+      expect(m.citationAt(0), isNull);
+      expect(m.citationAt(1), isNull);
+    });
+
+    test('כותרת ציון המקור לפי ההגדרה', () {
+      final m = MikraStructure.parse(torahBook(), bookTitle: 'בראשית')!;
+      String? header(String style, int line) => torahCitationHeader(
+        mikra: m,
+        line: line,
+        bookTitle: 'בראשית',
+        style: style,
+      );
+      expect(
+        header(TorahCopyCitation.bookParashaAliyah, lineOf(2, 5)),
+        'בראשית, פרשת בראשית, שני',
+      );
+      expect(
+        header(TorahCopyCitation.parashaAliyah, lineOf(2, 5)),
+        'בראשית, שני',
+      );
+      expect(header(TorahCopyCitation.chapter, lineOf(2, 5)), isNull);
+      expect(header(TorahCopyCitation.parashaAliyah, 0), isNull);
+      expect(
+        torahCitationHeader(
+          mikra: null,
+          line: 3,
+          bookTitle: 'ישעיהו',
+          style: TorahCopyCitation.parashaAliyah,
+        ),
+        isNull,
+      );
+    });
+
+    test('ספר שאינו בתורה — בלי פרשות ועליות', () {
+      final m = MikraStructure.parse(torahBook(), bookTitle: 'ישעיהו')!;
+      expect(m.divisionAt(lineOf(1, 1)), isNull);
+      final none = MikraStructure.parse(torahBook())!;
+      expect(none.divisionAt(lineOf(1, 1)), isNull);
     });
   });
 

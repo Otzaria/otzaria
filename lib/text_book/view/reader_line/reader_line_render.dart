@@ -46,6 +46,7 @@ class ReaderParagraphLineData {
     this.gutter,
     this.qere,
     this.nekudot,
+    this.division,
   });
 
   final int lineIndex;
@@ -64,6 +65,9 @@ class ReaderParagraphLineData {
   /// נקוד על שבשורה (ספרי מקרא); null — אין.
   final List<MikraNekuda>? nekudot;
 
+  /// פרשה ועלייה שמתחילות בשורה (חומשי התורה).
+  final MikraDivisionLabel? division;
+
   @override
   bool operator ==(Object other) =>
       other is ReaderParagraphLineData &&
@@ -73,7 +77,8 @@ class ReaderParagraphLineData {
       other.selected == selected &&
       other.gutter == gutter &&
       listEquals(other.qere, qere) &&
-      listEquals(other.nekudot, nekudot);
+      listEquals(other.nekudot, nekudot) &&
+      other.division == division;
 
   @override
   int get hashCode =>
@@ -85,6 +90,7 @@ class ReaderParagraphLineData {
         gutter,
         qere == null ? null : Object.hashAll(qere!),
         nekudot == null ? null : Object.hashAll(nekudot!),
+        division,
       );
 }
 
@@ -95,6 +101,7 @@ class ReaderParagraphLines extends SingleChildRenderObjectWidget {
     required this.lines,
     this.gutterStyle,
     this.qereStyle,
+    this.divisionStyle,
     required super.child,
   });
 
@@ -106,9 +113,17 @@ class ReaderParagraphLines extends SingleChildRenderObjectWidget {
   /// סגנון הקרי בגליון שמנגד; הציור רק כשיש לשורה [ReaderParagraphLineData.qere].
   final TextStyle? qereStyle;
 
+  /// סגנון הפרשה והעלייה; כהה וגדול מ-[gutterStyle].
+  final TextStyle? divisionStyle;
+
   @override
   RenderReaderParagraphLines createRenderObject(BuildContext context) =>
-      RenderReaderParagraphLines(lines, gutterStyle, qereStyle);
+      RenderReaderParagraphLines(
+        lines,
+        gutterStyle,
+        qereStyle,
+        divisionStyle,
+      );
 
   @override
   void updateRenderObject(
@@ -118,7 +133,8 @@ class ReaderParagraphLines extends SingleChildRenderObjectWidget {
     renderObject
       ..lines = lines
       ..gutterStyle = gutterStyle
-      ..qereStyle = qereStyle;
+      ..qereStyle = qereStyle
+      ..divisionStyle = divisionStyle;
   }
 }
 
@@ -133,12 +149,20 @@ class RenderReaderParagraphLines extends RenderProxyBox {
     this._lines, [
     this._gutterStyle,
     this._qereStyle,
+    this._divisionStyle,
   ]);
 
   TextStyle? _qereStyle;
   set qereStyle(TextStyle? value) {
     if (value == _qereStyle) return;
     _qereStyle = value;
+    markNeedsPaint();
+  }
+
+  TextStyle? _divisionStyle;
+  set divisionStyle(TextStyle? value) {
+    if (value == _divisionStyle) return;
+    _divisionStyle = value;
     markNeedsPaint();
   }
 
@@ -340,7 +364,7 @@ class RenderReaderParagraphLines extends RenderProxyBox {
     }
     super.paint(context, offset);
     _paintGutterLabels(canvas, offset);
-    _paintQere(canvas, offset);
+    _paintRightGutter(canvas, offset);
     _paintNekudot(canvas, offset);
   }
 
@@ -445,12 +469,16 @@ class RenderReaderParagraphLines extends RenderProxyBox {
   }
 
   /// הקרי במקביל לשורה שבה הכתיב: כמה קריים באותה שורה — ערימה מאוזנת סביב
-  /// מרכז השורה (הראשון מעט מעליה והאחרון מעט מתחתיה), בלי מספרים.
-  void _paintQere(Canvas canvas, Offset offset) {
+  /// מרכז השורה (הראשון מעט מעליה והאחרון מעט מתחתיה), בלי מספרים. ציון
+  /// שתפוס כבר בגליון ([taken] — פרשה ועלייה) אינו מכוסה: הקרי יורד מתחתיו.
+  List<({TextPainter painter, double top})> _layoutQere(
+    List<({double top, double bottom})> taken,
+  ) {
     final style = _qereStyle;
-    if (style == null || !hasSize) return;
+    final out = <({TextPainter painter, double top})>[];
+    if (style == null || !hasSize) return out;
     final entries = qereEntries();
-    if (entries.isEmpty) return;
+    if (entries.isEmpty) return out;
     final noteStyle = style.copyWith(
       fontSize: (style.fontSize ?? 12) * 0.8,
       color: style.color?.withValues(alpha: (style.color!.a * 0.75)),
@@ -483,16 +511,90 @@ class RenderReaderParagraphLines extends RenderProxyBox {
       final total = painters.fold<double>(0, (sum, p) => sum + p.height);
       final center = (entries[i].top + entries[i].bottom) / 2;
       var top = math.max(center - total / 2, lastBottom);
+      // מתחת לכל ציון תפוס שהערימה הייתה נוגעת בו.
+      var moved = true;
+      while (moved) {
+        moved = false;
+        for (final box in taken) {
+          if (top < box.bottom && top + total > box.top) {
+            top = box.bottom;
+            moved = true;
+          }
+        }
+      }
       for (final painter in painters) {
-        painter.paint(
-          canvas,
-          offset + Offset(size.width + kMikraGutterGap, top),
-        );
+        out.add((painter: painter, top: top));
         top += painter.height;
-        painter.dispose();
       }
       lastBottom = top;
       i = j;
+    }
+    return out;
+  }
+
+  /// פרשה (מודגשת) ועלייה (דקה) בגובה השורה שבה הן מתחילות; שני ציונים
+  /// סמוכים — השני יורד מתחת לראשון.
+  List<({TextPainter painter, double top})> _layoutDivisions() {
+    final style = _divisionStyle;
+    final out = <({TextPainter painter, double top})>[];
+    if (style == null || !hasSize) return out;
+    var lastBottom = double.negativeInfinity;
+    for (final entry in divisionEntries()) {
+      final label = entry.label;
+      final painter = TextPainter(
+        text: TextSpan(
+          style: style,
+          children: [
+            if (label.parasha != null)
+              TextSpan(
+                text: label.parasha,
+                style: style.copyWith(fontWeight: FontWeight.w800),
+              ),
+            TextSpan(
+              text: label.parasha != null ? '\n${label.aliyah}' : label.aliyah,
+              style: style.copyWith(fontWeight: FontWeight.w300),
+            ),
+          ],
+        ),
+        textDirection: TextDirection.rtl,
+      )..layout();
+      final top = entry.top < lastBottom ? lastBottom : entry.top;
+      out.add((painter: painter, top: top));
+      lastBottom = top + painter.height;
+    }
+    return out;
+  }
+
+  /// הגליון הימני כולו (פרשה ועלייה, ואחריהן הקרי), כפי שהוא מצויר.
+  List<({TextPainter painter, double top})> _layoutRightGutter() {
+    final divisions = _layoutDivisions();
+    return [
+      ...divisions,
+      ..._layoutQere([
+        for (final d in divisions)
+          (top: d.top, bottom: d.top + d.painter.height),
+      ]),
+    ];
+  }
+
+  /// התיבות שבגליון הימני — לבדיקה שאין שתיים חופפות.
+  @visibleForTesting
+  List<({double top, double bottom})> rightGutterBoxes() {
+    final boxes = <({double top, double bottom})>[];
+    for (final item in _layoutRightGutter()) {
+      boxes.add((top: item.top, bottom: item.top + item.painter.height));
+      item.painter.dispose();
+    }
+    return boxes;
+  }
+
+  void _paintRightGutter(Canvas canvas, Offset offset) {
+    for (final item in _layoutRightGutter()) {
+      item.painter.paint(
+        canvas,
+        offset + Offset(size.width + kMikraGutterGap, item.top),
+      );
+      item.painter.dispose();
     }
   }
 
@@ -565,6 +667,20 @@ class RenderReaderParagraphLines extends RenderProxyBox {
       );
       painter.dispose();
     }
+  }
+
+  /// פרשה (מודגשת) ועלייה (דקה) בימין הפסקה, בגובה השורה שבה הן מתחילות.
+  @visibleForTesting
+  List<({double top, MikraDivisionLabel label})> divisionEntries() {
+    final entries = <({double top, MikraDivisionLabel label})>[];
+    for (final line in _lines) {
+      final label = line.division;
+      if (label == null) continue;
+      final extent = lineExtent(line.lineIndex);
+      if (extent == null) continue;
+      entries.add((top: extent.top, label: label));
+    }
+    return entries;
   }
 }
 

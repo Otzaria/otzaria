@@ -24,7 +24,10 @@ void main() {
     test(c['name'] as String, () {
       final lines = (c['lines'] as List).cast<List<dynamic>>();
       final content = [for (final l in lines) l[2] as String];
-      final mikra = MikraStructure.parse(content);
+      final mikra = MikraStructure.parse(
+        content,
+        bookTitle: c['divisions'] == null ? null : c['book'] as String,
+      );
       expect(mikra, isNotNull, reason: 'המבנה לא זוהה');
       int pos(String lineIndex) {
         final p = lines.indexWhere((l) => l[0] == int.parse(lineIndex));
@@ -43,8 +46,24 @@ void main() {
           reason: 'גליון $line',
         );
       });
+      of('division').forEach((line, want) {
+        final d = mikra!.divisionAt(pos(line));
+        expect(
+          d == null ? null : [d.parasha, d.aliyah],
+          want,
+          reason: 'עלייה $line',
+        );
+      });
       of('endsParagraph').forEach((line, want) {
         expect(mikra!.petuchaAt(pos(line)), want, reason: 'פתוחה $line');
+      });
+      of('citation').forEach((line, want) {
+        final got = mikra!.citationAt(pos(line));
+        expect(
+          got == null ? null : [got.parasha, got.aliyah],
+          want,
+          reason: 'ציון $line',
+        );
       });
       of('verse').forEach((line, want) {
         final l = mikra!.lines[pos(line)];

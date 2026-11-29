@@ -80,6 +80,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateCommentaryPaneWidth>(_onUpdateCommentaryPaneWidth);
     on<UpdateCopyWithHeaders>(_onUpdateCopyWithHeaders);
     on<UpdateCopyHeaderFormat>(_onUpdateCopyHeaderFormat);
+    on<UpdateTorahCopyCitation>(_onUpdateTorahCopyCitation);
     on<UpdateLibraryViewMode>(_onUpdateLibraryViewMode);
     on<UpdateLibraryShowPreview>(_onUpdateLibraryShowPreview);
     on<UpdateSearchShowPreview>(_onUpdateSearchShowPreview);
@@ -220,6 +221,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       commentaryPaneWidth: settings['commentaryPaneWidth'],
       copyWithHeaders: settings['copyWithHeaders'],
       copyHeaderFormat: settings['copyHeaderFormat'],
+      torahCopyCitation: settings['torahCopyCitation'] ?? 'chapter',
       libraryViewMode: settings['libraryViewMode'],
       libraryShowPreview: settings['libraryShowPreview'],
       libraryShowPreviewShortWindow: settings['libraryShowPreviewShortWindow'],
@@ -828,6 +830,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateCopyWithHeaders(event.copyWithHeaders);
     emit(state.copyWith(copyWithHeaders: event.copyWithHeaders));
+  }
+
+  Future<void> _onUpdateTorahCopyCitation(
+    UpdateTorahCopyCitation event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateTorahCopyCitation(event.torahCopyCitation);
+    emit(state.copyWith(torahCopyCitation: event.torahCopyCitation));
   }
 
   Future<void> _onUpdateCopyHeaderFormat(

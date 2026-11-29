@@ -76,6 +76,9 @@ class SettingsState extends Equatable {
   final String copyWithHeaders;
   final String copyHeaderFormat;
 
+  /// ציון המקור בתורה בהעתקה עם «שם וכותרת»: 'chapter' (פרק, כרגיל),
+  /// 'book_parasha_aliyah' או 'parasha_aliyah'.
+  final String torahCopyCitation;
   final String libraryViewMode;
   final bool libraryShowPreview;
 
@@ -190,6 +193,7 @@ class SettingsState extends Equatable {
     required this.commentaryPaneWidth,
     required this.copyWithHeaders,
     required this.copyHeaderFormat,
+    this.torahCopyCitation = 'chapter',
     required this.libraryViewMode,
     required this.libraryShowPreview,
     this.libraryShowPreviewShortWindow,
@@ -265,6 +269,7 @@ class SettingsState extends Equatable {
       commentaryPaneWidth: 400,
       copyWithHeaders: 'none',
       copyHeaderFormat: 'same_line_after_brackets',
+      torahCopyCitation: 'chapter',
       libraryViewMode: 'grid',
       libraryShowPreview: true,
       searchShowPreview: true,
@@ -319,6 +324,7 @@ class SettingsState extends Equatable {
     double? commentaryPaneWidth,
     String? copyWithHeaders,
     String? copyHeaderFormat,
+    String? torahCopyCitation,
     String? libraryViewMode,
     bool? libraryShowPreview,
     bool? libraryShowPreviewShortWindow,
@@ -414,6 +420,7 @@ class SettingsState extends Equatable {
       commentaryPaneWidth: commentaryPaneWidth ?? this.commentaryPaneWidth,
       copyWithHeaders: copyWithHeaders ?? this.copyWithHeaders,
       copyHeaderFormat: copyHeaderFormat ?? this.copyHeaderFormat,
+      torahCopyCitation: torahCopyCitation ?? this.torahCopyCitation,
       libraryViewMode: libraryViewMode ?? this.libraryViewMode,
       libraryShowPreview: libraryShowPreview ?? this.libraryShowPreview,
       libraryShowPreviewShortWindow:
@@ -521,6 +528,7 @@ class SettingsState extends Equatable {
     commentaryPaneWidth,
     copyWithHeaders,
     copyHeaderFormat,
+    torahCopyCitation,
     libraryViewMode,
     libraryShowPreview,
     libraryShowPreviewShortWindow,
