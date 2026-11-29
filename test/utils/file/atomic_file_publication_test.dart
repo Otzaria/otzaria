@@ -34,6 +34,100 @@ void main() {
     );
   }
 
+  test('validation receives the canonical destination at both boundaries', () async {
+    final checked = <String>[];
+    final expected = p.join(await directory.resolveSymbolicLinks(), 'output.pdf');
+    expect(await publishFileAtomically(
+      target: target(),
+      validateTarget: (path) async { checked.add(path); },
+      producer: (path) async {
+        expect(p.dirname(path), p.dirname(expected));
+        expect(checked, [expected]);
+        await File(path).writeAsString('complete');
+      },
+    ), isTrue);
+    expect(checked, [expected, expected]);
+    await expectNoStaging();
+  });
+
+  test('failed initial validation creates no staging and retains the error', () async {
+    final error = StateError('permission was revoked');
+    var produced = false;
+    await expectLater(publishFileAtomically(
+      target: target(),
+      validateTarget: (_) async { throw error; },
+      producer: (_) async { produced = true; },
+    ), throwsA(same(error)));
+    expect(produced, isFalse);
+    expect(await destination.exists(), isFalse);
+    await expectNoStaging();
+  });
+
+  test('failed final validation preserves the old destination and removes staging', () async {
+    await destination.writeAsString('original');
+    final error = StateError('permission was revoked');
+    var checks = 0;
+    await expectLater(publishFileAtomically(
+      target: target(overwrite: true),
+      validateTarget: (_) async {
+        if (++checks == 2) throw error;
+      },
+      producer: (path) async { await File(path).writeAsString('replacement'); },
+    ), throwsA(same(error)));
+    expect(checks, 2);
+    expect(await destination.readAsString(), 'original');
+    await expectNoStaging();
+  });
+
+  test('queued validation runs after the earlier publication has finished', () async {
+    await destination.writeAsString('original');
+    final firstWaiting = Completer<void>();
+    final releaseFirst = Completer<void>();
+    final secondProduced = Completer<void>();
+    var firstChecks = 0;
+    var secondChecks = 0;
+    final denied = StateError('the queued permission was revoked');
+    final first = publishFileAtomically(
+      target: target(overwrite: true),
+      validateTarget: (_) async {
+        if (++firstChecks == 2) {
+          firstWaiting.complete();
+          await releaseFirst.future;
+        }
+      },
+      producer: (path) async { await File(path).writeAsString('first'); },
+    );
+    await firstWaiting.future;
+    final second = publishFileAtomically(
+      target: target(overwrite: true),
+      validateTarget: (_) async {
+        if (++secondChecks == 2) {
+          expect(await destination.readAsString(), 'first');
+          throw denied;
+        }
+      },
+      producer: (path) async {
+        await File(path).writeAsString('second');
+        secondProduced.complete();
+      },
+    );
+    final rejected = expectLater(second, throwsA(same(denied)));
+    try {
+      await secondProduced.future;
+      expect(secondChecks, 1);
+      releaseFirst.complete();
+      expect(await first, isTrue);
+      await rejected;
+      expect(secondChecks, 2);
+      expect(await destination.readAsString(), 'first');
+      await expectNoStaging();
+    } finally {
+      if (!releaseFirst.isCompleted) releaseFirst.complete();
+      await first;
+      await second.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    }
+  });
+
   test('new destination remains absent until the producer finishes', () async {
     final started = Completer<String>();
     final finish = Completer<void>();

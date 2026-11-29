@@ -11,6 +11,7 @@ import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/services/backup_service.dart';
+import 'package:otzaria/settings/services/safer_pdf_export_repository.dart';
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:path/path.dart' as p;
@@ -64,6 +65,73 @@ void main() {
     for (final path in paths)
       CustomFolder(path: path, addedAt: DateTime(2026, 1, 1)),
   ]);
+
+  test('approved PDF folders are excluded from Hive and fallback backups', () async {
+    const policyKey = SettingsRepository.keyProtectedModePdfExportFolders;
+    await Settings.setValue<String>(policyKey, 'local approval');
+    expect(SettingsRepository.allKeys, contains(policyKey));
+    expect(BackupService.nonPortableSettingsKeys, contains(policyKey));
+    expect(BackupService.backupSettingsFromKeys(
+      BackupService.fallbackSettingsKeys,
+    ), isNot(contains(policyKey)));
+    expect(await backupSettingsSection(), isNot(contains(policyKey)));
+  });
+
+  for (final existing in [false, true]) {
+    test('restoring an injected PDF permission never grants access (existing=$existing)', () async {
+      const policyKey = SettingsRepository.keyProtectedModePdfExportFolders;
+      if (existing) {
+        await Settings.setValue<String>(policyKey, 'local approval');
+      }
+      final file = File(p.join(tempDir.path, 'injected-policy.json'));
+      await file.writeAsString(jsonEncode({
+        'version': '2.0',
+        'timestamp': '2026-11-29T00-00-00.000',
+        'includes': {'settings': true},
+        'settings': {
+          policyKey: 'imported approval',
+          SettingsRepository.keyFontSize: 27.0,
+        },
+      }));
+      final result = await BackupService.restoreFromBackup(file.path);
+      expect(result.skippedSections, isEmpty);
+      expect(Settings.getValue<double>(SettingsRepository.keyFontSize), 27.0);
+      expect(Settings.getValue<String>(policyKey),
+        existing ? 'local approval' : isNull);
+    });
+  }
+
+  test('restoring an earlier password cannot revive its old PDF permissions', () async {
+    final settings = SettingsRepository();
+    final policy = SaferPdfExportRepository();
+    await settings.updateProtectedModePassword('old-password');
+    await settings.updateProtectedModeEnabled(true);
+    final originalHash = Settings.getValue<String>(
+      SettingsRepository.keyProtectedModePasswordHash,
+    )!;
+    await policy.addFolder(tempDir.path, policy.authorize('old-password')!);
+    expect(policy.folders, hasLength(1));
+    final file = File(p.join(tempDir.path, 'password-backup.json'));
+
+    Future<void> restoreHash(String hash) async {
+      await file.writeAsString(jsonEncode({
+        'version': '2.0',
+        'timestamp': '2026-11-29T00-00-00.000',
+        'includes': {'settings': true},
+        'settings': {SettingsRepository.keyProtectedModePasswordHash: hash},
+      }));
+      await BackupService.restoreFromBackup(file.path);
+    }
+
+    await restoreHash('different-password-hash');
+    expect(policy.folders, isEmpty);
+    expect(Settings.getValue<String>(
+      SettingsRepository.keyProtectedModePdfExportFolders,
+    ), isNull);
+    await restoreHash(originalHash);
+    expect(settings.verifyProtectedModePassword('old-password'), isTrue);
+    expect(policy.folders, isEmpty);
+  });
 
   group('isPortableSettingKey', () {
     test('מפתח הגדרות רגיל מגובה', () {

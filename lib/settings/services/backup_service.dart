@@ -1363,6 +1363,13 @@ class BackupService {
           entry.key == SettingsRepository.keyAttachedLibraryFolders) {
         continue;
       }
+      if (entry.key == SettingsRepository.keyProtectedModePasswordHash &&
+          entry.value != Settings.getValue<String>(entry.key)) {
+        await Settings.setValue<String?>(
+          SettingsRepository.keyProtectedModePdfExportFolders,
+          null,
+        );
+      }
       // keyDbEffectivePath הוא setting פנימי ל-Android בלבד.
       // אם backup נוצר ב-Android ומשוחזר על macOS/Windows — מדלגים,
       // כדי למנוע נתיב /data/user/0/... להחליף את ה-DB path הנכון.
