@@ -269,8 +269,10 @@ class _VerticalTabRow extends StatelessWidget {
                   ? Stack(
                       children: [
                         Positioned.fill(
-                          child: Tooltip(
+                          child: TabTitleTooltip(
                             message: tooltipMessage,
+                            title: displayTitle,
+                            alwaysShow: true,
                             child: Center(
                               child: leading ?? buildTabFallbackIcon(context),
                             ),
