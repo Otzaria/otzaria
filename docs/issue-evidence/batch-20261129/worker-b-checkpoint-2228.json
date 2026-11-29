@@ -1,0 +1,398 @@
+{
+  "asOf": "2026-11-29T22:28:00Z",
+  "agent": "worker_b",
+  "execution": {
+    "localExecutor": "unavailable",
+    "lastCentralProbe": "2026-11-29T22:03:23Z",
+    "claims": "No local Dart/test/formatter run"
+  },
+  "active": [
+    {
+      "issue": 6318,
+      "pr": 6341,
+      "head": "92f1445138a611cb294dfdc1c29da1ec1570437f",
+      "state": "Draft",
+      "flutterRun": 46315309461,
+      "flutter": "success; all 13 active jobs succeeded, two updater jobs skipped after detect",
+      "featureTests": [
+        {
+          "job": 141510769453,
+          "file": "test/settings/tab_commentary_font_settings_test.dart",
+          "passed": 10,
+          "failed": 0,
+          "first": "2026-11-29T22:10:41.1118303Z ✅ /home/runner/work/otzaria/otzaria/test/settings/tab_commentary_font_settings_test.dart: the panel changes only its _Kind.text tab, even for the same book",
+          "last": "2026-11-29T22:10:46.8039079Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/settings/tab_commentary_font_settings_test.dart: tab choice keeps the existing per-book persistence policy: true"
+        },
+        {
+          "job": 141510769453,
+          "file": "test/text_book/view/page_shape/page_shape_tab_commentary_font_test.dart",
+          "passed": 2,
+          "failed": 0,
+          "first": "2026-11-29T22:12:13.0560850Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/page_shape_tab_commentary_font_test.dart: page-shape column uses its owning tab font live",
+          "last": "2026-11-29T22:12:13.8677083Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/page_shape_tab_commentary_font_test.dart: page-shape list uses its owning tab font live"
+        },
+        {
+          "job": 141510769453,
+          "file": "test/plugins/storage/plugin_system_database_groups_test.dart",
+          "passed": 26,
+          "failed": 0,
+          "first": "2026-11-29T22:08:44.3578407Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/storage/plugin_system_database_groups_test.dart: migrates an existing database idempotently without changing plugins",
+          "last": "2026-11-29T22:08:46.1939185Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/storage/plugin_system_database_groups_test.dart: failed or excluded plugin restores do not rename or create their groups"
+        },
+        {
+          "job": 141510769526,
+          "file": "test/tabs/tab_commentary_font_sizes_test.dart",
+          "passed": 19,
+          "failed": 0,
+          "first": "2026-11-29T22:16:04.6459180Z ✅ /home/runner/work/otzaria/otzaria/test/tabs/tab_commentary_font_sizes_test.dart: regular and page-shape defaults remain separate",
+          "last": "2026-11-29T22:16:04.7290452Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/tabs/tab_commentary_font_sizes_test.dart: pdf commentaries: old saved tabs continue to inherit defaults"
+        },
+        {
+          "job": 141510769526,
+          "file": "test/tabs/bloc/tabs_bloc_test.dart",
+          "passed": 141,
+          "failed": 0,
+          "first": "2026-11-29T22:15:49.2306400Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/tabs/bloc/tabs_bloc_test.dart: MRU נשמר בהחלפת resolve ברקע, הוצג=false, האחרון=false",
+          "last": "2026-11-29T22:15:51.9845630Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/tabs/bloc/tabs_bloc_test.dart: כרטיסיית מפרשים ששרדה יורשת את טאב הספר סגירת טאב PDF אינה משחררת אותו מתחת לכרטיסיית מפרשי PDF"
+        }
+      ],
+      "pendingAtLastCheck": [
+        "Apple native smoke",
+        "Installed plugin resource scenario",
+        "Installed plugin resource scenario (Linux WPE)"
+      ]
+    },
+    {
+      "issue": 4250,
+      "pr": 6359,
+      "url": "https://github.com/Otzaria/otzaria/pull/6359",
+      "head": "6c27d1482128ddf408f54bbd05103adcfdccea76",
+      "tree": "b21c83959654747238c88aec51805f3ac4b10c1d",
+      "state": "Draft/run-ci/open/mergeable",
+      "featureFiles": 11,
+      "supportFiles": 28,
+      "newTests": 31,
+      "reviews": {
+        "production": {
+          "reviewer": "worker_a",
+          "head": "08e9f7423aa15c56dbf51364c3203c510fb41432",
+          "result": "clean static review"
+        },
+        "unitAndMenu": {
+          "reviewer": "worker_a",
+          "head": "e4a5126ef479db3175ec8699dad13ba077824ba6",
+          "cases": 14,
+          "result": "clean static review"
+        },
+        "ui": {
+          "reviewer": "worker_c",
+          "head": "8e14240eb3a1bfead52d075b6c431fac0a5916ff",
+          "cases": 17,
+          "result": "clean static review"
+        },
+        "localExecution": false
+      },
+      "overlaps": {
+        "asOf": "2026-11-29T22:26:00Z",
+        "openPrCount": 102,
+        "rows": [
+          {
+            "path": "lib/core/messages/report_messages.dart",
+            "prs": []
+          },
+          {
+            "path": "lib/settings/l10n/settings_catalogs.g.dart",
+            "prs": [
+              6358,
+              6356,
+              6355,
+              6352,
+              6347,
+              6336,
+              6330,
+              6329,
+              6326,
+              6325,
+              6324,
+              6322,
+              6320,
+              6315,
+              6313,
+              6311,
+              6307,
+              6304,
+              6297,
+              6294,
+              6283,
+              6276,
+              6257,
+              6254,
+              6251,
+              6244,
+              6225,
+              6224,
+              6223,
+              6220,
+              6216,
+              6215,
+              6212,
+              6210,
+              6208,
+              6207,
+              6205,
+              6204,
+              5740,
+              5646,
+              5644,
+              4790,
+              3036,
+              2788
+            ]
+          },
+          {
+            "path": "lib/settings/l10n/settings_en.arb",
+            "prs": [
+              6358,
+              6356,
+              6355,
+              6352,
+              6347,
+              6336,
+              6330,
+              6329,
+              6326,
+              6325,
+              6324,
+              6322,
+              6320,
+              6315,
+              6313,
+              6311,
+              6307,
+              6304,
+              6297,
+              6294,
+              6283,
+              6276,
+              6257,
+              6254,
+              6251,
+              6244,
+              6225,
+              6224,
+              6223,
+              6220,
+              6216,
+              6215,
+              6212,
+              6210,
+              6208,
+              6207,
+              6205,
+              6204,
+              5740,
+              5646,
+              5644,
+              4790,
+              3036,
+              2788
+            ]
+          },
+          {
+            "path": "lib/text_book/models/link_suggestion_report_context.dart",
+            "prs": []
+          },
+          {
+            "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
+            "prs": [
+              6358,
+              6356,
+              6355,
+              6348,
+              6341,
+              6334,
+              6320,
+              6319,
+              6309,
+              6296,
+              6273,
+              6268,
+              6257,
+              6223,
+              6210,
+              5740,
+              5676,
+              5658,
+              3036,
+              2788
+            ]
+          },
+          {
+            "path": "lib/text_book/view/error_report_dialog.dart",
+            "prs": [
+              6326,
+              5740
+            ]
+          },
+          {
+            "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+            "prs": [
+              6358,
+              6356,
+              6355,
+              6348,
+              6334,
+              6333,
+              6320,
+              6309,
+              6296,
+              6294,
+              6273,
+              6268,
+              6257,
+              6223,
+              6210,
+              5740,
+              5676,
+              5658,
+              3036,
+              2788
+            ]
+          },
+          {
+            "path": "test/reports/link_suggestion_report_dialog_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/text_book/models/link_suggestion_report_context_test.dart",
+            "prs": []
+          },
+          {
+            "path": "test/text_book/view/combined_view/combined_view_context_menu_test.dart",
+            "prs": [
+              6334,
+              6223,
+              6210
+            ]
+          },
+          {
+            "path": "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
+            "prs": [
+              6348,
+              6333,
+              6223,
+              6210
+            ]
+          }
+        ],
+        "supportOnly": [
+          6344,
+          6338,
+          6337,
+          6332,
+          6323,
+          6316,
+          6314,
+          6312,
+          6310,
+          6306,
+          6305,
+          6302,
+          6301,
+          6300,
+          6299,
+          6298,
+          6295,
+          6290,
+          6289,
+          6282,
+          6281,
+          6278,
+          6271,
+          6267
+        ],
+        "head": "6c27d1482128ddf408f54bbd05103adcfdccea76"
+      }
+    }
+  ],
+  "support": {
+    "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d",
+    "commit": "f4bdfd8e353acaed169c5227c33b07343750d637",
+    "blob": "3cb56ba37a82a7c379397164e64c37629cb4a82d",
+    "run": 46313532358,
+    "job": 141505228988,
+    "path": "test/plugins/storage/plugin_system_database_groups_test.dart",
+    "passed": 26,
+    "failed": 0,
+    "skipped": 0,
+    "attempt": 1,
+    "case_started": "2026-11-29T21:49:22.2525480Z",
+    "target_passed_at": "2026-11-29T21:49:22.9974977Z",
+    "last_passed_at": "2026-11-29T21:49:23.3885258Z",
+    "shard_summary": "6478 passed,27 skipped; no retry",
+    "scope": "Only this fixture and shared support; final 6341 head pending."
+  },
+  "next": [
+    {
+      "issue": 6033,
+      "status": "researched; open/unassigned; no claim or code yet",
+      "direction": "Explicit guarded navigation to global text-display settings, keeping local/per-book toggle semantics; no proven persistence regression",
+      "overlap": 6294
+    },
+    {
+      "issue": 4901,
+      "status": "refresh source/coverage/ownership; Linker PR17 merged; source work identity and full resolver required, do not remove acronym guard alone"
+    },
+    {
+      "issue": 6046,
+      "status": "blocked pending verified historical model-directory manifest"
+    }
+  ],
+  "secondary": {
+    "recorded": "2026-11-29T22:03:00Z",
+    "fromRoot": {
+      "6342": {
+        "status": "closed externally",
+        "disposition": "Plugin-specific; maintainer directs reporter to plugin developer via store. New app report only if app fault established. No app fix proven, no PR.",
+        "comment_url": "https://github.com/Otzaria/otzaria/issues/6342#issuecomment-7263239158",
+        "verifiedBy": "root; no duplicate read requested"
+      },
+      "6343": {
+        "status": "closed externally",
+        "disposition": "Plugin-specific; maintainer directs reporter to plugin developer via store. New app report only if app fault established. No app fix proven, no PR.",
+        "comment_url": "https://github.com/Otzaria/otzaria/issues/6343#issuecomment-7263235890",
+        "verifiedBy": "root; no duplicate read requested"
+      },
+      "6345": {
+        "status": "open/unassigned",
+        "comments": 1,
+        "action": "preflight after 4250"
+      }
+    }
+  },
+  "completed": [
+    {
+      "issue": 4614,
+      "pr": 6326,
+      "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+      "state": "Ready",
+      "allWorkflows": 15,
+      "checks": 64
+    }
+  ],
+  "peerWork": [
+    {
+      "peer": "worker_a",
+      "issue": 6328,
+      "pr": 6358,
+      "review": "19 unit + 10 reader cases clean; static only",
+      "support": "will use f4b"
+    },
+    {
+      "peer": "worker_c",
+      "issue": 5950,
+      "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+      "review": "pending"
+    }
+  ]
+}
