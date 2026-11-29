@@ -1,0 +1,112 @@
+{
+  "worker": "worker_b",
+  "asOf": "2026-11-29T16:09:30Z",
+  "active": {
+    "issue": 6011,
+    "pr": 6296,
+    "branch": "codex/6011-section-source-links",
+    "head": "044d3dc52034579f8d8cc151368c9af44d08ce0f",
+    "tree": "2404e07365f619601071fb1562ad4e6b46516e5b",
+    "draft": true,
+    "ci": {
+      "flutter": 46282276644,
+      "reporting": 46282276613,
+      "status": "in_progress"
+    },
+    "previous": {
+      "head": "da8980e7c68a5910db61b05b20833bc05d9de334",
+      "flutter": 46277768468,
+      "unitTestsPassed": 19,
+      "widgetTests": 38,
+      "widgetOutcome": "First combined-reader fixture timed out after10minutes; shard2 cancelled at30minutes. Precise await not yet isolated. No claim of functional fix.",
+      "otherFailure": "FindRef debounce fixture included real I/O after starting250ms debounce, causing legitimate additional searches.",
+      "format": "ReportingQA846passed1skipped then2fileformatter mismatch."
+    },
+    "updates": [
+      {
+        "commit": "4243beb1a06506000d6e528f622f3e239d73ddf8",
+        "description": "Exact CI formatter output for2featuretestfiles; C static review."
+      },
+      {
+        "commit": "0c75f4c5540137eeed5a7e9781d4176755cddbde",
+        "description": "Always drain cleanup; close all Blocs; first-fixture-only phase tracing. C static review, no assertion/timeout/productionchange."
+      },
+      {
+        "commit": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "description": "Independent FindRef barriers by C above clean semantic support; A static review. Included by ancestry, exactblob460e6346d018b0da4cb0e18c05891353facec729."
+      }
+    ]
+  },
+  "ready": {
+    "pr": 6278,
+    "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
+    "ci": "All8relevantworkflowsgreen,40checkscomplete. Existingsemanticretrydisclosed; reusablefixsavedbelow."
+  },
+  "wip": [
+    {
+      "issue": 6158,
+      "scope": "Explicit new location for missing standalone linked DB; Refs only, folders/copies excluded.",
+      "branch": "codex/6158-explicit-location-wip",
+      "head": "89a249c9ff48e2b41f420e68eeae8390b512968e",
+      "tree": "73b381188f1c74c8af3dd610a699fd56a1b88fb8",
+      "tests": "16SQLite/repository+17widgetwritten,unrun",
+      "review": "C core/repository/UI/cleanup static reviews clean",
+      "live": "open assignedyom-chadash; own assignment, parentauthorized continuation",
+      "pr": null
+    },
+    {
+      "issue": 6195,
+      "scope": "Per-book text width only; copy-format persistence explicitly rejected in maintainer discussion.",
+      "branch": "codex/6195-per-book-text-width-wip",
+      "head": "2c8800026370de0cddbf71b725114eac9961fd77",
+      "tree": "e00e89e11b37811f525fa13cf8dde20ad06ba626",
+      "stage": "9productionfilesonly; testsandpeerreviewpending; noPR"
+    }
+  ],
+  "sharedSupport": {
+    "semanticHead": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+    "semanticBranch": "codex/ci-semantic-start-barrier-shared-20261129",
+    "findRefHead": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+    "findRefBranch": "codex/ci-find-ref-debounce-barriers-20261129"
+  },
+  "outcomes": [
+    {
+      "issue": 6262,
+      "status": "external_pr_active",
+      "pr": "https://github.com/Otzaria/otzaria/pull/6302",
+      "head": "34247d92cfc5983ba3c0664a8c708838cd5a24b6",
+      "evidence": "Parent live mapping at 2026-11-29T16:08:02Z: app_dialog_frame.dart + test + screenshots; no duplicate implementation.",
+      "next": "Verify scope/status before any own implementation."
+    },
+    {
+      "issue": 6263,
+      "checkedAt": "2026-11-29T15:38:50.878Z",
+      "state": "open",
+      "assignees": [
+        "Y-PLONI"
+      ],
+      "outcome": "assigned_and_covered_by_active_external_pr",
+      "pr": 6295,
+      "head": "1d9dae6b97cd1e97e54845e604c51b619fc8e8bb",
+      "url": "https://github.com/Otzaria/otzaria/pull/6295",
+      "scope": "Completes missing reader book identity from existing/in-flight catalog across toolbar, overflow, getCurrentRef, events, getCurrentState/openTabs; source/type/title/category/path identity checks and generation-aware weak cache.",
+      "next": "Do not implement duplicate; observe external outcome."
+    },
+    {
+      "issue": 6264,
+      "asOf": "2026-11-29T15:50:06Z",
+      "status": "external active coverage",
+      "pr": 6301,
+      "head": "ff43eeb598a6013562f5da4dcf8c65568c9c8b30",
+      "evidence": "parent live full PR scan",
+      "scope": "Refresh draft list after closing report form; includes common support6290; not our PR",
+      "next": "No duplicate implementation."
+    }
+  ],
+  "constraints": [
+    "Noexecutor/browser; no local execution/formatter claims.",
+    "No nextownPRuntil6296allcurrentheadCIgreenandReady.",
+    "No merge/issueclose/reopen/maintainercomment.",
+    "Five6011productionblobsunchangedinthecurrentCIupdate."
+  ]
+}
