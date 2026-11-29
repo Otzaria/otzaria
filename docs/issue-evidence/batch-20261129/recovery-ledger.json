@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 12:42:15 UTC",
+  "as_of_utc": "2026-11-29 12:50:42 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
   "managed_prs": [
@@ -1351,7 +1351,7 @@
       "head": "89aa3a0252c8f9939dfffbfbd6c63fc4702d6968",
       "branch": "codex/fix-1301-commentary-double-click-setting-20261129",
       "base": "dev",
-      "state": "open",
+      "state": "closed",
       "draft": false,
       "merged": false,
       "mergeable": null,
@@ -1435,7 +1435,16 @@
       ],
       "unmapped": [],
       "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
-      "mergeable_state": "unknown"
+      "mergeable_state": "unknown",
+      "merge_commit": "9617bc6ed79d19c62142b916fd24aa5129da42ca",
+      "closed_at": "2026-11-29T12:42:09Z",
+      "closure": {
+        "kind": "maintainer_product_decision",
+        "issue": 1301,
+        "reason": "Maintainer explicitly declined double-click behavior and closed issue; reopening reserved for named maintainer disagreement.",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/1301#issuecomment-7256001430",
+        "verification": "Worker A verified setting/guard absent from dev341c5b72; no feature integration."
+      }
     },
     {
       "repo": "Otzaria/otzaria",
@@ -1541,7 +1550,7 @@
       "head": "524633126ccbfa7d676ddc8bed16d0533829e1f2",
       "branch": "codex/refresh-personal-book-1535",
       "base": "dev",
-      "state": "open",
+      "state": "closed",
       "draft": false,
       "merged": false,
       "mergeable": null,
@@ -1625,7 +1634,16 @@
       ],
       "unmapped": [],
       "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
-      "mergeable_state": "unknown"
+      "mergeable_state": "unknown",
+      "merge_commit": "54f2ab294d42d6936e5e557901dda0dbe53f5114",
+      "closed_at": "2026-11-29T12:39:55Z",
+      "closure": {
+        "kind": "maintainer_product_decision",
+        "issue": 1535,
+        "reason": "Maintainer marked underlying issue completed: existing F5 action already covers need; new button declined.",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/1535#issuecomment-7255973295",
+        "verification": "Worker B verified feature symbols absent from dev341c5b72; no rebase or integration of PR code."
+      }
     },
     {
       "repo": "Otzaria/otzaria",
@@ -3628,7 +3646,14 @@
       "pending": [
         "Full current-head CI"
       ],
-      "bad": [],
+      "bad": [
+        {
+          "scope": "job",
+          "id": 141348305559,
+          "name": "Reporting QA",
+          "reason": "846tests passed+1skipped; formatter diff in3existing call sites of modified plugin_semantic_bridge_test.dart. Owner applying exact formatting patch, no logic change."
+        }
+      ],
       "related_issues": [
         2892
       ],
@@ -3767,6 +3792,31 @@
         "changes": "Close PluginSystemDatabase opened by CalendarCubit after unmount, process zero timer during close, preserve propagated errors and10-second bound. allKeys asserts the one intended operational-journal exclusion. No workflow changes.",
         "scope": "Test cleanup and contract corrections only; original three-file feature/spec fix preserved."
       }
+    },
+    {
+      "repo": "Otzaria/otzaria-library",
+      "number": 1707,
+      "title": "תיאורי מסכתות: החלת התקציר המאושר במשנה על בבלי, ירושלמי ותוספתא (#5826)",
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1707",
+      "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
+      "branch": "codex/wip-5826-tractate-descriptions-20261129",
+      "base": "main",
+      "baseSha": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "checks": null,
+      "pending": [
+        "Python tests46264214608",
+        "Validate ForDB46264214626"
+      ],
+      "bad": [],
+      "related_issues": [
+        5826
+      ],
+      "scope": "169 tractate records/338 description cells copied from approved Mishnah short descriptions.170 targets mapped; Bava Batra already identical and unchanged. Two files;13 locks updated and325 added.",
+      "validation": "Worker C independent peer review and JS data verification: only169 records/338cells changed;8292 records/relationships retained;7 name mappings checked. No local Python/runtime execution claimed. Actual repository CI pending."
     }
   ],
   "initial_issue_snapshot": [
@@ -10308,7 +10358,8 @@
       "reviewer": "worker_c",
       "allowed": "Add the three required source inputs to the existing Python sparse checkout and run the new regression in the existing workflow. This is ordinary test coverage for the source fix.",
       "constraints": "Preserve existing gates, triggers, permissions, actions versions, and other tests; demonstrate malformed old-source detection and preserved line identities/links; disclose whether the actual application importer ran."
-    }
+    },
+    "data_pr_parallel_exception": "Independent data-only PR in a separate repository may publish Draft after peer review while application CI runs. Current CI failures retain priority; Ready still requires actual current-head validations. Application feature pipeline stays bounded."
   },
   "pending_local": {
     "worker_a": {
@@ -10387,7 +10438,9 @@
     {
       "issue": 1535,
       "pr": 6209,
-      "remaining": "Official-library replacement refresh beyond personalbook refresh"
+      "remaining": "No further1535 implementation authorized by current issue disposition; do not reopen or duplicate.",
+      "status": "Closed by maintainer as completed via existing F5; button PR declined.",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/1535#issuecomment-7255973295"
     },
     {
       "issue": 6029,
@@ -10504,7 +10557,7 @@
       "blob": "ca7ce1565208a91fb85b7cdb6a52794aaf49ff8e",
       "fetched_at": "2026-11-29 10:09:10 UTC",
       "commit": "aadf0c1fc24bf46b72856b6527c7b8333679c608",
-      "last_reported_commit": "4dedba15"
+      "last_reported_commit": "b3318ed7"
     },
     "worker_c": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
@@ -10512,16 +10565,16 @@
       "path": "docs/issue-evidence/worker-c-20261129/recovery.json",
       "blob": "df6fa167fe1f4aabb8a4cc371fd996a1e8f9c8de",
       "fetched_at": "2026-11-29 10:09:10 UTC",
-      "last_reported_commit": "3c2f2a4c31cf4f75a0ce0ec0bd48fd657b58b9a1"
+      "last_reported_commit": "d63937665f91ddbed16d01c79577d1140792718a"
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 12:42:15 UTC",
-    "managed_total": 44,
-    "open_ready": 29,
-    "open_draft": 3,
+    "as_of": "2026-11-29 12:50:42 UTC",
+    "managed_total": 45,
+    "open_ready": 27,
+    "open_draft": 4,
     "merged": 8,
-    "closed_without_merge": 4,
+    "closed_without_merge": 6,
     "pending": [
       {
         "repo": "Otzaria/otzaria",
@@ -10537,6 +10590,11 @@
         "repo": "Otzaria/otzaria",
         "number": 6278,
         "head": "c7f082408f1a59c47b8314d19c4d2db109053fb4"
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "number": 1707,
+        "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c"
       }
     ],
     "no_configured_checks": [
@@ -10548,7 +10606,8 @@
       }
     ],
     "integrated_via_rebase_and_manual_close": 3,
-    "closed_without_integration": 1
+    "closed_without_integration": 3,
+    "closed_by_product_decision": 2
   },
   "outside_queue_outcomes": {
     "1301": {
@@ -10819,7 +10878,7 @@
   "active_work": {
     "worker_a": {
       "issue": 1172,
-      "status": "6273 updated to c888dd6b with C ab4b6caa and B c7f08240 ancestry; four feature blobs unchanged. CI46263590004 running.6112 reviewed WIP57d9847e pending publication after Ready."
+      "status": "6273 c888 current CI; review complete Reporting QA diff before next combined dependency update.1707 Draft opened atd69273ba for169 descriptions; independent Python/ForDB CI.6112 reviewed WIP waits6273Ready."
     },
     "worker_b": {
       "issue": 6158,
@@ -10827,7 +10886,7 @@
     },
     "worker_c": {
       "issue": 2892,
-      "status": "6268 ab4b6caa includes reviewed B c7f08240 dependency, feature and semantic barrier unchanged. Current-head CI pending.163 final0e80 CI all6checks and actual1958/0/1 verified; follow-up closed."
+      "status": "6268 ab4 Reporting QA passed846tests+1skip but failed exact formatter diff in modified semantic bridge test. Apply full formatter patch and coordinate single6273 update; no production change.163 final merged head fully verified."
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
@@ -13023,37 +13082,17 @@
     "unresolved": []
   },
   "library_pr_file_coverage": {
-    "as_of": "2026-11-29 11:48:46 UTC",
     "repo": "Otzaria/otzaria-library",
+    "as_of": "2026-11-29 12:47:53 UTC",
     "rows": [
       {
-        "number": 1704,
-        "title": "תיקון סמני ההערות במאמר דבר תורה",
-        "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
-        "baseSha": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089",
+        "number": 1706,
+        "title": "מידע על ספרים מהאתר: חידושי חתם סופר על תלמוד ירושלמי בבא בתרא",
+        "head": "744ab952a1662b74eebd252ad1da6b8f1f66b7cb",
+        "baseSha": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
         "files": [
-          ".github/workflows/python-tests.yml",
-          "MoreBooks/ספרים/אוצריא/ספרי מוסר/אחרונים/הערות על מאמר דבר תורה.txt",
-          "test_maamar_dvar_torah_notes.py"
-        ]
-      },
-      {
-        "number": 1690,
-        "title": "בבא בתרא: תיאור קצר מאושר במקום המשך לא שלם",
-        "head": "0e8e6404fa553c1169cf81135e6d54e13daea10f",
-        "baseSha": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089",
-        "files": [
-          ".github/data/locked_metadata.tsv",
-          "ForDB/sefaria_metadata_changes.csv"
-        ]
-      },
-      {
-        "number": 1705,
-        "title": "דרשות ודרושים: תיאור המדף לפי הנוסח שאישר העורך",
-        "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
-        "baseSha": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089",
-        "files": [
-          "ForDB/sefaria_category_changes.csv"
+          "ForDB/book_info.csv",
+          "ForDB/book_info_identity.json"
         ]
       }
     ],
@@ -13420,7 +13459,6 @@
     ],
     "worker_b": [
       6158,
-      1535,
       5619,
       6129
     ],
@@ -13472,5 +13510,21 @@
       "status": "Explicit maintainer product decision requested; not a block on whole issue.",
       "evidence": "https://github.com/Otzaria/otzaria/issues/6162#issuecomment-7255376450"
     }
-  }
+  },
+  "maintainer_closed_after_review": [
+    {
+      "n": 6209,
+      "issue": 1535,
+      "reason": "Maintainer marked underlying issue completed: existing F5 action already covers need; new button declined.",
+      "url": "https://github.com/Otzaria/otzaria/issues/1535#issuecomment-7255973295",
+      "code": "Worker B verified feature symbols absent from dev341c5b72; no rebase or integration of PR code."
+    },
+    {
+      "n": 6211,
+      "issue": 1301,
+      "reason": "Maintainer explicitly declined double-click behavior and closed issue; reopening reserved for named maintainer disagreement.",
+      "url": "https://github.com/Otzaria/otzaria/issues/1301#issuecomment-7256001430",
+      "code": "Worker A verified setting/guard absent from dev341c5b72; no feature integration."
+    }
+  ]
 }
