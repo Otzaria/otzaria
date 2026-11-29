@@ -1,0 +1,29 @@
+{
+  "issue": 6288,
+  "status": "implementation_wip_no_pr",
+  "assigned": {
+    "login": "yom-chadash",
+    "at": "2026-11-29T17:37:50Z"
+  },
+  "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+  "finding": "Inner generic touch long-press competes with ancestor SelectableRegion; preserve-selection recognizer does not join without a selection.",
+  "design": "Explicit TouchLongPressBehavior.selectText opt-in in both readers and AppSelectionArea, with package default openMenu. Only touch is omitted from generic long-press; existing-selection, pen and right-click handlers retained.",
+  "verification": "No runtime execution yet. Planned actual selected-content, drag, scroll, touch/pen/mouse/default controls and reader wiring. CI required; no hardware claim.",
+  "pendingRelatedIssues": [
+    6308,
+    6303,
+    2835
+  ],
+  "publication": {
+    "branch": "codex/6288-touch-selection-wip-20261129",
+    "head": "c1358cf61acda36521e92617b90bca4f6902051c",
+    "tree": "c7b6f819553f0bdb53d23bd6e47e62dfc0e66165",
+    "pr": null
+  },
+  "testsWritten": {
+    "package": 10,
+    "appSelectionArea": 6,
+    "readerIntegration": "not yet written",
+    "runtime": "not run"
+  }
+}

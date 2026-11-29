@@ -88,14 +88,57 @@
   "pr": {
     "number": 6314,
     "url": "https://github.com/Otzaria/otzaria/pull/6314",
-    "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
-    "tree": "10967205a56db50cfaf8d3568cb88fd27e73ccc3",
-    "draft": true
+    "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
+    "tree": "42f13d31f9fc3c9f75a8afc2910ad58c83453528",
+    "draft": true,
+    "state": "draft_ci_pending"
   },
   "overlap6307": {
     "head": "ab266feee65636d2033e63be64d9baf561b8b256",
     "file": "lib/search/view/search_results_layout.dart",
     "review": "Menu collapse threshold and query label measurement do not touch preview admission or eye action; preserve both changes when integrating",
     "method": "Remote hunk comparison; no local merge-tree"
+  },
+  "ciImportFix": {
+    "oldHead": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
+    "job": 141429631675,
+    "errors": 2,
+    "cause": "ValueListenable missing import in two fixtures",
+    "change": "foundation show ValueListenable only",
+    "reviewer": "worker_b",
+    "productionChanged": false,
+    "assertionsChanged": false
+  },
+  "latestCiFailure": {
+    "job": 141433578966,
+    "run": 46290581035,
+    "geometry": [
+      "ordinary 360 left=-54.94140625",
+      "semantic 360 same"
+    ],
+    "pendingTimers": [
+      "semantic preview disabled360",
+      "semantic preview disabled800"
+    ],
+    "newCasesPassed": 16,
+    "newCasesFailed": 4,
+    "automaticRetrySameFailures": true,
+    "geometryDiagnosis": "Proposed fixture timing: wait for AppTokens.animPanelSlide after target and isOpen established before measuring unchanged bounds. No production edit.",
+    "smallScreens": {
+      "jobs": [
+        141433578971,
+        141433578889
+      ],
+      "test": "small_screens_overflow_test: portrait320×568 search",
+      "error": "RenderFlex overflowed by38px",
+      "fix": "Move extra trailing controls to existing AppTopBar secondary row below600; keep eye and query primary. Same responsive action structure as6307@9b4ba355 without its export feature or query changes.",
+      "status": "candidate_unverified"
+    }
+  },
+  "testCases": 29,
+  "responsiveFixReview": {
+    "reviewer": "worker_b",
+    "status": "clean_static_review",
+    "commit": "0e606e48b4cd25fc440a4beed26b59c525017c33"
   }
 }
