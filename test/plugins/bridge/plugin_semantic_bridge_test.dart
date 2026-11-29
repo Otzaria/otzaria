@@ -38,9 +38,24 @@ Matcher _rpcError(String code) => throwsA(
   predicate((Object? error) => '$error'.contains(code), 'error with $code'),
 );
 
+class _ObservedBackend extends FakeBackend {
+  final nearestStarted = Completer<void>();
+
+  @override
+  Future<engine.SemanticNearestResponse> nearest(
+    engine.SemanticNearestInput input, {
+    required SemanticCancelHandle cancel,
+  }) {
+    // The fake records the input before waiting for searchGate.
+    final response = super.nearest(input, cancel: cancel);
+    if (!nearestStarted.isCompleted) nearestStarted.complete();
+    return response;
+  }
+}
+
 void main() {
   late Directory root;
-  late FakeBackend backend;
+  late _ObservedBackend backend;
   late FakeConsentStore consent;
   late SemanticSearchRepository repository;
   late int indexGeneration;
@@ -91,7 +106,7 @@ void main() {
   setUp(() async {
     root = Directory.systemTemp.createTempSync('plugin_semantic_');
     installModelFiles(root);
-    backend = FakeBackend()..vectors = installedV30;
+    backend = _ObservedBackend()..vectors = installedV30;
     consent = FakeConsentStore();
     indexGeneration = 0;
     catalogIsCurrent = true;
@@ -270,11 +285,9 @@ void main() {
   });
 
   test('countTokens', () async {
-    final counts =
-        await bridge().handle('countTokens', {
-              'texts': ['אב', 'אבגד'],
-            }, eventSink: null)
-            as Map;
+    final counts = await bridge().handle('countTokens', {
+      'texts': ['אב', 'אבגד'],
+    }, eventSink: null) as Map;
     expect(counts['counts'], [4, 6]);
     expect(counts['queryMaxTokens'], 256);
     expect(counts['overheadTokens'], 2);
@@ -287,13 +300,11 @@ void main() {
     );
     final plugin = bridge();
 
-    final first =
-        await plugin.handle(
-              'getCoveredBooks',
-              const {},
-              eventSink: null,
-            )
-            as Map;
+    final first = await plugin.handle(
+      'getCoveredBooks',
+      const {},
+      eventSink: null,
+    ) as Map;
     await plugin.handle('getCoveredBooks', const {}, eventSink: null);
     expect(backend.calls.where((call) => call == 'coveredBooks'), hasLength(1));
     expect((first['books'] as List).single['bookId'], 'ברכות');
@@ -303,9 +314,11 @@ void main() {
       filePaths: [],
       setKey: 'set',
     );
-    final second =
-        await plugin.handle('getCoveredBooks', const {}, eventSink: null)
-            as Map;
+    final second = await plugin.handle(
+      'getCoveredBooks',
+      const {},
+      eventSink: null,
+    ) as Map;
     expect(second['books'], isEmpty);
     expect(backend.calls.where((call) => call == 'coveredBooks'), hasLength(2));
   });
@@ -378,17 +391,33 @@ void main() {
   test('קטלוג שהוחלף בזמן הסריקה מבטל משלוח תוצאות', () async {
     await repository.ensureOpen();
     await pumpEventQueue();
-    backend.searchGate = Completer<void>();
-    final scan = expectLater(
-      nearest(bridge(), _streamId(1)),
-      _rpcError('error.unavailable'),
-    );
-    await pumpEventQueue();
-    expect(backend.nearestInputs, hasLength(1));
-    catalogIsCurrent = false;
-    backend.searchGate!.complete();
-    await scan;
-    expect(chunkTypes(_streamId(1)), ['progress']);
+    final library = Completer<void>();
+    final search = Completer<void>();
+    backend.searchGate = search;
+    final plugin = bridge(bookGate: library.future);
+    final scan = nearest(plugin, _streamId(1));
+    final cancelled = expectLater(scan, _rpcError('error.unavailable'));
+    try {
+      await pumpEventQueue();
+      expect(backend.nearestInputs, isEmpty);
+      library.complete();
+      await Future.any<void>([
+        backend.nearestStarted.future,
+        scan.then<void>((_) {
+          fail('The scan ended before reaching the backend');
+        }),
+      ]);
+      expect(backend.nearestInputs, hasLength(1));
+      catalogIsCurrent = false;
+      search.complete();
+      await cancelled;
+      expect(chunkTypes(_streamId(1)), ['progress']);
+    } finally {
+      plugin.release();
+      if (!library.isCompleted) library.complete();
+      if (!search.isCompleted) search.complete();
+      await cancelled;
+    }
   });
 
   test('חסם הזמן חל גם כשספרייה עדיין נטענת', () async {
