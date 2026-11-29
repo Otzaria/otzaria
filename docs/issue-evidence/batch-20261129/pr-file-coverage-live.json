@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 18:21:28 UTC",
+  "as_of": "2026-11-29 18:24:46 UTC",
   "rows": [
     {
       "number": 6320,
@@ -144,14 +144,17 @@
     {
       "number": 6314,
       "title": "חיפוש: תצוגה מקדימה גם כשהחלונית צרה",
-      "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
+      "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
+        "docs/screenshots/issue-6080-ci/after-semantic-320.png",
+        "docs/screenshots/issue-6080-ci/before-semantic-320.png",
         "lib/app_scope/external_activation_service.dart",
         "lib/search/view/search_results_layout.dart",
         "lib/search/view/tantivy_search_results.dart",
         "lib/semantic_search/view/semantic_search_results_screen.dart",
+        "lib/semantic_search/view/widgets/semantic_result_card.dart",
         "lib/settings/engine/settings_repository.dart",
         "test/app_scope/external_activation_service_test.dart",
         "test/find_ref/find_ref_personal_books_refresh_test.dart",
@@ -173,7 +176,7 @@
         "tool/signing/tests/test_release_signing.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 18:04:18 UTC"
+      "checked_at": "2026-11-29 18:24:46 UTC"
     },
     {
       "number": 6313,
