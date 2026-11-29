@@ -195,17 +195,25 @@ void main() {
     testWidgets('דלג למקום חוזר מחיפוש, ממקד ומנווט ברוחב $width', (
       tester,
     ) async {
-      final tab = await _show(tester, TextBook(title: 'ספר בדיקה'), width: width);
+      final tab = await _show(
+        tester,
+        TextBook(title: 'ספר בדיקה'),
+        width: width,
+      );
       await _tapAction(tester, 'חיפוש');
       expect(
-        tester.widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader))
-            .controller.index,
+        tester
+            .widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader))
+            .controller
+            .index,
         2,
       );
       await _tapAction(tester, 'דלג למקום');
       expect(
-        tester.widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader))
-            .controller.index,
+        tester
+            .widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader))
+            .controller
+            .index,
         0,
       );
       final field = find.widgetWithText(TextField, 'איתור כותרת...');
@@ -247,7 +255,9 @@ void main() {
       (tab.sourceTab.bloc.state as TextBookLoaded).activeCommentators,
       ['בחירת המקור'],
     );
-    final saved = await tester.runAsync(() => TextBookPerBookSettings.load(book));
+    final saved = await tester.runAsync(
+      () => TextBookPerBookSettings.load(book),
+    );
     expect(saved?.commentatorsTabSelection, expected);
     expect(saved?.activeCommentators, isNull);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -327,7 +337,8 @@ void main() {
         settleFiles: false,
       );
       await _tapAction(tester, 'סדר מפרשים לפי דורות');
-      tester.widget<CommentaryListBase>(find.byType(CommentaryListBase))
+      tester
+          .widget<CommentaryListBase>(find.byType(CommentaryListBase))
           .onSelectedCommentatorsOverrideChanged!(['לא מסווג', 'רמב"ן']);
       await tester.pump();
       release.complete();
@@ -398,5 +409,4 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
-
 }

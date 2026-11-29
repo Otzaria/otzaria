@@ -23,6 +23,7 @@ import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
+
 import '../helpers/memory_settings_cache.dart';
 
 class _FakeSettingsBloc extends Bloc<SettingsEvent, SettingsState>
@@ -99,7 +100,6 @@ void main() {
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
 
-
   for (final width in [360.0, 1600.0]) {
     testWidgets('6162 דלג למקום חוזר לניווט וממקד במפרשי PDF: $width', (
       tester,
@@ -151,14 +151,18 @@ void main() {
       await tester.pumpAndSettle();
       await _tapQuickAction(tester, 'חיפוש');
       expect(
-        tester.widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader))
-            .controller.index,
+        tester
+            .widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader))
+            .controller
+            .index,
         2,
       );
       await _tapQuickAction(tester, 'דלג למקום');
       expect(
-        tester.widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader))
-            .controller.index,
+        tester
+            .widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader))
+            .controller
+            .index,
         0,
       );
       final field = find.widgetWithText(TextField, 'איתור כותרת...');
@@ -171,7 +175,8 @@ void main() {
       await tester.tap(find.widgetWithText(NavTreeTile, 'פרק ב'));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel))
+        tester
+            .widget<PdfCommentaryPanel>(find.byType(PdfCommentaryPanel))
             .lineStartOverride,
         10,
       );

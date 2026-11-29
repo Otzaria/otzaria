@@ -173,10 +173,12 @@ void main() {
       tester,
       language: SettingsLanguage.english,
     );
-    final goIcon = find.descendant(
-      of: find.byTooltip('Go to location'),
-      matching: find.byType(Icon),
-    ).first;
+    final goIcon = find
+        .descendant(
+          of: find.byTooltip('Go to location'),
+          matching: find.byType(Icon),
+        )
+        .first;
     Focus.of(tester.element(goIcon)).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
