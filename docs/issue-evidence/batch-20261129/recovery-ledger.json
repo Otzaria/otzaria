@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 17:58:49 UTC",
+  "as_of_utc": "2026-11-29 18:07:34 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -5870,13 +5870,13 @@
         }
       ],
       "current_feature_validation": {
-        "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
+        "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
         "resolver_sqlite_passed": 19,
-        "ui_passed": 12,
-        "ui_failed": 1,
-        "failure": "find.text('71') matchesbothsearchEditableText andsubtitleText. Narrowfinder tosubtitleText whilepreservingonesubtitlerow+searchquery assertions.",
-        "production_failure_claimed": false,
-        "status": "Priorheadproof; correctedca3 published andawaitsnewCI."
+        "ui_passed": 13,
+        "first_attempt": true,
+        "validated_by": "Worker A final job logs",
+        "local_execution_claimed": false,
+        "status": "All32featurecases passed; shard2 still in progress; Draft retained."
       },
       "repair_update": {
         "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
@@ -5975,6 +5975,16 @@
             "conclusion": "skipped"
           }
         ]
+      },
+      "actual_job_failure": {
+        "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+        "run": 46290342913,
+        "job": 141432351801,
+        "conclusion": "cancelled",
+        "aggregate_result_job": 141441398974,
+        "aggregate_result": "failure",
+        "observed_at": "2026-11-29 18:07:34 UTC",
+        "status": "Owner diagnosing completed job log; Draft retained; all32featurecases independently passed elsewhere."
       }
     },
     {
@@ -5987,7 +5997,7 @@
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "owner": "worker_b",
@@ -6002,8 +6012,23 @@
       ],
       "validation": {
         "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
-        "result": "External fixture cleanup correction preserved after worker B review; new-head CI in progress.",
-        "local_execution_claimed": false
+        "main_run": 46291394855,
+        "qa_run": 46291394912,
+        "result": "All current-head applicable workflows and actual jobs passed. 33 new feature tests passed first attempt; Ready transition occurred externally and was independently verified.",
+        "repository_tests": 16,
+        "repository_job": 141435689902,
+        "ui_tests": 17,
+        "ui_job": 141435689933,
+        "first_attempt": true,
+        "local_execution_claimed": false,
+        "checks": {
+          "total": 44,
+          "success": 39,
+          "legitimate_skips": 5,
+          "pending": 0
+        },
+        "root_verified_at": "2026-11-29 18:07:34 UTC",
+        "ready_transition_by": "External actor"
       },
       "workflows": [
         {
@@ -6088,27 +6113,273 @@
           "attempt": 1
         }
       ],
-      "checks": null,
-      "pending": [
+      "checks": [
         {
-          "id": 46291394912,
-          "workflow_id": 408657591,
-          "name": "Reporting QA",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
+          "id": 141441128070,
+          "name": "Automerge #${{ matrix.pr }}",
+          "status": "completed",
+          "conclusion": "skipped"
         },
         {
-          "id": 46291394855,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
+          "id": 141441127712,
+          "name": "Find PRs to check",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "id": 141440820951,
+          "name": "CI result",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435716597,
+          "name": "Native updater and download assistant (macOS)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "id": 141435716550,
+          "name": "Native updater and download assistant (Linux)",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "id": 141435689933,
+          "name": "Test (shard 3/5)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435689921,
+          "name": "Build (Windows)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435689906,
+          "name": "Test (shard 1/5)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435689904,
+          "name": "Test (shard 4/5)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435689902,
+          "name": "Test (shard 0/5)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435689880,
+          "name": "Test (shard 2/5)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435689875,
+          "name": "Detect native changes",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435689864,
+          "name": "Build (Linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435689858,
+          "name": "Test (Windows)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435689846,
+          "name": "Goldens (Windows)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435665221,
+          "name": "gate / run-ci label",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435664886,
+          "name": "Analyze",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435657913,
+          "name": "policy, keyring and key expiry",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435657908,
+          "name": "unit tests (windows-latest)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435657870,
+          "name": "unit tests (macos-latest)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435657846,
+          "name": "unit tests (ubuntu-latest)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435604099,
+          "name": "Linux RPM (bookworm x64 (as the release build))",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435604096,
+          "name": "Windows (windows-11-arm)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435604075,
+          "name": "Linux RPM (bookworm arm64 (as the release build))",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435604063,
+          "name": "Linux RPM (ubuntu host)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435604046,
+          "name": "Android APK",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435604044,
+          "name": "Windows (windows-latest)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435604017,
+          "name": "macOS",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435599949,
+          "name": "published Windows install tree",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435599885,
+          "name": "published APK verifies against the production keyring",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435599826,
+          "name": "published RPM signed in the release build container",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435599812,
+          "name": "published macOS app bundle",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435597128,
+          "name": "Reporting forms, storage and visual QA (Linux)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435574278,
+          "name": "gate / run-ci label",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435573915,
+          "name": "gate / run-ci label",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435573827,
+          "name": "Golden image changes",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435573753,
+          "name": "gate / run-ci label",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435573572,
+          "name": "no private keys in the tree or in the pull request history",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435573499,
+          "name": "pubspec.lock changes",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435573374,
+          "name": "ui_lint baseline growth",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435573331,
+          "name": "hosted package metadata is coherent",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435573188,
+          "name": "gate / run-ci label",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 141435567667,
+          "name": "Rerun gated workflows",
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "id": 141435566657,
+          "name": "Drop labels on push",
+          "status": "completed",
+          "conclusion": "success"
         }
       ],
+      "pending": [],
       "bad": [],
       "ci_repair": {
         "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941",
@@ -6167,7 +6438,7 @@
         "author_attribution": "External actor, not our team"
       },
       "actual_jobs": {
-        "as_of": "2026-11-29 17:57:58 UTC",
+        "as_of": "2026-11-29 18:05:29 UTC",
         "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
         "run": 46291394855,
         "jobs": [
@@ -6192,8 +6463,8 @@
           {
             "id": 141435689858,
             "name": "Test (Windows)",
-            "status": "in_progress",
-            "conclusion": null
+            "status": "completed",
+            "conclusion": "success"
           },
           {
             "id": 141435689864,
@@ -6210,38 +6481,38 @@
           {
             "id": 141435689880,
             "name": "Test (shard 2/5)",
-            "status": "in_progress",
-            "conclusion": null
+            "status": "completed",
+            "conclusion": "success"
           },
           {
             "id": 141435689902,
             "name": "Test (shard 0/5)",
-            "status": "in_progress",
-            "conclusion": null
+            "status": "completed",
+            "conclusion": "success"
           },
           {
             "id": 141435689904,
             "name": "Test (shard 4/5)",
-            "status": "in_progress",
-            "conclusion": null
+            "status": "completed",
+            "conclusion": "success"
           },
           {
             "id": 141435689906,
             "name": "Test (shard 1/5)",
-            "status": "in_progress",
-            "conclusion": null
+            "status": "completed",
+            "conclusion": "success"
           },
           {
             "id": 141435689921,
             "name": "Build (Windows)",
-            "status": "in_progress",
-            "conclusion": null
+            "status": "completed",
+            "conclusion": "success"
           },
           {
             "id": 141435689933,
             "name": "Test (shard 3/5)",
-            "status": "in_progress",
-            "conclusion": null
+            "status": "completed",
+            "conclusion": "success"
           },
           {
             "id": 141435716550,
@@ -6254,6 +6525,12 @@
             "name": "Native updater and download assistant (macOS)",
             "status": "completed",
             "conclusion": "skipped"
+          },
+          {
+            "id": 141440820951,
+            "name": "CI result",
+            "status": "completed",
+            "conclusion": "success"
           }
         ]
       }
@@ -6263,7 +6540,7 @@
       "number": 6314,
       "title": "חיפוש: תצוגה מקדימה גם כשהחלונית צרה",
       "url": "https://github.com/Otzaria/otzaria/pull/6314",
-      "head": "168932c789fecf48602257d5812077ac0fc5c379",
+      "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
       "branch": "codex/6080-narrow-search-preview-wip-20261129",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -6278,9 +6555,9 @@
       "scope": "Preview atnarrowavailablewidth insteadofsilentlyopeningbook; preserveexistingpreviewpreference/actions.20newcases.",
       "review": "WorkerB clean; existingoverlap5740reviewed; new6307menu threshold/querylabelhunk disjointfrompreview/resultsBuilder.",
       "validation": {
-        "head": "168932c789fecf48602257d5812077ac0fc5c379",
-        "result": "Reviewedimport-onlyfixpublished;actualnewheadCIpending. No localexecutionclaim.",
-        "tests_prepared": 20,
+        "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
+        "tests_prepared": 29,
+        "result": "Combined production layout and fixture correction reviewed by B; actual new-head CI in progress.",
         "local_execution_claimed": false
       },
       "dependencies": [
@@ -6288,43 +6565,7 @@
       ],
       "workflows": [
         {
-          "id": 46290581172,
-          "workflow_id": 434454107,
-          "name": "Signing Guard",
-          "event": "pull_request",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46290581141,
-          "workflow_id": 434462650,
-          "name": "Signing Native Smoke",
-          "event": "pull_request",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46290581118,
-          "workflow_id": 408208404,
-          "name": "UI Baseline Guard",
-          "event": "pull_request",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46290581109,
-          "workflow_id": 434478326,
-          "name": "Signing Real Artifacts Smoke",
-          "event": "pull_request",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46290581070,
+          "id": 46292934290,
           "workflow_id": 373160337,
           "name": "Lockfile Guard",
           "event": "pull_request",
@@ -6333,7 +6574,25 @@
           "attempt": 1
         },
         {
-          "id": 46290581035,
+          "id": 46292934268,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46292934264,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46292934251,
           "workflow_id": 273936694,
           "name": "Flutter Tests",
           "event": "pull_request",
@@ -6342,7 +6601,16 @@
           "attempt": 1
         },
         {
-          "id": 46290581027,
+          "id": 46292934221,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46292934218,
           "workflow_id": 408208406,
           "name": "Goldens Guard",
           "event": "pull_request",
@@ -6351,7 +6619,16 @@
           "attempt": 1
         },
         {
-          "id": 46290578587,
+          "id": 46292934214,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46292931281,
           "workflow_id": 420045994,
           "name": "PR labels",
           "event": "pull_request_target",
@@ -6363,9 +6640,27 @@
       "checks": null,
       "pending": [
         {
-          "id": 46290581035,
+          "id": 46292934264,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46292934251,
           "workflow_id": 273936694,
           "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46292934214,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
           "event": "pull_request",
           "status": "in_progress",
           "conclusion": null,
@@ -6394,6 +6689,10 @@
         {
           "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
           "recorded_at": "2026-11-29 17:37:56 UTC"
+        },
+        {
+          "head": "168932c789fecf48602257d5812077ac0fc5c379",
+          "recorded_at": "2026-11-29 18:04:18 UTC"
         }
       ],
       "validation_history": [
@@ -6403,138 +6702,56 @@
           "tests_prepared": 20,
           "result": "Draft/run-ci;actualCIstarted, no localexecutionclaim.",
           "local_execution_claimed": false
+        },
+        {
+          "head": "168932c789fecf48602257d5812077ac0fc5c379",
+          "result": "Reviewedimport-onlyfixpublished;actualnewheadCIpending. No localexecutionclaim.",
+          "tests_prepared": 20,
+          "local_execution_claimed": false
         }
       ],
-      "workflow_inventory_as_of": "2026-11-29 17:51:31 UTC",
-      "actual_job_failure": {
-        "head": "168932c789fecf48602257d5812077ac0fc5c379",
-        "run": 46290581035,
-        "job": 141433578966,
-        "shard": "2/5",
-        "observed_at": "2026-11-29 17:52:12 UTC",
-        "status": "Worker C notified to diagnose completed job log; Draft maintained.",
-        "diagnosis": "4 reproducible failures including built-in retry: two 360px preview geometry bounds (left -54.94), two pending timers with semantic preview disabled at 360/800. 16/20 new cases passed. Worker C investigates geometry; worker B reviewing timer fixture. No blind rerun or weakened assertions.",
-        "geometry_diagnosis": {
-          "as_of": "2026-11-29 17:55:03 UTC",
-          "status": "Proposed fixture timing correction awaiting peer review and CI",
-          "finding": "AdaptiveSidePane uses a 300ms AnimatedSlide at 360px. Async book discovery can start animation near the final discovery-pump frames; existing helper measures immediately when target first appears. 799/800/1000 cases pass. Preserve final bounds/overflow assertions and synchronize with actual product animation."
-        },
-        "additional_production_failure": {
-          "as_of": "2026-11-29 17:56:33 UTC",
-          "shard": 4,
-          "test": "small_screens_overflow_test: phone 320x568 search",
-          "finding": "Existing real-search fixture reports 38px RenderFlex overflow including retry after showing the eye action at all widths.",
-          "status": "Worker C preparing scoped responsive layout correction, coordinating AppTopBar second row with external6307; preserve existing test."
-        },
-        "windows": {
-          "job": 141433578889,
-          "finding": "Same existing 320x568 search RenderFlex overflow, no additional failure signature.",
-          "passed": 3762,
-          "failed": 1,
-          "skipped": 7
-        },
-        "semantic_timer": {
-          "review": "Worker B",
-          "finding": "SemanticDwellTracker is reset in existing open-book tests; add same cleanup in finally, no clock advancement or assertion change.",
-          "status": "Proposed patch"
-        }
-      },
-      "actual_jobs": {
-        "as_of": "2026-11-29 17:57:58 UTC",
-        "head": "168932c789fecf48602257d5812077ac0fc5c379",
-        "run": 46290581035,
-        "jobs": [
-          {
-            "id": 141433554057,
-            "name": "Analyze",
-            "status": "completed",
-            "conclusion": "success"
+      "workflow_inventory_as_of": "2026-11-29 18:04:18 UTC",
+      "ci_failure_history": [
+        {
+          "head": "168932c789fecf48602257d5812077ac0fc5c379",
+          "run": 46290581035,
+          "job": 141433578966,
+          "shard": "2/5",
+          "observed_at": "2026-11-29 17:52:12 UTC",
+          "status": "Worker C notified to diagnose completed job log; Draft maintained.",
+          "diagnosis": "4 reproducible failures including built-in retry: two 360px preview geometry bounds (left -54.94), two pending timers with semantic preview disabled at 360/800. 16/20 new cases passed. Worker C investigates geometry; worker B reviewing timer fixture. No blind rerun or weakened assertions.",
+          "geometry_diagnosis": {
+            "as_of": "2026-11-29 17:55:03 UTC",
+            "status": "Proposed fixture timing correction awaiting peer review and CI",
+            "finding": "AdaptiveSidePane uses a 300ms AnimatedSlide at 360px. Async book discovery can start animation near the final discovery-pump frames; existing helper measures immediately when target first appears. 799/800/1000 cases pass. Preserve final bounds/overflow assertions and synchronize with actual product animation."
           },
-          {
-            "id": 141433554314,
-            "name": "gate / run-ci label",
-            "status": "completed",
-            "conclusion": "success"
+          "additional_production_failure": {
+            "as_of": "2026-11-29 17:56:33 UTC",
+            "shard": 4,
+            "test": "small_screens_overflow_test: phone 320x568 search",
+            "finding": "Existing real-search fixture reports 38px RenderFlex overflow including retry after showing the eye action at all widths.",
+            "status": "Worker C preparing scoped responsive layout correction, coordinating AppTopBar second row with external6307; preserve existing test."
           },
-          {
-            "id": 141433578876,
-            "name": "Detect native changes",
-            "status": "completed",
-            "conclusion": "success"
+          "windows": {
+            "job": 141433578889,
+            "finding": "Same existing 320x568 search RenderFlex overflow, no additional failure signature.",
+            "passed": 3762,
+            "failed": 1,
+            "skipped": 7
           },
-          {
-            "id": 141433578889,
-            "name": "Test (Windows)",
-            "status": "completed",
-            "conclusion": "failure"
-          },
-          {
-            "id": 141433578890,
-            "name": "Build (Linux)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141433578946,
-            "name": "Build (Windows)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141433578966,
-            "name": "Test (shard 2/5)",
-            "status": "completed",
-            "conclusion": "failure"
-          },
-          {
-            "id": 141433578971,
-            "name": "Test (shard 4/5)",
-            "status": "completed",
-            "conclusion": "failure"
-          },
-          {
-            "id": 141433578983,
-            "name": "Test (shard 0/5)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141433579015,
-            "name": "Test (shard 1/5)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141433579102,
-            "name": "Test (shard 3/5)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141433579115,
-            "name": "Goldens (Windows)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141433599966,
-            "name": "Native updater and download assistant (macOS)",
-            "status": "completed",
-            "conclusion": "skipped"
-          },
-          {
-            "id": 141433600053,
-            "name": "Native updater and download assistant (Linux)",
-            "status": "completed",
-            "conclusion": "skipped"
-          },
-          {
-            "id": 141438484322,
-            "name": "CI result",
-            "status": "completed",
-            "conclusion": "failure"
+          "semantic_timer": {
+            "review": "Worker B",
+            "finding": "SemanticDwellTracker is reset in existing open-book tests; add same cleanup in finally, no clock advancement or assertion change.",
+            "status": "Proposed patch"
           }
-        ]
+        }
+      ],
+      "repair_update": {
+        "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
+        "scope": "3 files: second action row below600px; preview final-bounds measurement after product300msanimation; SemanticDwellTracker reset in finally;9additionalcontrols. Existing small-screen overflow assertion unchanged.",
+        "production_fix": true,
+        "fixture_fixes": true,
+        "manual_rerun": false
       }
     }
   ],
@@ -13548,7 +13765,7 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 17:37:56 UTC",
+    "as_of": "2026-11-29 18:07:34 UTC",
     "managed_total": 55,
     "open_ready": 33,
     "open_draft": 3,
@@ -13581,7 +13798,11 @@
     ],
     "integrated_via_rebase_and_manual_close": 3,
     "closed_without_integration": 4,
-    "closed_by_product_decision": 2
+    "closed_by_product_decision": 2,
+    "managed": 55,
+    "open": 36,
+    "ready": 34,
+    "draft": 2
   },
   "outside_queue_outcomes": {
     "1301": {
@@ -13867,7 +14088,8 @@
     "worker_a_3855": {
       "head": "48fe4cd77fdcc5d891455d73b2a9cffce5f1ba65",
       "status": "Production WIP backed up; tests and lifecycle review in progress; no PR; publish after6310 verification.",
-      "review": "Worker B settings/layout, worker C menu/tour"
+      "review": "B settings/main/titlebar clean; C found record comparison closing menu on every rebuild; focused fix and control test prepared in memory, awaiting new WIP commit.",
+      "local_execution_claimed": false
     },
     "worker_b_4614": {
       "head": "f9223e923a4f032dca57957bf83ac53f1e2e967a",
@@ -18121,12 +18343,2332 @@
     }
   },
   "ready_ci_metadata_audit": {
-    "as_of": "2026-11-29 15:52:07 UTC",
-    "checked_ready_prs": 29,
-    "new_failure_or_pending": 0,
-    "unconfigured_repository": "Otzaria/flutter-quill#1",
-    "superseded_cancellations": 15,
-    "note": "Initial check-run listing includes cancelled older runs. Workflow histories keyed by workflow_id+event, sorted by created_at then descending runid, verify later successful runs for those gates. No reruns or mutations performed."
+    "as_of": "2026-11-29 18:01:42 UTC",
+    "count": 33,
+    "rows": [
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6225,
+        "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
+        "runs": [
+          {
+            "id": 46223672376,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46223672339,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46223672312,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46223672252,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46223672211,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46223671360,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46223671329,
+            "name": "Windows WebView2 Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46223671295,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6224,
+        "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
+        "runs": [
+          {
+            "id": 46235695017,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46223548890,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46223548519,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46223548508,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46223548490,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46223538569,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46223538473,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46223538407,
+            "name": "Windows WebView2 Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6223,
+        "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
+        "runs": [
+          {
+            "id": 46285491416,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46282793420,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46282793377,
+            "name": "Installed plugin resource scenario",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46282793367,
+            "name": "Signing Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46282793300,
+            "name": "Signing Real Artifacts Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46282793292,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46282793287,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46282793274,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46282793272,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46282793247,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46282793239,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46282793226,
+            "name": "Performance probe tools",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46282793213,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46282793209,
+            "name": "Signing Native Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46282790652,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6222,
+        "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
+        "runs": [
+          {
+            "id": 46235776370,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46222040385,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46222040168,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46222040135,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46222040094,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46222033938,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46222033914,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6221,
+        "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
+        "runs": [
+          {
+            "id": 46235691816,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46220720362,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46220720117,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46220720109,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46220720090,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46220712705,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46220712682,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46220712673,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46220712662,
+            "name": "Installed plugin resource scenario",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46220712612,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6220,
+        "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
+        "runs": [
+          {
+            "id": 46239372475,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46237217400,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46237217358,
+            "name": "Performance probe tools",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46237217326,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46237217324,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46237217299,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46237217287,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46237217285,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46237217281,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46237217262,
+            "name": "Installed plugin resource scenario",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46237217260,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46237215532,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6217,
+        "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
+        "runs": [
+          {
+            "id": 46235772609,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46219119683,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46219119364,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46219119250,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46219119199,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46219110708,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6216,
+        "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
+        "runs": [
+          {
+            "id": 46235689063,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46218644184,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46218643915,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46218643821,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46218643816,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46218640126,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46218640009,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6215,
+        "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
+        "runs": [
+          {
+            "id": 46218027369,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46218027368,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46218026829,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46218026789,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46218026767,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46218016407,
+            "name": "Windows WebView2 Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46218015683,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46218015680,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6212,
+        "head": "110befba42b58814127caf681cb4acea1f7b2f93",
+        "runs": [
+          {
+            "id": 46235768397,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46216602684,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46216602302,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46216602276,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46216602274,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46216589276,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46216589208,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46216589098,
+            "name": "Performance probe tools",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46216589090,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46216589079,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46216589075,
+            "name": "Installed plugin resource scenario",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46216589053,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6210,
+        "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
+        "runs": [
+          {
+            "id": 46277731207,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46275364902,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275364873,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275364855,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275364794,
+            "name": "Signing Real Artifacts Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275364779,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275364772,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275364763,
+            "name": "Signing Native Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275364754,
+            "name": "Signing Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275362688,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6208,
+        "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
+        "runs": [
+          {
+            "id": 46216151624,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46214367134,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46214366795,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46214366721,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46214366718,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46214363058,
+            "name": "Windows WebView2 Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46214362887,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46214362875,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6207,
+        "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
+        "runs": [
+          {
+            "id": 46214190750,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46214190749,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46214190748,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46214190707,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46214190666,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46214189886,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 3
+          },
+          {
+            "id": 46214189816,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6205,
+        "head": "63e47b5da148eba210c58f10a91e93794de61908",
+        "runs": [
+          {
+            "id": 46213907635,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46212470316,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46212470309,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46212470289,
+            "name": "Windows WebView2 Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46212470272,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46212470228,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46212470216,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46212470093,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6204,
+        "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
+        "runs": [
+          {
+            "id": 46214960894,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46213520666,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46213520604,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46213520587,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46213520583,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46213520581,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46213518397,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6202,
+        "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
+        "runs": [
+          {
+            "id": 46209236889,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46209236854,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46209236545,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46209236491,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46209236422,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46209232740,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 3
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/flutter-quill",
+        "number": 1,
+        "head": "de9bf2658dddd5bea63f895d6cab3691323a0c9f",
+        "runs": [],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6243,
+        "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
+        "runs": [
+          {
+            "id": 46242033394,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46240449405,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46240449264,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46240449261,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46240449161,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46240441710,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46240441685,
+            "name": "Windows WebView2 Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6244,
+        "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
+        "runs": [
+          {
+            "id": 46256009651,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46254242861,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46254242436,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46254242426,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46254242419,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46253950757,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46253950617,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6251,
+        "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+        "runs": [
+          {
+            "id": 46248366542,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46246717959,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46246717750,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46246717749,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46246717704,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46246703049,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46246703025,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6254,
+        "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
+        "runs": [
+          {
+            "id": 46249902926,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46247696861,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46247696778,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46247696751,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46247696587,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46247696340,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          },
+          {
+            "id": 46247696329,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6259,
+        "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
+        "runs": [
+          {
+            "id": 46257189141,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46254573510,
+            "name": "Windows personal-book scan I/O regression",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46254573459,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46254573436,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46254573429,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46254573401,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46254572621,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6268,
+        "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+        "runs": [
+          {
+            "id": 46277228649,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46275286746,
+            "name": "Signing Real Artifacts Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275286745,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275286731,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275286726,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275286725,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275286715,
+            "name": "Signing Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275286711,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275286707,
+            "name": "Signing Native Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275284279,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6273,
+        "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
+        "runs": [
+          {
+            "id": 46277420869,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46275358970,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275358969,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275358961,
+            "name": "Signing Real Artifacts Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275358940,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275358937,
+            "name": "Signing Native Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275358935,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275358896,
+            "name": "Signing Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275358891,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275357240,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6278,
+        "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
+        "runs": [
+          {
+            "id": 46276940841,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46275148576,
+            "name": "Signing Native Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275148568,
+            "name": "Signing Real Artifacts Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275148474,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275148466,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275148457,
+            "name": "Signing Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275148447,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275148428,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275146082,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "number": 1707,
+        "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
+        "runs": [
+          {
+            "id": 46264214626,
+            "name": "Validate ForDB book names",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46264214608,
+            "name": "Python tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "number": 1716,
+        "head": "58d569ab9a2897c966829ee7047d499c0a762804",
+        "runs": [
+          {
+            "id": 46267663886,
+            "name": "Python tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46267663806,
+            "name": "Validate ForDB book names",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "number": 1722,
+        "head": "4285952891425a561c02e55710205e860bd786a2",
+        "runs": [
+          {
+            "id": 46268924996,
+            "name": "Python tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46268924990,
+            "name": "Validate ForDB book names",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6290,
+        "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "runs": [
+          {
+            "id": 46276851117,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46275098145,
+            "name": "Signing Real Artifacts Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275098055,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275098054,
+            "name": "Signing Native Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275098037,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275098036,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275098008,
+            "name": "Signing Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275098000,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46275095678,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6296,
+        "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+        "runs": [
+          {
+            "id": 46287481137,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46285764513,
+            "name": "Signing Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46285764481,
+            "name": "Signing Native Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46285764472,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46285764461,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46285764459,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46285764446,
+            "name": "Signing Real Artifacts Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46285764443,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46285764437,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46285761815,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6298,
+        "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
+        "runs": [
+          {
+            "id": 46280331534,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46278374786,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46278374733,
+            "name": "Signing Native Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46278374725,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46278374714,
+            "name": "Signing Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46278374676,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46278374650,
+            "name": "Signing Real Artifacts Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46278374635,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46278370966,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/SeforimLibrary",
+        "number": 168,
+        "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
+        "runs": [
+          {
+            "id": 46282407272,
+            "name": "contract",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46282407172,
+            "name": "CI - Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6304,
+        "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+        "runs": [
+          {
+            "id": 46289205129,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46286188558,
+            "name": "Signing Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46286188508,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46286188491,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46286188490,
+            "name": "Installed plugin resource scenario",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46286188476,
+            "name": "Signing Native Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46286188472,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46286188464,
+            "name": "Signing Real Artifacts Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46286188450,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46286188444,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46286188436,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46286188411,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46286188407,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46286186679,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      }
+    ],
+    "errors": [],
+    "method": "Latest workflow per workflow_id+event after created_at descending then id descending; metadata audit of previously validated unchanged Ready heads. No workflow reruns."
   },
   "latest_file_coverage": {
     "as_of": "2026-11-29 17:50:51 UTC",
