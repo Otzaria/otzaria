@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 
 sealed class TextBookEvent extends Equatable {
   const TextBookEvent();
@@ -253,16 +254,19 @@ class ClearHighlightedLine extends TextBookEvent {
 /// מחיל highlight מ-deep link על לשונית קיימת (כשהספר כבר פתוח).
 class ApplyMarkHighlight extends TextBookEvent {
   final String highlightText;
+  final TextHighlightRange? highlightRange;
   final int? permanentHighlightLine;
 
   const ApplyMarkHighlight({
     this.highlightText = '',
+    this.highlightRange,
     this.permanentHighlightLine,
   });
 
   @override
   List<Object?> get props => [
     highlightText,
+    highlightRange,
     permanentHighlightLine,
   ];
 }

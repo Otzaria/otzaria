@@ -10,6 +10,7 @@ import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_bloc.dart';
@@ -70,6 +71,12 @@ void main() {
           spacingValues: const {'0-1': '2'},
           commentators: ['רש"י'],
           highlightText: 'מקור',
+          highlightRange: const TextHighlightRange(
+            startLine: 1,
+            endLine: 3,
+            startOffset: 2,
+            endOffset: 4,
+          ),
           permanentHighlightLine: 1,
           initialSearchResultLines: loaded ? {99} : results,
           pinpointHighlight: 'מקור',
@@ -100,6 +107,15 @@ void main() {
           });
           expect(copy.spacingValues, {'0-1': '2'});
           expect(copy.highlightText, loaded ? 'מעודכן' : 'מקור');
+          expect(
+            copy.highlightRange,
+            TextHighlightRange(
+              startLine: loaded ? 7 : 1,
+              endLine: loaded ? 9 : 3,
+              startOffset: 2,
+              endOffset: 4,
+            ),
+          );
           expect(copy.permanentHighlightLine, loaded ? 7 : 1);
           expect(copy.initialSearchResultLines, results);
           expect(copy.pinpointHighlight, loaded ? 'מעודכן' : 'מקור');
@@ -436,9 +452,8 @@ void main() {
         ),
       );
       return await bloc.stream.firstWhere(
-            (s) => s is TextBookLoaded && s.fontSize == fontSize,
-          )
-          as TextBookLoaded;
+        (s) => s is TextBookLoaded && s.fontSize == fontSize,
+      ) as TextBookLoaded;
     }
 
     Future<PdfBookLoaded> loadPdf(PdfBookTab tab) async {
@@ -750,6 +765,12 @@ TextBookState _state(String phase, Set<int>? results) {
       searchMode: SearchMode.advanced,
       searchDistance: 4,
       highlightText: 'מעודכן',
+      highlightRange: const TextHighlightRange(
+        startLine: 7,
+        endLine: 9,
+        startOffset: 2,
+        endOffset: 4,
+      ),
       permanentHighlightLine: 7,
       searchResultLines: results,
       pinpointHighlightText: 'מעודכן',

@@ -6,6 +6,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/search/in_book_search_preferences.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -2039,6 +2040,69 @@ void main() {
     );
 
     group('הדגשה מ-deep link', () {
+      test('טווח שהגיע בזמן טעינה נשמר ברענון ומתנקה בביטול', () async {
+        final repository = _DelayedContentTextBookRepository();
+        final bloc = _createBloc(
+          repository: repository,
+          showPageShapeView: false,
+        );
+        addTearDown(bloc.close);
+        bloc.add(
+          const LoadContent(
+            fontSize: 18,
+            showSplitView: false,
+            removeNikud: false,
+            loadCommentators: false,
+          ),
+        );
+        await _waitFor(
+          () => repository.getBookContentCalls > 0,
+          description: 'תחילת טעינת הספר',
+        );
+        const range = TextHighlightRange(
+          startLine: 0,
+          endLine: 2,
+          startOffset: 5,
+          endOffset: 5,
+        );
+        bloc.add(
+          const ApplyMarkHighlight(
+            highlightText: 'ראשון\nאמצע\nאחרון',
+            permanentHighlightLine: 0,
+            highlightRange: range,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        repository.completeFullContent('לפני ראשון\nאמצע\nאחרון סוף');
+        await _waitFor(
+          () => bloc.state is TextBookLoaded,
+          description: 'הדגשת טווח אחרי טעינה',
+        );
+        expect((bloc.state as TextBookLoaded).highlightRange, range);
+        bloc.add(
+          const LoadContent(
+            fontSize: 19,
+            showSplitView: false,
+            removeNikud: false,
+            loadCommentators: false,
+            preserveState: true,
+          ),
+        );
+        await _waitFor(
+          () =>
+              bloc.state is TextBookLoaded &&
+              (bloc.state as TextBookLoaded).fontSize == 19,
+          description: 'רענון הספר',
+        );
+        expect((bloc.state as TextBookLoaded).highlightRange, range);
+        bloc.add(const ApplyMarkHighlight());
+        await _waitFor(
+          () => (bloc.state as TextBookLoaded).highlightText.isEmpty,
+          description: 'ביטול הדגשת הקישור',
+        );
+        expect((bloc.state as TextBookLoaded).highlightRange, isNull);
+      });
+
       test(
         'ApplyMarkHighlight מגדיר highlightText ו-permanentHighlightLine',
         () async {

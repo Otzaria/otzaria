@@ -9,6 +9,7 @@ import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/tabs/models/reading_tab_search_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.dart';
@@ -40,6 +41,7 @@ class TextBookTab extends OpenedTab {
 
   /// טקסט להדגשה בלבד — לא מפעיל חלונית חיפוש.
   final String highlightText;
+  final TextHighlightRange? highlightRange;
 
   /// שורה להדגשת רקע קבועה — מ-?mark deep link.
   final int? permanentHighlightLine;
@@ -199,6 +201,7 @@ class TextBookTab extends OpenedTab {
     this.searchOrigin = InBookSearchOrigin.inBook,
     this.searchTemplate,
     this.highlightText = '',
+    this.highlightRange,
     this.permanentHighlightLine,
     this.searchOptions = const {},
     this.alternativeWords = const {},
@@ -256,6 +259,7 @@ class TextBookTab extends OpenedTab {
       splitedView: effectiveSplitedView,
       showPageShapeView: effectiveShowPageShapeView,
       highlightText: highlightText,
+      highlightRange: highlightRange,
       permanentHighlightLine: permanentHighlightLine,
       pinpointHighlightIndex:
           pinpointHighlight != null && pinpointHighlight!.isNotEmpty
@@ -381,6 +385,7 @@ class TextBookTab extends OpenedTab {
       permanentHighlightLine: json['permanentHighlightLine'] is int
           ? json['permanentHighlightLine'] as int
           : null,
+      highlightRange: TextHighlightRange.tryFromJson(json['highlightRange']),
       initialSearchResultLines: restoredResultLines,
       pinpointHighlight: json['pinpointHighlight'] is String
           ? json['pinpointHighlight'] as String
@@ -430,6 +435,7 @@ class TextReadingSnapshot {
     _persistedSplitView = tab._lastSplitView;
     _persistedPageShapeView = tab._lastShowPageShapeView;
     _highlightText = tab.highlightText;
+    _highlightRange = tab.highlightRange;
     _permanentHighlightLine = tab.permanentHighlightLine;
     _searchResultLines = tab.initialSearchResultLines;
     _pinpointHighlight = tab.pinpointHighlight;
@@ -500,6 +506,7 @@ class TextReadingSnapshot {
           ? state.activeCommentators
           : null;
       _highlightText = state.highlightText;
+      _highlightRange = state.highlightRange;
       _permanentHighlightLine = state.permanentHighlightLine;
       _searchResultLines = state.searchResultLines;
       _pinpointHighlight = state.pinpointHighlightText;
@@ -533,6 +540,7 @@ class TextReadingSnapshot {
   late bool _persistedSplitView;
   late bool _persistedPageShapeView;
   late String _highlightText;
+  TextHighlightRange? _highlightRange;
   int? _permanentHighlightLine;
   Set<int>? _searchResultLines;
   String? _pinpointHighlight;
@@ -555,6 +563,7 @@ class TextReadingSnapshot {
       searchDistance: search.searchDistance,
       matchPolicy: search.matchPolicy,
       highlightText: _highlightText,
+      highlightRange: _highlightRange,
       permanentHighlightLine: _permanentHighlightLine,
       initialSearchResultLines: _searchResultLines == null
           ? null
@@ -588,6 +597,7 @@ class TextReadingSnapshot {
     'historySlot': ?_historySlot,
     'navigationHistory': ?_navigationHistory,
     if (_highlightText.isNotEmpty) 'highlightText': _highlightText,
+    if (_highlightRange != null) 'highlightRange': _highlightRange!.toJson(),
     'permanentHighlightLine': ?_permanentHighlightLine,
     // null = חיפוש שלא רץ; סט ריק = חיפוש שלא מצא תוצאות.
     if (_searchResultLines != null)
