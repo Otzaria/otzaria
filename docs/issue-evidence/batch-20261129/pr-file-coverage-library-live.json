@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria-library",
-  "as_of": "2026-11-29 21:59:41 UTC",
+  "as_of": "2026-11-29 22:45:38 UTC",
   "full_inventory_as_of": "2026-11-29 21:59:41 UTC",
   "rows": [
     {
@@ -840,6 +840,21 @@
         "ForDB/book_info_identity.json"
       ],
       "checked_at": "2026-11-29 21:59:41 UTC"
+    },
+    {
+      "number": 1821,
+      "title": "ספר התשובות: שינוי השם לשו״ת מהר״ם לובלין ושימור הזהות",
+      "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
+      "baseSha": "408615fd71142365700f785f20d05b16fdc09552",
+      "files": [
+        ".github/data/locked_metadata.tsv",
+        "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/אחרונים/שות מהרם לובלין.txt",
+        "ForDB/book_info.csv",
+        "ForDB/book_info_identity.json",
+        "ForDB/sefaria_metadata_changes.csv",
+        "metadata.json"
+      ],
+      "checked_at": "2026-11-29 22:45:38 UTC"
     }
   ],
   "errors": []
