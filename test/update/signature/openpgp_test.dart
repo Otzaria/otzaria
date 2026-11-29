@@ -14,10 +14,28 @@ Uint8List _bytes(String name) =>
     File('test/update/signature/fixtures/$name').readAsBytesSync();
 String _fp(String name) => _fixture(name).trim();
 
+// GnuPG writes these fixtures with legacy-format, definite-length headers.
+List<Uint8List> _keyPackets(String name) {
+  final bytes = dearmor(_fixture(name));
+  final packets = <Uint8List>[];
+  var start = 0;
+  while (start < bytes.length) {
+    final lengthBytes = 1 << (bytes[start] & 3);
+    var size = 0;
+    for (var i = start + 1; i <= start + lengthBytes; i++) {
+      size = (size << 8) | bytes[i];
+    }
+    final end = start + 1 + lengthBytes + size;
+    packets.add(Uint8List.sublistView(bytes, start, end));
+    start = end;
+  }
+  return packets;
+}
+
 void main() {
-  final now = DateTime.now().toUtc();
+  final now = DateTime.utc(2026, 11, 30);
   final sums = _bytes('SHA256SUMS');
-  final key = parsePublicKeyBlock(_fixture('release-key.asc'));
+  final key = parsePublicKeyBlock(_fixture('release-key.asc'), now: now);
 
   Uint8List sig(String name) =>
       dearmor(_fixture(name), expectedLabel: 'PGP SIGNATURE');
@@ -105,9 +123,84 @@ void main() {
         throwsA(isA<OpenPgpException>()),
       );
     });
+
+    test('an unpinned primary is rejected before reading its signatures', () {
+      final block = Uint8List.fromList([
+        ..._keyPackets('release-key.asc').first,
+        0xC2, 0, // Empty signature packet.
+      ]);
+      expect(
+        () => OpenPgpKeyBundle.parse(
+          block,
+          pinnedFingerprints: {_fp('attacker-key.fingerprint')},
+          now: now,
+        ),
+        throwsA(
+          isA<OpenPgpException>().having(
+            (error) => error.message,
+            'message',
+            contains('not a pinned key'),
+          ),
+        ),
+      );
+    });
+
+    test('a bound subkey still requires the primary certification', () {
+      final packets = _keyPackets('release-key.asc');
+      final block = Uint8List.fromList([
+        ...packets.first,
+        ...packets.skip(3).expand((packet) => packet),
+      ]);
+      expect(
+        () => OpenPgpKeyBundle.parse(block, now: now),
+        throwsA(
+          isA<OpenPgpException>().having(
+            (error) => error.message,
+            'message',
+            contains('no valid user certification'),
+          ),
+        ),
+      );
+    });
+
+    test('oversize RSA input is rejected before allocating its integer', () {
+      final oversized = Uint8List.fromList([
+        0xC6, 8, 4, 0, 0, 0, 0, 1, 0x20, 1, // 8193-bit modulus header.
+      ]);
+      expect(
+        () => OpenPgpKeyBundle.parse(oversized, now: now),
+        throwsA(
+          isA<OpenPgpException>().having(
+            (error) => error.message,
+            'message',
+            contains('MPI exceeds'),
+          ),
+        ),
+      );
+    });
   });
 
   group('detached signature', () {
+    test('an unknown critical signature subpacket is refused', () {
+      final malformed = Uint8List.fromList([
+        0xC2, 14, // Signature packet header.
+        4, 0, 1, 8, // v4 binary-document signature, RSA and SHA-256.
+        0, 2, 1, 0x91, // Hashed area with unknown critical type 17.
+        0, 0, // Empty unhashed area.
+        0, 0, 0, 0, // Empty hash prefix and MPI.
+      ]);
+      expect(
+        () => key.verifyDetached(data: sums, signature: malformed, now: now),
+        throwsA(
+          isA<OpenPgpException>().having(
+            (error) => error.message,
+            'message',
+            contains('unsupported critical signature subpacket 17'),
+          ),
+        ),
+      );
+    });
+
     test('the release subkey signature verifies', () {
       final info = key.verifyDetached(
         data: sums,
@@ -201,7 +294,10 @@ void main() {
     });
 
     test("an attacker's own key signing the same bytes is not this key's signature", () {
-      final attacker = parsePublicKeyBlock(_fixture('attacker-key.asc'));
+      final attacker = parsePublicKeyBlock(
+        _fixture('attacker-key.asc'),
+        now: now,
+      );
       // valid under the attacker's key...
       attacker.verifyDetached(
         data: sums,
@@ -260,7 +356,10 @@ void main() {
     });
 
     test('a revoked signing subkey is refused, even for a signature made before the revocation', () {
-      final revoked = parsePublicKeyBlock(_fixture('revoked-subkey-key.asc'));
+      final revoked = parsePublicKeyBlock(
+        _fixture('revoked-subkey-key.asc'),
+        now: now,
+      );
       expect(
         revoked.primary.fingerprint,
         _fp('revoked-subkey-key.fingerprint'),
@@ -279,8 +378,66 @@ void main() {
       );
     });
 
+    test('a duplicated subkey packet does not discard its revocation', () {
+      final packets = _keyPackets('revoked-subkey-key.asc');
+      final repeated = Uint8List.fromList([
+        ...packets.expand((packet) => packet),
+        ...packets[3], // Subkey packet.
+        ...packets.last, // Original binding packet.
+      ]);
+      final revoked = OpenPgpKeyBundle.parse(repeated, now: now);
+      expect(revoked.subkeyFingerprints, hasLength(1));
+      expect(
+        () => revoked.verifyDetached(
+          data: sums,
+          signature: sig('SHA256SUMS.revoked.asc'),
+          now: now,
+        ),
+        throwsA(
+          isA<OpenPgpException>().having(
+            (error) => error.message,
+            'message',
+            contains('revoked'),
+          ),
+        ),
+      );
+    });
+
+    test('a damaged embedded signature disables signing with the subkey', () {
+      final packets = _keyPackets('release-key.asc');
+      final binding = packets.last;
+      final body = 1 + (1 << (binding.first & 3));
+      final hashedLength = (binding[body + 4] << 8) | binding[body + 5];
+      final unhashedOffset = body + 6 + hashedLength;
+      final unhashedLength =
+          (binding[unhashedOffset] << 8) | binding[unhashedOffset + 1];
+      // GnuPG puts the embedded signature in the last unhashed subpacket.
+      binding[unhashedOffset + 2 + unhashedLength - 1] ^= 1;
+      final bundle = OpenPgpKeyBundle.parse(
+        Uint8List.fromList(packets.expand((packet) => packet).toList()),
+        now: now,
+      );
+      expect(
+        () => bundle.verifyDetached(
+          data: sums,
+          signature: sig('SHA256SUMS.asc'),
+          now: now,
+        ),
+        throwsA(
+          isA<OpenPgpException>().having(
+            (error) => error.message,
+            'message',
+            contains('not allowed to sign'),
+          ),
+        ),
+      );
+    });
+
     test('rotation: a key with two signing subkeys accepts a signature by the newer one', () {
-      final rotated = parsePublicKeyBlock(_fixture('rotation-key.asc'));
+      final rotated = parsePublicKeyBlock(
+        _fixture('rotation-key.asc'),
+        now: now,
+      );
       expect(rotated.subkeyFingerprints, hasLength(2));
       final info = rotated.verifyDetached(
         data: sums,
