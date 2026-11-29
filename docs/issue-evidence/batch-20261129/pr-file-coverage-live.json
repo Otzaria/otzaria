@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 20:24:13 UTC",
+  "as_of": "2026-11-29 20:30:28 UTC",
   "rows": [
     {
       "number": 6338,
@@ -125,7 +125,7 @@
     {
       "number": 6334,
       "title": "מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288)",
-      "head": "9cadd9a67cc331ab787291cd4ef1f0eb18025118",
+      "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -133,6 +133,7 @@
         "lib/settings/engine/settings_repository.dart",
         "lib/text_book/view/combined_view/combined_book_screen.dart",
         "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "lib/text_book/view/selection/enhanced_gesture_detector.dart",
         "lib/widgets/misc/app_context_menu.dart",
         "lib/widgets/misc/app_selection_area.dart",
         "packages/otzaria_context_menu/lib/src/context_menu_region.dart",
@@ -152,6 +153,7 @@
         "test/settings/engine/settings_repository_all_keys_test.dart",
         "test/text_book/view/combined_view/combined_view_context_menu_test.dart",
         "test/text_book/view/page_shape/simple_text_viewer_context_menu_test.dart",
+        "test/text_book/view/selection/enhanced_gesture_detector_test.dart",
         "test/widgets/app_selection_area_test.dart",
         "tool/signing/linux/sign_rpm.sh",
         "tool/signing/providers/openpgp.py",
@@ -161,7 +163,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 19:54:24 UTC"
+      "checked_at": "2026-11-29 20:30:28 UTC"
     },
     {
       "number": 6333,
