@@ -11,11 +11,11 @@ expired or inside --fail-within days (default 0: only expired keys fail).
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from datetime import date
 from pathlib import Path
 
+from .keyring import load_keyring
 from .policy import load_policy
 
 DEFAULT_KEYRING = Path(__file__).resolve().parent.parent / "keys" / "keyring.json"
@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--today", default=date.today().isoformat())
     parser.add_argument("--fail-within", type=int, default=0)
     args = parser.parse_args(argv)
-    keyring = json.loads(Path(args.keyring).read_text(encoding="utf-8"))
+    keyring = load_keyring(Path(args.keyring))  # a malformed keyring fails the run
     windows = load_policy()["expiryWarningDays"]
     messages, failed = evaluate(
         keyring.get("keys", []), date.fromisoformat(args.today), windows, args.fail_within

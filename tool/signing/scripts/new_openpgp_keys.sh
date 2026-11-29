@@ -83,7 +83,9 @@ printf 'y\n0\nRevocation certificate created at key generation\n\ny\n' |
       --command-fd 0 --output "$out/revocation-certificate.asc" --armor --gen-revoke "$primary" \
       >/dev/null 2>"$home/rev.log" || { cat "$home/rev.log" >&2; exit 1; }
 
-notafter=$(date -u -d "+${subkey_expiry/y/ years}" +%F 2>/dev/null || echo "")
+# Expiry date of the signing subkey, read back from gpg itself (portable: no GNU/BSD date flags).
+exp_epoch=$("${G[@]}" --list-keys --with-colons "$primary" | awk -F: '$1=="sub"{print $7; exit}')
+notafter=$(python3 -c 'import sys,datetime; print(datetime.datetime.fromtimestamp(int(sys.argv[1]), datetime.timezone.utc).date().isoformat())' "$exp_epoch" 2>/dev/null   || date -u -d "@$exp_epoch" +%F 2>/dev/null || date -u -r "$exp_epoch" +%F 2>/dev/null || echo "")
 {
   echo "primary key  $primary"
   echo "signing key  $subkey"

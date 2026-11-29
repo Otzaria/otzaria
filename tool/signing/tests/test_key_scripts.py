@@ -6,6 +6,7 @@ always in a temp directory outside the repository.
 import json
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -77,6 +78,14 @@ class OpenPgpScriptTest(unittest.TestCase):
         listing = run(["gpg", "--homedir", home, "--list-secret-keys", "--with-colons"]).stdout
         self.assertTrue(any(l.startswith("sec:") and l.split(":")[14] == "#" for l in listing.splitlines()), listing)
 
+    def test_secret_guard_detects_the_real_secret_exports_but_not_the_public_key(self):
+        from signing.common import secret_guard
+        names = ["release-signing-subkey.secret.asc", "primary-key.secret.asc"]
+        for name in names:
+            self.assertTrue(secret_guard.scan(self.out, [name]), name)
+        for name in ("otzaria-release-signing-key.asc", "fingerprints.txt", "keyring-entry.json"):
+            self.assertEqual(secret_guard.scan(self.out, [name]), [], name)
+
     def test_refuses_to_overwrite_and_to_write_inside_the_repo(self):
         again = run([BASH, str(SCRIPTS / "new_openpgp_keys.sh"), "--test", "--out", str(self.out)])
         self.assertNotEqual(again.returncode, 0)
@@ -98,13 +107,52 @@ class MacosScriptTest(unittest.TestCase):
             out = Path(tmp) / "mac"
             r = run([BASH, str(SCRIPTS / "new_macos_identity.sh"), "--test", "--out", str(out)])
             self.assertEqual(r.returncode, 0, r.stderr)
-            cert = run(["openssl", "x509", "-in", str(out / "otzaria-macos-signing.crt.pem"), "-noout", "-ext", "extendedKeyUsage"])
+            # -text instead of -ext: macOS ships LibreSSL, which has no `x509 -ext`.
+            cert = run(["openssl", "x509", "-in", str(out / "otzaria-macos-signing.crt.pem"), "-noout", "-text"])
             self.assertIn("Code Signing", cert.stdout)
             password = (out / "test.password").read_text()
             good = run(["openssl", "pkcs12", "-in", str(out / "otzaria-macos-signing.p12"), "-passin", "env:P", "-nokeys"], env={"P": password, "PATH": __import__("os").environ["PATH"]})
             self.assertEqual(good.returncode, 0, good.stderr)
             bad = run(["openssl", "pkcs12", "-in", str(out / "otzaria-macos-signing.p12"), "-passin", "pass:wrong", "-nokeys"])
             self.assertNotEqual(bad.returncode, 0)
+            # Nothing secret on stdout/stderr.
+            self.assertNotIn(password, r.stdout + r.stderr)
+            # The secret guard recognises the real container by content, under any name.
+            renamed = Path(tmp) / "logo.png"
+            renamed.write_bytes((out / "otzaria-macos-signing.p12").read_bytes())
+            from signing.common import secret_guard
+            self.assertTrue(secret_guard.scan(Path(tmp), ["logo.png"]), "real PKCS#12 must be detected by content")
+            b64 = (out / "MACOS_SIGNING_P12_BASE64.txt")
+            self.assertTrue(secret_guard.scan(Path(tmp), ["mac/MACOS_SIGNING_P12_BASE64.txt"]), "base64 P12 must be detected")
+            self.assertEqual(secret_guard.scan(Path(tmp), ["mac/otzaria-macos-signing.crt.pem"]), [], "the public certificate is fine")
+
+
+@unittest.skipUnless(sys.platform == "win32" and shutil.which("pwsh") or shutil.which("powershell"), "Windows PowerShell is required")
+@unittest.skipUnless(sys.platform == "win32", "New-SelfSignedCertificate exists on Windows only")
+class WindowsScriptTest(unittest.TestCase):
+    def test_certificate_is_code_signing_rsa3072_and_leaves_no_key_in_the_store(self):
+        shell = shutil.which("pwsh") or shutil.which("powershell")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "win"
+            r = run([shell, "-NoProfile", "-File", str(SCRIPTS / "new_windows_certificate.ps1"), "-OutDir", str(out), "-Test"])
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            password = (out / "test.password").read_text()
+            self.assertNotIn(password, r.stdout + r.stderr)
+            check = run([shell, "-NoProfile", "-Command", (
+                "$c = New-Object Security.Cryptography.X509Certificates.X509Certificate2('%s');"
+                "$p = New-Object Security.Cryptography.X509Certificates.X509Certificate2('%s', '%s');"
+                "($c.Extensions | ? { $_.Oid.Value -eq '2.5.29.37' } | %% { $_.EnhancedKeyUsages.Value }) -join ',';"
+                "$c.PublicKey.Key.KeySize; $c.Subject; $p.HasPrivateKey;"
+                "(Get-ChildItem Cert:/CurrentUser/My | ? Thumbprint -eq $c.Thumbprint | Measure-Object).Count"
+            ) % (out / "otzaria-windows-signing.cer", out / "otzaria-windows-signing.pfx", password)])
+            lines = check.stdout.split()
+            self.assertIn("1.3.6.1.5.5.7.3.3", check.stdout)
+            self.assertIn("3072", check.stdout)
+            self.assertIn("TEST", check.stdout)
+            self.assertEqual(lines[-1], "0", "the key must not stay in the certificate store")
+            from signing.common import secret_guard
+            self.assertTrue(secret_guard.scan(Path(tmp), ["win/otzaria-windows-signing.pfx"]))
+            self.assertEqual(secret_guard.scan(Path(tmp), ["win/otzaria-windows-signing.cer"]), [])
 
 
 if __name__ == "__main__":
