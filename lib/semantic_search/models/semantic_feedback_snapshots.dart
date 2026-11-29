@@ -84,6 +84,7 @@ SemanticSearchParamsSnapshot buildSemanticParamsSnapshot(
   facets: options.facets,
   allLibrary: options.allLibrary,
   pageSize: pageSize,
+  order: options.order.name,
   ranking: ranking?.toSnapshotMap(),
 );
 

@@ -55,6 +55,7 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart'
         SemanticSearchResult,
         MergedSibling,
         TextStatus,
+        ResultsOrder,
         SearchEngine;
 
 import '../test_helpers/memory_cache_provider.dart';
@@ -295,6 +296,32 @@ void main() {
 
     expect(harness.tab.resultsBloc.state.items, same(items));
     expect(counts(), {'/': 1, '/משנה': 1, '/משנה/id:1': 1});
+  });
+
+  testWidgets('תקרת המועמדים מוצגת גם במיון דורות בחלונית צרה', (tester) async {
+    final source = FakeResultsSource(total: 3)..candidateWindowTruncated = true;
+    final setup = await pumpScreen(
+      tester,
+      paneWidth: 360,
+      injectedSource: source,
+      initialOptions: const SemanticQueryOptions(
+        query: 'הלכות שבת',
+        order: ResultsOrder.generation,
+      ),
+    );
+    final banner = find.byKey(
+      const ValueKey('semantic-candidate-limit-banner'),
+    );
+    expect(banner, findsOneWidget);
+    expect(find.textContaining('10,000'), findsOneWidget);
+    expect(tester.getSize(banner).width, lessThanOrEqualTo(360));
+    expect(tester.takeException(), isNull);
+
+    source.candidateWindowTruncated = false;
+    setup.tab.submit(setup.tab.options.copyWith(query: 'היקף מצומצם'));
+    await settle(tester);
+    expect(banner, findsNothing);
+    expect(setup.tab.options.order, ResultsOrder.generation);
   });
 
   testWidgets('restart replaces the list and returns its scroll to zero', (

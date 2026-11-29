@@ -562,6 +562,13 @@ class _SemanticSearchResultsScreenState
               banners: [
                 if (state.isDebugPreview) const SemanticDebugPreviewBanner(),
                 if (state.onlyLexical) const _OnlyLexicalBanner(),
+                if (state.candidateWindowTruncated)
+                  _SemanticResultsBanner(
+                    key: const ValueKey('semantic-candidate-limit-banner'),
+                    message: context.settingsText(
+                      'החיפוש הגיע לתקרת 10,000 המועמדים. ייתכנו התאמות נוספות שלא נכללות בתוצאות ובמיון. נסו לצמצם את היקף החיפוש.',
+                    ),
+                  ),
                 if (isWholeLibraryScope(_currentFacets))
                   const _NarrowScopeBanner(),
               ],

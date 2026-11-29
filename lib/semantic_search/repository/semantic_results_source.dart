@@ -120,6 +120,7 @@ class EngineSemanticResultsSource implements SemanticResultsSource {
         offset: offset,
         votes: votes,
         paginationSessionId: _paginationSessionId,
+        order: options.order,
         lexicalMode: kSmartSearchLexicalMode,
         fuzzyMaxDistance: kSmartSearchFuzzyMaxDistance,
         retrievalMode: options.includeLexical
@@ -235,6 +236,7 @@ class DebugLexicalPreviewSource implements SemanticResultsSource {
         grouping: options.groupIdenticalText
             ? ResultGrouping.identicalText
             : null,
+        order: options.order,
       ),
     );
     if (generation != _generation) return null;
