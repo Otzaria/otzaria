@@ -1,0 +1,312 @@
+{
+  "worker": "B",
+  "asOf": "2026-11-29T14:57:26Z",
+  "repository": "Otzaria/otzaria",
+  "localExecution": "Executor unavailable; no local Dart, Flutter, formatter or tests claimed for restored code.",
+  "activePR": {
+    "number": 6278,
+    "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
+    "tree": "97b4ba03bac3966fb894dc7b3947c20fe95fa814",
+    "status": "Draft; final-head Flutter running",
+    "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
+    "uniqueFiles": [
+      {
+        "path": "lib/core/portable_paths.dart",
+        "sha": "b8484d57c9df8c6e7809394e901534c49dc871ee",
+        "mode": "100644",
+        "type": "blob"
+      },
+      {
+        "path": "test/attached_libraries/attached_library_portability_test.dart",
+        "sha": "21fedb36dc126b5ee0daf549dd4622e02361fb3b",
+        "mode": "100644",
+        "type": "blob"
+      }
+    ],
+    "runs": [
+      {
+        "id": 46275148474,
+        "name": "Goldens Guard",
+        "event": "pull_request",
+        "attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/Otzaria/otzaria/actions/runs/46275148474"
+      },
+      {
+        "id": 46275148466,
+        "name": "Lockfile Guard",
+        "event": "pull_request",
+        "attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/Otzaria/otzaria/actions/runs/46275148466"
+      },
+      {
+        "id": 46275148428,
+        "name": "Flutter Tests",
+        "event": "pull_request",
+        "attempt": 1,
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/Otzaria/otzaria/actions/runs/46275148428"
+      },
+      {
+        "id": 46275148447,
+        "name": "UI Baseline Guard",
+        "event": "pull_request",
+        "attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/Otzaria/otzaria/actions/runs/46275148447"
+      },
+      {
+        "id": 46275148568,
+        "name": "Signing Real Artifacts Smoke",
+        "event": "pull_request",
+        "attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/Otzaria/otzaria/actions/runs/46275148568"
+      },
+      {
+        "id": 46275148576,
+        "name": "Signing Native Smoke",
+        "event": "pull_request",
+        "attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/Otzaria/otzaria/actions/runs/46275148576"
+      },
+      {
+        "id": 46275148457,
+        "name": "Signing Guard",
+        "event": "pull_request",
+        "attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/Otzaria/otzaria/actions/runs/46275148457"
+      },
+      {
+        "id": 46275146082,
+        "name": "PR labels",
+        "event": "pull_request_target",
+        "attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/Otzaria/otzaria/actions/runs/46275146082"
+      }
+    ],
+    "jobs": [
+      {
+        "id": 141384610645,
+        "name": "Analyze",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141384610932,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141384641345,
+        "name": "Test (Windows)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141384641366,
+        "name": "Detect native changes",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141384641378,
+        "name": "Build (Linux)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141384641416,
+        "name": "Goldens (Windows)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141384641449,
+        "name": "Test (shard 0/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141384641477,
+        "name": "Test (shard 1/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141384641487,
+        "name": "Test (shard 2/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141384641512,
+        "name": "Test (shard 4/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141384641544,
+        "name": "Build (Windows)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141384641615,
+        "name": "Test (shard 3/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141384663219,
+        "name": "Native updater and download assistant (Linux)",
+        "status": "completed",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 141384664100,
+        "name": "Native updater and download assistant (macOS)",
+        "status": "completed",
+        "conclusion": "skipped"
+      }
+    ]
+  },
+  "sharedContractFix": {
+    "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+    "parent": "581c6d46b86388de95d4bd4b92e724274b723566",
+    "owner": "worker B, integrated by worker C into PR6290",
+    "scope": "One static test; detect both real PowerShell fetch/compiler forms per YAML job, independently of whether fetch exists; retain missing-fetch mutation control",
+    "proof": {
+      "base": "581c6d46b86388de95d4bd4b92e724274b723566",
+      "kind": "JavaScript source checks on job text; not Dart/YAML test execution",
+      "scannedWorkflows": 59,
+      "proof": [
+        {
+          "workflow": ".github/workflows/build-and-announce.yml",
+          "job": "build_windows",
+          "compilations": 1,
+          "fetches": 2,
+          "missing": 0,
+          "afterRemovingFetch": {
+            "compilations": 1,
+            "missing": 1
+          },
+          "commands": [
+            "& \"$env:ISCC\" @(& ./tool/signing/windows/inno_args.ps1 -Required:($env:SIGN_WINDOWS -eq 'true')) installer\\download_assistant.iss"
+          ],
+          "fetchCommands": [
+            "& ./tool/release/fetch_assistant_art.ps1",
+            "& ./tool/release/fetch_assistant_art.ps1"
+          ]
+        },
+        {
+          "workflow": ".github/workflows/signing_native_smoke.yml",
+          "job": "windows",
+          "compilations": 2,
+          "fetches": 1,
+          "missing": 0,
+          "afterRemovingFetch": {
+            "compilations": 2,
+            "missing": 2
+          },
+          "commands": [
+            "& $iscc installer\\download_assistant.iss",
+            "& $iscc @signArgs installer\\download_assistant.iss"
+          ],
+          "fetchCommands": [
+            "./tool/release/fetch_assistant_art.ps1"
+          ]
+        }
+      ]
+    },
+    "peerReview": {
+      "reviewer": "worker C",
+      "result": "clean static review of both actual workflows and regression; no execution"
+    }
+  },
+  "pending6011": {
+    "head": "7fc858d90fc9fb1cdbff8ad9530757e532ce1ba3",
+    "tree": "e56f8af90fea00821a07a9fe47f06c99fb143cf3",
+    "branch": "codex/6011-section-source-links",
+    "status": "WIP, no PR",
+    "scope": "Refs #6011. Only unambiguous SOURCE virtual links with explicit baseProvenance == 2 create and resolve section marker anchors. Other provenance stays plain. General source action unchanged.",
+    "tests": {
+      "restored": 57,
+      "unit": 19,
+      "widget": 38,
+      "executed": false
+    },
+    "peerReview": "C static review clean on aebb then 7fc integration; current6213 source menu flow retained",
+    "remaining": [
+      "merge final shared support",
+      "fresh issue and coverage preflight",
+      "original CI after previous own PR Ready"
+    ]
+  },
+  "pending6158": {
+    "head": "0c9b0fc633516d7337cad52fdcc9152aa4bd4e70",
+    "base": "24e6c3e78532ad3713d006d5d8f133cc4acfddab",
+    "status": "WIP only, no PR",
+    "coreReview": {
+      "reviewer": "worker C",
+      "head": "633c81b230a5ed170b79aba0a87c501c29ea9cdf",
+      "result": "clean static protocol review, no execution"
+    },
+    "delta": "Unreachable same path no longer reports idempotent success; current row excluded from target-in-use check",
+    "tests": {
+      "new": 16,
+      "path": "test/attached_libraries/attached_library_location_test.dart",
+      "executed": false,
+      "coverage": [
+        "real SQLite rename and retained settings/update pin/source",
+        "put before/after failure",
+        "flush failure",
+        "close failure",
+        "candidate vanishes or changes after probe",
+        "old/new path collision",
+        "queued preference and immutable metadata",
+        "removal during probe or pending publication",
+        "fresh runtime reads atomic saved row",
+        "managed copy/folder member excluded"
+      ]
+    },
+    "remaining": [
+      "peer review regression fixture",
+      "UI/event/picker/localization",
+      "fresh preflight/overlap",
+      "original CI"
+    ]
+  },
+  "peerReviews": {
+    "pr6210": {
+      "head": "b6e260d208be1715b59c7b78691b3240e58599a9",
+      "result": "clean integration; exact disabled menu expectations and two unchanged original regression blobs; no execution"
+    },
+    "pr6223": {
+      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
+      "result": "clean toolbar/readers/PDF/list integration; compact sizes and source delivery preserved; no execution"
+    }
+  },
+  "nextOrder": [
+    "6278 final CI -> Ready",
+    "6011 Draft -> final CI -> Ready",
+    "6158 explicit standalone database new-location flow",
+    "6263",
+    "remaining assigned queue"
+  ],
+  "publishingGate": "No new own PR before current own PR is Ready on exact final tested head.",
+  "previousEvidence": "bc0f36c657c75250aaeddb36a6d92a4055051d73"
+}
