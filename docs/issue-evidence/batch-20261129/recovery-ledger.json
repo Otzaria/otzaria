@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 11:00:04 UTC",
+  "as_of_utc": "2026-11-29 11:23:24 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
   "managed_prs": [
@@ -2247,64 +2247,15 @@
       "number": 6201,
       "title": "הערות אישיות: מניעת שינוי עיצוב מקיצורי מקלדת במצב תצוגה (#6108)",
       "url": "https://github.com/Otzaria/otzaria/pull/6201",
-      "head": "f9cd5a20e46dca8bb33e8334a7f9ab4f7f967c7c",
+      "head": "a977a0cf4a094e98d61b509420f36afe198f11a1",
       "branch": "codex/6108-read-only-note-shortcuts",
       "base": "dev",
-      "state": "open",
-      "draft": true,
-      "merged": false,
+      "state": "closed",
+      "draft": false,
+      "merged": true,
       "mergeable": true,
       "checks": null,
-      "pending": [
-        {
-          "id": 46253185552,
-          "name": "Apple native smoke (WebView and installed PDF)",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2,
-          "event": "pull_request"
-        },
-        {
-          "id": 46253185431,
-          "name": "PDF file export (iOS UIKit and Files)",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2,
-          "event": "pull_request"
-        },
-        {
-          "id": 46253185366,
-          "name": "Flutter Tests",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2,
-          "event": "pull_request"
-        },
-        {
-          "id": 46253185354,
-          "name": "Installed plugin resource scenario (Linux WPE)",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2,
-          "event": "pull_request"
-        },
-        {
-          "id": 46253185341,
-          "name": "Installed plugin resource scenario",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2,
-          "event": "pull_request"
-        },
-        {
-          "id": 46253185329,
-          "name": "Performance probe tools",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2,
-          "event": "pull_request"
-        }
-      ],
+      "pending": [],
       "bad": [],
       "related_issues": [
         6108
@@ -2488,7 +2439,11 @@
         }
       ],
       "unmapped": [],
-      "previous_head": "f4e96b6326182f6d83b69c362eb20fab43bd485d"
+      "previous_head": "f4e96b6326182f6d83b69c362eb20fab43bd485d",
+      "baseSha": "3c77b04860cd401c062a45e60db44e59bfce69a5",
+      "merged_at": "2026-11-29T11:11:53Z",
+      "merge_commit_sha": "7a37a993791eb9148d8358a45c883df658119aac",
+      "validation_status": "Merged by maintainer at a977 after base update. Four feature-file blob SHAs match tested f9 exactly;21 workflows and22native+2UI tests passed on f9, final workflow cancelled after TEST EXECUTE SUCCEEDED due head update/merge. Heavy tests on a977 were skipped; do not claim full current-head CI. Post-merge CI tracked by C."
     },
     {
       "repo": "Otzaria/otzaria",
@@ -2659,7 +2614,10 @@
       "workflows": [],
       "unmapped": [],
       "previous_head": "b6642877fec85ad7674fa4212648fee945353554",
-      "validation_status": "No repository workflow. Maintainer reports35Quill and135application tests on updated change. Full dependent application6201 current-head CI is in progress; earlier b664 local tests are historical only."
+      "validation_status": "No repository workflow. Maintainer reports35Quill and135application tests on updated change. Full dependent application6201 current-head CI is in progress; earlier b664 local tests are historical only.",
+      "baseSha": "88f594ee8378f403bf308ce57ca83920d2677f8f",
+      "merged_at": null,
+      "merge_commit_sha": "b165e92806686ab32d741ea2325971070ce1f326"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -2762,28 +2720,11 @@
       "branch": "codex/fix-4891-library-report-20261129",
       "base": "dev",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": null,
-      "pending": [
-        {
-          "id": 46253950757,
-          "name": "Reporting QA",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2,
-          "event": "pull_request"
-        },
-        {
-          "id": 46253950617,
-          "name": "Flutter Tests",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2,
-          "event": "pull_request"
-        }
-      ],
+      "checks": 31,
+      "pending": [],
       "bad": [],
       "related_issues": [
         4891
@@ -2852,7 +2793,11 @@
         "type": "UI_HOLD",
         "url": "https://github.com/Otzaria/otzaria/pull/6244#issuecomment-7254663087",
         "scope": "Merge is held pending product/design decision on new library toolbar button; Ready for review remains permitted after full CI."
-      }
+      },
+      "baseSha": "adc66516073e2e2c85b8cb9cf78a07feb8bed2fa",
+      "merged_at": null,
+      "merge_commit_sha": "9d6d18c0e8dfd262dbc0f4f6d355b145c35318fc",
+      "validation_status": "Full Flutter46253950617 and Reporting46253950757 attempt2 passed;20toolbar tests including maintainer selection/keyboard regressions verified in shard3. UI_HOLD retained before merge."
     },
     {
       "repo": "Otzaria/SeforimLibrary",
@@ -2921,12 +2866,12 @@
       "number": 6250,
       "title": "קישור לטקסט מסומן: הדגשת כל טווח הבחירה (#6173)",
       "url": "https://github.com/Otzaria/otzaria/pull/6250",
-      "head": "0ad72c0832354bba9b8ef3af1147ba40fb232d00",
+      "head": "004d15053b4f13ea9cf83c6474acc3c36175dc25",
       "branch": "codex/6173-highlight-selection-range",
       "base": "dev",
-      "state": "open",
+      "state": "closed",
       "draft": false,
-      "merged": false,
+      "merged": true,
       "mergeable": true,
       "checks": 22,
       "pending": [],
@@ -3017,7 +2962,10 @@
         }
       ],
       "unmapped": [],
-      "validation_status": "0ad72c0: full original Flutter CI attempt2 passed with all five shards, Windows tests/goldens, both builds, Analyze and CI result. WebView2 and Reporting QA ran and passed. Existing native updater path skips only. Maintainer changes and both labels preserved."
+      "validation_status": "0ad72c0: full original Flutter CI attempt2 passed with all five shards, Windows tests/goldens, both builds, Analyze and CI result. WebView2 and Reporting QA ran and passed. Existing native updater path skips only. Maintainer changes and both labels preserved.",
+      "baseSha": "7a37a993791eb9148d8358a45c883df658119aac",
+      "merged_at": "2026-11-29T11:13:39Z",
+      "merge_commit_sha": "07b578aceef3bab02403b9c2e2e2770e556e8e09"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -3437,6 +3385,51 @@
           "attempt": 1,
           "event": "pull_request_target"
         }
+      ]
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6265,
+      "title": "מסדים ניידים: העברת נתיבים לאחר החשיפה עם התאוששות עמידה",
+      "url": "https://github.com/Otzaria/otzaria/pull/6265",
+      "head": "066689c7a17d08ec5457d52c04ca9278bffb6bc9",
+      "branch": "codex/6158-recover-portable-attached-paths",
+      "base": "dev",
+      "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "merged_at": null,
+      "merge_commit_sha": "d52b5b0b73bd0e4c9b7734a84f8af2f462383960",
+      "checks": null,
+      "pending": [
+        "Full current-head CI required"
+      ],
+      "bad": [],
+      "related_issues": [
+        6158
+      ],
+      "known_finding": "Queued operation can target newly imported record reusing old path; B/C confirmed and are adding identity-bound aliases and old/new/removed-target regressions before Ready."
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6268,
+      "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
+      "url": "https://github.com/Otzaria/otzaria/pull/6268",
+      "head": "673cd624bdad806c8d85c614b689cc9d4eaad001",
+      "branch": "codex/2892-heading-section-links",
+      "base": "dev",
+      "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "checks": null,
+      "pending": [
+        "Full current-head CI"
+      ],
+      "bad": [],
+      "related_issues": [
+        2892
       ]
     }
   ],
@@ -7925,11 +7918,14 @@
         "next": "Read current titlebar/mainwindow/design DD and5740 overlap; implement optional setting with zero side-rail width, focus/state and narrow overflow tests if still absent. Not skipped for size."
       },
       "4023": {
-        "status": "viable_exact_source_link_range_correction",
+        "status": "reviewed_source_wip_no_pr",
         "issue": "https://github.com/Otzaria/otzaria/issues/4023",
         "evidence": "https://github.com/Otzaria/otzaria/issues/4023#issuecomment-7245849064",
         "finding": "Pinned source links4.csv row82157 incorrectly maps RambanShabbat141b:2 toShabbat141b:16. Exact intended target141b:28–142a:1 and two actuallineindices3624/3626 verified in research. App already reads link_coverage.",
-        "next": "Inspect generator source-correction contract/currentPRs; guard exact source pair/type, replace with range, verify real import endpoints/coverage across heading, inverse lookup and unchanged paragraphIDs. No renderer widening or text move."
+        "next": "Inspect generator source-correction contract/currentPRs; guard exact source pair/type, replace with range, verify real import endpoints/coverage across heading, inverse lookup and unchanged paragraphIDs. No renderer widening or text move.",
+        "repo": "Otzaria/SeforimLibrary",
+        "commit": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
+        "scope": "Scoped Ramban Shabbat CSV range correction,12 importer/SQLite regressions; no local execution."
       },
       "4130": {
         "status": "blocked_missing_scroll_input_reproduction",
@@ -7942,11 +7938,13 @@
         "next": "Need actual input/device/location/book/view and priorversion before choosing handler; do not change scroll distance globally."
       },
       "4172": {
-        "status": "viable_editor_approved_category_description",
+        "status": "reviewed_source_wip_no_pr",
         "issue": "https://github.com/Otzaria/otzaria/issues/4172",
         "evidence": "https://github.com/Otzaria/otzaria/issues/4172#issuecomment-6798038883",
         "finding": "Editor explicitly specifies new description for דרשות ודרושים: דרשות ודרושים על סדר המקרא. Current source and owning repo/coverage still need verification.",
-        "next": "Find authoritative category metadata and persistent generation input; compare current wording and existing PRs, preserve identity/order."
+        "next": "Find authoritative category metadata and persistent generation input; compare current wording and existing PRs, preserve identity/order.",
+        "repo": "Otzaria/otzaria-library",
+        "commit": "06e87e36e971efc50004a07b2d06df1044647bd2"
       },
       "4262": {
         "status": "blocked_missing_shift_target_and_keyboard_input",
@@ -9236,12 +9234,15 @@
         "assignees": [],
         "url": "https://github.com/Otzaria/otzaria/issues/2892",
         "comments": 1,
-        "outcome": "implementation_pending_executor",
+        "outcome": "draft_pr_ci_running",
         "checked_at": "2026-11-29T09:58:12.828Z",
         "evidence": [
           "https://github.com/Otzaria/otzaria/issues/2892#issuecomment-6606257336"
         ],
-        "details": "Click page heading may select its source-line range through next same/higher TOC level, load all links in range including beyond current window, deduplicate for commentary/links UI while preserving original line anchors. Coordinate heading click with6011 source-link interaction; need range-boundary tests."
+        "details": "Click page heading may select its source-line range through next same/higher TOC level, load all links in range including beyond current window, deduplicate for commentary/links UI while preserving original line anchors. Coordinate heading click with6011 source-link interaction; need range-boundary tests.",
+        "repo": "Otzaria/otzaria",
+        "pr": 6268,
+        "head": "673cd624bdad806c8d85c614b689cc9d4eaad001"
       },
       "2996": {
         "issue": 2996,
@@ -10003,8 +10004,10 @@
       ],
       "additional_wip": {
         "issue": 2892,
-        "url": "https://github.com/Otzaria/otzaria/blob/911e3b09cfd61eddf50fbe38ddaa8c8c6395fbe1/docs/issue-evidence/worker-c-20261129/2892-wip.json",
-        "status": "Partial unverified source checkpoint, noPR; based on adc66516."
+        "branch": "codex/2892-heading-section-links",
+        "head": "aa1979de9fc3e3e9159b5e36c776b3021663f293",
+        "status": "6 production and4 regression files preserved; A review requested; noPR/no local execution.",
+        "base_prefix": "3c77b048"
       }
     }
   },
@@ -10025,6 +10028,11 @@
     "existing_blob_check": {
       "time": "2026-11-29 10:44:15 UTC",
       "result": "GitHub create_tree returned 422: expected corrected SHA is not an existing valid blob. No tree, commit, or ref was updated. The source bytes still require a legitimate upload path."
+    },
+    "browser_editor_probe": {
+      "result": "Unavailable: Browser access requires the originating browser context. Open ChatGPT in the browser with the connected extension and try again.",
+      "actor": "worker_c",
+      "effect": "One bounded bootstrap after reading browser skill; no tab, file edit, commit, upload or credential access."
     }
   },
   "partial_prs": [
@@ -10100,7 +10108,7 @@
     "native_engine_sha256": "1dd0c6e68a35fb466e58d68ad5dfea10a7ffda8d3ea696db76a9a80ccc89dec0",
     "local_test_guidance": "Locked dependency graph and required native engine; oneentrypoint per originaltestfile with originaltestExecutable. Do not combine unrelated main functions into oneisolate. Original repositoryCI remains unmodified.",
     "first_step": "Recover unpushed localchanges andtests if oldworkspace becomes accessible, before further test runs.",
-    "current_app_base": "adc66516073e2e2c85b8cb9cf78a07feb8bed2fa"
+    "current_app_base": "07b578aceef3bab02403b9c2e2e2770e556e8e09"
   },
   "agent_evidence": {
     "worker_b": {
@@ -10118,7 +10126,7 @@
       "blob": "ca7ce1565208a91fb85b7cdb6a52794aaf49ff8e",
       "fetched_at": "2026-11-29 10:09:10 UTC",
       "commit": "aadf0c1fc24bf46b72856b6527c7b8333679c608",
-      "last_reported_commit": "9be0d23d31f70c5a7fb716066eb3b59e83a13b7c"
+      "last_reported_commit": "b945e81f19c5d8931a8976df85a10b660574f0bf"
     },
     "worker_c": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
@@ -10130,35 +10138,29 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 11:00:04 UTC",
-    "managed_total": 38,
+    "as_of": "2026-11-29 11:23:24 UTC",
+    "managed_total": 40,
     "open_ready": 33,
     "open_draft": 3,
-    "merged": 1,
+    "merged": 3,
     "closed_without_merge": 1,
     "pending": [
       {
         "repo": "Otzaria/otzaria",
-        "number": 6201,
-        "head": "f9cd5a20e46dca8bb33e8334a7f9ab4f7f967c7c"
-      },
-      {
-        "repo": "Otzaria/flutter-quill",
-        "number": 1,
-        "head": "de9bf2658dddd5bea63f895d6cab3691323a0c9f"
-      },
-      {
-        "repo": "Otzaria/otzaria",
-        "number": 6244,
-        "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26"
-      },
-      {
-        "repo": "Otzaria/otzaria",
         "number": 6259,
         "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6265,
+        "head": "066689c7a17d08ec5457d52c04ca9278bffb6bc9"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6268,
+        "head": "673cd624bdad806c8d85c614b689cc9d4eaad001"
       }
     ],
-    "failures": [],
     "no_configured_checks": [
       {
         "repo": "Otzaria/flutter-quill",
@@ -10374,7 +10376,7 @@
       "remaining": "Underlying warning correctness beyond update-index action"
     },
     "6158": {
-      "status": "replacement_implementation_active_after_review_rejection",
+      "status": "replacement_draft_pr_ci_and_followup_fix",
       "closed_pr": 6200,
       "owner": "worker_b",
       "reviewer": "worker_c",
@@ -10386,9 +10388,12 @@
       "issue_open_unassigned": true,
       "wip": {
         "branch": "codex/6158-recover-portable-attached-paths",
-        "head": "01feb5f54f55d40792985055e0bbe47576c91015",
-        "status": "Production draft saved; tests and C review underway; no PR."
-      }
+        "head": "4d37d882ec0e3d74f7330de1ef2724d232d2f493",
+        "status": "C reviewed production and tests clean; cleanup fixture and Windows test discovery path adjustment finishing before first Draft; new base330d74e observed, newer3c77b048 reported by C."
+      },
+      "pr": 6265,
+      "head": "066689c7a17d08ec5457d52c04ca9278bffb6bc9",
+      "scope": "Portable installation path relocation; Refs6158. Other issue scope to be assessed explicitly."
     },
     "6160": {
       "status": "ready_pr",
@@ -10434,26 +10439,27 @@
   "active_work": {
     "worker_a": {
       "issue": 6027,
-      "status": "PR6259 Draft; monitoring full CI and continuing remaining issue preflight."
+      "status": "PR6259 Draft on5ba6ba96; full CI running.6244 Ready/UI_HOLD.4172 and4023 reviewed branches pending sequential publication."
     },
     "worker_b": {
       "issue": 6158,
-      "status": "After current1704 CI, replacement for rejected6200; 6011 paused. Current source6027 peer review finishing first."
+      "status": "ReplacementPR6265 Draft, head066689c7; identity-bound alias correction with3 new path-reuse regressions awaits current-head CI."
     },
     "worker_c": {
       "issue": 2892,
-      "status": "Starting implementation after Ready166; first completing design review for B's6158 replacement."
+      "status": "PR6268 Draft;39 new scenarios await CI; preparing reconstruction of6162subitem8 during wait."
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
     "repo": "Otzaria/otzaria",
-    "as_of": "2026-11-29 10:34:10 UTC",
+    "as_of": "2026-11-29 11:05:10 UTC",
     "rows": [
       {
         "number": 6259,
         "title": "חיפוש: הצגת הפרשה לפי ספר התוצאה ומיקום המקטע (#6027)",
-        "head": "5a30681dea1f77125b89908cb3171b7390c80257",
+        "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
+        "baseSha": "adc66516073e2e2c85b8cb9cf78a07feb8bed2fa",
         "files": [
           "lib/data/data_providers/database_library_provider.dart",
           "lib/search/services/search_result_parasha_resolver.dart",
@@ -10467,8 +10473,9 @@
       },
       {
         "number": 6257,
-        "head": "eb0297772667f226dcfd2ef3c8a2ed8126baec8a",
         "title": "קורא: דפדוף מיידי במסכי מגע (#6125)",
+        "head": "eb0297772667f226dcfd2ef3c8a2ed8126baec8a",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/settings/l10n/settings_catalogs.g.dart",
           "lib/settings/l10n/settings_en.arb",
@@ -10484,7 +10491,8 @@
       {
         "number": 6256,
         "title": "חתימה דיגיטלית (5/5): אכיפה, הקשחה ו-QA סופי",
-        "head": "9505ebbec4ac560837772fc5a5dbdcad05ea87b5",
+        "head": "dcbd2b278354be175fd182d7272ead3e508e2e49",
+        "baseSha": "adc66516073e2e2c85b8cb9cf78a07feb8bed2fa",
         "files": [
           ".gitattributes",
           ".github/actions/attest-release-record/action.yml",
@@ -10602,7 +10610,8 @@
       {
         "number": 6255,
         "title": "חתימה דיגיטלית (4/5): אימות עדכונים בתוך התוכנה",
-        "head": "273497ad4c32d25f1b9d61d2a5ead312e4b0fd5e",
+        "head": "52ccf8ab2123974c9ebb31b38863ea19d61375a1",
+        "baseSha": "adc66516073e2e2c85b8cb9cf78a07feb8bed2fa",
         "files": [
           ".gitattributes",
           ".github/actions/attest-release-record/action.yml",
@@ -10703,8 +10712,9 @@
       },
       {
         "number": 6254,
-        "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
         "title": "הגדרות: הסבר על אחסון האינדקס לספרים אישיים (#6129)",
+        "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/settings/l10n/settings_catalogs.g.dart",
           "lib/settings/l10n/settings_en.arb",
@@ -10720,7 +10730,8 @@
       {
         "number": 6253,
         "title": "חתימה דיגיטלית (3/5): מניפסטים חתומים ו-GitHub Artifact Attestations",
-        "head": "af15b0b0e9a9105c3aaaafd771f48bff8c5ad486",
+        "head": "b81dc39c68206523c5550a9db915e67de7840390",
+        "baseSha": "ec0aab116fc442acd966077a21e993f43fb69900",
         "files": [
           ".github/actions/attest-release-record/action.yml",
           ".github/workflows/build-and-announce.yml",
@@ -10789,22 +10800,28 @@
       },
       {
         "number": 6252,
-        "head": "d38ce80eb2878ad49b5f5fdd713e19c5edd04817",
         "title": "CI: סטטוס CI required שלא נחשב עובר כשהבדיקות דולגו, ו-automerge ממזג אחרי ריבייס רק כשה-CI עבר",
+        "head": "32f8e7cc86508d1a025e670bc8e9c234907076e6",
+        "baseSha": "330d74e84e3d5d66b67013049ee93f4ac6148028",
         "files": [
+          ".github/scripts/ci-required-policy.cjs",
+          ".github/scripts/ci-required-policy.test.cjs",
           ".github/scripts/ci-required.cjs",
           ".github/scripts/ci-required.test.cjs",
           ".github/scripts/ci-safety.test.cjs",
+          ".github/workflows/auto-draft-failed-ci.yml",
           ".github/workflows/automerge.yml",
           ".github/workflows/ci-automation-tests.yml",
+          ".github/workflows/ci_failure.yml",
           ".github/workflows/ci_required.yml",
           "AGENTS.md"
         ]
       },
       {
         "number": 6251,
-        "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
         "title": "איתור וחיפוש: דיווח מתוך השאילתה ועזרה בתחביר (#6162, סעיפים 3/7)",
+        "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/app_report/bloc/app_report_bloc.dart",
           "lib/find_ref/view/find_ref_dialog.dart",
@@ -10823,8 +10840,9 @@
       },
       {
         "number": 6250,
-        "head": "0ad72c0832354bba9b8ef3af1147ba40fb232d00",
         "title": "קישור לטקסט מסומן: הדגשת כל טווח הבחירה (#6173)",
+        "head": "0ad72c0832354bba9b8ef3af1147ba40fb232d00",
+        "baseSha": "ec0aab116fc442acd966077a21e993f43fb69900",
         "files": [
           "lib/core/external_uri_router.dart",
           "lib/tabs/bloc/tabs_bloc.dart",
@@ -10860,7 +10878,8 @@
       {
         "number": 6248,
         "title": "חתימה דיגיטלית (2/5): חתימה טבעית ל-Windows, macOS, Linux ואימות Android",
-        "head": "51aaa5f6db0343a4ffc6c8752031968d7bf1d012",
+        "head": "45c0e0a2d8b995c52a4268b92db5d1b6c70daf0f",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           ".github/workflows/build-and-announce.yml",
           ".github/workflows/signing_guard.yml",
@@ -10921,8 +10940,9 @@
       },
       {
         "number": 6247,
-        "head": "5e61becb06e4638ba1d0b549453902e2daa002d6",
         "title": "חתימה דיגיטלית (1/5): תשתית חתימה, ניהול מפתחות ומיפוי תוצרים",
+        "head": "5e61becb06e4638ba1d0b549453902e2daa002d6",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           ".github/workflows/signing_guard.yml",
           ".github/workflows/signing_key_expiry.yml",
@@ -10958,8 +10978,9 @@
       },
       {
         "number": 6244,
-        "head": "78e6722bf1f21c33c2b31431ae6b5b9a81cd3032",
         "title": "ספרייה: פתיחת טיוטת דיווח על ספר או על הספרייה (#4891)",
+        "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
+        "baseSha": "adc66516073e2e2c85b8cb9cf78a07feb8bed2fa",
         "files": [
           "lib/library/view/library_browser.dart",
           "lib/library/view/library_problem_report.dart",
@@ -10967,14 +10988,14 @@
           "lib/settings/l10n/settings_en.arb",
           "test/library/view/library_problem_report_action_test.dart",
           "test/library/view/library_problem_report_test.dart",
-          "test/library/view/library_problem_report_toolbar_test.dart",
-          "test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart"
+          "test/library/view/library_problem_report_toolbar_test.dart"
         ]
       },
       {
         "number": 6243,
-        "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
         "title": "שמירת בחירת טקסט בעת מעבר בין כרטיסיות",
+        "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/tabs/reading_screen.dart",
           "lib/widgets/misc/keep_selection_focus_node.dart",
@@ -10982,36 +11003,22 @@
         ]
       },
       {
-        "number": 6242,
-        "head": "968a7ea7c73fddc3187bffa4fa1aaed455c6713d",
-        "title": "תיקון ייצוא קבצים מתוספים באנדרואיד דרך בורר המסמכים",
-        "files": [
-          "android/app/src/main/kotlin/org/otzaria/otzaria/MainActivity.kt",
-          "android/app/src/main/kotlin/org/otzaria/otzaria/PdfFileExportChannel.kt",
-          "android/app/src/main/kotlin/org/otzaria/otzaria/PluginFileExportChannel.kt",
-          "android/app/src/test/kotlin/org/otzaria/otzaria/PdfFileExportOperationTest.kt",
-          "docs/plugin-sdk/API_REFERENCE.md",
-          "docs/plugin-sdk/otzaria_plugin.d.ts",
-          "lib/core/messages/plugin_messages.dart",
-          "lib/plugins/bridge/plugin_bridge_adapter.dart",
-          "lib/plugins/services/plugin_android_file_export.dart",
-          "test/plugins/bridge/plugin_bridge_android_export_test.dart",
-          "test/plugins/services/plugin_android_file_export_test.dart"
-        ]
-      },
-      {
         "number": 6239,
-        "head": "4f0acce9e762563c242851c8ed6e00d5ae02ee67",
         "title": "תוויות: forum-labels רק מהבוט ורק תוויות סיווג, ותיקון התווית בתבנית הבאג",
+        "head": "5fd3edcc436e3c8ed76823005e8e4a18ed264550",
+        "baseSha": "330d74e84e3d5d66b67013049ee93f4ac6148028",
         "files": [
           ".github/ISSUE_TEMPLATE/bug-report---.md",
+          ".github/scripts/forum-labels.test.cjs",
+          ".github/workflows/ci-automation-tests.yml",
           ".github/workflows/forum-labels.yml"
         ]
       },
       {
         "number": 6231,
-        "head": "104b038d88b7d96b7f66d0f145709a09e643e470",
         "title": "תיקון #6185: פתיחת חלונית קישור עם גלילה",
+        "head": "104b038d88b7d96b7f66d0f145709a09e643e470",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/widgets/misc/link_preview_overlay.dart",
           "test/widgets/link_hover_preview_expand_test.dart",
@@ -11020,8 +11027,9 @@
       },
       {
         "number": 6230,
-        "head": "78102d81fb29157f7cee14b6ee7a1d2eb79ed72d",
         "title": "תוכן עניינים: עצירת תווית הכותרת בתג הסוגר (#6169)",
+        "head": "61ece4fc54113a5a78f7988493c819272472e92f",
+        "baseSha": "adc66516073e2e2c85b8cb9cf78a07feb8bed2fa",
         "files": [
           "lib/utils/file/toc_parser.dart",
           "test/utils/toc_parser_test.dart"
@@ -11029,8 +11037,9 @@
       },
       {
         "number": 6225,
-        "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
         "title": "פתיחת ספרים: העדפה לכרטיסייה חדשה עם מקום עצמאי (#6182)",
+        "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/search/utils/search_result_opener.dart",
           "lib/settings/engine/settings_bloc.dart",
@@ -11054,8 +11063,9 @@
       },
       {
         "number": 6224,
-        "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
         "title": "איתור מקורות: שמירת חלק קבוע בין חיפושים (#3197)",
+        "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/core/focus_repository.dart",
           "lib/find_ref/find_ref_deep_link.dart",
@@ -11071,8 +11081,9 @@
       },
       {
         "number": 6223,
-        "head": "61c9a370d481ee153d973a00b7e841c698e26258",
         "title": "מפרשים: בחירה בלעדית וניווט למפרש הבא (#6183)",
+        "head": "61c9a370d481ee153d973a00b7e841c698e26258",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/book_common/utils/commentary_flat_items.dart",
           "lib/book_common/utils/commentators_menu.dart",
@@ -11098,8 +11109,9 @@
       },
       {
         "number": 6222,
-        "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
         "title": "חיפוש: עדכון אינדקס מתוך אזהרת שינוי תוכן (#6157)",
+        "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/core/messages/library_messages.dart",
           "lib/core/ui_snack.dart",
@@ -11116,8 +11128,9 @@
       },
       {
         "number": 6221,
-        "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
         "title": "קורא PDF: מעבר להתאמה הבאה ב־Enter בשדה החיפוש (#5478)",
+        "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/pdf_book/view/pdf_search_screen.dart",
           "test/pdf_book/pdf_search_submit_test.dart"
@@ -11125,8 +11138,9 @@
       },
       {
         "number": 6220,
-        "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
         "title": "מפרשים: ברירת מחדל לפתיחת החלונית לכל ספר (#5400)",
+        "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/book_common/view/commentary_opening_action.dart",
           "lib/core/messages/settings_messages.dart",
@@ -11149,8 +11163,9 @@
       },
       {
         "number": 6217,
-        "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
         "title": "מתקין הספרייה: ניקוי תיקיות חילוץ לאחר כשל (#5619)",
+        "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "installer/library_staging_cleanup.iss",
           "installer/otzaria.iss",
@@ -11161,8 +11176,9 @@
       },
       {
         "number": 6216,
-        "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
         "title": "חיפוש מתקדם: הסבר לחיפוש צורות ניקוד (#4904)",
+        "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/search/view/advanced_search_controls.dart",
           "lib/settings/l10n/settings_catalogs.g.dart",
@@ -11171,8 +11187,9 @@
       },
       {
         "number": 6215,
-        "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
         "title": "ניווט: ברירות מחדל נפרדות לספרי טקסט ולקובצי PDF",
+        "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/bookmarks/utils/bookmark_from_tab.dart",
           "lib/find_ref/view/find_ref_dialog.dart",
@@ -11198,8 +11215,9 @@
       },
       {
         "number": 6214,
-        "head": "605f38b8c0830856e5570d38befe51080d4e2049",
         "title": "קורא הטקסט: קיבוץ קישורים לפי בסיס, מובאות וקישורים נוספים (#6029)",
+        "head": "605f38b8c0830856e5570d38befe51080d4e2049",
+        "baseSha": "7f4d44383a976e19727ec19a3654920aa59bc56b",
         "files": [
           "lib/text_book/utils/reader_menu_entries.dart",
           "test/text_book/utils/paragraph_link_groups_test.dart"
@@ -11207,8 +11225,9 @@
       },
       {
         "number": 6213,
-        "head": "7f4d44383a976e19727ec19a3654920aa59bc56b",
         "title": "קורא הטקסט: הצגת מקור פעם אחת בתפריט הקישורים (#6076)",
+        "head": "7f4d44383a976e19727ec19a3654920aa59bc56b",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/text_book/utils/reader_menu_entries.dart",
           "lib/text_book/view/combined_view/combined_book_screen.dart",
@@ -11220,8 +11239,9 @@
       },
       {
         "number": 6212,
-        "head": "110befba42b58814127caf681cb4acea1f7b2f93",
         "title": "ספרים אישיים: פתיחת קובץ המקור ביישום ברירת המחדל (#3826)",
+        "head": "110befba42b58814127caf681cb4acea1f7b2f93",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/book_common/view/personal_book_source_action.dart",
           "lib/core/messages/library_messages.dart",
@@ -11238,8 +11258,9 @@
       },
       {
         "number": 6211,
-        "head": "89aa3a0252c8f9939dfffbfbd6c63fc4702d6968",
         "title": "מפרשים: אפשרות לבטל פתיחת כרטיסייה בלחיצה כפולה (#1301)",
+        "head": "89aa3a0252c8f9939dfffbfbd6c63fc4702d6968",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/settings/engine/settings_bloc.dart",
           "lib/settings/engine/settings_event.dart",
@@ -11256,8 +11277,9 @@
       },
       {
         "number": 6210,
-        "head": "0aa690353ec9995c2180822478d7d9128b7c44f3",
         "title": "קורא הטקסט: איתור מראה מקום מתוך הבחירה",
+        "head": "0aa690353ec9995c2180822478d7d9128b7c44f3",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/settings/l10n/settings_catalogs.g.dart",
           "lib/settings/l10n/settings_en.arb",
@@ -11272,8 +11294,9 @@
       },
       {
         "number": 6209,
-        "head": "524633126ccbfa7d676ddc8bed16d0533829e1f2",
         "title": "ספרים אישיים: פעולת רענון בתפריט הקורא (#1535)",
+        "head": "524633126ccbfa7d676ddc8bed16d0533829e1f2",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/text_book/view/text_book_screen.dart",
           "test/text_book/view/text_book_screen_user_book_reload_test.dart"
@@ -11281,8 +11304,9 @@
       },
       {
         "number": 6208,
-        "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
         "title": "תיקון: ברירות מחדל נפרדות לחיפוש בספר ולחיפוש הכללי",
+        "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/search/in_book_search_settings.dart",
           "lib/search/search_defaults.dart",
@@ -11303,8 +11327,9 @@
       },
       {
         "number": 6207,
-        "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
         "title": "חיפוש חכם: הצגת תיקיות המודל והנתונים ופתיחתן (#6031)",
+        "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/semantic_search/repository/semantic_search_repository.dart",
           "lib/settings/l10n/settings_catalogs.g.dart",
@@ -11317,8 +11342,9 @@
       },
       {
         "number": 6206,
-        "head": "83baad543e7d69d619524842d2084ab2a549a54f",
         "title": "כלים: מיון א–ב עם שימור הסדר האישי (#6154)",
+        "head": "83baad543e7d69d619524842d2084ab2a549a54f",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/settings/engine/settings_repository.dart",
           "lib/settings/l10n/settings_catalogs.g.dart",
@@ -11331,8 +11357,9 @@
       },
       {
         "number": 6205,
-        "head": "63e47b5da148eba210c58f10a91e93794de61908",
         "title": "הוספת קיצור לחזרה לכרטיסייה האחרונה שנצפתה (#3918)",
+        "head": "63e47b5da148eba210c58f10a91e93794de61908",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/settings/l10n/settings_catalogs.g.dart",
           "lib/settings/l10n/settings_en.arb",
@@ -11348,8 +11375,9 @@
       },
       {
         "number": 6204,
-        "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
         "title": "העתקה: כותרת בלבד וסוגריים סביב המיקום",
+        "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/settings/l10n/settings_catalogs.g.dart",
           "lib/settings/l10n/settings_en.arb",
@@ -11363,8 +11391,9 @@
       },
       {
         "number": 6203,
-        "head": "02c6867a209b2143efbda54ac0462568181a5e17",
         "title": "כלים: הצגת תיאור התוסף בריחוף ממושך",
+        "head": "02c6867a209b2143efbda54ac0462568181a5e17",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/tools/view/tools_launcher_panel.dart",
           "test/tools/tools_launcher_panel_test.dart"
@@ -11372,8 +11401,9 @@
       },
       {
         "number": 6202,
-        "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
         "title": "פתיחת קישור: בחירת שורת היעד בקורא ובטקסט חלופי (#6097)",
+        "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/utils/navigation/talmud_bavli_open_format.dart",
           "test/utils/link_target_selection_test.dart"
@@ -11381,18 +11411,21 @@
       },
       {
         "number": 6201,
-        "head": "f4e96b6326182f6d83b69c362eb20fab43bd485d",
         "title": "הערות אישיות: מניעת שינוי עיצוב מקיצורי מקלדת במצב תצוגה (#6108)",
+        "head": "f9cd5a20e46dca8bb33e8334a7f9ab4f7f967c7c",
+        "baseSha": "ec0aab116fc442acd966077a21e993f43fb69900",
         "files": [
           "pubspec.lock",
           "pubspec.yaml",
-          "test/personal_notes/personal_note_content_view_read_only_test.dart"
+          "test/personal_notes/personal_note_content_view_read_only_test.dart",
+          "test/shortcuts/keyboard_shortcuts_test.dart"
         ]
       },
       {
         "number": 6199,
-        "head": "db41d0a4e9441a111655c005a297eff4a348005f",
         "title": "תיקון #6145 — גלילת תוספים במגע גם ב-Windows, סידור בלחיצה ארוכה",
+        "head": "db41d0a4e9441a111655c005a297eff4a348005f",
+        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
         "files": [
           "lib/settings/panels/tools_management_panel.dart",
           "lib/settings/widgets/plugin_reorder_draggable.dart",
@@ -11401,32 +11434,10 @@
         ]
       },
       {
-        "number": 6198,
-        "title": "חיפוש: בחירת ההקלדה האחרונה בפתיחת הדיאלוג גם במובייל (#6139)",
-        "head": "c9a9d771627b9e8b3245d33c72d3e19086d2a0b3",
-        "files": [
-          "lib/search/view/search_dialog.dart",
-          "test/search/search_dialog_initial_selection_test.dart"
-        ]
-      },
-      {
-        "number": 6197,
-        "head": "1627b8a4fe22fed1e89d17bcca7141cc2b4858ac",
-        "title": "קורא הטקסט: F3 / Shift+F3 מדפדפים בין תוצאות האיתור בספר",
-        "files": [
-          "lib/settings/l10n/settings_catalogs.g.dart",
-          "lib/settings/l10n/settings_en.arb",
-          "lib/settings/tabs/shortcuts_settings_tab.dart",
-          "lib/shortcuts/shortcut_validator.dart",
-          "lib/text_book/view/text_book_screen.dart",
-          "lib/text_book/view/text_book_search_screen.dart",
-          "test/text_book/view/text_book_search_result_navigation_test.dart"
-        ]
-      },
-      {
         "number": 6189,
-        "head": "b214f7fb57734fb00319f93b6d179b02fe37f4c0",
         "title": "קורא: תמונה מוטמעת מזוהה מראש גם כש-alt קודם ל-src",
+        "head": "b214f7fb57734fb00319f93b6d179b02fe37f4c0",
+        "baseSha": "48c441b8c442928c5709eb7502eb42b1da281798",
         "files": [
           "lib/widgets/smart_text/inline_html_tokenizer.dart",
           "test/widgets/smart_text/inline_html_tokenizer_test.dart"
@@ -11434,8 +11445,9 @@
       },
       {
         "number": 6186,
-        "head": "bbfd748e771d93f0565987c832b9032f622e8d45",
         "title": "תפריט הקשר במקלדת, צפיפות מפרשים, נעילת מסד בעדכון ספרייה וקישורי כתבי הקודש",
+        "head": "bbfd748e771d93f0565987c832b9032f622e8d45",
+        "baseSha": "48c441b8c442928c5709eb7502eb42b1da281798",
         "files": [
           "lib/book_common/view/commentary_panel_toolbar.dart",
           "lib/core/external_uri_router.dart",
@@ -11470,8 +11482,9 @@
       },
       {
         "number": 6147,
-        "head": "738d7fbb1a8caafebfd08c6c16284733a2a0a7ae",
         "title": "תיאור מדף: הקצר והארוך ברצף, בדיאלוג ובתצוגה המקדימה",
+        "head": "738d7fbb1a8caafebfd08c6c16284733a2a0a7ae",
+        "baseSha": "b35e997a81595ae47337e09894ce99149425c401",
         "files": [
           "lib/library/view/category_details_dialog.dart",
           "lib/library/view/category_preview_panel.dart",
@@ -11483,24 +11496,27 @@
       },
       {
         "number": 6144,
-        "head": "2d095babf97d9955be4022f4f09e85333173fd79",
         "title": "הוספת כתובת לתוסף \"ושננתם\" (הודעות ומצב פניות)",
+        "head": "2d095babf97d9955be4022f4f09e85333173fd79",
+        "baseSha": "b35e997a81595ae47337e09894ce99149425c401",
         "files": [
           "plugin_network_allowlist.txt"
         ]
       },
       {
         "number": 6105,
-        "head": "70ef3a89fd898c2fd8027b20597549951d37d13f",
         "title": "הוספת שרת המבחנים של תוסף ושננתם לרשימת ההיתר",
+        "head": "70ef3a89fd898c2fd8027b20597549951d37d13f",
+        "baseSha": "b35e997a81595ae47337e09894ce99149425c401",
         "files": [
           "plugin_network_allowlist.txt"
         ]
       },
       {
         "number": 6094,
-        "head": "8576ee2c1eb5ed1824ea3723294cbbb5b07f5ff3",
         "title": "תיקון issue #2467 — מחיקת הדור הקודם של וקטורי החיפוש החכם אחרי פתיחה תקינה",
+        "head": "8576ee2c1eb5ed1824ea3723294cbbb5b07f5ff3",
+        "baseSha": "8401ee4ee0091d8c81b9e83a3eb89de3bcfee26b",
         "files": [
           "lib/semantic_search/engine/onnx_semantic_engine_adapter.dart",
           "lib/semantic_search/engine/semantic_engine_backend.dart",
@@ -11514,8 +11530,9 @@
       },
       {
         "number": 6015,
-        "head": "3eab90f0135302f993c017c51c50678233adbfb9",
         "title": "מסמך יסוד: מבנה התוכנה כבית מדרש — הדמיות ותכנית מימוש",
+        "head": "3eab90f0135302f993c017c51c50678233adbfb9",
+        "baseSha": "c11d5f44ffc0200c1dcfe43074ac504baaf84280",
         "files": [
           "docs/design-system/APP_STRUCTURE.md",
           "docs/design-system/APP_STRUCTURE_V2.md",
@@ -11548,8 +11565,9 @@
       },
       {
         "number": 5740,
-        "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
         "title": "השלמת מערכת העיצוב: Responsive, מגע ועט, מקלדת, חלוניות, נגישות, מצב לילה, תוספים ו-CI",
+        "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
         "files": [
           ".github/workflows/apple_platforms_weekly.yml",
           ".github/workflows/flutter_tests.yml",
@@ -12018,8 +12036,9 @@
       },
       {
         "number": 5691,
-        "head": "c4efbed0e49fcf365e6387e70933a1936d1a53a7",
         "title": "תיקון issue #4394 — אפשרות להציג את ציוני המפרשים כבדפוס",
+        "head": "c4efbed0e49fcf365e6387e70933a1936d1a53a7",
+        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
         "files": [
           "lib/book_common/utils/link_anchor_markers.dart",
           "lib/book_common/utils/link_anchor_variants.dart",
@@ -12040,8 +12059,9 @@
       },
       {
         "number": 5688,
-        "head": "3cbbe111f391293a8bc0422a0f215d17f7be856e",
         "title": "תיקון issue #2835 — חץ לפתיחת המפרשים שמתחת לפסקה, ואפשרות לכבות פתיחה בלחיצה על הטקסט",
+        "head": "3cbbe111f391293a8bc0422a0f215d17f7be856e",
+        "baseSha": "4fe1973a4ae098d03b6b3eb8b080b2b0915ee8d7",
         "files": [
           "lib/settings/engine/settings_bloc.dart",
           "lib/settings/engine/settings_event.dart",
@@ -12057,8 +12077,9 @@
       },
       {
         "number": 5676,
-        "head": "88afdc34af2d6dcf2c8add279a25479d73c261bd",
         "title": "תיקון issue #4389 — הגדרה נפרדת להסתרת ציוני הערות שוליים",
+        "head": "88afdc34af2d6dcf2c8add279a25479d73c261bd",
+        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
         "files": [
           "lib/settings/l10n/settings_catalogs.g.dart",
           "lib/settings/l10n/settings_en.arb",
@@ -12079,8 +12100,9 @@
       },
       {
         "number": 5672,
-        "head": "d666cfceed41b50caf33b368af7bb8f97c46aab5",
         "title": "תיקון issue #3797 — בכרטיסיות צפופות ה-X רק בכרטיסיה הנבחרת",
+        "head": "d666cfceed41b50caf33b368af7bb8f97c46aab5",
+        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
         "files": [
           "lib/navigation/view/custom_title_bar.dart",
           "test/navigation/custom_title_bar_test.dart",
@@ -12089,8 +12111,9 @@
       },
       {
         "number": 5667,
-        "head": "59bdd9450298b7bd100191dd2b27521032cd5199",
         "title": "תיקון issue #3127 — רקע עדין למילות החיפוש בכרטיסי התוצאות ובקורא",
+        "head": "59bdd9450298b7bd100191dd2b27521032cd5199",
+        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
         "files": [
           "lib/search/view/external_search_results_section.dart",
           "lib/search/view/in_book_snippet_style.dart",
@@ -12123,8 +12146,9 @@
       },
       {
         "number": 5658,
-        "head": "38cb403281f00469b53f7921aeaadb2e64bf2405",
         "title": "תיקון issue #4993 — \"הצג את כל המפרשים\" ברשימת המפרשים הנוספים בספר מפרש",
+        "head": "38cb403281f00469b53f7921aeaadb2e64bf2405",
+        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
         "files": [
           "lib/tabs/models/text_tab.dart",
           "lib/text_book/view/combined_view/combined_book_screen.dart",
@@ -12139,8 +12163,9 @@
       },
       {
         "number": 5646,
-        "head": "193073d48677c89368c7cd3ede63094fd56ccd5a",
         "title": "תיקון issue #2543 — היקף חיפוש \"ספרים פתוחים\"",
+        "head": "193073d48677c89368c7cd3ede63094fd56ccd5a",
+        "baseSha": "b35e997a81595ae47337e09894ce99149425c401",
         "files": [
           "lib/core/messages/library_messages.dart",
           "lib/search/utils/open_search_books.dart",
@@ -12153,8 +12178,9 @@
       },
       {
         "number": 5644,
-        "head": "6562ab71cb07ff1a49b3ad828e6ab8c0019b67bd",
         "title": "תיקון issue #2387 — בורר מיקום המסד המצורף מסביר מה קורה לספרים",
+        "head": "6562ab71cb07ff1a49b3ad828e6ab8c0019b67bd",
+        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
         "files": [
           "lib/attached_libraries/view/attached_libraries_panel.dart",
           "lib/settings/l10n/settings_catalogs.g.dart",
@@ -12166,16 +12192,18 @@
       },
       {
         "number": 4938,
-        "head": "bbfd60da239c745beef2debac8c3951716e8eb53",
         "title": "allowlist: שרת תוסף הערות הקהילה (community-notes)",
+        "head": "bbfd60da239c745beef2debac8c3951716e8eb53",
+        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
         "files": [
           "plugin_network_allowlist.txt"
         ]
       },
       {
         "number": 4790,
-        "head": "d95a4c740343785dd02af26d7d98a5830b3c64ac",
         "title": "fix(semantic): מעבר מחייב לפרדס והחלפת המודל והווקטורים הישנים",
+        "head": "d95a4c740343785dd02af26d7d98a5830b3c64ac",
+        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
         "files": [
           "installer/preserve_semantic_model.iss",
           "lib/core/otzaria_capabilities.dart",
@@ -12225,8 +12253,9 @@
       },
       {
         "number": 4367,
-        "head": "d82605d704bd14df5978b77b8c856c5039712714",
         "title": "תיאור הספר בחלונית: קצר בהדגשה מעודנת, המשך מוקטן, מוסגרים מוקטנים; «קטגוריות» ← «מדף»",
+        "head": "d82605d704bd14df5978b77b8c856c5039712714",
+        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
         "files": [
           "lib/book_common/view/book_source_dialog.dart",
           "lib/widgets/dialogs/details_info_section.dart",
@@ -12235,8 +12264,9 @@
       },
       {
         "number": 3442,
-        "head": "107fed4c6c53706284265019945f875ae820fb3f",
         "title": "מפרשים: זיהוי אותו מפרש בין ספרים לפי שם האוסף, בלי התאמת קידומת (#2704)",
+        "head": "107fed4c6c53706284265019945f875ae820fb3f",
+        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
         "files": [
           "lib/book_common/utils/commentator_identity_lookup.dart",
           "lib/book_common/utils/commentator_name_matching.dart",
@@ -12273,8 +12303,9 @@
       },
       {
         "number": 3036,
-        "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
         "title": "מרקר מובנה במקום תוסף המרקר",
+        "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
+        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
         "files": [
           "docs/deep_links.md",
           "lib/book_common/highlights/reader_highlights.dart",
@@ -12415,8 +12446,9 @@
       },
       {
         "number": 2860,
-        "head": "5e6654781ea584305a72fa0e87ba05c6648526c3",
         "title": "Close a floating side pane when scrolling over its scrim",
+        "head": "5e6654781ea584305a72fa0e87ba05c6648526c3",
+        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
         "files": [
           "lib/widgets/layout/adaptive_side_pane.dart",
           "test/widgets/adaptive_side_pane_test.dart"
@@ -12424,8 +12456,9 @@
       },
       {
         "number": 2788,
-        "head": "cf9096007504d38de5e129a47f63f72991236157",
         "title": "תנ\"ך בקריאה רציפה: «כמסורה» — פרק ופסוק בגליון, פרשה ועלייה בצד, פסקה בפתוחה",
+        "head": "cf9096007504d38de5e129a47f63f72991236157",
+        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
         "files": [
           "lib/settings/engine/settings_bloc.dart",
           "lib/settings/engine/settings_event.dart",
@@ -12462,8 +12495,9 @@
       },
       {
         "number": 2726,
-        "head": "e0290df19da761e6f001d80d3bb6c82ba79d2e86",
         "title": "allowlist: כתובות רשת לתוסף עלוני שבת (com.otzaria-alonim)",
+        "head": "e0290df19da761e6f001d80d3bb6c82ba79d2e86",
+        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
         "files": [
           "plugin_network_allowlist.txt"
         ]
@@ -12820,5 +12854,11 @@
       }
     ],
     "errors": []
+  },
+  "format_validation_limit": {
+    "pr": 6265,
+    "reason": "No executor, no workflow_dispatch tool, no originating browser context. Existing Reporting QA paths do not include this change; Analyze does not run formatter.",
+    "repository_instruction": "Testing Strategy → Before Every Commit (MANDATORY): format only modified files; pre-commit runs format/analyze. No separate Ready-for-review formatter gate.",
+    "handling": "Disclose format and local hook not run; retain all configured CI validation; no synthetic trigger or workflow edits."
   }
 }
