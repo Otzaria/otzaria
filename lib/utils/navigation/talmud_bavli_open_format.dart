@@ -225,6 +225,7 @@ Future<bool> openLibraryBookPerTalmudBavliFormat(
   int index, {
   bool? forcePdf,
   bool navigateToPositionIfReused = false,
+  bool inBackground = false,
   bool navigate = true,
   bool captureHistory = true,
 }) async {
@@ -247,6 +248,7 @@ Future<bool> openLibraryBookPerTalmudBavliFormat(
       explicitIndex: true,
       requiresStableLayout: page != null,
       navigateToPositionIfReused: true,
+      inBackground: inBackground,
       navigate: navigate,
       captureHistory: captureHistory,
     );
@@ -258,26 +260,32 @@ Future<bool> openLibraryBookPerTalmudBavliFormat(
       target.pdfBook,
       1,
       '',
+      inBackground: inBackground,
       navigate: navigate,
       captureHistory: captureHistory,
     );
     return true;
   }
-  coordinator.openTab(
-    buildTalmudBavliResolvingTab(
-      target: target,
-      textIndex: index,
-      buildTextTab: (key) =>
-          coordinator.buildTab(target.textBook, index, '', dedupeKey: key),
-      buildPdfTab: (page, key) => PdfBookTab(
-        book: target.pdfBook,
-        pageNumber: page,
-        dedupeKey: key,
-        requiresStableLayout: true,
-      ),
+  final tab = buildTalmudBavliResolvingTab(
+    target: target,
+    textIndex: index,
+    buildTextTab: (key) =>
+        coordinator.buildTab(target.textBook, index, '', dedupeKey: key),
+    buildPdfTab: (page, key) => PdfBookTab(
+      book: target.pdfBook,
+      pageNumber: page,
+      dedupeKey: key,
+      requiresStableLayout: true,
     ),
-    navigate: navigate,
-    captureHistory: captureHistory,
   );
+  if (inBackground) {
+    coordinator.openBackgroundTab(tab);
+  } else {
+    coordinator.openTab(
+      tab,
+      navigate: navigate,
+      captureHistory: captureHistory,
+    );
+  }
   return true;
 }

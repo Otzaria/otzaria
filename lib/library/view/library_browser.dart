@@ -3085,6 +3085,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     Book book,
     int index, {
     bool? forcePdf,
+    bool inBackground = false,
     bool navigate = true,
     bool captureHistory = true,
   }) async {
@@ -3098,6 +3099,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       book,
       index,
       forcePdf: forcePdf,
+      inBackground: inBackground,
       navigate: navigate,
       captureHistory: captureHistory,
     );
@@ -3110,6 +3112,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       book,
       index,
       '',
+      inBackground: inBackground,
       navigate: navigate,
       captureHistory: captureHistory,
     );
@@ -3149,6 +3152,12 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       // בלי isSelected: אייקון מוביל יחד עם סימון-נבחר מאפס את תקציב הרוחב
       // של הלייבל, וה-Spacer שבשורת הפריט נופל על רוחב לא-חסום.
       menuBuilder: (menuContext, _) => [
+        if (book is! ExternalLibraryBook)
+          AppContextMenuEntry(
+            label: context.settingsText('פתח בכרטיסייה חדשה ברקע'),
+            icon: FluentIcons.tab_add_24_regular,
+            onTap: () => _openBookInReader(book, index, inBackground: true),
+          ),
         AppContextMenuEntry(
           label: context.settingsText(
             _selection.contains(book) ? 'הסר מהבחירה' : 'הוסף לבחירה',

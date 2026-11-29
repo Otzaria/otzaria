@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/cache_database_holder.dart';
@@ -163,6 +164,7 @@ void main() {
     int index, {
     bool? forcePdf,
     bool navigateToPositionIfReused = false,
+    bool inBackground = false,
   }) async {
     await tester.pumpWidget(
       MultiBlocProvider(
@@ -186,11 +188,55 @@ void main() {
         index,
         forcePdf: forcePdf,
         navigateToPositionIfReused: navigateToPositionIfReused,
+        inBackground: inBackground,
       ),
     ))!;
   }
 
   group('openLibraryBookPerTalmudBavliFormat', () {
+    for (final (index, explicit) in [(0, false), (7, false), (16, true)]) {
+      testWidgets(
+        'פתיחת בבלי ברקע שומרת פורמט, שורה $index, מפורשת=$explicit',
+        (
+          tester,
+        ) async {
+          await Settings.setValue(
+            SettingsRepository.keyTalmudBavliOpenFormat,
+            'pdf',
+          );
+          final built = _buildLibrary(suffix: '-background-$index');
+          DataRepository.instance.library = Future.value(built.library);
+          pdfAnchorsReaderForTesting = (_) async => [
+            (page: 1, ref: normalizeRef('ברכות')),
+            (page: 2, ref: normalizeRef('ברכות/דף ב.')),
+            (page: 3, ref: normalizeRef('ברכות/דף ב:')),
+          ];
+          addTearDown(() => pdfAnchorsReaderForTesting = null);
+
+          expect(
+            await run(
+              tester,
+              built.text,
+              index,
+              navigateToPositionIfReused: explicit,
+              inBackground: true,
+            ),
+            isTrue,
+          );
+          final event = tabsBloc.added.single as OpenOrFocusTab;
+          expect(event.inBackground, isTrue);
+          if (index == 7) {
+            expect(event.tab, isA<ResolvingTab>());
+          } else {
+            expect((event.tab as PdfBookTab).pageNumber, explicit ? 3 : 1);
+          }
+          expect(navigationBloc.added, isEmpty);
+          expect(historyBloc.added, isEmpty);
+          event.tab.dispose();
+        },
+      );
+    }
+
     testWidgets('הגדרת PDF: מסכת טקסט בלי מיקום נפתחת כ-PDF בדף 1', (
       tester,
     ) async {

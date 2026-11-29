@@ -49,6 +49,7 @@ class BookOpenCoordinator {
     List<String>? initialCommentators,
     bool navigateToPositionIfReused = false,
     bool inSidePane = false,
+    bool inBackground = false,
     ExternalBookMatches? externalMatches,
     bool navigate = true,
     bool captureHistory = true,
@@ -70,6 +71,10 @@ class BookOpenCoordinator {
       externalMatches: externalMatches,
       markerReference: markerReference,
     );
+    if (inBackground) {
+      openBackgroundTab(tab, insertAdjacent: insertAdjacent);
+      return;
+    }
     openTab(
       tab,
       insertAdjacent: insertAdjacent,
@@ -117,6 +122,13 @@ class BookOpenCoordinator {
             ),
     );
     if (navigate) showReadingScreen();
+  }
+
+  /// מוסיף עותק חדש בלי לעזוב את המסך או את הכרטיסייה הפעילה.
+  void openBackgroundTab(OpenedTab tab, {bool insertAdjacent = false}) {
+    tabsBloc.add(
+      OpenOrFocusTab(tab, insertAdjacent: insertAdjacent, inBackground: true),
+    );
   }
 
   void showReadingScreen() =>

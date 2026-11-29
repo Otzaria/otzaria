@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +41,8 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:provider/provider.dart';
 
+import '../../goldens/golden_harness.dart';
+import '../../support/golden_fonts.dart';
 import '../../test_helpers/memory_cache_provider.dart';
 
 class _MockLibraryBloc extends MockBloc<LibraryEvent, LibraryState>
@@ -163,8 +169,15 @@ Future<_Harness> _pumpBrowser(
         ),
       ],
       child: MaterialApp(
-        builder: (context, child) =>
-            Directionality(textDirection: TextDirection.rtl, child: child!),
+        debugShowCheckedModeBanner: false,
+        theme: goldenTheme(Brightness.light),
+        builder: (context, child) => RepaintBoundary(
+          key: const ValueKey('library-background-capture'),
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: child!,
+          ),
+        ),
         home: const LibraryBrowser(),
       ),
     ),
@@ -173,6 +186,25 @@ Future<_Harness> _pumpBrowser(
   // כפתור הדף היומי גולש עם CalendarState מדומה — לא נושא הבדיקה.
   tester.takeException();
   return h;
+}
+
+Future<void> _captureBackgroundMenu(WidgetTester tester, String mode) async {
+  final phase = Platform.environment['ISSUE4035_CAPTURE'];
+  if (phase == null) return;
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(const ValueKey('library-background-capture')),
+  );
+  await tester.runAsync(() async {
+    final image = await boundary.toImage();
+    try {
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      final file = File('docs/screenshots/issue-4035/$phase-$mode.png');
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(bytes!.buffer.asUint8List());
+    } finally {
+      image.dispose();
+    }
+  });
 }
 
 Future<void> _tapWith(
@@ -192,6 +224,7 @@ Future<void> _tapWith(
 void main() {
   setUpAll(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
+    await loadGoldenFonts();
     registerFallbackValue(const NavigateToScreen(Screen.reading));
     registerFallbackValue(const SelectTopics([]));
     registerFallbackValue(const ClearTabSelection());
@@ -204,6 +237,49 @@ void main() {
   });
 
   for (final mode in ['list', 'grid']) {
+    for (final hasOpenTab in [false, true]) {
+      testWidgets('פתיחה ברקע ברצף, תצוגת $mode, כרטיסייה קיימת=$hasOpenTab', (
+        tester,
+      ) async {
+        final text = TextBook(title: 'ספר טקסט');
+        final pdf = PdfBook(title: 'ספר PDF', path: 'background.pdf');
+        final existing = TextBookTab(book: text, index: 17);
+        addTearDown(existing.dispose);
+        final h = await _pumpBrowser(
+          tester,
+          books: [text, pdf],
+          viewMode: mode,
+          openTabs: hasOpenTab ? [existing] : [],
+        );
+
+        for (final book in [text, pdf]) {
+          await tester.tap(find.text(book.title), buttons: kSecondaryButton);
+          await tester.pumpAndSettle();
+          if (!hasOpenTab && book == text) {
+            await _captureBackgroundMenu(tester, mode);
+          }
+          expect(find.text('פתח בכרטיסייה חדשה ברקע'), findsOneWidget);
+          await tester.tap(find.text('פתח בכרטיסייה חדשה ברקע'));
+          await tester.pumpAndSettle();
+          expect(find.text(text.title), findsOneWidget);
+          expect(find.text(pdf.title), findsOneWidget);
+        }
+
+        final opens = verify(
+          () => h.tabsBloc.add(captureAny()),
+        ).captured.whereType<OpenOrFocusTab>().toList();
+        expect(opens.map((event) => event.tab.title), [text.title, pdf.title]);
+        expect(opens.every((event) => event.inBackground), isTrue);
+        expect(opens.first.tab, isA<TextBookTab>());
+        expect(opens.last.tab, isA<PdfBookTab>());
+        verifyNever(() => h.navigationBloc.add(any()));
+        verifyNever(() => h.historyBloc.add(any()));
+        for (final event in opens) {
+          event.tab.dispose();
+        }
+      }, variant: TargetPlatformVariant.only(goldenPlatform));
+    }
+
     group('פתיחת ספרים מרובים, תצוגת $mode (issue #2034)', () {
       late List<Book> books;
 
@@ -1060,6 +1136,27 @@ void main() {
         verify(
           () => h.navigationBloc.add(const NavigateToScreen(Screen.reading)),
         ).called(1);
+      });
+
+      testWidgets('ספרים חיצוניים אינם מציעים פתיחה בכרטיסייה ברקע', (
+        tester,
+      ) async {
+        final h = await _pumpBrowser(
+          tester,
+          books: [otzar, onlineHebrewBook, pluginBook],
+          viewMode: mode,
+        );
+        for (final book in [otzar, onlineHebrewBook, pluginBook]) {
+          await tester.tap(find.text(book.title), buttons: kSecondaryButton);
+          await tester.pumpAndSettle();
+          expect(find.text(book.title), findsOneWidget);
+          expect(find.text('פתח בכרטיסייה חדשה ברקע'), findsNothing);
+          expect(find.byType(OtzarBookDialog), findsNothing);
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+        }
+        verifyNever(() => h.tabsBloc.add(any()));
+        verifyNever(() => h.navigationBloc.add(any()));
       });
 
       testWidgets('ספרים חיצוניים אינם נבחרים ואינם פותחים דיאלוג בזמן בחירה', (

@@ -1,6 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
@@ -13,7 +14,9 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -26,6 +29,17 @@ class _MockHistoryBloc extends MockBloc<HistoryEvent, HistoryState>
 
 class _MockNavigationBloc extends MockBloc<NavigationEvent, NavigationState>
     implements NavigationBloc {}
+
+class _MemoryTabsRepository extends TabsRepository {
+  @override
+  Future<void> saveTabs(List<OpenedTab> tabs, int currentTabIndex) async {}
+
+  @override
+  Future<void> saveCurrentTabIndex(
+    List<OpenedTab> tabs,
+    int currentTabIndex,
+  ) async {}
+}
 
 void main() {
   late _MockTabsBloc tabsBloc;
@@ -92,6 +106,71 @@ void main() {
     verifyNever(() => historyBloc.add(any()));
     verifyNever(() => navigationBloc.add(any()));
     verify(() => tabsBloc.add(any(that: isA<OpenOrFocusTab>()))).called(1);
+  });
+
+  for (final initiallyOpen in [false, true]) {
+    test(
+      'פתיחה ברקע משמרת מיקוד ומיקום שמור, כרטיסייה קיימת=$initiallyOpen',
+      () async {
+        final realTabs = TabsBloc(
+          repository: _MemoryTabsRepository(),
+          disposeDelay: Duration.zero,
+          withCompanion: (tab) async => tab,
+        );
+        addTearDown(realTabs.close);
+        final text = (openTab as TextBookTab).book;
+        final pdf = PdfBook(title: 'PDF', path: 'background.pdf');
+        when(() => historyBloc.state).thenReturn(
+          HistoryLoaded([
+            Bookmark(book: text, index: 8, ref: 'פרק ב'),
+            Bookmark(book: pdf, index: 9, ref: 'עמוד ט'),
+          ]),
+        );
+        if (initiallyOpen) {
+          realTabs.add(AddTab(openTab));
+          await realTabs.stream.firstWhere((state) => state.tabs.length == 1);
+        }
+        final background = BookOpenCoordinator(
+          tabsBloc: realTabs,
+          historyBloc: historyBloc,
+          navigationBloc: navigationBloc,
+        );
+        background.openBook(text, 0, '', inBackground: true, inSidePane: true);
+        await realTabs.stream.firstWhere(
+          (state) => state.tabs.length == (initiallyOpen ? 2 : 1),
+        );
+        final openedText = realTabs.state.tabs.last as TextBookTab;
+        expect(openedText.index, 8);
+        if (initiallyOpen) {
+          expect(openedText, isNot(same(openTab)));
+          expect(realTabs.state.currentTab, same(openTab));
+          expect((openTab as TextBookTab).index, 0);
+        }
+        final current = realTabs.state.currentTab;
+        background.openBook(pdf, 1, '', inBackground: true);
+        await realTabs.stream.firstWhere(
+          (state) => state.tabs.length == (initiallyOpen ? 3 : 2),
+        );
+        expect(realTabs.state.currentTab, same(current));
+        expect((realTabs.state.tabs.last as PdfBookTab).pageNumber, 9);
+        verifyNever(() => navigationBloc.add(any()));
+        verifyNever(() => historyBloc.add(any()));
+      },
+    );
+  }
+
+  test('טאב מוכן ברקע אינו מפצל את הכרטיסייה הפעילה או עובר למסך הקריאה', () {
+    coordinator.openBackgroundTab(openTabFallback(), insertAdjacent: true);
+    final event =
+        verify(
+              () => tabsBloc.add(captureAny()),
+            ).captured.single
+            as OpenOrFocusTab;
+    expect(event.inBackground, isTrue);
+    expect(event.insertAdjacent, isTrue);
+    event.tab.dispose();
+    verifyNever(() => historyBloc.add(any()));
+    verifyNever(() => navigationBloc.add(any()));
   });
 
   test('showReadingScreen מנווט פעם אחת', () {
