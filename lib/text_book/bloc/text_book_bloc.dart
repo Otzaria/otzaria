@@ -921,6 +921,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     // במקביל לטעינת התוכן, כדי שה-UI יקבל את ההגבלה כבר במצב ה-Loaded.
     // גם בטעינה-מחדש: הספרייה עשויה להתעדכן בינתיים.
     final protectionFuture = _protectionLoader(book);
+    protectionFuture.ignore();
     // ההערות מהמסד קובעות אם 'הערות' זמין כבר ב-emit הראשון. כשל בהן נכשל
     // את הטעינה (TextBookError) כשהן נדרשות למטה, ולא כשגיאה לא-מטופלת.
     final bookNotesFuture = _bookNotesLoader(book);
@@ -1063,7 +1064,12 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
             SettingsRepository.keyEnablePerBookSettings,
           ) ??
           false;
-      final savedBookSettings = await TextBookPerBookSettings.load(book);
+      // בטעינה משמרת ברירת המחדל לחלונית כבר נשמרה במצב הקורא.
+      final savedBookSettings =
+          perBookSettingsEnabled || !preserveCommentaryOpening
+          ? await TextBookPerBookSettings.load(book)
+          : null;
+      if (emit.isDone) return;
       final perBookSettings = perBookSettingsEnabled ? savedBookSettings : null;
       final bookDisplayLayer =
           perBookSettings?.effectiveDisplayLayer ?? TextDisplayLayer.empty;
