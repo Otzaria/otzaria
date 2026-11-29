@@ -4,6 +4,7 @@ import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart' as notes;
 import 'package:otzaria/tools/dictionary/dictionary_context_menu_entries.dart';
@@ -249,19 +250,35 @@ List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
         ? const [AppContextMenuEntry(label: 'טוען קישורים…', enabled: false)]
         : const <AppContextMenuEntry>[];
   }
+  final groups = <List<Link>>[[], [], []];
+  for (final link in visibleLinks) {
+    final type = LinkTypes.normalize(link.connectionType);
+    // עוגן בצד המקושר לבדו אינו מוכיח שהפסקה הנוכחית מצטטת את היעד.
+    final group = type == LinkTypes.source
+        ? 0
+        : type == LinkTypes.linker &&
+              (link.anchorStart != null || link.anchorSpans.isNotEmpty)
+        ? 1
+        : 2;
+    groups[group].add(link);
+  }
+  final populatedGroups = groups.where((group) => group.isNotEmpty).toList();
   return [
     if (openPaneEntry != null) ...[
       openPaneEntry,
       const AppContextMenuEntry.divider(),
     ],
-    for (final link in visibleLinks)
-      buildLinkContextMenuEntry(
-        link: link,
-        removeNikud: removeNikud,
-        removePunctuation: removePunctuation,
-        maxFontSize: maxFontSize,
-        onTap: () => onOpenLink(link),
-      ),
+    for (var i = 0; i < populatedGroups.length; i++) ...[
+      if (i > 0) const AppContextMenuEntry.divider(),
+      for (final link in populatedGroups[i])
+        buildLinkContextMenuEntry(
+          link: link,
+          removeNikud: removeNikud,
+          removePunctuation: removePunctuation,
+          maxFontSize: maxFontSize,
+          onTap: () => onOpenLink(link),
+        ),
+    ],
   ];
 }
 
