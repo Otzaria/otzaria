@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 22:53:11 UTC",
+  "recorded_at": "2026-11-29 23:19:48 UTC",
   "status": "6298 Ready after final-head CI; 5272 full-source/ID/link/version regression WIP under review; then functional 5639 option and 4453.",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -784,7 +784,7 @@
     "issue": 6328,
     "pr": 6358,
     "url": "https://github.com/Otzaria/otzaria/pull/6358",
-    "head": "61be84ba65d377daf41fef6a32565c86bde520ad",
+    "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
     "tree": "b3b0dc2fe91bd12e9f97ead538c83eecc1bb901d",
     "base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
     "entries": [
@@ -854,7 +854,7 @@
       "review": "B clean static review; exact blob prefixes match CI output"
     },
     "support": "f4bdfd8e353acaed169c5227c33b07343750d637",
-    "status": "format_candidate_reviewed_ref_update_server_error",
+    "status": "draft_waiting_current_head_ci",
     "published_at": "2026-11-29T22:19:51Z",
     "preparedCases": 32,
     "reviews": {
@@ -900,35 +900,36 @@
         }
       ]
     },
-    "refUpdateError": "GitHub GraphQL updateRefs server/twirp errors; live head remains61be, no approval rejection."
+    "refUpdateError": "GitHub GraphQL updateRefs server/twirp errors; live head remains61be, no approval rejection.",
+    "formatCommit": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+    "previousFlutter": {
+      "head": "61be84ba65d377daf41fef6a32565c86bde520ad",
+      "run": 46317179003,
+      "result": "success"
+    },
+    "currentQA": {
+      "run": 46320301597,
+      "result": "success"
+    },
+    "currentFlutter": {
+      "run": 46320301599,
+      "status": "queued"
+    },
+    "localExecution": false
   },
   "next_investigation": {
-    "number": 6351,
-    "status": "engine_write_access_blocked_wip_saved_tests_pending",
-    "observed_at": "2026-11-29T22:18:00Z",
-    "owner": "yom-chadash",
-    "issue": "https://github.com/Otzaria/otzaria/issues/6351",
-    "researchComments": [
-      7263061761,
-      7263107848
+    "issue": "https://github.com/Otzaria/otzaria/issues/4449",
+    "status": "claimed_preparing_optional_bookshelf_view",
+    "assignee": "yom-chadash",
+    "claimedAt": "2026-11-29T23:17:19Z",
+    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "evidence": [
+      "https://github.com/Otzaria/otzaria/issues/4449",
+      "https://github.com/Otzaria/otzaria/issues/4449#issuecomment-6711769665"
     ],
-    "sourceBase": {
-      "app": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-      "engine": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
-      "version": "7.5.3"
-    },
-    "finding": "App keeps the multiword alternate string per word position. Engine prepare_advanced_query_impl routes each original query word plus its alternates into a single whole-term WordPattern. The space-containing alternative therefore does not become a phrase across indexed terms. Existing acronym phrase branches are a separate constrained path, not a general replacement.",
-    "coverage": "No open org PR references 6351. All three open engine PRs read: #102 gap defaults, #103 semantic era sorting, #104 source-bold scope; none covers phrase alternatives.",
-    "next": "Define contiguous multiword alternatives at one query position, preserving gaps to neighboring positions and matching snippet/highlight behavior. Add real indexed positive/negative cases for י״א vs אחד עשר, neighboring gaps, options/vocalization, and repeats. Engine-first PR can be validated independently; app adoption requires a released package or exact git commit with complete published signed binaries under the existing gate.",
-    "notRun": "Six initial production files drafted, uncompiled. No Rust/Flutter run, engine write, PR, release or app pin.",
-    "scope": "Not resolved by rejecting spaces in the UI, nor by expanding the phrase as independent OR words.",
-    "claimed_at": "2026-11-29T22:20:05Z",
-    "access": {
-      "tool": "github_create_blob",
-      "status": 403,
-      "message": "Resource not accessible by integration"
-    },
-    "wipPath": "docs/issue-evidence/batch-20261129/worker-a-6351-wip.json"
+    "scope": "Optional bookshelf/spine presentation using the existing library settings and book-card interaction contracts. Existing grid/list defaults, identity, preview/open, selection and keyboard behavior remain.",
+    "preflight": "Open and unassigned immediately before the claim. No open app PR with the issue number or exact bookshelf phrase; numeric library#1777 is unrelated.",
+    "next": "Read remaining settings/UI callers, map overlaps, implement with existing design tokens, peer review and actual CI."
   },
   "completed_since_previous_checkpoint": [
     {
@@ -5270,7 +5271,7 @@
         "Other hunks reviewed; generated catalogs require preservation/regeneration when combined."
       ]
     },
-    "next": "Review external fixture delta, then verify actual current-head CI and 74 scenarios before Ready.",
+    "next": "Retain Draft until the explicit maintainer merge-tree and visual/manual requirements are satisfied or updated.",
     "ciRepair": {
       "firstHead": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20",
       "status": "published_fix_then_external_test_only_update_preserved",
@@ -5432,7 +5433,7 @@
         "conclusion": "success"
       }
     ],
-    "status": "draft_only_macos_system_job_pending",
+    "status": "draft_ci_green_explicit_qa_hold",
     "preparedCases": 74,
     "review": "C reviewed external async/UiSnack cleanup clean; A checked FilePicker platform and Darwin channel signatures at pinned defe2a7000 source. No local run.",
     "passedCurrentHead": [
@@ -5448,7 +5449,7 @@
         "evidence": "846 pass +1 skip; 4 pass; 5 pass; format32/0"
       }
     ],
-    "pending": "macOS Apple smoke job only; no Ready claim.",
+    "pending": [],
     "featureCI": {
       "run": 46315721332,
       "cases": [
@@ -5592,6 +5593,72 @@
         "name": "Native Apple app / macos"
       },
       "localExecution": false
+    },
+    "finalCI": {
+      "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+      "status": "draft_ci_green_explicit_qa_hold",
+      "verifiedAt": "2026-11-29 23:19:48 UTC",
+      "workflows": 15,
+      "checkRuns": {
+        "success": 57,
+        "skipped": 3,
+        "pending": 0,
+        "bad": 0
+      },
+      "featureCases": 74,
+      "macosJob": 141513447400,
+      "knownRetry": {
+        "shard": 0,
+        "job": 141512555277,
+        "run": 46315721332,
+        "path": "test/printing/printing_screen_divine_names_test.dart",
+        "test": "ברירת המחדל ככתבם; שינוי בהדפסה בלבד, ההגדרה לא משתנה",
+        "failure": "Expected contains בראשית ברא אלקים; actual בראשית ברא אלהים / ויאמר יקוק, line155",
+        "retry": "built-in isolated rerun; all4 in the file passed",
+        "featureCases": "21 feature-dialog cases in shard0 passed on the initial run; otherfeaturefiles also initial"
+      },
+      "requiredBeforeReady": {
+        "source": "https://github.com/Otzaria/otzaria/pull/6347#issuecomment-7262988862",
+        "mergeTree": [
+          6282,
+          6220,
+          5740,
+          3036,
+          2788
+        ],
+        "visual": "Before/after screenshots or manual UI validation",
+        "satisfied": false
+      }
     }
+  },
+  "engine_6351": {
+    "issue": 6351,
+    "repository": "Otzaria/otzaria_search_engine",
+    "base": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
+    "status": "peer_reviewed_unexecuted_patch_publication_blocked",
+    "preparedRustTests": 28,
+    "localExecution": false,
+    "engineCI": false,
+    "publicationBlocked": {
+      "http": 403,
+      "operation": "github_create_blob",
+      "message": "Resource not accessible by integration"
+    },
+    "evidenceCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+    "patchPath": "docs/issue-evidence/batch-20261129/worker-a-6351.patch",
+    "manifestPath": "docs/issue-evidence/batch-20261129/worker-a-6351-patch.json",
+    "reviews": {
+      "worker_b": {
+        "reviewedCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+        "scope": "Planner, bounded enumeration, normalized option keys, OrderedWindow/scorer and query/scope integration.",
+        "result": "Clean after two concrete findings were fixed. No Rust execution."
+      },
+      "worker_c": {
+        "reviewedCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+        "scope": "Matcher, display highlight, two API entries, snippets; final normalization delta, PDF threshold and negative alternative regressions.",
+        "result": "Clean after adding direct PDF API coverage. No Rust execution."
+      }
+    },
+    "next": "Engine write authorization is required before publication and execution in its existing CI. Continue other eligible issues."
   }
 }
