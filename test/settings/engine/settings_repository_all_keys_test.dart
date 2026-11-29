@@ -3,7 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 
-/// שומר על [SettingsRepository.allKeys] מסונכרן עם המפתחות המוצהרים בקובץ.
+/// שומר על [SettingsRepository.allKeys] מסונכרן עם מפתחות ההגדרות בקובץ.
+/// יומן העברה מקומי הוא מצב תפעולי ואינו מיוצא או משוחזר מגיבוי.
 ///
 /// הרשימה משמשת את הגיבוי כרשת ביטחון כשה-Hive box אינו זמין. מפתח חדש
 /// שנשמט ממנה נעלם מהגיבוי בשקט — בדיוק הכשל שהפיל את `key-custom-folders`.
@@ -39,16 +40,22 @@ void main() {
     source = File(repositoryPath).readAsStringSync();
   });
 
-  test('allKeys מכיל כל מפתח הגדרות שמוצהר בקובץ', () {
+  test('allKeys מכיל כל מפתח הגדרות פרט ליומן ההעברה הפנימי', () {
     final declared = declaredConstantNames(source);
     final listed = namesInsideAllKeys(source);
 
+    // החרגה מדויקת של מצב תפעולי תלוי-מכשיר. כל מפתח נוסף שנשמט
+    // עדיין מפיל את הבדיקה; backup_service_test בודק גם יצוא ושחזור בפועל.
     expect(
       declared.difference(listed),
-      isEmpty,
+      {'keyAttachedLibraryPortableMigration'},
       reason:
-          'מפתחות שהוצהרו אך חסרים ב-SettingsRepository.allKeys — '
-          'הוסף אותם לרשימה, אחרת הם לא ייכנסו לגיבוי',
+          'כל מפתח הגדרות חייב להיכלל ב-allKeys; '
+          'רק יומן ההעברה המקומי מוחרג מהגיבוי',
+    );
+    expect(
+      SettingsRepository.allKeys,
+      isNot(contains(SettingsRepository.keyAttachedLibraryPortableMigration)),
     );
   });
 

@@ -94,7 +94,7 @@ class GpgPathTest(unittest.TestCase):
                 patch("signing.providers.openpgp._gpg_path", return_value="/converted/home") as convert, \
                 patch("signing.providers.openpgp.subprocess.run") as run:
             provider.cleanup()
-        which.assert_called_once_with("gpgconf", path=str(self.binary.absolute().parent))
+        which.assert_called_once_with(str(self.binary.absolute().with_name("gpgconf")))
         convert.assert_called_once_with(str(home), companion)
         self.assertEqual(run.call_args.args[0],
                          [companion, "--homedir", "/converted/home", "--kill", "all"])

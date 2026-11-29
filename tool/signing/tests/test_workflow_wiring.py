@@ -121,9 +121,10 @@ class WorkflowWiringTest(unittest.TestCase):
                 if line and not line.startswith("          "):
                     break
                 shell_lines.append(line)
-            result = subprocess.run([BASH, "-n"], input=textwrap.dedent("\n".join(shell_lines)),
-                                    text=True, capture_output=True, check=False)
-            self.assertEqual(result.returncode, 0, f"{step}: {result.stdout}{result.stderr}")
+            result = subprocess.run([BASH, "-n"], input=textwrap.dedent("\n".join(shell_lines)).encode("utf-8"),
+                                    capture_output=True, check=False)
+            output = (result.stdout + result.stderr).decode("utf-8", "replace")
+            self.assertEqual(result.returncode, 0, f"{step}: {output}")
 
     def test_native_and_real_artifact_smoke_obey_the_ci_gate(self):
         for name in ("signing_native_smoke.yml", "signing_real_artifacts_smoke.yml"):
