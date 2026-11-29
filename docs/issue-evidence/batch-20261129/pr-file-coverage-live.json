@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 18:17:24 UTC",
+  "as_of": "2026-11-29 18:21:28 UTC",
   "rows": [
     {
       "number": 6320,
@@ -291,7 +291,7 @@
     {
       "number": 6310,
       "title": "היסטוריה: רענון כותרות לרשומות ישנות עם מספר שורה",
-      "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
+      "head": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -310,6 +310,7 @@
         "test/installer/release_packaging_test.dart",
         "test/navigation/main_window_attached_book_reveal_test.dart",
         "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+        "test/printing/printing_screen_export_profile_test.dart",
         "test/release/android_release_workflow_test.dart",
         "test/release/release_draft_workflow_test.dart",
         "test/release/update_packages_workflow_test.dart",
@@ -319,7 +320,8 @@
         "tool/signing/tests/test_openpgp_paths.py",
         "tool/signing/tests/test_release_signing.py",
         "tool/signing/tests/test_workflow_wiring.py"
-      ]
+      ],
+      "checked_at": "2026-11-29 18:21:28 UTC"
     },
     {
       "number": 6309,
