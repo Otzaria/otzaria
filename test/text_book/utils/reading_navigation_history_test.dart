@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/view/widgets/reader_back_button.dart';
-import 'package:otzaria/widgets/controls/bar_button.dart';
+import 'package:otzaria/widgets/controls/bar_split_button.dart';
 import 'package:otzaria/widgets/misc/progressive_scrolling.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 
@@ -224,7 +224,7 @@ void main() {
       ),
     );
     final back = find.byKey(const ValueKey('reader-back-location'));
-    String tooltip() => tester.widget<BarButton>(back).tooltip;
+    String tooltip() => tester.widget<BarSplitButton<int>>(back).tooltip;
 
     expect(tooltip(), 'חזרה למיקום הקודם');
     await lines.jumpToLine(230);
@@ -251,7 +251,9 @@ void main() {
     );
     expect(
       tester
-          .widget<BarButton>(find.byKey(const ValueKey('reader-back-location')))
+          .widget<BarSplitButton<int>>(
+            find.byKey(const ValueKey('reader-back-location')),
+          )
           .onPressed,
       isNull,
     );
@@ -259,7 +261,9 @@ void main() {
     await tester.pump();
     expect(
       tester
-          .widget<BarButton>(find.byKey(const ValueKey('reader-back-location')))
+          .widget<BarSplitButton<int>>(
+            find.byKey(const ValueKey('reader-back-location')),
+          )
           .onPressed,
       isNotNull,
     );
@@ -268,7 +272,9 @@ void main() {
     expect(lines.captureAnchor(), initial);
     expect(
       tester
-          .widget<BarButton>(find.byKey(const ValueKey('reader-back-location')))
+          .widget<BarSplitButton<int>>(
+            find.byKey(const ValueKey('reader-back-location')),
+          )
           .onPressed,
       isNull,
     );
