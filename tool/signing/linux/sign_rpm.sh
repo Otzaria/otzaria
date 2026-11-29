@@ -56,11 +56,11 @@ fi
 gpg --homedir "$home" --batch --armor --export "$primary" >"$home/public.asc"
 rpmkeys --dbpath "$rpmdb" --import "$home/public.asc"
 
-# rpm >= 4.15 runs the macro through the shell: no separate argv[0] token before the options.
-sign_cmd="%{__gpg} --homedir $home --batch --no-verbose --no-armor --pinentry-mode loopback --passphrase-file $home/pass --no-secmem-warning -u %{_gpg_name} -sbo %{__signature_filename} %{__plaintext_filename}"
+# The default __gpg_sign_cmd is kept (it differs between rpm versions); only gpg's options are added.
+extra="--homedir $home --batch --pinentry-mode loopback --passphrase-file $home/pass"
 for pkg in "${packages[@]}"; do
   rpmsign --define "_gpg_path $home" --define "_gpg_name $subkey!" \
-          --define "__gpg_sign_cmd $sign_cmd" --addsign "$pkg" >/dev/null
+          --define "_gpg_sign_cmd_extra_args $extra" --addsign "$pkg" >/dev/null
   # Verify against a throwaway rpm database that holds only our public key.
   out=$(rpmkeys --dbpath "$rpmdb" --checksig --verbose "$pkg" 2>&1) || true
   bad=0
