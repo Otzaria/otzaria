@@ -1,8 +1,21 @@
 {
   "repo": "Otzaria/otzaria-library",
-  "as_of": "2026-11-29 19:10:20 UTC",
-  "full_inventory_as_of": "2026-11-29 19:06:49 UTC",
+  "as_of": "2026-11-29 19:49:34 UTC",
+  "full_inventory_as_of": "2026-11-29 19:48:59 UTC",
   "rows": [
+    {
+      "number": 1746,
+      "title": "קטלוג: קבוצת גאונים עצמאית והעברת האמונות והדעות",
+      "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718",
+      "baseSha": "6d8bb7fbe5ed0de1672a6352acaf41a6d3c43bd7",
+      "files": [
+        ".github/scripts/book_info_contract.py",
+        ".github/scripts/test_book_info_contract.py",
+        "ForDB/book_info.csv",
+        "ForDB/book_moves.csv"
+      ],
+      "checked_at": "2026-11-29 19:49:34 UTC"
+    },
     {
       "number": 1745,
       "title": "תיקון: אחיעזר (יוד) — אחיעזר (יוד), סימן יג, א",
