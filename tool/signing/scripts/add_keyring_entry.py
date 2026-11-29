@@ -23,11 +23,11 @@ from signing.common.keyring import KEYRING_PATH, validate_keyring  # noqa: E402
 from signing.common.provider import SigningError  # noqa: E402
 
 PUBLIC_SUFFIXES = (".asc", ".cer", ".crt", ".pem")
-KEYS_DIR = KEYRING_PATH.parent
-
-
 def add_entry(entry: dict, keyring: dict) -> dict:
     """The keyring with `entry` appended; an entry with an existing id is refused."""
+    validate_keyring(keyring)
+    if not isinstance(entry, dict):
+        raise SigningError("the keyring entry must be an object")
     updated = {**keyring, "keys": list(keyring.get("keys", []))}
     if any(k.get("id") == entry.get("id") for k in updated["keys"]):
         raise SigningError(f"a key with id {entry.get('id')!r} is already in the keyring")

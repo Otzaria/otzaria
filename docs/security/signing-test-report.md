@@ -39,7 +39,7 @@
 | גיבוב חלש (SHA-1) עם המפתח הנכון | נדחה | Dart |
 | תת-מפתח מבוטל; מפתח שפג תוקפו; חתימה מהעתיד | נדחה | Dart |
 | גרסה ישנה חתומה שמוגשת תחת תג חדש (Replay) | `wrongRelease` | Dart |
-| Attestation חסר / ממאגר אחר / מ-workflow אחר / מענף אחר / מ-commit אחר / מריצה אחרת | חסימה | `test_release_gate` |
+| Attestation חסר, כשל אימות, נתוני ריצה אחרים בתעודה או נכסים חסרים | חסימה | `test_release_gate`, עם דימוי של פלט GitHub CLI |
 | נכס נוסף בטיוטה שלא דווח / digest שלא תואם ל-GitHub | חסימה | `test_release_gate` |
 | ריצה רשמית מענף שאינו dev/main/תג, או בלי סודות | חסימה ב-`enforce` | `test_release_gate` |
 | מפתח חסר ב-GitHub; ספק חתימה כושל | אין נסיגה שקטה: `no authorized … key`, `SigningError` | smoke + unit |
@@ -59,7 +59,7 @@
 |---|---|---|
 | `installer/download_assistant.iss` ב-CI | ⚠️ **אינו מתקמפל בסביבת ה-smoke גם בלי חתימה** (`Error on line 545 … Syntax error`, סביב `ZmanenuSize: TInt64Array`) — ממצא קיים בענף `dev`, לא קשור לחתימה. בבדיקה זו מופיעה אזהרה; החתימה של המסייע מכוסה ב-Inno הכללי ובאותו בלוק כמו `otzaria.iss`. **כדאי לבדוק למה בניית המסייע ב-`build_windows` (שהיא `continue-on-error`) נכשלת** | `signing_native_smoke.yml` |
 | **שחרור מלא אמיתי** (`build-and-announce` עם חתימה ו-Attestations) | ⬜ לא בוצע | אין הרשאת הרצה בריפו הרשמי; Actions מושבת בפורק ("Actions has been disabled for this repository"). המנגנון נבדק ברכיבים (smoke על תוצרים אמיתיים) ולא כשחרור שלם |
-| GitHub Artifact Attestations אמיתיים | ⬜ לא נוצרו | דורש הרצת שחרור; מבנה ה-provenance שנבדק בשער הוא לפי התיעוד של SLSA v1 של GitHub. **חובה לקרוא את אזהרות שער ה-`report` בהרצה הראשונה** (OWNER-ACTIONS שלב 6) |
+| GitHub Artifact Attestations של אוצריא | ⬜ לא נוצרו | GitHub CLI אימת מקומית fixture חתום מתוך `cli/cli` ודחה שינוי בתוצר. שחרור טיוטה עדיין נדרש כדי לבדוק את הזרימה בריפו של אוצריא (OWNER-ACTIONS שלב 6) |
 | התקנה/הסרה של FULL (2.6GB) ושל מתקין ARM64 אמיתי | ⬜ | נבדק Inno אמיתי עם `SignedUninstaller` על מתקין קטן; ה-iss המלא מכיל אותו בלוק |
 | macOS: Gatekeeper אמיתי על מחשב משתמש, Intel אמיתי, Apple Silicon אמיתי | ⬜ | רק runners של GitHub (arm64); `spctl` מודפס אינפורמטיבית. תעודה עצמאית אינה מוכרת ל-Gatekeeper (כצפוי; כמו ad-hoc) |
 | Linux: התקנת DEB/RPM בפועל על הפצות, עדכון אטומי | ⬜ | נבדקה החתימה, לא ההתקנה |

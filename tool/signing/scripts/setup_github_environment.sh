@@ -39,4 +39,4 @@ for branch in dev main; do
   run gh api -X POST "repos/$repo/environments/$env_name/deployment-branch-policies" -f "name=$branch" -f type=branch
 done
 run gh api -X POST "repos/$repo/environments/$env_name/deployment-branch-policies" -f 'name=*' -f type=tag
-echo "Done. Next: set_signing_secrets.sh, then make the signing jobs use the environment (docs/security/OWNER-ACTIONS.md, step 3)."
+echo "Done. Next: set_signing_secrets.sh, then set SIGNING_USE_PRODUCTION_ENVIRONMENT=true (docs/security/OWNER-ACTIONS.md, step 3)."

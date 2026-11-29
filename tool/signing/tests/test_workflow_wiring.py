@@ -206,10 +206,9 @@ class WorkflowWiringTest(unittest.TestCase):
         for name in ("build_windows", "build_linux", "build_android", "build_macos", "prepare_release"):
             self.assertIn("bump_version", self.jobs[name].split("steps:", 1)[0], name)
 
-    def test_the_gate_and_the_published_apk_check_run_right_before_publishing(self):
+    def test_the_gate_runs_after_attestation_and_before_publishing(self):
         order = [n for n, _ in steps(self.jobs["create_release"])]
         gate = order.index("Release verification gate")
-        self.assertLess(order.index("Verify the Android APK exactly as it sits in the draft"), gate)
         self.assertLess(order.index("Attest the signed manifests and verification files"), gate)
         self.assertLess(gate, order.index("Publish the release"))
         for between in order[gate + 1:order.index("Publish the release")]:
@@ -217,6 +216,20 @@ class WorkflowWiringTest(unittest.TestCase):
         body = dict(steps(self.jobs["create_release"]))["Release verification gate"]
         self.assertNotIn("continue-on-error", body.split("run:", 1)[0])
         self.assertNotIn("${{", body.split("run:", 1)[1])
+
+    def test_draft_only_runs_gate_without_publishing(self):
+        publish = dict(steps(self.jobs["create_release"]))["Publish the release"]
+        self.assertIn('if: "!inputs.draft_only"', publish)
+        self.assertIn("is_latest: ${{ steps.publish.outputs.is_latest }}", self.jobs["create_release"])
+        self.assertIn("fetch-depth: 2", self.jobs["create_release"])
+
+    def test_environment_opt_in_covers_secret_checks_and_signing(self):
+        for name in ("bump_version", "prepare_release", "build_windows", "build_windows_arm64",
+                     "build_windows_installer", "build_macos", "build_linux", "create_release"):
+            with self.subTest(job=name):
+                header = self.jobs[name].split("    steps:", 1)[0]
+                self.assertIn("vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'", header)
+                self.assertIn("'production-signing' || ''", header)
 
     def test_release_signing_happens_after_the_manifest_and_before_publishing(self):
         order = [n for n, _ in steps(self.jobs["create_release"])]

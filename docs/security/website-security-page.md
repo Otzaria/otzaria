@@ -35,11 +35,9 @@
 ראו `VERIFY.md` שמצורף לכל גרסה (עברית ואנגלית). בקצרה:
 
 ```
-gpg --import otzaria-release-signing-key.asc
-gpg --fingerprint <הטביעה לעיל>          # חייבת להתאים לעמוד הזה
-gpg --verify SHA256SUMS.asc SHA256SUMS
-sha256sum --ignore-missing -c SHA256SUMS
-gh attestation verify <קובץ> --repo Otzaria/otzaria
+python3 tool/signing/release/cli.py verify --dir <תיקייה> --fingerprint <הטביעה לעיל>
+gh attestation verify <קובץ> --repo Otzaria/otzaria \
+  --signer-workflow Otzaria/otzaria/.github/workflows/build-and-announce.yml
 ```
 Windows: `Get-AuthenticodeSignature .\otzaria.exe | Format-List` — השוו את טביעת ה-SHA-256 של התעודה.
 Android: `apksigner verify --print-certs otzaria-android.apk`.

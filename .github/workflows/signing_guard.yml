@@ -41,6 +41,7 @@ jobs:
         run: |
           if [ -z "$BASE" ] || ! git diff --quiet "$BASE" "$GITHUB_SHA" -- \
               tool/signing docs/security CODE_SIGNING_POLICY.md \
+              .github/workflows/build-and-announce.yml .github/actions/attest-release-record lib/update/signature \
               .github/workflows/{signing_guard,signing_key_expiry,ci_gate}.yml; then
             echo 'signing=true' >> "$GITHUB_OUTPUT"
           fi
