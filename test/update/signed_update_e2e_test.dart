@@ -84,8 +84,9 @@ void _writeTree(Directory root, {required bool isNew, required bool tree}) {
     final file = File(p.join(root.path, path))
       ..parent.createSync(recursive: true);
     file.writeAsBytesSync(bytes);
-    if (exec && !Platform.isWindows)
+    if (exec && !Platform.isWindows) {
       Process.runSync('chmod', ['755', file.path]);
+    }
   }
 
   final body = List.generate(3000, (i) => 'otzaria line $i\n').join();
@@ -100,8 +101,9 @@ void _writeTree(Directory root, {required bool isNew, required bool tree}) {
   );
   write('data/same.txt', utf8.encode('unchanged'));
   if (isNew) write('data/added.txt', utf8.encode('added in the new release'));
-  if (!isNew)
+  if (!isNew) {
     write('data/removed.txt', utf8.encode('removed in the new release'));
+  }
   if (tree && !Platform.isWindows) {
     Link(p.join(root.path, 'data/current'))
         .createSync(isNew ? 'blob.bin' : 'same.txt');
@@ -116,8 +118,9 @@ void main() {
 
   setUpAll(() async {
     tooling = await _tool('gpg') && await _tool('zstd');
-    if (!tooling && _required)
+    if (!tooling && _required) {
       fail('gpg and zstd are required (OTZARIA_E2E_REQUIRED=1)');
+    }
   });
 
   setUp(() async {
