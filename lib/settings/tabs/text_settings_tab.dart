@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -280,6 +281,10 @@ class TextSettingsTab extends StatelessWidget {
   Widget _buildFontSection(BuildContext context, SettingsState state) {
     final bookState = state.enablePerBookSettings ? book?.state : null;
     final perBook = bookState is TextBookLoaded ? bookState : null;
+    final tabFonts = TabCommentaryFontSizeScope.maybeOf(context);
+    final inheritedCommentarySize = state.commentatorsFontSizeForBook(
+      perBook?.commentatorsFontSize,
+    );
     void setBookMetric({double? commentatorsFontSize, double? lineHeight}) {
       final settings = context.read<SettingsBloc>().state;
       book!.add(
@@ -372,18 +377,26 @@ class TextSettingsTab extends StatelessWidget {
                   applyWhileDragging: isDialog,
                   icon: OtzariaIcons.beit_near_alef_24_filled,
                   label: context.settingsText('גודל גופן מפרשים'),
-                  value: state
-                      .commentatorsFontSizeForBook(
-                        perBook?.commentatorsFontSize,
-                      )
+                  value: (tabFonts?.regularSize(inheritedCommentarySize) ??
+                          inheritedCommentarySize)
                       .clamp(10, 40),
                   min: 10,
                   max: 40,
-                  onChanged: (value) => perBook != null
-                      ? setBookMetric(commentatorsFontSize: value)
-                      : context.read<SettingsBloc>().add(
-                          UpdateCommentatorsFontSize(value),
-                        ),
+                  onChanged: (value) {
+                    if (tabFonts != null) {
+                      tabFonts.setRegular(
+                        value,
+                        inheritedSize: state.commentatorsFontSize,
+                      );
+                    }
+                    if (perBook != null) {
+                      setBookMetric(commentatorsFontSize: value);
+                    } else if (tabFonts == null) {
+                      context.read<SettingsBloc>().add(
+                        UpdateCommentatorsFontSize(value),
+                      );
+                    }
+                  },
                 ),
           _FontDropdown(
             icon: OtzariaIcons.beit_behind_alef_24_filled,

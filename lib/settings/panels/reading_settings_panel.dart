@@ -1,6 +1,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
@@ -8,6 +9,9 @@ import 'package:otzaria/settings/tabs/text_settings_tab.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
+import 'package:otzaria/tabs/models/commentators_tab.dart';
+import 'package:otzaria/tabs/models/pdf_commentators_tab.dart';
+import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
@@ -43,39 +47,46 @@ class ReadingSettingsPanel extends StatelessWidget {
           !identical(previous.activePane, current.activePane),
       builder: (context, tabsState) {
         final currentTab = tabsState.activePane;
-        if (currentTab is TextBookTab) {
-          return BlocBuilder<TextBookBloc, TextBookState>(
-            bloc: currentTab.bloc,
-            // הפאנל נשאר חי גם כשהוא סגור, וגלילה בקורא משדרת מצב בכל שורה.
-            buildWhen: (previous, current) =>
-                _isPageShape(previous) != _isPageShape(current) ||
-                _bookMetrics(previous) != _bookMetrics(current),
-            builder: (context, textState) {
-              // כשהשמירה לספר מופעלת, גודל המפרשים ומרווח השורות הם של הספר
-              // הפעיל (#2306) ולכן הם נבנים מחדש עמו.
-              if (context.select(
-                (SettingsBloc bloc) => bloc.state.enablePerBookSettings,
-              )) {
+        final activeBook = switch (currentTab) {
+          TextBookTab tab => (tab, tab.bloc),
+          CommentatorsTab tab => (tab, tab.bloc),
+          _ => null,
+        };
+        if (activeBook != null) {
+          final (tab, book) = activeBook;
+          return TabCommentaryFontSizeScope(
+            key: ObjectKey(tab),
+            sizes: tab.commentaryFontSizes,
+            child: BlocBuilder<TextBookBloc, TextBookState>(
+              bloc: book,
+              // הגלילה אינה משנה את הגדרות התצוגה של הכרטיסייה.
+              buildWhen: (previous, current) =>
+                  _isPageShape(previous) != _isPageShape(current) ||
+                  _bookMetrics(previous) != _bookMetrics(current),
+              builder: (context, textState) {
+                final pageShape =
+                    tab is TextBookTab && _isPageShape(textState);
+                final persistForBook = context.select(
+                  (SettingsBloc bloc) => bloc.state.enablePerBookSettings,
+                );
                 return TextSettingsTab(
                   isDialog: true,
-                  pageShapeCommentaryFontSize: _isPageShape(textState),
+                  pageShapeCommentaryFontSize: pageShape,
                   scope: TextSettingsScope.book,
-                  book: currentTab.bloc,
+                  book: persistForBook ? book : null,
                 );
-              }
-              // מופע const זהה עוצר כאן את הבנייה: בלעדיו כל מעבר טאב בונה מחדש
-              // את כל ההגדרות.
-              return _isPageShape(textState)
-                  ? const TextSettingsTab(
-                      isDialog: true,
-                      pageShapeCommentaryFontSize: true,
-                      scope: TextSettingsScope.book,
-                    )
-                  : const TextSettingsTab(
-                      isDialog: true,
-                      scope: TextSettingsScope.book,
-                    );
-            },
+              },
+            ),
+          );
+        }
+        if (currentTab is PdfBookTab || currentTab is PdfCommentatorsTab) {
+          return TabCommentaryFontSizeScope(
+            key: ObjectKey(currentTab),
+            sizes: currentTab.commentaryFontSizes,
+            child: const TextSettingsTab(
+              isDialog: true,
+              scope: TextSettingsScope.book,
+            ),
           );
         }
         if (currentTab is SearchingTab) {

@@ -1,3 +1,4 @@
+import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
 import 'package:otzaria/widgets/layout/chrome_auto_hide.dart';
 import 'package:otzaria/text_book/view/reader_export_actions.dart';
 import 'package:otzaria/text_book/view/reader_print_actions.dart';
@@ -876,9 +877,12 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return LineScrollScope(
-      controller: widget.tab.lines,
-      child: _buildReader(context),
+    return TabCommentaryFontSizeScope(
+      sizes: widget.tab.commentaryFontSizes,
+      child: LineScrollScope(
+        controller: widget.tab.lines,
+        child: Builder(builder: _buildReader),
+      ),
     );
   }
 

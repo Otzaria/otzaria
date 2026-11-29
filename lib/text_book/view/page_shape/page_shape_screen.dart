@@ -1,3 +1,4 @@
+import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
 import 'dart:collection';
 import 'dart:math' as math;
 
@@ -850,7 +851,10 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       valueListenable: PageShapeSettingsManager.commentaryFontSizeChanges,
       builder: (context, _, _) => CommentaryListBase(
         openBookCallback: (tab) => widget.openBookCallback(tab),
-        fontSize: PageShapeSettingsManager.getCommentaryFontSize(),
+        fontSize: TabCommentaryFontSizeScope.pageShapeOf(
+          context,
+          PageShapeSettingsManager.getCommentaryFontSize(),
+        ),
         showSearch: true,
         selectionSyncController: _selectionSyncController,
         shrinkWrap: false,
@@ -3167,7 +3171,10 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
                   PageShapeSettingsManager.commentaryFontSizeChanges,
               builder: (context, _, _) => SimpleTextViewer(
                 content: _content!,
-                fontSize: PageShapeSettingsManager.getCommentaryFontSize(),
+                fontSize: TabCommentaryFontSizeScope.pageShapeOf(
+                  context,
+                  PageShapeSettingsManager.getCommentaryFontSize(),
+                ),
                 fontFamily: fontFamily,
                 selectionSyncController: widget.selectionSyncController,
                 openBookCallback: widget.openBookCallback,

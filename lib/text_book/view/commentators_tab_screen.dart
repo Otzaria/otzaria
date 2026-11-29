@@ -1,3 +1,4 @@
+import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/layout/side_pane_specs.dart';
 import 'package:otzaria/theme/app_density.dart';
@@ -716,7 +717,25 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context); // נדרש ע"י AutomaticKeepAliveClientMixin
+    super.build(context);
+    return TabCommentaryFontSizeScope(
+      sizes: widget.tab.commentaryFontSizes,
+      child: Builder(builder: _buildWithCommentaryFontScope),
+    );
+  }
+
+  void _adjustCommentaryFontSize(double delta) {
+    final settings = context.read<SettingsBloc>().state;
+    final book = widget.tab.blocState;
+    final inheritedSize = settings.commentatorsFontSizeForBook(
+      book is TextBookLoaded ? book.commentatorsFontSize : null,
+    );
+    final sizes = widget.tab.commentaryFontSizes;
+    final next = (sizes.regularSize(inheritedSize) + delta).clamp(10.0, 40.0);
+    sizes.setRegular(next, inheritedSize: inheritedSize);
+  }
+
+  Widget _buildWithCommentaryFontScope(BuildContext context) {
     return BlocProvider<TextBookBloc>.value(
       value: widget.tab.bloc,
       child: Builder(
@@ -789,7 +808,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
                 autofocus: true,
                 onKeyEvent: (_, event) => handleCommentatorsTabShortcuts(
                   event,
-                  settings: context.read<SettingsBloc>(),
+                  onZoom: _adjustCommentaryFontSize,
                   onPrint: () =>
                       _commentaryKey.currentState?.printDisplayedCommentaries(),
                   onSearch: _openSearchPane,
@@ -859,8 +878,9 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       builder: (context, settingsState) => CommentaryListBase(
         key: _commentaryKey,
         openBookCallback: widget.openBookCallback,
-        fontSize: settingsState.commentatorsFontSizeForBook(
-          state.commentatorsFontSize,
+        fontSize: TabCommentaryFontSizeScope.regularOf(
+          context,
+          settingsState.commentatorsFontSizeForBook(state.commentatorsFontSize),
         ),
         indexes: effectiveIndexes,
         showSearch: true,
@@ -1108,6 +1128,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       ),
     );
     return CommentatorsTabTopBar(
+      onZoom: _adjustCommentaryFontSize,
       title: 'מפרשים על ${_currentTitleRef(state, chapters)}',
       prevMajorTooltip: 'הפרק הקודם',
       nextMajorTooltip: 'הפרק הבא',
