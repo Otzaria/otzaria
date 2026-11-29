@@ -3,8 +3,10 @@ import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_default_commentators.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/hidden/hidden_titles.dart';
+
 import 'dart:async';
 import 'dart:math';
+
 import 'package:otzaria/app_report/services/recent_book_opens.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
@@ -14,6 +16,7 @@ import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/book_protection/repository/book_protection_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/models/links.dart';
@@ -205,7 +208,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   bool get inlineNotesFullScanDoneForTesting => _inlineNotesFullScanDone;
 
   // pinpoint highlight ממתין להחלה כשה-bloc יגיע ל-Loaded
-  ({String text, int? sectionIndex})? _pendingPinpoint;
+  ({String text, int? sectionIndex, TextHighlightRange? range})?
+  _pendingPinpoint;
 
   // היעד ממתין למדידה של הקורא כדי שלא ייבחר באמצע גלילה.
   int? _pendingLinkSelection;
@@ -809,6 +813,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     String searchText;
     Object? searchTextSource;
     String highlightText = '';
+    TextHighlightRange? highlightRange;
     int? permanentHighlightLine;
     Map<String, Map<String, bool>> searchOptions = {};
     Map<int, List<String>> alternativeWords = {};
@@ -840,6 +845,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       searchText = currentState.searchText;
       searchTextSource = currentState.searchTextSource;
       highlightText = currentState.highlightText;
+      highlightRange = currentState.highlightRange;
       permanentHighlightLine = currentState.permanentHighlightLine;
       searchOptions = currentState.searchOptions;
       alternativeWords = currentState.alternativeWords;
@@ -869,6 +875,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       book = initial.book;
       searchText = initial.searchText;
       highlightText = initial.highlightText;
+      highlightRange = initial.highlightRange;
       permanentHighlightLine = initial.permanentHighlightLine;
       searchOptions = initial.searchOptions;
       alternativeWords = initial.alternativeWords;
@@ -1192,6 +1199,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
             ? (state as TextBookLoaded).selectedTextEnd
             : null,
         highlightText: _pendingPinpoint?.text ?? highlightText,
+        highlightRange: _pendingPinpoint != null
+            ? _pendingPinpoint!.range
+            : highlightRange,
         permanentHighlightLine: _pendingPinpoint != null
             ? _pendingPinpoint!.sectionIndex
             : permanentHighlightLine,
@@ -2179,6 +2189,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       emit(
         currentState.copyWith(
           highlightText: event.highlightText,
+          highlightRange: event.highlightRange,
+          clearHighlightRange: event.highlightRange == null,
           permanentHighlightLine: event.permanentHighlightLine,
           clearPermanentHighlight: event.permanentHighlightLine == null,
           searchText: '',
@@ -2190,6 +2202,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       // Initial או Loading — שומרים כ-pending, יוחל ב-_onLoadContent
       _pendingPinpoint = (
         text: event.highlightText,
+        range: event.highlightRange,
         sectionIndex: event.permanentHighlightLine,
       );
     }

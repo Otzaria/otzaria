@@ -18,6 +18,7 @@ void dispatchOpenBookAction({
     action.searchQuery ?? '',
     markSection: action.markSection,
     markText: action.markText,
+    markRange: action.markRange,
     selectLine: action.selectLine,
     explicitIndex: action.hasExplicitPosition,
     navigateToPositionIfReused: action.hasExplicitPosition,

@@ -10,6 +10,7 @@ import 'package:otzaria/tools/dictionary/dictionary_context_menu_entries.dart';
 import 'package:otzaria/tools/dictionary/repository/dictionary_lookup_repository.dart';
 import 'package:otzaria/utils/text/word_at_position.dart';
 import 'package:otzaria/utils/text/global_search_helper.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/misc/direct_link_menu_entries.dart';
@@ -169,6 +170,7 @@ AppContextMenuEntry buildReaderIconRow({
   required int paragraphIndex,
   required String? selectedText,
   required String? sourceSelectedText,
+  TextMarkSelection? markSelection,
   required VoidCallback onCopy,
   required VoidCallback onAddNote,
   BookProtection protection = BookProtection.none,
@@ -200,6 +202,7 @@ AppContextMenuEntry buildReaderIconRow({
           source: book.source,
           index: paragraphIndex,
           selectedText: sourceSelectedText,
+          markSelection: markSelection,
           protection: () async => protection,
         ),
       ),

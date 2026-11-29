@@ -3,6 +3,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
@@ -25,6 +26,12 @@ void main() {
 
   late TextBookBloc bloc;
   late TextBook book;
+  const range = TextHighlightRange(
+    startLine: 0,
+    endLine: 1,
+    startOffset: 2,
+    endOffset: 4,
+  );
 
   setUpAll(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
@@ -64,6 +71,7 @@ void main() {
     searchTextSource: searchTextSource,
     searchMode: searchMode,
     highlightText: 'ויאמר',
+    highlightRange: range,
     permanentHighlightLine: 1,
     // שורות שהמנוע החזיר, והדגשה ממוקדת מקישור עומק — שניהם נמחקו קודם
     // בכל `UpdateSearchText`, גם כשהבקשה לא השתנתה כלל.
@@ -168,6 +176,7 @@ void main() {
     verify: (bloc) {
       final state = bloc.state as TextBookLoaded;
       expect(state.highlightText, 'ויאמר');
+      expect(state.highlightRange, range);
       expect(state.permanentHighlightLine, 1);
       expect(state.isHighlightYellowBackground(1), isTrue);
       // ⚠️ הליבה של הבאג: שורות התוצאה של המנוע וההדגשה הממוקדת נמחקו
@@ -193,6 +202,7 @@ void main() {
     expect: () => [
       isA<TextBookLoaded>()
           .having((s) => s.searchMode, 'searchMode', SearchMode.fuzzy)
+          .having((s) => s.highlightRange, 'טווח ההדגשה', isNull)
           .having((s) => s.searchResultLines, 'שורות התוצאה', isNull)
           .having((s) => s.pinpointHighlightText, 'ההדגשה הממוקדת', isNull),
     ],
@@ -224,6 +234,7 @@ void main() {
     expect: () => [
       isA<TextBookLoaded>()
           .having((s) => s.highlightText, 'highlightText', isEmpty)
+          .having((s) => s.highlightRange, 'טווח ההדגשה', isNull)
           .having(
             (s) => s.permanentHighlightLine,
             'permanentHighlightLine',
@@ -249,6 +260,7 @@ void main() {
       isA<TextBookLoaded>()
           .having((s) => s.searchText, 'searchText', isEmpty)
           .having((s) => s.highlightText, 'highlightText', isEmpty)
+          .having((s) => s.highlightRange, 'טווח ההדגשה', isNull)
           .having(
             (s) => s.permanentHighlightLine,
             'permanentHighlightLine',

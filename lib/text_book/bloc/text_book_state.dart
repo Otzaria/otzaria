@@ -3,6 +3,7 @@ import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/models/content_line_changes.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
@@ -165,6 +166,7 @@ class TextBookInitial extends TextBookState {
 
   /// טקסט להדגשה בלבד — לא מפעיל חלונית חיפוש.
   final String highlightText;
+  final TextHighlightRange? highlightRange;
 
   /// שורה להדגשת רקע קבועה — משמש ל-?mark deep link.
   final int? permanentHighlightLine;
@@ -197,6 +199,7 @@ class TextBookInitial extends TextBookState {
     this.searchOrigin = InBookSearchOrigin.inBook,
     this.searchTemplate,
     this.hasExplicitCommentators = false,
+    this.highlightRange,
   ]);
 
   // קונסטרקטור עם פרמטרים בשם
@@ -219,6 +222,7 @@ class TextBookInitial extends TextBookState {
     bool? splitedView,
     this.showPageShapeView = false,
     this.highlightText = '',
+    this.highlightRange,
     this.permanentHighlightLine,
     this.pinpointHighlightIndex,
     this.pinpointHighlightText,
@@ -229,6 +233,7 @@ class TextBookInitial extends TextBookState {
     book.title,
     searchText,
     highlightText,
+    highlightRange,
     permanentHighlightLine,
     _SearchOptionsProp(searchOptions),
     _AlternativeWordsProp(alternativeWords),
@@ -395,6 +400,7 @@ class TextBookLoaded extends TextBookState {
 
   /// טקסט להדגשה בלבד — לא מפעיל חלונית חיפוש.
   final String highlightText;
+  final TextHighlightRange? highlightRange;
 
   /// שורה להדגשת רקע קבועה (ללא timer ניקוי) — משמש ל-?mark deep link.
   /// מדגיש את רקע השורה בצבע secondaryContainer.
@@ -467,6 +473,7 @@ class TextBookLoaded extends TextBookState {
     this.pinpointHighlightText,
     this.hasLinksFile = false,
     this.highlightText = '',
+    this.highlightRange,
     this.permanentHighlightLine,
   }) : readerIdentity = readerIdentity ?? Object(),
        divineNames = divineNames ?? DivineNameSpans.empty,
@@ -690,6 +697,8 @@ class TextBookLoaded extends TextBookState {
     bool? hasLinksFile,
     // לאיפוס highlightText ו-permanentHighlightLine יש להעביר ערכים מפורשים
     String? highlightText,
+    TextHighlightRange? highlightRange,
+    bool clearHighlightRange = false,
     bool clearHighlightText = false,
     int? permanentHighlightLine,
     bool clearPermanentHighlight = false,
@@ -861,6 +870,10 @@ class TextBookLoaded extends TextBookState {
       highlightText: clearHighlightText
           ? ''
           : (highlightText ?? this.highlightText),
+      highlightRange:
+          clearHighlightRange || clearHighlightText || clearPermanentHighlight
+          ? null
+          : (highlightRange ?? this.highlightRange),
       permanentHighlightLine: clearPermanentHighlight
           ? null
           : (permanentHighlightLine ?? this.permanentHighlightLine),
@@ -871,9 +884,10 @@ class TextBookLoaded extends TextBookState {
   bool isPermanentHighlight(int index) =>
       permanentHighlightLine == index && highlightText.isEmpty;
 
-  /// האם השורה [index] מודגשת ברקע צהוב (highlightText + permanentHighlightLine).
+  /// האם השורה [index] נמצאת בטווח הטקסט המודגש מהקישור.
   bool isHighlightYellowBackground(int index) =>
-      highlightText.isNotEmpty && permanentHighlightLine == index;
+      highlightText.isNotEmpty &&
+      (highlightRange?.containsLine(index) ?? permanentHighlightLine == index);
 
   @override
   List<Object?> get props => [
@@ -943,6 +957,7 @@ class TextBookLoaded extends TextBookState {
     pinpointHighlightText,
     hasLinksFile,
     highlightText,
+    highlightRange,
     permanentHighlightLine,
   ];
 }
