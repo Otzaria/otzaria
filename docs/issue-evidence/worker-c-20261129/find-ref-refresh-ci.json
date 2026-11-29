@@ -1,0 +1,49 @@
+{
+  "issue": null,
+  "scope": "shared CI fixture only",
+  "status": "peer_reviewed_ci_pending",
+  "parent": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+  "head": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+  "tree": "4ccdea63b479eb39f84b2a76625c8c1f20fe4a04",
+  "branch": "codex/ci-find-ref-debounce-barriers-20261129",
+  "file": "test/find_ref/find_ref_personal_books_refresh_test.dart",
+  "blob": "460e6346d018b0da4cb0e18c05891353facec729",
+  "failure": {
+    "run": 46277768468,
+    "job": 141392930577,
+    "test": "reusing non-personal results cancels a personal refresh in debounce",
+    "expectedCalls": 2,
+    "actualCalls": 4
+  },
+  "diagnosis": "Real SQLite/worker I/O awaited after a 250ms debounce begins can let the personal search replace the shown result before the reuse request. All four calls are then consistent with production.",
+  "change": "Pause the real read after I/O; observe actual cancelPendingSearch entries to sequence personal request, catalog refresh and cached reuse only through microtasks. Keep both final assertions and assert exact shown object before reuse. Always release paused read.",
+  "unchanged": [
+    "Production",
+    "Debounce duration",
+    "Overall test timeout",
+    "Original result/call-count assertions"
+  ],
+  "review": {
+    "agent": "worker_a",
+    "status": "clean_static_review",
+    "verified": [
+      "cancel occurs after request generation increment and before debounce",
+      "small fixture index builds synchronously",
+      "finally release is idempotent"
+    ]
+  },
+  "localExecution": false,
+  "ciHeads": [
+    {
+      "pr": 6296,
+      "head": "044d3dc52034579f8d8cc151368c9af44d08ce0f",
+      "run": 46282276644
+    },
+    {
+      "pr": 6304,
+      "head": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
+      "run": 46282450022
+    }
+  ],
+  "updated_at": "2026-11-29T16:11:48.637Z"
+}

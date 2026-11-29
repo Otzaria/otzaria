@@ -1,18 +1,18 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-29T15:40:09.364Z",
+  "updated_at": "2026-11-29T16:11:48.637Z",
   "issue": 6162,
   "subitem": 8,
-  "status": "wip_peer_reviewed_no_execution_no_pr",
+  "status": "draft_ci_running",
   "local_checkout": "/workspace/scratch/dae21e8d5432/worker-c-6162-nav",
   "local_branch": "codex/fix-6162-commentators-navigation",
   "base_commit": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
   "publication": {
-    "pr": null,
+    "pr": 6304,
     "remote_code_branch": "codex/6162-commentators-quick-navigation-20261129",
-    "head": "30800b6097d0b5b845730858bf1ccc4823279f65",
-    "tree": "99815ceefd86ffb18d568850798e2c08d2aeb99d",
-    "note": "Clean branch retains all11reviewed feature blobs on4779+b105semantic test support only; no6158feature/ancestry. No local or CI execution of25new cases yet. Wait for6223Ready before new app PR."
+    "head": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
+    "tree": "36cba2cd5cffb4dacffc68727cf68331b75027f8",
+    "note": "11 reviewed feature blobs unchanged. Shared6290, semantic b105 and FindRef93e supports retained. Actual final-head CI pending; no local execution."
   },
   "scope": "Go to location in text/PDF commentators top bars; sort selected text commentators by existing era groups without changing membership or active source selection.",
   "files": [
@@ -518,17 +518,23 @@
     "current_head": "30800b6097d0b5b845730858bf1ccc4823279f65"
   },
   "current_remote_checkpoint": {
-    "head": "30800b6097d0b5b845730858bf1ccc4823279f65",
-    "tree": "99815ceefd86ffb18d568850798e2c08d2aeb99d",
+    "head": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
+    "tree": "36cba2cd5cffb4dacffc68727cf68331b75027f8",
     "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
     "branch": "codex/6162-commentators-quick-navigation-20261129",
     "featureFiles": 11,
     "featureBlobsUnchangedFrom": "8c2d4567f31a6e8a0c1b19aa5f58eeec684bacfa",
     "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
-    "testOnlySupport": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
     "knownRootsFeatureIncluded": false,
     "noLocalExecution": true,
-    "noPR": true
+    "noPR": false,
+    "testOnlySupports": [
+      "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+      "93e312c68c386da2f86a5bab786fd6fd0b85c7f1"
+    ],
+    "pr": 6304,
+    "status": "draft_ci_running",
+    "flutterRun": 46282450022
   },
   "live_ownership": {
     "at": "2026-11-29T15:30:00Z",

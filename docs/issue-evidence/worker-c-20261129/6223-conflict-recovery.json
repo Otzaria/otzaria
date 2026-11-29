@@ -13,7 +13,7 @@
   "manualResolution": "Original conflict recovery retained36pxcompact toolbar/button sizes; subsequent af7fix restores16/8density gaps as capped loose Flexibles and retains all5actions.",
   "review": "B clean, toolbar/compact size/reader6213 and lifecycle source review",
   "localExecution": false,
-  "status": "draft_ci_running",
+  "status": "ready",
   "publishedAt": "2026-11-29T14:57:33.222Z",
   "peer_review": {
     "reviewer": "worker_b",
@@ -133,7 +133,7 @@
       "attempt": 1
     }
   ],
-  "checked_at": "2026-11-29T15:37:17Z",
+  "checked_at": "2026-11-29T16:06:56Z",
   "spacingFailure": {
     "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
     "run": 46275663249,
@@ -245,5 +245,216 @@
       "conclusion": "success"
     }
   ],
-  "historical_conflict_head": "a8565f591692c98225f7f6cf6cefd8962fc32568"
+  "historical_conflict_head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
+  "validation": {
+    "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+    "flutter": {
+      "run": 46278835269,
+      "conclusion": "success",
+      "attempt": 1,
+      "featureFiles": {
+        "pdf_commentary_search_scroll_test.dart": {
+          "job": 141396183255,
+          "passed": 17,
+          "sample": "2026-11-29T15:36:15.6623803Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/pdf_book/pdf_commentary_search_scroll_test.dart: המפרש הבא ב־PDF (#6183) סדר מוצג, סינון וקבוצה אחרונה; collapsed=false"
+        },
+        "combined_view_context_menu_test.dart": {
+          "job": 141396183255,
+          "passed": 3,
+          "sample": "2026-11-29T15:41:16.3897499Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/combined_view/combined_view_context_menu_test.dart: without a selection"
+        },
+        "commentary_flat_items_test.dart": {
+          "job": 141396183311,
+          "passed": 6,
+          "sample": "2026-11-29T15:34:04.8221580Z ✅ /home/runner/work/otzaria/otzaria/test/book_common/utils/commentary_flat_items_test.dart: המפרש הבא משתמש במיקום המוצג ולא במיון שמות (#6183)"
+        },
+        "pdf_commentator_selection_persistence_test.dart": {
+          "job": 141396183311,
+          "passed": 11,
+          "sample": "2026-11-29T15:37:57.4614592Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/pdf_book/pdf_commentator_selection_persistence_test.dart: בחירת כרטיסיית PDF נשמרת בנפרד וניקוי מאוחר אינו דורס אותה"
+        },
+        "simple_text_viewer_context_menu_test.dart": {
+          "job": 141396183311,
+          "passed": 13,
+          "sample": "2026-11-29T15:44:05.5472816Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/simple_text_viewer_context_menu_test.dart: תפריט הטקסט הראשי מעבר למקור מופיע בתפריט הפתוח אחרי טעינת השורה"
+        },
+        "simple_text_viewer_menu_entries_test.dart": {
+          "job": 141396183311,
+          "passed": 7,
+          "sample": "2026-11-29T15:44:06.7671097Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart: main text without a selection"
+        },
+        "commentary_panel_toolbar_test.dart": {
+          "job": 141396183348,
+          "passed": 13,
+          "sample": "2026-11-29T15:34:03.3542267Z ✅ /home/runner/work/otzaria/otzaria/test/book_common/view/commentary_panel_toolbar_test.dart: סרגל מפרשים light width=360.0 scale=1.0 (#6183)"
+        },
+        "commentary_list_compact_toolbar_test.dart": {
+          "job": 141396183348,
+          "passed": 110,
+          "sample": "2026-11-29T15:41:25.9663792Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/view/commentary_list_compact_toolbar_test.dart: סרגל טקסט compact=false TextDirection.rtl scale=1.0 (variant: TargetPlatform.android)"
+        },
+        "commentators_context_menu_test.dart": {
+          "job": 141396183267,
+          "passed": 29,
+          "sample": "2026-11-29T15:42:36.6620488Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/commentators_context_menu_test.dart: בחירה בלעדית (#6183) מחליפה את הבחירה ושולחת אותו מפרש לפתיחה ולגלילה"
+        },
+        "commentary_panel_compact_spacing_test.dart": {
+          "job": 141396183267,
+          "passed": 40,
+          "sample": "2026-11-29T15:43:13.0607891Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/view/commentary_panel_compact_spacing_test.dart: רווח הכלים מצטמצם במצומצם — טקסט (variant: TargetPlatform.android)"
+        },
+        "commentary_anchor_scroll_test.dart": {
+          "job": 141396183245,
+          "passed": 31,
+          "sample": "2026-11-29T15:43:58.1924856Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/view/commentary_anchor_scroll_test.dart: המפרש הבא (#6183) עובר בסדר המוצג ועוצר במפרש האחרון"
+        }
+      },
+      "featurePassed": 280,
+      "spacingPassed": 40,
+      "toolbarPassed": 13,
+      "featureAttempt": "first",
+      "manualReruns": 0
+    },
+    "automaticRetries": [
+      {
+        "file": "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+        "job": 141396183267,
+        "first": {
+          "passed": 6520,
+          "failed": 1,
+          "skipped": 27
+        },
+        "retry": {
+          "passed": 19,
+          "failed": 0
+        },
+        "cause": "Known old fixture race waiting pumpEventQueue rather than backend entry; same failure repaired independently by b1053fba, not included in this head."
+      },
+      {
+        "file": "test/semantic_search/semantic_compact_pardes_test.dart",
+        "job": 141396183245,
+        "line": 220,
+        "error": "semantic-data-model-choice key not found",
+        "first": {
+          "passed": 6399,
+          "failed": 1,
+          "skipped": 36
+        },
+        "retry": {
+          "passed": 7,
+          "failed": 0
+        },
+        "cause": "Not yet diagnosed; recorded without changing code or manual rerun."
+      }
+    ],
+    "stillRunning": [],
+    "localExecution": false,
+    "workflowRunIds": [
+      {
+        "id": 46278835261,
+        "name": "Goldens Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901"
+      },
+      {
+        "id": 46278835244,
+        "name": "Lockfile Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901"
+      },
+      {
+        "id": 46278835400,
+        "name": "UI Baseline Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901"
+      },
+      {
+        "id": 46278835392,
+        "name": "Signing Real Artifacts Smoke",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901"
+      },
+      {
+        "id": 46278835497,
+        "name": "Reporting QA",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901"
+      },
+      {
+        "id": 46278835406,
+        "name": "Signing Native Smoke",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901"
+      },
+      {
+        "id": 46278835315,
+        "name": "Signing Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901"
+      },
+      {
+        "id": 46278835293,
+        "name": "Performance probe tools",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901"
+      },
+      {
+        "id": 46278835269,
+        "name": "Flutter Tests",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901"
+      },
+      {
+        "id": 46278835249,
+        "name": "Installed plugin Android lifecycle and PDF runtime",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901"
+      },
+      {
+        "id": 46278835313,
+        "name": "Installed plugin resource scenario",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901"
+      },
+      {
+        "id": 46278835357,
+        "name": "Apple native smoke (WebView and installed PDF)",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901"
+      },
+      {
+        "id": 46278835445,
+        "name": "Installed plugin resource scenario (Linux WPE)",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901"
+      },
+      {
+        "id": 46278831706,
+        "name": "PR labels",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901"
+      }
+    ],
+    "checks": {
+      "total": 62,
+      "success": 59,
+      "skipped": 3,
+      "latestHead": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "actualPlatformJobsVerified": true
+    }
+  }
 }

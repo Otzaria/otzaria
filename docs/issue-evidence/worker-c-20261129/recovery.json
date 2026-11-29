@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29T15:40:09.367Z",
+  "updated_at": "2026-11-29T16:11:48.637Z",
   "queue": [
     6194,
     6174,
@@ -1533,13 +1533,14 @@
       "title": "[דיווח מהתוכנה] לא עובד תומאה מקדימה",
       "url": "https://github.com/Otzaria/otzaria/issues/6080",
       "comments": 1,
-      "outcome": "implementation_pending_executor",
+      "outcome": "wip_implementation_tests_in_progress",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/6080#issuecomment-7242515712",
-        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/search/view/search_results_layout.dart"
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/search/view/search_results_layout.dart",
+        "https://github.com/Otzaria/otzaria/blob/678ac7f834a16e253b24b07b9bdfdb9c443aaaaf/lib/widgets/layout/adaptive_side_pane.dart"
       ],
-      "details": "Current dev forces narrow layout below 800 logical pixels and passes resultsBuilder(false). Need preserve preview preference with a narrow preview surface/back action rather than opening the book implicitly. Boundary, resize and explicit-open regressions required; open-PR overlap review pending.",
-      "checked_at": "2026-11-29T09:54:13.908Z"
+      "details": "Live open/unassigned. Reusing existing AdaptiveSidePane overlay for narrow previews; keep preference independent of800px. Three production candidates plus text-preview fixture in memory; semantic fixture and peer review pending. No PR/execution.",
+      "checked_at": "2026-11-29T16:11:48.637Z"
     },
     "6106": {
       "issue": 6106,
@@ -2010,29 +2011,46 @@
       },
       "status": "partially_delivered_remaining_work",
       "section8": {
-        "head": "fb2a6a3fd8e8225a8b89dc88b3f488b1da41bc52",
-        "branch": "codex/6162-commentators-navigation-reconstruction",
-        "status": "wip_peer_reviewed_no_execution_no_pr",
+        "head": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
+        "branch": "codex/6162-commentators-quick-navigation-20261129",
+        "status": "draft_ci_running",
         "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
         "l10nReview": "A verified two new entries and unchanged current base keys",
         "next": "Finish existing6223CI, fresh ownership/overlap check, then Draft and actual CI.",
-        "tree": "634d7453f40e5ef7d1bf2275ef4aa2e3c299a32c",
-        "support": "4779cc9c17e9fba0feda9831e351c040080378ad"
+        "tree": "36cba2cd5cffb4dacffc68727cf68331b75027f8",
+        "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "featureFiles": 11,
+        "featureBlobsUnchangedFrom": "8c2d4567f31a6e8a0c1b19aa5f58eeec684bacfa",
+        "knownRootsFeatureIncluded": false,
+        "noLocalExecution": true,
+        "noPR": false,
+        "testOnlySupports": [
+          "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+          "93e312c68c386da2f86a5bab786fd6fd0b85c7f1"
+        ],
+        "pr": 6304,
+        "flutterRun": 46282450022
       },
       "section8_current": {
-        "head": "30800b6097d0b5b845730858bf1ccc4823279f65",
-        "tree": "99815ceefd86ffb18d568850798e2c08d2aeb99d",
+        "head": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
+        "tree": "36cba2cd5cffb4dacffc68727cf68331b75027f8",
         "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
         "branch": "codex/6162-commentators-quick-navigation-20261129",
         "featureFiles": 11,
         "featureBlobsUnchangedFrom": "8c2d4567f31a6e8a0c1b19aa5f58eeec684bacfa",
         "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
-        "testOnlySupport": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
         "knownRootsFeatureIncluded": false,
         "noLocalExecution": true,
-        "noPR": true
+        "noPR": false,
+        "testOnlySupports": [
+          "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+          "93e312c68c386da2f86a5bab786fd6fd0b85c7f1"
+        ],
+        "pr": 6304,
+        "status": "draft_ci_running",
+        "flutterRun": 46282450022
       },
-      "section8_status": "wip_peer_reviewed_no_execution_no_pr"
+      "section8_status": "draft_ci_running"
     },
     "6174": {
       "issue": 6174,
@@ -2184,7 +2202,7 @@
     }
   },
   "active_ci_review": {
-    "updated_at": "2026-11-29T15:19:35.699Z",
+    "updated_at": "2026-11-29T16:11:48.637Z",
     "prs": [
       {
         "number": 6290,
@@ -2198,11 +2216,69 @@
       },
       {
         "number": 6223,
+        "status": "ready",
+        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+        "all14WorkflowsSucceeded": true,
+        "automaticRetriesDocumented": 2
+      },
+      {
+        "number": 6304,
         "status": "draft_ci_running",
-        "head": "a8565f591692c98225f7f6cf6cefd8962fc32568"
+        "head": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
+        "issue": 6162,
+        "scope": "item8 only"
       }
     ],
-    "semantic_fixture_reuse": "Known timing fix d8b652c8 is test-only and passed19 cases on9365; B authorized byroot to reuse exactblob in6296 without feature2892."
+    "semantic_fixture_reuse": "Known timing fix d8b652c8 is test-only and passed19 cases on9365; B authorized byroot to reuse exactblob in6296 without feature2892.",
+    "find_ref_fixture_support": {
+      "issue": null,
+      "scope": "shared CI fixture only",
+      "status": "peer_reviewed_ci_pending",
+      "parent": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+      "head": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "tree": "4ccdea63b479eb39f84b2a76625c8c1f20fe4a04",
+      "branch": "codex/ci-find-ref-debounce-barriers-20261129",
+      "file": "test/find_ref/find_ref_personal_books_refresh_test.dart",
+      "blob": "460e6346d018b0da4cb0e18c05891353facec729",
+      "failure": {
+        "run": 46277768468,
+        "job": 141392930577,
+        "test": "reusing non-personal results cancels a personal refresh in debounce",
+        "expectedCalls": 2,
+        "actualCalls": 4
+      },
+      "diagnosis": "Real SQLite/worker I/O awaited after a 250ms debounce begins can let the personal search replace the shown result before the reuse request. All four calls are then consistent with production.",
+      "change": "Pause the real read after I/O; observe actual cancelPendingSearch entries to sequence personal request, catalog refresh and cached reuse only through microtasks. Keep both final assertions and assert exact shown object before reuse. Always release paused read.",
+      "unchanged": [
+        "Production",
+        "Debounce duration",
+        "Overall test timeout",
+        "Original result/call-count assertions"
+      ],
+      "review": {
+        "agent": "worker_a",
+        "status": "clean_static_review",
+        "verified": [
+          "cancel occurs after request generation increment and before debounce",
+          "small fixture index builds synchronously",
+          "finally release is idempotent"
+        ]
+      },
+      "localExecution": false,
+      "ciHeads": [
+        {
+          "pr": 6296,
+          "head": "044d3dc52034579f8d8cc151368c9af44d08ce0f",
+          "run": 46282276644
+        },
+        {
+          "pr": 6304,
+          "head": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
+          "run": 46282450022
+        }
+      ],
+      "updated_at": "2026-11-29T16:11:48.637Z"
+    }
   },
   "secondary_queue": {
     "assigned_at": "2026-11-29T11:58:49.023Z",
