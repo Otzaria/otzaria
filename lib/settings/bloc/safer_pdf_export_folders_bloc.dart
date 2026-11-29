@@ -48,16 +48,20 @@ class SaferPdfExportFoldersBloc
     required this.repository,
     required this.authorization,
   }) : super(SaferPdfExportFoldersState(folders: repository.folders)) {
-    on<AddSaferPdfExportFolder>((event, emit) => _change(
-      emit,
-      () async {
-        await repository.addFolder(event.path, authorization);
-      },
-    ));
-    on<RemoveSaferPdfExportFolder>((event, emit) => _change(
-      emit,
-      () => repository.removeFolder(event.id, authorization),
-    ));
+    on<AddSaferPdfExportFolder>(
+      (event, emit) => _change(
+        emit,
+        () async {
+          await repository.addFolder(event.path, authorization);
+        },
+      ),
+    );
+    on<RemoveSaferPdfExportFolder>(
+      (event, emit) => _change(
+        emit,
+        () => repository.removeFolder(event.id, authorization),
+      ),
+    );
     on<ReloadSaferPdfExportFolders>((event, emit) {
       if (!state.busy) {
         emit(SaferPdfExportFoldersState(folders: repository.folders));
@@ -86,10 +90,12 @@ class SaferPdfExportFoldersBloc
       debugPrint('Safer PDF folder update failed: $error\n$stack');
     }
     if (!emit.isDone) {
-      emit(SaferPdfExportFoldersState(
-        folders: repository.folders,
-        failed: failed,
-      ));
+      emit(
+        SaferPdfExportFoldersState(
+          folders: repository.folders,
+          failed: failed,
+        ),
+      );
     }
   }
 

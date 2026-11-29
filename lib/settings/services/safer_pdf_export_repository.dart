@@ -89,9 +89,7 @@ class SaferPdfExportRepository {
       final paths = <String>{};
       for (final value in json['folders'] as List) {
         final folder = SaferPdfExportFolder._parse(value);
-        if (folder == null ||
-            !ids.add(folder.id) ||
-            !paths.add(folder.path)) {
+        if (folder == null || !ids.add(folder.id) || !paths.add(folder.path)) {
           return const [];
         }
         result.add(folder);
@@ -113,8 +111,7 @@ class SaferPdfExportRepository {
   }
 
   void _requireAuthorization(SaferPdfExportAuthorization authorization) {
-    if (_passwordHash.isEmpty ||
-        authorization._passwordHash != _passwordHash) {
+    if (_passwordHash.isEmpty || authorization._passwordHash != _passwordHash) {
       throw const SaferPdfExportDenied();
     }
   }

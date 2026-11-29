@@ -144,122 +144,152 @@ void main() {
     ),
   );
 
-  testWidgets('changing destinations requires the password even when mode is off', (
-    tester,
-  ) async {
-    try {
-      await mount(tester, onOpen: showSaferPdfExportFoldersDialog);
-      expect(find.byType(SaferModePasswordDialog), findsOneWidget);
-      expect(find.byType(SaferPdfExportFoldersDialog), findsNothing);
-      await tester.enterText(find.byType(EditableText), 'wrong');
-      await tester.tap(_action('אישור'));
-      await tester.pumpAndSettle();
-      expect(find.byType(SaferModePasswordDialog), findsOneWidget);
-      expect(find.byType(SaferPdfExportFoldersDialog), findsNothing);
-      expect(repository.folders, isEmpty);
-      UiSnack.hide();
+  testWidgets(
+    'changing destinations requires the password even when mode is off',
+    (
+      tester,
+    ) async {
+      try {
+        await mount(tester, onOpen: showSaferPdfExportFoldersDialog);
+        expect(find.byType(SaferModePasswordDialog), findsOneWidget);
+        expect(find.byType(SaferPdfExportFoldersDialog), findsNothing);
+        await tester.enterText(find.byType(EditableText), 'wrong');
+        await tester.tap(_action('אישור'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SaferModePasswordDialog), findsOneWidget);
+        expect(find.byType(SaferPdfExportFoldersDialog), findsNothing);
+        expect(repository.folders, isEmpty);
+        UiSnack.hide();
 
-      await tester.enterText(find.byType(EditableText), 'admin-password');
-      await tester.tap(_action('אישור'));
+        await tester.enterText(find.byType(EditableText), 'admin-password');
+        await tester.tap(_action('אישור'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SaferModePasswordDialog), findsNothing);
+        expect(find.byType(SaferPdfExportFoldersDialog), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(SaferPdfExportFoldersDialog), findsNothing);
+        expect(repository.folders, isEmpty);
+      } finally {
+        UiSnack.hide();
+      }
+    },
+  );
+
+  testWidgets(
+    'cancelling password verification never opens folder management',
+    (
+      tester,
+    ) async {
+      await mount(tester, onOpen: showSaferPdfExportFoldersDialog);
+      await tester.tap(_action('ביטול'));
       await tester.pumpAndSettle();
       expect(find.byType(SaferModePasswordDialog), findsNothing);
-      expect(find.byType(SaferPdfExportFoldersDialog), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
       expect(find.byType(SaferPdfExportFoldersDialog), findsNothing);
       expect(repository.folders, isEmpty);
-    } finally {
-      UiSnack.hide();
-    }
-  });
+    },
+  );
 
-  testWidgets('cancelling password verification never opens folder management', (
-    tester,
-  ) async {
-    await mount(tester, onOpen: showSaferPdfExportFoldersDialog);
-    await tester.tap(_action('ביטול'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SaferModePasswordDialog), findsNothing);
-    expect(find.byType(SaferPdfExportFoldersDialog), findsNothing);
-    expect(repository.folders, isEmpty);
-  });
-
-  testWidgets('approve and revoke operate on the visible folder and its marker', (
-    tester,
-  ) async {
-    var picks = 0;
-    await openAuthorized(tester, pick: () async {
-      picks++;
-      return folder.path;
-    });
-    await tester.tap(_action('אשר תיקייה'));
-    await _waitFor(tester, () => repository.folders.length == 1);
-    await tester.pumpAndSettle();
-    final approved = repository.folders.single;
-    expect(picks, 1);
-    expect(find.text(approved.path), findsOneWidget);
-    expect(File(approved.markerPath).existsSync(), isTrue);
-    await tester.tap(_action('בטל אישור'));
-    await _waitFor(tester, () =>
-      repository.folders.isEmpty && !File(approved.markerPath).existsSync());
-    await tester.pumpAndSettle();
-    expect(find.text(approved.path), findsNothing);
-    expect(find.text(
-      'לא אושרו תיקיות. הייצוא הרגיל נשאר מוגן בסיסמה.',
-    ), findsOneWidget);
-  });
-
-  testWidgets('pending picker prevents duplicate actions and Escape dismissal', (
-    tester,
-  ) async {
-    final pending = Completer<String?>();
-    var picks = 0;
-    await openAuthorized(tester, pick: () {
-      picks++;
-      return pending.future;
-    });
-    try {
+  testWidgets(
+    'approve and revoke operate on the visible folder and its marker',
+    (
+      tester,
+    ) async {
+      var picks = 0;
+      await openAuthorized(
+        tester,
+        pick: () async {
+          picks++;
+          return folder.path;
+        },
+      );
       await tester.tap(_action('אשר תיקייה'));
-      await tester.tap(_action('אשר תיקייה'));
-      await tester.pump();
+      await _waitFor(tester, () => repository.folders.length == 1);
+      await tester.pumpAndSettle();
+      final approved = repository.folders.single;
       expect(picks, 1);
-      expect(tester.widget<ActionButton>(_action('סגור')).onPressed, isNull);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pump();
-      expect(find.byType(SaferPdfExportFoldersDialog), findsOneWidget);
-      pending.complete(null);
-      await _waitFor(tester, () =>
-        tester.widget<ActionButton>(_action('סגור')).onPressed != null);
-      expect(repository.folders, isEmpty);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      expect(find.text(approved.path), findsOneWidget);
+      expect(File(approved.markerPath).existsSync(), isTrue);
+      await tester.tap(_action('בטל אישור'));
+      await _waitFor(
+        tester,
+        () =>
+            repository.folders.isEmpty &&
+            !File(approved.markerPath).existsSync(),
+      );
       await tester.pumpAndSettle();
-      expect(find.byType(SaferPdfExportFoldersDialog), findsNothing);
-    } finally {
-      if (!pending.isCompleted) pending.complete(null);
-      await tester.pump();
-    }
-  });
+      expect(find.text(approved.path), findsNothing);
+      expect(
+        find.text(
+          'לא אושרו תיקיות. הייצוא הרגיל נשאר מוגן בסיסמה.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 
-  testWidgets('late picker completion after the owner is removed grants nothing', (
-    tester,
-  ) async {
-    final pending = Completer<String?>();
-    await openAuthorized(tester, pick: () => pending.future);
-    try {
-      await tester.tap(_action('אשר תיקייה'));
-      await tester.pump();
-      await tester.pumpWidget(const SizedBox.shrink());
-      pending.complete(folder.path);
-      await tester.pump();
-      await tester.pump();
-      expect(repository.folders, isEmpty);
-      expect(folder.listSync(), isEmpty);
-      expect(tester.takeException(), isNull);
-    } finally {
-      if (!pending.isCompleted) pending.complete(null);
-      await tester.pump();
-    }
-  });
+  testWidgets(
+    'pending picker prevents duplicate actions and Escape dismissal',
+    (
+      tester,
+    ) async {
+      final pending = Completer<String?>();
+      var picks = 0;
+      await openAuthorized(
+        tester,
+        pick: () {
+          picks++;
+          return pending.future;
+        },
+      );
+      try {
+        await tester.tap(_action('אשר תיקייה'));
+        await tester.tap(_action('אשר תיקייה'));
+        await tester.pump();
+        expect(picks, 1);
+        expect(tester.widget<ActionButton>(_action('סגור')).onPressed, isNull);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pump();
+        expect(find.byType(SaferPdfExportFoldersDialog), findsOneWidget);
+        pending.complete(null);
+        await _waitFor(
+          tester,
+          () => tester.widget<ActionButton>(_action('סגור')).onPressed != null,
+        );
+        expect(repository.folders, isEmpty);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(SaferPdfExportFoldersDialog), findsNothing);
+      } finally {
+        if (!pending.isCompleted) pending.complete(null);
+        await tester.pump();
+      }
+    },
+  );
+
+  testWidgets(
+    'late picker completion after the owner is removed grants nothing',
+    (
+      tester,
+    ) async {
+      final pending = Completer<String?>();
+      await openAuthorized(tester, pick: () => pending.future);
+      try {
+        await tester.tap(_action('אשר תיקייה'));
+        await tester.pump();
+        await tester.pumpWidget(const SizedBox.shrink());
+        pending.complete(folder.path);
+        await tester.pump();
+        await tester.pump();
+        expect(repository.folders, isEmpty);
+        expect(folder.listSync(), isEmpty);
+        expect(tester.takeException(), isNull);
+      } finally {
+        if (!pending.isCompleted) pending.complete(null);
+        await tester.pump();
+      }
+    },
+  );
 
   testWidgets('password changes invalidate the open management session', (
     tester,
@@ -269,11 +299,19 @@ void main() {
     try {
       await tester.tap(_action('אשר תיקייה'));
       await tester.pump();
-      await SettingsRepository().updateProtectedModePassword('changed-password');
+      await SettingsRepository().updateProtectedModePassword(
+        'changed-password',
+      );
       pending.complete(folder.path);
-      await _waitFor(tester, () => find.text(
-        SettingsMessages.saferPdfFoldersFailed,
-      ).evaluate().isNotEmpty);
+      await _waitFor(
+        tester,
+        () => find
+            .text(
+              SettingsMessages.saferPdfFoldersFailed,
+            )
+            .evaluate()
+            .isNotEmpty,
+      );
       expect(repository.folders, isEmpty);
       expect(folder.listSync(), isEmpty);
       expect(find.text(folder.path), findsNothing);
@@ -287,48 +325,63 @@ void main() {
     }
   });
 
-  testWidgets('picker errors show a translated message without the raw exception', (
-    tester,
-  ) async {
-    try {
+  testWidgets(
+    'picker errors show a translated message without the raw exception',
+    (
+      tester,
+    ) async {
+      try {
+        await openAuthorized(
+          tester,
+          language: SettingsLanguage.english,
+          pick: () =>
+              Future<String?>.error(StateError('private picker detail')),
+        );
+        await tester.tap(_action('Approve folder'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            resolveSettingsText(
+              SettingsMessages.saferPdfFoldersFailed,
+              language: SettingsLanguage.english,
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('private picker detail'), findsNothing);
+        expect(repository.folders, isEmpty);
+        expect(
+          tester.widget<ActionButton>(_action('Close')).onPressed,
+          isNotNull,
+        );
+      } finally {
+        UiSnack.hide();
+      }
+    },
+  );
+
+  testWidgets(
+    'Enter on the focused approve action performs one folder operation',
+    (
+      tester,
+    ) async {
+      var picks = 0;
       await openAuthorized(
         tester,
-        language: SettingsLanguage.english,
-        pick: () => Future<String?>.error(StateError('private picker detail')),
+        pick: () async {
+          picks++;
+          return null;
+        },
       );
-      await tester.tap(_action('Approve folder'));
+      Focus.of(tester.element(find.text('אשר תיקייה'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
-      expect(
-        find.text(resolveSettingsText(
-          SettingsMessages.saferPdfFoldersFailed,
-          language: SettingsLanguage.english,
-        )),
-        findsOneWidget,
-      );
-      expect(find.textContaining('private picker detail'), findsNothing);
+      expect(picks, 1);
       expect(repository.folders, isEmpty);
-      expect(tester.widget<ActionButton>(_action('Close')).onPressed, isNotNull);
-    } finally {
-      UiSnack.hide();
-    }
-  });
-
-  testWidgets('Enter on the focused approve action performs one folder operation', (
-    tester,
-  ) async {
-    var picks = 0;
-    await openAuthorized(tester, pick: () async {
-      picks++;
-      return null;
-    });
-    Focus.of(tester.element(find.text('אשר תיקייה'))).requestFocus();
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(picks, 1);
-    expect(repository.folders, isEmpty);
-    expect(find.byType(SaferPdfExportFoldersDialog), findsOneWidget);
-  });
+      expect(find.byType(SaferPdfExportFoldersDialog), findsOneWidget);
+    },
+  );
 
   for (final width in [360.0, 1440.0]) {
     for (final scale in [1.0, 1.3]) {
@@ -339,10 +392,12 @@ void main() {
             final longFolder = Directory(
               '${root.path}/long-folder-name-with-spaces-שם-תיקייה-ארוך-לבדיקה',
             )..createSync();
-            final approved = (await tester.runAsync(() => repository.addFolder(
-              longFolder.path,
-              repository.authorize('admin-password')!,
-            )))!;
+            final approved = (await tester.runAsync(
+              () => repository.addFolder(
+                longFolder.path,
+                repository.authorize('admin-password')!,
+              ),
+            ))!;
             await openAuthorized(
               tester,
               pick: () async => null,

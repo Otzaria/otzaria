@@ -108,7 +108,9 @@ void main() {
     );
     try {
       expect(bloc.state.folders, hasLength(1));
-      final refreshed = bloc.stream.firstWhere((state) => state.folders.isEmpty);
+      final refreshed = bloc.stream.firstWhere(
+        (state) => state.folders.isEmpty,
+      );
       await Settings.setValue<String?>(
         SettingsRepository.keyProtectedModePdfExportFolders,
         null,

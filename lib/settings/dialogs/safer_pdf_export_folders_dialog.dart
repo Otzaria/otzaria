@@ -145,21 +145,27 @@ class _FoldersBodyState extends State<_FoldersBody> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(context.settingsText(
-                  'לתיקיות אלו אפשר לייצא PDF ללא סיסמה. '
-                  'כשיש יעד זמין אחד, הקובץ יישמר בו אוטומטית.',
-                )),
+                Text(
+                  context.settingsText(
+                    'לתיקיות אלו אפשר לייצא PDF ללא סיסמה. '
+                    'כשיש יעד זמין אחד, הקובץ יישמר בו אוטומטית.',
+                  ),
+                ),
                 const SizedBox(height: AppTokens.spaceSM),
-                Text(context.settingsText(
-                  'האישור מקומי למחשב ולתיקייה. אחרי החלפת התקן או סיסמה '
-                  'יש לאשר שוב. קבצים קיימים לא יידרסו.',
-                )),
+                Text(
+                  context.settingsText(
+                    'האישור מקומי למחשב ולתיקייה. אחרי החלפת התקן או סיסמה '
+                    'יש לאשר שוב. קבצים קיימים לא יידרסו.',
+                  ),
+                ),
                 const SizedBox(height: AppTokens.spaceSM),
                 if (state.folders.isEmpty)
                   Center(
-                    child: Text(context.settingsText(
-                      'לא אושרו תיקיות. הייצוא הרגיל נשאר מוגן בסיסמה.',
-                    )),
+                    child: Text(
+                      context.settingsText(
+                        'לא אושרו תיקיות. הייצוא הרגיל נשאר מוגן בסיסמה.',
+                      ),
+                    ),
                   )
                 else
                   ListView.builder(
@@ -181,9 +187,11 @@ class _FoldersBodyState extends State<_FoldersBody> {
                               ? null
                               : () => context
                                     .read<SaferPdfExportFoldersBloc>()
-                                    .add(RemoveSaferPdfExportFolder(
-                                      folder.id,
-                                    )),
+                                    .add(
+                                      RemoveSaferPdfExportFolder(
+                                        folder.id,
+                                      ),
+                                    ),
                         ),
                       );
                     },
