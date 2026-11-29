@@ -35,6 +35,12 @@ const List<DelayedTipSchedule> _fastSchedules = [
   ),
 ];
 
+// הערך שנשמר לפני הוספת טיפ הדיווח, ללא סימון גרסה או כיבוי כולל.
+const _legacyAllTips =
+    'sideBySideSuggestion,dictionaryContextMenuHint,commentaryHint,'
+    'customFoldersHint,bookSourceHint,shortcutsHint,printHint,backupHint,'
+    'linkHighlightHint';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -513,6 +519,11 @@ void main() {
 
       firstCubit.dismissAllLiveTips();
       expect(firstCubit.state.activeLiveTipId, isNull);
+      // גם לקוח ישן שמתעלם מהסמן החדש יקבל את כל המזהים שהוא מכיר.
+      expect(
+        Settings.getValue<String>(LiveTipStorage.resolvedTipsKey)!.split(','),
+        containsAll(_legacyAllTips.split(',')),
+      );
       await firstCubit.close();
 
       final secondCubit = TourCubit(delayedTipSchedules: _fastSchedules);
@@ -550,6 +561,84 @@ void main() {
       LiveTipId.sideBySideSuggestion,
     );
     await cubit.close();
+  });
+
+  final legacyTipIds = LiveTipId.values
+      .where((id) => _legacyAllTips.split(',').contains(id.name))
+      .toSet();
+  for (final (name, stored, disabled) in [
+    ('כיבוי מלא מהגרסה הקודמת', _legacyAllTips, true),
+    ('רשימה חלקית מהגרסה הקודמת', 'customFoldersHint', false),
+    ('סגירה פרטנית בפורמט החדש', LiveTipStorage.encode(legacyTipIds), false),
+    (
+      'כיבוי מפורש כולל טיפים חדשים',
+      '*,$_legacyAllTips',
+      true,
+    ),
+  ]) {
+    testWidgets('הוספת טיפ הדיווח שומרת $name', (tester) async {
+      await Settings.setValue<String>(TourSteps.statusKey, TourSteps.completed);
+      await Settings.setValue<String>(LiveTipStorage.resolvedTipsKey, stored);
+      await Settings.setValue<int>(LiveTipStorage.launchCountKey, 20);
+      final cubit = TourCubit()..registerSession();
+      addTearDown(cubit.close);
+
+      await tester.pump(const Duration(minutes: 3));
+      expect(
+        cubit.state.activeLiveTipId,
+        disabled ? isNull : LiveTipId.offlineReportsHint,
+      );
+
+      if (disabled) {
+        await cubit.restart(libraryLoaded: true);
+        expect(cubit.state.isActive, isTrue);
+        expect(cubit.state.currentStep?.id, 'restart_welcome');
+        await cubit.complete();
+        await cubit.recordInteraction(
+          TourInteraction(type: TourInteractionType.dictionaryUsed),
+        );
+        expect(cubit.state.activeLiveTipId, isNull);
+        expect(cubit.state.resolvedTips, containsAll(LiveTipId.values));
+        expect(
+          Settings.getValue<String>(LiveTipStorage.resolvedTipsKey),
+          stored,
+        );
+      } else {
+        cubit.dismissLiveTip();
+        final nextSession = TourCubit();
+        expect(
+          nextSession.state.resolvedTips,
+          containsAll([
+            LiveTipId.customFoldersHint,
+            LiveTipId.offlineReportsHint,
+          ]),
+        );
+        await nextSession.close();
+      }
+    });
+  }
+
+  testWidgets('טיפ הדיווח ממתין להפעלה הרביעית ולשתי דקות שימוש', (
+    tester,
+  ) async {
+    await Settings.setValue<String>(TourSteps.statusKey, TourSteps.completed);
+    await Settings.setValue<String>(
+      LiveTipStorage.resolvedTipsKey,
+      LiveTipId.customFoldersHint.name,
+    );
+    await Settings.setValue<int>(LiveTipStorage.launchCountKey, 2);
+
+    final thirdSession = TourCubit()..registerSession();
+    await tester.pump(const Duration(minutes: 3));
+    expect(thirdSession.state.activeLiveTipId, isNull);
+    await thirdSession.close();
+
+    final fourthSession = TourCubit()..registerSession();
+    addTearDown(fourthSession.close);
+    await tester.pump(const Duration(seconds: 119));
+    expect(fourthSession.state.activeLiveTipId, isNull);
+    await tester.pump(const Duration(seconds: 1));
+    expect(fourthSession.state.activeLiveTipId, LiveTipId.offlineReportsHint);
   });
 
   test(
