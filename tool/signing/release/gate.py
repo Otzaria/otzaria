@@ -111,6 +111,7 @@ def check_manifest(
     ref: str,
     sums_text: str,
     keyring_version: int | None = None,
+    workflow_path: str = WORKFLOW_PATH,
 ) -> list[Finding]:
     if not isinstance(manifest, Mapping):
         return [Finding("manifest-mismatch", "the signed manifest must be an object")]
@@ -125,7 +126,7 @@ def check_manifest(
         "triggerCommit": trigger_commit,
         "sourceCommit": source_commit,
         "workflowRunId": run_id,
-        "workflowRef": f"{repository}/{WORKFLOW_PATH}@{ref}",
+        "workflowRef": f"{repository}/{workflow_path}@{ref}",
         "publisher": "otzaria.org",
         "project": "Otzaria",
     }

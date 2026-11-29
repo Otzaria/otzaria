@@ -25,16 +25,19 @@ JOBS = DOC["jobs"]
 OFFICIAL_JOBS = ("signing_preflight", "build_windows", "build_windows_arm64", "build_macos", "build_windows_installer", "create_release")
 
 
+OFFICIAL = "Otzaria/otzaria"
+
+
 def context(*, validation=False, create_release=True, announce=True, builds=True, new_version="", hotfix="0",
-            event="workflow_dispatch", ref="refs/heads/dev", target="rpm"):
+            event="workflow_dispatch", ref="refs/heads/dev", target="rpm", repository=OFFICIAL, use_environment="true"):
     inputs = {
         "build_windows": builds, "build_windows_arm64": builds, "build_linux": builds, "build_android": builds,
         "build_macos": builds, "create_release": create_release, "announce_release": announce,
         "new_version": new_version, "hotfix": hotfix, "signing_validation": validation,
     }
-    ctx = {"github": {"event_name": event, "ref": ref, "event": {"release": {"tag_name": "1.0.0+1"}}},
+    ctx = {"github": {"event_name": event, "ref": ref, "repository": repository, "event": {"release": {"tag_name": "1.0.0+1"}}},
            "inputs": inputs if event == "workflow_dispatch" else {}, "matrix": {"target": target, "arch": "x86_64"},
-           "vars": {"MSSTORE_PRODUCT_ID": "123"}, "env": {}}
+           "vars": {"MSSTORE_PRODUCT_ID": "123", "SIGNING_USE_PRODUCTION_ENVIRONMENT": use_environment}, "env": {}}
     top = {k: X.render(v, ctx) for k, v in DOC["env"].items()}
     ctx["env"] = top
     return ctx
@@ -125,21 +128,34 @@ class ValidationModeCannotPublishTest(unittest.TestCase):
 
 
 class AttestationsCannotBeSwitchedOffInTheOfficialRepositoryTest(unittest.TestCase):
-    def test_vars_attestations_off_is_ignored_in_the_official_repository(self):
+    def attest_steps(self):
         steps = []
         for name, job in JOBS.items():
             for step in job.get("steps", []):
                 if "attest" in str(step.get("uses", "")) or step.get("name", "").startswith("Attest "):
                     steps.append((name, step))
+        return steps
+
+    def test_vars_attestations_off_is_ignored_in_the_official_repository_and_in_a_validation_run(self):
+        steps = self.attest_steps()
         self.assertGreaterEqual(len(steps), 12)
+        cases = (
+            # repository, validation, ATTESTATIONS, signed release, expected
+            ("Otzaria/otzaria", False, "off", "true", True),     # the official repository ignores the switch
+            ("someone/fork", False, "off", "true", False),       # a fork without the feature may turn it off
+            ("someone/fork", False, "", "true", True),
+            ("someone/fork", True, "off", "true", True),         # a validation run needs REAL attestations anywhere
+            ("Otzaria/otzaria", False, "", "false", False),      # an unsigned draft has nothing to attest
+        )
         for name, step in steps:
-            for repo, off, expected in (("Otzaria/otzaria", "off", True), ("someone/fork", "off", False), ("someone/fork", "", True)):
-                ctx = context()
-                ctx["github"]["repository"] = repo
+            for repo, validation, off, signed, expected in cases:
+                ctx = context(validation=validation, repository=repo)
                 ctx["vars"] = {"ATTESTATIONS": off}
-                ctx["needs"] = {"prepare_release": {"outputs": {"release_id": "5"}}}
-                ctx["env"]["SIGN_RELEASE"] = "true"
-                self.assertEqual(X.condition(step["if"], ctx), expected, f"{name}: {step['name']} in {repo} with ATTESTATIONS={off!r}")
+                ctx["needs"] = {"prepare_release": {"outputs": {"release_id": "5", "sign_release": signed}}}
+                ctx["steps"] = {"publish_updates": {"outputs": {"uploaded": "true"}}}
+                ctx["env"]["SIGN_RELEASE"] = signed
+                self.assertEqual(X.condition(step["if"], ctx), expected,
+                                 f"{name}: {step['name']} in {repo} validation={validation} ATTESTATIONS={off!r} signed={signed}")
 
 
 class NativeSignatureEvidenceWiringTest(unittest.TestCase):
@@ -194,7 +210,27 @@ class SigningModeTest(unittest.TestCase):
             self.assertEqual(ctx["env"]["SIGNING_ENVIRONMENT"], "production", event)
             self.assertEqual(ctx["env"]["SIGNING_VALIDATION"], "false", event)
 
+    def test_no_workflow_lets_a_repository_variable_choose_the_signer_in_the_official_repository(self):
+        """`vars.SIGNING_ENVIRONMENT` / `vars.SIGNING_TEST_FINGERPRINTS_*` would let whoever edits repository variables
+        authorise a test key: wherever a workflow still reads them (the Google Play deploy, for a fork's own test),
+        the official repository must ignore them."""
+        workflows = ROOT / ".github" / "workflows"
+        for path in sorted(workflows.glob("*.yml")):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if re.search(r"vars\.SIGNING_(ENVIRONMENT|TEST_FINGERPRINTS)", line):
+                    self.assertRegex(line, r"github\.repository [=!]= 'Otzaria/otzaria'", f"{path.name}:{number}: {line.strip()}")
+        play = yaml.safe_load((workflows / "deploy-google-play.yml").read_text(encoding="utf-8"))
+        step = next(st for st in play["jobs"]["deploy_play"]["steps"] if st.get("name") == "Verify the AAB signature (upload key)")
+        variables = {"SIGNING_ENVIRONMENT": "test", "SIGNING_TEST_FINGERPRINTS_ANDROID": "AA", "SIGNING_TEST_FINGERPRINTS_ANDROID_AAB": "BB"}
+        official = X.render(step["env"]["SIGNING_ENVIRONMENT"], {"github": {"repository": OFFICIAL}, "vars": variables})
+        self.assertEqual(official, "production")
+        for name in ("SIGNING_TEST_FINGERPRINTS_ANDROID", "SIGNING_TEST_FINGERPRINTS_ANDROID_AAB"):
+            self.assertEqual(X.render(step["env"][name], {"github": {"repository": OFFICIAL}, "vars": variables}), "")
+            self.assertEqual(X.render(step["env"][name], {"github": {"repository": "someone/fork"}, "vars": variables}), variables[name])
+
     def test_production_environment_only_for_an_official_release(self):
+        """The environment holds the production signing secrets: only an official release gets it. A plain manual run
+        is not enough: official repository, the owner's switch, every build selected, create_release, an authorised ref."""
         for job in OFFICIAL_JOBS:
             env = JOBS[job]["environment"]
             for kwargs in INPUT_GRID:
@@ -203,16 +239,26 @@ class SigningModeTest(unittest.TestCase):
                     value = X.render(env, ctx)
                     official = (not validation) and kwargs["create_release"] and kwargs["builds"]
                     self.assertEqual(value, "production-signing" if official else "", f"{job} {kwargs} validation={validation}")
-        # not on a pull request or a release event either
-        for event in ("pull_request", "release"):
-            for job in OFFICIAL_JOBS:
-                self.assertEqual(X.render(JOBS[job]["environment"], context(event=event)), "", (job, event))
+            # a plain manual run that is not an official release (no create_release, or a partial build) never gets it
+            for kwargs in (dict(create_release=False), dict(builds=False), dict(announce=False, create_release=False)):
+                self.assertEqual(X.render(env, context(**kwargs)), "", (job, kwargs))
+            # nor does a run from an unauthorised branch, a fork, a pull request, a release event, or without the opt-in
+            for ref in ("refs/heads/feature-x", "refs/pull/5/merge", "refs/heads/dev2"):
+                self.assertEqual(X.render(env, context(ref=ref)), "", (job, ref))
+            for ref in ("refs/heads/dev", "refs/heads/main", "refs/tags/1.2.3+4"):
+                self.assertEqual(X.render(env, context(ref=ref)), "production-signing", (job, ref))
+            self.assertEqual(X.render(env, context(repository="someone/otzaria")), "", job)
+            self.assertEqual(X.render(env, context(use_environment="")), "", job)
+            self.assertEqual(X.render(env, context(use_environment="false")), "", job)
+            for event in ("pull_request", "release"):
+                self.assertEqual(X.render(env, context(event=event)), "", (job, event))
 
     def test_only_the_rpm_legs_of_the_linux_matrix_get_the_production_environment(self):
         env = JOBS["build_linux"]["environment"]
         for target in ("deb", "rpm", "raw", "full"):
             value = X.render(env, context(target=target))
             self.assertEqual(value, "production-signing" if target == "rpm" else "", target)
+            self.assertEqual(X.render(env, context(target=target, validation=True)), "", target)
 
     def test_a_validation_run_takes_throw_away_keys_instead_of_secrets(self):
         text = WORKFLOW.read_text(encoding="utf-8")
