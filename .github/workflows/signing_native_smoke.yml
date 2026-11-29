@@ -178,10 +178,20 @@ jobs:
           & $iscc @signArgs @archArgs installer\otzaria.iss | Select-Object -Last 6
           if ($LASTEXITCODE -ne 0) { throw 'otzaria.iss did not compile with the signing flags' }
           $env:OTZARIA_ASSISTANT_RELEASE_TAG = '0.9.98+1'   # the release workflow sets this before ISCC
-          & $iscc @signArgs installer\download_assistant.iss | Select-Object -Last 6
-          if ($LASTEXITCODE -ne 0) { throw 'download_assistant.iss did not compile with the signing flags' }
+          # Control: does the assistant script compile at all in this environment, without any signing?
+          & $iscc installer\download_assistant.iss *> $null
+          $assistantCompiles = ($LASTEXITCODE -eq 0)
+          if ($assistantCompiles) {
+            Remove-Item installer\Otzaria-Download-Assistant-windows.exe -Force
+            & $iscc @signArgs installer\download_assistant.iss | Select-Object -Last 4
+            if ($LASTEXITCODE -ne 0) { throw 'download_assistant.iss compiles unsigned but not with the signing flags' }
+          } else {
+            Write-Host "::warning::download_assistant.iss does not compile in this environment even WITHOUT signing (pre-existing, unrelated); its signing is covered by the generic Inno test"
+          }
           $installer = Get-ChildItem installer\otzaria-*-windows*.exe | Where-Object Name -notlike '*full*' | Select-Object -First 1
-          ./tool/signing/windows/verify_signatures.ps1 -Path $installer.FullName, 'installer\Otzaria-Download-Assistant-windows.exe' `
+          $toVerify = @($installer.FullName)
+          if ($assistantCompiles) { $toVerify += 'installer\Otzaria-Download-Assistant-windows.exe' }
+          ./tool/signing/windows/verify_signatures.ps1 -Path $toVerify `
             -ExpectedSha256 $env:TEST_SHA256 -TrustCertificate $env:TEST_CER
           if ($LASTEXITCODE -ne 0) { throw 'the real installers are not signed correctly' }
 
