@@ -1791,7 +1791,10 @@ try {
 
 הסרת הדף או סגירת המופע מבטלות את ההורדות שלו. מזהה במופע אחר, גם של אותו
 תוסף, אינו מזוהה כאן ואינו ניתן לביטול. אין אירוע שידור לכל התוספים ואין
-הרשאת events נוספת; הרשאות הרשת והנתיב של ההורדה עצמה נשארות כמתואר לעיל.
+צורך בהרשאת `events.subscribe` נוספת, לרבות
+`events.subscribe:network.downloadProgress`: מספיק לרשום מאזין באמצעות
+`Otzaria.on('network.downloadProgress', handler)` לפני תחילת ההורדה.
+הרשאות הרשת והנתיב של ההורדה עצמה נשארות כמתואר לעיל.
 סגירת הדף או שלילת הגישה שומרות את קוד `error.unavailable` של ה־API הקיים.
 
 ### `network.cancelDownload`
@@ -6136,9 +6139,10 @@ Otzaria.on('reader.selection_changed', (data) => {
 
 ### אירועים זמינים:
 
-- `network.downloadProgress` — התקדמות וסיום של הורדה עם `downloadId`, רק למופע הקורא (מגרסה 0.9.99; ראו `network.download`).
+- `network.downloadProgress` — התקדמות וסיום של הורדה עם `downloadId`, רק למופע הקורא, ללא הרשאת `events.subscribe` נוספת (מגרסה 0.9.99; ראו [`network.download`](#networkdownload)).
 
-**הרשאה נדרשת:** כל אירוע מצריך הרשאה מתאימה מסוג `events.subscribe:<event_name>`
+**הרשאה נדרשת:** אירוע מצריך הרשאה מתאימה מסוג `events.subscribe:<event_name>`,
+אלא אם צוין במפורש שהוא נמסר ללא הרשאה נוספת, כמו `network.downloadProgress`.
 
 - `plugin.boot` - נורה פעם אחת בטעינת הדף (ללא הרשאה). כשהדף של כרטיסייה שכבר הייתה פתוחה נטען מחדש (פינוי, נפילה, עדכון), ה-payload כולל `restore: { reason, state }`, גם כש-`state` הוא `null`; בכרטיסייה ששוחזרה מסשן או משולחן עבודה — רק אם נשמר לה מצב. ראה [`plugin.setRestoreState`](#pluginsetrestorestate). ה-payload כולל `app.runMode: 'foreground' | 'background'` — ראה §ריצת רקע — וכן `connectivity` (מצב האינטרנט; ראה [`app.getConnectivity`](#appgetconnectivity)). שדה ה-`app` כולל גם `language` (קוד השפה, זהה ל-[`app.getLocale`](#appgetlocale)) ו-`devMode` (`true` רק כשהתוסף נטען כתוסף פיתוח). שים לב: `buildNumber` אינו נשלח ב-`plugin.boot` — לקבלתו יש לקרוא ל-[`app.getInfo`](#appgetinfo).
 - `plugin.ready` - נורה אחרי boot (ללא הרשאה)
