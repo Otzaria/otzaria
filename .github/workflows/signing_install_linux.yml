@@ -84,7 +84,6 @@ jobs:
             suffix=''; [ "$ARCH" != aarch64 ] || suffix='-arm64'
             echo "artifact of run $SOURCE_RUN"
             gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "otzaria-linux-rpm$suffix" --dir "$RUNNER_TEMP/real"
-            find "$RUNNER_TEMP/real" -name '*.rpm' -exec mv -t "$RUNNER_TEMP/real" {} +
           else
             tag=${INPUT_TAG:-$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)}
             echo "release: $tag"
@@ -155,7 +154,6 @@ jobs:
             suffix=''; [ "$ARCH" != aarch64 ] || suffix='-arm64'
             echo "artifact of run $SOURCE_RUN"
             gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "otzaria-linux-deb$suffix" --dir "$RUNNER_TEMP/real"
-            find "$RUNNER_TEMP/real" -name '*.deb' -exec mv -t "$RUNNER_TEMP/real" {} +
           else
             tag=${INPUT_TAG:-$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)}
             echo "release: $tag"
@@ -213,7 +211,6 @@ jobs:
           if [ -n "$SOURCE_RUN" ]; then
             suffix=''; [ "$ARCH" != aarch64 ] || suffix='-arm64'
             gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "otzaria-linux-deb$suffix" --dir "$RUNNER_TEMP/real"
-            find "$RUNNER_TEMP/real" -name '*.deb' -exec mv -t "$RUNNER_TEMP/real" {} +
           else
             tag=${INPUT_TAG:-$(gh release view --repo "$RELEASE_REPO" --json tagName --jq .tagName)}
             gh release download "$tag" --repo "$RELEASE_REPO" --pattern "$PATTERN" --dir "$RUNNER_TEMP/real"
