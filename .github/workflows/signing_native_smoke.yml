@@ -13,6 +13,7 @@ on:
       - 'feat/signing-*'
     paths:
       - 'tool/signing/**'
+      - '.github/workflows/build-and-announce.yml'
       - 'installer/*.iss'
       - '.github/workflows/signing_native_smoke.yml'
   push:
@@ -31,7 +32,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
   windows:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: Windows (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -140,6 +149,8 @@ jobs:
           # 5. no expected fingerprint at all
           $threw = $false; try { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\bin -ExpectedSha256 @() } catch { $threw = $true }
           if (-not $threw) { throw 'verification without an expected key must fail' }
+          Set-Content .signing-smoke\not-an-installer.txt 'Not an executable'
+          Expect-Failure 'unsupported explicit artifact' { ./tool/signing/windows/verify_signatures.ps1 -Path .signing-smoke\not-an-installer.txt -ExpectedSha256 $env:TEST_SHA256 }
           $global:LASTEXITCODE = 0   # the last expected failure must not become this step's exit code
 
       - name: Inno Setup - sign the installer and the uninstaller
@@ -219,6 +230,8 @@ jobs:
           $global:LASTEXITCODE = 0
 
   macos:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: macOS
     runs-on: macos-latest
     timeout-minutes: 30
@@ -276,6 +289,26 @@ jobs:
       - name: Import the TEST identity (its variables reach the next steps)
         run: bash tool/signing/macos/import_identity.sh "$TEST_SHA256"
 
+      - name: An import failure removes the private keychain immediately
+        run: |
+          set -euo pipefail
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          cat >"$scratch/security" <<'EOF'
+          #!/bin/bash
+          [ "$1" != set-key-partition-list ] || exit 42
+          exec /usr/bin/security "$@"
+          EOF
+          chmod +x "$scratch/security"
+          if PATH="$scratch:$PATH" RUNNER_TEMP="$scratch" GITHUB_ENV="$scratch/env" \
+              bash tool/signing/macos/import_identity.sh "$TEST_SHA256"; then
+            echo "::error::the import unexpectedly succeeded"
+            exit 1
+          fi
+          grep -q '^MACOS_SIGNING_KEYCHAIN=' "$scratch/env"
+          [ -z "$(find "$scratch" -name 'otzaria-sign.*')" ]
+          if security list-keychains -d user | grep -F "$scratch"; then exit 1; fi
+
       - name: Self-signed identity - sign inside-out, then verify
         run: |
           set -euo pipefail
@@ -323,6 +356,12 @@ jobs:
           MACOS_SIGNING_KEYCHAIN= bash tool/signing/macos/sign_app.sh .signing-smoke/Adhoc.app - macos/Runner/Release.entitlements
           VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements bash tool/signing/macos/verify_app.sh .signing-smoke/Adhoc.app
           if bash tool/signing/macos/verify_app.sh .signing-smoke/Adhoc.app "$TEST_SHA256" >/dev/null 2>&1; then echo "ad-hoc passed an identity check"; exit 1; fi
+          changed=.signing-smoke/different-entitlements.plist
+          sed 's/<true\/>/<false\/>/g' macos/Runner/Release.entitlements >"$changed"
+          if VERIFY_ENTITLEMENTS_FILE="$changed" bash tool/signing/macos/verify_app.sh .signing-smoke/Adhoc.app; then
+            echo "::error::changed entitlement values were accepted"
+            exit 1
+          fi
 
       - name: DMG signing
         run: |
@@ -339,6 +378,8 @@ jobs:
           if security list-keychains -d user | grep -q otzaria-signing; then echo "keychain still in the search list"; exit 1; fi
 
   linux:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: Linux RPM (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
@@ -401,7 +442,7 @@ jobs:
         run: |
           set -euo pipefail
           cp "$RUNNER_TEMP"/rpm/RPMS/noarch/*.rpm "$RUNNER_TEMP/signed.rpm"
-          bash tool/signing/linux/sign_rpm.sh --authorized "$TEST_PRIMARY" "$RUNNER_TEMP/signed.rpm"
+          env -u LINUX_RPM_SIGNING_PASSPHRASE bash tool/signing/linux/sign_rpm.sh --authorized "$TEST_PRIMARY" "$RUNNER_TEMP/signed.rpm"
       - name: Negative cases must all FAIL
         shell: bash
         run: |
@@ -428,6 +469,8 @@ jobs:
           echo "negative cases done"
 
   android:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     name: Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 30

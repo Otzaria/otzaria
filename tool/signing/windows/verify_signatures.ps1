@@ -29,10 +29,6 @@ $ErrorActionPreference = 'Stop'
 $expected = @($ExpectedSha256 | ForEach-Object { $_.Trim().ToUpperInvariant() } | Where-Object { $_ })
 if ($expected.Count -eq 0) { throw 'No expected fingerprint: refusing to verify against an unspecified key.' }
 
-$trusted = $null
-if ($TrustCertificate) {
-  $trusted = Import-Certificate -FilePath $TrustCertificate -CertStoreLocation Cert:\LocalMachine\Root
-}
 function Get-Sha256([Security.Cryptography.X509Certificates.X509Certificate2]$c) {
   [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($c.RawData)).Replace('-', '')
 }
@@ -43,7 +39,18 @@ foreach ($p in $Path) { $files += Get-Item -Path $p }
 if ($files.Count -eq 0) { throw 'Nothing to verify.' }
 
 $failures = @(); $ours = 0; $vendor = 0
+$trustPath = $null
 try {
+  if ($TrustCertificate) {
+    if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Temporary machine-wide trust is only supported on a CI runner.' }
+    $publicCert = Get-PfxCertificate -FilePath $TrustCertificate
+    if ($expected -notcontains (Get-Sha256 $publicCert)) { throw 'The temporary trust certificate is not authorized.' }
+    $path = "Cert:\LocalMachine\Root\$($publicCert.Thumbprint)"
+    if (-not (Test-Path -LiteralPath $path)) {
+      $trustPath = $path
+      Import-Certificate -FilePath $TrustCertificate -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+    }
+  }
   foreach ($f in $files) {
     $sig = Get-AuthenticodeSignature -LiteralPath $f.FullName
     $name = $f.Name
@@ -51,7 +58,9 @@ try {
       if ($AllowUnsigned -contains $name.ToLowerInvariant()) { continue }
       $failures += "$name is not signed"; continue
     }
-    if ($sig.Status -eq 'NotSupportedFileFormat') { continue }
+    if ($sig.Status -eq 'NotSupportedFileFormat') {
+      $failures += "$name does not have a verifiable PE format"; continue
+    }
     $signer = $sig.SignerCertificate
     $isOurs = $signer -and ($expected -contains (Get-Sha256 $signer))
     if (-not $isOurs) {
@@ -71,7 +80,7 @@ try {
     if ($null -eq $sig.TimeStamperCertificate) { $failures += "$name has no timestamp" }
   }
 } finally {
-  if ($trusted) { Remove-Item -LiteralPath "Cert:\LocalMachine\Root\$($trusted.Thumbprint)" -Force -ErrorAction SilentlyContinue }
+  if ($trustPath -and (Test-Path -LiteralPath $trustPath)) { Remove-Item -LiteralPath $trustPath -Force }
 }
 Write-Host "Windows verification: $($files.Count) files, $ours signed by Otzaria, $vendor vendor-signed, $($failures.Count) problems"
 if ($failures.Count -gt 0) {

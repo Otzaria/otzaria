@@ -31,37 +31,51 @@ if ($expected.Count -eq 0) { throw 'No authorized Windows signing fingerprint: r
 
 $tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
 $pfxPath = Join-Path $tempRoot ("sign-" + [Guid]::NewGuid().ToString('N') + '.pfx')
-$cert = $null
+$certificates = [Security.Cryptography.X509Certificates.X509Certificate2Collection]::new()
 try {
-  try { [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($b64.Trim())) }
+  try { $pfxBytes = [Convert]::FromBase64String($b64.Trim()) }
   catch { throw "$PfxBase64Env is not valid base64." }
-  $secure = ConvertTo-SecureString -String $password -AsPlainText -Force
-  # No -Exportable: the private key can be used for signing but not copied out.
-  $cert = Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation Cert:\CurrentUser\My -Password $secure
+  $certificates.Import($pfxBytes, $password, [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet)
+  $identities = @($certificates | Where-Object HasPrivateKey)
+  if ($identities.Count -ne 1) { throw 'The PFX must hold exactly one private key.' }
+  $cert = $identities[0]
+  $eku = @($cert.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.37' } | ForEach-Object { $_.EnhancedKeyUsages.Value })
+  if ($eku -notcontains '1.3.6.1.5.5.7.3.3') { throw 'The certificate does not have the Code Signing EKU.' }
+  $now = Get-Date
+  if ($now -lt $cert.NotBefore -or $now -gt $cert.NotAfter) { throw "The certificate is outside its validity window ($($cert.NotBefore) - $($cert.NotAfter))." }
+  $sha256 = $cert.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256)
+  if ($expected -notcontains $sha256) { throw "The certificate (SHA-256 $sha256) is not an authorized signing identity." }
+  $thumbprint = $cert.Thumbprint
+  $expires = $cert.NotAfter.ToString('yyyy-MM-dd')
 } finally {
-  if (Test-Path -LiteralPath $pfxPath) {
-    $len = (Get-Item -LiteralPath $pfxPath).Length
-    [IO.File]::WriteAllBytes($pfxPath, (New-Object byte[] $len))   # overwrite before delete
-    Remove-Item -LiteralPath $pfxPath -Force
+  foreach ($cert in $certificates) { $cert.Dispose() }
+}
+
+$store = "Cert:\CurrentUser\My"
+$path = "$store\$thumbprint"
+if (Test-Path -LiteralPath $path) { throw 'The certificate is already in the store.' }
+try {
+  if ($env:GITHUB_ENV) {
+    "WINDOWS_SIGNING_THUMBPRINT=$thumbprint", "WINDOWS_SIGNING_SHA256=$sha256" |
+      Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
   }
+  try {
+    [IO.File]::WriteAllBytes($pfxPath, $pfxBytes)
+    $secure = ConvertTo-SecureString -String $password -AsPlainText -Force
+    # No -Exportable: the private key may only be used in the certificate store.
+    Import-PfxCertificate -FilePath $pfxPath -CertStoreLocation $store -Password $secure | Out-Null
+    if (-not (Get-Item -LiteralPath $path).HasPrivateKey) { throw 'The imported identity has no private key.' }
+  } finally {
+    if (Test-Path -LiteralPath $pfxPath) {
+      $len = (Get-Item -LiteralPath $pfxPath).Length
+      try { [IO.File]::WriteAllBytes($pfxPath, (New-Object byte[] $len)) }
+      finally { Remove-Item -LiteralPath $pfxPath -Force }
+    }
+  }
+} catch {
+  if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -DeleteKey -Force }
+  throw
 }
-if ($cert -is [array]) { $cert = $cert | Where-Object { $_.HasPrivateKey } | Select-Object -First 1 }
 
-function Fail([string]$why) {
-  if ($cert) { Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey -Force -ErrorAction SilentlyContinue }
-  throw $why
-}
-if (-not $cert -or -not $cert.HasPrivateKey) { Fail 'The PFX holds no private key.' }
-$eku = @($cert.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.37' } | ForEach-Object { $_.EnhancedKeyUsages.Value })
-if ($eku -notcontains '1.3.6.1.5.5.7.3.3') { Fail 'The certificate does not have the Code Signing EKU.' }
-$now = Get-Date
-if ($now -lt $cert.NotBefore -or $now -gt $cert.NotAfter) { Fail "The certificate is outside its validity window ($($cert.NotBefore) - $($cert.NotAfter))." }
-$sha256 = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($cert.RawData)).Replace('-', '')
-if ($expected -notcontains $sha256) { Fail "The certificate (SHA-256 $sha256) is not an authorized signing identity." }
-
-Write-Host "Imported signing certificate $sha256 (not after $($cert.NotAfter.ToString('yyyy-MM-dd')))."
-if ($env:GITHUB_ENV) {
-  "WINDOWS_SIGNING_THUMBPRINT=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-  "WINDOWS_SIGNING_SHA256=$sha256" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-}
-$env:WINDOWS_SIGNING_THUMBPRINT = $cert.Thumbprint
+Write-Host "Imported signing certificate $sha256 (not after $expires)."
+$env:WINDOWS_SIGNING_THUMBPRINT = $thumbprint

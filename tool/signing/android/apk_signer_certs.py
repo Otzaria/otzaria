@@ -13,8 +13,9 @@ from __future__ import annotations
 import hashlib
 import struct
 import sys
-import zipfile
+from os import SEEK_END
 from pathlib import Path
+from typing import BinaryIO
 
 APK_SIG_BLOCK_MAGIC = b"APK Sig Block 42"
 SCHEME_V2 = 0x7109871A
@@ -26,43 +27,66 @@ class ApkFormatError(Exception):
     pass
 
 
-def _find_central_directory(data: bytes) -> int:
-    eocd = data.rfind(b"PK\x05\x06", max(0, len(data) - 65557))
-    if eocd < 0:
-        raise ApkFormatError("end of central directory not found")
-    return struct.unpack_from("<I", data, eocd + 16)[0]
+def _find_central_directory(apk: BinaryIO) -> int:
+    tail_size = min(apk.seek(0, SEEK_END), 65557)
+    tail_start = apk.seek(-tail_size, SEEK_END)
+    tail = apk.read(tail_size)
+    eocd = tail.rfind(b"PK\x05\x06", 0, max(0, len(tail) - 18))
+    while eocd >= 0:
+        comment_size = struct.unpack_from("<H", tail, eocd + 20)[0]
+        if eocd + 22 + comment_size == len(tail):
+            offset = struct.unpack_from("<I", tail, eocd + 16)[0]
+            if offset <= tail_start + eocd:
+                return offset
+        eocd = tail.rfind(b"PK\x05\x06", 0, eocd)
+    raise ApkFormatError("end of central directory not found")
 
 
-def _signing_block_pairs(data: bytes) -> dict[int, bytes]:
-    cd_offset = _find_central_directory(data)
-    if data[cd_offset - 16:cd_offset] != APK_SIG_BLOCK_MAGIC:
+def _signing_block_pairs(apk: BinaryIO) -> dict[int, bytes]:
+    cd_offset = _find_central_directory(apk)
+    apk.seek(max(0, cd_offset - 24))
+    footer = apk.read(24)
+    if cd_offset < 24 or footer[8:] != APK_SIG_BLOCK_MAGIC:
         raise ApkFormatError("no APK signing block (v1-only or unsigned APK)")
-    size = struct.unpack_from("<Q", data, cd_offset - 24)[0]
+    size = struct.unpack_from("<Q", footer)[0]
     start = cd_offset - size - 8
-    if start < 0 or struct.unpack_from("<Q", data, start)[0] != size:
+    if size < 24 or start < 0:
+        raise ApkFormatError("APK signing block sizes do not match")
+    apk.seek(start)
+    if struct.unpack("<Q", apk.read(8))[0] != size:
         raise ApkFormatError("APK signing block sizes do not match")
     pairs: dict[int, bytes] = {}
     pos, end = start + 8, cd_offset - 24
     while pos < end:
-        pair_len = struct.unpack_from("<Q", data, pos)[0]
-        pair_id = struct.unpack_from("<I", data, pos + 8)[0]
-        pairs[pair_id] = data[pos + 12:pos + 8 + pair_len]
-        pos += 8 + pair_len
+        if end - pos < 12:
+            raise ApkFormatError("truncated APK signing block entry")
+        apk.seek(pos)
+        pair_len, pair_id = struct.unpack("<QI", apk.read(12))
+        next_pos = pos + 8 + pair_len
+        if pair_len < 4 or next_pos > end:
+            raise ApkFormatError("invalid APK signing block entry length")
+        if pair_id in (SCHEME_V2, SCHEME_V3, SCHEME_V31):
+            if pair_id in pairs:
+                raise ApkFormatError("duplicate APK signature scheme block")
+            pairs[pair_id] = apk.read(pair_len - 4)
+        pos = next_pos
     return pairs
 
 
 def _lp(buffer: bytes, pos: int) -> tuple[bytes, int]:
     """Length-prefixed (uint32) field at pos -> (field, next pos)."""
+    if pos + 4 > len(buffer):
+        raise ApkFormatError("truncated length-prefixed APK signer field")
     length = struct.unpack_from("<I", buffer, pos)[0]
+    if pos + 4 + length > len(buffer):
+        raise ApkFormatError("truncated length-prefixed APK signer field")
     return buffer[pos + 4:pos + 4 + length], pos + 4 + length
 
 
 def signer_certificates(apk_path: str | Path) -> list[list[bytes]]:
     """DER certificate chains, one list per signer, from the newest scheme present."""
-    data = Path(apk_path).read_bytes()
-    if not zipfile.is_zipfile(apk_path):
-        raise ApkFormatError("not a zip/APK file")
-    pairs = _signing_block_pairs(data)
+    with Path(apk_path).open("rb") as apk:
+        pairs = _signing_block_pairs(apk)
     for scheme in (SCHEME_V31, SCHEME_V3, SCHEME_V2):
         if scheme in pairs:
             break
@@ -80,6 +104,8 @@ def signer_certificates(apk_path: str | Path) -> list[list[bytes]]:
         while cpos < len(certs_seq):
             cert, cpos = _lp(certs_seq, cpos)
             certs.append(cert)
+        if not certs or not all(certs):
+            raise ApkFormatError("APK signer has no certificate")
         result.append(certs)
     return result
 

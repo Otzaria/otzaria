@@ -30,10 +30,10 @@ foreach ($f in $files) {
   if ($Exclude -contains $f.Name.ToLowerInvariant()) { $excluded += $f; continue }
   $sig = Get-AuthenticodeSignature -LiteralPath $f.FullName
   if ($sig.Status -eq 'NotSigned') { $toSign += $f }
-  elseif ($sig.Status -eq 'NotSupportedFileFormat') { $excluded += $f }
+  elseif ($sig.Status -eq 'NotSupportedFileFormat') { throw "$($f.FullName) does not have a verifiable PE format." }
   else { $already += $f }
 }
-Write-Host "Windows signing in ${Root}: $($files.Count) PE files, $($toSign.Count) to sign, $($already.Count) already signed, $($excluded.Count) excluded/unsupported"
+Write-Host "Windows signing in ${Root}: $($files.Count) PE files, $($toSign.Count) to sign, $($already.Count) already signed, $($excluded.Count) excluded"
 foreach ($f in $excluded) { Write-Host "  excluded: $($f.FullName.Substring($Root.Length + 1))" }
 foreach ($f in $already) { Write-Host "  kept vendor signature: $($f.FullName.Substring($Root.Length + 1))" }
 

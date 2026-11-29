@@ -6,6 +6,9 @@ cleanup, puts a signing secret in a script body, or marks a signing step
 continue-on-error.
 """
 import re
+import shutil
+import subprocess
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -77,13 +80,19 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertGreaterEqual(checked, 12)
 
     def test_windows_signing_happens_before_the_zip_and_the_manifest(self):
-        block = self.jobs["build_windows"]
-        order = [n for n, _ in steps(block)]
-        sign = order.index("Sign the Windows binaries (x64)")
-        self.assertLess(order.index("Stamp installed release (x64)"), sign)
-        self.assertLess(sign, order.index("Zip Windows build"))
-        self.assertLess(sign, order.index("Stage zstd for small updates (x64)"))
-        self.assertLess(sign, order.index("Generate application file manifest (x64)"))
+        for job, arch, zip_step, full in (
+            ("build_windows", "x64", "Zip Windows build", "Build Inno Setup installer"),
+            ("build_windows_arm64", "ARM64", "Zip Windows ARM64 build", "Build Inno Setup FULL installer (ARM64)"),
+        ):
+            order = [n for n, _ in steps(self.jobs[job])]
+            sign = order.index(f"Sign the Windows binaries ({arch})")
+            for step in ("Build differential updater helper", "Stamp installed release", "Stage zstd for small updates"):
+                self.assertLess(order.index(f"{step} ({arch})"), sign)
+            for step in (zip_step, full, f"Generate application file manifest ({arch})"):
+                self.assertLess(sign, order.index(step))
+        x64 = dict(steps(self.jobs["build_windows"]))
+        self.assertNotIn("Compress-Archive", x64["Stage zstd for small updates (x64)"])
+        self.assertIn(r"build\windows\x64\runner\Release\*", x64["Zip Windows build"])
 
     def test_the_patched_engine_is_excluded_from_signing(self):
         for name in ("build_windows", "build_windows_arm64"):
@@ -97,6 +106,31 @@ class WorkflowWiringTest(unittest.TestCase):
         for later in ("Generate application file manifest (macOS)", "Create DMG installer", "Create macOS update zip"):
             self.assertLess(resign, order.index(later), later)
         self.assertLess(order.index("Create DMG installer"), order.index("Sign the DMG"))
+
+    @unittest.skipUnless(shutil.which("bash"), "bash is unavailable")
+    def test_native_signing_steps_parse_as_bash(self):
+        for job, step in (
+            ("build_macos", "Import the macOS signing identity"),
+            ("build_linux", "Sign the RPM package"),
+        ):
+            body = dict(steps(self.jobs[job]))[step]
+            run = body.split("        run: |\n", 1)[1]
+            shell_lines = []
+            for line in run.splitlines():
+                if line and not line.startswith("          "):
+                    break
+                shell_lines.append(line)
+            result = subprocess.run(["bash", "-n"], input=textwrap.dedent("\n".join(shell_lines)),
+                                    text=True, capture_output=True, check=False)
+            self.assertEqual(result.returncode, 0, f"{step}: {result.stderr}")
+
+    def test_native_and_real_artifact_smoke_obey_the_ci_gate(self):
+        for name in ("signing_native_smoke.yml", "signing_real_artifacts_smoke.yml"):
+            blocks = jobs(WORKFLOW.with_name(name).read_text(encoding="utf-8"))
+            self.assertIn("uses: ./.github/workflows/ci_gate.yml", blocks["gate"])
+            for job in ("windows", "macos", "linux", "android"):
+                self.assertIn("needs: gate", blocks[job])
+                self.assertIn("if: needs.gate.outputs.run == 'true'", blocks[job])
 
     def test_rpm_is_signed_before_anything_reads_it_back(self):
         order = [n for n, _ in steps(self.jobs["build_linux"])]
