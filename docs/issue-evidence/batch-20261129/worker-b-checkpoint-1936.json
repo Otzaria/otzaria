@@ -1,0 +1,103 @@
+{
+  "saved_at": "2026-11-29 19:36:08 UTC",
+  "executor": "unavailable; API-only; no local execution or formatter claims",
+  "active": {
+    "issue": 4614,
+    "pr": 6326,
+    "state": "Draft",
+    "head": "816877266ec470a5e4826abb02c19d85fbef0412",
+    "tree": "ecd3415797fd706264e7865ecd6471edbef79b02",
+    "branch": "codex/4614-link-target-report-wip",
+    "new_tests": 31,
+    "previous_head": "18408cab7c55b7656de2c72ce3a9a0761c59616e",
+    "previous_ci_failures": [
+      {
+        "kind": "compile",
+        "reason": "onCopySelected required callback missing in report menu test",
+        "fixed": "a9ddb8be"
+      },
+      {
+        "kind": "UIL-024",
+        "reason": "shared widget imported new domain DTO",
+        "fixed": "AsyncCallback factory in07ecd"
+      },
+      {
+        "kind": "format",
+        "reason": "seven Dart files",
+        "fixed": "exact QA patches; later callback/test delta still requires CI"
+      },
+      {
+        "kind": "RPM",
+        "reason": "BAD substring inside valid fingerprint",
+        "fixed": "f571a5e93806ed4715e2df907a43a04f400abed2"
+      }
+    ],
+    "reviews": {
+      "production": "C clean07ecd",
+      "fixtures": "A clean except route removal; pumpAndSettle added81687726",
+      "rpm": "C cleanf571"
+    },
+    "validation": "New exact-head CI pending; 31 feature, 11 printing, menu snapshots, all workflows required"
+  },
+  "completed_recent": [
+    {
+      "pr": 6319,
+      "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
+      "state": "Ready",
+      "tests": "34/34 first pass; 8 workflows;44 checks39 success+5skip"
+    },
+    {
+      "pr": 6311,
+      "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+      "state": "Ready",
+      "tests": "16 repository+17 UI first pass"
+    },
+    {
+      "pr": 6296,
+      "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+      "state": "Ready",
+      "tests": "57 feature and18 FindRef first pass"
+    }
+  ],
+  "independent_support": {
+    "rpm": {
+      "head": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "branch": "codex/ci-rpm-signature-status-fields-20261129",
+      "parent": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": 2,
+      "tests": 8,
+      "execution": "pending original CI"
+    }
+  },
+  "wip": {
+    "issue": 6318,
+    "head": "af7616b3ddec25ddbd3dfda657a2b552c5d62051",
+    "tree": "2db747d7b723f770fc39e146df8a1d77bb20a5b8",
+    "branch": "codex/6318-tab-commentary-font-sizes-wip",
+    "files": 18,
+    "tests": 19,
+    "status": "Model reviewed C; UI routing backed up, UI tests and remaining consumers incomplete; not executed; no PR",
+    "assigned_at": "2026-11-29T18:38:17Z"
+  },
+  "external_coverage_updates": [
+    {
+      "issue": 3433,
+      "pr": 6330,
+      "head": "3aaabbdb1ab69480eef7d7a7151ce1ea68a34055",
+      "scope": "partial: six main navigation actions; reader/menu/pinned/plugin actions excluded",
+      "disposition": "avoid duplicating current work; no full closure"
+    }
+  ],
+  "next": [
+    "Complete6326CI→Ready",
+    "Complete6318 UI/fixtures/review→Draft only after6326Ready",
+    "4394 source-specific marker preflight",
+    "6158 folders followup",
+    "5619/6129 measured investigation"
+  ],
+  "limitations": [
+    "No local runtime or browser",
+    "No merge/reopen/maintainer comments",
+    "Preserve external heads and labels"
+  ]
+}
