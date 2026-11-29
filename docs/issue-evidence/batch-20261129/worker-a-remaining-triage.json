@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 21:11 UTC",
+  "recorded_at": "2026-11-29 21:22:59 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -2528,9 +2528,9 @@
   ],
   "active_next_pr": {
     "issue": 3200,
-    "status": "backed_wip_pending_ui_review_before_draft",
-    "head": "f6f15e9d3eae59f8dd5e2b31eec83b771635ba05",
-    "branch": "codex/wip-3200-approved-pdf-folders"
+    "pr": 6347,
+    "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20",
+    "status": "draft_ci_running"
   },
   "additional_preflight": {
     "checked_at": "2026-11-29T12:56:42Z",
@@ -4763,8 +4763,8 @@
     }
   ],
   "active_3200": {
-    "head": "f6f15e9d3eae59f8dd5e2b31eec83b771635ba05",
-    "tree": "4eb813a9bbcdec0e645812a9c477d75c380ac543",
+    "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20",
+    "tree": "00d1e8a34d0836ed60bb938d4fc9579bb2ec2222",
     "branch": "codex/wip-3200-approved-pdf-folders",
     "entries": [
       {
@@ -4882,15 +4882,14 @@
         "sha": "f5f5652029968bc1ef94153694b79703b809c89f"
       }
     ],
-    "validation": "Tests authored and backed; not executed locally. CI will be the actual execution.",
+    "validation": "No local executor/test/format/analyze/UI screenshots. CI on final head pending.",
     "previousHead": "61c8acf9de4fdef4bfe99078390e221685d24b21",
     "issue": 3200,
     "supportBase": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
     "scope": "Admin-approved local PDF destinations only. Word/mobile/ordinary desktop export preserve existing password paths and book restrictions.",
     "reviews": {
-      "policy": "B clean046 then61c8 after restore hash invalidation fix",
-      "atomicPrinting": "C clean61c8",
-      "uiBloc": "B/C reviewing24 new cases onf6f15e9d"
+      "B": "Policy/backup/authorization repository fixtures and 4 Bloc cases; read only.",
+      "C": "Atomic publication/printing/picker and20 UI cases; read only. UiSnack cleanup delta f81fb80c re-reviewed clean."
     },
     "authoredTestFiles": [
       "test/settings/services/safer_pdf_export_repository_test.dart",
@@ -4902,6 +4901,312 @@
     ],
     "reviewFix": "Backup restore now removes local approvals before writing a different password hash. Actual BackupService/Hive regression covers H→H2→H.",
     "localExecution": false,
-    "pr": null
+    "pr": 6347,
+    "url": "https://github.com/Otzaria/otzaria/pull/6347",
+    "state": "open",
+    "draft": true,
+    "merged": false,
+    "mergeable": true,
+    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "support": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+    "labels": [
+      "run-ci"
+    ],
+    "updated_at": "2026-11-29 21:22:59 UTC",
+    "featureFiles": [
+      {
+        "path": "lib/settings/services/safer_pdf_export_repository.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "8b66e282b95e8601c77750ff65a876ac4f04c2c4"
+      },
+      {
+        "path": "lib/utils/file/atomic_file_publication.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "af67c26478a478a8c315b2f7c7832be8d9075ce9"
+      },
+      {
+        "path": "lib/settings/engine/settings_repository.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "01d57a7e8d0864461d06e1fc781acaadb5943cf2"
+      },
+      {
+        "path": "lib/settings/bloc/safer_pdf_export_folders_bloc.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "0ff09ae60d4fd7b4a3a3b1a2025b576d61b864df"
+      },
+      {
+        "path": "lib/settings/dialogs/safer_pdf_export_folders_dialog.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "271d0e3f1e397550643afab4df72e87b6ec99727"
+      },
+      {
+        "path": "lib/printing/view/safer_pdf_export_picker.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "aea3a0244cde6aa8364bb106170f145d2273649c"
+      },
+      {
+        "path": "lib/printing/view/printing_screen.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "16b4d193fcfcbbe782b03e509a2f920f3410a3a5"
+      },
+      {
+        "path": "lib/settings/tabs/system_settings_tab.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "75bc135596c46fa7596c34f514cd57a02c2f58fa"
+      },
+      {
+        "path": "lib/core/messages/settings_messages.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "ba2b9b907ba8b0cc6e9bb30f4af97a11c60f49cd"
+      },
+      {
+        "path": "lib/core/messages/pdf_messages.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "046021f65850ac5af01c057df7c169b4eecced15"
+      },
+      {
+        "path": "lib/settings/l10n/settings_en.arb",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "f2c87aa4e445ad6f29c7edacd9fac45afed70a71"
+      },
+      {
+        "path": "lib/settings/l10n/settings_catalogs.g.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "41ff393e72771883454eaf1bb4a881853782e53d"
+      },
+      {
+        "path": "lib/settings/services/backup_service.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "a40701f9523346efb210dc73cce7b5b7e3582fc9"
+      },
+      {
+        "path": "test/settings/services/safer_pdf_export_repository_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "023beaa000e95429b4e7522f2c56421aaacf5b99"
+      },
+      {
+        "path": "test/utils/file/atomic_file_publication_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "e03a6ad22cb64dace8006a47fa03dc5324320b9e"
+      },
+      {
+        "path": "test/settings/services/backup_settings_coverage_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "99010587bfc737de0fe6f2b7415af22962d66193"
+      },
+      {
+        "path": "test/printing/printing_screen_file_export_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "c2f24beecb7d02ef312663f5b937ff6a5ce76e3d"
+      },
+      {
+        "path": "test/settings/dialogs/safer_pdf_export_folders_dialog_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "7719424e9d257c6bccbc8ad9b58359c70810fddd"
+      },
+      {
+        "path": "test/settings/bloc/safer_pdf_export_folders_bloc_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "f5f5652029968bc1ef94153694b79703b809c89f"
+      }
+    ],
+    "preparedTests": {
+      "repository": 30,
+      "atomic": 4,
+      "backup": 4,
+      "printing": 11,
+      "ui": 20,
+      "bloc": 4,
+      "total": 73,
+      "executed": false
+    },
+    "initialRuns": [
+      {
+        "id": 46311725061,
+        "name": "Reporting QA",
+        "event": "pull_request",
+        "status": "in_progress",
+        "conclusion": null,
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311724989,
+        "name": "Apple native smoke (WebView and installed PDF)",
+        "event": "pull_request",
+        "status": "in_progress",
+        "conclusion": null,
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311724886,
+        "name": "Installed plugin resource scenario (Linux WPE)",
+        "event": "pull_request",
+        "status": "in_progress",
+        "conclusion": null,
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311724964,
+        "name": "Windows WebView2 Smoke",
+        "event": "pull_request",
+        "status": "in_progress",
+        "conclusion": null,
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311724863,
+        "name": "Signing Native Smoke",
+        "event": "pull_request",
+        "status": "queued",
+        "conclusion": null,
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311724843,
+        "name": "Lockfile Guard",
+        "event": "pull_request",
+        "status": "completed",
+        "conclusion": "cancelled",
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311725262,
+        "name": "Automerge",
+        "event": "pull_request_target",
+        "status": "completed",
+        "conclusion": "skipped",
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311724855,
+        "name": "Goldens Guard",
+        "event": "pull_request",
+        "status": "completed",
+        "conclusion": "cancelled",
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311724976,
+        "name": "Signing Guard",
+        "event": "pull_request",
+        "status": "in_progress",
+        "conclusion": null,
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311724957,
+        "name": "Flutter Tests",
+        "event": "pull_request",
+        "status": "in_progress",
+        "conclusion": null,
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311725267,
+        "name": "Goldens Guard",
+        "event": "pull_request",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311724947,
+        "name": "Installed plugin resource scenario",
+        "event": "pull_request",
+        "status": "in_progress",
+        "conclusion": null,
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311724842,
+        "name": "PDF file export (Windows and macOS)",
+        "event": "pull_request",
+        "status": "queued",
+        "conclusion": null,
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311725291,
+        "name": "PR labels",
+        "event": "pull_request_target",
+        "status": "in_progress",
+        "conclusion": null,
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311724916,
+        "name": "UI Baseline Guard",
+        "event": "pull_request",
+        "status": "completed",
+        "conclusion": "cancelled",
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311724920,
+        "name": "Signing Real Artifacts Smoke",
+        "event": "pull_request",
+        "status": "queued",
+        "conclusion": null,
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311724870,
+        "name": "Installed plugin Android lifecycle and PDF runtime",
+        "event": "pull_request",
+        "status": "in_progress",
+        "conclusion": null,
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311725335,
+        "name": "Lockfile Guard",
+        "event": "pull_request",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      },
+      {
+        "id": 46311725265,
+        "name": "UI Baseline Guard",
+        "event": "pull_request",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
+      }
+    ],
+    "overlap": {
+      "asOf": "2026-11-29 21:10:30 UTC",
+      "openPRs": 95,
+      "overlappingPRs": 70,
+      "identicalSettingsSupportBlobs": 47,
+      "newL10nKeyCollisions": 0,
+      "missingTargetedDiffs": 0,
+      "mechanicalMergeExecuted": false,
+      "notes": [
+        "#6282 adjacent restore guard: preserve PDF policy exclusion and password-change revocation.",
+        "#6220 adjacent settings message insertion: preserve both constants.",
+        "Other hunks reviewed; generated catalogs require preservation/regeneration when combined."
+      ]
+    },
+    "next": "Monitor actual CI and fix concrete failures before Ready."
   }
 }

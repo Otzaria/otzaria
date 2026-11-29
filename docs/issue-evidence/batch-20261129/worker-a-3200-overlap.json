@@ -1,0 +1,850 @@
+{
+  "asOf": "2026-11-29 21:10:30 UTC",
+  "prs": 70,
+  "baselineSettingsBlob": "25aa4cb78c0999f37cf7ca48b76ec945b450f12e",
+  "sameSettingsBlobPrs": [
+    6341,
+    6338,
+    6337,
+    6336,
+    6334,
+    6333,
+    6332,
+    6330,
+    6329,
+    6326,
+    6324,
+    6323,
+    6322,
+    6320,
+    6319,
+    6316,
+    6315,
+    6314,
+    6313,
+    6312,
+    6311,
+    6310,
+    6309,
+    6307,
+    6306,
+    6305,
+    6304,
+    6302,
+    6301,
+    6300,
+    6299,
+    6298,
+    6297,
+    6296,
+    6295,
+    6294,
+    6290,
+    6289,
+    6281,
+    6278,
+    6276,
+    6273,
+    6271,
+    6268,
+    6267,
+    6223,
+    6210
+  ],
+  "settingsOtherBlobs": [
+    {
+      "sha": "21bac7d3b23610046d8bb81458ad2a45453f160b",
+      "prs": [
+        6325
+      ]
+    },
+    {
+      "sha": "e956308aea621ca44878d3b301d9ae056bd247c8",
+      "prs": [
+        6283
+      ]
+    },
+    {
+      "sha": "2ad1483a5483a5e5228699db23408268bcf67832",
+      "prs": [
+        6282
+      ]
+    },
+    {
+      "sha": "77928f3c39b847e3d35896b1ebe965d2db3e6d5e",
+      "prs": [
+        6225
+      ]
+    },
+    {
+      "sha": "a63fc2d27dd0b4a84c53c3b36e920c6dc8992b0d",
+      "prs": [
+        6215
+      ]
+    },
+    {
+      "sha": "2a6d4a3807d6471e2626d9c117cc15f5d2d2cdab",
+      "prs": [
+        4790
+      ]
+    },
+    {
+      "sha": "5e88141a65a6ba7bd3418dcbed9d304fb76e94d9",
+      "prs": [
+        2788
+      ]
+    }
+  ],
+  "keyMatches": [],
+  "missing": [],
+  "localMergeExecuted": false,
+  "issue": 3200,
+  "pr": 6347,
+  "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20",
+  "openPRs": 95,
+  "rows": [
+    {
+      "number": 6341,
+      "title": "קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318)",
+      "head": "7e816db9a6f7f024e4b51a6c88043ce2931e11fd",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 21:03:51 UTC"
+    },
+    {
+      "number": 6338,
+      "title": "ספרייה: מניעת ניווט בהיסטוריה בזמן צביטה או סיבוב",
+      "head": "00ea39ff30fdeb3c881cf17b6355635085cc911a",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 20:17:32 UTC"
+    },
+    {
+      "number": 6337,
+      "title": "תוספים: חילוץ zstd מאומת בתיקייה שנבחרה (#2083)",
+      "head": "ed6309cabaab7a6708ece206d60a3058103ef9ad",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 20:17:32 UTC"
+    },
+    {
+      "number": 6336,
+      "title": "טיפים: הסבר על גלילה רציפה בעכבר בטקסט וב־PDF (#5781)",
+      "head": "3cc1df7582abd88e8967e6def82391054a48c566",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ],
+      "checked_at": "2026-11-29 20:17:32 UTC"
+    },
+    {
+      "number": 6334,
+      "title": "מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288)",
+      "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 20:54:02 UTC"
+    },
+    {
+      "number": 6333,
+      "title": "ספרייה ומפרשים: קבוצת גאונים עצמאית (#6237)",
+      "head": "94d66a451692734bc421b70deb818d060600dbe5",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 20:54:02 UTC"
+    },
+    {
+      "number": 6332,
+      "title": "תוספים: התקדמות וביטול הורדה בבעלות המופע (#2083)",
+      "head": "04c43b30fc68eda1b5eab3faeb1696d273dc31e4",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 21:00:49 UTC"
+    },
+    {
+      "number": 6330,
+      "title": "טיפים: הצעת קיצור הניווט המוגדר לאחר שימוש חוזר בעכבר",
+      "head": "3aaabbdb1ab69480eef7d7a7151ce1ea68a34055",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ],
+      "checked_at": "2026-11-29 19:31:09 UTC"
+    },
+    {
+      "number": 6329,
+      "title": "חיפוש חכם: הבהרת הצבעות הרלוונטיות (#3723)",
+      "head": "9c10673f000d76c800504d66a979ae6b3ff75767",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ],
+      "checked_at": "2026-11-29 19:31:09 UTC"
+    },
+    {
+      "number": 6326,
+      "title": "דיווח: הצעת יעד מדויק לקישור מתוך המקור שבו הופיע",
+      "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ],
+      "checked_at": "2026-11-29 21:00:49 UTC"
+    },
+    {
+      "number": 6325,
+      "title": "ניווט עליון אופציונלי בדסקטופ לפינוי רוחב הקריאה",
+      "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ],
+      "checked_at": "2026-11-29 19:31:09 UTC"
+    },
+    {
+      "number": 6324,
+      "title": "קורא: בחירה ישירה במיקומים קודמים בספר",
+      "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ],
+      "checked_at": "2026-11-29 19:49:34 UTC"
+    },
+    {
+      "number": 6323,
+      "title": "תוספים: קישור למסדי הספרים האישיים בחלון המקור (#2083)",
+      "head": "18d14df841b9db20046f33f6a8a3c48d904418de",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 18:50:37 UTC"
+    },
+    {
+      "number": 6322,
+      "title": "חיפוש: שמירת קבוצות זמינה גם בסינון ובתיקיות (#2830)",
+      "head": "7376103f798b8f50b87b3099fdeea45d8748c38e",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ],
+      "checked_at": "2026-11-29 18:28:39 UTC"
+    },
+    {
+      "number": 6320,
+      "title": "קורא: חיווי להפניות לצד הפסקה (#1620)",
+      "head": "810a849b973ed2a805ab008b1e3e09cce59a1784",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ],
+      "checked_at": "2026-11-29 19:31:09 UTC"
+    },
+    {
+      "number": 6319,
+      "title": "קורא: שמירת רוחב הטקסט לכל ספר (#6195)",
+      "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 18:32:50 UTC"
+    },
+    {
+      "number": 6316,
+      "title": "קורא: סימניות אישיות בחלונית הניווט",
+      "head": "d76aaab6a240b4e6cd18225f8432acf55e945df0",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 20:33:53 UTC"
+    },
+    {
+      "number": 6315,
+      "title": "טיפים: הסבר על דיווח ללא אינטרנט ושימור כיבוי הטיפים (#6274)",
+      "head": "843437a58b46925a6f43fabf7f71077d814eab35",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6314,
+      "title": "חיפוש: תצוגה מקדימה גם כשהחלונית צרה",
+      "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 18:24:46 UTC"
+    },
+    {
+      "number": 6313,
+      "title": "חיפוש בספר: בחירת טווח כותרות ודפדוף תוצאות (#4457)",
+      "head": "eea440abedf3e6fd276926e424c66543347506f5",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6312,
+      "title": "תוספים: מטא־נתונים שמורים של מסדים מצורפים (#2083)",
+      "head": "2f69586afbfc7c9f58868a27cc188c4565d37d81",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ]
+    },
+    {
+      "number": 6311,
+      "title": "ספריות מצורפות: בחירת מיקום חדש למסד מקושר תוך שימור זהות (#6158)",
+      "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/core/messages/settings_messages.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6310,
+      "title": "היסטוריה: רענון כותרות לרשומות ישנות עם מספר שורה",
+      "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 18:28:39 UTC"
+    },
+    {
+      "number": 6309,
+      "title": "הערות שוליים: דיווח ישירות מחלונית התצוגה (#5891)",
+      "head": "11f16e1e26fa7d9354c76a0dc1ce986b40b275ae",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ]
+    },
+    {
+      "number": 6307,
+      "title": "חיפוש: העתקה וייצוא תוצאות מכל העמודים (#3671)",
+      "head": "9b4ba35553d084a763b0d0346fb7fe603e426b07",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6306,
+      "title": "התקנת ספרייה: הודעת המשך ברורה בכשל לקבלת פרטי ההורדה (#4941)",
+      "head": "0c30adac9ba5ecf7dcf7322cd61b5ebc972fb0c2",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 20:33:53 UTC"
+    },
+    {
+      "number": 6305,
+      "title": "קורא: הצמדת ההדרן לפרק הקודם וריווח אחריו (#5471)",
+      "head": "5e7209cbad2592bdb40c6cb45085739d88948481",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ]
+    },
+    {
+      "number": 6304,
+      "title": "מפרשים: דלג למקום ומיון הבחירה לפי דורות",
+      "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6302,
+      "title": "תיקון יישור כפתורי הדיווח כשיש הודעה ברוחב מלא",
+      "head": "324c03416df6913d8ec1142b7e40f9eed78668c0",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 20:17:32 UTC"
+    },
+    {
+      "number": 6301,
+      "title": "דיווחים: רענון רשימת הטיוטות אחרי סגירת הטופס (#6264)",
+      "head": "ff43eeb598a6013562f5da4dcf8c65568c9c8b30",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ]
+    },
+    {
+      "number": 6300,
+      "title": "הערות אישיות: הצגת הקטע המצוטט מעל כל הערה בתצוגה מרובה",
+      "head": "75cc84b3516faf6dbe338cc2c64ac023f7813472",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 19:49:34 UTC"
+    },
+    {
+      "number": 6299,
+      "title": "CI: ניסיון חוזר מוגבל להורדת Gradle שנחסמה ב־429 (#5216)",
+      "head": "bb3fd2106a03fdb373942e44eaef7a79c6be71cb",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 18:50:37 UTC"
+    },
+    {
+      "number": 6298,
+      "title": "התקנת ספרייה: הצגת שגיאה גלויה בדיאלוג קצר (#5938)",
+      "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ]
+    },
+    {
+      "number": 6297,
+      "title": "ספרייה: צמצום תוצאות חיפוש לפי מחבר וקטגוריה (#2856)",
+      "head": "1a0fc408c2705f51012c1f46968379f1748a81f5",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ],
+      "checked_at": "2026-11-29 19:31:09 UTC"
+    },
+    {
+      "number": 6296,
+      "title": "קישור סמני סעיפים לבסיס מוצהר בשני קוראי הטקסט (#6011)",
+      "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ]
+    },
+    {
+      "number": 6295,
+      "title": "תוספים: השלמת מזהה הספר בתשובות הקורא (#6263)",
+      "head": "a2a106ff074563f4b79f418d2ad0602f9a28203f",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 19:31:09 UTC"
+    },
+    {
+      "number": 6294,
+      "title": "צורת הדף: ניקוד נפרד לתרגום (#6112)",
+      "head": "2df2c07eca2aa385cf8954b5359ef7b04ba77ff1",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ],
+      "checked_at": "2026-11-29 20:17:32 UTC"
+    },
+    {
+      "number": 6290,
+      "title": "תיקוני CI משותפים: נתיבי חתימה ב־Windows, חוזי שחרור וניקוי משאבים",
+      "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 19:49:34 UTC"
+    },
+    {
+      "number": 6289,
+      "title": "קורא: שחזור מצב חלונית המפרשים לכל כרטיסייה (#4560)",
+      "head": "cd4d37f8530b19e87ff8c503418e5be3a2c51f48",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 19:49:34 UTC"
+    },
+    {
+      "number": 6283,
+      "title": "חיפוש: החרגת ספרים מחיפוש טקסט בלבד (#4003)",
+      "head": "11880bc36c801f7928a33d202ef2dbff55c735c1",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/core/messages/settings_messages.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb",
+        "lib/settings/services/backup_service.dart"
+      ],
+      "checked_at": "2026-11-29 19:31:09 UTC"
+    },
+    {
+      "number": 6282,
+      "title": "Revert: Merge pull request #6265 from Otzaria/codex/6158-recover-portable-attached-paths",
+      "head": "53d025ce15e793e947739d274bdf22a0e0fe3b18",
+      "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/services/backup_service.dart"
+      ]
+    },
+    {
+      "number": 6281,
+      "title": "CI: בדיקת עיצוב רק לשינויי ה־PR והצפת כשלי Git",
+      "head": "2bdd22a97b7467c426fc98032b8406b62ede06e9",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 18:28:39 UTC"
+    },
+    {
+      "number": 6278,
+      "title": "מסדים ניידים: שחזור שורש זמני וסנכרון מפרט התוספים (#6158)",
+      "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ]
+    },
+    {
+      "number": 6276,
+      "title": "ספרייה: פתיחת ספר בכרטיסייה חדשה ברקע (#4035)",
+      "head": "c37174aed1bf5134c54d9f64493453db1e6cf4fe",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ],
+      "checked_at": "2026-11-29 19:31:09 UTC"
+    },
+    {
+      "number": 6273,
+      "title": "מפרשים מתחת: מעבר למפרש שנבחר בתפריט הפסקה (#1172)",
+      "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ]
+    },
+    {
+      "number": 6271,
+      "title": "מפרשים: רענון התצוגה בשינוי מצב טעינת קישורים (#2553)",
+      "head": "e48b72ba5ca457c46737ad850ae06d1c56b29ec0",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 19:31:09 UTC"
+    },
+    {
+      "number": 6268,
+      "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ]
+    },
+    {
+      "number": 6267,
+      "title": "קורא טקסט: בחירת מיקום מתוכן העניינים דרך הכותרת (#2365)",
+      "head": "fc739bc3d0f3dba50e5179b668a2c3cb0730ca1f",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart"
+      ],
+      "checked_at": "2026-11-29 18:50:37 UTC"
+    },
+    {
+      "number": 6257,
+      "title": "קורא: דפדוף מיידי במסכי מגע (#6125)",
+      "head": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf",
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6254,
+      "title": "הגדרות: הסבר על אחסון האינדקס לספרים אישיים (#6129)",
+      "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6251,
+      "title": "איתור וחיפוש: דיווח מתוך השאילתה ועזרה בתחביר (#6162, סעיפים 3/7)",
+      "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6244,
+      "title": "ספרייה: פתיחת טיוטת דיווח על ספר או על הספרייה (#4891)",
+      "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
+      "baseSha": "adc66516073e2e2c85b8cb9cf78a07feb8bed2fa",
+      "files": [
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6225,
+      "title": "פתיחת ספרים: העדפה לכרטיסייה חדשה עם מקום עצמאי (#6182)",
+      "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6224,
+      "title": "איתור מקורות: שמירת חלק קבוע בין חיפושים (#3197)",
+      "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6223,
+      "title": "מפרשים: בחירה בלעדית וניווט למפרש הבא (#6183)",
+      "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6220,
+      "title": "מפרשים: ברירת מחדל לפתיחת החלונית לכל ספר (#5400)",
+      "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/core/messages/settings_messages.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6216,
+      "title": "חיפוש מתקדם: הסבר לחיפוש צורות ניקוד (#4904)",
+      "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6215,
+      "title": "ניווט: ברירות מחדל נפרדות לספרי טקסט ולקובצי PDF",
+      "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6212,
+      "title": "ספרים אישיים: פתיחת קובץ המקור ביישום ברירת המחדל (#3826)",
+      "head": "110befba42b58814127caf681cb4acea1f7b2f93",
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6210,
+      "title": "קורא הטקסט: איתור מראה מקום מתוך הבחירה",
+      "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6208,
+      "title": "תיקון: ברירות מחדל נפרדות לחיפוש בספר ולחיפוש הכללי",
+      "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb",
+        "lib/settings/services/backup_service.dart"
+      ]
+    },
+    {
+      "number": 6207,
+      "title": "חיפוש חכם: הצגת תיקיות המודל והנתונים ופתיחתן (#6031)",
+      "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6205,
+      "title": "הוספת קיצור לחזרה לכרטיסייה האחרונה שנצפתה (#3918)",
+      "head": "63e47b5da148eba210c58f10a91e93794de61908",
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6204,
+      "title": "העתקה: כותרת בלבד וסוגריים סביב המיקום",
+      "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
+      "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 5740,
+      "title": "השלמת מערכת העיצוב: Responsive, מגע ועט, מקלדת, חלוניות, נגישות, מצב לילה, תוספים ו-CI",
+      "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+      "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "files": [
+        "lib/printing/view/printing_screen.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb",
+        "lib/settings/services/backup_service.dart",
+        "lib/settings/tabs/system_settings_tab.dart"
+      ]
+    },
+    {
+      "number": 5646,
+      "title": "תיקון issue #2543 — היקף חיפוש \"ספרים פתוחים\"",
+      "head": "193073d48677c89368c7cd3ede63094fd56ccd5a",
+      "baseSha": "b35e997a81595ae47337e09894ce99149425c401",
+      "files": [
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 5644,
+      "title": "תיקון issue #2387 — בורר מיקום המסד המצורף מסביר מה קורה לספרים",
+      "head": "6562ab71cb07ff1a49b3ad828e6ab8c0019b67bd",
+      "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "files": [
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 4790,
+      "title": "fix(semantic): מעבר מחייב לפרדס והחלפת המודל והווקטורים הישנים",
+      "head": "d95a4c740343785dd02af26d7d98a5830b3c64ac",
+      "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 3036,
+      "title": "מרקר מובנה במקום תוסף המרקר",
+      "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
+      "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "files": [
+        "lib/printing/view/printing_screen.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb",
+        "lib/settings/services/backup_service.dart",
+        "lib/settings/tabs/system_settings_tab.dart"
+      ]
+    },
+    {
+      "number": 2788,
+      "title": "תנ\"ך בקריאה רציפה: «כמסורה» — פרק ופסוק בגליון, פרשה ועלייה בצד, פסקה בפתוחה",
+      "head": "cf9096007504d38de5e129a47f63f72991236157",
+      "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "files": [
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    }
+  ],
+  "reviewNotes": [
+    "#6282 adjacent restore guard: preserve PDF policy exclusion and password-change revocation.",
+    "#6220 adjacent settings message insertion: preserve both constants.",
+    "Other hunks reviewed; generated catalogs require preservation/regeneration when combined."
+  ]
+}
