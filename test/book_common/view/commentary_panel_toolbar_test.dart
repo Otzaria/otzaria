@@ -65,6 +65,18 @@ void main() {
           await tester.pumpAndSettle();
           expect(next, 1);
           expect(find.byType(IconButton), findsNWidgets(5));
+          final bounds = tester.getRect(find.byType(CommentaryPanelToolbar));
+          final buttons = [
+            for (var i = 0; i < 5; i++)
+              tester.getRect(find.byType(IconButton).at(i)),
+          ]..sort((a, b) => a.left.compareTo(b.left));
+          for (final button in buttons) {
+            expect(button.left, greaterThanOrEqualTo(bounds.left));
+            expect(button.right, lessThanOrEqualTo(bounds.right));
+          }
+          for (var i = 1; i < buttons.length; i++) {
+            expect(buttons[i].left, greaterThanOrEqualTo(buttons[i - 1].right));
+          }
           expect(tester.takeException(), isNull);
         });
       }
