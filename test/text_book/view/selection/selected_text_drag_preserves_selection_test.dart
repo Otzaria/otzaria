@@ -9,6 +9,8 @@ import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 
 const _text = 'alpha beta gamma delta';
 const _textKey = ValueKey('drag-selection-text');
+const _secondText = 'second paragraph';
+const _secondTextKey = ValueKey('second-drag-selection-text');
 
 class _Harness {
   _Harness(this.tester);
@@ -21,7 +23,10 @@ class _Harness {
   SelectedTextDragPreparation? Function(String)? capture;
   bool _closed = false;
 
-  Future<void> mount({bool directRegion = false}) async {
+  Future<void> mount({
+    bool directRegion = false,
+    bool multipleParagraphs = false,
+  }) async {
     addTearDown(close);
     const text = Text(
       _text,
@@ -29,18 +34,33 @@ class _Harness {
       textDirection: TextDirection.ltr,
       style: TextStyle(fontSize: 24),
     );
+    final content = multipleParagraphs
+        ? const Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              text,
+              Text(
+                _secondText,
+                key: _secondTextKey,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(fontSize: 24),
+              ),
+            ],
+          )
+        : text;
     void onChanged(SelectedContent? value) => selected = value?.plainText;
     final child = directRegion
         ? DragPreservingSelectableRegion(
             key: regionKey,
             selectionControls: emptyTextSelectionControls,
             onSelectionChanged: onChanged,
-            child: text,
+            child: content,
           )
         : DragPreservingSelectionArea(
             key: areaKey,
             onSelectionChanged: onChanged,
-            child: text,
+            child: content,
           );
     await tester.pumpWidget(
       MaterialApp(
@@ -258,7 +278,7 @@ void main() {
     );
   }
 
-  testWidgets('late preparation after unmount cannot change another range', (
+  testWidgets('late preparation after unmount is ignored', (
     tester,
   ) async {
     final pending = Completer<SelectedTextDragContent?>();
@@ -315,5 +335,56 @@ void main() {
     expect(host.paragraph.selections, ranges);
     expect(host.root.getSelection(), rootRange);
     expect(host.root.value.status, SelectionStatus.uncollapsed);
+  }, variant: windows);
+
+  testWidgets('one retained range spans two independently rendered paragraphs', (
+    tester,
+  ) async {
+    final host = _Harness(tester);
+    await host.mount(multipleParagraphs: true);
+    host.region.selectAll();
+    await tester.pump();
+    final second = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.byKey(_secondTextKey),
+        matching: find.byType(RichText),
+      ),
+    );
+    final firstRange = List<TextSelection>.of(host.paragraph.selections);
+    final secondRange = List<TextSelection>.of(second.selections);
+    final rootRange = host.root.getSelection();
+    final rectangles = List<Rect>.of(host.root.value.selectionRects);
+    expect(firstRange, [
+      TextSelection(baseOffset: 0, extentOffset: _text.length),
+    ]);
+    expect(secondRange, [
+      TextSelection(baseOffset: 0, extentOffset: _secondText.length),
+    ]);
+    expect(
+      rootRange,
+      SelectedContentRange(
+        startOffset: 0,
+        endOffset: _text.length + _secondText.length,
+      ),
+    );
+    expect(rectangles.length, greaterThanOrEqualTo(2));
+
+    void expectRetained() {
+      expect(host.selected, '$_text$_secondText');
+      expect(host.paragraph.selections, firstRange);
+      expect(second.selections, secondRange);
+      expect(host.root.getSelection(), rootRange);
+      expect(host.root.value.selectionRects, rectangles);
+    }
+
+    final gesture = await host.down();
+    expectRetained();
+    await gesture.moveBy(const Offset(2 * kTouchSlop, 0));
+    await tester.pump();
+    expect(host.preparations, 1);
+    expectRetained();
+    await gesture.up();
+    await tester.pump();
+    expectRetained();
   }, variant: windows);
 }
