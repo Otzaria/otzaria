@@ -27,6 +27,7 @@ class AttachedLibraryPortability {
   final Duration ioTimeout;
   _PortableMove? _unrecordedMove;
   bool _needsPublication = false;
+  (AttachedLibrary, AttachedLibrary)? _pendingFileRelocation;
   final _redirectedPaths = <String, String>{};
   final _redirectedLibraries = <(String, String, DateTime), String>{};
 
@@ -144,8 +145,43 @@ class AttachedLibraryPortability {
       await _writeMove(move);
     }
     // גם כתיבה שהצליחה ואז זרקה משאירה את הקוראים מושהים עד לפרסום.
+    _rememberFileRelocation();
     publish();
+    _pendingFileRelocation = null;
     _needsPublication = false;
+  }
+
+  /// הרשימה נכתבת במפתח יחיד; גם כשל לאחר כתיבה מחייב פרסום חוזר.
+  void deferFileRelocation(AttachedLibrary before, AttachedLibrary after) {
+    if (hasPending) {
+      throw StateError('An attached library relocation is already pending');
+    }
+    _pendingFileRelocation = (before, after);
+    _needsPublication = true;
+  }
+
+  void _rememberFileRelocation() {
+    final pending = _pendingFileRelocation;
+    if (pending == null) return;
+    final (before, after) = pending;
+    final entries = _list(_readSettings().libraries);
+    final originalRemains = entries.whereType<Map>().any(
+      (entry) =>
+          entry['path'] == before.path &&
+          entry['slug'] == before.slug &&
+          (DateTime.tryParse(entry['addedAt'] as String? ?? '') ??
+                  DateTime.fromMillisecondsSinceEpoch(0)) ==
+              before.addedAt,
+    );
+    if (originalRemains) return;
+    // גם יעד שהוסר נשאר alias: בחירה ישנה לא תיפול למסד חדש בנתיב הישן.
+    final target = after.copyWith(
+      path: redirectedLibraryPath(after) ?? after.path,
+    );
+    _rememberPaths(
+      (libraries: jsonEncode([before.toJson()]), folders: null),
+      (libraries: jsonEncode([target.toJson()]), folders: null),
+    );
   }
 
   /// מנתב בחירה שנשלחה לתור לפני ההעברה אל הנתיב שנשמר עבורה.
