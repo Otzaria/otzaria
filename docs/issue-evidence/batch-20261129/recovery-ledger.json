@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 21:32:59 UTC",
+  "as_of_utc": "2026-11-29 21:43:58 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -7824,7 +7824,7 @@
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "owner": "worker_b",
@@ -7985,108 +7985,8 @@
           "attempt": 1
         }
       ],
-      "pending": [
-        {
-          "id": 46301729616,
-          "workflow_id": 331402411,
-          "name": "Windows WebView2 Smoke",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46301729596,
-          "workflow_id": 408482243,
-          "name": "Performance probe tools",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46301729565,
-          "workflow_id": 434462650,
-          "name": "Signing Native Smoke",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46301729497,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46301729462,
-          "workflow_id": 434478326,
-          "name": "Signing Real Artifacts Smoke",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46301729453,
-          "workflow_id": 409698094,
-          "name": "Installed plugin resource scenario (Linux WPE)",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46301729414,
-          "workflow_id": 409608119,
-          "name": "Installed plugin resource scenario",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46301729410,
-          "workflow_id": 408657591,
-          "name": "Reporting QA",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46301729409,
-          "workflow_id": 409925764,
-          "name": "Installed plugin Android lifecycle and PDF runtime",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46301729384,
-          "workflow_id": 414616772,
-          "name": "Apple native smoke (WebView and installed PDF)",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46301729359,
-          "workflow_id": 434454107,
-          "name": "Signing Guard",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        }
-      ],
-      "bad": [],
+      "pending": false,
+      "bad": false,
       "files": [
         "docs/plugin-sdk/spec.json",
         "lib/app_scope/external_activation_service.dart",
@@ -8438,6 +8338,34 @@
         },
         "remaining": "WPE x64; arm64 passed",
         "causality": "Successful current run does not establish cause or fix of old timeout"
+      },
+      "ready_observation": {
+        "as_of": "2026-11-29 21:37:29 UTC",
+        "number": 6326,
+        "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+        "state": "open",
+        "draft": false,
+        "merged": false,
+        "mergeable": true,
+        "checks": {
+          "total": 66,
+          "success": 61,
+          "skipped": 5,
+          "pending": [],
+          "bad": []
+        },
+        "source": "worker_b actual jobs/logs and root fresh PR/check metadata",
+        "workflows_passed": 15,
+        "feature_cases_first_attempt": 31,
+        "diagnostic_controls_passed": 8,
+        "actual_platforms": [
+          "Android",
+          "iOS",
+          "WPE",
+          "Windows resources"
+        ],
+        "transition": "worker_b moved Ready",
+        "historical_failures": "Old149 Android external rerun and iOS timeout retained as historical evidence; successful current head does not establish the old timeout root cause."
       }
     },
     {
@@ -8982,7 +8910,7 @@
       "number": 6341,
       "title": "קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318)",
       "url": "https://github.com/Otzaria/otzaria/pull/6341",
-      "head": "fbf885e1c112493b8fd7c0bd363163c51a401a8b",
+      "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d",
       "branch": "codex/6318-tab-commentary-font-sizes-wip",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -9030,14 +8958,16 @@
       },
       "previous_heads": [
         "3c2db82e9d21d58936eeb09e7b19411aea162c74",
-        "7e816db9a6f7f024e4b51a6c88043ce2931e11fd"
+        "7e816db9a6f7f024e4b51a6c88043ce2931e11fd",
+        "fbf885e1c112493b8fd7c0bd363163c51a401a8b"
       ],
       "repair_update": {
-        "as_of": "2026-11-29 21:03:10 UTC",
-        "head": "7e816db9a6f7f024e4b51a6c88043ce2931e11fd",
-        "source": "worker_b",
-        "change": "Exactly3files from3c2: peer-reviewed explicit null guard plus2exact iOS diagnostic support blobs;31feature tests preserved",
-        "status": "Draft; current-head CI required; previous compile failures shared one cause"
+        "as_of": "2026-11-29 21:43:58 UTC",
+        "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d",
+        "source": "worker_b with C peer review",
+        "change": "Preserve externalfbf; exactly6test files:4ownership fixtures, valid PageShape selection, plugin-group handler/reload completion barriers. No production/timeout change.",
+        "isolated_groups_support": "f4bdfd8e353acaed169c5227c33b07343750d637",
+        "status": "Draft; actual current-head CI pending"
       },
       "external_delta_latest": {
         "head": "fbf885e1c112493b8fd7c0bd363163c51a401a8b",
@@ -9096,7 +9026,7 @@
       "number": 6348,
       "title": "גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308)",
       "url": "https://github.com/Otzaria/otzaria/pull/6348",
-      "head": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
+      "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
       "branch": "codex/6308-preserve-native-drag-selection-wip",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -9132,6 +9062,15 @@
         "failure": "Single unnecessary_import dart:typed_data; services.dart already exports Uint8List",
         "repair": "Remove redundant import only, collect QA and remaining Flutter results",
         "status": "Draft; no other compile error in Analyze log"
+      },
+      "previous_heads": [
+        "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10"
+      ],
+      "external_delta_latest": {
+        "as_of": "2026-11-29 21:43:58 UTC",
+        "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+        "source": "root live metadata and worker_c",
+        "status": "External push; worker_c reviewing and preserving before further mutation; own candidate8d426d49 unpublished"
       }
     }
   ],
@@ -16070,14 +16009,12 @@
   },
   "agent_evidence": {
     "worker_b": {
-      "commit": "84709ede0a6fc1ac5e8cc2d241ded9e0e0773033",
-      "branch": "codex/evidence-6011-recovery",
-      "path": "docs/issue-evidence/batch-20261129/worker-b-checkpoint-2107.json",
-      "url": "https://github.com/Otzaria/otzaria/blob/84709ede0a6fc1ac5e8cc2d241ded9e0e0773033/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2107.json"
+      "commit": "e6cc30d900af6c7980d087a139f8e4ca985f12f4",
+      "url": "https://github.com/Otzaria/otzaria/blob/e6cc30d900af6c7980d087a139f8e4ca985f12f4/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2143.json"
     },
     "worker_a": {
-      "commit": "efe61b694536657b64574297afb4b6e23f2e29ac",
-      "url": "https://github.com/Otzaria/otzaria/commit/efe61b694536657b64574297afb4b6e23f2e29ac"
+      "commit": "47b92e095cbb1837d62d118b05a1d1ebc5be0a25",
+      "url": "https://github.com/Otzaria/otzaria/commit/47b92e095cbb1837d62d118b05a1d1ebc5be0a25"
     },
     "worker_c": {
       "commit": "ed84a6519a97e858451f8000121c8357575f15e7",
@@ -16085,18 +16022,13 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 21:27:05 UTC",
+    "as_of": "2026-11-29 21:37:29 UTC",
     "managed_total": 66,
-    "open_ready": 42,
-    "open_draft": 5,
+    "open_ready": 43,
+    "open_draft": 4,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
-      {
-        "repo": "Otzaria/otzaria",
-        "number": 6326,
-        "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b"
-      },
       {
         "repo": "Otzaria/otzaria",
         "number": 6334,
@@ -16105,7 +16037,7 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6341,
-        "head": "fbf885e1c112493b8fd7c0bd363163c51a401a8b"
+        "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -16115,7 +16047,7 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6348,
-        "head": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10"
+        "head": "6041926d58fd11fc6aaf005a691b722191b96c0b"
       }
     ],
     "no_configured_checks": [
@@ -16139,9 +16071,9 @@
       }
     ],
     "active_ci_repair": [
-      6326,
       6341,
-      6347
+      6347,
+      6348
     ],
     "new_pr_ci_pending": [
       6348
@@ -16439,7 +16371,8 @@
       "support": "e464da68852c41ddd78efb40a78596de821b0427",
       "feature_blobs_unchanged": 15,
       "printing_blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
-      "pr": 6325
+      "pr": 6325,
+      "pr_head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397"
     },
     "worker_b_4614": {
       "head": "18408cab7c55b7656de2c72ce3a9a0761c59616e",
@@ -16453,7 +16386,8 @@
       "printing_blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
       "report_test_cases": 31,
       "review": "C reviewed statically; one exact TOC reference assertion strengthened and returned for focused review.",
-      "pr": 6326
+      "pr": 6326,
+      "pr_head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b"
     },
     "worker_a_6237": {
       "status": "Application PR publication next; Website333 and library1746 Ready; coordinated publication dependency",
@@ -16497,7 +16431,8 @@
       "support": "e464da68852c41ddd78efb40a78596de821b0427",
       "status": "Published Draft; current-head CI in progress",
       "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1",
-      "pr": 6324
+      "pr": 6324,
+      "pr_head": "c838674bd2979fc029f8099df9ec172e19e4ded7"
     },
     "worker_c_6288": {
       "head_prefix": "77ea9a4d",
@@ -16529,7 +16464,8 @@
       "external_overlap": "6289 pane snapshot and6294 TARGUM remain distinct; preserve both snapshot fields andisTargum kwargs during eventual integration; source delta review only, no combined merge/runtime claim",
       "support_blobs": 25,
       "support_status": "Exact shared23 plus reviewed aa5 diagnostic2; diagnostic controls not yet executed",
-      "pr": 6341
+      "pr": 6341,
+      "pr_head": "fbf885e1c112493b8fd7c0bd363163c51a401a8b"
     },
     "worker_a_3200": {
       "issue": 3200,
@@ -16545,7 +16481,8 @@
       "review_finding": "BackupService password-hash restore only temporarily invalidated folder approvals; remove approval record before hash change to prevent H→H2→H resurrection",
       "review_status": "B concrete finding repaired; additional UI tests and final reviews in progress",
       "pr": 6347,
-      "new_cases_prepared": 73
+      "new_cases_prepared": 73,
+      "pr_head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20"
     },
     "worker_c_6308": {
       "issue": 6308,
@@ -16562,7 +16499,8 @@
       "existing_test_compatibility": "Exact-type SelectableRegion finders need adaptation to subclass without weakening reader checks",
       "latest_candidate_prefix": "98d7ee16",
       "review": "Production and2fixtures reviewed; two-paragraph regression under worker_b narrow review",
-      "pr": 6348
+      "pr": 6348,
+      "pr_head": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10"
     },
     "worker_a_next_candidates": {
       "after": [
@@ -16660,6 +16598,14 @@
       "preflight": "Fresh open/unassigned/no open PR",
       "scope": "Maharam Lublin data rename and multi-stage official-title alias compatibility, preserving ID6292 against old/new database versions",
       "status": "Implementation contract and ForDB consumer review"
+    },
+    "worker_a_6328": {
+      "issue": 6328,
+      "owner": "worker_a",
+      "assignee": "yom-chadash",
+      "claimed_at": "2026-11-29 21:39:04 UTC",
+      "status": "Scoped implementation planning while6347 CI repairs continue",
+      "scope": "Explicit frozen body-text selection to existing PrintingScreen prebuiltBlocks; enforce maxPrintSegments, preserve source/export profile and protection policy. No selection fallback from commentary to main book."
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
@@ -18820,10 +18766,9 @@
     },
     "late_discovered": 3,
     "late_triage_completed": 3,
-    "total_preflight_completed": 245,
+    "total_preflight_completed": 246,
     "late_pending": [],
     "continuing_pending": [
-      6328,
       6343,
       6342
     ],
@@ -23773,9 +23718,11 @@
       "url": "https://github.com/Otzaria/otzaria/issues/6328",
       "comments": 1,
       "owner": "worker_a",
-      "status": "new_research_comment_to_preflight",
+      "status": "claimed_scoped_implementation",
       "discovered_at": "2026-11-29 19:54:24 UTC",
-      "preflight_complete": false
+      "preflight_complete": true,
+      "finding": "Explicit frozen body-text selection to existing PrintingScreen prebuiltBlocks; enforce maxPrintSegments, preserve source/export profile and protection policy. No selection fallback from commentary to main book.",
+      "claimed_at": "2026-11-29 21:39:04 UTC"
     },
     "6335": {
       "number": 6335,
@@ -24268,196 +24215,108 @@
     "consolidated_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46"
   },
   "managed_metadata_audit_latest": {
-    "as_of": "2026-11-29 20:32:25 UTC",
+    "as_of": "2026-11-29 21:41:18 UTC",
     "results": [
       {
         "repo": "Otzaria/otzaria",
-        "open": 93,
-        "needs_page2": false,
-        "managed_drift": [],
-        "changed": [
+        "open": 97,
+        "managed_drift": [
           {
-            "number": 6334,
-            "title": "מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288)",
-            "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af"
+            "number": 6341,
+            "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d",
+            "draft": true
           },
           {
-            "number": 6333,
-            "title": "ספרייה ומפרשים: קבוצת גאונים עצמאית (#6237)",
-            "head": "c7e10a3acb70e486c16015833710327406b7c0b5"
+            "number": 6348,
+            "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+            "draft": true
+          }
+        ],
+        "changed_count": 3,
+        "changed_sample": [
+          {
+            "number": 6348,
+            "title": "גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308)",
+            "head": "6041926d58fd11fc6aaf005a691b722191b96c0b"
           },
           {
-            "number": 6316,
-            "title": "קורא: סימניות אישיות בחלונית הניווט",
-            "head": "d76aaab6a240b4e6cd18225f8432acf55e945df0"
+            "number": 6341,
+            "title": "קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318)",
+            "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d"
           },
           {
-            "number": 6306,
-            "title": "התקנת ספרייה: הודעת המשך ברורה בכשל לקבלת פרטי ההורדה (#4941)",
-            "head": "0c30adac9ba5ecf7dcf7322cd61b5ebc972fb0c2"
+            "number": 2788,
+            "title": "מקרא «כמסורה» (שלב 1): צורת המקרא המסורתית בקריאה רציפה",
+            "head": "e69610553b363666bd3f1df94f4bee74586406e2"
           }
         ]
       },
       {
         "repo": "Otzaria/otzaria-library",
-        "open": 35,
-        "needs_page2": false,
+        "open": 83,
         "managed_drift": [],
-        "changed": [
+        "changed_count": 9,
+        "changed_sample": [
           {
-            "number": 1771,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אסי חבירו דר' אמי, תלמידיו ואומרי מאמריו",
-            "head": "f680685c8077431f949c5ac153cfb69e0e060e6b"
+            "number": 1819,
+            "title": "תיקון: חוות דעת ביאורים — חוות דעת ביאורים, סימן צא, ד",
+            "head": "c9206bd9a8559991495fb8fd0e7df219b7e202ee"
           },
           {
-            "number": 1770,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אלעזר בר' צדוק (תנא דמתניתן), ר' אלעזר בר' צדוק",
-            "head": "4528d25703f85ba8e0b78ebfddb1921c8946d7e4"
+            "number": 1818,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, ט, טוביה",
+            "head": "15be472d80218d62211276de818fe1cd76f1325b"
           },
           {
-            "number": 1769,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אלעזר בן פדת, מקראיו הפרטים ומדותיו היקרות",
-            "head": "f4f8748496e5781768bca07f265359255a3ae031"
+            "number": 1817,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, ט, ר' טרפון (הכהן)",
+            "head": "b7e4d7aa1e16a768d30e5aa54aedeb268b9e9b79"
           },
           {
-            "number": 1768,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אלעזר בן עזריה",
-            "head": "d4a21e76dbfaf4048c21637255bf239bdcc50f5c"
+            "number": 1816,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, ט, ר' טרפון (הכהן)",
+            "head": "7cf05007e3f92ef5eb13a18a14315f4fe1734382"
           },
           {
-            "number": 1767,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אלעזר בן עזריה",
-            "head": "aec2365ec4bdabf72fdc1794576d7f0cebd55d70"
-          },
-          {
-            "number": 1766,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אליעזר בן יעקב",
-            "head": "45b2a5b2f974c4226eb3d88021db6f30da5fff70"
-          },
-          {
-            "number": 1765,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אלעזר בר' יוסי בן חלפתא",
-            "head": "c2675433680d8982b18ddb288124eb0cdd0f7c0f"
-          },
-          {
-            "number": 1764,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אלעזר בר' יוסי בן חלפתא",
-            "head": "3a518618e5d724e430cc32be3c2f30d2145e03eb"
-          },
-          {
-            "number": 1763,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אליעזר בן הורקנוס, אם היה כהן או לוי",
-            "head": "7ecdded752dd83ba539489d14d579836a42df0ef"
-          },
-          {
-            "number": 1762,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, איסי בן יהודה",
-            "head": "772242192138d8a2150fba8b2f456cbce3d3fd0d"
-          },
-          {
-            "number": 1761,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, רב אחא מאקרא דאגמא",
-            "head": "f212795892753f95e84456b53019c7731bcdbf46"
-          },
-          {
-            "number": 1760,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אושעיא ובירושלמי הושעיא",
-            "head": "6396a8c6b5c6d4612d317839b1a42c955a2788a4"
-          },
-          {
-            "number": 1759,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, רב אחא בר רב",
-            "head": "43966f0fb63cf0c2ac0b15ccf3cf5c130ad9fe00"
-          },
-          {
-            "number": 1758,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, אונקלוס הגר",
-            "head": "575ad7225099d36b496be2bb8e9b7fd65caab292"
-          },
-          {
-            "number": 1757,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, רב אדא מרי",
-            "head": "487577da95723351d8268bb9bc81b52ca5a8fb01"
-          },
-          {
-            "number": 1756,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אבין - רבין - ר' בון",
-            "head": "9e802b4da10302808b4e988bf982602616d35653"
-          },
-          {
-            "number": 1755,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, אביי (בר כייליל הכהן), תלמידיו ואומרי מאמריו",
-            "head": "f3fcd64bab2d611360b6ae2ba7aa82491f31ae42"
-          },
-          {
-            "number": 1754,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, אביי (בר כייליל הכהן), לשונותיו שהשתמש בהם",
-            "head": "6adcd3a424b3dbdf5d58bffd03cd2f2f7e092d5c"
-          },
-          {
-            "number": 1753,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אבא סומקה",
-            "head": "641472f5b3d5409a7b52cb828d61ed26aa39579d"
-          },
-          {
-            "number": 1752,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אבא בר פפא",
-            "head": "7b14b9737748950e9c1371748d96f4e08c193020"
-          },
-          {
-            "number": 1751,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אבא בר כהנא",
-            "head": "cfd80e1230184c02ac35c108646ea7ecc4f87bf3"
-          },
-          {
-            "number": 1750,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אבא בר יוסף",
-            "head": "638f3eb9890a3bffccd8d34b8a4440caae3cb3a1"
-          },
-          {
-            "number": 1749,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, אבא בר אבא אבוה דשמואל כהן",
-            "head": "fe7aefdc554545fd1a094877cf8aa866604dd2c9"
-          },
-          {
-            "number": 1748,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, סימני הש\"ס, מנחות",
-            "head": "ddf3526235cce3350dd6d6b4323888b55485a628"
-          },
-          {
-            "number": 1747,
-            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, סימני הש\"ס, עירובין",
-            "head": "a995d19151913354d5aa77327192fb6411b7b928"
+            "number": 1815,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, ט, ר' טרפון (הכהן)",
+            "head": "433c45fb564d8b7badb1fb74c87fa5daf1e1af53"
           }
         ]
       },
       {
         "repo": "Otzaria/Otzaria_Website",
-        "open": 17,
-        "needs_page2": false,
+        "open": 18,
         "managed_drift": [],
-        "changed": []
+        "changed_count": 1,
+        "changed_sample": [
+          {
+            "number": 335,
+            "title": "משוב חיפוש: שמירת סדר התוצאות בחוזה v1",
+            "head": "8eb2457e7167b712b6c43b4bc8f4f1fb0709359e"
+          }
+        ]
       },
       {
         "repo": "Otzaria/SeforimLibrary",
         "open": 3,
-        "needs_page2": false,
         "managed_drift": [],
-        "changed": []
+        "changed_count": 0,
+        "changed_sample": []
       },
       {
         "repo": "Otzaria/flutter-quill",
         "open": 1,
-        "needs_page2": false,
         "managed_drift": [],
-        "changed": []
+        "changed_count": 0,
+        "changed_sample": []
       },
       {
         "repo": "Otzaria/LinkerToOtzaria",
-        "open": 1,
-        "needs_page2": false,
+        "open": 0,
         "managed_drift": [],
-        "changed": []
+        "changed_count": 0,
+        "changed_sample": []
       }
     ]
   }
