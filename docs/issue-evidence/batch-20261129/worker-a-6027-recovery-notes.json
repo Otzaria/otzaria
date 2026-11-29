@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 23:39:53 UTC",
+  "recorded_at": "2026-11-29 23:52:18 UTC",
   "status": "6298 Ready after final-head CI; 5272 full-source/ID/link/version regression WIP under review; then functional 5639 option and 4453.",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -785,7 +785,7 @@
     "pr": 6358,
     "url": "https://github.com/Otzaria/otzaria/pull/6358",
     "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
-    "tree": "b3b0dc2fe91bd12e9f97ead538c83eecc1bb901d",
+    "tree": "1ace72283a64db51b144e8aa73d298aff40d5bb9",
     "base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
     "entries": [
       {
@@ -913,23 +913,46 @@
     },
     "currentFlutter": {
       "run": 46320301599,
-      "status": "queued"
+      "status": "jobs_completed_success_ci_result_queued"
     },
-    "localExecution": false
+    "localExecution": false,
+    "featureProof": {
+      "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+      "run": 46320301599,
+      "featureCounts": [
+        {
+          "file": "selected_text_print_reader_test.dart",
+          "job": 141528884312,
+          "count": 10
+        },
+        {
+          "file": "selected_text_print_test.dart",
+          "job": 141528884349,
+          "count": 19
+        },
+        {
+          "file": "printing_screen_export_profile_test.dart",
+          "job": 141528884340,
+          "count": 3
+        }
+      ],
+      "scope": "All 32 newly introduced cases have explicit successful test lines in ordinary shard execution. The output test file has 14 total successful cases, 3 are new.",
+      "pending": [
+        "Apple native platform jobs",
+        "Flutter CI result"
+      ]
+    },
+    "currentApple": {
+      "run": 46320301575,
+      "status": "platform_jobs_queued"
+    }
   },
   "next_investigation": {
-    "issue": "https://github.com/Otzaria/otzaria/issues/4449",
-    "status": "claimed_preparing_optional_bookshelf_view",
-    "assignee": "yom-chadash",
-    "claimedAt": "2026-11-29T23:17:19Z",
-    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "evidence": [
-      "https://github.com/Otzaria/otzaria/issues/4449",
-      "https://github.com/Otzaria/otzaria/issues/4449#issuecomment-6711769665"
+    "issues": [
+      4346,
+      2846
     ],
-    "scope": "Optional bookshelf/spine presentation using the existing library settings and book-card interaction contracts. Existing grid/list defaults, identity, preview/open, selection and keyboard behavior remain.",
-    "preflight": "Open and unassigned immediately before the claim. No open app PR with the issue number or exact bookshelf phrase; numeric library#1777 is unrelated.",
-    "next": "Read remaining settings/UI callers, map overlaps, implement with existing design tokens, peer review and actual CI."
+    "scope": "Fresh eligibility/coverage then actual provider/file-open contract; CI failures in6371/6358 remain first priority."
   },
   "completed_since_previous_checkpoint": [
     {
@@ -5670,10 +5693,10 @@
   "active_4449": {
     "issue": 4449,
     "branch": "codex/wip-4449-library-bookshelf",
-    "head": "137ae394177366fe1762fecd571263627e8de340",
+    "head": "196f91508adc55fcffcce866efc588320e955c82",
     "baseSupport": "f4bdfd8e353acaed169c5227c33b07343750d637",
-    "tree": "e5b5afbfac02fe69d2b6fa7fb79511676dce7250",
-    "status": "wip_backed_up_reviews_in_progress_no_pr",
+    "tree": "0a2e25d9c282dd0d4e0a89ba7e234dd33de9b486",
+    "status": "draft_run_ci_published",
     "paths": [
       "lib/library/view/grid_items.dart",
       "lib/library/view/library_browser.dart",
@@ -5691,18 +5714,67 @@
     "scope": "Optional bookshelf mode in existing libraryViewMode setting; AppCard/source/actions/preview/selection retained, rotated book title and separate category/book grid columns.",
     "preparedTests": "7 new grid geometry cases;17 new widget cases;3 settings/persistence/search cases;1 same-browser mode-change regression; existing multi-select/open regression matrix extended to bookshelf.",
     "reviews": {
-      "B": "Settings panel and3catalog keys clean static review on d5e876a6;3settings tests pending.",
-      "C": "Geometry/RTL/anchors clean; identified stale inner BlocBuilder mode. Fixed in137ae394 with same-browser regression. Fixtures/delta pending."
+      "B": "Panel/catalogs and 3 settings fixtures clean; final3 blank lines removed only.",
+      "C": "Production geometry/anchors/RTL, same-browser mode regression,7geometry and17widget cases clean on137ae. No execution."
     },
     "execution": "No local Flutter/Dart/formatter or manual UI execution. Existing CI will validate after Draft.",
     "ownership": {
       "account": "yom-chadash",
       "claimedAt": "2026-11-29T23:17:19Z"
-    }
+    },
+    "pr": 6371,
+    "url": "https://github.com/Otzaria/otzaria/pull/6371",
+    "draft": true,
+    "publishedAt": "2026-11-29T23:51:22Z",
+    "overlap": {
+      "snapshot": "2026-11-29T23:27:00Z",
+      "inventory": 111,
+      "arbPRs": 49,
+      "newKeyCollisions": 0,
+      "hunksRead": [
+        6333,
+        6297,
+        6276,
+        6244,
+        6212,
+        5740,
+        6366,
+        6360
+      ],
+      "mechanicalMergeExecuted": false,
+      "coverageSearch": "Fresh org-wide numeric search returned only library#1777 line4449, unrelated to issue4449."
+    },
+    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf"
   },
   "additional_preflight6364": {
     "issue": 6364,
     "status": "queued_after_4449_publication",
     "reason": "New download failure; inspect specific stage and existing coverage before duplicate fix."
+  },
+  "preflight_6364": {
+    "issue": 6364,
+    "url": "https://github.com/Otzaria/otzaria/issues/6364",
+    "outcome": "needs_reported_endpoint_issuer_and_stage",
+    "checkedAt": "2026-11-29 23:52:18 UTC",
+    "state": "open",
+    "assignees": [],
+    "publicEvidence": "HandshakeException CERTIFICATE_VERIFY_FAILED unable to get local issuer certificate on Windows11 build26300/app0.9.98+99803; no URL, issuer chain or download stage supplied.",
+    "research": "https://github.com/Otzaria/otzaria/issues/6364#issuecomment-7264511202",
+    "source": {
+      "head": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/core/netfree_certificates.dart",
+        "lib/main.dart",
+        "lib/empty_library/bloc/empty_library_bloc.dart"
+      ],
+      "finding": "The3NetFree bundles are loaded into default SecurityContext during awaited certs+settings startup. Library Download Error logs the original exception/stack."
+    },
+    "coverage": {
+      "numericOpenPRs": 0,
+      "relatedPR": 6306,
+      "relatedHead": "0c30adac9ba5ecf7dcf7322cd61b5ebc972fb0c2",
+      "finding": "6306 catches SocketException/http.ClientException during release metadata fetch and improves message. It does not modify certificate trust; report stage is unknown, so no solved/duplicate claim."
+    },
+    "next": "Use the already-requested filtering/provider, root installation state, URL/issuer and Library Download Error block to locate a concrete failing client/stage. No speculative CA fix; issue remains unclaimed."
   }
 }
