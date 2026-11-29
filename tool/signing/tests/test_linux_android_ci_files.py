@@ -67,7 +67,13 @@ class WorkflowsTest(unittest.TestCase):
             for job in jobs:
                 block = text.split(f"\n  {job}:\n", 1)[1]
                 block = re.split(r"\n  [a-z][\w-]*:\n", block, maxsplit=1)[0]
+                if "    uses: ./.github/workflows/ci_gate.yml\n" in block:
+                    # a reusable-workflow call cannot carry timeout-minutes (its own jobs do); it must be the run-ci gate
+                    self.assertEqual(job, "gate", f"{path.name}: only the run-ci gate may be a reusable-workflow call")
+                    continue
                 self.assertIn("timeout-minutes:", block, f"{path.name}: job {job} is unbounded")
+                # the heavy jobs wait for the run-ci label like the other CI workflows of the repository
+                self.assertIn("    needs: gate\n    if: needs.gate.outputs.run == 'true'\n", block, f"{path.name}: job {job} does not wait for the run-ci gate")
 
     def test_matrix_values_reach_scripts_only_through_env(self):
         # tool/signing/lint_workflows.py [injection]: no expression inside a run script of a signing step
