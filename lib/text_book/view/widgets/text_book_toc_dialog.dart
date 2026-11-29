@@ -88,6 +88,7 @@ class _TextBookTocDialogState extends State<_TextBookTocDialog>
     child: TocViewer(
       lines: widget.lines,
       focusNode: _searchFocus,
+      isVisible: true,
       // TocViewer ממתין לגלילה. החלונית הצדדית נשארת במצבה הקודם.
       closeLeftPaneCallback: _close,
     ),

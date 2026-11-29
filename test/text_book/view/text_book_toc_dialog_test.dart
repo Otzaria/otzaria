@@ -12,6 +12,7 @@ import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
+import 'package:otzaria/text_book/view/toc_expansion_settings.dart';
 import 'package:otzaria/text_book/view/widgets/text_book_toc_dialog.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
@@ -81,6 +82,8 @@ Future<void> main() async {
     WidgetTester tester, {
     bool showLeftPane = false,
     bool expandSecondBranch = true,
+    List<TocEntry>? tableOfContents,
+    int activeIndex = 20,
     Future<void> Function(int)? onNavigate,
     Size size = const Size(900, 900),
     ThemeData? theme,
@@ -100,10 +103,10 @@ Future<void> main() async {
         links: const [],
         visibleLinks: const [],
         linksByLine: const {},
-        tableOfContents: _toc(),
+        tableOfContents: tableOfContents ?? _toc(),
         removeNikud: false,
-        visibleIndices: const [20],
-        selectedIndex: 20,
+        visibleIndices: [activeIndex],
+        selectedIndex: activeIndex,
         searchText: '',
         currentTitle: 'חלק א, פרק א',
       ),
@@ -184,6 +187,73 @@ Future<void> main() async {
     expect((bloc.state as TextBookLoaded).showLeftPane, shown);
     expect(bloc.events.whereType<ToggleLeftPane>(), isEmpty);
   }
+
+  testPicker('פתיחת הבורר כשהחלונית סגורה גוללת לכותרת רחוקה', (tester) async {
+    await pumpPicker(
+      tester,
+      expandSecondBranch: false,
+      activeIndex: 45,
+      tableOfContents: List.generate(
+        50,
+        (index) => TocEntry(text: 'פרק $index', index: index),
+      ),
+    );
+    final active = find.text('פרק 45').hitTestable();
+    expect(active, findsOneWidget);
+    expect(
+      tester
+          .widget<NavTreeTile>(
+            find.ancestor(of: active, matching: find.byType(NavTreeTile)),
+          )
+          .isSelected,
+      isTrue,
+    );
+    expect(destinations, isEmpty);
+    expectSourcePaneUnchanged(false);
+  });
+
+  testPicker('פתיחת הבורר כשהחלונית סגורה חושפת ילד בענף מכווץ ורחוק', (
+    tester,
+  ) async {
+    await TocExpansionSettings.saveLevel(1);
+    final root = TocEntry(text: 'ספר בדיקה', index: 0);
+    for (var index = 0; index < 50; index++) {
+      final branch = TocEntry(
+        text: 'ענף $index',
+        index: index * 3 + 1,
+        level: 2,
+        parent: root,
+      );
+      branch.children.add(
+        TocEntry(
+          text: 'ילד $index',
+          index: index * 3 + 2,
+          level: 3,
+          parent: branch,
+        ),
+      );
+      root.children.add(branch);
+    }
+    await pumpPicker(
+      tester,
+      expandSecondBranch: false,
+      tableOfContents: [root],
+      activeIndex: 137,
+    );
+    final active = find.text('ילד 45').hitTestable();
+    expect(active, findsOneWidget);
+    expect(
+      tester
+          .widget<NavTreeTile>(
+            find.ancestor(of: active, matching: find.byType(NavTreeTile)),
+          )
+          .isSelected,
+      isTrue,
+    );
+    expect(find.text('ילד 44'), findsNothing);
+    expect(destinations, isEmpty);
+    expectSourcePaneUnchanged(false);
+  });
 
   for (final platform in [
     TargetPlatform.windows,
