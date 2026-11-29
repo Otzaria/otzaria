@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 21:00:49 UTC",
+  "as_of": "2026-11-29 21:03:51 UTC",
   "rows": [
     {
       "number": 6344,
@@ -22,7 +22,7 @@
     {
       "number": 6341,
       "title": "קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318)",
-      "head": "3c2db82e9d21d58936eeb09e7b19411aea162c74",
+      "head": "7e816db9a6f7f024e4b51a6c88043ce2931e11fd",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -65,7 +65,9 @@
         "test/tabs/tab_commentary_font_sizes_test.dart",
         "test/text_book/view/commentators_tab_zoom_test.dart",
         "test/text_book/view/page_shape/page_shape_tab_commentary_font_test.dart",
+        "tool/perf_probe/run_installed_pdf_ios.py",
         "tool/perf_probe/run_installed_plugin_android.py",
+        "tool/perf_probe/test_installed_pdf_ios.py",
         "tool/perf_probe/test_installed_plugin_android.py",
         "tool/signing/linux/sign_rpm.sh",
         "tool/signing/providers/openpgp.py",
@@ -75,7 +77,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 20:42:53 UTC"
+      "checked_at": "2026-11-29 21:03:51 UTC"
     },
     {
       "number": 6338,
