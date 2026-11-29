@@ -157,7 +157,7 @@ void main() {
       final gesture = await host.hold(_word);
       await gesture.up();
       await tester.pumpAndSettle();
-      expect(host.selectedText, isNull);
+      expect(host.selectedText, isEmpty);
       expect(find.text(_menuLabel), findsOneWidget);
     },
     variant: windows,
@@ -254,7 +254,7 @@ void main() {
         await gesture.up();
         await tester.pumpAndSettle();
         expect(find.text(_menuLabel), findsOneWidget);
-        expect(host.selectedText, isNull);
+        expect(host.selectedText, isEmpty);
       },
       variant: windows,
     );
@@ -269,7 +269,9 @@ void main() {
       addTearDown(gesture.removePointer);
       await gesture.down(host.boundsFor(_word).center);
       await tester.pump(const Duration(milliseconds: 20));
-      await gesture.moveBy(const Offset(0, -120));
+      await gesture.moveBy(const Offset(0, -30));
+      await tester.pump();
+      await gesture.moveBy(const Offset(0, -90));
       await tester.pump();
       await gesture.up();
       await tester.pumpAndSettle();

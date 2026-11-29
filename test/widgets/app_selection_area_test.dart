@@ -451,5 +451,82 @@ void main() {
       await invokeCopy(tester);
       expect(clipboard, [_lines(_copyLimit)]);
     });
+
+    for (final count in [_copyLimit, _copyLimit + 1]) {
+      testWidgets(
+        'Windows: touch selection and second-hold copy honor $count segments',
+        (tester) async {
+          await tester.binding.setSurfaceSize(const Size(360, 900));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          addTearDown(() async {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump(Duration.zero);
+          });
+          final text = _lines(count);
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: ThemeData(platform: TargetPlatform.windows),
+              home: Scaffold(
+                body: Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: AppSelectionArea(
+                    protection: () async => const BookProtection(level: 1),
+                    child: Text(
+                      text,
+                      style: const TextStyle(fontSize: 14, height: 1),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(
+              of: find.text(text),
+              matching: find.byType(RichText),
+            ),
+          );
+          Offset point(int start, int end) => paragraph.localToGlobal(
+            paragraph
+                .getBoxesForSelection(
+                  TextSelection(baseOffset: start, extentOffset: end),
+                )
+                .single
+                .toRect()
+                .center,
+          );
+          final start = point(0, 4);
+          final gesture = await tester.createGesture(
+            kind: PointerDeviceKind.touch,
+          );
+          addTearDown(gesture.removePointer);
+          await gesture.down(start);
+          await tester.pump(
+            kLongPressTimeout + const Duration(milliseconds: 20),
+          );
+          await gesture.moveTo(
+            point(text.length - '$count'.length, text.length),
+          );
+          await tester.pump();
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(find.byType(MenuItemButton), findsNothing);
+
+          await gesture.down(start);
+          await tester.pump(
+            kLongPressTimeout + const Duration(milliseconds: 20),
+          );
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(find.text('העתק'), findsOneWidget);
+          await tester.tap(find.text('העתק'));
+          await tester.pumpAndSettle();
+          expect(clipboard, count == _copyLimit ? [text] : isEmpty);
+          expect(tester.takeException(), isNull);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.windows),
+      );
+    }
   });
 }
