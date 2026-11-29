@@ -10,6 +10,8 @@ class _LazyAppSubmenuButton extends StatefulWidget {
   final MenuController? controller;
   final VoidCallback onControllerUnmounted;
   final VoidCallback? onOpen;
+  final _MenuKeyboard keyboard;
+  final String kbId;
   final List<Widget> Function(
     List<AppContextMenuEntry> entries,
     double maxWidth,
@@ -20,6 +22,8 @@ class _LazyAppSubmenuButton extends StatefulWidget {
   const _LazyAppSubmenuButton({
     required this.presentation,
     super.key,
+    required this.keyboard,
+    required this.kbId,
     required this.entry,
     required this.entriesBuilder,
     required this.metrics,
@@ -46,6 +50,7 @@ class _LazyAppSubmenuButtonState extends State<_LazyAppSubmenuButton>
   @override
   void initState() {
     super.initState();
+    widget.keyboard.setOpener(widget.kbId, _openForKeyboard);
     // טעינה מוקדמת של הילדים כדי למנוע תפריט ריק
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _menuChildren == null) {
@@ -62,6 +67,7 @@ class _LazyAppSubmenuButtonState extends State<_LazyAppSubmenuButton>
   @override
   void dispose() {
     _refreshSubscription?.cancel();
+    widget.keyboard.clearOpener(widget.kbId, _openForKeyboard);
     widget.onControllerUnmounted();
     super.dispose();
   }
@@ -87,6 +93,11 @@ class _LazyAppSubmenuButtonState extends State<_LazyAppSubmenuButton>
       widget.controller?.open();
       afterOpen?.call();
     }
+  }
+
+  void _openForKeyboard() {
+    _ensureMenuChildrenLoaded();
+    widget.controller?.open();
   }
 
   void _ensureMenuChildrenLoaded() {
@@ -139,6 +150,13 @@ class _LazyAppSubmenuButtonState extends State<_LazyAppSubmenuButton>
           isDestructive: widget.entry.isDestructive,
           enabled: enabled,
         );
+    final controller = widget.controller;
+    widget.keyboard.register(
+      widget.kbId,
+      _hasEnabledChildren == false || controller == null
+          ? null
+          : _KbNode.submenu(open: _openForKeyboard, controller: controller),
+    );
     if (_hasEnabledChildren == false) {
       return MenuItemButton(
         overflowAxis: Axis.vertical,

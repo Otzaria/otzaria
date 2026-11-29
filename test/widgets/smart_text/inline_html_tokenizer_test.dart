@@ -37,6 +37,16 @@ void main() {
     expect(parseInlineHtmlNodes('לפני $image אחרי'), isNull);
   });
 
+  test('תמונה מוטמעת מזוהה גם כש-alt קודם ל-src', () {
+    final data = 'data:image/png;base64,${'A' * (1 << 20)}';
+    for (final html in [
+      '<img alt="תור העיר (Palm Dove)" src="$data">',
+      '<img alt="א" src="$data" width="20"/>',
+    ]) {
+      expect(parseInlineHtmlNodes('לפני $html אחרי'), isNull);
+    }
+  });
+
   test('טקסט דמוי תמונה או תג קטוע שומרים את פרסור HTML5', () {
     const image = '<img src="data:image/png;base64,A">';
     for (final html in [
