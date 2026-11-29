@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 18:33:23 UTC",
+  "as_of_utc": "2026-11-29 18:43:29 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -6548,7 +6548,7 @@
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "owner": "worker_c",
@@ -6559,14 +6559,38 @@
       "review": "WorkerB clean; existingoverlap5740reviewed; new6307menu threshold/querylabelhunk disjointfrompreview/resultsBuilder.",
       "validation": {
         "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
-        "tests_prepared": 31,
-        "result": "External responsive SemanticResultCard delta reviewed; new current-head CI in progress.",
-        "local_execution_claimed": false
+        "main_run": 46294852597,
+        "result": "All actual applicable jobs and latest workflows passed. External Ready transition independently verified by C and root.",
+        "feature_cases_passed": 31,
+        "tests_in_two_feature_files_passed": 89,
+        "first_attempt": true,
+        "feature_job": 141446414781,
+        "existing320px_overflow_test": "Passed Linux and Windows",
+        "windows_job": 141446414738,
+        "checks": {
+          "total": 42,
+          "success": 37,
+          "legitimate_skips": 5,
+          "pending": 0
+        },
+        "workflows": 9,
+        "root_verified_at": "2026-11-29 18:43:29 UTC",
+        "local_execution_claimed": false,
+        "ready_transition_by": "External actor"
       },
       "dependencies": [
         6290
       ],
       "workflows": [
+        {
+          "id": 46296697947,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
         {
           "id": 46294852601,
           "workflow_id": 434478326,
@@ -6581,8 +6605,8 @@
           "workflow_id": 273936694,
           "name": "Flutter Tests",
           "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "attempt": 1
         },
         {
@@ -6608,8 +6632,8 @@
           "workflow_id": 434462650,
           "name": "Signing Native Smoke",
           "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "attempt": 1
         },
         {
@@ -6626,8 +6650,8 @@
           "workflow_id": 434454107,
           "name": "Signing Guard",
           "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "attempt": 1
         },
         {
@@ -6641,35 +6665,7 @@
         }
       ],
       "checks": null,
-      "pending": [
-        {
-          "id": 46294852597,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46294852560,
-          "workflow_id": 434462650,
-          "name": "Signing Native Smoke",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46294852534,
-          "workflow_id": 434454107,
-          "name": "Signing Guard",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        }
-      ],
+      "pending": [],
       "bad": [],
       "validation_scope": {
         "reporting_qa": "Nottriggeredforfivefeaturepaths byexistingworkflowpaths.",
@@ -6730,7 +6726,7 @@
           "related_tests_reported": 87
         }
       ],
-      "workflow_inventory_as_of": "2026-11-29 18:24:46 UTC",
+      "workflow_inventory_as_of": "2026-11-29 18:43:29 UTC",
       "ci_failure_history": [
         {
           "head": "168932c789fecf48602257d5812077ac0fc5c379",
@@ -6785,6 +6781,13 @@
         "scope": "256local tests and6307 integration reported in externally rewritten PR body",
         "our_local_execution_claimed": false,
         "actual_our_validation": "Wait for applicable current-head GitHubCI"
+      },
+      "current_feature_validation": {
+        "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+        "feature_cases": 31,
+        "tests_in_two_files": 89,
+        "first_attempt": true,
+        "source": "Worker C actual completed CI logs"
       }
     },
     {
@@ -14016,7 +14019,9 @@
       "last_reported_commit": "00a204df",
       "latest_checkpoint": "653c1ceb4f46f4380753554637c25c4b4748c197",
       "contents_note": "6278Ready;6296 active+preparedformat;isolatedsemantic support;6158 WIP16repository+17UI tests unrun.",
-      "url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/batch-20261129/worker-b-checkpoint-1731.json"
+      "url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/batch-20261129/worker-b-checkpoint-1731.json",
+      "latest_commit": "2caf83b5f0bad7eac21a714e4b049df633fa4235",
+      "latest_url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/batch-20261129/worker-b-checkpoint-1837.json"
     },
     "worker_a": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-a-recovery-20261129-095232/docs/issue-evidence/batch-20261129",
@@ -14043,8 +14048,8 @@
       "url": "https://github.com/Otzaria/otzaria/commit/3b367843cbaaef5c52fd99338b0efb3deabb5267",
       "note": "Evidence formatting repaired; no source-code mutation.",
       "contents_note": "6273/6210 Ready with final evidence;6298ff8076;6112 unpub WIP due external ownership;4453 WIP2784e149, tests in progress, noPR.",
-      "latest_commit": "b117445b5e8287823e351323dfb65ad6e527d113",
-      "latest_url": "https://github.com/Otzaria/otzaria/commit/b117445b5e8287823e351323dfb65ad6e527d113"
+      "latest_commit": "74c7f15448f2c1f3f5ca00a7581a7098ee76cf9f",
+      "latest_url": "https://github.com/Otzaria/otzaria/commit/74c7f15448f2c1f3f5ca00a7581a7098ee76cf9f"
     },
     "worker_c": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
@@ -14069,15 +14074,15 @@
       "latest_checkpoint_prefix": "f9fa4c52",
       "url": "https://github.com/Otzaria/otzaria/blob/bf51a567ba0ff6faf6cf7996f75daa176dcddce0/docs/issue-evidence/worker-c-20261129/recovery.json",
       "latest_checkpoint": "bf51a567ba0ff6faf6cf7996f75daa176dcddce0",
-      "latest_commit": "c5d5ecd7a21f7f5bc47a3e7d8894fdca363caeee",
-      "latest_url": "https://github.com/Otzaria/otzaria/blob/c5d5ecd7a21f7f5bc47a3e7d8894fdca363caeee/docs/issue-evidence/worker-c-20261129/recovery.json"
+      "latest_commit": "6497003a44b733d9c021a2fe8b371dcaeb464d23",
+      "latest_url": "https://github.com/Otzaria/otzaria/blob/6497003a44b733d9c021a2fe8b371dcaeb464d23/docs/issue-evidence/worker-c-20261129/recovery.json"
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 18:33:23 UTC",
+    "as_of": "2026-11-29 18:43:29 UTC",
     "managed_total": 56,
-    "open_ready": 34,
-    "open_draft": 3,
+    "open_ready": 35,
+    "open_draft": 2,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
@@ -14085,11 +14090,6 @@
         "repo": "Otzaria/otzaria",
         "number": 6310,
         "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f"
-      },
-      {
-        "repo": "Otzaria/otzaria",
-        "number": 6314,
-        "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -14400,13 +14400,32 @@
       "overlap6319": "SharedallKeys support identical; textMaxWidthForBook separate from navigation preferences."
     },
     "worker_b_4614": {
-      "head": "8e025d78ba66847a188245bfd26d0951f8c046c8",
+      "head": "18408cab7c55b7656de2c72ce3a9a0761c59616e",
       "status": "WIP backed up after C review; no PR; after6311 and6195.",
       "scope": "Link-target report draft with captured PDF source/list and shared neutral DTO.",
       "external_6320_check": "Only catalog overlap; all6 new report keys absent from external ARB. Note regeneration at integration, no actual merge claimed.",
-      "printing_support": "19e00a16531e7121cfbf146af42b7857e974dff3",
+      "printing_support": "e464da68852c41ddd78efb40a78596de821b0427",
       "printing_blob_prefix": "676b4863",
       "scope_preserved": "31report tests and production unchanged, no6310feature ancestry",
+      "local_execution_claimed": false,
+      "printing_blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
+      "report_test_cases": 31,
+      "review": "C reviewed statically; one exact TOC reference assertion strengthened and returned for focused review."
+    },
+    "worker_a_6237": {
+      "status": "Next substantive candidate after6310/3855; fresh ownership/coverage required before implementation",
+      "scope": "Integrated curated-data and app Geonim grouping; coordinate6162 existing groups and6002 actual chronology"
+    },
+    "worker_c_5518": {
+      "head_prefix": "7ff3ea0",
+      "support": "e464da68852c41ddd78efb40a78596de821b0427",
+      "status": "Reviewed WIP, publication after6314 current-head CI"
+    },
+    "worker_c_6288": {
+      "head_prefix": "77ea9a4d",
+      "new_tests": 19,
+      "review": "Two clean reviews",
+      "status": "WIP, tests not executed, publication after5518",
       "local_execution_claimed": false
     }
   },
@@ -16568,16 +16587,10 @@
     },
     "late_discovered": 3,
     "late_triage_completed": 3,
-    "total_preflight_completed": 236,
+    "total_preflight_completed": 242,
     "late_pending": [],
-    "continuing_pending": [
-      6317,
-      6293,
-      6318,
-      6308,
-      6303,
-      2835
-    ]
+    "continuing_pending": [],
+    "continuing_disposition_note": "All7newlyeligible issues have evidence-backed dispositions or active implementation plans; this does not mean they are fixed."
   },
   "seforim_pr_file_coverage": {
     "repo": "Otzaria/SeforimLibrary",
@@ -18465,6 +18478,14 @@
       "account_verified": true,
       "interpretation": "Own active work; not externalownership blocker."
     },
+    "6237": {
+      "owner": "worker_a",
+      "assignee": "yom-chadash",
+      "claimed_by": "root",
+      "claimed_at": "2026-11-29 18:38:20 UTC",
+      "preflight": "Fresh open/unassigned, org-wide open PR search6237 returned0; semantic keyword match1742 is different source-edit scope and forwarded to A.",
+      "status": "Active preparation after6310/3855"
+    },
     "6263": {
       "state": "open",
       "assignees": [
@@ -18480,6 +18501,14 @@
       "assignee": "yom-chadash",
       "claimed_at": "2026-11-29 17:37:50 UTC",
       "status": "Claimed after fresh open/unassigned/no-PR preflight; investigate first-touch selection, no diff published."
+    },
+    "6318": {
+      "owner": "worker_b",
+      "assignee": "yom-chadash",
+      "claimed_by": "worker_b",
+      "claimed_at": "2026-11-29 18:38:17 UTC",
+      "preflight": "Fresh open/unassigned and no referring PR",
+      "status": "Active source-level reproduction"
     }
   },
   "merge_conflict_recovery": {
@@ -21016,17 +21045,19 @@
       "pr": 6320,
       "head": "d4331fe907e4f62f0b0b4147ce6aa47ae7f576b1",
       "title": "קורא: חיווי להפניות לצד הפסקה",
-      "status": "scope_check_pending_worker_c",
+      "status": "covered_open_pr",
       "discovered_at": "2026-11-29 18:18:23 UTC",
-      "note": "C to inspect own6288 reader overlap; B to inspect relevant6195/4614 overlap. No change to tested heads merely for overlap."
+      "note": "C to inspect own6288 reader overlap; B to inspect relevant6195/4614 overlap. No change to tested heads merely for overlap.",
+      "verified_by": "Worker C read scope and relevant hunks"
     },
     "2830": {
       "repo": "Otzaria/otzaria",
       "pr": 6322,
       "head": "7376103f798b8f50b87b3099fdeea45d8748c38e",
       "title": "שמירת קבוצות זמינה גם בסינון ובתיקיות",
-      "status": "scope_check_pending_worker_c",
-      "discovered_at": "2026-11-29 18:30:02 UTC"
+      "status": "covered_open_pr",
+      "discovered_at": "2026-11-29 18:30:02 UTC",
+      "verified_by": "Worker C read scope and relevant hunks"
     },
     "3671": {
       "pr": 6307,
@@ -21061,8 +21092,13 @@
       "url": "https://github.com/Otzaria/otzaria/issues/2835",
       "comments": 5,
       "owner": "worker_c",
-      "status": "preflight_pending_after_active_ci",
-      "discovered_at": "2026-11-29 17:57:46 UTC"
+      "status": "maintainer_product_contract_pending",
+      "discovered_at": "2026-11-29 17:57:46 UTC",
+      "finding": "PR5688 closed unmerged at13:18:26. Setting-based solution rejected; different behavior contract required. Current base lacks commentaryOpensOnTextTap; do not revive rejected setting.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/pull/5688#issuecomment-7256440426"
+      ],
+      "preflight_complete": true
     },
     "4394": {
       "number": 4394,
@@ -21084,9 +21120,12 @@
       "url": "https://github.com/Otzaria/otzaria/issues/6293",
       "comments": 0,
       "owner": "worker_a",
-      "status": "live_open_unassigned_initial_read_complete",
+      "status": "blocked_edition_and_heading_example_needed",
       "discovered_at": "2026-11-29 17:57:46 UTC",
-      "next": "Worker A investigating concrete scope; neither fix nor final blocker declared yet."
+      "next": "Worker A investigating concrete scope; neither fix nor final blocker declared yet.",
+      "finding": "Book title/author verified; edition identity for book3153 and exact heading example unavailable; screenshot inaccessible. No invented content/style edit.",
+      "evidence_commit": "74c7f15448f2c1f3f5ca00a7581a7098ee76cf9f",
+      "preflight_complete": true
     },
     "6303": {
       "number": 6303,
@@ -21094,8 +21133,10 @@
       "url": "https://github.com/Otzaria/otzaria/issues/6303",
       "comments": 1,
       "owner": "worker_c",
-      "status": "preflight_pending_after_active_ci",
-      "discovered_at": "2026-11-29 17:57:46 UTC"
+      "status": "blocked_external_library_update_details",
+      "discovered_at": "2026-11-29 17:57:46 UTC",
+      "finding": "Research comment indicates partial external database update. Need confirmed plugin and new directory in reporter installation; no app defect established.",
+      "preflight_complete": true
     },
     "6308": {
       "number": 6308,
@@ -21103,8 +21144,10 @@
       "url": "https://github.com/Otzaria/otzaria/issues/6308",
       "comments": 1,
       "owner": "worker_c",
-      "status": "preflight_pending_after_active_ci",
-      "discovered_at": "2026-11-29 17:57:46 UTC"
+      "status": "candidate_distinct_drag_selection_preservation",
+      "discovered_at": "2026-11-29 17:57:46 UTC",
+      "finding": "Research identifies selection clearing on PointerDown and no public range restore API. Distinct from6288 first long-press selection; internal drag is additional scope. Investigate preserving existing selection through gesture decision after6288.",
+      "preflight_complete": true
     },
     "6317": {
       "number": 6317,
@@ -21112,9 +21155,12 @@
       "url": "https://github.com/Otzaria/otzaria/issues/6317",
       "comments": 0,
       "owner": "worker_a",
-      "status": "live_open_unassigned_initial_read_complete",
+      "status": "blocked_existing_report_access_needed",
       "discovered_at": "2026-11-29 17:57:46 UTC",
-      "next": "Worker A investigating concrete scope; neither fix nor final blocker declared yet."
+      "next": "Worker A investigating concrete scope; neither fix nor final blocker declared yet.",
+      "finding": "Current secondary-window path already waits for firstFrame and records reveal/failure. Existing report must be read to locate failure stage; no concrete code change supported.",
+      "evidence_commit": "74c7f15448f2c1f3f5ca00a7581a7098ee76cf9f",
+      "preflight_complete": true
     },
     "6318": {
       "number": 6318,
@@ -21122,10 +21168,11 @@
       "url": "https://github.com/Otzaria/otzaria/issues/6318",
       "comments": 0,
       "owner": "worker_b",
-      "status": "scoped_candidate_reproduction_pending",
+      "status": "concrete_source_path_identified",
       "discovered_at": "2026-11-29 17:57:46 UTC",
-      "finding": "Per-tab commentator font size, distinct from6195 per-book text width and6033 marker visibility. Open/unassigned; only7260378571 uncertain comment, no research.",
-      "preflight_complete": false
+      "finding": "ReadingSettingsPanel handles TextBookTab only; CommentatorsTab/PdfCommentatorsTab fall back to TextSettingsTab without a book, so commentator slider dispatches global UpdateCommentatorsFontSize. Regular text with save policy off also stays global. Mapping local size vs default; width6195 kept separate.",
+      "preflight_complete": true,
+      "runtime_reproduction_claimed": false
     }
   },
   "live_issue_refresh": {
