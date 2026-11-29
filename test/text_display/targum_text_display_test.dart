@@ -255,10 +255,21 @@ void main() {
       expect(role.target, TextTarget.commentary);
     });
 
-    test('שינוי נתיב באותו מופע ופירוק הספר מאפסים את המטא־נתונים', () {
+    test('שינוי נתיב, מהדורה ופירוק הספר מאפסים את המטא־נתונים', () {
       role.update(book, [_link()]);
       book.filePath = '/another-edition.txt';
       role.update(book, const []);
+      expect(role.target, TextTarget.commentary);
+      role.update(book, [_link()]);
+      role.update(
+        TextBook(
+          id: 7,
+          title: 'אונקלוס',
+          categoryId: 4,
+          versionTitle: 'מהדורה אחרת',
+        ),
+        const [],
+      );
       expect(role.target, TextTarget.commentary);
       role.update(book, [_link()]);
       role.update(null, const []);
