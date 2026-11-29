@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 22:28:09 UTC",
+  "as_of_utc": "2026-11-29 22:35:46 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8999,7 +8999,39 @@
       "validation": {
         "new_cases_prepared": 74,
         "files": 6,
-        "status": "Actual current-head CI pending; no local execution claim"
+        "status": "All74feature cases passed in normal first run on2501; system gates still pending",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "feature_cases_first_attempt": 74,
+        "job_evidence": [
+          {
+            "job": 141512555267,
+            "repository": 30,
+            "atomic": 4
+          },
+          {
+            "job": 141512555277,
+            "ui": 21
+          },
+          {
+            "job": 141512555285,
+            "bloc": 4
+          },
+          {
+            "job": 141512555292,
+            "file_export": 11
+          },
+          {
+            "job": 141512555363,
+            "backup": 4
+          }
+        ],
+        "source": "worker_a complete actual job logs",
+        "unrelated_builtin_retry": {
+          "test": "printing_screen_divine_names_test:155",
+          "failure": "Expected אלקים but output had אלהים",
+          "result": "All4file cases passed in built-in isolated retry",
+          "root_cause": "Unproven; no full-suite clean-first-attempt claim"
+        }
       },
       "limitations": "Application-level approval marker, not OS-level concurrent-parent-replacement guarantee; Word/explorer permissions remain outside scope",
       "pending": true,
@@ -9235,6 +9267,79 @@
         "labels": [
           "run-ci"
         ]
+      }
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6361,
+      "title": "ספרים: שימור כרטיסיות והערות במעבר לשם שו״ת מהר״ם לובלין",
+      "url": "https://github.com/Otzaria/otzaria/pull/6361",
+      "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+      "branch": "codex/5950-responsa-title-compat-wip",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_c",
+      "related_issues": [
+        5950
+      ],
+      "scope": "Backward-compatible chained official-title aliases for Maharam Lublin rename; preserve ID6292 for every hop and old/new databases",
+      "files": 35,
+      "feature_files": 7,
+      "support_files": 28,
+      "support_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "review": "Worker B reviewed4production files and20new cases clean",
+      "validation": {
+        "new_cases_prepared": 20,
+        "status": "Current-head actual CI pending; no local runtime claim"
+      },
+      "pending": true,
+      "coordination": "Separate source R100 and metadata/identity data PR under review; catalog publication must wait for compatible consumers",
+      "created_observation": {
+        "as_of": "2026-11-29 22:34:51 UTC",
+        "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+        "draft": true,
+        "labels": [
+          "run-ci"
+        ]
+      },
+      "overlap_proof": {
+        "root_checked_at": "2026-11-29 22:34:51 UTC",
+        "inventory_as_of": "2026-11-29 22:30:52 UTC",
+        "feature_paths": [
+          {
+            "path": "lib/data/data_providers/book_database_resolver.dart",
+            "sha": "b34585ef565893ffa4f53f45de15658062f3ff52"
+          },
+          {
+            "path": "lib/data/data_providers/library_provider_manager.dart",
+            "sha": "9d4b7bee4641e9a0a9b7a863e7e0503afa7487db"
+          },
+          {
+            "path": "lib/data/official_book_title_renames.dart",
+            "sha": "a42a104b4b83c6bb77212e18d19fed4f5a8b3157"
+          },
+          {
+            "path": "lib/personal_notes/services/personal_notes_user_book_keys.dart",
+            "sha": "f9844dd170257400d54025d2e9474fcdab926236"
+          },
+          {
+            "path": "test/data_providers/book_database_resolver_test.dart",
+            "sha": "7fd8dcb3680f83a6870a4c8e4547263ab5890e1e"
+          },
+          {
+            "path": "test/data_providers/library_provider_manager_title_quotes_test.dart",
+            "sha": "a22d0da1d205e17155cbd58ef026a53868b1a8be"
+          },
+          {
+            "path": "test/personal_notes/personal_notes_user_book_keys_test.dart",
+            "sha": "31ed06d3137f514a1554658a18e3a09982a9037f"
+          }
+        ],
+        "overlaps": []
       }
     }
   ],
@@ -16173,8 +16278,8 @@
   },
   "agent_evidence": {
     "worker_b": {
-      "commit": "68cb8f00725ce6a537eb8f907a1d048db6a6bd59",
-      "url": "https://github.com/Otzaria/otzaria/blob/68cb8f00725ce6a537eb8f907a1d048db6a6bd59/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2202.json"
+      "commit": "57df31e9ef9320362cb6bd47169d383bd61f6db0",
+      "url": "https://github.com/Otzaria/otzaria/blob/57df31e9ef9320362cb6bd47169d383bd61f6db0/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2228.json"
     },
     "worker_a": {
       "commit": "49d2c30fb8486f18d8dae1e68243d68e3a644890",
@@ -16186,10 +16291,10 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 22:27:20 UTC",
-    "managed_total": 68,
+    "as_of": "2026-11-29 22:34:51 UTC",
+    "managed_total": 69,
     "open_ready": 43,
-    "open_draft": 6,
+    "open_draft": 7,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
@@ -16222,6 +16327,11 @@
         "repo": "Otzaria/otzaria",
         "number": 6359,
         "head": "6c27d1482128ddf408f54bbd05103adcfdccea76"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6361,
+        "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5"
       }
     ],
     "no_configured_checks": [
@@ -16251,7 +16361,8 @@
     ],
     "new_pr_ci_pending": [
       6358,
-      6359
+      6359,
+      6361
     ]
   },
   "outside_queue_outcomes": {
@@ -16793,7 +16904,7 @@
       "assignment_event": 37635620548,
       "preflight": "Fresh open/unassigned/no open PR",
       "scope": "Maharam Lublin data rename and multi-stage official-title alias compatibility, preserving ID6292 against old/new database versions",
-      "status": "Application implementation and20new tests persisted, B focused review requested; coordinated data source rename being prepared",
+      "status": "App Draft6361 published; data2edfc under A review before separate PR",
       "head_prefix": "444cc666",
       "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
       "new_cases_prepared": 20,
@@ -16809,7 +16920,14 @@
         "id": 6292,
         "identity_contract": "Current Generator calls BookIdContinuity before allocation using unique bidirectional content identity. Every app alias hop requires ID6292.",
         "validation_plan": "Existing canonical metadata/link validator reports expected rename alignment and future names in PR CI; manually update accessible metadata/identity narrowly. No workflow change or execution claim yet"
-      }
+      },
+      "data_candidate": {
+        "prefix": "2edfc9e8",
+        "scope": "R100 unchanged source blob plus5metadata/identity/lock files; no source-content change",
+        "status": "Peer review/actual CI pending"
+      },
+      "pr": 6361,
+      "pr_head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5"
     },
     "worker_a_6328": {
       "issue": 6328,
@@ -16843,6 +16961,14 @@
       "root_ownership_observed_at": "2026-11-29 22:20:57 UTC",
       "base": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
       "scope": "Multiword alternatives with complete phrase search and highlighting; application adoption depends on official release or signed binaries"
+    },
+    "worker_b_6033": {
+      "issue": 6033,
+      "owner": "worker_b",
+      "claimed_at": "2026-11-29T22:27:53Z",
+      "assignee": "yom-chadash",
+      "status": "Claimed after fresh open/unassigned/no covering PR check; scoped implementation starts",
+      "scope": "Explicit action into general settings through existing protected navigation; preserve existing local hide behavior"
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
@@ -25012,6 +25138,13 @@
       "scope": "Stored metadata, card navigation, download progress/cancellation and desktop extraction",
       "remaining": "Atomic mobile flow remains; no full issue-closure claim"
     },
+    "2542": {
+      "repo": "Otzaria/otzaria",
+      "pr": 6360,
+      "head": "ab4dab8b54a21a396746ce956882ca75fb9f2397",
+      "status": "External PR discovered; scope/title UI scale+WebView, worker_b semantic overlap review requested",
+      "url": "https://github.com/Otzaria/otzaria/pull/6360"
+    },
     "2830": {
       "repo": "Otzaria/otzaria",
       "pr": 6322,
@@ -25335,7 +25468,7 @@
     }
   },
   "live_issue_refresh": {
-    "as_of": "2026-11-29 22:01:57 UTC",
+    "as_of": "2026-11-29 22:30:52 UTC",
     "open_unassigned": 142,
     "pages": 2,
     "newly_discovered": [
@@ -25348,14 +25481,14 @@
       6318
     ],
     "known_issues_not_assumed_fixed": true,
-    "unassigned_open_total": 124,
-    "new_unpreflighted": [
+    "unassigned_open_total": 119,
+    "new_unpreflighted": [],
+    "existing_dispositions_preserved": true,
+    "pending_preflight_known": [
       6345,
       6346,
-      6349,
-      6351
-    ],
-    "existing_dispositions_preserved": true
+      6349
+    ]
   },
   "shared_ci_support_updates": {
     "printing_export": {
@@ -25842,8 +25975,10 @@
     "evidence_path": "docs/issue-evidence/batch-20261129/pr-file-coverage-website-live.json"
   },
   "latest_executor_probe": {
-    "as_of": "2026-11-29 22:03:23 UTC",
-    "error": "No usable execution environment is available. Wait for an environment to become available before using this tool."
+    "as_of": "2026-11-29 22:32:39 UTC",
+    "source": "worker_c bounded pwd probe after new workspace/CUA environment update",
+    "result": "exec-server returned No such file or directory; no functioning command executor established",
+    "scope_limit": "New CUA advertises Linux desktop; does not establish Windows/Word or physical touch validation"
   },
   "runtime_recovery": {
     "as_of": "2026-11-29 20:02:25 UTC",
@@ -25986,17 +26121,18 @@
     "consolidated_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46"
   },
   "managed_metadata_audit_latest": {
-    "as_of": "2026-11-29 22:14:42 UTC",
-    "managed_total": 66,
+    "as_of": "2026-11-29 22:30:52 UTC",
+    "managed_total": 68,
     "open_counts": {
-      "Otzaria/otzaria": 100,
+      "Otzaria/otzaria": 104,
       "Otzaria/otzaria-library": 84,
       "Otzaria/Otzaria_Website": 18,
       "Otzaria/SeforimLibrary": 3,
       "Otzaria/flutter-quill": 1,
-      "Otzaria/LinkerToOtzaria": 0
+      "Otzaria/LinkerToOtzaria": 0,
+      "Otzaria/otzaria_search_engine": 3
     },
     "drift": [],
-    "method": "Full paginated fresh open PR metadata; no unexpected managed head/Draft transitions"
+    "method": "Full paginated metadata for7repos; all managed open heads/states unchanged"
   }
 }
