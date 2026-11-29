@@ -3,8 +3,11 @@ import 'package:flutter/widgets.dart';
 import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:otzaria/book_protection/models/book_protection.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
+import 'package:otzaria/navigation/view/main_window_screen.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart' as notes;
 import 'package:otzaria/tools/dictionary/dictionary_context_menu_entries.dart';
 import 'package:otzaria/tools/dictionary/repository/dictionary_lookup_repository.dart';
@@ -220,6 +223,35 @@ AppContextMenuIconAction buildSearchAllBooksIconAction({
     icon: FluentIcons.library_24_regular,
     enabled: enabled ?? selection.hasText,
     onTap: onTap,
+  );
+}
+
+/// פותח את האיתור הקיים בחלון הקורא עם מלוא הבחירה המנוקה.
+/// מסלול detection משאיר דיאלוג פתוח פתוח, ואת בחירת התוצאה למשתמש.
+AppContextMenuEntry buildReaderFindReferenceEntry({
+  required BuildContext context,
+  required ReaderMenuSelection selection,
+  Future<bool> Function(String uri)? handleDeepLink,
+}) {
+  final window = AppWindowKeys.of(context);
+  return AppContextMenuEntry(
+    label: context.settingsText('אתר מראה מקום'),
+    icon: OtzariaIcons.book_search_24_regular,
+    enabled: selection.hasText,
+    onTap: selection.hasText
+        ? () {
+            final uri = Uri(
+              scheme: 'otzaria',
+              host: 'open',
+              pathSegments: ['detection'],
+              queryParameters: {'q': selection.cleaned},
+            );
+            final open =
+                handleDeepLink ??
+                window.mainWindowScreen.currentState?.handleInternalDeepLink;
+            open?.call(uri.toString());
+          }
+        : null,
   );
 }
 

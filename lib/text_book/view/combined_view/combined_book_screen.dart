@@ -1536,6 +1536,10 @@ class _CombinedViewState extends State<CombinedView> {
             ? () => widget.openLeftPaneTab(1, searchText: menuSelection.cleaned)
             : () => widget.openLeftPaneTab(1),
       ),
+      buildReaderFindReferenceEntry(
+        context: context,
+        selection: menuSelection,
+      ),
       AppContextMenuEntry(
         label: kParagraphCommentatorsMenuLabel,
         icon: OtzariaIcons.book_24_regular,

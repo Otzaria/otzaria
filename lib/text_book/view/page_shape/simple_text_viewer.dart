@@ -2079,6 +2079,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           },
         ),
       );
+      entries.add(
+        buildReaderFindReferenceEntry(
+          context: context,
+          selection: menuSelection,
+        ),
+      );
     }
 
     if (!widget.isMainText && !widget.isBookNotesColumn) {
