@@ -262,6 +262,29 @@ void main() {
     expect(harness.tab.toJson()['commentaryPaneOpen'], isTrue);
   });
 
+  testWidgets('בקשת הערות ממצב מפרשים מתחת נשארת פתוחה במעבר לצד (#4560)', (
+    tester,
+  ) async {
+    final harness = await createHarness(tester, savedPaneOpen: false);
+    await harness.pump(tester, showSplitView: false);
+    await harness.pump(
+      tester,
+      showSplitView: false,
+      initialTabIndex: kNotesTabIndex,
+    );
+    expect(find.byType(PanelOpenHandle), findsNothing);
+
+    await harness.pump(tester, initialTabIndex: kNotesTabIndex);
+    expect(find.byType(PanelOpenHandle), findsNothing);
+    expect(
+      tester
+          .widget<TabbedCommentaryPanel>(find.byType(TabbedCommentaryPanel))
+          .initialTabIndex,
+      kNotesTabIndex,
+    );
+    expect(harness.tab.toJson()['commentaryPaneOpen'], isTrue);
+  });
+
   testWidgets('סגירה ידנית נשמרת עד בקשת פתיחה מפורשת חדשה', (tester) async {
     final harness = await createHarness(tester, savedPaneOpen: false);
     await harness.pump(tester);
