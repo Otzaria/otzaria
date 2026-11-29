@@ -32,6 +32,7 @@ import 'package:otzaria/text_book/view/commentary_list_base.dart';
 export 'package:otzaria/widgets/commentary/commentary_search_results_list.dart'
     show resolveSelectedSnippetGlobalIndex;
 import 'package:otzaria/utils/text/ref_helper.dart';
+import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/lists/commentators_selection_panel.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -789,9 +790,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
                           ),
                         ),
                       ),
-                      const Expanded(
-                        child: Center(child: CircularProgressIndicator()),
-                      ),
+                      const Expanded(child: LoadingIndicator()),
                     ],
                   ),
                 );
