@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 22:46:20 UTC",
+  "as_of_utc": "2026-11-29 23:18:23 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8910,7 +8910,7 @@
       "number": 6341,
       "title": "קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318)",
       "url": "https://github.com/Otzaria/otzaria/pull/6341",
-      "head": "92f1445138a611cb294dfdc1c29da1ec1570437f",
+      "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
       "branch": "codex/6318-tab-commentary-font-sizes-wip",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -8924,7 +8924,7 @@
       ],
       "scope": "Tab-local commentator font sizes across model, settings panels, zoom and page-shape consumers; retain independent default settings.",
       "review": "Worker C reviewed all production consumers; fixtures peer reviewed",
-      "files": 58,
+      "files": 60,
       "feature_files": 24,
       "support_files": 27,
       "support_commits": [
@@ -8965,15 +8965,16 @@
         "3c2db82e9d21d58936eeb09e7b19411aea162c74",
         "7e816db9a6f7f024e4b51a6c88043ce2931e11fd",
         "fbf885e1c112493b8fd7c0bd363163c51a401a8b",
-        "b7b7030e5239ad278f30a6ff86b87009f6b4447d"
+        "b7b7030e5239ad278f30a6ff86b87009f6b4447d",
+        "92f1445138a611cb294dfdc1c29da1ec1570437f"
       ],
       "repair_update": {
-        "as_of": "2026-11-29 21:43:58 UTC",
-        "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d",
-        "source": "worker_b with C peer review",
-        "change": "Preserve externalfbf; exactly6test files:4ownership fixtures, valid PageShape selection, plugin-group handler/reload completion barriers. No production/timeout change.",
-        "isolated_groups_support": "f4bdfd8e353acaed169c5227c33b07343750d637",
-        "status": "Draft; actual current-head CI pending"
+        "as_of": "2026-11-29 22:48:17 UTC",
+        "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+        "source": "worker_b publication and root live metadata",
+        "change": "Isolated8bc diagnostics support: exactly2PowerShell blobs; observability only, no crash-fix claim",
+        "review": "worker_c",
+        "status": "Draft/run-ci; actual current-head CI pending"
       },
       "external_delta_latest": {
         "head": "fbf885e1c112493b8fd7c0bd363163c51a401a8b",
@@ -9044,12 +9045,22 @@
       "limitations": "Application-level approval marker, not OS-level concurrent-parent-replacement guarantee; Word/explorer permissions remain outside scope",
       "pending": true,
       "latest_ci_observation": {
-        "as_of": "2026-11-29 22:27:20 UTC",
+        "as_of": "2026-11-29 23:18:23 UTC",
         "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
         "source": "worker_a actual workflow",
-        "status": "Full Flutter matrix success including Windows,five shards,two builds;74feature case evidence and remaining system gates being collected",
+        "status": "Most system gates passed, macOS last observed running; explicit mechanical/visual QA hold remains after CI",
         "run": 46315721332,
-        "ready": false
+        "ready": false,
+        "actual_check_snapshot": {
+          "as_of": "2026-11-29 22:56:31 UTC",
+          "total": 60,
+          "success": 56,
+          "pending": 1,
+          "expected_skipped": 3,
+          "pending_job": "Native Apple app / macos",
+          "run": 46315721342,
+          "job": 141513447400
+        }
       },
       "file_count_note": "19feature-overlay files and23support files overlap in settings_repository;41unique files versusdev",
       "repair_candidate": {
@@ -9086,6 +9097,32 @@
         "review": "worker_c clean synchronization/UiSnack fixture review; worker_a verified picker/WindowOwner signatures against pinned source",
         "change": "Two test fixtures only; preserved external commit; adds default-picker control",
         "new_feature_cases_prepared": 74
+      },
+      "readiness_qa_review": {
+        "source_url": "https://github.com/Otzaria/otzaria/pull/6347#issuecomment-7262988862",
+        "comment_id": 7262988862,
+        "author_association": "MEMBER",
+        "created_at": "2026-11-29T21:34:54Z",
+        "requirements": [
+          "FilePicker API compile fix (completed)",
+          "merge-tree against6282,6220,5740,3036,2788",
+          "Before/after screenshots or actual manual verification beforeReady"
+        ],
+        "root_read_at": "2026-11-29 22:56:31 UTC",
+        "status": "Worker A reconciling existing evidence; do not infer readiness from CI alone"
+      },
+      "readiness_hold": {
+        "type": "explicit_project_QA_before_Ready",
+        "source_url": "https://github.com/Otzaria/otzaria/pull/6347#issuecomment-7262988862",
+        "comment_id": 7262988862,
+        "created_at": "2026-11-29T21:34:54Z",
+        "author_association": "MEMBER",
+        "requirements": [
+          "Mechanical merge-tree with6282,6220,5740,3036,2788",
+          "Before/after screenshots or actual manual verification"
+        ],
+        "evidence_review": "Root and worker_a read sole current comment and body; external local tests do not satisfy mechanical/visual gap",
+        "status": "Keep Draft after CI until project QA requirement is satisfied"
       }
     },
     {
@@ -9238,7 +9275,7 @@
       "number": 6358,
       "title": "הדפסת הקטע המדויק שנבחר בקורא הטקסט (#6328)",
       "url": "https://github.com/Otzaria/otzaria/pull/6358",
-      "head": "61be84ba65d377daf41fef6a32565c86bde520ad",
+      "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
       "branch": "codex/wip-6328-print-selected-excerpt",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -9278,6 +9315,17 @@
         "status": "Analyze passed; QA846pass+1skip then format-only failure; Flutter evidence being collected before update",
         "repair_candidate_prefix": "a77573d1",
         "repair": "Five exact formatter blobs; worker_b review clean; not yet applied"
+      },
+      "previous_heads": [
+        "61be84ba65d377daf41fef6a32565c86bde520ad"
+      ],
+      "repair_update": {
+        "as_of": "2026-11-29 22:59:19 UTC",
+        "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+        "scope": "Exactly5formatter blobs after previous full Flutter success",
+        "review": "worker_b clean",
+        "transient_failure": "GitHub update_ref server error; branch stayed61be, later retry succeeded. This was separate from engine403 permission failure",
+        "status": "Draft; current-head actual CI pending"
       }
     },
     {
@@ -9285,7 +9333,7 @@
       "number": 6359,
       "title": "קורא: הצעת קישור חדש דרך הדיווח הקיים (#4250)",
       "url": "https://github.com/Otzaria/otzaria/pull/6359",
-      "head": "6c27d1482128ddf408f54bbd05103adcfdccea76",
+      "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
       "branch": "codex/4250-link-suggestions-wip",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -9308,7 +9356,16 @@
         "unit": 14,
         "ui": 17,
         "existing_snapshots_extended": 2,
-        "status": "Current-head actual CI pending; no local runtime claim"
+        "status": "QA passed, all17UIcases firstattempt on2d44;14unitcases andremainingFlutter pending",
+        "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+        "qa": {
+          "run": 46319624732,
+          "job": 141524713863,
+          "passed": 863,
+          "skipped": 1
+        },
+        "ui_cases_first_attempt": 17,
+        "ui_window": "2026-11-29T22:59:11Z/2026-11-29T22:59:36Z"
       },
       "pending": true,
       "created_observation": {
@@ -9335,6 +9392,17 @@
         "repair_plan": "Share two tocText rows and retain distinct per-book tocEntry rows; preserve all references/ranges/assertions",
         "formatter": "Three exact formatter files to combine after review",
         "ui_cases_executed_successfully": 0
+      },
+      "previous_heads": [
+        "6c27d1482128ddf408f54bbd05103adcfdccea76"
+      ],
+      "repair_update": {
+        "as_of": "2026-11-29 22:48:17 UTC",
+        "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+        "source": "worker_b publication and root live metadata",
+        "change": "Exact formatter andTOC seed fixture only; original source/range/assertions preserved",
+        "review": "worker_a",
+        "status": "Draft/run-ci; actual current-head CI pending"
       }
     },
     {
@@ -9362,7 +9430,31 @@
       "review": "Worker B reviewed4production files and20new cases clean",
       "validation": {
         "new_cases_prepared": 20,
-        "status": "Current-head actual CI pending; no local runtime claim"
+        "status": "All20newcompatibility cases passed on8ebc; otherappgatespending",
+        "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+        "new_cases_first_attempt": 20,
+        "workflow_attempt": 2,
+        "run": 46318424696,
+        "jobs": [
+          {
+            "id": 141521990171,
+            "resolver_cases": 9
+          },
+          {
+            "id": 141521990244,
+            "provider_cases": 5
+          },
+          {
+            "id": 141521990283,
+            "notes_cases": 6
+          }
+        ],
+        "unrelated_builtin_retry": {
+          "test": "semantic_compact_pardes_test:220",
+          "failure": "semantic-data-model-choice missing",
+          "result": "All7file cases passed in built-in retry"
+        },
+        "manual_rerun": false
       },
       "pending": true,
       "coordination": "Separate source R100 and metadata/identity data PR under review; catalog publication must wait for compatible consumers",
@@ -9420,7 +9512,7 @@
       "base": "main",
       "baseSha": "408615fd71142365700f785f20d05b16fdc09552",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "owner": "worker_c",
@@ -9433,9 +9525,38 @@
       "review": "Worker A reviewed6files clean; current main integrated with all6feature blobs preserved",
       "source_blob": "826fddc249a17e0d1e82f081929acdf5a490c44e",
       "validation": {
-        "status": "Actual CI and canonical rename plan verification pending; no source-content or local runtime claim"
+        "status": "All5workflows/jobs passed attempt1;20appcompatibility cases passed; Ready with publication dependency",
+        "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
+        "source": "worker_c actual workflows/logs",
+        "fordb": {
+          "run": 46319192441,
+          "job": 141523101658,
+          "renames": 1,
+          "rename_id": "5424a67",
+          "blocked": 0,
+          "ambiguous": 0,
+          "additional_planned_metadata_or_link_edits": 0,
+          "validator_tests": 216,
+          "download_tests": 19,
+          "locks": "valid",
+          "actual_consumers": "Kotlin consumers against releasedv41"
+        },
+        "python": {
+          "cases": 114,
+          "skipped": 1
+        },
+        "file_length": {
+          "files": 1,
+          "split_required": false
+        },
+        "biography": {
+          "names": 289,
+          "entries": 169
+        },
+        "sefaria_shadowed": "passed",
+        "scope_limit": "Input/rename-plan and releasedDBconsumer validation; no full Generator build/newcatalog claim"
       },
-      "pending": true,
+      "pending": false,
       "coordination": {
         "app_pr": 6361,
         "requirement": "Compatible consumers must be available before new catalog publication",
@@ -9445,6 +9566,53 @@
         "as_of": "2026-11-29 22:45:38 UTC",
         "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
         "draft": true,
+        "labels": [
+          "run-ci"
+        ]
+      },
+      "ready_observation": {
+        "as_of": "2026-11-29 23:10:54 UTC",
+        "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
+        "checks": {
+          "success": 5
+        },
+        "total": 5,
+        "transition": "AlreadyReady on fresh read; no root/agent Ready mutation",
+        "consumer_evidence": "All20appcompatibility cases passed; coordinated publication dependency retained"
+      }
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6368,
+      "title": "תצוגת טקסט: מעבר מפורש להגדרות לכל הספרים (#6033)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6368",
+      "head": "582786e17ada72673f6e883b4009f926c100326f",
+      "branch": "codex/6033-global-display-settings-entry-wip",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_b",
+      "related_issues": [
+        6033
+      ],
+      "scope": "Explicit protected navigation from local text-display controls to general settings for all books; existing local hide behavior preserved",
+      "files": 34,
+      "feature_files": 4,
+      "support_files": 30,
+      "support_base": "8bc0f1c5c7529a9cb1553c42079771219dc222d7",
+      "support_validation": "28shared files already have actual component evidence;2Windows diagnostic files reviewed,24new assertions await execution",
+      "review": "Worker C production and10new tests clean after2theme fixture repairs",
+      "validation": {
+        "new_cases_prepared": 10,
+        "status": "Actual current-head CI pending; no local runtime claim"
+      },
+      "pending": true,
+      "overlap": "Worker B checked109liveheads and48catalogs; newkey absent,6hunks retain context on6294 preserving translation",
+      "created_observation": {
+        "as_of": "2026-11-29 23:10:54 UTC",
         "labels": [
           "run-ci"
         ]
@@ -16386,22 +16554,22 @@
   },
   "agent_evidence": {
     "worker_b": {
-      "commit": "57df31e9ef9320362cb6bd47169d383bd61f6db0",
-      "url": "https://github.com/Otzaria/otzaria/blob/57df31e9ef9320362cb6bd47169d383bd61f6db0/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2228.json"
+      "commit": "cbf869c393984584d0b414eca30f94786e3c040c",
+      "url": "https://github.com/Otzaria/otzaria/blob/cbf869c393984584d0b414eca30f94786e3c040c/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2256.json"
     },
     "worker_a": {
       "commit": "49d2c30fb8486f18d8dae1e68243d68e3a644890",
       "url": "https://github.com/Otzaria/otzaria/commit/49d2c30fb8486f18d8dae1e68243d68e3a644890"
     },
     "worker_c": {
-      "commit": "301881335c27d19985830c2f0192dabf26e8a94e",
-      "url": "https://github.com/Otzaria/otzaria/commit/301881335c27d19985830c2f0192dabf26e8a94e"
+      "commit": "11ad9346789fdd7c62fb6cd7403caf2f060fe507",
+      "url": "https://github.com/Otzaria/otzaria/commit/11ad9346789fdd7c62fb6cd7403caf2f060fe507"
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 22:45:38 UTC",
-    "managed_total": 70,
-    "open_ready": 43,
+    "as_of": "2026-11-29 23:10:54 UTC",
+    "managed_total": 71,
+    "open_ready": 44,
     "open_draft": 8,
     "merged": 12,
     "closed_without_merge": 7,
@@ -16414,7 +16582,7 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6341,
-        "head": "92f1445138a611cb294dfdc1c29da1ec1570437f"
+        "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -16429,12 +16597,12 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6358,
-        "head": "61be84ba65d377daf41fef6a32565c86bde520ad"
+        "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6359,
-        "head": "6c27d1482128ddf408f54bbd05103adcfdccea76"
+        "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -16442,9 +16610,9 @@
         "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5"
       },
       {
-        "repo": "Otzaria/otzaria-library",
-        "number": 1821,
-        "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a"
+        "repo": "Otzaria/otzaria",
+        "number": 6368,
+        "head": "582786e17ada72673f6e883b4009f926c100326f"
       }
     ],
     "no_configured_checks": [
@@ -16510,7 +16678,7 @@
       6358,
       6359,
       6361,
-      1821
+      6368
     ]
   },
   "outside_queue_outcomes": {
@@ -16791,9 +16959,9 @@
     "local_execution_claimed": false
   },
   "active_work": {
-    "worker_a": "6347/2501 all74feature cases and Flutter passed; Apple gate pending.6358/61be has format-only QA failure, exact5blob candidatea775 reviewed.6351 engine implementation in progress.",
-    "worker_b": "6341/92f Windowsx64 app-disappearance failure diagnosed only to missing crash visibility; bounded diagnostic support in progress.6359/6c27 CIattempt2 observed externally;6033 claimed and implementation ongoing.",
-    "worker_c": "6348/4cf Flutter passed with two unrelated built-in retries; Signing gate and actual Windows→Word acceptance remain.6361/8ebc Draft;5950 data2edfc under review;6029 focused preflight begins.",
+    "worker_a": "6347 manual mechanical/visual QA hold;6358/a775 formatter nowpublished andCIpending.6351 source patch/tests under review, publication blocked byintegration403; next eligible issue after patch.",
+    "worker_b": "6341/86ce diagnosticsCI,6359/2d44 fixtureCI,6368/5827 newCI;4165 nowclaimed for portable workspace sharing.",
+    "worker_c": "6361/8ebc appCIpending;data1821Ready withpublicationdependency.6348CIcomplete/manualWordhold.6029data gap recorded;6162/sub2 active.",
     "worker_a_3855": {
       "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
       "status": "Published Draft; current-head CI in progress",
@@ -16899,7 +17067,7 @@
       "support_blobs": 25,
       "support_status": "Exact shared23 plus reviewed aa5 diagnostic2; diagnostic controls not yet executed",
       "pr": 6341,
-      "pr_head": "92f1445138a611cb294dfdc1c29da1ec1570437f"
+      "pr_head": "86ce4557c5984b11f63fe47c2af0e65316799f6c"
     },
     "worker_a_3200": {
       "issue": 3200,
@@ -17042,7 +17210,7 @@
       "existing_snapshots_extended": 2,
       "support_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
       "pr": 6359,
-      "pr_head": "6c27d1482128ddf408f54bbd05103adcfdccea76"
+      "pr_head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504"
     },
     "worker_c_5950": {
       "issue": 5950,
@@ -17103,23 +17271,72 @@
       "issue": 6351,
       "owner": "worker_a",
       "repo": "Otzaria/otzaria_search_engine",
-      "status": "Claimed; engine-first implementation started",
+      "status": "Initial6file implementation backed up; meaningful tests and peer review to complete; engine publication blocked by403integration write permission",
       "assignees": [
         "yom-chadash"
       ],
       "claimed_at": "2026-11-29T22:20:05Z",
       "root_ownership_observed_at": "2026-11-29 22:20:57 UTC",
       "base": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
-      "scope": "Multiword alternatives with complete phrase search and highlighting; application adoption depends on official release or signed binaries"
+      "scope": "Multiword alternatives with complete phrase search and highlighting; application adoption depends on official release or signed binaries",
+      "permission_error": "Resource not accessible by integration on git/blobs; reads work; no successful write",
+      "backup": {
+        "commit": "3f22c1d2033e32679cc768bec229d8ddc4e3d538",
+        "path": "docs/issue-evidence/batch-20261129/worker-a-6351-wip.json"
+      },
+      "next": "Finish concrete reviewable unexecuted patch, then another eligible issue; no alternate publication path to bypass authorization",
+      "patch_commit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+      "new_rust_tests_prepared": 28,
+      "validation": "Rust tests not executed; B/C reviewing fixes to two concrete findings, including planner expansion with64long alternatives and PDF highlighting control",
+      "ref_update_issue": "Evidence commit/tree/blob saved but evidence ref update temporarily failed twirp not_found; separate from engine403",
+      "review_update": "Worker B closed both findings clean; worker C final review pending",
+      "evidence_ref_head": "3f22c1d2033e32679cc768bec229d8ddc4e3d538",
+      "evidence_ref_failure": "Later app evidence update_ref returned transient GraphQL Something went wrong; not an engine403",
+      "backup_plan": "Root can copy final reviewable artifacts to existing authorized app evidence branch through Contents API; no engine publication/access-control workaround"
     },
     "worker_b_6033": {
       "issue": 6033,
       "owner": "worker_b",
       "claimed_at": "2026-11-29T22:27:53Z",
       "assignee": "yom-chadash",
-      "status": "Production and translation WIP backed up; tests being prepared; no PR",
+      "status": "Draft6368 published withrun-ci; actual CI pending",
       "scope": "Explicit action into general settings through existing protected navigation; preserve existing local hide behavior",
-      "head_prefix": "8d36b98d"
+      "head_prefix": "506e",
+      "new_cases_prepared": 10,
+      "pr": 6368,
+      "pr_head": "582786e17ada72673f6e883b4009f926c100326f"
+    },
+    "worker_b_4165": {
+      "issue": 4165,
+      "owner": "worker_b",
+      "assignee": "yom-chadash",
+      "claimed_at": "2026-11-29T23:10:09Z",
+      "preflight": "Fresh open/unassigned,zero comments,no numeric or semantic openPR coverage",
+      "status": "Scoped implementation planning",
+      "scope": "Versioned portable workspace share link with official bookIDs and reading locations only; preview before creating new workspace, preserve current workspace; do not serialize local full workspace JSON/file paths"
+    },
+    "worker_c_6029": {
+      "issue": 6029,
+      "status": "Preflight complete; data role contract missing, no safe general code fix proven",
+      "source": "worker_c current Generator/LinkTypes/query review",
+      "finding": "Provenance0/1/2 and source base_text_titles do not establish per-link base-vs-citation role.REFERENCE/OTHER/RELATED are bidirectional;LINKER is directional but not returned by reverse query. Local anchor proves one mention only.",
+      "example": "Beit Yosef→Tur vs cited Maharik; rejected title heuristic6214 remains rejected",
+      "required": "Explicit source/citation role data contract with producer and consumer evidence",
+      "code_or_pr_created": false
+    },
+    "worker_c_6162_sub2": {
+      "issue": 6162,
+      "subscope": 2,
+      "owner": "worker_c",
+      "status": "Resuming hover-preview implementation from documented cache draft",
+      "scope": "Tab hover preview with bounded cache and explicit image/resource ownership"
+    },
+    "worker_a_4449": {
+      "issue": 4449,
+      "owner": "worker_a",
+      "status": "Fresh ownership check and claim next",
+      "scope": "Optional bookshelf view using existing design tokens, preserve open/select/keyboard card behavior",
+      "preflight": "Worker A fresh open/unassigned and semantic search found no coverage; numeric library1777 is unrelated"
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
@@ -19280,10 +19497,9 @@
     },
     "late_discovered": 3,
     "late_triage_completed": 3,
-    "total_preflight_completed": 249,
+    "total_preflight_completed": 250,
     "late_pending": [],
     "continuing_pending": [
-      6345,
       6346,
       6349
     ],
@@ -20632,14 +20848,27 @@
       "code": "Worker A verified setting/guard absent from dev341c5b72; no feature integration."
     }
   ],
-  "additional_ownership_changes": [
-    {
+  "additional_ownership_changes": {
+    "0": {
       "issue": 6236,
       "assignee": "dudua99",
       "status": "Excluded from implementation after fresh ownership check",
       "updated_at": "2026-11-29T12:08:23Z"
+    },
+    "4383": {
+      "assignee": "yom-chadash",
+      "assigned_at": "2026-11-29T20:21:41Z",
+      "source": "worker_b live events",
+      "assignment_by_our_team": false,
+      "status": "Existing external work; do not duplicate"
+    },
+    "4901": {
+      "assignee": "Y-PLONI",
+      "assigned_at": "2026-11-29T21:04:30Z",
+      "source": "worker_b live issue events",
+      "status": "Existing external undertaking; do not duplicate"
     }
-  ],
+  },
   "late_discovered_issues": {
     "as_of": "2026-11-29 13:52:13 UTC",
     "issues": [
@@ -21384,93 +21613,92 @@
     }
   },
   "ready_ci_metadata_audit": {
-    "as_of": "2026-11-29 22:00:45 UTC",
+    "as_of": "2026-11-29 23:01:27 UTC",
     "count": 43,
     "rows": [
       {
         "repo": "Otzaria/otzaria",
         "number": 6225,
         "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
-        "run_count": 8,
         "runs": [
           {
             "id": 46223672376,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "created_at": "2026-11-29T04:11:11Z"
           },
           {
             "id": 46223672339,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "created_at": "2026-11-29T04:11:11Z"
           },
           {
             "id": 46223672312,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "created_at": "2026-11-29T04:11:11Z"
           },
           {
             "id": 46223672252,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "created_at": "2026-11-29T04:11:11Z"
           },
           {
             "id": 46223672211,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "created_at": "2026-11-29T04:11:11Z"
           },
           {
             "id": 46223671360,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "created_at": "2026-11-29T04:11:10Z"
           },
           {
             "id": 46223671329,
             "name": "Windows WebView2 Smoke",
             "event": "pull_request",
-            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "created_at": "2026-11-29T04:11:10Z"
           },
           {
             "id": 46223671295,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
             "created_at": "2026-11-29T04:11:10Z"
           }
         ],
@@ -21481,86 +21709,85 @@
         "repo": "Otzaria/otzaria",
         "number": 6224,
         "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
-        "run_count": 8,
         "runs": [
           {
             "id": 46235695017,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "created_at": "2026-11-29T06:56:08Z"
           },
           {
             "id": 46223548890,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "created_at": "2026-11-29T04:09:34Z"
           },
           {
             "id": 46223548519,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "created_at": "2026-11-29T04:09:33Z"
           },
           {
             "id": 46223548508,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "created_at": "2026-11-29T04:09:33Z"
           },
           {
             "id": 46223548490,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "created_at": "2026-11-29T04:09:33Z"
           },
           {
             "id": 46223538569,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "created_at": "2026-11-29T04:09:25Z"
           },
           {
             "id": 46223538473,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "created_at": "2026-11-29T04:09:25Z"
           },
           {
             "id": 46223538407,
             "name": "Windows WebView2 Smoke",
             "event": "pull_request",
-            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
             "created_at": "2026-11-29T04:09:25Z"
           }
         ],
@@ -21571,156 +21798,155 @@
         "repo": "Otzaria/otzaria",
         "number": 6223,
         "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
-        "run_count": 15,
         "runs": [
           {
             "id": 46285491416,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "created_at": "2026-11-29T16:42:13Z"
           },
           {
             "id": 46282793420,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "created_at": "2026-11-29T16:13:35Z"
           },
           {
             "id": 46282793377,
             "name": "Installed plugin resource scenario",
             "event": "pull_request",
-            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "created_at": "2026-11-29T16:13:35Z"
           },
           {
             "id": 46282793367,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "created_at": "2026-11-29T16:13:35Z"
           },
           {
             "id": 46282793300,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "created_at": "2026-11-29T16:13:35Z"
           },
           {
             "id": 46282793292,
             "name": "Apple native smoke (WebView and installed PDF)",
             "event": "pull_request",
-            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "created_at": "2026-11-29T16:13:35Z"
           },
           {
             "id": 46282793287,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "created_at": "2026-11-29T16:13:35Z"
           },
           {
             "id": 46282793274,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "created_at": "2026-11-29T16:13:35Z"
           },
           {
             "id": 46282793272,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "created_at": "2026-11-29T16:13:35Z"
           },
           {
             "id": 46282793247,
             "name": "Installed plugin Android lifecycle and PDF runtime",
             "event": "pull_request",
-            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "created_at": "2026-11-29T16:13:35Z"
           },
           {
             "id": 46282793239,
             "name": "Installed plugin resource scenario (Linux WPE)",
             "event": "pull_request",
-            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "created_at": "2026-11-29T16:13:35Z"
           },
           {
             "id": 46282793226,
             "name": "Performance probe tools",
             "event": "pull_request",
-            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "created_at": "2026-11-29T16:13:35Z"
           },
           {
             "id": 46282793213,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "created_at": "2026-11-29T16:13:35Z"
           },
           {
             "id": 46282793209,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "created_at": "2026-11-29T16:13:35Z"
           },
           {
             "id": 46282790652,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
             "created_at": "2026-11-29T16:13:34Z"
           }
         ],
@@ -21731,76 +21957,75 @@
         "repo": "Otzaria/otzaria",
         "number": 6222,
         "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
-        "run_count": 7,
         "runs": [
           {
             "id": 46235776370,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
             "created_at": "2026-11-29T06:57:18Z"
           },
           {
             "id": 46222040385,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
             "created_at": "2026-11-29T03:48:56Z"
           },
           {
             "id": 46222040168,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
             "created_at": "2026-11-29T03:48:56Z"
           },
           {
             "id": 46222040135,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
             "created_at": "2026-11-29T03:48:56Z"
           },
           {
             "id": 46222040094,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
             "created_at": "2026-11-29T03:48:56Z"
           },
           {
             "id": 46222033938,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
             "created_at": "2026-11-29T03:48:50Z"
           },
           {
             "id": 46222033914,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
             "created_at": "2026-11-29T03:48:50Z"
           }
         ],
@@ -21811,106 +22036,105 @@
         "repo": "Otzaria/otzaria",
         "number": 6221,
         "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
-        "run_count": 10,
         "runs": [
           {
             "id": 46235691816,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "created_at": "2026-11-29T06:56:05Z"
           },
           {
             "id": 46220720362,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "created_at": "2026-11-29T03:31:03Z"
           },
           {
             "id": 46220720117,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "created_at": "2026-11-29T03:31:03Z"
           },
           {
             "id": 46220720109,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "created_at": "2026-11-29T03:31:03Z"
           },
           {
             "id": 46220720090,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "created_at": "2026-11-29T03:31:03Z"
           },
           {
             "id": 46220712705,
             "name": "Installed plugin Android lifecycle and PDF runtime",
             "event": "pull_request",
-            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "created_at": "2026-11-29T03:30:57Z"
           },
           {
             "id": 46220712682,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "created_at": "2026-11-29T03:30:57Z"
           },
           {
             "id": 46220712673,
             "name": "Installed plugin resource scenario (Linux WPE)",
             "event": "pull_request",
-            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "created_at": "2026-11-29T03:30:57Z"
           },
           {
             "id": 46220712662,
             "name": "Installed plugin resource scenario",
             "event": "pull_request",
-            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "created_at": "2026-11-29T03:30:57Z"
           },
           {
             "id": 46220712612,
             "name": "Apple native smoke (WebView and installed PDF)",
             "event": "pull_request",
-            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
             "created_at": "2026-11-29T03:30:57Z"
           }
         ],
@@ -21921,126 +22145,125 @@
         "repo": "Otzaria/otzaria",
         "number": 6220,
         "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
-        "run_count": 12,
         "runs": [
           {
             "id": 46239372475,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "created_at": "2026-11-29T07:44:33Z"
           },
           {
             "id": 46237217400,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "created_at": "2026-11-29T07:16:16Z"
           },
           {
             "id": 46237217358,
             "name": "Performance probe tools",
             "event": "pull_request",
-            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "created_at": "2026-11-29T07:16:16Z"
           },
           {
             "id": 46237217326,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "created_at": "2026-11-29T07:16:16Z"
           },
           {
             "id": 46237217324,
             "name": "Apple native smoke (WebView and installed PDF)",
             "event": "pull_request",
-            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "created_at": "2026-11-29T07:16:16Z"
           },
           {
             "id": 46237217299,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "created_at": "2026-11-29T07:16:16Z"
           },
           {
             "id": 46237217287,
             "name": "Installed plugin Android lifecycle and PDF runtime",
             "event": "pull_request",
-            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "created_at": "2026-11-29T07:16:16Z"
           },
           {
             "id": 46237217285,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "created_at": "2026-11-29T07:16:16Z"
           },
           {
             "id": 46237217281,
             "name": "Installed plugin resource scenario (Linux WPE)",
             "event": "pull_request",
-            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "created_at": "2026-11-29T07:16:16Z"
           },
           {
             "id": 46237217262,
             "name": "Installed plugin resource scenario",
             "event": "pull_request",
-            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "created_at": "2026-11-29T07:16:16Z"
           },
           {
             "id": 46237217260,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "created_at": "2026-11-29T07:16:16Z"
           },
           {
             "id": 46237215532,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
             "created_at": "2026-11-29T07:16:14Z"
           }
         ],
@@ -22051,66 +22274,65 @@
         "repo": "Otzaria/otzaria",
         "number": 6217,
         "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
-        "run_count": 6,
         "runs": [
           {
             "id": 46235772609,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
             "created_at": "2026-11-29T06:57:15Z"
           },
           {
             "id": 46219119683,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
             "created_at": "2026-11-29T03:10:13Z"
           },
           {
             "id": 46219119364,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
             "created_at": "2026-11-29T03:10:13Z"
           },
           {
             "id": 46219119250,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
             "created_at": "2026-11-29T03:10:13Z"
           },
           {
             "id": 46219119199,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
             "created_at": "2026-11-29T03:10:13Z"
           },
           {
             "id": 46219110708,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
             "created_at": "2026-11-29T03:10:07Z"
           }
         ],
@@ -22121,76 +22343,75 @@
         "repo": "Otzaria/otzaria",
         "number": 6216,
         "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
-        "run_count": 7,
         "runs": [
           {
             "id": 46235689063,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
             "created_at": "2026-11-29T06:56:02Z"
           },
           {
             "id": 46218644184,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
             "created_at": "2026-11-29T03:04:00Z"
           },
           {
             "id": 46218643915,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
             "created_at": "2026-11-29T03:04:00Z"
           },
           {
             "id": 46218643821,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
             "created_at": "2026-11-29T03:04:00Z"
           },
           {
             "id": 46218643816,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
             "created_at": "2026-11-29T03:04:00Z"
           },
           {
             "id": 46218640126,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
             "created_at": "2026-11-29T03:03:56Z"
           },
           {
             "id": 46218640009,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
             "created_at": "2026-11-29T03:03:56Z"
           }
         ],
@@ -22201,86 +22422,85 @@
         "repo": "Otzaria/otzaria",
         "number": 6215,
         "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
-        "run_count": 8,
         "runs": [
           {
             "id": 46218027369,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "created_at": "2026-11-29T02:55:52Z"
           },
           {
             "id": 46218027368,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "created_at": "2026-11-29T02:55:52Z"
           },
           {
             "id": 46218026829,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "created_at": "2026-11-29T02:55:52Z"
           },
           {
             "id": 46218026789,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "created_at": "2026-11-29T02:55:52Z"
           },
           {
             "id": 46218026767,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "created_at": "2026-11-29T02:55:52Z"
           },
           {
             "id": 46218016407,
             "name": "Windows WebView2 Smoke",
             "event": "pull_request",
-            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "created_at": "2026-11-29T02:55:43Z"
           },
           {
             "id": 46218015683,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "created_at": "2026-11-29T02:55:43Z"
           },
           {
             "id": 46218015680,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
             "created_at": "2026-11-29T02:55:43Z"
           }
         ],
@@ -22291,126 +22511,125 @@
         "repo": "Otzaria/otzaria",
         "number": 6212,
         "head": "110befba42b58814127caf681cb4acea1f7b2f93",
-        "run_count": 12,
         "runs": [
           {
             "id": 46235768397,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "created_at": "2026-11-29T06:57:11Z"
           },
           {
             "id": 46216602684,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "created_at": "2026-11-29T02:36:37Z"
           },
           {
             "id": 46216602302,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "created_at": "2026-11-29T02:36:37Z"
           },
           {
             "id": 46216602276,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "created_at": "2026-11-29T02:36:37Z"
           },
           {
             "id": 46216602274,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "created_at": "2026-11-29T02:36:37Z"
           },
           {
             "id": 46216589276,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "created_at": "2026-11-29T02:36:27Z"
           },
           {
             "id": 46216589208,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "created_at": "2026-11-29T02:36:27Z"
           },
           {
             "id": 46216589098,
             "name": "Performance probe tools",
             "event": "pull_request",
-            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "created_at": "2026-11-29T02:36:27Z"
           },
           {
             "id": 46216589090,
             "name": "Apple native smoke (WebView and installed PDF)",
             "event": "pull_request",
-            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "created_at": "2026-11-29T02:36:27Z"
           },
           {
             "id": 46216589079,
             "name": "Installed plugin Android lifecycle and PDF runtime",
             "event": "pull_request",
-            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "created_at": "2026-11-29T02:36:27Z"
           },
           {
             "id": 46216589075,
             "name": "Installed plugin resource scenario",
             "event": "pull_request",
-            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "created_at": "2026-11-29T02:36:27Z"
           },
           {
             "id": 46216589053,
             "name": "Installed plugin resource scenario (Linux WPE)",
             "event": "pull_request",
-            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "110befba42b58814127caf681cb4acea1f7b2f93",
             "created_at": "2026-11-29T02:36:27Z"
           }
         ],
@@ -22421,106 +22640,105 @@
         "repo": "Otzaria/otzaria",
         "number": 6210,
         "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
-        "run_count": 10,
         "runs": [
           {
             "id": 46277731207,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "created_at": "2026-11-29T15:19:11Z"
           },
           {
             "id": 46275364902,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "created_at": "2026-11-29T14:54:05Z"
           },
           {
             "id": 46275364873,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "created_at": "2026-11-29T14:54:04Z"
           },
           {
             "id": 46275364855,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "created_at": "2026-11-29T14:54:04Z"
           },
           {
             "id": 46275364794,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "created_at": "2026-11-29T14:54:04Z"
           },
           {
             "id": 46275364779,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "created_at": "2026-11-29T14:54:04Z"
           },
           {
             "id": 46275364772,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "created_at": "2026-11-29T14:54:04Z"
           },
           {
             "id": 46275364763,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "created_at": "2026-11-29T14:54:04Z"
           },
           {
             "id": 46275364754,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "created_at": "2026-11-29T14:54:04Z"
           },
           {
             "id": 46275362688,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
             "created_at": "2026-11-29T14:54:03Z"
           }
         ],
@@ -22531,86 +22749,85 @@
         "repo": "Otzaria/otzaria",
         "number": 6208,
         "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
-        "run_count": 8,
         "runs": [
           {
             "id": 46216151624,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "created_at": "2026-11-29T02:30:57Z"
           },
           {
             "id": 46214367134,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "created_at": "2026-11-29T02:08:11Z"
           },
           {
             "id": 46214366795,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "created_at": "2026-11-29T02:08:11Z"
           },
           {
             "id": 46214366721,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "created_at": "2026-11-29T02:08:11Z"
           },
           {
             "id": 46214366718,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "created_at": "2026-11-29T02:08:11Z"
           },
           {
             "id": 46214363058,
             "name": "Windows WebView2 Smoke",
             "event": "pull_request",
-            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "created_at": "2026-11-29T02:08:08Z"
           },
           {
             "id": 46214362887,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "created_at": "2026-11-29T02:08:08Z"
           },
           {
             "id": 46214362875,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
             "created_at": "2026-11-29T02:08:08Z"
           }
         ],
@@ -22621,76 +22838,75 @@
         "repo": "Otzaria/otzaria",
         "number": 6207,
         "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
-        "run_count": 7,
         "runs": [
           {
             "id": 46214190750,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
             "created_at": "2026-11-29T02:05:57Z"
           },
           {
             "id": 46214190749,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
             "created_at": "2026-11-29T02:05:57Z"
           },
           {
             "id": 46214190748,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
             "created_at": "2026-11-29T02:05:57Z"
           },
           {
             "id": 46214190707,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
             "created_at": "2026-11-29T02:05:57Z"
           },
           {
             "id": 46214190666,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
             "created_at": "2026-11-29T02:05:57Z"
           },
           {
             "id": 46214189886,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
             "status": "completed",
             "conclusion": "success",
             "attempt": 3,
+            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
             "created_at": "2026-11-29T02:05:56Z"
           },
           {
             "id": 46214189816,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
             "created_at": "2026-11-29T02:05:56Z"
           }
         ],
@@ -22701,86 +22917,85 @@
         "repo": "Otzaria/otzaria",
         "number": 6205,
         "head": "63e47b5da148eba210c58f10a91e93794de61908",
-        "run_count": 8,
         "runs": [
           {
             "id": 46213907635,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "created_at": "2026-11-29T02:02:22Z"
           },
           {
             "id": 46212470316,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "created_at": "2026-11-29T01:43:11Z"
           },
           {
             "id": 46212470309,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "created_at": "2026-11-29T01:43:11Z"
           },
           {
             "id": 46212470289,
             "name": "Windows WebView2 Smoke",
             "event": "pull_request",
-            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "created_at": "2026-11-29T01:43:11Z"
           },
           {
             "id": 46212470272,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "created_at": "2026-11-29T01:43:11Z"
           },
           {
             "id": 46212470228,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "created_at": "2026-11-29T01:43:11Z"
           },
           {
             "id": 46212470216,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "created_at": "2026-11-29T01:43:11Z"
           },
           {
             "id": 46212470093,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "63e47b5da148eba210c58f10a91e93794de61908",
             "created_at": "2026-11-29T01:43:11Z"
           }
         ],
@@ -22791,76 +23006,75 @@
         "repo": "Otzaria/otzaria",
         "number": 6204,
         "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
-        "run_count": 7,
         "runs": [
           {
             "id": 46214960894,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
             "created_at": "2026-11-29T02:15:44Z"
           },
           {
             "id": 46213520666,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
             "created_at": "2026-11-29T01:57:23Z"
           },
           {
             "id": 46213520604,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
             "created_at": "2026-11-29T01:57:23Z"
           },
           {
             "id": 46213520587,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
             "created_at": "2026-11-29T01:57:23Z"
           },
           {
             "id": 46213520583,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
             "created_at": "2026-11-29T01:57:23Z"
           },
           {
             "id": 46213520581,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
             "created_at": "2026-11-29T01:57:23Z"
           },
           {
             "id": 46213518397,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
             "created_at": "2026-11-29T01:57:21Z"
           }
         ],
@@ -22871,66 +23085,65 @@
         "repo": "Otzaria/otzaria",
         "number": 6202,
         "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
-        "run_count": 6,
         "runs": [
           {
             "id": 46209236889,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
             "created_at": "2026-11-29T01:01:53Z"
           },
           {
             "id": 46209236854,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
             "created_at": "2026-11-29T01:01:52Z"
           },
           {
             "id": 46209236545,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
             "created_at": "2026-11-29T01:01:52Z"
           },
           {
             "id": 46209236491,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
             "created_at": "2026-11-29T01:01:52Z"
           },
           {
             "id": 46209236422,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
             "created_at": "2026-11-29T01:01:52Z"
           },
           {
             "id": 46209232740,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
             "status": "completed",
             "conclusion": "success",
             "attempt": 3,
+            "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
             "created_at": "2026-11-29T01:01:50Z"
           }
         ],
@@ -22941,7 +23154,6 @@
         "repo": "Otzaria/flutter-quill",
         "number": 1,
         "head": "de9bf2658dddd5bea63f895d6cab3691323a0c9f",
-        "run_count": 0,
         "runs": [],
         "bad": [],
         "pending": []
@@ -22950,76 +23162,75 @@
         "repo": "Otzaria/otzaria",
         "number": 6243,
         "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
-        "run_count": 7,
         "runs": [
           {
             "id": 46242033394,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
             "created_at": "2026-11-29T08:19:17Z"
           },
           {
             "id": 46240449405,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
             "created_at": "2026-11-29T07:59:12Z"
           },
           {
             "id": 46240449264,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
             "created_at": "2026-11-29T07:59:12Z"
           },
           {
             "id": 46240449261,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
             "created_at": "2026-11-29T07:59:12Z"
           },
           {
             "id": 46240449161,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
             "created_at": "2026-11-29T07:59:12Z"
           },
           {
             "id": 46240441710,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
             "created_at": "2026-11-29T07:59:05Z"
           },
           {
             "id": 46240441685,
             "name": "Windows WebView2 Smoke",
             "event": "pull_request",
-            "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
             "created_at": "2026-11-29T07:59:05Z"
           }
         ],
@@ -23030,76 +23241,75 @@
         "repo": "Otzaria/otzaria",
         "number": 6244,
         "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
-        "run_count": 7,
         "runs": [
           {
             "id": 46256009651,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
             "created_at": "2026-11-29T11:11:32Z"
           },
           {
             "id": 46254242861,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
             "created_at": "2026-11-29T10:50:08Z"
           },
           {
             "id": 46254242436,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
             "created_at": "2026-11-29T10:50:07Z"
           },
           {
             "id": 46254242426,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
             "created_at": "2026-11-29T10:50:07Z"
           },
           {
             "id": 46254242419,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
             "created_at": "2026-11-29T10:50:07Z"
           },
           {
             "id": 46253950757,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
             "created_at": "2026-11-29T10:46:25Z"
           },
           {
             "id": 46253950617,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
             "created_at": "2026-11-29T10:46:25Z"
           }
         ],
@@ -23110,76 +23320,75 @@
         "repo": "Otzaria/otzaria",
         "number": 6251,
         "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
-        "run_count": 7,
         "runs": [
           {
             "id": 46248366542,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
             "created_at": "2026-11-29T09:37:59Z"
           },
           {
             "id": 46246717959,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
             "created_at": "2026-11-29T09:18:08Z"
           },
           {
             "id": 46246717750,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
             "created_at": "2026-11-29T09:18:08Z"
           },
           {
             "id": 46246717749,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
             "created_at": "2026-11-29T09:18:08Z"
           },
           {
             "id": 46246717704,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
             "created_at": "2026-11-29T09:18:08Z"
           },
           {
             "id": 46246703049,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
             "created_at": "2026-11-29T09:17:57Z"
           },
           {
             "id": 46246703025,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
             "created_at": "2026-11-29T09:17:57Z"
           }
         ],
@@ -23190,76 +23399,75 @@
         "repo": "Otzaria/otzaria",
         "number": 6254,
         "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
-        "run_count": 7,
         "runs": [
           {
             "id": 46249902926,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
             "created_at": "2026-11-29T09:57:18Z"
           },
           {
             "id": 46247696861,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
             "created_at": "2026-11-29T09:30:07Z"
           },
           {
             "id": 46247696778,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
             "created_at": "2026-11-29T09:30:06Z"
           },
           {
             "id": 46247696751,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
             "created_at": "2026-11-29T09:30:06Z"
           },
           {
             "id": 46247696587,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
             "created_at": "2026-11-29T09:30:06Z"
           },
           {
             "id": 46247696340,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
             "created_at": "2026-11-29T09:30:06Z"
           },
           {
             "id": 46247696329,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 2,
+            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
             "created_at": "2026-11-29T09:30:06Z"
           }
         ],
@@ -23270,76 +23478,75 @@
         "repo": "Otzaria/otzaria",
         "number": 6259,
         "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
-        "run_count": 7,
         "runs": [
           {
             "id": 46257189141,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
             "created_at": "2026-11-29T11:25:42Z"
           },
           {
             "id": 46254573510,
             "name": "Windows personal-book scan I/O regression",
             "event": "pull_request",
-            "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
             "created_at": "2026-11-29T10:54:15Z"
           },
           {
             "id": 46254573459,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
             "created_at": "2026-11-29T10:54:15Z"
           },
           {
             "id": 46254573436,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
             "created_at": "2026-11-29T10:54:15Z"
           },
           {
             "id": 46254573429,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
             "created_at": "2026-11-29T10:54:15Z"
           },
           {
             "id": 46254573401,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
             "created_at": "2026-11-29T10:54:15Z"
           },
           {
             "id": 46254572621,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
             "created_at": "2026-11-29T10:54:14Z"
           }
         ],
@@ -23350,106 +23557,105 @@
         "repo": "Otzaria/otzaria",
         "number": 6268,
         "head": "9365b985b4544af9e95fac9279d530256eae57b2",
-        "run_count": 10,
         "runs": [
           {
             "id": 46277228649,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "created_at": "2026-11-29T15:13:54Z"
           },
           {
             "id": 46275286746,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "created_at": "2026-11-29T14:53:11Z"
           },
           {
             "id": 46275286745,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "created_at": "2026-11-29T14:53:11Z"
           },
           {
             "id": 46275286731,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "created_at": "2026-11-29T14:53:11Z"
           },
           {
             "id": 46275286726,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "created_at": "2026-11-29T14:53:11Z"
           },
           {
             "id": 46275286725,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "created_at": "2026-11-29T14:53:11Z"
           },
           {
             "id": 46275286715,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "created_at": "2026-11-29T14:53:11Z"
           },
           {
             "id": 46275286711,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "created_at": "2026-11-29T14:53:11Z"
           },
           {
             "id": 46275286707,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "created_at": "2026-11-29T14:53:11Z"
           },
           {
             "id": 46275284279,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9365b985b4544af9e95fac9279d530256eae57b2",
             "created_at": "2026-11-29T14:53:09Z"
           }
         ],
@@ -23460,106 +23666,105 @@
         "repo": "Otzaria/otzaria",
         "number": 6273,
         "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
-        "run_count": 10,
         "runs": [
           {
             "id": 46277420869,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "created_at": "2026-11-29T15:15:53Z"
           },
           {
             "id": 46275358970,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "created_at": "2026-11-29T14:54:01Z"
           },
           {
             "id": 46275358969,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "created_at": "2026-11-29T14:54:01Z"
           },
           {
             "id": 46275358961,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "created_at": "2026-11-29T14:54:01Z"
           },
           {
             "id": 46275358940,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "created_at": "2026-11-29T14:54:01Z"
           },
           {
             "id": 46275358937,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "created_at": "2026-11-29T14:54:01Z"
           },
           {
             "id": 46275358935,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "created_at": "2026-11-29T14:54:01Z"
           },
           {
             "id": 46275358896,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "created_at": "2026-11-29T14:54:01Z"
           },
           {
             "id": 46275358891,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "created_at": "2026-11-29T14:54:01Z"
           },
           {
             "id": 46275357240,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
             "created_at": "2026-11-29T14:53:59Z"
           }
         ],
@@ -23570,96 +23775,95 @@
         "repo": "Otzaria/otzaria",
         "number": 6278,
         "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
-        "run_count": 9,
         "runs": [
           {
             "id": 46276940841,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "created_at": "2026-11-29T15:10:55Z"
           },
           {
             "id": 46275148576,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "created_at": "2026-11-29T14:51:41Z"
           },
           {
             "id": 46275148568,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "created_at": "2026-11-29T14:51:41Z"
           },
           {
             "id": 46275148474,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "created_at": "2026-11-29T14:51:41Z"
           },
           {
             "id": 46275148466,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "created_at": "2026-11-29T14:51:41Z"
           },
           {
             "id": 46275148457,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "created_at": "2026-11-29T14:51:41Z"
           },
           {
             "id": 46275148447,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "created_at": "2026-11-29T14:51:41Z"
           },
           {
             "id": 46275148428,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "created_at": "2026-11-29T14:51:41Z"
           },
           {
             "id": 46275146082,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
             "created_at": "2026-11-29T14:51:40Z"
           }
         ],
@@ -23670,26 +23874,25 @@
         "repo": "Otzaria/otzaria-library",
         "number": 1707,
         "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
-        "run_count": 2,
         "runs": [
           {
             "id": 46264214626,
             "name": "Validate ForDB book names",
             "event": "pull_request",
-            "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
             "created_at": "2026-11-29T12:48:53Z"
           },
           {
             "id": 46264214608,
             "name": "Python tests",
             "event": "pull_request",
-            "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
             "created_at": "2026-11-29T12:48:53Z"
           }
         ],
@@ -23700,26 +23903,25 @@
         "repo": "Otzaria/otzaria-library",
         "number": 1716,
         "head": "58d569ab9a2897c966829ee7047d499c0a762804",
-        "run_count": 2,
         "runs": [
           {
             "id": 46267663886,
             "name": "Python tests",
             "event": "pull_request",
-            "head": "58d569ab9a2897c966829ee7047d499c0a762804",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "58d569ab9a2897c966829ee7047d499c0a762804",
             "created_at": "2026-11-29T13:28:50Z"
           },
           {
             "id": 46267663806,
             "name": "Validate ForDB book names",
             "event": "pull_request",
-            "head": "58d569ab9a2897c966829ee7047d499c0a762804",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "58d569ab9a2897c966829ee7047d499c0a762804",
             "created_at": "2026-11-29T13:28:50Z"
           }
         ],
@@ -23730,26 +23932,25 @@
         "repo": "Otzaria/otzaria-library",
         "number": 1722,
         "head": "4285952891425a561c02e55710205e860bd786a2",
-        "run_count": 2,
         "runs": [
           {
             "id": 46268924996,
             "name": "Python tests",
             "event": "pull_request",
-            "head": "4285952891425a561c02e55710205e860bd786a2",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4285952891425a561c02e55710205e860bd786a2",
             "created_at": "2026-11-29T13:43:01Z"
           },
           {
             "id": 46268924990,
             "name": "Validate ForDB book names",
             "event": "pull_request",
-            "head": "4285952891425a561c02e55710205e860bd786a2",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4285952891425a561c02e55710205e860bd786a2",
             "created_at": "2026-11-29T13:43:01Z"
           }
         ],
@@ -23760,96 +23961,95 @@
         "repo": "Otzaria/otzaria",
         "number": 6290,
         "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
-        "run_count": 9,
         "runs": [
           {
             "id": 46304635018,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "created_at": "2026-11-29T20:06:47Z"
           },
           {
             "id": 46302363099,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "created_at": "2026-11-29T19:42:09Z"
           },
           {
             "id": 46302363087,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "created_at": "2026-11-29T19:42:09Z"
           },
           {
             "id": 46302363060,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "created_at": "2026-11-29T19:42:09Z"
           },
           {
             "id": 46302363051,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "created_at": "2026-11-29T19:42:09Z"
           },
           {
             "id": 46302363023,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "created_at": "2026-11-29T19:42:09Z"
           },
           {
             "id": 46302363022,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "created_at": "2026-11-29T19:42:09Z"
           },
           {
             "id": 46302363013,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "created_at": "2026-11-29T19:42:09Z"
           },
           {
             "id": 46302360737,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
             "created_at": "2026-11-29T19:42:08Z"
           }
         ],
@@ -23860,106 +24060,105 @@
         "repo": "Otzaria/otzaria",
         "number": 6296,
         "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
-        "run_count": 10,
         "runs": [
           {
             "id": 46287481137,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "created_at": "2026-11-29T17:03:56Z"
           },
           {
             "id": 46285764513,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "created_at": "2026-11-29T16:45:11Z"
           },
           {
             "id": 46285764481,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "created_at": "2026-11-29T16:45:11Z"
           },
           {
             "id": 46285764472,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "created_at": "2026-11-29T16:45:11Z"
           },
           {
             "id": 46285764461,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "created_at": "2026-11-29T16:45:11Z"
           },
           {
             "id": 46285764459,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "created_at": "2026-11-29T16:45:11Z"
           },
           {
             "id": 46285764446,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "created_at": "2026-11-29T16:45:11Z"
           },
           {
             "id": 46285764443,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "created_at": "2026-11-29T16:45:11Z"
           },
           {
             "id": 46285764437,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "created_at": "2026-11-29T16:45:11Z"
           },
           {
             "id": 46285761815,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
             "created_at": "2026-11-29T16:45:10Z"
           }
         ],
@@ -23970,96 +24169,95 @@
         "repo": "Otzaria/otzaria",
         "number": 6298,
         "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
-        "run_count": 9,
         "runs": [
           {
             "id": 46280331534,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "created_at": "2026-11-29T15:46:59Z"
           },
           {
             "id": 46278374786,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "created_at": "2026-11-29T15:25:55Z"
           },
           {
             "id": 46278374733,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "created_at": "2026-11-29T15:25:55Z"
           },
           {
             "id": 46278374725,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "created_at": "2026-11-29T15:25:55Z"
           },
           {
             "id": 46278374714,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "created_at": "2026-11-29T15:25:55Z"
           },
           {
             "id": 46278374676,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "created_at": "2026-11-29T15:25:54Z"
           },
           {
             "id": 46278374650,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "created_at": "2026-11-29T15:25:54Z"
           },
           {
             "id": 46278374635,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "created_at": "2026-11-29T15:25:54Z"
           },
           {
             "id": 46278370966,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
             "created_at": "2026-11-29T15:25:52Z"
           }
         ],
@@ -24070,26 +24268,25 @@
         "repo": "Otzaria/SeforimLibrary",
         "number": 168,
         "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
-        "run_count": 2,
         "runs": [
           {
             "id": 46282407272,
             "name": "contract",
             "event": "pull_request",
-            "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
             "created_at": "2026-11-29T16:09:31Z"
           },
           {
             "id": 46282407172,
             "name": "CI - Tests",
             "event": "pull_request",
-            "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
             "created_at": "2026-11-29T16:09:31Z"
           }
         ],
@@ -24100,146 +24297,145 @@
         "repo": "Otzaria/otzaria",
         "number": 6304,
         "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
-        "run_count": 14,
         "runs": [
           {
             "id": 46289205129,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "created_at": "2026-11-29T17:22:08Z"
           },
           {
             "id": 46286188558,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "created_at": "2026-11-29T16:49:55Z"
           },
           {
             "id": 46286188508,
             "name": "Installed plugin resource scenario (Linux WPE)",
             "event": "pull_request",
-            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "created_at": "2026-11-29T16:49:55Z"
           },
           {
             "id": 46286188491,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "created_at": "2026-11-29T16:49:55Z"
           },
           {
             "id": 46286188490,
             "name": "Installed plugin resource scenario",
             "event": "pull_request",
-            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "created_at": "2026-11-29T16:49:55Z"
           },
           {
             "id": 46286188476,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "created_at": "2026-11-29T16:49:55Z"
           },
           {
             "id": 46286188472,
             "name": "Apple native smoke (WebView and installed PDF)",
             "event": "pull_request",
-            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "created_at": "2026-11-29T16:49:55Z"
           },
           {
             "id": 46286188464,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "created_at": "2026-11-29T16:49:55Z"
           },
           {
             "id": 46286188450,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "created_at": "2026-11-29T16:49:55Z"
           },
           {
             "id": 46286188444,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "created_at": "2026-11-29T16:49:55Z"
           },
           {
             "id": 46286188436,
             "name": "Installed plugin Android lifecycle and PDF runtime",
             "event": "pull_request",
-            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "created_at": "2026-11-29T16:49:55Z"
           },
           {
             "id": 46286188411,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "created_at": "2026-11-29T16:49:55Z"
           },
           {
             "id": 46286188407,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "created_at": "2026-11-29T16:49:55Z"
           },
           {
             "id": 46286186679,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
             "created_at": "2026-11-29T16:49:53Z"
           }
         ],
@@ -24250,96 +24446,95 @@
         "repo": "Otzaria/otzaria",
         "number": 6310,
         "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
-        "run_count": 9,
         "runs": [
           {
             "id": 46297271735,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "created_at": "2026-11-29T18:48:06Z"
           },
           {
             "id": 46295334127,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "created_at": "2026-11-29T18:27:30Z"
           },
           {
             "id": 46295334020,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "created_at": "2026-11-29T18:27:29Z"
           },
           {
             "id": 46295333983,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "created_at": "2026-11-29T18:27:29Z"
           },
           {
             "id": 46295333927,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "created_at": "2026-11-29T18:27:29Z"
           },
           {
             "id": 46295333915,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "created_at": "2026-11-29T18:27:29Z"
           },
           {
             "id": 46295333912,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "created_at": "2026-11-29T18:27:29Z"
           },
           {
             "id": 46295333894,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "created_at": "2026-11-29T18:27:29Z"
           },
           {
             "id": 46295330464,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
             "created_at": "2026-11-29T18:27:27Z"
           }
         ],
@@ -24350,106 +24545,105 @@
         "repo": "Otzaria/otzaria",
         "number": 6311,
         "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
-        "run_count": 10,
         "runs": [
           {
             "id": 46293167465,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "created_at": "2026-11-29T18:04:52Z"
           },
           {
             "id": 46291394912,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "created_at": "2026-11-29T17:45:41Z"
           },
           {
             "id": 46291394908,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "created_at": "2026-11-29T17:45:41Z"
           },
           {
             "id": 46291394895,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "created_at": "2026-11-29T17:45:41Z"
           },
           {
             "id": 46291394888,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "created_at": "2026-11-29T17:45:41Z"
           },
           {
             "id": 46291394877,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "created_at": "2026-11-29T17:45:41Z"
           },
           {
             "id": 46291394871,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "created_at": "2026-11-29T17:45:41Z"
           },
           {
             "id": 46291394855,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "created_at": "2026-11-29T17:45:41Z"
           },
           {
             "id": 46291394835,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "created_at": "2026-11-29T17:45:41Z"
           },
           {
             "id": 46291392139,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
             "created_at": "2026-11-29T17:45:39Z"
           }
         ],
@@ -24460,96 +24654,95 @@
         "repo": "Otzaria/otzaria",
         "number": 6314,
         "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
-        "run_count": 9,
         "runs": [
           {
             "id": 46296697947,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "created_at": "2026-11-29T18:41:52Z"
           },
           {
             "id": 46294852601,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "created_at": "2026-11-29T18:22:23Z"
           },
           {
             "id": 46294852597,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "created_at": "2026-11-29T18:22:23Z"
           },
           {
             "id": 46294852590,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "created_at": "2026-11-29T18:22:23Z"
           },
           {
             "id": 46294852586,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "created_at": "2026-11-29T18:22:23Z"
           },
           {
             "id": 46294852560,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "created_at": "2026-11-29T18:22:23Z"
           },
           {
             "id": 46294852542,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "created_at": "2026-11-29T18:22:23Z"
           },
           {
             "id": 46294852534,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "created_at": "2026-11-29T18:22:23Z"
           },
           {
             "id": 46294851284,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
             "created_at": "2026-11-29T18:22:23Z"
           }
         ],
@@ -24560,106 +24753,105 @@
         "repo": "Otzaria/otzaria",
         "number": 6319,
         "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
-        "run_count": 10,
         "runs": [
           {
             "id": 46297844445,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "created_at": "2026-11-29T18:54:19Z"
           },
           {
             "id": 46295749842,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "created_at": "2026-11-29T18:31:48Z"
           },
           {
             "id": 46295749791,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "created_at": "2026-11-29T18:31:48Z"
           },
           {
             "id": 46295749747,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "created_at": "2026-11-29T18:31:48Z"
           },
           {
             "id": 46295749733,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "created_at": "2026-11-29T18:31:48Z"
           },
           {
             "id": 46295749732,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "created_at": "2026-11-29T18:31:48Z"
           },
           {
             "id": 46295749715,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "created_at": "2026-11-29T18:31:48Z"
           },
           {
             "id": 46295749708,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "created_at": "2026-11-29T18:31:48Z"
           },
           {
             "id": 46295749705,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "created_at": "2026-11-29T18:31:48Z"
           },
           {
             "id": 46295747274,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
             "created_at": "2026-11-29T18:31:47Z"
           }
         ],
@@ -24670,106 +24862,105 @@
         "repo": "Otzaria/otzaria",
         "number": 6324,
         "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
-        "run_count": 10,
         "runs": [
           {
             "id": 46304653528,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "created_at": "2026-11-29T20:06:58Z"
           },
           {
             "id": 46301820154,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "created_at": "2026-11-29T19:36:11Z"
           },
           {
             "id": 46301820146,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "created_at": "2026-11-29T19:36:11Z"
           },
           {
             "id": 46301820139,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "created_at": "2026-11-29T19:36:11Z"
           },
           {
             "id": 46301820121,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "created_at": "2026-11-29T19:36:11Z"
           },
           {
             "id": 46301820107,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "created_at": "2026-11-29T19:36:11Z"
           },
           {
             "id": 46301820101,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "created_at": "2026-11-29T19:36:11Z"
           },
           {
             "id": 46301820092,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "created_at": "2026-11-29T19:36:11Z"
           },
           {
             "id": 46301820076,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "created_at": "2026-11-29T19:36:11Z"
           },
           {
             "id": 46301818358,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
             "created_at": "2026-11-29T19:36:10Z"
           }
         ],
@@ -24780,116 +24971,115 @@
         "repo": "Otzaria/otzaria",
         "number": 6325,
         "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
-        "run_count": 11,
         "runs": [
           {
             "id": 46303251577,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "created_at": "2026-11-29T19:51:48Z"
           },
           {
             "id": 46300743350,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "created_at": "2026-11-29T19:24:41Z"
           },
           {
             "id": 46300743180,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "created_at": "2026-11-29T19:24:41Z"
           },
           {
             "id": 46300743140,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "created_at": "2026-11-29T19:24:41Z"
           },
           {
             "id": 46300743123,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "created_at": "2026-11-29T19:24:41Z"
           },
           {
             "id": 46300743112,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "created_at": "2026-11-29T19:24:41Z"
           },
           {
             "id": 46300743049,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "created_at": "2026-11-29T19:24:41Z"
           },
           {
             "id": 46300743048,
             "name": "Windows WebView2 Smoke",
             "event": "pull_request",
-            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "created_at": "2026-11-29T19:24:41Z"
           },
           {
             "id": 46300743030,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "created_at": "2026-11-29T19:24:41Z"
           },
           {
             "id": 46300742997,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "created_at": "2026-11-29T19:24:40Z"
           },
           {
             "id": 46300739766,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
             "created_at": "2026-11-29T19:24:38Z"
           }
         ],
@@ -24900,166 +25090,165 @@
         "repo": "Otzaria/otzaria",
         "number": 6326,
         "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
-        "run_count": 16,
         "runs": [
           {
             "id": 46313093931,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T21:36:33Z"
           },
           {
             "id": 46309323639,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T20:56:38Z"
           },
           {
             "id": 46309323626,
             "name": "Installed plugin Android lifecycle and PDF runtime",
             "event": "pull_request",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T20:56:38Z"
           },
           {
             "id": 46309323612,
             "name": "Installed plugin resource scenario (Linux WPE)",
             "event": "pull_request",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T20:56:38Z"
           },
           {
             "id": 46309323593,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T20:56:38Z"
           },
           {
             "id": 46309323563,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T20:56:38Z"
           },
           {
             "id": 46309323533,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T20:56:38Z"
           },
           {
             "id": 46309323523,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T20:56:38Z"
           },
           {
             "id": 46309323504,
             "name": "Performance probe tools",
             "event": "pull_request",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T20:56:38Z"
           },
           {
             "id": 46309323502,
             "name": "Windows WebView2 Smoke",
             "event": "pull_request",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T20:56:38Z"
           },
           {
             "id": 46309323498,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T20:56:38Z"
           },
           {
             "id": 46309323495,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T20:56:38Z"
           },
           {
             "id": 46309323489,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T20:56:38Z"
           },
           {
             "id": 46309323462,
             "name": "Installed plugin resource scenario",
             "event": "pull_request",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T20:56:38Z"
           },
           {
             "id": 46309323448,
             "name": "Apple native smoke (WebView and installed PDF)",
             "event": "pull_request",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T20:56:38Z"
           },
           {
             "id": 46309321947,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
             "created_at": "2026-11-29T20:56:37Z"
           }
         ],
@@ -25070,16 +25259,15 @@
         "repo": "Otzaria/Otzaria_Website",
         "number": 333,
         "head": "e46a874353ee0c1974df8520f3d2370ad5619f45",
-        "run_count": 1,
         "runs": [
           {
             "id": 46299540422,
             "name": "PR #333",
             "event": "dynamic",
-            "head": "e46a874353ee0c1974df8520f3d2370ad5619f45",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "e46a874353ee0c1974df8520f3d2370ad5619f45",
             "created_at": "2026-11-29T19:12:02Z"
           }
         ],
@@ -25090,26 +25278,25 @@
         "repo": "Otzaria/otzaria-library",
         "number": 1746,
         "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718",
-        "run_count": 2,
         "runs": [
           {
             "id": 46300775599,
             "name": "Python tests",
             "event": "pull_request",
-            "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718",
             "created_at": "2026-11-29T19:25:01Z"
           },
           {
             "id": 46300775572,
             "name": "Validate ForDB book names",
             "event": "pull_request",
-            "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718",
             "created_at": "2026-11-29T19:25:01Z"
           }
         ],
@@ -25120,106 +25307,105 @@
         "repo": "Otzaria/otzaria",
         "number": 6333,
         "head": "94d66a451692734bc421b70deb818d060600dbe5",
-        "run_count": 10,
         "runs": [
           {
             "id": 46310153216,
             "name": "Automerge",
             "event": "pull_request_target",
-            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "status": "completed",
             "conclusion": "skipped",
             "attempt": 1,
+            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "created_at": "2026-11-29T21:05:23Z"
           },
           {
             "id": 46307816773,
             "name": "Goldens Guard",
             "event": "pull_request",
-            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "created_at": "2026-11-29T20:40:21Z"
           },
           {
             "id": 46307816769,
             "name": "Flutter Tests",
             "event": "pull_request",
-            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "created_at": "2026-11-29T20:40:21Z"
           },
           {
             "id": 46307816752,
             "name": "Reporting QA",
             "event": "pull_request",
-            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "created_at": "2026-11-29T20:40:21Z"
           },
           {
             "id": 46307816736,
             "name": "Signing Real Artifacts Smoke",
             "event": "pull_request",
-            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "created_at": "2026-11-29T20:40:21Z"
           },
           {
             "id": 46307816721,
             "name": "Signing Guard",
             "event": "pull_request",
-            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "created_at": "2026-11-29T20:40:21Z"
           },
           {
             "id": 46307816707,
             "name": "Lockfile Guard",
             "event": "pull_request",
-            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "created_at": "2026-11-29T20:40:21Z"
           },
           {
             "id": 46307816701,
             "name": "UI Baseline Guard",
             "event": "pull_request",
-            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "created_at": "2026-11-29T20:40:21Z"
           },
           {
             "id": 46307816697,
             "name": "Signing Native Smoke",
             "event": "pull_request",
-            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "created_at": "2026-11-29T20:40:21Z"
           },
           {
             "id": 46307813650,
             "name": "PR labels",
             "event": "pull_request_target",
-            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1,
+            "head": "94d66a451692734bc421b70deb818d060600dbe5",
             "created_at": "2026-11-29T20:40:19Z"
           }
         ],
@@ -25228,7 +25414,7 @@
       }
     ],
     "errors": [],
-    "method": "Latest created_at then id per workflow_id+event at exact managed head; cancelled superseded runs are not selected when a newer matching workflow exists. Does not replace prior actual-job evidence."
+    "method": "Latest created_at/id per workflow_id+event at each recorded exact head; supplements existing actual-job evidence"
   },
   "latest_file_coverage": {
     "app": {
@@ -25309,6 +25495,19 @@
       "pr": 6297,
       "scope": "Author/category query narrowing verified by worker_c; assigned Y-PLONI"
     },
+    "2858": {
+      "repo": "Otzaria/otzaria",
+      "pr": 6365,
+      "head": "5c4b0f67c7055437291ebe5184b4a0d6cbf51f4f",
+      "status": "Worker B body/file review: both bottomtabs andPDFoutlinepicker throughdest.pageNumber covered externally",
+      "author_reported_tests": 46,
+      "own_execution_claim": false
+    },
+    "2877": {
+      "data_pr": "https://github.com/Otzaria/otzaria-library/pull/1823",
+      "app_pr": "https://github.com/Otzaria/otzaria/pull/6363",
+      "status": "Worker A reviewed both bodies:displayDetails full name/years inpopup, preserve catalog name and biography on demand; no duplicate implementation"
+    },
     "3433": {
       "repo": "Otzaria/otzaria",
       "pr": 6330,
@@ -25357,6 +25556,14 @@
       "merged_at": "2026-11-29T20:44:10Z",
       "scope": "Producer code coverage verified previously; no own relink/import/runtime claim"
     },
+    "4922": {
+      "repo": "Otzaria/toldot-gedolei-yisrael",
+      "pr": 4,
+      "url": "https://github.com/Otzaria/toldot-gedolei-yisrael/pull/4",
+      "scope": "Rabbi Yaakov Yisrael Posen biography correction per family report",
+      "status": "Worker A live ownership+explicit external coverage review; not our implementation",
+      "assignee": "Y-PLONI"
+    },
     "5781": {
       "pr": 6336,
       "head": "3cc1df7582abd88e8967e6def82391054a48c566",
@@ -25364,6 +25571,12 @@
     },
     "5799": {
       "status": "Assigned to Y-PLONI at worker A fresh check; no PR coverage inferred"
+    },
+    "6002": {
+      "repo": "Otzaria/otzaria",
+      "pr": 6366,
+      "head": "77d36bf281d044132327c09945aeba8fa89702d3",
+      "status": "External chronology PR discovered; worker_b retaining coverage review"
     },
     "6274": {
       "repo": "Otzaria/otzaria",
@@ -25574,8 +25787,14 @@
       "comments": 1,
       "state": "open",
       "assignees": [],
-      "status": "Pending short preflight from existing research comments",
-      "owner": "worker_b"
+      "status": "Externally owned active work; no duplicate implementation",
+      "owner": "worker_b",
+      "assignee": "yom-chadash",
+      "assigned_at": "2026-11-29T22:32:07Z",
+      "assignment_by_our_team": false,
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6345#issuecomment-7263234618",
+      "finding": "Research confirms absolute plugin install_path in plugins_host.db and reports a local fix/regression already prepared; external owner's dependency issue does not transfer ownership to our agents",
+      "preflight_complete": true
     },
     "6346": {
       "number": 6346,
