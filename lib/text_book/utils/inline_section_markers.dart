@@ -2,19 +2,21 @@
 /// כדי לשמור על אופסטי המקור שלהם.
 library;
 
+import 'dart:convert';
+
 import 'package:otzaria/tools/tikkun_korim/data/parasha_index.g.dart';
 import 'package:otzaria/utils/text/numeral_formats.dart';
 
-/// מקדים לשורה את סמן החלוקה שלה, בסוגריים מרובעים ובהדגשה —
-/// כמוסכמת `[אות ב]` המודפסת בתוספות רבי עקיבא איגר.
-///
-/// [label] הוא האות ("א") או הסעיף ("סעיף ג"), או `null` לשורה שאינה
-/// פתיחת חלוקה — ואז השורה חוזרת כמות שהיא.
-String prependSectionMarker(String html, String? label) {
+/// סמן חלוקה מודגש בסוגריים, עם קישור למקור כשיש יעד ודאי.
+String prependSectionMarker(String html, String? label, {String? sourceUrl}) {
   if (label == null || label.isEmpty || html.isEmpty) {
     return html;
   }
-  return '<b class="section-marker">[$label]</b> $html';
+  final marker = sourceUrl == null
+      ? '[$label]'
+      : '<a class="section-source" '
+            'href="${const HtmlEscape().convert(sourceUrl)}">[$label]</a>';
+  return '<b class="section-marker">$marker</b> $html';
 }
 
 /// מחלקת ה-CSS של כותרת נושא מוזרקת (מבנה `Topic`), לעיצובה ברנדרר.

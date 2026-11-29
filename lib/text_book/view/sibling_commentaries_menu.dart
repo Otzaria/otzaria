@@ -39,16 +39,30 @@ class SiblingCommentariesController {
 
   void dispose() => _refresh.close();
 
-  /// מאתר את קישור ה-SOURCE הווירטואלי של השורה (הקפיצה מפרש→מקור). מוחזר null
-  /// כשהשורה אינה בספר מפרש — ואז אין להציג את הפריט כלל.
-  /// לשורה יכולים להיות כמה קישורי SOURCE; נבחר בעל ה-[Link.baseProvenance]
-  /// הגבוה — יחס הבסיס המוצהר ולא ציטוט לטרלי שנשמר במסד בכיוון ההפוך.
+  /// מקור השורה לפי provenance; [requireUnambiguous] מונע בחירה שרירותית
+  /// כשמקורות שונים חולקים את הדירוג הגבוה.
   Link? sourceLinkForLine(
     Map<int, List<Link>> linksByLine,
     int lineIndex, {
     List<Link>? queriedLinks,
-  }) =>
-      _preferredSource(queriedLinks, _preferredSource(linksByLine[lineIndex]));
+    bool requireUnambiguous = false,
+  }) {
+    final best = _preferredSource(
+      queriedLinks,
+      _preferredSource(linksByLine[lineIndex]),
+    );
+    if (best == null || !requireUnambiguous) return best;
+    for (final links in [linksByLine[lineIndex], queriedLinks]) {
+      for (final link in links ?? const <Link>[]) {
+        if (LinkTypes.isVirtualSource(link.connectionType) &&
+            link.baseProvenance == best.baseProvenance &&
+            link.contentIdentityKey != best.contentIdentityKey) {
+          return null;
+        }
+      }
+    }
+    return best;
+  }
 
   Link? _preferredSource(List<Link>? links, [Link? best]) {
     if (links == null) return best;
