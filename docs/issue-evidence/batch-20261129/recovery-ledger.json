@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 10:09:10 UTC",
+  "as_of_utc": "2026-11-29 10:11:20 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
   "managed_prs": [
@@ -557,13 +557,11 @@
       "branch": "codex/fix-5323-yemot-playback-order-20261129",
       "base": "otzaria",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": null,
-      "pending": [
-        "CI - Tests 46250656047"
-      ],
+      "checks": 6,
+      "pending": [],
       "bad": [],
       "issue": 5323,
       "scope": "Subitem 2: TTS playback order and legacy resume compatibility"
@@ -4958,11 +4956,26 @@
   "queue_outcomes": {
     "worker_a": {
       "5323": {
-        "status": "research_concrete_yemot_group_order_fix",
-        "issue": "https://github.com/Otzaria/otzaria/issues/5323",
-        "evidence": "https://github.com/Otzaria/otzaria/issues/5323#issuecomment-7244681589",
-        "finding": "Playback uses descending numeric names; groups currently allocated ascending desired group order, causing changed before new. Section2 can be fixed in upload_plan with resume-plan compatibility. Section1 needs actual software-extension configuration;3/4 explicitly excluded.",
-        "next": "Read current SeforimLibrary instructions/tests/workflows/openPRs; candidate isolated Python fix validated by existing CI if executor remains unavailable."
+        "status": "partial_ready_pr",
+        "repo": "Otzaria/SeforimLibrary",
+        "pr": 164,
+        "head": "6758ee7d113fad081174c78b731640ff75480d3c",
+        "scope": "Subitem 2 playback order and old-state resume compatibility",
+        "remaining": "Subitem1 needs actual software-extension configuration; subitems3/4 explicitly excluded by maintainers",
+        "ci": {
+          "workflows": [
+            46250656047,
+            46250656002
+          ],
+          "attempt": 1,
+          "checks": 6,
+          "announcer_tests": 85,
+          "gradle_passed": 1857,
+          "orchestration_contracts_passed": 255,
+          "vectors_passed": 180,
+          "contract_passed": 14,
+          "local_execution_unavailable": true
+        }
       },
       "5593": {
         "status": "excluded_assigned",
@@ -6544,19 +6557,11 @@
     }
   },
   "ci_summary": {
-    "as_of_ready_audit": "2026-11-29 09:59:33 UTC",
+    "as_of": "2026-11-29 10:11:20 UTC",
     "managed_count": 35,
-    "ready_count": 34,
-    "draft_count": 1,
-    "prior_34_all_configured_checks_complete_without_failures": true,
-    "new_prs_pending": [
-      {
-        "repo": "Otzaria/SeforimLibrary",
-        "number": 164,
-        "head": "6758ee7d113fad081174c78b731640ff75480d3c",
-        "run_id": 46250656047
-      }
-    ],
+    "ready_count": 35,
+    "draft_count": 0,
+    "all_configured_checks_complete_without_failures": true,
     "no_configured_checks": [
       {
         "repo": "Otzaria/flutter-quill",
