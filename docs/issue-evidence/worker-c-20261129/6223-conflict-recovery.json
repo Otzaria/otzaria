@@ -1,6 +1,6 @@
 {
-  "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-  "tree": "c94c18cba1c4008d5af912f11451cf2a3665bd37",
+  "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+  "tree": "11100e8dbb1bc3a349cdd1dd4c825ca61ee9e901",
   "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
   "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
   "parents": [
@@ -10,128 +10,240 @@
   "files": 20,
   "exactOriginalBlobs": 12,
   "contextAppliedFiles": 7,
-  "manualResolution": "compact toolbar preserves current36px/density/style and original Next/spaceEvenly",
+  "manualResolution": "Original conflict recovery retained36pxcompact toolbar/button sizes; subsequent af7fix restores16/8density gaps as capped loose Flexibles and retains all5actions.",
   "review": "B clean, toolbar/compact size/reader6213 and lifecycle source review",
   "localExecution": false,
   "status": "draft_ci_running",
   "publishedAt": "2026-11-29T14:57:33.222Z",
   "peer_review": {
     "reviewer": "worker_b",
-    "result": "clean code review, no execution"
+    "result": "clean conflict integration and af7spacing fix reviews; no local execution"
   },
   "currentRuns": [
+    {
+      "id": 46278835261,
+      "name": "Goldens Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "attempt": 1
+    },
+    {
+      "id": 46278835497,
+      "name": "Reporting QA",
+      "status": "in_progress",
+      "conclusion": null,
+      "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "attempt": 1
+    },
+    {
+      "id": 46278835269,
+      "name": "Flutter Tests",
+      "status": "in_progress",
+      "conclusion": null,
+      "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "attempt": 1
+    },
+    {
+      "id": 46278835445,
+      "name": "Installed plugin resource scenario (Linux WPE)",
+      "status": "in_progress",
+      "conclusion": null,
+      "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "attempt": 1
+    },
+    {
+      "id": 46278835244,
+      "name": "Lockfile Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "attempt": 1
+    },
+    {
+      "id": 46278835249,
+      "name": "Installed plugin Android lifecycle and PDF runtime",
+      "status": "in_progress",
+      "conclusion": null,
+      "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "attempt": 1
+    },
+    {
+      "id": 46278835313,
+      "name": "Installed plugin resource scenario",
+      "status": "in_progress",
+      "conclusion": null,
+      "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "attempt": 1
+    },
+    {
+      "id": 46278835293,
+      "name": "Performance probe tools",
+      "status": "in_progress",
+      "conclusion": null,
+      "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "attempt": 1
+    },
+    {
+      "id": 46278835357,
+      "name": "Apple native smoke (WebView and installed PDF)",
+      "status": "in_progress",
+      "conclusion": null,
+      "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "attempt": 1
+    },
+    {
+      "id": 46278835400,
+      "name": "UI Baseline Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "attempt": 1
+    },
+    {
+      "id": 46278835392,
+      "name": "Signing Real Artifacts Smoke",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "attempt": 1
+    },
+    {
+      "id": 46278835406,
+      "name": "Signing Native Smoke",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "attempt": 1
+    },
+    {
+      "id": 46278835315,
+      "name": "Signing Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "attempt": 1
+    },
+    {
+      "id": 46278831706,
+      "name": "PR labels",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "attempt": 1
+    }
+  ],
+  "checked_at": "2026-11-29T15:37:17Z",
+  "spacingFailure": {
+    "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
+    "run": 46275663249,
+    "job": 141387175345,
+    "first": {
+      "passed": 6501,
+      "failed": 20,
+      "skipped": 27
+    },
+    "automaticRetry": {
+      "passed": 20,
+      "failed": 20
+    },
+    "onlyFailingFile": "test/text_book/view/commentary_panel_compact_spacing_test.dart",
+    "cause": "spaceEvenly replaced the existing16/8density gaps and introduced fractional layout coordinates. Existing geometry assertions exposed it in both readers on five platforms.",
+    "fix": {
+      "commit": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "tree": "11100e8dbb1bc3a349cdd1dd4c825ca61ee9e901",
+      "files": 2,
+      "production": "Restore capped density gaps as loose Flexible children in a centered,min-size Row; button metrics and compactHeight unchanged.",
+      "tests": "Keep all40existing spacing cases unchanged; strengthen13toolbar cases with bounds and non-overlap checks.",
+      "reviewer": "worker_b",
+      "review": "clean static review; no local execution"
+    }
+  },
+  "priorHeadAllOtherRuns": [
     {
       "id": 46275663193,
       "name": "UI Baseline Guard",
       "status": "completed",
-      "conclusion": "success",
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "attempt": 1
+      "conclusion": "success"
     },
     {
       "id": 46275663262,
       "name": "Goldens Guard",
       "status": "completed",
-      "conclusion": "success",
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "attempt": 1
+      "conclusion": "success"
     },
     {
       "id": 46275663231,
       "name": "Lockfile Guard",
       "status": "completed",
-      "conclusion": "success",
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "attempt": 1
-    },
-    {
-      "id": 46275663230,
-      "name": "Installed plugin resource scenario (Linux WPE)",
-      "status": "in_progress",
-      "conclusion": null,
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "attempt": 1
+      "conclusion": "success"
     },
     {
       "id": 46275663211,
       "name": "Signing Real Artifacts Smoke",
       "status": "completed",
-      "conclusion": "success",
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "attempt": 1
-    },
-    {
-      "id": 46275663184,
-      "name": "Performance probe tools",
-      "status": "in_progress",
-      "conclusion": null,
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "attempt": 1
-    },
-    {
-      "id": 46275663311,
-      "name": "Installed plugin resource scenario",
-      "status": "in_progress",
-      "conclusion": null,
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "attempt": 1
+      "conclusion": "success"
     },
     {
       "id": 46275663242,
       "name": "Signing Guard",
       "status": "completed",
-      "conclusion": "success",
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "attempt": 1
+      "conclusion": "success"
     },
     {
       "id": 46275663227,
       "name": "Signing Native Smoke",
       "status": "completed",
-      "conclusion": "success",
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "attempt": 1
-    },
-    {
-      "id": 46275663249,
-      "name": "Flutter Tests",
-      "status": "in_progress",
-      "conclusion": null,
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "attempt": 1
-    },
-    {
-      "id": 46275663330,
-      "name": "Apple native smoke (WebView and installed PDF)",
-      "status": "in_progress",
-      "conclusion": null,
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "attempt": 1
+      "conclusion": "success"
     },
     {
       "id": 46275663201,
       "name": "Reporting QA",
       "status": "completed",
-      "conclusion": "success",
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "attempt": 1
+      "conclusion": "success"
     },
     {
       "id": 46275663243,
       "name": "Installed plugin Android lifecycle and PDF runtime",
       "status": "completed",
-      "conclusion": "success",
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "attempt": 1
+      "conclusion": "success"
+    },
+    {
+      "id": 46275663184,
+      "name": "Performance probe tools",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 46275663249,
+      "name": "Flutter Tests",
+      "status": "completed",
+      "conclusion": "failure"
+    },
+    {
+      "id": 46275663230,
+      "name": "Installed plugin resource scenario (Linux WPE)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 46275663311,
+      "name": "Installed plugin resource scenario",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 46275663330,
+      "name": "Apple native smoke (WebView and installed PDF)",
+      "status": "completed",
+      "conclusion": "success"
     },
     {
       "id": 46275660020,
       "name": "PR labels",
       "status": "completed",
-      "conclusion": "success",
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "attempt": 1
+      "conclusion": "success"
     }
   ],
-  "checked_at": "2026-11-29T15:19:35.699Z"
+  "historical_conflict_head": "a8565f591692c98225f7f6cf6cefd8962fc32568"
 }

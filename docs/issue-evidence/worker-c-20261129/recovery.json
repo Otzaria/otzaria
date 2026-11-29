@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29T15:19:35.699Z",
+  "updated_at": "2026-11-29T15:40:09.367Z",
   "queue": [
     6194,
     6174,
@@ -2018,7 +2018,21 @@
         "next": "Finish existing6223CI, fresh ownership/overlap check, then Draft and actual CI.",
         "tree": "634d7453f40e5ef7d1bf2275ef4aa2e3c299a32c",
         "support": "4779cc9c17e9fba0feda9831e351c040080378ad"
-      }
+      },
+      "section8_current": {
+        "head": "30800b6097d0b5b845730858bf1ccc4823279f65",
+        "tree": "99815ceefd86ffb18d568850798e2c08d2aeb99d",
+        "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "branch": "codex/6162-commentators-quick-navigation-20261129",
+        "featureFiles": 11,
+        "featureBlobsUnchangedFrom": "8c2d4567f31a6e8a0c1b19aa5f58eeec684bacfa",
+        "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "testOnlySupport": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+        "knownRootsFeatureIncluded": false,
+        "noLocalExecution": true,
+        "noPR": true
+      },
+      "section8_status": "wip_peer_reviewed_no_execution_no_pr"
     },
     "6174": {
       "issue": 6174,
@@ -2037,15 +2051,40 @@
       "issue": 6183,
       "pr": 6223,
       "outcome": "draft_existing_pr_conflict_resolved_ci_running",
-      "status": "draft_existing_pr_conflict_resolved_ci_running",
-      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
-      "tree": "c94c18cba1c4008d5af912f11451cf2a3665bd37",
+      "status": "draft_ci_running",
+      "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+      "tree": "11100e8dbb1bc3a349cdd1dd4c825ca61ee9e901",
       "checked_at": "2026-11-29T15:19:35.699Z",
       "details": "Updated existing PR with current base and sharedCI4779; preserved20feature files and compact toolbar dimensions. Peer review clean; finalCI ongoing, no known failures.",
       "evidence": [
         "https://github.com/Otzaria/otzaria/pull/6223"
       ],
-      "evidence_file": "6223-conflict-recovery.json"
+      "evidence_file": "6223-conflict-recovery.json",
+      "latest_fix": {
+        "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
+        "run": 46275663249,
+        "job": 141387175345,
+        "first": {
+          "passed": 6501,
+          "failed": 20,
+          "skipped": 27
+        },
+        "automaticRetry": {
+          "passed": 20,
+          "failed": 20
+        },
+        "onlyFailingFile": "test/text_book/view/commentary_panel_compact_spacing_test.dart",
+        "cause": "spaceEvenly replaced the existing16/8density gaps and introduced fractional layout coordinates. Existing geometry assertions exposed it in both readers on five platforms.",
+        "fix": {
+          "commit": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+          "tree": "11100e8dbb1bc3a349cdd1dd4c825ca61ee9e901",
+          "files": 2,
+          "production": "Restore capped density gaps as loose Flexible children in a centered,min-size Row; button metrics and compactHeight unchanged.",
+          "tests": "Keep all40existing spacing cases unchanged; strengthen13toolbar cases with bounds and non-overlap checks.",
+          "reviewer": "worker_b",
+          "review": "clean static review; no local execution"
+        }
+      }
     },
     "6194": {
       "issue": 6194,

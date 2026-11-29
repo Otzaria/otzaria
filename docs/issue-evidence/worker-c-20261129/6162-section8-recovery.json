@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-29T15:19:35.699Z",
+  "updated_at": "2026-11-29T15:40:09.364Z",
   "issue": 6162,
   "subitem": 8,
   "status": "wip_peer_reviewed_no_execution_no_pr",
@@ -9,10 +9,10 @@
   "base_commit": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
   "publication": {
     "pr": null,
-    "remote_code_branch": "codex/6162-commentators-navigation-reconstruction",
-    "head": "7b3363ad732d2c9df6cdab34d3f6a2b741732cff",
-    "tree": "3583aa840ca48c0e9de04ce332c90247a827aacd",
-    "note": "Reconstruction saved remotely with reviewed support parent4432; all eleven feature blobs unchanged. No local or CI runtime validation yet; feature PR waits for6268 Ready."
+    "remote_code_branch": "codex/6162-commentators-quick-navigation-20261129",
+    "head": "30800b6097d0b5b845730858bf1ccc4823279f65",
+    "tree": "99815ceefd86ffb18d568850798e2c08d2aeb99d",
+    "note": "Clean branch retains all11reviewed feature blobs on4779+b105semantic test support only; no6158feature/ancestry. No local or CI execution of25new cases yet. Wait for6223Ready before new app PR."
   },
   "scope": "Go to location in text/PDF commentators top bars; sort selected text commentators by existing era groups without changing membership or active source selection.",
   "files": [
@@ -65,7 +65,18 @@
       "UI screenshots",
       "Live overlap review",
       "Full application CI"
-    ]
+    ],
+    "current_candidate": {
+      "head": "30800b6097d0b5b845730858bf1ccc4823279f65",
+      "source_review": "A clean review of nav/sort race handling and two catalog base merges; all11feature blobs identical.",
+      "planned_new_cases": 25,
+      "local_execution": false,
+      "ci_execution": false,
+      "remaining": [
+        "Final-head complete CI with25newcases and existing related suites",
+        "No screenshots captured: executor unavailable"
+      ]
+    }
   },
   "test_files": [
     {
@@ -134,8 +145,10 @@
       "pr": 6251
     },
     "8": {
-      "status": "local_uncommitted_wip_after_validation_interrupted",
-      "evidence_file": "6162-section8-wip.json"
+      "status": "remote_wip_awaiting_ci_of_prior_pr",
+      "branch": "codex/6162-commentators-quick-navigation-20261129",
+      "head": "30800b6097d0b5b845730858bf1ccc4823279f65",
+      "evidence_file": "6162-section8-recovery.json"
     },
     "9": {
       "status": "implementation_pending_executor",
@@ -170,7 +183,7 @@
     "head": "7b3363ad732d2c9df6cdab34d3f6a2b741732cff",
     "tree": "3583aa840ca48c0e9de04ce332c90247a827aacd",
     "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-    "status": "WIP unexecuted, no PR; all 11 feature blobs unchanged, latest reviewed CI support merged as parent",
+    "status": "historical reconstruction, superseded by current_remote_checkpoint",
     "files": [
       "lib/book_common/utils/commentator_group_builder.dart",
       "lib/book_common/view/commentators_tab_top_bar.dart",
@@ -431,27 +444,97 @@
             "collisions": [],
             "related": []
           }
-        ]
+        ],
+        "additional_current_rows": [
+          {
+            "pr": 6297,
+            "sha": "800d03b4fd24de04b1e5b3a7b32232101c0f0cd7",
+            "keys": [
+              "\"צמצם לפי מחבר\": \"Filter by this author\",",
+              "\"צמצם לפי קטגוריה\": \"Filter by this category\",",
+              "\"קטגוריה: {category}\": \"Category: {category}\","
+            ],
+            "collisions": []
+          },
+          {
+            "pr": 6294,
+            "sha": "0b59f1f536002bd2c2a12b2cbbb1411d1d9d3870",
+            "keys": [
+              "\"ניקוד בתרגום\": \"Nekudos in Targum\",",
+              "\"כמו המפרשים\": \"Follow Commentaries\",",
+              "\"תרגום\": \"Targum\","
+            ],
+            "collisions": []
+          },
+          {
+            "pr": 6283,
+            "sha": "f89cf8418855f09df9147d998f457c7191af7377",
+            "keys": [
+              "\"החרגה מחיפוש טקסט בלבד\": \"Exclude from text search only\",",
+              "\"בחירת ספרים וקטגוריות שלא יופיעו בחיפוש ויישארו בספרייה ובאיתור\": \"Choose books and categories to exclude from Search while keeping them in the library and Find\",",
+              "\"בחירת ספרים וקטגוריות להחרגה מחיפוש\": \"Choose books and categories to exclude from Search\",",
+              "\"ספרים וקטגוריות ברשימה זו לא ייכללו בחיפוש הטקסט. הם יישארו בספרייה ובאיתור, אלא אם הוסתרו גם בנפרד\": \"Books and categories on this list are excluded from text search. They remain in the library and Find unless they are also hidden separately\",",
+              "\"אין בחירות החרגה מחיפוש\": \"No search exclusions\",",
+              "\"בחירות החרגה מחיפוש: {count}\": \"Search exclusions: {count}\",",
+              "\"בחירות החרגה מחיפוש\": \"Search exclusions\",",
+              "\"עדכון אינדקס החיפוש בתהליך\": \"Updating the search index\",",
+              "\"עדכון אינדקס החיפוש לא הושלם; ייתכן שהבחירה עדיין אינה משתקפת בתוצאות\": \"The search index update is incomplete; the results may not yet reflect these selections\",",
+              "\"הספרים נשארים בספרייה ובאיתור. שינוי התוצאות נכנס לתוקף לאחר עדכון האינדקס\": \"Books remain in the library and Find. Search results change after the index is updated\",",
+              "\"החרגת קטגוריה מחיפוש כוללת את תתי־הקטגוריות וכל הספרים שבתוכה\": \"Excluding a category from Search also excludes its subcategories and all their books\",",
+              "\"הצג רק מוחרגים מחיפוש\": \"Show search exclusions only\",",
+              "\"מוחרג מחיפוש דרך {category}\": \"Excluded from Search by {category}\",",
+              "\"לבטל את כל ההחרגות מחיפוש?\": \"Remove all search exclusions?\",",
+              "\"הספרים יחזרו לחיפוש לאחר עדכון האינדקס. ספרים שהוסתרו גם בנפרד יישארו מחוץ לחיפוש.\": \"Books will return to Search after the index is updated. Books that are also hidden separately will remain excluded.\",",
+              "\"בטל החרגה מחיפוש\": \"Remove search exclusion\",",
+              "\"הרשימה מציגה בחירות ישירות. להסרת החרגה בירושה, בטלו את החרגת קטגוריית האב.\": \"This list shows direct selections. To remove an inherited exclusion, remove the parent category's exclusion.\",",
+              "\"שמירת ההחרגות מחיפוש לא הושלמה; מוצגת הבחירה שנשמרה בפועל\": \"The search exclusions were not fully saved; the selections shown reflect what was saved\",",
+              "\"עדכון אינדקס החיפוש לאחר שינוי ההחרגה לא הושלם\": \"The search index update after changing exclusions is incomplete\","
+            ],
+            "collisions": []
+          },
+          {
+            "pr": 6276,
+            "sha": "ee642fd03b5a1479edec5e8e3ca6e8e82e23cce2",
+            "keys": [
+              "\"פתח בכרטיסייה חדשה ברקע\": \"Open in a new background tab\","
+            ],
+            "collisions": []
+          }
+        ],
+        "additional_current_at": "2026-11-29T15:39:00Z"
+      },
+      "updated_at": "2026-11-29T15:32:49Z",
+      "new_test_files_uncontested": {
+        "at": "2026-11-29T15:32:49Z",
+        "method": "Root fully fetched 62 open-PR filenames without errors; no overlap for all three newly created test paths."
       }
     },
     "support_parent": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
     "feature_blobs_identical_to_reviewed_head": "0b450f58e5158c655a5a9a1dfa47c648804e4ea4",
     "branch": "codex/6162-commentators-navigation-reconstruction",
     "support": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
-    "supportUpdate": "Includes latest support with original ancestry; feature files unchanged."
+    "supportUpdate": "Includes latest support with original ancestry; feature files unchanged.",
+    "current_branch": "codex/6162-commentators-quick-navigation-20261129",
+    "current_head": "30800b6097d0b5b845730858bf1ccc4823279f65"
   },
   "current_remote_checkpoint": {
-    "head": "fb2a6a3fd8e8225a8b89dc88b3f488b1da41bc52",
-    "tree": "634d7453f40e5ef7d1bf2275ef4aa2e3c299a32c",
+    "head": "30800b6097d0b5b845730858bf1ccc4823279f65",
+    "tree": "99815ceefd86ffb18d568850798e2c08d2aeb99d",
     "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "branch": "codex/6162-commentators-navigation-reconstruction",
+    "branch": "codex/6162-commentators-quick-navigation-20261129",
     "featureFiles": 11,
-    "featureReview": "A clean review on original reconstruction; A reviewed two catalog base merges on8c",
-    "noLocalExecution": true,
-    "noPR": true,
-    "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
     "featureBlobsUnchangedFrom": "8c2d4567f31a6e8a0c1b19aa5f58eeec684bacfa",
-    "localExecution": false,
-    "pr": null
+    "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
+    "testOnlySupport": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+    "knownRootsFeatureIncluded": false,
+    "noLocalExecution": true,
+    "noPR": true
+  },
+  "live_ownership": {
+    "at": "2026-11-29T15:30:00Z",
+    "state": "open",
+    "assignee": "yom-chadash",
+    "authenticated_login": "yom-chadash",
+    "note": "Same connected account, not external active ownership."
   }
 }
