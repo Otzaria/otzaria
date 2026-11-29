@@ -48,9 +48,15 @@ Windows, macOS, חתימת ההפצה (OpenPGP), RPM ו-Android הם מפתחו�
 - `cleanup` נקרא תמיד, גם בכישלון, ומוחק מאגרי מפתחות זמניים.
 - `verify` דורש שהחותם מורשה לפי טביעת אצבע, לא רק שהחתימה תקינה.
 
-מה קיים כיום: הממשק, מאמת ה-policy, ספק `existing_keystore` (Android, אימות בלבד).
-ספקי Windows/macOS/OpenPGP ייכנסו ב-PR 2 ו-PR 3. תוספת ספק מסחרי: ראו
-[`certificate-migration.md`](certificate-migration.md).
+מה קיים כיום: הממשק, מאמת ה-policy, ספק `existing_keystore` (Android, אימות בלבד) וספק `openpgp`
+(חתימת ההפצה); Windows/macOS/RPM ממומשים כסקריפטים ייעודיים ב-`tool/signing/{windows,macos,linux}`
+שהצינור קורא להם לפי ה-policy. תוספת ספק מסחרי: ראו [`certificate-migration.md`](certificate-migration.md).
+
+## מצב אכיפה
+
+`policy.json` → `enforcement.mode`: `report` (ברירת מחדל במסירה: הכול נבדק ומודפס כאזהרה, שום דבר לא נחסם) או
+`enforce` (חסימה). מעבר: [`OWNER-ACTIONS.md`](OWNER-ACTIONS.md) שלב 8. הטבלה המלאה של הבדיקות והתגובות:
+[`release-verification.md`](release-verification.md).
 
 ## סביבות הרצה
 
