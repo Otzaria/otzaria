@@ -168,7 +168,8 @@ int? firstCommentatorSourceIndex({
   int? queriedSourceIndex,
 }) {
   if (paragraphIndex < 0 || endIndex < paragraphIndex) return null;
-  final queried = queriedSourceIndex != null &&
+  final queried =
+      queriedSourceIndex != null &&
           queriedSourceIndex >= paragraphIndex &&
           queriedSourceIndex <= endIndex
       ? queriedSourceIndex

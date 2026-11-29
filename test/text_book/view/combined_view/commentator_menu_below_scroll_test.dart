@@ -169,7 +169,10 @@ void main() {
     final before = _innerPosition(tester, 0);
     final entries = await _children(tester, 0);
 
-    expect(entries.where((entry) => entry.label == _commentators.last), isEmpty);
+    expect(
+      entries.where((entry) => entry.label == _commentators.last),
+      isEmpty,
+    );
     expect(_innerPosition(tester, 0), closeTo(before, 0.5));
   });
 
@@ -415,7 +418,6 @@ void main() {
     expect(_titleVisible(tester, 2, _commentators.last), isFalse);
     expect(harness.bloc.loaded.selectedIndex, 0);
   });
-
 }
 
 Finder _card(int line) => find.byKey(ValueKey('commentary_card_$line'));
@@ -438,8 +440,8 @@ bool _titleVisible(WidgetTester tester, int line, String title) {
     matching: find.byType(ScrollablePositionedList),
   );
   if (list.evaluate().isEmpty) return false;
-  final screen = Offset.zero &
-      (tester.view.physicalSize / tester.view.devicePixelRatio);
+  final screen =
+      Offset.zero & (tester.view.physicalSize / tester.view.devicePixelRatio);
   final viewport = tester.getRect(list.first).intersect(screen);
   final target = tester.getRect(label.first);
   return target.top >= viewport.top - 8 && target.bottom <= viewport.bottom + 8;
@@ -518,7 +520,8 @@ Future<_Harness> _pump(
     },
     providers: [provider],
   );
-  final links = suppliedLinks ??
+  final links =
+      suppliedLinks ??
       _linksForLines(commentaryLines, omittedTitle: omittedTitle);
   final book = TextBook(title: _bookTitle);
   final content = body ?? [for (var i = 0; i < 30; i++) 'שורת מקור $i'];
@@ -607,7 +610,6 @@ Future<_Harness> _pump(
   await _frames(tester);
   return _Harness(bloc, tab, links, requests, provider);
 }
-
 
 List<String> _sectionContent(int end, {bool longLines = false}) => [
   for (var i = 0; i < end + 10; i++)

@@ -27,27 +27,30 @@ void main() {
 
   final book = TextBook(id: 1, title: 'ספר');
 
-  test('המטמון שומר את המקור המינימלי לכל מפרש בלי תלות בסדר התוצאות', () async {
-    final cache = ParagraphCommentatorsCache();
-    addTearDown(cache.dispose);
-    final repository = _Repository([
-      _link(9),
-      _link(5),
-      _link(7),
-      _link(4, type: LinkTypes.reference),
-      _link(6, title: 'תרגום', type: LinkTypes.targum),
-    ]);
-    await cache.prefetch(
-      repository: repository,
-      book: book,
-      paragraphIndex: 3,
-      endIndex: 8,
-    );
-    expect(cache.firstSourceIndex(book, 3, 'מפרש', endIndex: 8), 4);
-    expect(cache.firstSourceIndex(book, 3, 'תרגום', endIndex: 8), 5);
-    expect(cache.value(book, 3, endIndex: 8), ['מפרש', 'תרגום']);
-    expect(cache.referenceLinks(book, 3, endIndex: 8)!.single.index1, 4);
-  });
+  test(
+    'המטמון שומר את המקור המינימלי לכל מפרש בלי תלות בסדר התוצאות',
+    () async {
+      final cache = ParagraphCommentatorsCache();
+      addTearDown(cache.dispose);
+      final repository = _Repository([
+        _link(9),
+        _link(5),
+        _link(7),
+        _link(4, type: LinkTypes.reference),
+        _link(6, title: 'תרגום', type: LinkTypes.targum),
+      ]);
+      await cache.prefetch(
+        repository: repository,
+        book: book,
+        paragraphIndex: 3,
+        endIndex: 8,
+      );
+      expect(cache.firstSourceIndex(book, 3, 'מפרש', endIndex: 8), 4);
+      expect(cache.firstSourceIndex(book, 3, 'תרגום', endIndex: 8), 5);
+      expect(cache.value(book, 3, endIndex: 8), ['מפרש', 'תרגום']);
+      expect(cache.referenceLinks(book, 3, endIndex: 8)!.single.index1, 4);
+    },
+  );
 
   test('מטמון טווח אינו מחליף מקור של פסקה או של ספר אחר באותו שם', () async {
     final cache = ParagraphCommentatorsCache();
@@ -138,7 +141,9 @@ void main() {
   });
 
   test('פתרון המקור בוחר את המוקדם מבין השאילתה וחלון הקישורים', () {
-    final links = {6: [_link(6)]};
+    final links = {
+      6: [_link(6)],
+    };
     expect(_resolve(links: links, queried: 7), 5);
     expect(_resolve(links: links, queried: 4), 4);
     expect(_resolve(links: links), 5);
@@ -148,14 +153,29 @@ void main() {
     expect(_resolve(queried: 2), isNull);
     expect(_resolve(queried: 9), isNull);
     expect(
-      _resolve(links: {5: [_link(5, title: 'מפרש אחר')]}),
+      _resolve(
+        links: {
+          5: [_link(5, title: 'מפרש אחר')],
+        },
+      ),
       isNull,
     );
     expect(
-      _resolve(links: {5: [_link(5, type: LinkTypes.reference)]}),
+      _resolve(
+        links: {
+          5: [_link(5, type: LinkTypes.reference)],
+        },
+      ),
       isNull,
     );
-    expect(_resolve(links: {5: [_link(6)]}), isNull);
+    expect(
+      _resolve(
+        links: {
+          5: [_link(6)],
+        },
+      ),
+      isNull,
+    );
   });
 
   test('הערות inline ומסד מתחרות לפי שורת המקור בתוך היחידה בלבד', () {
