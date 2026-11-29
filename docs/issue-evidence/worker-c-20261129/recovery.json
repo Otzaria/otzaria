@@ -1,0 +1,318 @@
+{
+  "schema_version": 1,
+  "owner": "worker_c",
+  "updated_at": "2026-11-29T09:54:26.210Z",
+  "queue": [
+    6194,
+    6174,
+    6162,
+    6118,
+    6080,
+    6077,
+    6050,
+    6045,
+    6030,
+    6016,
+    6010,
+    6006,
+    6001,
+    5984,
+    5950,
+    5926,
+    5917,
+    5903,
+    5887,
+    5804,
+    5760,
+    5595,
+    5518,
+    5303,
+    5133,
+    4996,
+    4948,
+    4928,
+    4900,
+    4859,
+    4610,
+    4529,
+    4457,
+    4450,
+    4363,
+    4278,
+    4207,
+    4131,
+    4032,
+    3949,
+    3723,
+    3577,
+    3454,
+    3327,
+    2996,
+    2892,
+    2856,
+    2830,
+    2737,
+    2509,
+    2445,
+    2365,
+    2083,
+    1620,
+    1478
+  ],
+  "executor": {
+    "status": "unavailable",
+    "note": "Do not claim pending local validation completed. GitHub API remains available."
+  },
+  "publication_policy": "No new PR without complete fixing scope, meaningful validation, peer review and full final-head CI; no merging or issue closure.",
+  "outcomes": {
+    "5804": {
+      "issue": 5804,
+      "state": "open",
+      "assignees": [],
+      "title": "[דיווח מהתוכנה] ברוב המסכתות של גמ' חברותא לא מופיע הביאור של החברותא בצד.",
+      "url": "https://github.com/Otzaria/otzaria/issues/5804",
+      "comments": 2,
+      "outcome": "research_pending"
+    },
+    "5887": {
+      "issue": 5887,
+      "state": "open",
+      "assignees": [],
+      "title": "[דיווח מהתוכנה] גלילת עכבר מהירה מדאי",
+      "url": "https://github.com/Otzaria/otzaria/issues/5887",
+      "comments": 1,
+      "outcome": "research_pending"
+    },
+    "5903": {
+      "issue": 5903,
+      "state": "open",
+      "assignees": [],
+      "title": "[דיווח מהתוכנה] חיפוש לא מוצא כלום",
+      "url": "https://github.com/Otzaria/otzaria/issues/5903",
+      "comments": 1,
+      "outcome": "research_pending"
+    },
+    "5917": {
+      "issue": 5917,
+      "state": "open",
+      "assignees": [],
+      "title": "[דיווח מהתוכנה] התוספים לא נפתחים",
+      "url": "https://github.com/Otzaria/otzaria/issues/5917",
+      "comments": 1,
+      "outcome": "research_pending"
+    },
+    "5926": {
+      "issue": 5926,
+      "state": "open",
+      "assignees": [],
+      "title": "[דיווח מהתוכנה] שגיאה באינדקס",
+      "url": "https://github.com/Otzaria/otzaria/issues/5926",
+      "comments": 1,
+      "outcome": "research_pending"
+    },
+    "5950": {
+      "issue": 5950,
+      "state": "open",
+      "assignees": [],
+      "title": "[דיווח מהתוכנה] שו\"ת מהר\"ם לובלין",
+      "url": "https://github.com/Otzaria/otzaria/issues/5950",
+      "comments": 2,
+      "outcome": "research_pending"
+    },
+    "5984": {
+      "issue": 5984,
+      "state": "open",
+      "assignees": [],
+      "title": "[קריסה] 0xc0000409 ucrtbase.dll+0xa527e",
+      "url": "https://github.com/Otzaria/otzaria/issues/5984",
+      "comments": 4,
+      "outcome": "research_pending"
+    },
+    "6001": {
+      "issue": 6001,
+      "state": "open",
+      "assignees": [],
+      "title": "[דיווח מהתוכנה] סמן ההקלדה לא נמצא בתוך התיבה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6001",
+      "comments": 3,
+      "outcome": "research_pending"
+    },
+    "6006": {
+      "issue": 6006,
+      "state": "open",
+      "assignees": [],
+      "title": "[דיווח מהתוכנה] חסר בספר שיטה מקובצת על כתובות",
+      "url": "https://github.com/Otzaria/otzaria/issues/6006",
+      "comments": 1,
+      "outcome": "source_completion_research_pending",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6006#issuecomment-7242604074",
+        "https://he.wikisource.org/w/index.php?oldid=1055143",
+        "https://he.wikisource.org/w/index.php?oldid=1055144"
+      ],
+      "details": "Missing text exists in selected Sefaria source itself; database export preserved it. Wikisource has fuller fixed revisions; verify edition/page alignment and preserve existing paragraph/link identities before source completion. Do not just remove the missing-text marker.",
+      "checked_at": "2026-11-29T09:54:13.908Z"
+    },
+    "6010": {
+      "issue": 6010,
+      "state": "open",
+      "assignees": [],
+      "title": "[דיווח מהתוכנה] Still cant downlaod library",
+      "url": "https://github.com/Otzaria/otzaria/issues/6010",
+      "comments": 1,
+      "outcome": "blocked_missing_reproduction_data",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6010#issuecomment-7242603606"
+      ],
+      "details": "Only 'same error' is supplied; no prior issue identifier, error text or failing phase. Need actual LibraryDownloadError/RedownloadError block, first-install versus redownload and path/stage before a targeted fix is possible.",
+      "checked_at": "2026-11-29T09:54:13.908Z"
+    },
+    "6016": {
+      "issue": 6016,
+      "state": "open",
+      "assignees": [],
+      "title": "הצעת ייעול | גיוס המונים אוצריא",
+      "url": "https://github.com/Otzaria/otzaria/issues/6016",
+      "comments": 2,
+      "outcome": "official_source_research_pending",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6016#issuecomment-7242393378"
+      ],
+      "details": "Always-visible donation details are feasible; requested telephone number is not supplied in code or issue. Fund number must not be interpreted as a phone. Check official project/donation sources before choosing any number.",
+      "checked_at": "2026-11-29T09:54:13.908Z"
+    },
+    "6030": {
+      "issue": 6030,
+      "state": "open",
+      "assignees": [],
+      "title": "[דיווח מהתוכנה] קישור מהבית יוסף - לשלחן ערוך",
+      "url": "https://github.com/Otzaria/otzaria/issues/6030",
+      "comments": 3,
+      "outcome": "implementation_pending_executor",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6030#issuecomment-7242560755"
+      ],
+      "details": "Implement BeitYosef–ShulchanArukh parallel part+siman RELATED links in generator, retaining existing point links. v41 mapping proved1701 unique simanim across four parts. Full chapter coverage, cross-part isolation and source/target anchor identities require generator tests and PR-overlap verification.",
+      "checked_at": "2026-11-29T09:54:13.908Z"
+    },
+    "6045": {
+      "issue": 6045,
+      "state": "open",
+      "assignees": [],
+      "title": "[דיווח מהתוכנה] Leftover Files",
+      "url": "https://github.com/Otzaria/otzaria/issues/6045",
+      "comments": 1,
+      "outcome": "research_pending"
+    },
+    "6050": {
+      "issue": 6050,
+      "state": "open",
+      "assignees": [],
+      "title": "[דיווח מהתוכנה] למה בפאנל המפרשים יש כותרת לפני כל קטע?",
+      "url": "https://github.com/Otzaria/otzaria/issues/6050",
+      "comments": 3,
+      "outcome": "covered_by_merged_pr",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6050#issuecomment-7242495189",
+        "https://github.com/Otzaria/otzaria/pull/5098",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/text_book/view/commentary_list_items.dart"
+      ],
+      "details": "PR 5098 merged 2026-11-15. Current production retains previousLink-based repeated-title suppression; issue maintainer identified the same feature. Existing title-visibility tests cover it. No new patch justified absent a distinct reproducer.",
+      "checked_at": "2026-11-29T09:54:13.908Z"
+    },
+    "6077": {
+      "issue": 6077,
+      "state": "open",
+      "assignees": [],
+      "title": "[דיווח מהתוכנה] המפרשים לא מוצגים בחלונית הצד",
+      "url": "https://github.com/Otzaria/otzaria/issues/6077",
+      "comments": 2,
+      "outcome": "blocked_missing_instance_evidence",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6077#issuecomment-7242525160"
+      ],
+      "details": "Research verified all 35 Havrouta Shabbat114b/115a links and exact source text in v41, including consumer35/35. Reporter's August/offline local database failure lacks a specific failed link/provider/version/error. A generator rewrite is unsupported; need one failing local link and database/provider evidence.",
+      "checked_at": "2026-11-29T09:54:13.908Z"
+    },
+    "6080": {
+      "issue": 6080,
+      "state": "open",
+      "assignees": [],
+      "title": "[דיווח מהתוכנה] לא עובד תומאה מקדימה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6080",
+      "comments": 1,
+      "outcome": "implementation_pending_executor",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6080#issuecomment-7242515712",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/search/view/search_results_layout.dart"
+      ],
+      "details": "Current dev forces narrow layout below 800 logical pixels and passes resultsBuilder(false). Need preserve preview preference with a narrow preview surface/back action rather than opening the book implicitly. Boundary, resize and explicit-open regressions required; open-PR overlap review pending.",
+      "checked_at": "2026-11-29T09:54:13.908Z"
+    },
+    "6118": {
+      "issue": 6118,
+      "state": "open",
+      "assignees": [],
+      "title": "[דיווח מהתוכנה] רווח גדול בחלון",
+      "outcome": "existing_fix_verification_pending",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6118#issuecomment-7242514360",
+        "https://github.com/Otzaria/otzaria/pull/5098"
+      ],
+      "details": "Current dev still applies _inlineHeadingLines to both preview callers. Exact actual transition remains to be verified in full SmartTextWidget fixture with Flutter3.47.9; executor currently unavailable. No source-data alteration warranted."
+    },
+    "6162": {
+      "issue": 6162,
+      "state": "open",
+      "assignees": [],
+      "outcome": "partial_ready_more_in_progress",
+      "pr": 6251,
+      "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+      "ready": true,
+      "remaining": [
+        2,
+        8,
+        9
+      ],
+      "local_wip_blocker": "executor unavailable; section8 after-validation pending"
+    },
+    "6174": {
+      "issue": 6174,
+      "outcome": "maintainer_decision_existing_behavior",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6174#issuecomment-7248049564"
+      ],
+      "details": "Maintainer explicitly prefers current PDF zoom/pan behavior; do not reverse that decision through a speculative fix.",
+      "checked_at": "2026-11-29T09:54:13.908Z"
+    },
+    "6194": {
+      "issue": 6194,
+      "outcome": "blocked_active_design_coordination",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6194#issuecomment-7252482676"
+      ],
+      "details": "Active contributor coordination on icon choice recorded in the previous verified queue; do not duplicate their work.",
+      "checked_at": "2026-11-29T09:54:13.907Z"
+    }
+  },
+  "completed_pr": {
+    "number": 6251,
+    "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+    "tree": "e3aab366811a9cfbfa94ddf565eadc891bd414bd",
+    "status": "ready",
+    "flutter_run": 46246703049,
+    "reporting_run": 46246703025,
+    "attempt": 2
+  },
+  "additional_blockers": {
+    "5639": {
+      "status": "blocked_publication",
+      "bytes": 21908604,
+      "sha256": "dd144e9842d92300622cb89ec61f48c619c8186de7004b90129f6d0d467ca5d6",
+      "blob": "02645b924fee3972ef9b9817dbe01b1dbce1637c",
+      "tree": "3a7df9ea3d12eef348a8f5c866a56cb76a7a8e77",
+      "remote_head": "a22d9f959e99036480cdc10285c7f8d609dd695b",
+      "reason": "Connector size limit16MiB, ordinary git push lacks auth, supported browser upload timed out. Upload retry explicitly stopped; no complete PR published."
+    }
+  }
+}

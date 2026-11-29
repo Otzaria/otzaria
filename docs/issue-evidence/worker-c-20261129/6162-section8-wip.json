@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-11-29T09:54:13.908Z",
+  "issue": 6162,
+  "subitem": 8,
+  "status": "local_uncommitted_wip_executor_unavailable",
+  "local_checkout": "/workspace/scratch/dae21e8d5432/worker-c-6162-nav",
+  "local_branch": "codex/fix-6162-commentators-navigation",
+  "base_commit": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
+  "publication": {
+    "pr": null,
+    "remote_code_branch": null,
+    "exact_complete_patch_recoverable": false,
+    "note": "This evidence record preserves confirmed snippets and implementation/test notes. It is not a byte-identical backup of the unavailable working tree, and must not be published as a verified application fix."
+  },
+  "scope": "Go to location in text/PDF commentators top bars; sort selected text commentators by existing era groups without changing membership or active source selection.",
+  "files": [
+    {
+      "path": "lib/book_common/utils/commentator_group_builder.dart",
+      "change": "Add pure sortSelectedCommentatorsByEra helper before _anchorNotesAfterBase."
+    },
+    {
+      "path": "lib/book_common/view/commentators_tab_top_bar.dart",
+      "change": "Optional onGoToLocation and onSortCommentatorsByEra callbacks. Go-to icon after textDisplayAction with ToolbarActionId.goToLocation; sort action first in alwaysInMenu. Both localized via context.settingsText. No redundant localization import."
+    },
+    {
+      "path": "lib/widgets/navigation/responsive_action_bar.dart",
+      "change": "Add goToLocation enum and overflow-order entry before expandAll exactly once."
+    },
+    {
+      "path": "lib/text_book/view/commentators_tab_screen.dart",
+      "change": "Remember _applyBookSelection future; await it before explicit sort and then re-read current selection/state. Navigation action opens pane, sets controller.index=0, scrolls selection and focuses navigation with allowNarrow:true. Existing automatic-focus width guard remains by default; mounted, route,TickerMode,active-pane guards preserved. Pass callbacks."
+    },
+    {
+      "path": "lib/pdf_book/view/pdf_commentators_tab_screen.dart",
+      "change": "Matching explicit Go-to action and allowNarrow focus option; PDF already orders commentaries by era, so no redundant sort control."
+    },
+    {
+      "path": "lib/settings/l10n/settings_en.arb",
+      "change": "Add דלג למקום → Go to location; סדר מפרשים לפי דורות → Sort commentaries by era."
+    },
+    {
+      "path": "generated settings localization catalog (verify exact pathname)",
+      "change": "Regenerate entire catalog using official generator; exact generated filename should be confirmed from repository before reconstruction."
+    }
+  ],
+  "confirmed_source_fragments": {
+    "sort_helper": "/// מסדר את הבחירה לפי קבוצות הדורות, בלי לשנות את חבריה.\n/// כותרות שאינן בקבוצות נשארות בסוף, בסדר הבחירה שלהן.\nList<String> sortSelectedCommentatorsByEra(\n  List<String> selected,\n  List<CommentatorGroup> groups,\n) {\n  final order = <String, int>{};\n  for (final group in groups) {\n    for (final title in group.commentators) {\n      order.putIfAbsent(title, () => order.length);\n    }\n  }\n  final indexed = selected.indexed.toList()\n    ..sort((a, b) {\n      final byEra = (order[a.$2] ?? order.length).compareTo(\n        order[b.$2] ?? order.length,\n      );\n      return byEra != 0 ? byEra : a.$1.compareTo(b.$1);\n    });\n  return [for (final entry in indexed) entry.$2];\n}\n",
+    "text_navigation": "void _openNavigationPane() {\n  if (!mounted) return;\n  setState(() => _navPaneOpen = true);\n  _navTabController.index = 0;\n  _scrollNavToSelectedChapter();\n  _focusNavigationSearch(allowNarrow: true);\n}\n",
+    "sort_handler": "Future<void> _sortCommentatorsByEra() async {\n  if (!mounted) return;\n  await _bookSelectionFuture;\n  if (!mounted) return;\n  final state = widget.tab.bloc.state;\n  if (state is! TextBookLoaded) return;\n  final selected =\n      _selectedCommentatorsOverride ??\n      [\n        for (final group in state.commentatorGroups) ...group.commentators,\n      ];\n  final sorted = sortSelectedCommentatorsByEra(\n    selected,\n    state.commentatorGroups,\n  );\n  if (!listEquals(selected, sorted)) _updateSelectedCommentators(sorted);\n}\n",
+    "settle_test_files": "Future<void> _settleFiles(WidgetTester tester) async {\n  var settled = false;\n  final pending = PerBookSettings.settle().then((_) => settled = true);\n  final elapsed = Stopwatch()..start();\n  while (!settled && elapsed.elapsed < const Duration(seconds: 5)) {\n    await tester.runAsync(\n      () => Future<void>.delayed(const Duration(milliseconds: 10)),\n    );\n    await tester.pump();\n  }\n  expect(settled, isTrue, reason: 'Per-book file operations did not complete');\n  await pending;\n}\n"
+  },
+  "validation": {
+    "baseline": "Three original missing-control regressions failed on base as expected, clean exit1.",
+    "initial_implementation": "Targeted analyze clean after removing redundant import. At width1600 Go-to passed; width360 focus failed. Pending saved-selection sort race failed as peer review predicted. Last persistence test stalled due fixture's fixed-duration I/O wait; runner stopped exit130.",
+    "subsequent_changes": "Changed animateTo(0) to index=0, awaited initial per-book selection in sort, and replaced fixed-duration save wait with bounded real-time settle helper. Formatter reported no changes for four touched files.",
+    "final_status": "After-analyze session61653 was queued with an empty log when executor became unavailable. No after-test result exists. New candidates remain unverified.",
+    "peer_review": "A found initial pending-selection race; approved await-initial-load then reread-current-state design. No after-candidate review/test claim.",
+    "missing": [
+      "Final scoped analyze",
+      "All navigation/sort/UI/PDF regressions on final code",
+      "New pure helper tests",
+      "Theme/RTL/scale/keyboard controls",
+      "UI screenshots",
+      "Live overlap review",
+      "Full application CI"
+    ]
+  },
+  "test_files": [
+    {
+      "path": "test/text_book/view/commentators_tab_quick_navigation_test.dart",
+      "cases": [
+        "Go-to from search at widths360/1600, focus/navigation/reopen",
+        "Saved per-book selection pending → explicit sort → restore completes",
+        "Sort preserves selected members, unknown tail and source activeCommentators; persists per-tab selection"
+      ]
+    },
+    {
+      "path": "test/pdf_book/pdf_commentators_tab_screen_test.dart",
+      "cases": [
+        "6162 דלג למקום חוזר מחיפוש לנווט וממקד את השדה ב־PDF; no PDF document loaded, heading10 routes to PdfCommentaryPanel"
+      ]
+    },
+    {
+      "path": "test/book_common/utils/commentators_selection_order_test.dart",
+      "cases": [
+        "group rank",
+        "selected members only",
+        "unknown/duplicate stable ordering",
+        "empty selection",
+        "empty metadata",
+        "first duplicate metadata wins",
+        "base priority and notes adjacency"
+      ]
+    },
+    {
+      "path": "test/book_common/view/commentators_quick_actions_test.dart",
+      "cases": [
+        "light/dark/white ×360/1600 at textscale1.3",
+        "optional controls absent",
+        "English keyboard focus and labels"
+      ]
+    }
+  ],
+  "restore_instructions": "Recover actual checkout if executor returns. Otherwise reconstruct into a new isolated checkout from base and mark it a reconstruction, not identical recovered source. Re-run all stated pending validation and inspect narrow focus before any PR."
+}
