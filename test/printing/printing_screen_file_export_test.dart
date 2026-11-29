@@ -217,6 +217,8 @@ void main() {
   tearDownAll(() => Pdfrx.pdfiumModulePath = originalModule);
 
   Future<void> dispose(WidgetTester tester) async {
+    // הטיימר שייך להודעת ההצלחה/השגיאה, ומנוקה בתוך שעון הבדיקה.
+    UiSnack.hide();
     await tester.pumpWidget(const SizedBox());
     await drainPrintingRasterQueue(tester);
     expect(tester.takeException(), isNull);
@@ -453,6 +455,7 @@ void main() {
     expect(File('${output.path}/stream-output.pdf').existsSync(), isFalse);
     expect(picker.selections, 0);
     expect(picker.byteSaves, 0);
+    await dispose(tester);
   });
 
   testWidgets('cancelling the internal chooser writes no PDF', (tester) async {
@@ -513,6 +516,8 @@ void main() {
       expect(closed, isFalse);
       expect(File('${output.path}/stream-output.pdf').existsSync(), isFalse);
       expect(hasStaging(), isFalse);
+      await _waitFor(tester, () => !settingsBlocked(tester));
+      await dispose(tester);
     },
   );
 
@@ -670,6 +675,7 @@ void main() {
         File('${output.path}/stream-output.pdf').readAsBytesSync(),
         inputBytes,
       );
+      await dispose(tester);
     },
   );
 

@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/messages/settings_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/windowing/dialog_owner.dart';
+import 'package:otzaria/settings/bloc/safer_pdf_export_folders_bloc.dart';
 import 'package:otzaria/settings/dialogs/safer_mode_password_dialog.dart';
 import 'package:otzaria/settings/dialogs/safer_pdf_export_folders_dialog.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -16,6 +20,7 @@ import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
+import 'package:windows_file_picker/windows_file_picker.dart';
 
 import '../../helpers/memory_settings_cache.dart';
 
@@ -30,6 +35,40 @@ Future<void> _waitFor(WidgetTester tester, bool Function() done) async {
 }
 
 Finder _action(String text) => find.widgetWithText(ActionButton, text);
+
+bool _folderOperationFinished(WidgetTester tester) {
+  // הטקסט מוחלף במחוון בזמן הפעולה; מצב ה־Bloc כולל גם כתיבה שטרם
+  // קיבלה פריים, ולכן בודקים אותו לצד הכפתור המוצג.
+  final button = find.byWidgetPredicate(
+    (widget) => widget is ActionButton && widget.text == 'אשר תיקייה',
+  );
+  final state = tester.element(button).read<SaferPdfExportFoldersBloc>().state;
+  return !state.busy && tester.widget<ActionButton>(button).onPressed != null;
+}
+
+class _RecordingFolderPicker extends FilePickerPlatform {
+  String? selectedPath;
+  int calls = 0;
+  String? title;
+  WindowsOptions? windowsOptions;
+  LinuxOptions? linuxOptions;
+
+  @override
+  Future<String?> getDirectoryPath({
+    String? dialogTitle,
+    String? initialDirectory,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) async {
+    calls++;
+    title = dialogTitle;
+    this.windowsOptions = windowsOptions;
+    this.linuxOptions = linuxOptions;
+    return selectedPath;
+  }
+}
 
 void main() {
   late Directory root;
@@ -120,7 +159,7 @@ void main() {
 
   Future<void> openAuthorized(
     WidgetTester tester, {
-    required Future<String?> Function() pick,
+    required Future<String?> Function()? pick,
     double width = 1440,
     double scale = 1,
     String appearance = 'light',
@@ -204,7 +243,12 @@ void main() {
         },
       );
       await tester.tap(_action('אשר תיקייה'));
-      await _waitFor(tester, () => repository.folders.length == 1);
+      // המטמון מתעדכן לפני שהכתיבה והפעולה ב־Bloc מסתיימות.
+      await _waitFor(
+        tester,
+        () =>
+            repository.folders.length == 1 && _folderOperationFinished(tester),
+      );
       await tester.pumpAndSettle();
       final approved = repository.folders.single;
       expect(picks, 1);
@@ -215,7 +259,8 @@ void main() {
         tester,
         () =>
             repository.folders.isEmpty &&
-            !File(approved.markerPath).existsSync(),
+            !File(approved.markerPath).existsSync() &&
+            _folderOperationFinished(tester),
       );
       await tester.pumpAndSettle();
       expect(find.text(approved.path), findsNothing);
@@ -227,6 +272,67 @@ void main() {
       );
     },
   );
+
+  testWidgets('default picker uses the owner and preserves approve/cancel', (
+    tester,
+  ) async {
+    final picker = _RecordingFolderPicker()..selectedPath = folder.path;
+    final previousPicker = FilePickerPlatform.instance;
+    final previousOwner = DialogOwner.hwnd();
+    Object? nativeArguments;
+    const channel = MethodChannel('miguelruivo.flutter.plugins.filepicker');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    FilePickerPlatform.instance = picker;
+    DialogOwner.mainWindowHwnd = 6347;
+    if (Platform.isMacOS) {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'dir');
+        nativeArguments = call.arguments;
+        return picker.getDirectoryPath();
+      });
+    }
+    addTearDown(() {
+      FilePickerPlatform.instance = previousPicker;
+      DialogOwner.mainWindowHwnd = previousOwner;
+      if (Platform.isMacOS) messenger.setMockMethodCallHandler(channel, null);
+    });
+
+    await openAuthorized(tester, pick: null);
+    await tester.tap(_action('אשר תיקייה'));
+    await _waitFor(
+      tester,
+      () => repository.folders.length == 1 && _folderOperationFinished(tester),
+    );
+    await tester.pumpAndSettle();
+    final approved = repository.folders.single;
+    expect(picker.calls, 1);
+    expect(approved.path, folder.resolveSymbolicLinksSync());
+    expect(File(approved.markerPath).existsSync(), isTrue);
+    if (Platform.isMacOS) {
+      expect((nativeArguments as Map)['viewId'], tester.view.viewId);
+    } else {
+      expect(picker.title, 'אישור תיקייה לייצוא PDF');
+      final windows = picker.windowsOptions! as FilePickerWindowsOptions;
+      expect(windows.lockParentWindow, isTrue);
+      expect(windows.parentWindowHandle, 6347);
+      expect(picker.linuxOptions!.lockParentWindow, isTrue);
+    }
+
+    await tester.tap(_action('בטל אישור'));
+    await _waitFor(
+      tester,
+      () => repository.folders.isEmpty && _folderOperationFinished(tester),
+    );
+    await tester.pumpAndSettle();
+    picker.selectedPath = null;
+    await tester.tap(_action('אשר תיקייה'));
+    await tester.pumpAndSettle();
+    expect(picker.calls, 2);
+    expect(repository.folders, isEmpty);
+    expect(File(approved.markerPath).existsSync(), isFalse);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'pending picker prevents duplicate actions and Escape dismissal',
