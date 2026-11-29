@@ -3470,9 +3470,8 @@ class _CombinedViewState extends State<CombinedView> {
   /// SelectionArea משלו; disabled מנתק אותו מאזור הבחירה של הטקסט הראשי —
   /// קינון SelectionArea שובר את ההעתקה (issue #530).
   Widget _buildCommentaryCard(TextBookLoaded state, int lineIndex) {
-    _commentaryCardKeys.removeWhere(
-      (line, key) => line != lineIndex && key.currentContext == null,
-    );
+    // LayoutBuilder mounts these children after sibling items have been built.
+    // Keep their keys until buildOuterList prunes the deselected source lines.
     return KeyedSubtree(
       key: _commentaryCardKeys.putIfAbsent(lineIndex, GlobalKey.new),
       child: PageStorage(

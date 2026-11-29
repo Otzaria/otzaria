@@ -31,6 +31,7 @@ import 'package:otzaria/text_book/view/combined_view/combined_book_screen.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
+import 'package:otzaria/widgets/commentary/commentary_content.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 
@@ -99,17 +100,20 @@ void main() {
       (link) => link.index1 == 1 && link.path2 == '${_commentators.last}.txt',
     );
     final firstItem = ValueKey(commentaryLinkKey(target));
-    expect(find.byKey(firstItem), findsNothing);
+    final contentItem = find.descendant(
+      of: _card(0),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is CommentaryContent && widget.key == firstItem,
+      ),
+    );
+    expect(contentItem, findsNothing);
 
     await _pick(tester, 0, _commentators.last);
     await _frames(tester);
 
     expect(_titleVisible(tester, 0, _commentators.last), isTrue);
     expect(harness.bloc.loaded.activeCommentators, _commentators);
-    expect(
-      find.descendant(of: _card(0), matching: find.byKey(firstItem)),
-      findsOneWidget,
-    );
+    expect(contentItem, findsOneWidget);
   });
 
   testWidgets('יעד נשמר עד שנבנה הכרטיס אחרי טעינת קישורי הפסקה', (
@@ -291,7 +295,11 @@ void main() {
     await _pick(tester, 0, _commentators.last);
     await _frames(tester);
     expect(_card(0), findsNothing);
-    expect(_titleVisible(tester, 2, _commentators.last), isTrue);
+    expect(
+      _titleVisible(tester, 2, _commentators.last),
+      isTrue,
+      reason: _titleGeometry(tester, 2, _commentators.last),
+    );
     expect(harness.bloc.loaded.selectedIndex, 0);
     expect(harness.bloc.loaded.selectedIndices, {0, 1, 2, 3, 4});
     expect(harness.bloc.loaded.activeCommentators, _commentators);
@@ -351,7 +359,11 @@ void main() {
     expect(_card(2), findsNothing);
     harness.bloc.publishLinks(harness.links);
     await _frames(tester);
-    expect(_titleVisible(tester, 2, _commentators.last), isTrue);
+    expect(
+      _titleVisible(tester, 2, _commentators.last),
+      isTrue,
+      reason: _titleGeometry(tester, 2, _commentators.last),
+    );
     expect(harness.bloc.loaded.selectedIndex, 0);
     expect(harness.bloc.loaded.selectedIndices, {0, 1, 2, 3, 4});
   });
@@ -372,7 +384,11 @@ void main() {
     await _frames(tester);
     expect(_card(0), findsNothing);
     expect(_card(3), findsOneWidget);
-    expect(_titleVisible(tester, 3, kNotesCommentatorTitle), isTrue);
+    expect(
+      _titleVisible(tester, 3, kNotesCommentatorTitle),
+      isTrue,
+      reason: _titleGeometry(tester, 3, kNotesCommentatorTitle),
+    );
     expect(harness.bloc.loaded.selectedIndex, 0);
     expect(harness.bloc.loaded.selectedIndices, {0, 1, 2, 3, 4});
   });
@@ -435,9 +451,11 @@ double _innerPosition(WidgetTester tester, int line) => tester
 bool _titleVisible(WidgetTester tester, int line, String title) {
   final label = find.descendant(of: _card(line), matching: find.text(title));
   if (label.evaluate().isEmpty) return false;
+  // Notes use SingleChildScrollView; regular commentary uses a positioned list.
+  // Their actual Scrollable viewport is the clipping boundary in both cases.
   final list = find.descendant(
     of: _card(line),
-    matching: find.byType(ScrollablePositionedList),
+    matching: find.byType(Scrollable),
   );
   if (list.evaluate().isEmpty) return false;
   final screen =
@@ -445,6 +463,20 @@ bool _titleVisible(WidgetTester tester, int line, String title) {
   final viewport = tester.getRect(list.first).intersect(screen);
   final target = tester.getRect(label.first);
   return target.top >= viewport.top - 8 && target.bottom <= viewport.bottom + 8;
+}
+
+String _titleGeometry(WidgetTester tester, int line, String title) {
+  final card = _card(line);
+  final label = find.descendant(of: card, matching: find.text(title));
+  final scrollable = find.descendant(
+    of: card,
+    matching: find.byType(Scrollable),
+  );
+  Rect? bounds(Finder finder) =>
+      finder.evaluate().isEmpty ? null : tester.getRect(finder.first);
+  return 'card=${bounds(card)}, title=${bounds(label)}, '
+      'viewport=${bounds(scrollable)}, '
+      'screen=${tester.view.physicalSize / tester.view.devicePixelRatio}';
 }
 
 Future<List<AppContextMenuEntry>> _children(
