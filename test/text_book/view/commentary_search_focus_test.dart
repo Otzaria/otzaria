@@ -111,6 +111,44 @@ Future<void> main() async {
     }, skip: !engineReady);
   });
 
+  group('מונה בשדה החיפוש של חלונית המפרשים (issue #6152)', () {
+    Future<void> search(WidgetTester tester, String query) async {
+      await tester.enterText(find.byType(TextField), query);
+      await _pumpSearchCounts(tester);
+    }
+
+    Future<void> next(WidgetTester tester) async {
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('אפס, אחת ושלוש תוצאות — לפני ניווט ואחריו', (tester) async {
+      textBookBloc.replaceState(_loadedState(linkCount: 3));
+      await _pumpWidget(
+        tester,
+        textBookBloc: textBookBloc,
+        settingsBloc: settingsBloc,
+      );
+      await _openInlineSearch(tester);
+
+      await search(tester, 'מילהשאינהקיימת');
+      expect(find.text('אין תוצאות'), findsOneWidget);
+
+      await search(tester, 'פירוש');
+      expect(find.text('נמצאו 3 תוצאות'), findsOneWidget);
+      await next(tester);
+      expect(find.text('1/3'), findsOneWidget);
+      await next(tester);
+      expect(find.text('2/3'), findsOneWidget);
+
+      textBookBloc.replaceState(_loadedState());
+      await search(tester, 'פירו');
+      expect(find.text('נמצאו 1 תוצאות'), findsOneWidget);
+      await next(tester);
+      expect(find.text('1/1'), findsOneWidget);
+    }, skip: !engineReady);
+  });
+
   group('חיפוש במפרשים (issue #1505)', () {
     // מטמון התוכן של Link משותף גם בין בדיקות, לכן הכותרות שונות.
     var caseIndex = 0;
@@ -118,8 +156,7 @@ Future<void> main() async {
       final commentator = 'ברטנורא על משנה נדה בדיקה ${++caseIndex}';
       // ברטנורא על משנה נדה ב, ו — מתוך הסרטון שבדיווח.
       final provider = _FakeLibraryProvider(
-        content:
-            '<b>דֵּהֶה.</b> שֶׁנִּדְהֵית מַרְאִיתוֹ וְאֵינוֹ שָׁחֹר כָּל כָּךְ. וְהוּא הַדִּין לְכָל דָּמִים טְמֵאִים<i data-commentator="IkkarTosfotYomTov" data-label="טז"></i>, דִּבְכֻלְּהוּ עָמֹק מִכָּאן טָמֵא, דֵּהֶה מִכָּאן טָהוֹר, חוּץ מִיַּיִן מָזוּג, דְּבֵין עָמֹק בֵּין דֵּהֶה טָהוֹר:',
+        content: '<b>דֵּהֶה.</b> שֶׁנִּדְהֵית מַרְאִיתוֹ וְאֵינוֹ שָׁחֹר כָּל כָּךְ. וְהוּא הַדִּין לְכָל דָּמִים טְמֵאִים<i data-commentator="IkkarTosfotYomTov" data-label="טז"></i>, דִּבְכֻלְּהוּ עָמֹק מִכָּאן טָמֵא, דֵּהֶה מִכָּאן טָהוֹר, חוּץ מִיַּיִן מָזוּג, דְּבֵין עָמֹק בֵּין דֵּהֶה טָהוֹר:',
       );
       LibraryProviderManager.instance.seedMappingsForTesting(
         mapping: {

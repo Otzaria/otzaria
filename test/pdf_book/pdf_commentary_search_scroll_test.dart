@@ -465,6 +465,8 @@ Future<void> main() async {
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpAndSettle();
       expect(find.textContaining('/$_groupCount'), findsNothing);
+      // issue #6152: לפני ניווט המונה מציג את מספר התוצאות.
+      expect(find.text('נמצאו $_groupCount תוצאות'), findsOneWidget);
 
       await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
@@ -477,6 +479,11 @@ Future<void> main() async {
         tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
         isTrue,
       );
+
+      await tester.enterText(find.byType(TextField), 'מילהשאינהקיימת');
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(find.text('אין תוצאות'), findsOneWidget);
     }, skip: !engineReady);
 
     testWidgets('מונה התוצאות לא חוטף את סימון הטקסט במפרשים (issue #2198)', (
