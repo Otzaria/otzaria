@@ -213,7 +213,6 @@ void main() {
     tester,
   ) async {
     final tabs = [_tab('א')];
-    addTearDown(tabs.single.dispose);
     await pumpReadingScreen(tester, tabs);
 
     final detectorFinder = find.byWidgetPredicate(
@@ -253,7 +252,6 @@ void main() {
     tester,
   ) async {
     final tabs = [_tab('א')];
-    addTearDown(tabs.single.dispose);
     await pumpReadingScreen(tester, tabs);
     final detector = tester.widget<RawGestureDetector>(
       find.byWidgetPredicate(
@@ -295,11 +293,6 @@ void main() {
   ) async {
     // טאב אמצעי — בקצה ה-clamp על minScrollExtent היה מסתיר את הרעד.
     final tabs = [_tab('א'), _tab('ב'), _tab('ג')];
-    addTearDown(() {
-      for (final t in tabs) {
-        t.dispose();
-      }
-    });
     final bloc = await pumpReadingScreen(tester, tabs, currentTabIndex: 1);
 
     final center = tester.getCenter(find.byType(PageView));
@@ -333,11 +326,6 @@ void main() {
     tester,
   ) async {
     final tabs = [_tab('א'), _tab('ב'), _tab('ג')];
-    addTearDown(() {
-      for (final tab in tabs) {
-        tab.dispose();
-      }
-    });
     final bloc = await pumpReadingScreen(tester, tabs, currentTabIndex: 1);
     final detector = tester.widget<RawGestureDetector>(
       find.byWidgetPredicate(
@@ -424,11 +412,6 @@ void main() {
   ]) {
     testWidgets(name, (tester) async {
       final tabs = [_tab('א'), _tab('ב'), _tab('ג')];
-      addTearDown(() {
-        for (final tab in tabs) {
-          tab.dispose();
-        }
-      });
       final bloc = await pumpReadingScreen(tester, tabs, currentTabIndex: 1);
       final detector = tester.widget<RawGestureDetector>(
         find.byWidgetPredicate(
@@ -486,11 +469,6 @@ void main() {
       tester,
     ) async {
       final tabs = [_tab('א'), _tab('ב')];
-      addTearDown(() {
-        for (final t in tabs) {
-          t.dispose();
-        }
-      });
       final bloc = await pumpReadingScreen(tester, tabs);
 
       final center = tester.getCenter(find.byType(PageView));
@@ -534,11 +512,6 @@ void main() {
 
     testWidgets('גרירה מעבר למחצית הדרך מתיישבת על הטאב הסמוך', (tester) async {
       final tabs = [_tab('א'), _tab('ב')];
-      addTearDown(() {
-        for (final t in tabs) {
-          t.dispose();
-        }
-      });
       final bloc = await pumpReadingScreen(tester, tabs);
 
       final center = tester.getCenter(find.byType(PageView));
@@ -571,11 +544,6 @@ void main() {
 
     testWidgets('הנפה מהירה מעבירה טאב גם לפני מחצית הדרך', (tester) async {
       final tabs = [_tab('א'), _tab('ב')];
-      addTearDown(() {
-        for (final t in tabs) {
-          t.dispose();
-        }
-      });
       final bloc = await pumpReadingScreen(tester, tabs);
 
       final center = tester.getCenter(find.byType(PageView));
@@ -631,11 +599,9 @@ void main() {
         ) async {
           final tabs = [for (final t in 'אבגדהוז'.split('')) _tab(t)];
           final replacement = _tab('ח');
-          addTearDown(() {
-            for (final tab in [...tabs, replacement]) {
-              tab.dispose();
-            }
-          });
+          if (action != 'החלפה') {
+            addTearDown(replacement.dispose);
+          }
           final bloc = await pumpReadingScreen(
             tester,
             tabs,
@@ -673,11 +639,6 @@ void main() {
         tester,
       ) async {
         final tabs = [_tab('א'), _tab('ב')];
-        addTearDown(() {
-          for (final tab in tabs) {
-            tab.dispose();
-          }
-        });
         final bloc = await pumpReadingScreen(tester, tabs);
         final gesture = await startDrag(tester);
         bloc.add(CloseAllTabs());
@@ -694,11 +655,6 @@ void main() {
         tester,
       ) async {
         final tabs = [for (final t in 'אבגדהוז'.split('')) _tab(t)];
-        addTearDown(() {
-          for (final tab in tabs) {
-            tab.dispose();
-          }
-        });
         final bloc = await pumpReadingScreen(tester, tabs, currentTabIndex: 3);
         Future<void> fling() async {
           final center = tester.getCenter(find.byType(PageView));
@@ -738,11 +694,6 @@ void main() {
     group('הנפה שנייה באמצע ההתיישבות', () {
       Future<TabsBloc> pumpSeven(WidgetTester tester) {
         final tabs = [for (final t in 'אבגדהוז'.split('')) _tab(t)];
-        addTearDown(() {
-          for (final t in tabs) {
-            t.dispose();
-          }
-        });
         return pumpReadingScreen(tester, tabs, currentTabIndex: 3);
       }
 
@@ -814,11 +765,6 @@ void main() {
         TextDirection textDirection = TextDirection.ltr,
       }) {
         final tabs = [for (final t in 'אבגדה'.split('')) _tab(t)];
-        addTearDown(() {
-          for (final t in tabs) {
-            t.dispose();
-          }
-        });
         return pumpReadingScreen(
           tester,
           tabs,
@@ -998,11 +944,6 @@ void main() {
 
     testWidgets('ההחלקה האחרונה נשמרת לדיווח של החלון', (tester) async {
       final tabs = [_tab('א'), _tab('ב')];
-      addTearDown(() {
-        for (final t in tabs) {
-          t.dispose();
-        }
-      });
       final bloc = await pumpReadingScreen(tester, tabs);
       final center = tester.getCenter(find.byType(PageView));
       final gesture = await tester.createGesture(
@@ -1032,11 +973,6 @@ void main() {
       tester,
     ) async {
       final tabs = [_tab('א'), _tab('ב'), _tab('ג')];
-      addTearDown(() {
-        for (final t in tabs) {
-          t.dispose();
-        }
-      });
       final bloc = await pumpReadingScreen(tester, tabs);
       await visitAllTabs(tester, bloc, 0);
 
@@ -1065,11 +1001,6 @@ void main() {
       tester,
     ) async {
       final tabs = [_tab('א'), _tab('ב'), _tab('ג')];
-      addTearDown(() {
-        for (final t in tabs) {
-          t.dispose();
-        }
-      });
       final bloc = await pumpReadingScreen(tester, tabs);
       await visitAllTabs(tester, bloc, 2);
 
@@ -1099,11 +1030,6 @@ void main() {
       tester,
     ) async {
       final tabs = [_tab('א'), _tab('ב'), _tab('ג')];
-      addTearDown(() {
-        for (final t in tabs) {
-          t.dispose();
-        }
-      });
       final bloc = await pumpReadingScreen(tester, tabs);
       await visitAllTabs(tester, bloc, 0);
 
@@ -1122,11 +1048,6 @@ void main() {
       tester,
     ) async {
       final tabs = [_tab('א'), _tab('ב')];
-      addTearDown(() {
-        for (final t in tabs) {
-          t.dispose();
-        }
-      });
       final bloc = await pumpReadingScreen(tester, tabs);
       await visitAllTabs(tester, bloc, 0);
 
@@ -1141,11 +1062,6 @@ void main() {
       tester,
     ) async {
       final tabs = [_tab('א'), _tab('ב'), _tab('ג')];
-      addTearDown(() {
-        for (final t in tabs) {
-          t.dispose();
-        }
-      });
       final bloc = await pumpReadingScreen(tester, tabs);
       await visitAllTabs(tester, bloc, 0);
 
@@ -1166,11 +1082,6 @@ void main() {
     ) async {
       final tabs = [_tab('א'), _tab('ב'), _tab('ג')];
       final replacement = _tab('ד');
-      addTearDown(() {
-        for (final t in [tabs[0], tabs[1], replacement]) {
-          t.dispose();
-        }
-      });
       final bloc = await pumpReadingScreen(tester, tabs);
       await visitAllTabs(tester, bloc, 0);
 
@@ -1196,11 +1107,6 @@ void main() {
       tester,
     ) async {
       final tabs = [_tab('א'), _tab('ב'), _tab('ג')];
-      addTearDown(() {
-        for (final t in tabs) {
-          t.dispose();
-        }
-      });
       final bloc = await pumpReadingScreen(tester, tabs);
       await visitAllTabs(tester, bloc, 1);
 
@@ -1238,11 +1144,6 @@ void main() {
       final background = [_tab('א'), _tab('ב'), _tab('ג')];
       final split = CombinedTab(rightTab: _tab('ד'), leftTab: _tab('ה'));
       final tabs = <OpenedTab>[...background, split];
-      addTearDown(() {
-        for (final t in [...background, split.rightTab, split.leftTab]) {
-          t.dispose();
-        }
-      });
       final bloc = await pumpReadingScreen(tester, tabs);
       await visitAllTabs(tester, bloc, 3);
 
@@ -1271,11 +1172,6 @@ void main() {
 
     testWidgets('הזזת הטאב הפעיל — התצוגה קופצת למיקום החדש', (tester) async {
       final tabs = [_tab('א'), _tab('ב'), _tab('ג')];
-      addTearDown(() {
-        for (final t in tabs) {
-          t.dispose();
-        }
-      });
       final bloc = await pumpReadingScreen(tester, tabs);
       await visitAllTabs(tester, bloc, 0);
 
@@ -1290,11 +1186,6 @@ void main() {
       tester,
     ) async {
       final tabs = [_tab('א'), _tab('ב'), _tab('ג'), _tab('ד')];
-      addTearDown(() {
-        for (final t in tabs) {
-          t.dispose();
-        }
-      });
       final bloc = await pumpReadingScreen(tester, tabs);
       await visitAllTabs(tester, bloc, 0);
 
@@ -1332,7 +1223,10 @@ PdfCommentatorsTab _tab(String title) {
   sourceTab.currentTitle.value = 'פרק א';
   sourceTab.currentTextLineNumber = 1;
   sourceTab.currentTextLineNumberEnd = 9;
-  return PdfCommentatorsTab(sourceTab: sourceTab);
+  return PdfCommentatorsTab(
+    sourceTab: sourceTab,
+    disposeSourceTabOnDispose: true,
+  );
 }
 
 class _FakeTabsRepository implements TabsRepository {

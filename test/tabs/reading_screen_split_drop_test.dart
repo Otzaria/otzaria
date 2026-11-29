@@ -130,7 +130,6 @@ void main() {
   ) async {
     final shown = _commentaryTab('מוצג');
     final dragged = _commentaryTab('נגרר');
-    addTearDown(shown.dispose);
     final bloc = await pumpScreen(tester, [shown, dragged], dragged: dragged);
 
     await dragTo(tester, const Offset(1400, 500));
@@ -146,7 +145,6 @@ void main() {
   ) async {
     final shown = _commentaryTab('מוצג');
     final dragged = _commentaryTab('נגרר');
-    addTearDown(shown.dispose);
     final bloc = await pumpScreen(tester, [shown, dragged], dragged: dragged);
 
     await dragTo(tester, const Offset(200, 500));
@@ -223,7 +221,10 @@ PdfCommentatorsTab _commentaryTab(String title) {
   sourceTab.currentTitle.value = 'פרק א';
   sourceTab.currentTextLineNumber = 1;
   sourceTab.currentTextLineNumberEnd = 9;
-  return PdfCommentatorsTab(sourceTab: sourceTab);
+  return PdfCommentatorsTab(
+    sourceTab: sourceTab,
+    disposeSourceTabOnDispose: true,
+  );
 }
 
 class _FakeTabsRepository implements TabsRepository {
