@@ -1717,6 +1717,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'קישור (URL)': 'Link (URL)',
     'קישורים': 'Links',
     'קישורים לספרים אחרים': 'Links to Other Books',
+    'קישורים לפסקה': 'Paragraph links',
     'קישורים, כותרות וגרסאות בתיקייה': 'Links, Headings and Versions in the Folder',
     'קל יותר, ברירת המחדל': 'Lighter, the default',
     'קריסה': 'Crash',

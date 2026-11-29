@@ -222,6 +222,18 @@ class SelectSearchResult extends UpdateSelectedIndex {
   const SelectSearchResult(super.index) : assert(index != null);
 }
 
+/// בחירת שורות המקור בעלות ההפניות בפסקה מוצגת, באירוע יחיד.
+class SelectParagraphLinks extends UpdateSelectedIndex {
+  SelectParagraphLinks(Iterable<int> lines)
+    : lines = List.unmodifiable(lines),
+      super(null);
+
+  final List<int> lines;
+
+  @override
+  List<Object?> get props => [lines];
+}
+
 class HighlightLine extends TextBookEvent {
   final int lineIndex;
 

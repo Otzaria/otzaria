@@ -21,6 +21,7 @@ class ReadingExtentEstimation extends StatefulWidget {
     this.fontVariations,
     this.contentWidthRatio = 1,
     this.verticalPadding = 4,
+    this.minimumExtent = 0,
     this.textWidth,
     this.styleKey,
     this.crossAxisPadding = 0,
@@ -35,6 +36,9 @@ class ReadingExtentEstimation extends StatefulWidget {
   final List<FontVariation>? fontVariations;
   final double contentWidthRatio;
   final double verticalPadding;
+
+  /// גובה מזערי של פריט, כולל פקדים לצד הטקסט וריפוד חיצוני.
+  final double minimumExtent;
 
   /// נקרא פעם אחת לכל רוחב; ערך שתלוי ב-context נקרא ב-build ונכנס ל-[styleKey]
   /// או ל-crossAxisLayoutKey של הרשימה.
@@ -173,7 +177,10 @@ class _ReadingExtentEstimationState extends State<ReadingExtentEstimation> {
           ? resolved
           : width;
     }
-    return _estimates.estimate(index, textWidth, _metrics!);
+    return math.max(
+      widget.minimumExtent,
+      _estimates.estimate(index, textWidth, _metrics!),
+    );
   }
 
   @override
@@ -189,6 +196,7 @@ class _ReadingExtentEstimationState extends State<ReadingExtentEstimation> {
       ),
       widget.contentWidthRatio,
       widget.verticalPadding,
+      widget.minimumExtent,
       widget.styleKey,
       scaler,
     );

@@ -14,6 +14,9 @@ import 'package:otzaria/book_common/utils/commentators_menu.dart';
 import 'package:otzaria/text_display/view/copy_as_menu.dart';
 
 import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:otzaria/text_book/view/reader_line/reader_paragraph_links.dart';
 
 import 'package:flutter/foundation.dart'
     show ValueListenable, ValueNotifier, listEquals;
@@ -2556,6 +2559,10 @@ class _CombinedViewState extends State<CombinedView> {
         ),
       );
       final setting = metrics.textMaxWidth;
+      final linksGutter =
+          !widget.isPreviewMode && widget.onOpenLinksPane != null
+          ? ReaderParagraphLinks.gutterWidthOf(context)
+          : 0.0;
       // בלי הגבלה (0) כל הפריט ברוחב מלא, כולל כרטיס המפרשים — אז העמודה היא הרוחב.
       double columnWidth(double width) {
         final column = resolveTextColumnMaxWidth(
@@ -2577,8 +2584,13 @@ class _CombinedViewState extends State<CombinedView> {
           metrics.fontBold ? FontWeight.bold : FontWeight.normal,
         ),
         lineHeight: metrics.lineHeight,
-        styleKey: setting,
-        textWidth: columnWidthOrNull,
+        minimumExtent: linksGutter == 0
+            ? 0
+            : ReaderParagraphLinks.buttonExtentOf(context) + AppTokens.spaceXS,
+        styleKey: (setting, linksGutter),
+        textWidth: columnWidthOrNull == null
+            ? null
+            : (width) => math.max(1, columnWidth(width) - linksGutter),
         crossAxisPadding: crossAxisPadding,
         builder: (estimator, estimationKey) =>
             builder(estimator, estimationKey, columnWidthOrNull),
@@ -3029,7 +3041,7 @@ class _CombinedViewState extends State<CombinedView> {
                                   ),
                                 );
                           // שומרים מקום לטקסט שטרם נטען בלי להסתיר תוכן נלווה.
-                          final text = segment?.isLoaded == false
+                          Widget text = segment?.isLoaded == false
                               ? ConstrainedBox(
                                   constraints: BoxConstraints(
                                     minHeight:
@@ -3041,6 +3053,17 @@ class _CombinedViewState extends State<CombinedView> {
                                   child: content,
                                 )
                               : content;
+                          if (!widget.isPreviewMode &&
+                              widget.onOpenLinksPane != null) {
+                            text = ReaderParagraphLinks(
+                              book: state.book,
+                              sourceLines: itemLines,
+                              onOpenLinks: _hasLocalCorrections
+                                  ? null
+                                  : widget.onOpenLinksPane,
+                              child: text,
+                            );
+                          }
                           // הסמן עוטף את עמודת הטקסט, כדי שיהיה צמוד אליה גם
                           // כשהיא ממורכזת וצרה מהפריט.
                           final column = _withSelectionGutter(

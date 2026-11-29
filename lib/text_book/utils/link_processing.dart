@@ -1,5 +1,6 @@
 import 'dart:isolate';
 import 'dart:collection';
+
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
@@ -213,6 +214,22 @@ class _LinksByLineMap extends MapBase<int, List<Link>> {
       throw UnsupportedError('Links by line are read-only');
 }
 
+/// אותו סינון להפניות שבחלונית הקישורים, בתפריט הפסקה ובחיווי שבשוליים.
+bool isParagraphReferenceLink(Link link) =>
+    !LinkTypes.isDependentTextLink(link.connectionType) &&
+    link.start == null &&
+    link.end == null;
+
+/// שורות המקור בעלות ההפניות; הקורא מוסר אינדקסים מבוססי אפס.
+Set<int> paragraphReferenceLines(
+  Iterable<int> sourceLines,
+  Map<int, List<Link>> linksByLine,
+) => {
+  for (final line in sourceLines)
+    if ((linksByLine[line + 1] ?? const <Link>[]).any(isParagraphReferenceLink))
+      line,
+};
+
 List<Link> computeVisibleLinks({
   required List<Link> links,
   required List<int> visibleIndices,
@@ -230,9 +247,7 @@ List<Link> computeVisibleLinks({
     final candidates = linksByLine[index + 1] ?? const [];
 
     for (final link in candidates) {
-      if (!LinkTypes.isDependentTextLink(link.connectionType) &&
-          link.start == null &&
-          link.end == null) {
+      if (isParagraphReferenceLink(link)) {
         if (seenLinks.add(link)) visibleLinks.add(link);
       }
     }

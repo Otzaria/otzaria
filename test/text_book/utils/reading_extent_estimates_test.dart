@@ -509,6 +509,90 @@ void main() {
     },
   );
 
+  testWidgets('מינימום החיווי נשמר אחרי חימום, שחרור וטעינה מחדש', (
+    tester,
+  ) async {
+    final identity = Object();
+    final controller = ItemScrollController();
+    final content = List<String>.filled(1000, '');
+    content[0] = 'א' * 300;
+    var snapshot = _segments(
+      content,
+      flags: [true, ...List<bool>.filled(999, false)],
+      identity: identity,
+      version: 1,
+    );
+    var minimum = 48.0;
+    late StateSetter rebuild;
+    Object? latestKey;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (_, setState) {
+            rebuild = setState;
+            return ReadingExtentEstimation(
+              segments: snapshot,
+              controller: controller,
+              fontSize: 16,
+              minimumExtent: minimum,
+              builder: (estimator, key) {
+                latestKey = key;
+                return ScrollablePositionedList.builder(
+                  itemCount: 1000,
+                  itemScrollController: controller,
+                  estimateExtent: estimator,
+                  estimationKey: key,
+                  itemBuilder: (_, index) => SizedBox(
+                    key: ValueKey(index),
+                    height: minimum,
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final firstKey = latestKey;
+    expect(
+      controller.listController!.extentForIndex(500).$1,
+      greaterThanOrEqualTo(minimum),
+    );
+
+    for (final loaded in [true, false, true]) {
+      rebuild(() {
+        final next = List<String>.of(snapshot.content)
+          ..[500] = loaded ? 'אב' : '';
+        final flags = List<bool>.of(snapshot.loadedLineFlags!)..[500] = loaded;
+        snapshot = _segments(
+          next,
+          flags: flags,
+          identity: identity,
+          version: snapshot.contentVersion + 1,
+          changes: ContentLineChanges(
+            fromVersion: snapshot.contentVersion,
+            ranges: [(first: 500, last: 500)],
+          ),
+        );
+      });
+      await tester.pumpAndSettle();
+      expect(latestKey, same(firstKey));
+      expect(controller.listController!.extentForIndex(500).$1, minimum);
+      expect(find.byKey(const ValueKey(500)), findsNothing);
+    }
+
+    rebuild(() => minimum = 64);
+    await tester.pumpAndSettle();
+    expect(latestKey, isNot(same(firstKey)));
+    expect(controller.listController!.extentForIndex(500).$1, 64);
+    rebuild(() => minimum = 0);
+    await tester.pumpAndSettle();
+    expect(controller.listController!.extentForIndex(500).$1, lessThan(48));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('רוחב הטקסט מחושב פעם אחת לכל רוחב ולא לכל פריט', (tester) async {
     final content = List<String>.generate(5000, (i) => 'אבגד' * (i % 40));
     var textWidthCalls = 0;

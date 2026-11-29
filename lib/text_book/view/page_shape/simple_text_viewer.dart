@@ -116,6 +116,7 @@ import 'package:otzaria/text_book/view/widgets/reading_extent_estimation.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/text_book/view/reader_line/reader_paragraph_links.dart';
 
 /// מחזירה האם אירוע המקלדת צריך להניע גלילה/ניווט שורה בצורת הדף.
 ///
@@ -3273,6 +3274,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       builder: (context, settings) {
         final family = widget.fontFamily ?? settings.fontFamily;
         final weight = settings.fontBold ? FontWeight.bold : null;
+        final linksGutter = widget.isMainText && widget.onOpenSidebarTab != null
+            ? ReaderParagraphLinks.gutterWidthOf(context)
+            : 0.0;
         return ReadingExtentEstimation(
           segments: segments,
           controller: _scrollController,
@@ -3284,7 +3288,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             weight ?? FontWeight.normal,
           ),
           lineHeight: settings.lineHeightForBook(state.lineHeight),
-          textWidth: (width) => width > 8 ? width - 8 : width,
+          minimumExtent: linksGutter == 0
+              ? 0
+              : ReaderParagraphLinks.buttonExtentOf(context),
+          textWidth: (width) =>
+              (width - 8 - linksGutter).clamp(1.0, double.infinity),
+          styleKey: linksGutter,
           crossAxisPadding: _readerListPadding.horizontal,
           builder: buildList,
         );
@@ -3392,7 +3401,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     );
 
     // בלי אנימציה: טיקר לכל שורה הופך פירוק המוני של שורות לריבועי.
-    final Widget gutterChild = Container(
+    Widget gutterChild = Container(
       decoration: BoxDecoration(color: backgroundColor),
       padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
       child: BlocBuilder<SettingsBloc, SettingsState>(
@@ -3430,6 +3439,14 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         },
       ),
     );
+    if (widget.isMainText && widget.onOpenSidebarTab != null) {
+      gutterChild = ReaderParagraphLinks(
+        book: state.book,
+        sourceLines: itemLines,
+        onOpenLinks: () => widget.onOpenSidebarTab!(kLinksTabIndex),
+        child: gutterChild,
+      );
+    }
 
     final sectionHeadings = isMultiLine
         ? null

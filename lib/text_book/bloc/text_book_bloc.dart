@@ -2051,7 +2051,15 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
 
     final Set<int> newIndices;
     final int? newPrimary;
-    if (event.index == null) {
+    if (event is SelectParagraphLinks) {
+      newIndices = paragraphReferenceLines(
+        event.lines.where(
+          (line) => line >= 0 && line < currentState.content.length,
+        ),
+        currentState.linksByLine,
+      );
+      newPrimary = newIndices.isEmpty ? null : newIndices.first;
+    } else if (event.index == null) {
       newIndices = const {};
       newPrimary = null;
     } else if (event.additive) {
