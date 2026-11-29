@@ -4,6 +4,7 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
+
 import 'dart:isolate';
 
 /// מייצג קבוצת קטעי פירוש רצופים מאותו ספר

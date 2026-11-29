@@ -270,17 +270,21 @@ void main() {
       ),
     ]);
     expect(
-      cache.searchByEraAndTopic(
-        CommentaryEra.geonim,
-        const ['האמונות'],
-      ).map((hit) => hit.bookId),
+      cache
+          .searchByEraAndTopic(
+            CommentaryEra.geonim,
+            const ['האמונות'],
+          )
+          .map((hit) => hit.bookId),
       [21],
     );
     expect(
-      cache.searchByEraAndTopic(
-        CommentaryEra.rishonim,
-        const ['האמונות'],
-      ).map((hit) => hit.bookId),
+      cache
+          .searchByEraAndTopic(
+            CommentaryEra.rishonim,
+            const ['האמונות'],
+          )
+          .map((hit) => hit.bookId),
       [23],
     );
     expect(
@@ -301,10 +305,12 @@ void main() {
       ),
     ]);
     expect(
-      cache.searchByEraAndTopic(
-        CommentaryEra.rishonim,
-        const ['האמונות'],
-      ).map((hit) => hit.bookId),
+      cache
+          .searchByEraAndTopic(
+            CommentaryEra.rishonim,
+            const ['האמונות'],
+          )
+          .map((hit) => hit.bookId),
       [21],
     );
     cache.clear();
@@ -324,10 +330,12 @@ void main() {
       isEmpty,
     );
     expect(
-      cache.searchByEraAndTopic(
-        CommentaryEra.geonim,
-        const ['האמונות'],
-      ).map((hit) => hit.bookId),
+      cache
+          .searchByEraAndTopic(
+            CommentaryEra.geonim,
+            const ['האמונות'],
+          )
+          .map((hit) => hit.bookId),
       [21],
     );
   });

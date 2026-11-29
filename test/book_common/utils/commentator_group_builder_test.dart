@@ -196,9 +196,11 @@ void main() {
       ['רמב"ם', 'האמונות והדעות', 'ברכות', 'אגרת רב שרירא גאון'],
     );
     expect(
-      groups.where((group) => group.commentators.isNotEmpty).map(
-        (group) => group.title,
-      ),
+      groups
+          .where((group) => group.commentators.isNotEmpty)
+          .map(
+            (group) => group.title,
+          ),
       ['חז"ל', 'גאונים', 'ראשונים'],
     );
     expect(groupNamed(groups, 'גאונים'), [

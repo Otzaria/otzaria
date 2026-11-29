@@ -327,9 +327,11 @@ void main() {
       onSwitchCommentator: (title) => switchedTo = title,
       onMenu: (menu) => entries = menu,
     );
-    final children = entries.singleWhere(
-      (entry) => entry.label == 'החלף מפרש',
-    ).children!;
+    final children = entries
+        .singleWhere(
+          (entry) => entry.label == 'החלף מפרש',
+        )
+        .children!;
     expect(children.map((entry) => entry.label), [
       'ברכות',
       null,
@@ -339,9 +341,11 @@ void main() {
       null,
       'ספר לא מסווג',
     ]);
-    children.singleWhere(
-      (entry) => entry.label == 'האמונות והדעות',
-    ).onTap!();
+    children
+        .singleWhere(
+          (entry) => entry.label == 'האמונות והדעות',
+        )
+        .onTap!();
     expect(switchedTo, 'האמונות והדעות');
     expect(tester.takeException(), isNull);
   });
@@ -396,10 +400,15 @@ TextBookLoaded _loadedState({
   showSplitView: false,
   showPageShapeView: true,
   activeCommentators: const [],
-  commentatorGroups: commentatorGroups ?? [
-    if (availableCommentators.isNotEmpty)
-      CommentatorGroup(title: 'ראשונים', commentators: availableCommentators),
-  ],
+  commentatorGroups:
+      commentatorGroups ??
+      [
+        if (availableCommentators.isNotEmpty)
+          CommentatorGroup(
+            title: 'ראשונים',
+            commentators: availableCommentators,
+          ),
+      ],
   availableCommentators: availableCommentators,
   links: const [],
   visibleLinks: const [],

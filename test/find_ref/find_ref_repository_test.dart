@@ -2251,8 +2251,7 @@ void main() {
         expect(
           results.any((r) => r.isAltToc && r.reference.contains('עליה ו')),
           isTrue,
-          reason:
-              '"לך ו" ללא שם הספר חייב למצוא "עליה ו" דרך global AltToc fallback',
+          reason: '"לך ו" ללא שם הספר חייב למצוא "עליה ו" דרך global AltToc fallback',
         );
       });
 
@@ -3014,8 +3013,7 @@ void main() {
       expect(
         results.any((r) => r.isAltToc),
         isFalse,
-        reason:
-            'AltToc הגלובלי של "בראשית" לא מופיע — trade-off מודע של ההחלטה הזו',
+        reason: 'AltToc הגלובלי של "בראשית" לא מופיע — trade-off מודע של ההחלטה הזו',
       );
     });
 
@@ -3204,8 +3202,7 @@ void main() {
         expect(
           tanachIdx,
           lessThan(midrashIdx),
-          reason:
-              '"בראשית א ב" לא מוכר כגמרא — תנ"ך (orderIndex 100) לפני מדרש (5000)',
+          reason: '"בראשית א ב" לא מוכר כגמרא — תנ"ך (orderIndex 100) לפני מדרש (5000)',
         );
       }
     });

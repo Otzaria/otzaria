@@ -1065,14 +1065,13 @@ class ReferenceBooksCache {
 
 /// הספרים שמעבר לקטלוג ([ReferenceBooksCache._matchFsPdfBooks]): נסרקים אחרי
 /// ספרי הקטלוג, לתוך אותן שאילתות.
-typedef _ExtraBooksMatcher =
-    void Function(
-      List<_QueryScan> active,
-      Set<String>? visibleDbPdfTitles,
-      bool Function(int bookId, String filePath, String fileType)? allowsBook,
-      Set<String> exactTitles,
-      Set<String> foundExactTitles,
-    );
+typedef _ExtraBooksMatcher = void Function(
+  List<_QueryScan> active,
+  Set<String>? visibleDbPdfTitles,
+  bool Function(int bookId, String filePath, String fileType)? allowsBook,
+  Set<String> exactTitles,
+  Set<String> foundExactTitles,
+);
 
 typedef _AcronymForms = ({
   List<String> direct,
