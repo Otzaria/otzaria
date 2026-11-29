@@ -1,0 +1,27 @@
+{
+  "head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+  "run": 46261113834,
+  "attempt": 2,
+  "failures": [
+    {
+      "job": 141341558204,
+      "file": "test/navigation/main_window_attached_book_reveal_test.dart",
+      "stage": "tearDownAll",
+      "message": "PathAccessException errno 32 deleting attached-reveal-test after 3 reveal scenarios passed",
+      "diagnosis": "CalendarCubit opens PluginSystemDatabase; fixture closed only its attached registry. Added bounded close with frame+real IO pumping and null assertion. Native directory watcher not proven culprit."
+    },
+    {
+      "job": 141341558320,
+      "file": "test/settings/engine/settings_repository_all_keys_test.dart",
+      "message": "keyAttachedLibraryPortableMigration missing from allKeys",
+      "diagnosis": "Maintainer intentionally excluded operational journal from backup; require exact single exclusion and negative value-in-list assertion."
+    }
+  ],
+  "fix": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
+  "peerReview": "C clean after zero-duration pump correction",
+  "localExecution": false,
+  "ciRun": 46263481119,
+  "currentStatus": "draft; original full workflow in progress; three guards passed",
+  "noLocalExecutor": true,
+  "checksPreserved": "Exact original assertions for reveal/migration, same 10s bounded helper and full directory deletion. No workflow/timeout changes."
+}

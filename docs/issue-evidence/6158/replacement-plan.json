@@ -139,5 +139,12 @@
       "test/attached_libraries/attached_library_portability_test.dart",
       "docs/plugin-sdk/spec.json"
     ]
+  },
+  "followup6278": {
+    "head": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
+    "pr": "https://github.com/Otzaria/otzaria/pull/6278",
+    "run": "https://github.com/Otzaria/otzaria/actions/runs/46263481119",
+    "status": "Draft; full CI pending",
+    "failureEvidence": "docs/issue-evidence/6158/6278-ci-recovery.json"
   }
 }

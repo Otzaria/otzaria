@@ -1,96 +1,93 @@
-{
-  "updatedAt": "2026-11-29 12:17:59 UTC",
-  "queue": [
-    {
-      "issue": 6278,
-      "kind": "pr_ci",
-      "head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
-      "status": "draft_ci_running",
-      "priority": 1
-    },
-    {
-      "issue": 6265,
-      "kind": "pr_ci",
-      "head": "1d747e90904a918ba559cdf8a30146643616c206",
-      "status": "merged_by_maintainer_followup6278_ci",
-      "priority": 0,
-      "merge": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-      "followupHead": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
-      "followupPR": 6278
-    },
-    {
-      "issue": 6011,
-      "kind": "issue",
-      "head": "b9485fc2384fc8295d9b289f4086b64191d43e9e",
-      "branch": "codex/6011-section-source-links",
-      "status": "restored_reviewed_unrun_waiting6278",
-      "priority": 2
-    },
-    {
-      "issue": 6158,
-      "kind": "follow_up",
-      "scope": "Explicit select-new-location action preserving attached-library identity and preferences when portable root does not move",
-      "research": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357",
-      "status": "authorized_preflight_after6011",
-      "priority": 3
-    },
-    {
-      "issue": 6195,
-      "kind": "partial_issue",
-      "scope": "Per-book text width only; copy-format persistence explicitly rejected",
-      "status": "open_unassigned_checked_no_implementation",
-      "priority": 4
-    },
-    {
-      "issue": 6260,
-      "kind": "new_issue_preflight",
-      "status": "preflight_complete_evidence_saved",
-      "priority": 5
-    },
-    {
-      "issue": 6261,
-      "kind": "new_issue_preflight",
-      "status": "preflight_complete_evidence_saved",
-      "priority": 5
-    },
-    {
-      "issue": 6262,
-      "kind": "new_issue_preflight",
-      "status": "preflight_complete_evidence_saved",
-      "priority": 5
-    },
-    {
-      "issue": 6263,
-      "kind": "new_issue_preflight",
-      "status": "preflight_complete_evidence_saved",
-      "priority": 5
-    },
-    {
-      "issue": 6264,
-      "kind": "new_issue_preflight",
-      "status": "preflight_complete_evidence_saved",
-      "priority": 5
-    },
-    {
-      "issue": 1535,
-      "kind": "partial_issue_follow_up",
-      "scope": "Remaining reported refresh scope beyond personal-library reader refresh covered by6209",
-      "status": "research_and_coverage_review_queued",
-      "priority": 5
-    },
-    {
-      "issue": 5619,
-      "kind": "partial_issue_follow_up",
-      "scope": "Remaining diagnosis beyond installer staging cleanup covered by6217; measure where needed",
-      "status": "research_and_coverage_review_queued",
-      "priority": 5
-    },
-    {
-      "issue": 6129,
-      "kind": "partial_issue_follow_up",
-      "scope": "Remaining indexing/storage diagnosis beyond informational UI covered by6254; measure where needed",
-      "status": "research_and_coverage_review_queued",
-      "priority": 5
-    }
-  ]
-}
+[
+  {
+    "issue": 6278,
+    "kind": "pr_ci",
+    "head": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
+    "status": "Draft; CI46263481119 pending after actual allKeys/Windows cleanup fixes",
+    "priority": 1
+  },
+  {
+    "issue": 6265,
+    "kind": "pr_ci",
+    "head": "1d747e90904a918ba559cdf8a30146643616c206",
+    "status": "merged_by_maintainer_followup6278_ci",
+    "priority": 0,
+    "merge": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+    "followupHead": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
+    "followupPR": 6278
+  },
+  {
+    "issue": 6011,
+    "kind": "issue",
+    "head": "b9485fc2384fc8295d9b289f4086b64191d43e9e",
+    "branch": "codex/6011-section-source-links",
+    "status": "restored_reviewed_unrun_waiting6278",
+    "priority": 2
+  },
+  {
+    "issue": 6158,
+    "kind": "follow_up",
+    "scope": "Explicit select-new-location action preserving attached-library identity and preferences when portable root does not move",
+    "research": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357",
+    "status": "authorized_preflight_after6011",
+    "priority": 3
+  },
+  {
+    "issue": 6195,
+    "kind": "partial_issue",
+    "scope": "Per-book text width only; copy-format persistence explicitly rejected",
+    "status": "open_unassigned_checked_no_implementation",
+    "priority": 4
+  },
+  {
+    "issue": 6260,
+    "kind": "new_issue_preflight",
+    "status": "preflight_complete_evidence_saved",
+    "priority": 5
+  },
+  {
+    "issue": 6261,
+    "kind": "new_issue_preflight",
+    "status": "preflight_complete_evidence_saved",
+    "priority": 5
+  },
+  {
+    "issue": 6262,
+    "kind": "new_issue_preflight",
+    "status": "preflight_complete_evidence_saved",
+    "priority": 5
+  },
+  {
+    "issue": 6263,
+    "kind": "new_issue_preflight",
+    "status": "preflight_complete_evidence_saved",
+    "priority": 5
+  },
+  {
+    "issue": 6264,
+    "kind": "new_issue_preflight",
+    "status": "preflight_complete_evidence_saved",
+    "priority": 5
+  },
+  {
+    "issue": 1535,
+    "kind": "partial_issue_follow_up",
+    "scope": "Remaining reported refresh scope beyond personal-library reader refresh covered by6209",
+    "status": "research_and_coverage_review_queued",
+    "priority": 5
+  },
+  {
+    "issue": 5619,
+    "kind": "partial_issue_follow_up",
+    "scope": "Remaining diagnosis beyond installer staging cleanup covered by6217; measure where needed",
+    "status": "research_and_coverage_review_queued",
+    "priority": 5
+  },
+  {
+    "issue": 6129,
+    "kind": "partial_issue_follow_up",
+    "scope": "Remaining indexing/storage diagnosis beyond informational UI covered by6254; measure where needed",
+    "status": "research_and_coverage_review_queued",
+    "priority": 5
+  }
+]
