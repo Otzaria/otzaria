@@ -64,7 +64,6 @@
 | [Otzaria/otzaria#6341](https://github.com/Otzaria/otzaria/pull/6341) | קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318) | `92f14451` | תיקון ואימות CI על הראש הנוכחי |
 | [Otzaria/otzaria#6347](https://github.com/Otzaria/otzaria/pull/6347) | ייצוא PDF לתיקיות מאושרות במצב סייפר (#3200) | `2501d1f9` | תיקון ואימות CI על הראש הנוכחי |
 | [Otzaria/otzaria#6348](https://github.com/Otzaria/otzaria/pull/6348) | גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308) | `4cf46a5f` | [CI על הראש המעודכן ואימות Windows מול Word לפני Ready](https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038) |
-
 | [Otzaria/otzaria#6358](https://github.com/Otzaria/otzaria/pull/6358) | הדפסת הקטע המדויק שנבחר בקורא הטקסט (#6328) | `61be84ba` | PR חדש: סקירות עמיתים הושלמו; 32 בדיקות מוכנות ו־CI פעיל |
 
 ## פעילות במקביל
