@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 23:25:15 UTC",
+  "as_of_utc": "2026-11-29 23:29:16 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8946,10 +8946,10 @@
       },
       "pending": true,
       "latest_ci_observation": {
-        "as_of": "2026-11-29 22:40:32 UTC",
-        "head": "92f1445138a611cb294dfdc1c29da1ec1570437f",
-        "source": "worker_b actual Windows job logs",
-        "status": "Flutter,Apple,WPE,ARM64 passed; actual Windowsx64 resource scenario failed",
+        "as_of": "2026-11-29 23:29:16 UTC",
+        "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+        "source": "worker_b actual job metadata23:19:47",
+        "status": "All13actual Flutter jobs passed;CI resultqueued; nativeWindows x64/arm64 stillactive",
         "run": 46315309184,
         "job": 141510898044,
         "artifact": 15331584276,
@@ -8959,7 +8959,8 @@
         "crash_evidence": "windows-crash/diagnostics.json and cdb.txt saved only in artifact; actual cause not yet readable",
         "repair_plan": "Isolated failure-only bounded diagnostics JSON and cdb/error tails after existing collection; preserve exit status/cleanup/archive/workflow/timeouts",
         "root_cause_known": false,
-        "manual_rerun": false
+        "manual_rerun": false,
+        "scope_note": "Earlier92f crash root cause remainsunproven; current86ce containsdiagnostics only"
       },
       "previous_heads": [
         "3c2db82e9d21d58936eeb09e7b19411aea162c74",
@@ -9330,12 +9331,10 @@
       "limitations": "Existing printing/PDF/Word policy retained; no commentary-selection fallback to main body, no print basket or Ctrl+P change",
       "file_count_note": "9 feature overlay files and28 shared support files overlap in printing_screen_export_profile_test.dart;36 unique files versusdev",
       "latest_ci_observation": {
-        "as_of": "2026-11-29 22:40:32 UTC",
-        "head": "61be84ba65d377daf41fef6a32565c86bde520ad",
-        "source": "worker_a QA logs",
-        "status": "Analyze passed; QA846pass+1skip then format-only failure; Flutter evidence being collected before update",
-        "repair_candidate_prefix": "a77573d1",
-        "repair": "Five exact formatter blobs; worker_b review clean; not yet applied"
+        "as_of": "2026-11-29 23:29:16 UTC",
+        "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+        "source": "worker_a actual workflow metadata",
+        "status": "QA andAndroid passed; Flutter andsigning active with no finalfailure observed"
       },
       "previous_heads": [
         "61be84ba65d377daf41fef6a32565c86bde520ad"
@@ -9521,6 +9520,16 @@
           }
         ],
         "overlaps": []
+      },
+      "latest_ci_observation": {
+        "as_of": "2026-11-29 23:29:16 UTC",
+        "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+        "source": "worker_c actual workflow metadata",
+        "flutter_run": 46318424696,
+        "workflow_attempt": 2,
+        "status": "Full Flutter success; Apple native46318424675 stillactive",
+        "compatibility_cases_first_attempt": 20,
+        "unrelated_semantic_retry_preserved": true
       }
     },
     {
@@ -16579,8 +16588,8 @@
       "url": "https://github.com/Otzaria/otzaria/blob/4a85edd158bb914dd6a00e1428592b0115a5db33/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2315.json"
     },
     "worker_a": {
-      "commit": "c995575d9d1cc52f76e277360d4194f8bc837e66",
-      "url": "https://github.com/Otzaria/otzaria/commit/c995575d9d1cc52f76e277360d4194f8bc837e66"
+      "commit": "2481e67408393d7689976c6888a450e9925882ab",
+      "url": "https://github.com/Otzaria/otzaria/commit/2481e67408393d7689976c6888a450e9925882ab"
     },
     "worker_c": {
       "commit": "11ad9346789fdd7c62fb6cd7403caf2f060fe507",
@@ -17322,7 +17331,7 @@
       "evidence_ref_head": "3f22c1d2033e32679cc768bec229d8ddc4e3d538",
       "evidence_ref_failure": "Later app evidence update_ref returned transient GraphQL Something went wrong; not an engine403",
       "backup_plan": "Root can copy final reviewable artifacts to existing authorized app evidence branch through Contents API; no engine publication/access-control workaround",
-      "anchored_evidence_commit": "c995575d9d1cc52f76e277360d4194f8bc837e66",
+      "anchored_evidence_commit": "2481e67408393d7689976c6888a450e9925882ab",
       "artifacts": [
         "worker-a-6351.patch",
         "worker-a-6351-patch.json",
@@ -17368,8 +17377,11 @@
       "issue": 6162,
       "subscope": 2,
       "owner": "worker_c",
-      "status": "Resuming hover-preview implementation from documented cache draft",
-      "scope": "Tab hover preview with bounded cache and explicit image/resource ownership"
+      "status": "WIP persisted; bounded image cache+RawTooltip; B ownership/capture review, tests in preparation; no PR/local runtime claim",
+      "scope": "Tab hover preview with bounded cache and explicit image/resource ownership",
+      "head": "734298fa714fe02c0196f84d73df2b0e30bf86ed",
+      "base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "production_files": 5
     },
     "worker_a_4449": {
       "issue": 4449,
@@ -25829,14 +25841,17 @@
       "comments": 1,
       "state": "open",
       "assignees": [],
-      "status": "Externally owned active work; no duplicate implementation",
+      "status": "External assigned work now published; no duplicate",
       "owner": "worker_b",
       "assignee": "yom-chadash",
       "assigned_at": "2026-11-29T22:32:07Z",
       "assignment_by_our_team": false,
       "evidence": "https://github.com/Otzaria/otzaria/issues/6345#issuecomment-7263234618",
       "finding": "Research confirms absolute plugin install_path in plugins_host.db and reports a local fix/regression already prepared; external owner's dependency issue does not transfer ownership to our agents",
-      "preflight_complete": true
+      "preflight_complete": true,
+      "external_pr": 6369,
+      "external_head": "9e0487accb847c905f6a9d7e6b3835f499b13b1a",
+      "external_url": "https://github.com/Otzaria/otzaria/pull/6369"
     },
     "6346": {
       "number": 6346,
@@ -26550,18 +26565,18 @@
     "consolidated_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46"
   },
   "managed_metadata_audit_latest": {
-    "as_of": "2026-11-29 22:30:52 UTC",
-    "managed_total": 68,
+    "as_of": "2026-11-29 23:27:00 UTC",
+    "managed_total": 71,
     "open_counts": {
-      "Otzaria/otzaria": 104,
-      "Otzaria/otzaria-library": 84,
+      "Otzaria/otzaria": 111,
+      "Otzaria/otzaria-library": 87,
       "Otzaria/Otzaria_Website": 18,
       "Otzaria/SeforimLibrary": 3,
       "Otzaria/flutter-quill": 1,
-      "Otzaria/LinkerToOtzaria": 0,
+      "Otzaria/LinkerToOtzaria": 1,
       "Otzaria/otzaria_search_engine": 3
     },
     "drift": [],
-    "method": "Full paginated metadata for7repos; all managed open heads/states unchanged"
+    "method": "Fullpaginated7repo inventory; no unexpected managed state/head change"
   }
 }
