@@ -1,0 +1,303 @@
+{
+  "saved_at": "2026-11-29 21:12 UTC",
+  "executor": "unavailable; API-only; no local execution or formatter claims",
+  "active": {
+    "issue": 4614,
+    "pr": 6326,
+    "state": "Draft",
+    "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+    "tree": "cf8cfe395aa207f501ab0ad4de9693ea4482e7f9",
+    "branch": "codex/4614-link-target-report-wip",
+    "new_tests": 31,
+    "external_parent": "892a0cd09e2e4d8ed16f3d62820b9e2d99709fb4",
+    "external_fixes": "f429 synchronizes stored report language, waits route removal and drains PDF reads; b4bcd9 preserves both RPM suites. External author documented local164+175 andRPM16/16; not our local execution.",
+    "current_delta": "Four diagnostic files only, exact blobs of independent aa5 Android and d5e7 iOS commits as parents; feature source and 31 tests unchanged. Both C-reviewed. No workflow/timeout/failure criterion changes.",
+    "ci": {
+      "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+      "status": "in_progress",
+      "flutter": 46309323563,
+      "qa": 46309323495,
+      "ios": 46309323448,
+      "android": 46309323626,
+      "performance": 46309323504
+    },
+    "previous_ci": {
+      "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
+      "feature_tests": {
+        "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
+        "tests": 31,
+        "firstPass": true,
+        "files": [
+          {
+            "path": "test/reports/link_target_report_dialog_test.dart",
+            "count": 15,
+            "job": 141475808023
+          },
+          {
+            "path": "test/text_book/utils/link_target_report_context_test.dart",
+            "count": 13,
+            "job": 141475808034
+          },
+          {
+            "path": "test/pdf_book/pdf_link_report_source_test.dart",
+            "count": 3,
+            "job": 141475808143
+          }
+        ],
+        "qaJob": 141476378106
+      },
+      "Flutter": {
+        "run": 46303954752,
+        "status": "success",
+        "active_jobs": 13,
+        "conditional_skips": 2
+      },
+      "ReportingQA": {
+        "run": 46303954784,
+        "job": 141476378106,
+        "status": "success",
+        "tests": 861,
+        "skips": 1,
+        "format": "31 files, 0 changes"
+      },
+      "completed": [
+        "Signing Guard",
+        "Signing Native Smoke",
+        "Signing Real Artifacts Smoke",
+        "Lockfile",
+        "UI Baseline",
+        "Goldens Guard",
+        "Windows WebView2",
+        "Performance probe tools",
+        "Installed plugin Windows resource scenarios"
+      ],
+      "pending": [],
+      "android": {
+        "run": 46303954628,
+        "attempt": 2,
+        "job": 141478996589,
+        "result": "success",
+        "rerun": "external same-head rerun, not ours",
+        "first_attempt": "APK build failed before scenarios; stderr archived, root cause unknown"
+      },
+      "status": "Draft; no Ready claim until remaining exact-head jobs finish",
+      "ios": {
+        "run": 46303954674,
+        "job": 141475801899,
+        "result": "failure",
+        "cause": "flutter drive TimeoutExpired after 2100 seconds; no partial log printed, actual hang stage unproven; cleanup and archive upload passed",
+        "dart_contracts": 97
+      }
+    }
+  },
+  "completed_recent": [
+    {
+      "pr": 6319,
+      "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
+      "state": "Ready",
+      "tests": "34/34 first pass; 8 workflows;44 checks39 success+5skip"
+    },
+    {
+      "pr": 6311,
+      "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+      "state": "Ready",
+      "tests": "16 repository+17 UI first pass"
+    },
+    {
+      "pr": 6296,
+      "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+      "state": "Ready",
+      "tests": "57 feature and18 FindRef first pass"
+    }
+  ],
+  "independent_support": {
+    "rpm": {
+      "head": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "branch": "codex/ci-rpm-signature-status-fields-20261129",
+      "parent": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": 2,
+      "tests": 8,
+      "execution": "Verified on6326@81687726: all8 tests pass on Linux/macOS/Windows,245 total each; all7 native smoke jobs success.",
+      "guard_run": 46301729359,
+      "guard_jobs": [
+        141468027534,
+        141468027565,
+        141468027613
+      ],
+      "native_run": 46301729565,
+      "external_merge": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95 keeps external test_rpm_status.py plus both f571 blobs"
+    },
+    "android_apk_diagnostics": {
+      "head": "aa5ad894296557574e5f8a92bb90ddc40b5f80a6",
+      "branch": "codex/ci-android-apk-build-diagnostics-20261129",
+      "parent": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        {
+          "path": "tool/perf_probe/run_installed_plugin_android.py",
+          "sha": "457a32f3ebd71b56fe92c3114cdb2e360ae5ad31"
+        },
+        {
+          "path": "tool/perf_probe/test_installed_plugin_android.py",
+          "sha": "a4ec1fc72141f57717a6bbc362824b9f17607754"
+        }
+      ],
+      "scope": "Bounded JSON-encoded16KB stderr tail only after APK build failure; keeps full archive and original command error/timeouts/workflow. Four real-subprocess test cases plus existing wiring assertion.",
+      "review": "worker_c clean static review",
+      "execution": "not executed; included in6318 WIP, not in6326/149"
+    }
+  },
+  "wip": {
+    "issue": 6318,
+    "head": "3c2db82e9d21d58936eeb09e7b19411aea162c74",
+    "tree": "0bbb3891a4bcb1762cbd9313e16ede07a2733c5d",
+    "branch": "codex/6318-tab-commentary-font-sizes-wip",
+    "files": {
+      "feature": 24,
+      "support": 25,
+      "total": 49
+    },
+    "status": "All fixtures reviewed; remaining production consumer review pending. No local execution/formatter. Parent now authorizes Draft before6326Ready when independent.",
+    "tests": {
+      "new_feature": 31,
+      "model": 19,
+      "panel": 10,
+      "page_shape_consumers": 2,
+      "existing_modified": [
+        "commentators_tab_top_bar",
+        "commentators_tab_zoom",
+        "pdf_commentators_tab_screen"
+      ]
+    },
+    "reviews": {
+      "model": "C clean",
+      "scope_sliders": "C clean; owner-switch Element issue fixed",
+      "settings_fixture": "C10cases clean",
+      "dedicated_zoom_fixtures": "A3files clean",
+      "page_shape_fixture": "A2cases clean",
+      "remaining": "C reviewing remaining production font consumers/reader scopes"
+    },
+    "support": {
+      "ancestors": [
+        "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "e464da68852c41ddd78efb40a78596de821b0427",
+        "f571a5e93806ed4715e2df907a43a04f400abed2",
+        "aa5ad894296557574e5f8a92bb90ddc40b5f80a6"
+      ],
+      "blobs": "20 exact from93e;1 printing exacte464;2 RPM exactf571;2 Android diagnostics exactaa5"
+    },
+    "assigned_at": "2026-11-29T18:38:17Z",
+    "overlap_review": "6289cd4d tab pane field and6294 2df2 targum metadata read; independent fields/arguments must both be retained. Full26PR overlap map at20:17, refresh pending."
+  },
+  "external_coverage_updates": [
+    {
+      "issue": 3433,
+      "pr": 6330,
+      "head": "3aaabbdb1ab69480eef7d7a7151ce1ea68a34055",
+      "scope": "partial: six main navigation actions; reader/menu/pinned/plugin actions excluded",
+      "disposition": "avoid duplicating current work; no full closure"
+    }
+  ],
+  "next": [
+    "Monitor6326 exact-head two platform jobs, then Ready if successful",
+    "Finish6318 consumer review+fresh preflight, open Draft now under updated parent authorization; validate all31 new feature cases and diagnostic support in CI",
+    "4250 explicit new-link proposal",
+    "6033 explicit global display action",
+    "6046 verified historical model identity then safe retirement",
+    "4394 source-specific marker preflight",
+    "6158 folders followup",
+    "5619/6129 measured investigation"
+  ],
+  "limitations": [
+    "No local runtime or browser",
+    "No merge/reopen/maintainer comments",
+    "Preserve external heads and labels"
+  ],
+  "runtime_recovery": "functions store reset; authoritative code and evidence recovered from remote branches; no executor retry",
+  "next_candidates": [
+    {
+      "issue": 4250,
+      "state": "open",
+      "assignees": [],
+      "open_pr_references": 0,
+      "checked_at": "2026-11-29 20:05:40 UTC",
+      "plan": "Explicit proposal for a new link from a selected source range, using the existing report/draft flow after6326; no automatic data mutation or voting.",
+      "remaining_gate": "Fresh ownership and source inspection before implementation."
+    },
+    {
+      "issue": 6033,
+      "state": "open",
+      "assignees": [],
+      "open_pr_references": 0,
+      "checked_at": "2026-11-29 20:05:40 UTC",
+      "plan": "Explicit navigation/action to the global display profile from the local reader panel; keep local semantics and verify book A/B/return/persistence.",
+      "remaining_gate": "Fresh ownership and source inspection before implementation."
+    },
+    {
+      "issue": 6046,
+      "state": "open",
+      "assignees": [],
+      "open_pr_references": 0,
+      "checked_at": "2026-11-29 20:05:40 UTC",
+      "plan": "Audit known released legacy model manifests and hashes; implement ownership recognition and retirement only for fully verified assets after successful new-model activation.",
+      "remaining_gate": "Historical artifact identity must be established before any deletion code."
+    }
+  ],
+  "active_additional": {
+    "issue": 6318,
+    "pr": 6341,
+    "state": "Draft",
+    "branch": "codex/6318-tab-commentary-font-sizes-wip",
+    "head": "7e816db9a6f7f024e4b51a6c88043ce2931e11fd",
+    "tree": "3ffea20bcf99dcb627522f7d4d64e96d53a664cb",
+    "new_tests": 31,
+    "feature_files": 24,
+    "support_files": 27,
+    "source_review": "C models, scopes, panel and remaining consumers; A zoom and actual page-shape fixtures. No local execution.",
+    "prior_head": "3c2db82e9d21d58936eeb09e7b19411aea162c74",
+    "prior_failure": {
+      "job": 141487629105,
+      "cause": "unchecked_use_of_nullable_value: OR of PDF subtypes did not promote OpenedTab?; same compiler error blocked builds/resources"
+    },
+    "fix": "809b explicit currentTab!=null before same subtype condition, C reviewed; d5e7 exact support blobs included as parent",
+    "ci": {
+      "flutter": 46309844166,
+      "qa": 46309844281,
+      "ios": 46309844112,
+      "android": 46309844121,
+      "performance": 46309844277,
+      "status": "queued/starting"
+    }
+  },
+  "diagnostic_support": [
+    {
+      "head": "aa5ad894296557574e5f8a92bb90ddc40b5f80a6",
+      "parent": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "branch": "codex/ci-android-apk-build-diagnostics-20261129",
+      "tests": 4,
+      "review": "C clean",
+      "purpose": "bounded JSON stderr tail only on APK build failure; original error/archive/command/timeout unchanged"
+    },
+    {
+      "head": "d5e7ddb6e6a54df6ecdbc87444c676eda9e90f25",
+      "parent": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "branch": "codex/ci-ios-driver-timeout-diagnostics-20261129",
+      "tests": 4,
+      "review": "C clean",
+      "purpose": "bounded JSON run.log tail on TimeoutExpired; same exception rethrown after handle close; no claimed hang fix"
+    }
+  ],
+  "next_issue": {
+    "number": 4250,
+    "status": "preflight only, no assignment/code yet",
+    "last_read": "2026-11-29 20:43 UTC",
+    "state": "open",
+    "assignees": [],
+    "comments": 0,
+    "scope": "Explicit proposal of a new source→target link using existing reports/drafts, no automatic link mutation. Fresh ownership/coverage required before code."
+  },
+  "new_secondary_preflight": [
+    6342,
+    6343
+  ]
+}
