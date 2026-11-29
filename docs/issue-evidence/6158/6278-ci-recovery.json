@@ -23,5 +23,20 @@
   "ciRun": 46263481119,
   "currentStatus": "draft; original full workflow in progress; three guards passed",
   "noLocalExecutor": true,
-  "checksPreserved": "Exact original assertions for reveal/migration, same 10s bounded helper and full directory deletion. No workflow/timeout changes."
+  "checksPreserved": "Exact original assertions for reveal/migration, same 10s bounded helper and full directory deletion. No workflow/timeout changes.",
+  "followup": {
+    "previousHead": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
+    "previousRun": 46263481119,
+    "previousResults": "Analyze, both builds, Goldens and all5 Linux shards succeeded. Windows3748passed/1failure/7skipped, only fixture tearDownAll errno32.",
+    "previousWindowsJob": 141348173304,
+    "head": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
+    "tree": "fd67e9da9973bc3d523206c0d5704a26f98426d7",
+    "run": 46266137037,
+    "productionFix": "ExternalActivationService guards disposed after startup awaits; dispose future is shared, waits native subscriptions and propagates cancellation errors. Channel unregister immediate before asynchronous watcher cancellation. Does not join arbitrary active URI-handler/drain callbacks.",
+    "fixtureFix": "MainWindow's eager Tantivy instance explicitly disposed after unmount, real watcher cancellation awaited, pending start awaited after unmount, current-directory-outside-root assertion; plugin DB cleanup retained. No retry/deletion/timeout changes.",
+    "newTests": 3,
+    "peerReview": "C clean on b0ea; final4432 only formatting, content equal after whitespace/trailing comma normalization. A/C caught formatting before integration.",
+    "limits": "No local executor/analyzer/formatter/before-after execution. Read lifecycle/constructor/callers/history. No proof which single handle caused Windows deletion failure.",
+    "currentStatus": "Draft; full CI on4432 in progress"
+  }
 }

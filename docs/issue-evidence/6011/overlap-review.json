@@ -1,8 +1,8 @@
 {
   "issue": 6011,
-  "head": "ad1a0f9bc8be5c0582ad86efa8901758a5af7962",
+  "head": "5e3adfd13fd4424cd151b5811ae98b37da620407",
   "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-  "asOf": "2026-11-29 12:17:59 UTC",
+  "asOf": "2026-11-29T13:12:47.839Z",
   "prs": [
     {
       "number": 6273,
@@ -45,15 +45,6 @@
       "title": "קורא הטקסט: הצגת מקור פעם אחת בתפריט הקישורים (#6076)",
       "head": "7f4d44383a976e19727ec19a3654920aa59bc56b",
       "branch": "codex/6076-deduplicate-source-menu",
-      "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
-      "baseBranch": "dev",
-      "draft": false
-    },
-    {
-      "number": 6211,
-      "title": "מפרשים: אפשרות לבטל פתיחת כרטיסייה בלחיצה כפולה (#1301)",
-      "head": "89aa3a0252c8f9939dfffbfbd6c63fc4702d6968",
-      "branch": "codex/fix-1301-commentary-double-click-setting-20261129",
       "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
       "baseBranch": "dev",
       "draft": false
@@ -120,11 +111,21 @@
       "base": "b68601ad509f02b9e6e74595db482cd6430c9abe",
       "baseBranch": "dev",
       "draft": true
+    },
+    {
+      "number": 5676,
+      "title": "תיקון issue #4389 — הסתרת \"ציוני המפרשים\" מסתירה גם את ציוני הערות השוליים",
+      "head": "56420a954756b84a7fdf710f2f7a9f9b459bb9c4",
+      "branch": "feat/hide-footnote-markers-4389",
+      "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+      "baseBranch": "dev",
+      "draft": false
     }
   ],
   "inspection": "Read changed hunks for all listed shared reader/controller files. The new source-link resolver, source URI callbacks and decoration occupy separate functional regions. Adjacent imports need preserving both sides. Older broad PRs require normal integration/conflict resolution; no mechanical merge or combined branch test is claimed without executor.",
   "details": {
     "5658": "buildEntry/openAll; no change to sourceLinkForLine",
+    "5676": "Current56420a95 changes only selection-marker pipeline in the two readers (numbered-note/preview markers). Source-link decoration changes rendering pipeline and URI callbacks, separate hunks; preserve both paths. No mechanical merge claimed.",
     "6213": "buildSourceEntry callback/menu dedupe; sourceLinkForLine optional ambiguity check remains independent",
     "6257": "reader viewport page controls; source mapping unchanged",
     "6268": "Latest9a000fc8 differs from reviewed e4bf only in heading_section_selection_test.dart. Reader TOC-section and parent selection code unchanged.",
@@ -132,6 +133,25 @@
     "6273Wip": "WorkerA published4aa37195 afterward: commentary-card reveal/notifier lifecycle, reviewed separately; source URI handler unaffected",
     "6162section8Wip": "WorkerC confirmed commentator-tab/PDF/TopBar/order helper only, no reader anchor changes"
   },
-  "supportHead": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
-  "supportMerge": "No feature-file overlap with reviewed three-file CI correction; compare support head to WIP contains exactly 7 feature files. No execution claimed."
+  "supportHead": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
+  "supportMerge": "4432 support is an additional parent; API compare contains exactly 7 feature files. No local execution or mechanical merge test claimed.",
+  "managerMapRefresh": {
+    "at": "2026-11-29T12:56:26Z",
+    "newOverlaps": {
+      "combined_book_screen": [
+        5676,
+        6273
+      ],
+      "simple_text_viewer": [
+        5676,
+        6273
+      ]
+    },
+    "removed": {
+      "simple_text_viewer": [
+        6211
+      ]
+    },
+    "remainingPaths": "unchanged"
+  }
 }

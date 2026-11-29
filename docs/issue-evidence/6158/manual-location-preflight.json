@@ -1,7 +1,7 @@
 {
   "issue": 6158,
   "kind": "explicit_location_follow_up",
-  "asOf": "2026-11-29T12:47:52.817Z",
+  "asOf": "2026-11-29T13:19:54.465Z",
   "status": "read_only_preflight_after6011",
   "research": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357",
   "findings": [
@@ -53,5 +53,16 @@
       "Unknown journal version leaves hasPending true and fails safe without deleting the journal.",
       "Relocation's source/target validation uses existing fingerprint+slug+schema metadata; it does not claim cryptographic equality or permit arbitrary replacement files."
     ]
+  },
+  "concreteDesignDraft": {
+    "status": "design only; no code or PR; original research reread",
+    "journal": "Keep automatic root moves in version1. Add a discriminated explicit-location intent in version2, while preserving actual app-root old/new/next fields. The manual plan carries original library identities and chosen target paths plus folder mapping when applicable; before/after snapshots share the existing pair writer.",
+    "prepare": "Resolve selected record(s) in the serial queue using slug+addedAt and mapped current path. Reject managed copies and per-child folder relocation. Verify old source missing and target(s) present, same fingerprint/slug/bookCount/capabilities/known metadata; preserve hidden, priority, placement, update pins and addedAt.",
+    "folder": "Relocate watched folder and all registered members together. Capture membership before picker and revalidate it after selection/probe. Derive candidates only from validated paths contained within old folder. Reject duplicate current target paths/folders and mismatched/missing members.",
+    "recovery": "Prepared explicit intent must retain its discriminator through withDestination/reconciliation. Reconcile only owned relocation fields, then revalidate original selection and selected target identity before preparing again. Missing/replaced/ambiguous identity cancels without resurrecting it; do not reinterpret as root heuristic.",
+    "rootMove": "If app moves after explicit intent is prepared, finish that intent or safely cancel it, then perform queued automatic root move. Never publish an intermediate pair and never encode selected USB file/folder as app data root.",
+    "cancellation": "A failed explicit identity revalidation should revert only still-owned fields and settle/cancel the explicit intent, preserving unrelated additions/removals/preferences. Exact public result/error contract and rollback tests still need implementation design; unknown versions remain pending rather than discarded.",
+    "publication": "After durable pair and flush, existing registry/caches/change publication and identity aliases are applied. Keep status refresh/rescan serialized; avoid nested calls to public _serial operations.",
+    "tests": "Version1 compatibility; version2 malformed/unknown fail safe; old path reused; candidate replaced during probe/restart; removed selection; changed folder membership; manual prepared then root move; before/after failures at each journal/pair/flush boundary; original identities/pins retained; actual SQLite and picker lifecycle."
   }
 }
