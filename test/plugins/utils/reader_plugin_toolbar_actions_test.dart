@@ -1,16 +1,44 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
+import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/services/plugin_toolbar_registry.dart';
+import 'package:otzaria/plugins/services/plugin_webview_runtime.dart';
 import 'package:otzaria/plugins/utils/reader_plugin_toolbar_actions.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+
+import '../../test_helpers/memory_cache_provider.dart';
+
+class _EnabledPluginRepository extends Fake
+    implements PluginRegistryRepository {
+  @override
+  Future<bool> getIsEnabled(String pluginId) async => true;
+}
+
+class _RecordingController extends Fake implements InAppWebViewController {
+  final jsCalls = <String>[];
+
+  @override
+  Future<dynamic> evaluateJavascript({
+    required String source,
+    ContentWorld? contentWorld,
+  }) async {
+    jsCalls.add(source);
+    return null;
+  }
+}
 
 class _SettingsBloc implements SettingsBloc {
   @override
@@ -47,6 +75,86 @@ class _PdfTab implements PdfBookTab {
 /// `type`/`source` של זהות הספר, אחרת תוסף שמסנן לפי מה שהוא רואה באירוע
 /// הלחיצה (`currentType`, `currentSource`) היה מקבל סרגל אחר.
 void main() {
+  for (final placement in ['primary', 'overflow']) {
+    testWidgets('לחיצה ב-$placement שולחת את מזהה הקטלוג — 6263', (
+      tester,
+    ) async {
+      await Settings.init(cacheProvider: MemoryCacheProvider());
+      final repository = DataRepository.instance;
+      repository.invalidateLibraryCache();
+      addTearDown(repository.invalidateLibraryCache);
+      const title = 'רש"י על בראשית';
+      final library = Library(categories: [])
+        ..books = [TextBook(id: 101, title: title)];
+      repository.library = Future.value(library);
+      final tab = TextBookTab(book: TextBook(title: title), index: 604)
+        ..currentTitle.value = 'פרק יב, פסוק ג';
+      addTearDown(tab.dispose);
+
+      final pluginId = 'test.reader.identity.$placement';
+      final registry = PluginToolbarRegistry.instance;
+      registry.registerPayload(pluginId, {
+        'id': 'open-current-in-zayit',
+        'title': 'פתיחה בזית',
+        'icon': 'document_edit_24_regular',
+        'contexts': ['reader-text'],
+        'placement': placement,
+      }, instanceId: 'live');
+      addTearDown(() => registry.removeAll(pluginId));
+      final dispatcher = PluginRuntimeDispatcher.instance;
+      final controller = _RecordingController();
+      dispatcher.repositoryForTesting = _EnabledPluginRepository();
+      dispatcher.registerController(
+        pluginId,
+        controller,
+        viewId: tester.view.viewId,
+      );
+      addTearDown(() {
+        dispatcher.unregisterController(pluginId);
+        dispatcher.repositoryForTesting = PluginRegistryRepository();
+      });
+
+      VoidCallback? onPressed;
+      await tester.pumpWidget(
+        BlocProvider<SettingsBloc>.value(
+          value: _SettingsBloc(),
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Builder(
+              builder: (context) {
+                onPressed = placement == 'primary'
+                    ? buildReaderPluginActions(
+                        context,
+                        tab: tab,
+                        pluginContext: 'reader-text',
+                      ).single.onPressed
+                    : buildReaderPluginOverflowActions(
+                        context,
+                        tab: tab,
+                        pluginContext: 'reader-text',
+                      ).single.$2.onPressed;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+
+      onPressed!();
+      await tester.pump();
+
+      final event = controller.jsCalls
+          .where((call) => call.contains('reader.toolbar_item_clicked'))
+          .single;
+      expect(event, contains('"itemId":"open-current-in-zayit"'));
+      expect(event, contains('"context":"reader-text"'));
+      expect(event, contains('"currentId":101'));
+      expect(event, contains('"bookUid":"id:101"'));
+      expect(event, contains('"currentIndex":604'));
+      expect(event, contains('"currentRef":"פרק יב, פסוק ג"'));
+    });
+  }
+
   test('ספר Word בקורא הטקסט מקבל את סיומת המסמך', () {
     expect(readerBookTypeOf(_TextTab('docx')), 'docx');
     expect(readerBookTypeOf(_TextTab('docm')), 'docm');
