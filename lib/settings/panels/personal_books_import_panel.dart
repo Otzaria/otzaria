@@ -136,17 +136,21 @@ class _PersonalBooksImportPanelState extends State<PersonalBooksImportPanel> {
       UiSnack.show(SettingsMessages.folderHasNoBooks);
       return null;
     }
+    final copyPrompt = context.settingsText(
+      'נמצאו {count} קבצי ספרים ({size}). להעתיק אותם לספרייה?',
+      args: {
+        'count': scan.fileCount,
+        'size': OrphanLibraryService.formatBytes(scan.totalBytes),
+      },
+    );
+    final storageDescription = context.settingsText(
+      'חיפוש בתוכן הספרים האישיים דורש שטח אחסון נוסף לאינדקס. אפשר לבחור „בלי ספרים אישיים” בהגדרה „עדכון אינדקס אוטומטי”.',
+    );
     final confirmed = await showTwoActionsDialog(
       context: context,
       title: context.settingsText('ייבוא תיקייה'),
       icon: FluentIcons.arrow_import_24_regular,
-      content: context.settingsText(
-        'נמצאו {count} קבצי ספרים ({size}). להעתיק אותם לספרייה?',
-        args: {
-          'count': scan.fileCount,
-          'size': OrphanLibraryService.formatBytes(scan.totalBytes),
-        },
-      ),
+      content: '$copyPrompt\n\n$storageDescription',
       cancelText: context.settingsText('ביטול'),
       confirmText: context.settingsText('ייבא'),
     );

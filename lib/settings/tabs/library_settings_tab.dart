@@ -685,7 +685,9 @@ class _LibrarySettingsTabState extends State<LibrarySettingsTab> {
           SegmentOption(
             value: IndexUpdateMode.all,
             label: context.settingsText('כל הספרים'),
-            subtitle: context.settingsText('אינדקס החיפוש יתעדכן אוטומטית'),
+            subtitle: context.settingsText(
+              'אינדקס החיפוש יתעדכן אוטומטית. חיפוש בספרים אישיים דורש שטח אחסון נוסף; אפשר לבחור „בלי ספרים אישיים”.',
+            ),
           ),
           SegmentOption(
             value: IndexUpdateMode.libraryOnly,
