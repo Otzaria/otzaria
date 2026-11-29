@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -7,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_probe.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_portability.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
@@ -139,6 +141,65 @@ void main() {
     try {
       await tempDir.delete(recursive: true);
     } catch (_) {}
+  });
+
+  test('הקטלוג נחשף לפני העברת מסדים והסריקה קוראת רק את הנתיב החדש', () async {
+    final path = attachedFixture('נייד', SeforimFixtureVariant.full);
+    final original = await attach(path);
+    final newRoot = p.join(tempDir.path, 'attached');
+    final oldRoot = p.join(tempDir.path, 'previous-attached');
+    final oldPath = p.join(oldRoot, p.relative(path, from: newRoot));
+    final saved = original.copyWith(path: oldPath);
+    await Settings.setValue(
+      SettingsRepository.keyAttachedLibraries,
+      jsonEncode([saved.toJson()]),
+    );
+    registry.update([saved]);
+    final previousPortability = AttachedLibraryPortability.instance;
+    final previousGate = AttachedLibraryRegistry.startupGate;
+    final previousMigrationGate =
+        AttachedLibrariesRepository.portableMigrationGate;
+    final portability = AttachedLibraryPortability();
+    AttachedLibraryPortability.instance = portability;
+    final reveal = Completer<void>();
+    AttachedLibrariesRepository.portableMigrationGate = () => reveal.future;
+    AttachedLibraryRegistry.startupGate = () async {
+      await reveal.future;
+      await attached.preparePortablePaths();
+    };
+    final readPaths = <String>[];
+    DatabaseLibraryProvider.attachedCatalogReader = (target) async {
+      readPaths.add(target.path);
+      return readAttachedCatalogSync(target);
+    };
+    await portability.recordMove(oldRoot, newRoot);
+    final scanning = attached.rescan();
+    addTearDown(() async {
+      if (!reveal.isCompleted) reveal.complete();
+      try {
+        await scanning;
+      } finally {
+        AttachedLibraryPortability.instance = previousPortability;
+        AttachedLibraryRegistry.startupGate = previousGate;
+        AttachedLibrariesRepository.portableMigrationGate = previousMigrationGate;
+      }
+    });
+
+    final first = await buildCatalog().timeout(const Duration(seconds: 2));
+    expect(first.getAllBooks().where((book) => book.source.isAttached), isEmpty);
+    expect(first.getAllBooks().where((book) => book.source.isOfficial), isNotEmpty);
+    expect(readPaths, isEmpty);
+    expect(reveal.isCompleted, isFalse);
+
+    reveal.complete();
+    await scanning;
+    expect(registry.libraries.single.path, path);
+    expect(registry.libraries.single.isOk, isTrue);
+    final next = await buildCatalog();
+    expect(next.getAllBooks().where((book) => book.source.isAttached), isNotEmpty);
+    expect(readPaths, [path]);
+    final opened = await registry.repositoryFor(original.slug);
+    expect(await opened!.getBook(SeforimFixtureIds.bereshitId), isNotNull);
   });
 
   test('שורש נפרד: ספרים אישיים/<שם המסד>, עם הקטגוריות והמקור', () async {

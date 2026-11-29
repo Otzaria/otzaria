@@ -352,8 +352,12 @@ void main(List<String> args) async {
   // נטען ב-isolate עזר במקביל לעלייה; ההמתנה לו בסוף ה-bootstrap.
   if (Platform.isWindows) SearchEngineLibrary.ensureLoaded().ignore();
   // SQLite סינכרוני יכול לחסום גם טיימרים: אין לעקוף את החשיפה עם timeout.
-  AttachedLibraryRegistry.startupGate = () =>
+  AttachedLibrariesRepository.portableMigrationGate = () =>
       _mainWindowRevealedCompleter.future;
+  AttachedLibraryRegistry.startupGate = () async {
+    await _mainWindowRevealedCompleter.future;
+    await AttachedLibrariesRepository.instance.preparePortablePaths();
+  };
   // הפורק מריץ את ה-COM ב-thread משלו, ולכן האתחול אינו חוסם ו-timeout מספיק.
   final notificationGate = _mainWindowRevealedCompleter.future.timeout(
     const Duration(seconds: 20),

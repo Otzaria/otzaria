@@ -8,6 +8,10 @@ import 'package:provider/provider.dart';
 import 'package:otzaria/app_scope/external_activation_service.dart';
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_portability.dart';
+import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_store.dart';
+import 'package:path/path.dart' as p;
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
@@ -104,7 +108,16 @@ void main() {
         final gate = Completer<void>();
         final nativeClose = Completer<void>();
         final previousGate = AttachedLibraryRegistry.startupGate;
-        AttachedLibraryRegistry.startupGate = () => gate.future;
+        final previousMigrationGate =
+            AttachedLibrariesRepository.portableMigrationGate;
+        final previousPortability = AttachedLibraryPortability.instance;
+        AttachedLibrariesRepository? migrationRepository;
+        AttachedLibrariesRepository.portableMigrationGate = () => gate.future;
+        AttachedLibraryRegistry.startupGate = () async {
+          await gate.future;
+          final migration = migrationRepository;
+          if (migration != null) await migration.preparePortablePaths();
+        };
         final dbDir = Directory.systemTemp.createTempSync(
           'attached-reveal-db-',
         );
@@ -114,17 +127,31 @@ void main() {
         late Future<SeforimRepository?> pending;
         await tester.runAsync(() async {
           // אתחול ה-worker וההמתנה לסגירתו צריכים להישאר מחוץ ל-fakeAsync.
-          registry.update([
+          final oldRoot = p.join(dbDir.path, 'previous-location');
+          final libraries = [
             AttachedLibrary(
               slug: 'a',
               displayName: 'ספרייה',
-              path: path,
+              path: source.isAttached
+                  ? p.join(oldRoot, p.basename(path))
+                  : path,
               priority: 0,
               hidden: false,
               status: AttachedLibraryStatus.ok,
               addedAt: DateTime(2026),
             ),
-          ]);
+          ];
+          registry.update(libraries);
+          if (source.isAttached) {
+            await const AttachedLibraryStore().saveLibraries(libraries);
+            final portability = AttachedLibraryPortability();
+            AttachedLibraryPortability.instance = portability;
+            migrationRepository = AttachedLibrariesRepository(
+              registry: registry,
+              probe: (_) => throw StateError('internal move must not probe'),
+            );
+            await portability.recordMove(oldRoot, dbDir.path);
+          }
           pending = registry.repositoryFor('a').then((repository) {
             opened = true;
             return repository;
@@ -148,6 +175,9 @@ void main() {
             if (call.method == 'close') {
               expect(opened, isFalse);
               expect(registry.isOpen('a'), isFalse);
+              if (source.isAttached) {
+                expect(AttachedLibraryPortability.instance.hasPending, isTrue);
+              }
               await nativeClose.future;
               gate.complete();
             }
@@ -239,7 +269,11 @@ void main() {
             await pending;
             await registry.closeAll();
           });
+          await migrationRepository?.dispose();
           AttachedLibraryRegistry.startupGate = previousGate;
+          AttachedLibrariesRepository.portableMigrationGate =
+              previousMigrationGate;
+          AttachedLibraryPortability.instance = previousPortability;
           messenger.setMockMethodCallHandler(
             const MethodChannel('window_manager'),
             null,
@@ -327,6 +361,8 @@ void main() {
           isNotEmpty,
         );
         expect(opened, isTrue);
+        expect(registry.libraries.single.path, path);
+        expect(AttachedLibraryPortability.instance.hasPending, isFalse);
         expect(tester.takeException(), isNull);
       },
     );
