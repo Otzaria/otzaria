@@ -24,6 +24,7 @@ class _LexicalEngine extends Fake implements SearchEngineOperations {
 
   final int total;
   final int? groupCount;
+  final requests = <SearchEngineRequest>[];
 
   @override
   void primeHighlightPattern(SearchEngineRequest request) {}
@@ -32,6 +33,7 @@ class _LexicalEngine extends Fake implements SearchEngineOperations {
   Future<SearchPageResult> searchAndCountExact(
     SearchEngineRequest request,
   ) async {
+    requests.add(request);
     final shown = (groupCount ?? total) - request.offset;
     return SearchPageResult(
       totalCount: total,
@@ -123,6 +125,29 @@ Future<void> main() async {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
     }
+  });
+
+  test('סדר דורות נשלח למנוע בכל עמוד באותו סשן', () async {
+    const options = SemanticQueryOptions(
+      query: 'הלכות שבת',
+      order: ResultsOrder.generation,
+    );
+    await source.fetch(options, offset: 0, limit: 30);
+    await source.fetch(options, offset: 30, limit: 30);
+    final requests = backend.searchRequests
+        .where((request) => request.query == options.query)
+        .toList();
+    expect(requests, hasLength(2));
+    expect(requests.map((request) => request.order), [
+      ResultsOrder.generation,
+      ResultsOrder.generation,
+    ]);
+    expect(requests.map((request) => request.offset), [0, 30]);
+    expect(requests.first.paginationSessionId, isNotEmpty);
+    expect(
+      requests.last.paginationSessionId,
+      requests.first.paginationSessionId,
+    );
   });
 
   test('כשל החלק הסמנטי נרשם ליומן פעם אחת לכל סוג, ומגיע לעמוד', () async {
@@ -362,7 +387,11 @@ Future<void> main() async {
   });
 
   group('תצוגה מקדימה בפיתוח', () {
-    Future<List<bool>> pages(_LexicalEngine engine, int limit) async {
+    Future<List<bool>> pages(
+      _LexicalEngine engine,
+      int limit, {
+      ResultsOrder order = ResultsOrder.relevance,
+    }) async {
       final preview = DebugLexicalPreviewSource(
         engineSnapshot: () async => const SemanticEngineSnapshot(),
         searchRepository: SearchRepository(engineProvider: () async => engine),
@@ -370,7 +399,7 @@ Future<void> main() async {
       final more = <bool>[];
       for (var offset = 0; ; offset += limit) {
         final page = await preview.fetch(
-          const SemanticQueryOptions(query: 'שלום'),
+          SemanticQueryOptions(query: 'שלום', order: order),
           offset: offset,
           limit: limit,
         );
@@ -386,6 +415,21 @@ Future<void> main() async {
 
     test('עם איחוד — לפי מספר הקבוצות', () async {
       expect(await pages(_LexicalEngine(50, groupCount: 4), 3), [true, false]);
+    }, skip: engineReady ? false : searchEngineSkipReason);
+
+    test('תצוגת הפיתוח מעבירה את אותו סדר לפני עימוד מילולי', () async {
+      final engine = _LexicalEngine(7);
+      expect(await pages(engine, 3, order: ResultsOrder.generation), [
+        true,
+        true,
+        false,
+      ]);
+      expect(engine.requests.map((request) => request.order), [
+        ResultsOrder.generation,
+        ResultsOrder.generation,
+        ResultsOrder.generation,
+      ]);
+      expect(engine.requests.map((request) => request.offset), [0, 3, 6]);
     }, skip: engineReady ? false : searchEngineSkipReason);
   });
 }

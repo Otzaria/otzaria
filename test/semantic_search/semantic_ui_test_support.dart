@@ -126,6 +126,7 @@ class FakeResultsSource implements SemanticResultsSource {
   /// ה-hasMore שהמקור מדווח; `null` = לפי [total].
   bool? reportsHasMore;
   bool restartContinuation = false;
+  bool candidateWindowTruncated = false;
   String executedMode = 'hybrid';
 
   /// כשל החלק הסמנטי שהמקור מדווח (שם של SemanticFailureKind); `null` = אין.
@@ -174,7 +175,7 @@ class FakeResultsSource implements SemanticResultsSource {
       lexicalTotalCount: all.length,
       countsAreExact: false,
       truncated: false,
-      candidateWindowTruncated: false,
+      candidateWindowTruncated: candidateWindowTruncated,
     );
   }
 

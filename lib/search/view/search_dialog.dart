@@ -244,6 +244,7 @@ class _SearchDialogState extends State<SearchDialog> {
   late final Map<String, bool> _pluginSearchSelections;
   late Map<String, bool> _persistedPluginSelections;
 
+  ResultsOrder _semanticOrder = ResultsOrder.relevance;
   bool _semanticSelected = false;
   late bool _semanticIncludeLexical =
       SearchDefaults.initialSemanticIncludeLexicalForNewSearch(
@@ -437,6 +438,7 @@ class _SearchDialogState extends State<SearchDialog> {
       _scopeSelection = editedOptions.facets.toSet();
       _semanticIncludeLexical = editedOptions.includeLexical;
       _semanticGroupIdentical = editedOptions.groupIdenticalText;
+      _semanticOrder = editedOptions.order;
     }
     if (_semanticSelected &&
         !_semanticIncludeLexical &&
@@ -977,6 +979,7 @@ class _SearchDialogState extends State<SearchDialog> {
       _semanticSelected = true;
       _semanticIncludeLexical = search.options.includeLexical;
       _semanticGroupIdentical = search.options.groupIdenticalText;
+      _semanticOrder = search.options.order;
       _scopeSelection = search.options.facets.toSet();
       _historyResultFilter = null;
     });
@@ -1547,6 +1550,7 @@ class _SearchDialogState extends State<SearchDialog> {
       facets: facets,
       includeLexical: _semanticIncludeLexical,
       groupIdenticalText: _semanticGroupIdentical,
+      order: _semanticOrder,
     );
     final edited = _editedSemanticTab;
     final history = context.read<HistoryBloc>();
@@ -1640,6 +1644,11 @@ class _SearchDialogState extends State<SearchDialog> {
             scope: _defaultsScope,
           );
         }
+      },
+      order: _semanticOrder,
+      onOrderChanged: (value) {
+        _cancelPendingSemanticSubmit();
+        setState(() => _semanticOrder = value);
       },
       onSubmit: _performSearch,
       onGrantConsent: _grantSemanticConsent,
