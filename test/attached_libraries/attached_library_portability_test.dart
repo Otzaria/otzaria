@@ -881,6 +881,60 @@ void main() {
     );
   });
 
+  test('retry שומר שורש מהזיכרון כשהסמן נעלם אחרי כשל כתיבה', () async {
+    final root = await Directory.systemTemp.createTemp('portable-memory-root');
+    final executable = p.join(root.path, 'otzaria.exe');
+    final previousDataRoot = AppPaths.cachedDataRootPath;
+    await File(p.join(root.path, AppPaths.portableMarkerFileName))
+        .writeAsString('');
+    AppPaths.debugOverrideDataRootPath(null);
+    AppPaths.debugOverrideResolvedExecutable(executable);
+    addTearDown(() async {
+      AppPaths.debugOverrideResolvedExecutable(null);
+      AppPaths.debugOverrideDataRootPath(previousDataRoot);
+      await root.delete(recursive: true);
+    });
+    final currentRoot = await AppPaths.getDataRootPath();
+    await Directory(currentRoot).create(recursive: true);
+    final oldRoot = p.join(root.path, 'previous-data');
+    final rootRecord = File(p.join(currentRoot, '.otzaria_portable_root'));
+    await rootRecord.writeAsString(oldRoot);
+    await save(entries: [_entry(path: p.join(oldRoot, 'extra.db'))]);
+    await Settings.setValue(
+      SettingsRepository.keyLibraryPath,
+      p.join(oldRoot, 'library'),
+    );
+    await Settings.setValue(
+      SettingsRepository.keyIndexPath,
+      p.join(oldRoot, 'index'),
+    );
+    cache.arm(AttachedLibraryPortability.journalKey);
+
+    await PortablePaths.migrateIfMoved();
+    expect(portability.hasPending, isTrue);
+    expect(portability.knownRoots, isEmpty);
+    expect(await rootRecord.readAsString(), oldRoot);
+    await rootRecord.delete();
+
+    await PortablePaths.retryFailedStartupMigration();
+
+    expect(await rootRecord.readAsString(), currentRoot);
+    expect(
+      Settings.getValue<String>(SettingsRepository.keyLibraryPath),
+      p.join(currentRoot, 'library'),
+    );
+    expect(
+      Settings.getValue<String>(SettingsRepository.keyIndexPath),
+      p.join(currentRoot, 'index'),
+    );
+    expect(_savedLibraries().single['path'], p.join(oldRoot, 'extra.db'));
+    expect(checked, isEmpty);
+    expect(probed, isEmpty);
+    await repository.preparePortablePaths();
+    expect(registry.libraries.single.path, p.join(currentRoot, 'extra.db'));
+    expect(portability.hasPending, isFalse);
+  });
+
   test('יומן ממתין מתעדכן לכונן האחרון גם בלי סמן שורש', () async {
     final root = await Directory.systemTemp.createTemp('portable-no-marker');
     final executable = p.join(root.path, 'otzaria.exe');
