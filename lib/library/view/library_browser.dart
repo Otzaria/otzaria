@@ -32,6 +32,7 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/models/library_match_filter.dart';
 import 'package:otzaria/library/models/library_navigation_history.dart';
 import 'package:otzaria/library/view/library_history_navigation.dart';
+import 'package:otzaria/library/view/library_problem_report.dart';
 import 'package:otzaria/library/models/library_book_selection.dart';
 import 'package:otzaria/library/view/library_selection_bar.dart';
 import 'package:otzaria/tools/calendar/helpers/daf_yomi_navigation.dart';
@@ -1557,6 +1558,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
           actionId: ToolbarActionId.refresh,
           onPressed: isLibraryEmpty ? null : _refreshWithPersonalFolders,
         ),
+      _buildProblemReportAction(context, compact: compact),
     ];
   }
 
@@ -1608,8 +1610,22 @@ class _LibraryBrowserState extends State<LibraryBrowser>
           actionId: ToolbarActionId.refresh,
           onPressed: isLibraryEmpty ? null : _refreshWithPersonalFolders,
         ),
+      _buildProblemReportAction(context, compact: compact),
     ];
   }
+
+  ActionButtonData _buildProblemReportAction(
+    BuildContext context, {
+    required bool compact,
+  }) => ActionButtonData.simple(
+    compact: compact,
+    tooltip: context.settingsText('דיווח על בעיה בספרייה'),
+    icon: FluentIcons.comment_error_24_regular,
+    onPressed: () => openLibraryProblemReport(
+      context,
+      book: context.read<LibraryBloc>().state.previewBook,
+    ),
+  );
 
   /// [keepSearchQuery] — הטקסט בתיבה נשאר לשימוש, ולכן אינו מסומן כולו
   /// בחזרת הפוקוס (הקלדת תו אחת הייתה מוחקת אותו).
