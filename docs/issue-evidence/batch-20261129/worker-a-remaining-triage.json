@@ -1,0 +1,131 @@
+{
+  "recorded_at": "2026-11-29T09:52:32Z",
+  "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
+  "queue_order": [
+    6196,
+    6192,
+    6170,
+    6161,
+    6112,
+    6079,
+    6075,
+    6049,
+    6043,
+    6020,
+    6014,
+    6009,
+    6005,
+    5999,
+    5969,
+    5938,
+    5922,
+    5908,
+    5902,
+    5882,
+    5799,
+    5750,
+    5593,
+    5323,
+    5272,
+    5044,
+    4991,
+    4941,
+    4922,
+    4899,
+    4763,
+    4601,
+    4498,
+    4453,
+    4449,
+    4346,
+    4262,
+    4172,
+    4130,
+    4023,
+    3855,
+    3671,
+    3500,
+    3435,
+    3200,
+    2965,
+    2877,
+    2846,
+    2817,
+    2553,
+    2493,
+    2438,
+    2172,
+    1692,
+    1618,
+    1172
+  ],
+  "outcomes": {
+    "6043": {
+      "status": "existing_requested_full_width_behavior",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6043",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6043#issuecomment-7242560270",
+      "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "finding": "Current page-shape has separate applyTextMaxWidth switch default false. _buildPage ignores body textMaxWidth when false and uses pageConstraints.maxWidth. Exact requested narrow regular/full page behavior exists; no reproduced failure/current setting. Independent numeric widths would extend scope."
+    },
+    "6049": {
+      "status": "blocked_editorial_source_verification",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6049",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6049#issuecomment-7242525835",
+      "prior_research": "Pinned v41 export paragraph934HTMLchars equalsDB andreaderquery; additional opening found only in another quotation, edition not verified.",
+      "observed_now": [
+        "Wikisource retrieved opening matches current short opening",
+        "HebrewBooks14105/14135/49160 return403 through web tool; NLI edition record inaccessible"
+      ],
+      "required": "Identified primary printed edition and approved exact insertion boundaries; preserve existing text/note/IDs. Do not patch renderer or merge an unverified quotation from another edition."
+    },
+    "6075": {
+      "status": "covered_by_existing_ready_pr",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6075",
+      "pr": "https://github.com/Otzaria/SeforimLibrary/pull/159",
+      "head": "cf7cc0b164e4936bc7bb473f5e09be3543105899",
+      "evidence": [
+        "https://github.com/Otzaria/SeforimLibrary/actions/runs/46207992753",
+        "https://github.com/Otzaria/SeforimLibrary/actions/runs/46207992768"
+      ],
+      "finding": "Reviewed deterministic source-section/siman+marker-seif target, exact identity gates, generated marker masking/rejection and type-owned cleanup plus Phase2 regeneration. CM76→SA76:1 regression included; both workflows green on exact head. Needs merge/fresh library release; no duplicate PR and issue remains open."
+    },
+    "6079": {
+      "status": "blocked_missing_reproduction",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6079",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6079#issuecomment-7198937112",
+      "finding": "Issue body only 'לא עובד'. Existing maintainer request asks searched word, expected inflection, exact option (grammatical/general prefix/suffix), observed output; no answer as of live fetch. No reproducible input/output pair; no speculative matching change."
+    },
+    "6112": {
+      "status": "viable_next_ui_feature",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6112",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6112#issuecomment-7242493929",
+      "scope": "page-shape TARGUM-only nikud override, default inherits commentary profile; preserve source, other commentaries, main text and copy profile. Existing TextDisplayPatch layer; choose smallest preference representation after code read, no name heuristics.",
+      "remaining": "remote code review now; implementation/validation after executor recovery and current6027 completion"
+    },
+    "6161": {
+      "status": "blocked_needs_windows11_reproduction",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6161",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6161#issuecomment-7242333828",
+      "existing_pr": 5224,
+      "merged_at": "2026-11-16T18:55:50Z",
+      "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "finding": "SnapLayoutsMaximizeButton still sends rect via setMaximizeButton; native RootProc returns HTMAXBUTTON and view returns HTTRANSPARENT. Existing implementation merged; no measured failure/build SHA or Windows11 shell environment. Retry hypothesis not reproduced; no speculative production change."
+    },
+    "6170": {
+      "status": "research_mapping_needed",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6170",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6170#issuecomment-7246308646",
+      "finding": "Existing commentary classification fixed in SeforimLibrary153, but BavaMetzia128 source links need explicit target reconciliation,96 invalid old addresses and some32 valid addresses point wrong content. Preserve736paragraph IDs; no constant offset. Need source dataset and full mapping validation, not rename/physical merge."
+    },
+    "6192": {
+      "status": "awaiting_visual_reproduction_and_scope",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6192#issuecomment-7246454787",
+      "finding": "grid_items.dart uses min-height centered folder text versus max-height start-aligned book column. Comment identifies folder/book difference, maintainer asks what change is intended. Report images inaccessible; do not invent unified alignment."
+    },
+    "6196": {
+      "status": "awaiting_visual_reproduction",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6196#issuecomment-7247928421",
+      "finding": "LinkHoverPreviewContent currently clips measured four-line height and adds ellipsis iff full height exceeds it. Issue asks >=one more line, maintainer asks reasoning; report image inaccessible via web tool. Need actual rendered boundary before choosing threshold, no production change yet."
+    }
+  }
+}

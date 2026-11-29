@@ -1,0 +1,65 @@
+{
+  "recorded_at": "2026-11-29T09:52:32Z",
+  "status": "unpublished_local_only_environment_unavailable",
+  "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
+  "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+  "paths": [
+    "lib/data/data_providers/database_library_provider.dart",
+    "lib/user_content_import/repository/user_alt_toc_repository.dart",
+    "lib/search/services/search_result_parasha_resolver.dart",
+    "lib/search/view/tantivy_search_results.dart",
+    "test/data_providers/database_library_provider_search_parasha_test.dart",
+    "test/user_content_import/user_alt_toc_repository_test.dart",
+    "test/search/search_result_parasha_resolver_test.dart",
+    "test/search/tantivy_search_results_parasha_test.dart"
+  ],
+  "verified": {
+    "data_unit": 45,
+    "ui": 18,
+    "analyze": "8 changed Dart source/test files clean",
+    "peer": "worker_b production review clean"
+  },
+  "unverified": {
+    "full_search": "session29679; last observed +77 ~1, no failures at00:23; transport disconnected; NO final exit result",
+    "screenshots": "capture fixture generated but not run"
+  },
+  "exact_source_backup": "Not yet available as full patch in functions store; service full source and UI fixture full in message excerpts, other changes need local recovery or reconstruction plus retesting",
+  "design": "DB query batches400 requested indices, recursive alt_toc_structure Parasha ancestor root with exact source/bookId/title; personal repository optional exact id and sparse root-parent algorithm; resolver batches/cache(path,title,segment), catalogue generation and stale/disposal guards; UI queue/coalescing, display-only suffix and merged sibling callback, original reference remains for copy/open",
+  "regressions": "v41 Genesis6173023/index152->בראשית and6173024/index153->נח; preserve startline152 for crossline match152+153; querywrongbook/source/cycle/missingtables; caches/generation/inflight/disposal;12themeRTLwidthscale cases+merged/noParasha/copy/open/replacement/disposal",
+  "current_published_pr": {
+    "number": 6254,
+    "url": "https://github.com/Otzaria/otzaria/pull/6254",
+    "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
+    "tree": "e7630dfb37b09ae7fd1d876cb59439f3bad41fa9",
+    "status": "draft_ci_running",
+    "local_tests": 346,
+    "run_ci": true,
+    "flutter_run": 46247696340,
+    "reporting_run": 46247696329,
+    "successful_workflows": [
+      "Lockfile Guard",
+      "Goldens Guard",
+      "UI Baseline Guard",
+      "Reporting QA"
+    ],
+    "in_progress": "Flutter Tests; last observed remaining shards0/2/4"
+  },
+  "completed_ci_repairs": [
+    {
+      "pr": 6249,
+      "head": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
+      "status": "ready",
+      "run": 46245046757,
+      "explicit_test_proof_job": 141290311164,
+      "tests_verified": 9
+    },
+    {
+      "pr": 6244,
+      "head": "78e6722bf1f21c33c2b31431ae6b5b9a81cd3032",
+      "status": "ready",
+      "run": 46245182170,
+      "explicit_test_proof_job": 141290709702,
+      "tests_verified": 9
+    }
+  ]
+}
