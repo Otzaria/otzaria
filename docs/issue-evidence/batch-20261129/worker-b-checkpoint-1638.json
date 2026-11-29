@@ -1,0 +1,138 @@
+{
+  "worker": "B",
+  "asOf": "2026-11-29T16:38:00Z",
+  "executor": "unavailable; no local execution",
+  "active": {
+    "pr": 6296,
+    "head": "044d3dc52034579f8d8cc151368c9af44d08ce0f",
+    "run": 46282276644,
+    "status": "Draft, last shard2 in progress",
+    "format": "Reporting QA passed",
+    "units": "19/19 on currenthead shard4",
+    "readerWidgets": "pending; previoushead first test timeout unresolved, first-fixture phase trace included",
+    "supportFindRef": {
+      "pr": 6304,
+      "head": "8e8",
+      "run": 46282450022,
+      "job": 141407657389,
+      "passes": [
+        "2026-11-29T16:14:30.1479348Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: personal catalog refresh updates already displayed results",
+        "2026-11-29T16:14:31.2358883Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: unchanged catalog and initial load do not repeat the search",
+        "2026-11-29T16:14:32.0959762Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: refresh keeps the latest query during debounce (true)",
+        "2026-11-29T16:14:32.6571562Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: refresh keeps the latest query during debounce (false)",
+        "2026-11-29T16:14:33.2170971Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: catalog invalidation survives returning to the old query (true)",
+        "2026-11-29T16:14:33.7849680Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: catalog invalidation survives returning to the old query (false)",
+        "2026-11-29T16:14:34.7037504Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: reusing non-personal results cancels a personal refresh in debounce",
+        "2026-11-29T16:14:35.3742673Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: refresh does not revive results after clearing the query",
+        "2026-11-29T16:14:36.4468838Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: refresh keeps personal books disabled",
+        "2026-11-29T16:14:37.2713614Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: older in-flight results cannot replace the refreshed catalog",
+        "2026-11-29T16:14:37.8309056Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: a write during initial loading is not lost (failure: false)",
+        "2026-11-29T16:14:38.3997780Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: a write during initial loading is not lost (failure: true)",
+        "2026-11-29T16:14:38.9586354Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: a later write recovers after initial loading already failed",
+        "2026-11-29T16:14:39.5514106Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: ordinary polls share a read; write signals share one fresh read",
+        "2026-11-29T16:14:39.8526037Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: a queued write refresh stops on cache reset",
+        "2026-11-29T16:14:40.1588890Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: a queued write refresh stops on holder close",
+        "2026-11-29T16:14:40.4833515Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: a queued write refresh stops on dispose",
+        "2026-11-29T16:14:40.8227290Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_refresh_test.dart: closing the bloc while revalidating does not restart search"
+      ],
+      "note": "First pass for all18. An unrelated update_check_concurrency test retried in the same shard; no6296 whole-run claim."
+    }
+  },
+  "wip": [
+    {
+      "head": "18cf6f13689eaed7491592d61d6bd8f24337e8e1",
+      "tree": "93063bc05d3e1a8b683ed0a4aef15eb8acb7c6df",
+      "base": "6160b9e42eb9a99aaa9155a5325770a3f960b3b8",
+      "branch": "codex/6158-explicit-location-wip",
+      "status": "WIP, no PR",
+      "tests": {
+        "repository": 16,
+        "widget": 17,
+        "executed": false
+      },
+      "peerReview": {
+        "core": "C static clean",
+        "repositoryTests": "C static clean after nested finally",
+        "ui": "C static clean except cleanup gate release; fixed and awaiting delta review"
+      },
+      "remaining": [
+        "UI/fixture peer review",
+        "fresh preflight/overlap",
+        "previous own PR6296 Ready",
+        "original full CI"
+      ],
+      "support": "95bb + exact reviewed semantic test blob",
+      "peerReviewUI": "C clean on89a249c9; subsequent one-call static qualification fix awaiting delta review.",
+      "localExecution": "Unavailable; 33 written tests not run."
+    },
+    {
+      "issue": 6195,
+      "branch": "codex/6195-per-book-text-width-wip",
+      "head": "c8582e9966a46cba6ee3d4930a6ffc078e90abac",
+      "tree": "f16c3755690311d32a6b5a0cc988a8039126f6b7",
+      "status": "9 production files+4 existing testfiles; static review pending C; tests unrun; noPR"
+    }
+  ],
+  "outcomes": [
+    {
+      "issue": 6260,
+      "asOf": "2026-11-29T16:28:00Z",
+      "status": "blocked_product_decision",
+      "live": {
+        "state": "open",
+        "assignees": []
+      },
+      "reason": "Maintainer palmoni5 explicitly wrote 'דורש החלטה' in comment7255440331. Current report asks for global yellow highlighting, but does not define which remaining surfaces should change or the intended appearance policy.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6260#issuecomment-7255440331"
+      ],
+      "next": "Wait for an explicit product decision; no competing implementation or unsolicited maintainer message."
+    },
+    {
+      "issue": 6261,
+      "asOf": "2026-11-29T16:28:00Z",
+      "status": "blocked_missing_performance_evidence",
+      "live": {
+        "state": "open",
+        "assignees": []
+      },
+      "reason": "Current report describes15–20s opening Genesis in page shape on a self-built Windows version. Comment7257880364 requests commit/build details, diagnostics/errors, exact edition/panes and cold/warm. No supplied timing stages or recentBookOpens data identifies the regression.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6261#issuecomment-7257880364"
+      ],
+      "next": "Inspect supplied diagnostics when available; do not guess a production optimization from the duration alone."
+    },
+    {
+      "issue": 6262,
+      "status": "external_pr_active",
+      "pr": "https://github.com/Otzaria/otzaria/pull/6302",
+      "head": "34247d92cfc5983ba3c0664a8c708838cd5a24b6",
+      "evidence": "Parent live mapping at 2026-11-29T16:08:02Z: app_dialog_frame.dart + test + screenshots; no duplicate implementation.",
+      "next": "Verify scope/status before any own implementation."
+    },
+    {
+      "issue": 6263,
+      "checkedAt": "2026-11-29T15:38:50.878Z",
+      "state": "open",
+      "assignees": [
+        "Y-PLONI"
+      ],
+      "outcome": "assigned_and_covered_by_active_external_pr",
+      "pr": 6295,
+      "head": "1d9dae6b97cd1e97e54845e604c51b619fc8e8bb",
+      "url": "https://github.com/Otzaria/otzaria/pull/6295",
+      "scope": "Completes missing reader book identity from existing/in-flight catalog across toolbar, overflow, getCurrentRef, events, getCurrentState/openTabs; source/type/title/category/path identity checks and generation-aware weak cache.",
+      "next": "Do not implement duplicate; observe external outcome."
+    },
+    {
+      "issue": 6264,
+      "asOf": "2026-11-29T15:50:06Z",
+      "status": "external active coverage",
+      "pr": 6301,
+      "head": "ff43eeb598a6013562f5da4dcf8c65568c9c8b30",
+      "evidence": "parent live full PR scan",
+      "scope": "Refresh draft list after closing report form; includes common support6290; not our PR",
+      "next": "No duplicate implementation."
+    }
+  ]
+}
