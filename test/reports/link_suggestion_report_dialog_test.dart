@@ -74,10 +74,12 @@ Finder _action(String label) => find.byWidgetPredicate(
 );
 
 Finder _footerButtons() => find.descendant(
-  of: find.ancestor(
-    of: find.byKey(const ValueKey('book-report-save-draft')),
-    matching: find.byType(Wrap),
-  ).first,
+  of: find
+      .ancestor(
+        of: find.byKey(const ValueKey('book-report-save-draft')),
+        matching: find.byType(Wrap),
+      )
+      .first,
   matching: find.byType(ActionButton),
 );
 
@@ -254,7 +256,10 @@ Future<String> _seedLibrary(Directory directory) async {
       (8, 'דיקטה'),
       (9, 'ספריא'),
     ]) {
-      db.execute('INSERT INTO source (id, name) VALUES (?, ?)', [id, sourceName]);
+      db.execute('INSERT INTO source (id, name) VALUES (?, ?)', [
+        id,
+        sourceName,
+      ]);
       db.execute(
         'INSERT INTO book (id, categoryId, sourceId, title, orderIndex, totalLines) '
         'VALUES (?, 2, ?, ?, 1, 3)',
@@ -292,7 +297,9 @@ void main() {
   late Directory directory;
 
   setUp(() async {
-    directory = await Directory.systemTemp.createTemp('link-suggestion-report-');
+    directory = await Directory.systemTemp.createTemp(
+      'link-suggestion-report-',
+    );
     await Settings.init(cacheProvider: MemoryCacheProvider());
     AppPaths.debugOverrideDataRootPath(path.join(directory.path, 'data'));
     UserStateDatabase.instance.overridePath(
@@ -392,9 +399,11 @@ void main() {
               ? 'יעד הקישור המוצע (חובה)'
               : 'Suggested link target (required)',
         );
-        final buttons = tester.widgetList<ActionButton>(
-          _footerButtons(),
-        ).toList();
+        final buttons = tester
+            .widgetList<ActionButton>(
+              _footerButtons(),
+            )
+            .toList();
         expect(buttons, hasLength(4));
         expect(buttons[1].onPressed, isNotNull);
         expect(buttons[2].onPressed, isNull);
@@ -455,7 +464,10 @@ void main() {
         expect(restored.purpose, BookReportPurpose.linkSuggestion);
         expect(restored.bookTitle, _sourceTitle);
         expect(restored.selectedText, _plainLine);
-        expect(tester.widget<RtlTextField>(_details()).controller!.text, details);
+        expect(
+          tester.widget<RtlTextField>(_details()).controller!.text,
+          details,
+        );
       },
     );
   }
@@ -554,7 +566,10 @@ void main() {
 
     expect(dialog.draft!.target['source'], isNull);
     expect(dialog.correctionTemplate, isNull);
-    expect(dialog.draft!.target['contextText'], contains(captured.sourceIdentity));
+    expect(
+      dialog.draft!.target['contextText'],
+      contains(captured.sourceIdentity),
+    );
     expect((jsonDecode(captured.sourceIdentity) as Map)['bookId'], 999);
   });
 
@@ -594,10 +609,12 @@ void main() {
         await tester.pump();
         final regionFinder = find.byType(AppContextMenuRegion).at(1);
         final region = tester.widget<AppContextMenuRegion>(regionFinder);
-        final AppContextMenuEntry entry = region.menuBuilder(
-          tester.element(regionFinder),
-          tester.getCenter(regionFinder),
-        ).singleWhere((entry) => entry.label == 'הצע קישור חדש');
+        final AppContextMenuEntry entry = region
+            .menuBuilder(
+              tester.element(regionFinder),
+              tester.getCenter(regionFinder),
+            )
+            .singleWhere((entry) => entry.label == 'הצע קישור חדש');
         expect(entry.onTap, isNotNull);
 
         reader.emitForTest(_loadedState(_book(8), pageShape));
@@ -615,7 +632,10 @@ void main() {
         expect(dialog.currentLineNumber, 2);
         expect((dialog.draft!.target['source'] as Map)['bookId'], 7);
         expect(dialog.draft!.target['contextText'], contains('"bookId":7'));
-        expect(dialog.draft!.target['contextText'], isNot(contains('בחירה חדשה')));
+        expect(
+          dialog.draft!.target['contextText'],
+          isNot(contains('בחירה חדשה')),
+        );
         expect(dialog.purpose, BookReportPurpose.linkSuggestion);
         expect(tester.takeException(), isNull);
       },
@@ -624,8 +644,16 @@ void main() {
 
   for (final language in ['he', 'en']) {
     for (final theme in [
-      (name: 'light', seed: AppSeedColors.defaultLight, brightness: Brightness.light),
-      (name: 'dark', seed: AppSeedColors.defaultDark, brightness: Brightness.dark),
+      (
+        name: 'light',
+        seed: AppSeedColors.defaultLight,
+        brightness: Brightness.light,
+      ),
+      (
+        name: 'dark',
+        seed: AppSeedColors.defaultDark,
+        brightness: Brightness.dark,
+      ),
       (name: 'white', seed: AppSeedColors.white, brightness: Brightness.light),
     ]) {
       reportTest(

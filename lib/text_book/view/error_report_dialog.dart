@@ -5,6 +5,7 @@ import 'package:otzaria/reports/bloc/book_report_draft_cubit.dart';
 import 'package:otzaria/reports/book_report_selection.dart';
 import 'package:otzaria/reports/repository/report_draft_store.dart';
 import 'package:otzaria/reports/view_scope.dart';
+
 import 'dart:math' as math;
 
 import 'package:collection/collection.dart';

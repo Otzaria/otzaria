@@ -43,23 +43,26 @@ void main() {
     });
   });
 
-  test('a reverse selection retains both source lines without parsing text', () {
-    final captured = LinkSuggestionReportContext.capture(
-      book: _book(),
-      content: const ['לפני', '<b>ראה</b> &lt;שם&gt;', 'המשך המקור', 'אחרי'],
-      paragraphIndex: 1,
-      selectedText: 'ראה <שם> [א, ב] & המשך',
-      lineStart: 2,
-      lineEnd: 1,
-    )!;
-    expect(captured.firstLine, 1);
-    expect(captured.lastLine, 2);
-    expect(captured.lines, ['<b>ראה</b> &lt;שם&gt;', 'המשך המקור']);
-    expect(captured.selectedText, 'ראה <שם> [א, ב] & המשך');
-    final identity = jsonDecode(captured.sourceIdentity) as Map;
-    expect(identity['lineStart'], 2);
-    expect(identity['lineEnd'], 3);
-  });
+  test(
+    'a reverse selection retains both source lines without parsing text',
+    () {
+      final captured = LinkSuggestionReportContext.capture(
+        book: _book(),
+        content: const ['לפני', '<b>ראה</b> &lt;שם&gt;', 'המשך המקור', 'אחרי'],
+        paragraphIndex: 1,
+        selectedText: 'ראה <שם> [א, ב] & המשך',
+        lineStart: 2,
+        lineEnd: 1,
+      )!;
+      expect(captured.firstLine, 1);
+      expect(captured.lastLine, 2);
+      expect(captured.lines, ['<b>ראה</b> &lt;שם&gt;', 'המשך המקור']);
+      expect(captured.selectedText, 'ראה <שם> [א, ב] & המשך');
+      final identity = jsonDecode(captured.sourceIdentity) as Map;
+      expect(identity['lineStart'], 2);
+      expect(identity['lineEnd'], 3);
+    },
+  );
 
   test('later source mutations cannot alter the captured report', () {
     final book = _book()..author = 'מחבר המקור';
