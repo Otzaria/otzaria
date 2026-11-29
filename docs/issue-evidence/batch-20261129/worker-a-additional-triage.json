@@ -495,5 +495,5 @@
     "coverage": "Read current PR body and exact production/test diff. No claim of independent execution or full reproduction of original issue.",
     "next": "Preserve external work. Revisit only if new original-report reproduction identifies another uncovered defect."
   },
-  "recorded_at": "2026-11-29 14:02:41 UTC"
+  "recorded_at": "2026-11-29 14:22:20 UTC"
 }

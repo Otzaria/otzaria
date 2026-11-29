@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 14:02:41 UTC",
+  "recorded_at": "2026-11-29 14:22:20 UTC",
   "status": "6027_ready_next_source_fix_in_ci",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -1131,7 +1131,7 @@
         "head": "66904674588106c1302c0648be95292b85349a39"
       }
     ],
-    "next": "Complete actual current-head CI, read relevant test successes, then Ready;6112 remains remote WIP until this gate.",
+    "next": "Integrate reviewed common support from PR6290, preserving new dev changes; run full CI on final head before Ready.",
     "current_head_signing_failure": {
       "head": "66904674588106c1302c0648be95292b85349a39",
       "run": 46269345593,
@@ -1149,92 +1149,116 @@
       "next": "Preserve current Flutter/QA run; integrate reviewed common support after all current results are collected.",
       "localExecution": false
     },
-    "current_head_flutter_jobs": [
-      {
-        "id": 141366494771,
-        "name": "Analyze",
-        "status": "completed",
-        "conclusion": "success"
-      },
-      {
-        "id": 141366494956,
-        "name": "gate / run-ci label",
-        "status": "completed",
-        "conclusion": "success"
-      },
-      {
-        "id": 141366690652,
-        "name": "Test (Windows)",
-        "status": "in_progress",
-        "conclusion": null
-      },
-      {
-        "id": 141366690653,
-        "name": "Build (Linux)",
-        "status": "completed",
-        "conclusion": "success"
-      },
-      {
-        "id": 141366690676,
-        "name": "Goldens (Windows)",
-        "status": "completed",
-        "conclusion": "success"
-      },
-      {
-        "id": 141366690677,
-        "name": "Test (shard 3/5)",
-        "status": "in_progress",
-        "conclusion": null
-      },
-      {
-        "id": 141366690698,
-        "name": "Test (shard 1/5)",
-        "status": "in_progress",
-        "conclusion": null
-      },
-      {
-        "id": 141366690701,
-        "name": "Build (Windows)",
-        "status": "in_progress",
-        "conclusion": null
-      },
-      {
-        "id": 141366690719,
-        "name": "Detect native changes",
-        "status": "completed",
-        "conclusion": "success"
-      },
-      {
-        "id": 141366690755,
-        "name": "Test (shard 2/5)",
-        "status": "in_progress",
-        "conclusion": null
-      },
-      {
-        "id": 141366690769,
-        "name": "Test (shard 4/5)",
-        "status": "in_progress",
-        "conclusion": null
-      },
-      {
-        "id": 141366690818,
-        "name": "Test (shard 0/5)",
-        "status": "in_progress",
-        "conclusion": null
-      },
-      {
-        "id": 141368056296,
-        "name": "Native updater and download assistant (macOS)",
-        "status": "completed",
-        "conclusion": "skipped"
-      },
-      {
-        "id": 141368056396,
-        "name": "Native updater and download assistant (Linux)",
-        "status": "completed",
-        "conclusion": "skipped"
-      }
-    ]
+    "current_head_flutter_jobs": {
+      "head": "66904674588106c1302c0648be95292b85349a39",
+      "run": 46269345620,
+      "conclusion": "failure",
+      "failures": [
+        {
+          "job": 141366690677,
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46269345620/job/141366690677",
+          "tests": [
+            "test/release/android_release_workflow_test.dart: אותם APK ומטא־נתונים מגיעים לארטיפקט, לשחרור ולחבילת FULL",
+            "test/release/release_draft_workflow_test.dart: העלאה מה-jobs כל job מעלה דרך הסקריפט ורושם ארטיפקט רשומה משלו",
+            "test/release/release_draft_workflow_test.dart: create_release חבילות העדכון אינן תנאי לפרסום"
+          ]
+        },
+        {
+          "job": 141366690698,
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46269345620/job/141366690698",
+          "tests": [
+            "test/installer/download_assistant_linux_workflow_test.dart: השלבים יושבים בסוף build_linux, אחרי העלאת חבילת ה-FULL",
+            "test/installer/installer_scripts_test.dart: חלקי הספרייה והאינדקס לצד המתקין הרגיל ה-workflow בונה את המתקינים הרגילים אחרי חלקי הספרייה",
+            "test/installer/installer_scripts_test.dart: מתקין FULL ל-Windows ARM64 ה-job של ARM64 בונה את ה-FULL אחרי כל הנכסים הרגילים, בלי לחסום",
+            "test/installer/installer_scripts_test.dart: תוספים מצורפים — שני סקריפטי ההורדה וכל החבילות מיושרים מק: ה-.app נחתם מחדש ונבדק אחרי ההזרקה ולפני האריזה",
+            "test/installer/installer_scripts_test.dart: מסייע ההורדה — אינו מתקין ה-workflow מעביר את התג לבניית מסייע ההורדה",
+            "test/installer/installer_scripts_test.dart: עיצוב המסייע — גרסה נעוצה מריפו העיצוב כל workflow שמקמפל את המסייע מושך את העיצוב לפני ISCC",
+            "test/installer/release_packaging_test.dart: מסייע ההורדה ומניפסט ה-release ב-workflow האשף נבנה עם ה-ISCC הקיים ואינו מפיל את שחרור אוצריא",
+            "test/release/update_packages_workflow_test.dart: zstd לעדכון המצומצם נכנס גם למתקין וגם ל-ZIP, ולכן גם למניפסט",
+            "test/release/update_packages_workflow_test.dart: חיווט העדכון הדיפרנציאלי ל-CI חבילות העדכון נבנות ב-job משלהן ואינן יכולות להפיל את השחרור",
+            "test/release/update_packages_workflow_test.dart: חיווט העדכון הדיפרנציאלי ל-CI כל שלב חדש אינו פטאלי",
+            "test/release/update_packages_workflow_test.dart: עדכון עץ: macOS ו-Linux נייד macOS: zstd נחתם לפני ה-bundle",
+            "test/release/update_packages_workflow_test.dart: עדכון עץ: macOS ו-Linux נייד כל שלב חדש אינו פטאלי",
+            "test/release/update_packages_workflow_test.dart: עדכון עץ: macOS ו-Linux נייד כלי ההחלפה האטומית נארז ונחתם לפני מניפסט העץ"
+          ]
+        },
+        {
+          "job": 141366690769,
+          "url": "https://github.com/Otzaria/otzaria/actions/runs/46269345620/job/141366690769",
+          "tests": [
+            "test/installer/download_assistant_macos_workflow_test.dart: build_app.sh Universal, חתימה ad-hoc ורצפת macOS 12"
+          ]
+        }
+      ],
+      "featureTests": [
+        {
+          "file": "commentator_menu_below_scroll_test.dart",
+          "passed": 25,
+          "failed": 0,
+          "job": 141366690677
+        },
+        {
+          "file": "commentators_context_menu_source_test.dart",
+          "passed": 9,
+          "failed": 0,
+          "job": 141366690698
+        }
+      ],
+      "passedJobs": [
+        {
+          "id": 141366494771,
+          "name": "Analyze"
+        },
+        {
+          "id": 141366494956,
+          "name": "gate / run-ci label"
+        },
+        {
+          "id": 141366690652,
+          "name": "Test (Windows)"
+        },
+        {
+          "id": 141366690653,
+          "name": "Build (Linux)"
+        },
+        {
+          "id": 141366690676,
+          "name": "Goldens (Windows)"
+        },
+        {
+          "id": 141366690701,
+          "name": "Build (Windows)"
+        },
+        {
+          "id": 141366690719,
+          "name": "Detect native changes"
+        },
+        {
+          "id": 141366690755,
+          "name": "Test (shard 2/5)"
+        },
+        {
+          "id": 141366690818,
+          "name": "Test (shard 0/5)"
+        }
+      ],
+      "classification": "17 failures in existing installer/release contracts after signing workflow changes; feature-specific 25 widget and 9 cache/source cases passed in the original CI files. Shared signing support remains pending; no claim of a green PR."
+    },
+    "release_contract_repair": {
+      "commit": "c3f4da7244c41ab30e15c6828606cc8916f82dcf",
+      "tree": "c0b2d2a00f524ded5e29e072d6747bdf69956bfc",
+      "branch": "codex/ci-release-signing-contracts-a-20261129",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "paths": [
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart"
+      ],
+      "review": "worker_c requested; pending",
+      "validation": "No local Dart/Python test execution or formatter. Existing CI proves before-state failures; actual corrected CI pending.",
+      "scope": "Test-only fixture and contracts. Real signing CLI/modules with synthetic APK and SDK doubles; signed/unsigned and Windows publication requirements retained; no workflow change.",
+      "integration": "To be integrated into shared support PR6290 by worker_c, along with worker_b's disjoint four test files and the reviewed signing changes."
+    }
   },
   "next_investigation": {
     "issue": 6112,
@@ -2296,5 +2320,12 @@
       "scope": "Titles/bodies only; not a proof that all PR comments were searched."
     },
     "codeSearchLimitation": "Unquoted connector search returned separate-word matches, so it is not used as proof that the phrase is absent repository-wide."
+  },
+  "external_6199_merged_delta_review": {
+    "head": "815210c12f7012efe7a1e7e1a9824cf6eaee1bcb",
+    "original": "db41d0a4e9441a111655c005a297eff4a348005f",
+    "scope": "maxSimultaneousDrags:1 and a two-touch/unmount regression. Existing hybrid recognizer and previous tests retained; no blocking static finding.",
+    "validation": "No local execution. Current-head Analyze run46270408554/job141369843133 failed because docs/plugin-sdk/spec.json is stale; heavy jobs skipped. Original-head CI is not attributed to maintainer head.",
+    "action": "Already merged; no mutation or duplicate fix."
   }
 }
