@@ -7,6 +7,7 @@ Widget _list({
   required ScrollController scrollController,
   required List<String> moves,
   VoidCallback? onTap,
+  bool canReorder = true,
 }) => MaterialApp(
   home: Directionality(
     textDirection: TextDirection.rtl,
@@ -20,14 +21,19 @@ Widget _list({
                 onWillAcceptWithDetails: (details) => details.data != '$index',
                 onAcceptWithDetails: (details) =>
                     moves.add('${details.data}->$index'),
-                builder: (_, _, _) => PluginReorderDraggable(
-                  data: '$index',
-                  feedback: const Material(child: Text('גרירה')),
-                  child: SizedBox(
+                builder: (_, _, _) {
+                  final tile = SizedBox(
                     height: 72,
                     child: ListTile(title: Text('תוסף $index'), onTap: onTap),
-                  ),
-                ),
+                  );
+                  return canReorder
+                      ? PluginReorderDraggable(
+                          data: '$index',
+                          feedback: const Material(child: Text('גרירה')),
+                          child: tile,
+                        )
+                      : tile;
+                },
               ),
           ],
         ),
@@ -88,6 +94,41 @@ void main() {
     expect(moves, ['1->3']);
     expect(scrollController.offset, 0);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets(
+    'a second touch cannot start a drag after its row stops dragging',
+    (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _list(scrollController: scrollController, moves: moves),
+      );
+      final source = tester.getCenter(find.text('תוסף 1'));
+      final first = await tester.startGesture(source);
+      await tester.pump(const Duration(milliseconds: 300));
+      final second = await tester.startGesture(source);
+      await tester.pump(const Duration(milliseconds: 300));
+      await first.moveTo(tester.getCenter(find.text('תוסף 3')));
+      await tester.pump();
+      expect(find.text('גרירה'), findsOneWidget);
+
+      await tester.pumpWidget(
+        _list(
+          scrollController: scrollController,
+          moves: moves,
+          canReorder: false,
+        ),
+      );
+      await tester.pump(kLongPressTimeout);
+
+      expect(tester.takeException(), isNull);
+      await second.cancel();
+      await first.cancel();
+      await tester.pumpAndSettle();
+      expect(find.text('גרירה'), findsNothing);
+      expect(moves, isEmpty);
+    },
+  );
 
   testWidgets('a mouse drag still reorders without a long press', (
     tester,
