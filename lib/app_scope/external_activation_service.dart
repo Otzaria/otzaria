@@ -47,6 +47,8 @@ class ExternalActivationService {
   ExternalUriHandler? _window;
   Future<bool> Function() _windowVisible = _alwaysVisible;
   bool _legacyQueueDrained = false;
+  bool _disposed = false;
+  Future<void>? _disposal;
 
   /// חלונות Dart באותו isolate, לפי סדר הרישום.
   final Map<AppWindowId, _AttachedWindow> _views = {};
@@ -58,6 +60,7 @@ class ExternalActivationService {
     ExternalUriHandler handler, {
     Future<bool> Function()? isVisible,
   }) {
+    if (_disposed) return;
     _window = handler;
     _windowVisible = isVisible ?? _alwaysVisible;
   }
@@ -72,7 +75,10 @@ class ExternalActivationService {
     AppWindowId id,
     ExternalUriHandler handler, {
     required Future<bool> Function() isVisible,
-  }) => _views[id] = (handler: handler, isVisible: isVisible);
+  }) {
+    if (_disposed) return;
+    _views[id] = (handler: handler, isVisible: isVisible);
+  }
 
   void detachViewWindow(AppWindowId id, ExternalUriHandler handler) {
     if (_views[id]?.handler == handler) _views.remove(id);
@@ -80,22 +86,30 @@ class ExternalActivationService {
 
   /// מפעיל את הערוץ, מטפל בקישורים שהמתינו בפלטפורמה, מנטר את התור ומנקז.
   Future<void> start() async {
+    if (_disposed) return;
     await _channel.initialize();
+    if (_disposed) return;
     await _channelSub?.cancel();
+    if (_disposed) return;
     _channelSub = _channel.uriStrings.listen((uriString) {
       unawaited(_deliverHere(uriString));
     });
 
     final pendingPlatformUris = await _channel.takePendingUriStrings();
     for (final uriString in pendingPlatformUris) {
+      if (_disposed) return;
       await _deliverHere(uriString);
     }
+    if (_disposed) return;
 
     final queuePath = await _queue.resolveQueueFilePath();
+    if (_disposed) return;
     final queueFile = File(queuePath);
     await queueFile.parent.create(recursive: true);
+    if (_disposed) return;
 
     await _watchSub?.cancel();
+    if (_disposed) return;
     _watchSub = _watchDirectory(queueFile.parent).listen(
       (event) {
         final normalizedPath = event.path.replaceAll('\\', '/');
@@ -115,14 +129,43 @@ class ExternalActivationService {
   }
 
   /// מנקז את התור; קריאה באמצע ניקוז גורמת לניקוז נוסף מיד אחריו.
-  Future<void> processPending() => _drainRunner.run();
+  Future<void> processPending() => _disposed ? Future.value() : _drainRunner.run();
 
-  void dispose() {
-    _watchSub?.cancel();
-    _channelSub?.cancel();
-    _channel.dispose();
+  /// מפסיק מסירה מיד; כל הקריאות מחכות לאותו ביטול של המנויים הנייטיביים.
+  /// start שכבר ממתין ל-I/O אינו רשאי לרשום מנוי לאחר הסגירה.
+  Future<void> dispose() {
+    final disposal = _disposal;
+    if (disposal != null) return disposal;
+    final closed = Completer<void>();
+    _disposal = closed.future;
+    _disposed = true;
     _window = null;
     _views.clear();
+    unawaited(
+      _cancelSubscriptions().then<void>(
+        (_) => closed.complete(),
+        onError: (Object error, StackTrace stack) =>
+            closed.completeError(error, stack),
+      ),
+    );
+    return closed.future;
+  }
+
+  Future<void> _cancelSubscriptions() async {
+    final watch = _watchSub;
+    final channel = _channelSub;
+    _watchSub = null;
+    _channelSub = null;
+    try {
+      // מסירים את ה-handler מיד: שירות חדש עשוי להירשם באותו ערוץ
+      // בזמן שביטול ה-watcher הישן עדיין ממתין למערכת ההפעלה.
+      _channel.dispose();
+    } finally {
+      await Future.wait<void>([
+        if (watch != null) watch.cancel(),
+        if (channel != null) channel.cancel(),
+      ]);
+    }
   }
 
   Future<void> _drainPending() async {
@@ -146,11 +189,13 @@ class ExternalActivationService {
   /// הראשי הוא המנקז היחיד, ולכן בלי ההפניה הזו הקישור היה נפתח תמיד בו —
   /// גם כשהמשתמש עובד בחלון אחר.
   Future<void> _routeDrainedUri(String uriString) async {
+    if (_disposed) return;
     final uri = Uri.tryParse(uriString);
     final action = uri == null ? null : ExternalUriRouter.parseUri(uri);
     // "חלון חדש" לא ביקש חלון קיים — אין למי להפנות.
     if (action is! OpenNewWindowAction) {
       final view = await _viewWindowTarget();
+      if (_disposed) return;
       if (view != null && await view(uriString)) return;
     }
     await _deliverHere(uriString);

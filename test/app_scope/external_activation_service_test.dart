@@ -263,6 +263,113 @@ void main() {
     );
   });
 
+  group('disposal', () {
+    test('a pending start cannot register a watcher after disposal', () async {
+      final requested = Completer<void>();
+      final resolved = Completer<String>();
+      final delayedQueue = _DelayedQueue(requested, resolved.future);
+      var watchCalls = 0;
+      final svc = ExternalActivationService(
+        queue: delayedQueue,
+        watchDirectory: (_) {
+          watchCalls++;
+          return const Stream<FileSystemEvent>.empty();
+        },
+      )..attachWindow(handler);
+      final starting = svc.start();
+      addTearDown(() async {
+        if (!resolved.isCompleted) {
+          resolved.complete(p.join(tempDir.path, 'late', 'pending.jsonl'));
+        }
+        await starting;
+        await svc.dispose();
+      });
+
+      await requested.future;
+      await svc.dispose();
+      resolved.complete(p.join(tempDir.path, 'late', 'pending.jsonl'));
+      await starting;
+
+      expect(watchCalls, 0);
+      expect(await Directory(p.join(tempDir.path, 'late')).exists(), isFalse);
+      svc.attachWindow(handler);
+      svc.attachViewWindow(
+        const AppWindowId('late-window'),
+        handler,
+        isVisible: () async => true,
+      );
+      await svc.start();
+      await svc.processPending();
+      expect(watchCalls, 0);
+      expect(delivered, isEmpty);
+    });
+
+    test(
+      'concurrent disposal calls await the same native cancellation',
+      () async {
+        final cancellation = Completer<void>();
+        var cancellations = 0;
+        final events = StreamController<FileSystemEvent>(
+          onCancel: () {
+            cancellations++;
+            return cancellation.future;
+          },
+        );
+        final svc = service(watchDirectory: (_) => events.stream);
+        addTearDown(() async {
+          if (!cancellation.isCompleted) cancellation.complete();
+          await svc.dispose();
+          await events.close();
+        });
+        await svc.start();
+
+        final first = svc.dispose();
+        final second = svc.dispose();
+        expect(identical(first, second), isTrue);
+        var completed = false;
+        final completion = second.then((_) => completed = true);
+        await pumpEventQueue();
+        expect(cancellations, 1);
+        expect(completed, isFalse);
+
+        cancellation.complete();
+        await Future.wait([first, second]);
+        await completion;
+        expect(completed, isTrue);
+        expect(cancellations, 1);
+      },
+    );
+
+    test(
+      'a cancellation failure is reported to every disposal caller',
+      () async {
+        final failure = StateError('controlled watcher cancellation failure');
+        final cancellation = Completer<void>();
+        final events = StreamController<FileSystemEvent>(
+          onCancel: () => cancellation.future,
+        );
+        final svc = service(watchDirectory: (_) => events.stream);
+        addTearDown(() async {
+          if (!cancellation.isCompleted) cancellation.complete();
+          await svc.dispose().then<void>(
+            (_) {},
+            onError: (Object error, StackTrace _) => expect(error, same(failure)),
+          );
+          await events.close();
+        });
+        await svc.start();
+
+        final first = svc.dispose();
+        final second = svc.dispose();
+        final firstFailure = expectLater(first, throwsA(same(failure)));
+        final secondFailure = expectLater(second, throwsA(same(failure)));
+        cancellation.completeError(failure, StackTrace.current);
+        await Future.wait([firstFailure, secondFailure]);
+        expect(identical(first, second), isTrue);
+      },
+    );
+  });
+
   group('Dart windows in one isolate', () {
     const viewA = AppWindowId('window-view-2');
     const viewB = AppWindowId('window-view-3');
@@ -360,4 +467,17 @@ void main() {
       expect(viewDelivered, isEmpty);
     });
   });
+}
+
+class _DelayedQueue extends ExternalActivationQueue {
+  const _DelayedQueue(this.requested, this.path);
+
+  final Completer<void> requested;
+  final Future<String> path;
+
+  @override
+  Future<String> resolveQueueFilePath() {
+    if (!requested.isCompleted) requested.complete();
+    return path;
+  }
 }
