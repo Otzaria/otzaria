@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 20:42:53 UTC",
+  "as_of": "2026-11-29 20:54:02 UTC",
   "rows": [
     {
       "number": 6341,
@@ -183,7 +183,7 @@
     {
       "number": 6334,
       "title": "מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288)",
-      "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af",
+      "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -221,12 +221,12 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 20:30:28 UTC"
+      "checked_at": "2026-11-29 20:54:02 UTC"
     },
     {
       "number": 6333,
       "title": "ספרייה ומפרשים: קבוצת גאונים עצמאית (#6237)",
-      "head": "c7e10a3acb70e486c16015833710327406b7c0b5",
+      "head": "94d66a451692734bc421b70deb818d060600dbe5",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -274,7 +274,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 20:24:13 UTC"
+      "checked_at": "2026-11-29 20:54:02 UTC"
     },
     {
       "number": 6332,
