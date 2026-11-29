@@ -48,11 +48,45 @@ void main() {
         'tool/release/pack_android_full.sh',
         File('tool/release/pack_android_full.sh').readAsStringSync(),
       );
-      final apk = [0x50, 0x4b, 0x03, 0x04, 0xff, 0x00, 0xc0];
-      write(
+      final sources = Directory('tool/signing').listSync(
+        recursive: true,
+        followLinks: false,
+      );
+      for (final source in sources.whereType<File>()) {
+        final target = File(p.join(temp.path, p.relative(source.path)));
+        target.parent.createSync(recursive: true);
+        source.copySync(target.path);
+      }
+      final apkFile = write(
         'build/app/outputs/flutter-apk/app-direct-release.apk',
         '',
-      ).writeAsBytesSync(apk);
+      );
+      // כפילי ה-SDK מאמתים אריזה; ה-CLI וקורא בלוק תעודות ה-APK אמיתיים.
+      final fixture = await Process.run(
+        'python3',
+        [
+          '-c',
+          r'''
+import hashlib
+from pathlib import Path
+from signing.tests.test_android_and_cli import CERT_A, build_apk
+
+Path("build/app/outputs/flutter-apk/app-direct-release.apk").write_bytes(
+    build_apk([[CERT_A]])
+)
+print(hashlib.sha256(CERT_A).hexdigest().upper())
+''',
+        ],
+        workingDirectory: temp.path,
+        environment: {'PYTHONPATH': p.join(temp.path, 'tool')},
+      );
+      expect(
+        fixture.exitCode,
+        0,
+        reason: '${fixture.stdout}\n${fixture.stderr}',
+      );
+      final fingerprint = fixture.stdout.toString().trim();
+      final apk = apkFile.readAsBytesSync();
       sdkTool(
         'aapt',
         "package: name='org.otzaria.otzaria' versionCode='99803' versionName='0.9.98'\n"
@@ -62,15 +96,23 @@ void main() {
       );
       sdkTool(
         'apksigner',
-        'Signer #1 certificate SHA-256 digest: ${'ab' * 32}',
+        'Verifies\n'
+            'Verified using v2 scheme (APK Signature Scheme v2): true\n'
+            'Signer #1 certificate SHA-256 digest: $fingerprint',
       );
+
+      final testEnvironment = {
+        'ANDROID_SDK_ROOT': p.join(temp.path, 'sdk'),
+        'SIGNING_ENVIRONMENT': 'test',
+        'SIGNING_TEST_FINGERPRINTS_ANDROID': fingerprint,
+      };
 
       Future<void> runStep(String job, String name) async {
         final result = await Process.run(
           'bash',
           ['-euo', 'pipefail', '-c', step(job, name)['run'] as String],
           workingDirectory: temp.path,
-          environment: {'ANDROID_SDK_ROOT': p.join(temp.path, 'sdk')},
+          environment: testEnvironment,
         );
         expect(
           result.exitCode,
@@ -80,6 +122,7 @@ void main() {
       }
 
       await runStep('build_android', 'Prepare Android update artifacts');
+      await runStep('build_android', 'Verify the APK signature');
       final artifactPath =
           step('build_android', 'Upload apk')['with']['path'] as String;
       final artifact = Directory(p.join(temp.path, artifactPath));
@@ -124,6 +167,34 @@ void main() {
         zip.findFile('otzaria-android-full/otzaria-android.json')?.content,
         metadataBytes,
       );
+
+      Future<ProcessResult> verifyBundle({
+        String? expectedSha,
+        String environment = 'test',
+      }) => Process.run(
+        'python3',
+        [
+          'tool/signing/cli.py',
+          'verify-android-zip',
+          '--zip',
+          'otzaria-android-full.zip',
+          '--apk-sha256',
+          expectedSha ?? sha256.convert(apk).toString(),
+        ],
+        workingDirectory: temp.path,
+        environment: {
+          ...testEnvironment,
+          'SIGNING_ENVIRONMENT': environment,
+        },
+      );
+
+      final changedApk = await verifyBundle(expectedSha: '00' * 32);
+      expect(changedApk.exitCode, 1, reason: '${changedApk.stderr}');
+      expect(changedApk.stdout, contains('is not the verified APK'));
+
+      final production = await verifyBundle(environment: 'production');
+      expect(production.exitCode, 1, reason: '${production.stderr}');
+      expect(production.stdout, contains('is signed by an unauthorized key'));
     },
     skip: Platform.isWindows
         ? 'הפקת ה-APK ב-CI משתמשת ב-Bash ובכלי Linux'

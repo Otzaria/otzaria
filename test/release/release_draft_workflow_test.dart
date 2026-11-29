@@ -86,7 +86,8 @@ void main() {
       final ready = {
         for (final need in needs('create_release'))
           'needs.$need.result': 'success',
-        "needs.prepare_release.outputs.release_id": '42',
+        'needs.prepare_release.outputs.release_id': '42',
+        'needs.prepare_release.outputs.sign_release': 'false',
       };
       expect(_evaluate(create, ready), isTrue);
       expect(
@@ -154,13 +155,35 @@ void main() {
         final record = step(name, 'Upload release record');
         expect(record['with']['path'], 'release-record/');
         expect(record['with']['overwrite'], isTrue, reason: name);
-        // ההעלאה לטיוטה היא הסוף של ה-job (באנדרואיד — לפני הניקוי).
         final names = steps(name).map((s) => s['name']).toList();
         expect(
-          names.indexOf('Upload release record'),
-          names.indexOf('Upload release assets') + 1,
+          names.sublist(
+            names.indexOf('Upload release assets'),
+            names.indexOf('Upload release record') + 1,
+          ),
+          [
+            'Upload release assets',
+            'Attest the uploaded release assets',
+            'Upload release record',
+          ],
           reason: name,
         );
+        final attest = step(name, 'Attest the uploaded release assets');
+        expect(attest['uses'], './.github/actions/attest-release-record');
+        expect(attest['with']['records'], 'release-record');
+        expect(attest['continue-on-error'], isNull, reason: name);
+        for (final signed in [true, false]) {
+          for (final policy in ['', 'on', 'off']) {
+            expect(
+              _evaluate(attest['if'] as String, {
+                'needs.prepare_release.outputs.sign_release': '$signed',
+                'vars.ATTESTATIONS': policy,
+              }),
+              signed && policy != 'off',
+              reason: '$name: signed=$signed, attestations=$policy',
+            );
+          }
+        }
       }
       expect(
         steps('build_android').last['name'],
@@ -283,20 +306,50 @@ void main() {
       expect(on['release']['types'], ['published']);
     });
 
-    test('חבילות העדכון אינן תנאי לפרסום', () {
+    test('חבילות העדכון מחייבות הצלחה רק בשחרור חתום', () {
       final condition = job('create_release')['if'] as String;
-      expect(
-        condition,
-        contains("needs.prepare_release.outputs.release_id != ''"),
-      );
-      for (final name in [
+      const updates = [
         'update_packages_windows',
         'update_packages_linux',
         'update_packages_macos',
-      ]) {
+      ];
+      for (final name in updates) {
         expect(needs('create_release'), contains(name));
-        expect(condition, isNot(contains(name)));
         expect(job(name)['if'], contains('!cancelled()'));
+      }
+      for (final signed in [true, false]) {
+        final ready = {
+          for (final need in needs('create_release'))
+            'needs.$need.result': 'success',
+          'needs.prepare_release.outputs.release_id': '42',
+          'needs.prepare_release.outputs.sign_release': '$signed',
+        };
+        expect(_evaluate(condition, ready), isTrue);
+        for (final name in updates) {
+          for (final result in ['failure', 'cancelled', 'skipped']) {
+            expect(
+              _evaluate(condition, {...ready, 'needs.$name.result': result}),
+              !signed,
+              reason: 'signed=$signed, $name=$result',
+            );
+          }
+        }
+        expect(
+          _evaluate(condition, {
+            ...ready,
+            'needs.build_windows.result': 'failure',
+          }),
+          isFalse,
+          reason: 'Windows remains required when signed=$signed',
+        );
+        expect(
+          _evaluate(condition, {
+            ...ready,
+            'needs.prepare_release.outputs.release_id': '',
+          }),
+          isFalse,
+          reason: 'a draft release remains required when signed=$signed',
+        );
       }
     });
   });
@@ -316,6 +369,7 @@ bool _evaluate(String condition, Map<String, String> values) {
     if (token == 'github.event_name') return 'workflow_dispatch';
     if (token.startsWith('inputs.')) return true;
     if (token.startsWith('needs.')) return values[token] ?? 'success';
+    if (token.startsWith('vars.')) return values[token] ?? '';
     throw StateError('unknown token $token in $condition');
   }
 
