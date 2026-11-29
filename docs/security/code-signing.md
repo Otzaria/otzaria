@@ -48,16 +48,6 @@ Windows, macOS, חתימת ההפצה (OpenPGP), RPM ו-Android הם מפתחו�
 - `cleanup` נקרא תמיד, גם בכישלון, ומוחק מאגרי מפתחות זמניים.
 - `verify` דורש שהחותם מורשה לפי טביעת אצבע, לא רק שהחתימה תקינה.
 
-<<<<<<< upstream/dev
-מה קיים כיום: הממשק, מאמת ה-policy, ספק `existing_keystore` (Android, אימות בלבד) וספק `openpgp`
-(חתימת ההפצה); Windows/macOS/RPM ממומשים כסקריפטים ייעודיים ב-`tool/signing/{windows,macos,linux}`
-שה-workflow מפעיל ישירות. תוספת ספק מסחרי: ראו [`certificate-migration.md`](certificate-migration.md).
-
-## מצב אכיפה
-
-`policy.json` → `enforcement.mode`: `report` מדווח על ממצאי השער כאזהרות ו-`enforce` חוסם פרסום בממצא חוסם.
-המעבר מתואר בשלב 8 של [`OWNER-ACTIONS.md`](OWNER-ACTIONS.md). טבלת הבדיקות והתגובות מופיעה ב-
-=======
 מה קיים כיום: הממשק, מאמת ה-policy, ה-registry, ספק `existing_keystore` (Android, אימות בלבד), ספק `openpgp`
 (חתימת ההפצה), ספק `self_signed` ל-Windows ול-macOS (עוטף את הסקריפטים ב-`tool/signing/{windows,macos}`), ספק `ad_hoc` וספק
 `apple_developer_id` (macOS; השני מומש ולא נוסה מול Apple) וספק מרוחק כללי (`providers/remote.py`) שמוכיח שספק חתימה
@@ -68,7 +58,6 @@ Windows, macOS, חתימת ההפצה (OpenPGP), RPM ו-Android הם מפתחו�
 
 `policy.json` → `enforcement.mode`: `report` (ברירת מחדל במסירה: הכול נבדק ומודפס כאזהרה, שום דבר לא נחסם, חוץ מכללי "מי ומאיפה" שנחסמים בכל מצב) או
 `enforce` (חסימה). מעבר: [`OWNER-ACTIONS.md`](OWNER-ACTIONS.md). הטבלה המלאה של הבדיקות והתגובות:
->>>>>>> f259ec1fc
 [`release-verification.md`](release-verification.md).
 
 ## Windows: מדיניות רכיבים (`components.json`)

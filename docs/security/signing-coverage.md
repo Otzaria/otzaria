@@ -161,3 +161,34 @@
 
 מה **לא** הוכח: ספרייה אמיתית במתקין ה-FULL (רק תוכן ממלא-מקום, הסקריפט אמיתי), אשף התקנה עם ממשק, הרצת Otzaria המותקנת, הודעת
 Gatekeeper בפועל למשתמש, הנחיות TCC/Keychain בפועל, ונתיב Developer ID מול Apple (מומש בלבד).
+
+## מיפוי תוצרי ההפצה על `dev` הנוכחי: רשמי מול זמני (אזור gate)
+
+**תוצר רשמי** = קובץ שעולה לטיוטת השחרור דרך `tool/release/upload_release_assets.sh`, מופיע ברשומה (`otzaria-release-record-*`), ב-`SHA256SUMS` ובמניפסט החתום, ומכוסה ב-Attestation
+(השער דורש זאת לכל קובץ בטיוטה, ראו `release-verification.md`). **תוצר CI זמני** = artifact של GitHub Actions שמועבר בין jobs ואינו ב-Release.
+
+| תוצר רשמי (תבנית שם) | job שמעלה | חתימה טבעית (`assets.classify`) | ראיה בשער |
+|---|---|---|---|
+| `otzaria-*-windows.exe`, `…-windows_arm64.exe` (מתקין רגיל) | `build_windows_installer` | Authenticode | כן, sha256 של הקובץ שהועלה |
+| `otzaria-*-windows-full.exe`, `…-windows_arm64-full.exe` (+ `.part-NNN`, `.manifest.json`) | `build_windows`, `build_windows_arm64` | Authenticode על המקור | כן; חלקי הפיצול נקשרים למניפסט הפיצול |
+| `otzaria-windows.zip`, `otzaria-windows_arm64.zip` (נייד) | `build_windows`, `build_windows_arm64` | הבינאריים שבפנים נחתמו ואומתו לפני הארכוב | מכוסה ב-Attestation ובמניפסט |
+| `Otzaria-Download-Assistant-windows.exe` | `build_windows` | Authenticode | כן |
+| `otzaria-macos.dmg`, `otzaria-macos.zip`, `otzaria-macos-full.tar.zst`, מסייע macOS | `build_macos` | codesign (DMG, מסייע) | כן |
+| `otzaria-linux-*.rpm` (x86_64, aarch64) | `build_linux` (RPM) | חתימת RPM | כן (רק ה-RPM) |
+| `.deb`, `raw`, `full` (+ חלקים), מסייע Linux | `build_linux` | חתימה חיצונית דרך `SHA256SUMS.asc` | מכוסה ב-Attestation |
+| `otzaria-android.apk`; `otzaria-android-full*.zip` | `build_android`, `build_android_full` | APK v2/v3 (המפתח הקיים, לא שונה) | כן (APK); ה-APK שבתוך FULL נבדק מול ה-sha של זה שאומת |
+| חלקי ספרייה/אינדקס, מניפסטי חלקים, סקריפטי הרכבה | `build_library_assets` | — | מכוסים ב-`SHA256SUMS` וב-Attestation |
+| חבילות עדכון דיפרנציאליות והמניפסטים שלהן (`otzaria-update-*`) | `update_packages_{windows,linux,macos}` | — (העץ שמהם נבנו נחתם) | **רשומה אופציונלית** (נוצרת רק כשיש שחרור קודם) אך אם הועלתה חייבת Attestation; בשחרור חתום כשל ב-job חוסם |
+| סמלים (`*symbols*`), `otzaria-app-files-*.json` | jobs הבנייה (best-effort) | — | מכוסים אם הועלו |
+| `SHA256SUMS(.asc)`, `otzaria-release-assets.json(.asc)`, `otzaria-release-manifest.json(.asc)`, מפתח ציבורי, `VERIFY.md` | `create_release` | OpenPGP | רשומות `signing-record-1/2`, `manifest-record`: Attestation נפרד |
+
+| תוצר CI זמני (לא ב-Release) | תפקיד | הערה |
+|---|---|---|
+| `otzaria-engine-pin-{x64,arm64}` | חותם המנוע המותאם, מועבר ל-`build_windows_installer` | לא נחתם; אינו מופץ |
+| `otzaria-windows-installer*`, `otzaria-windows-zip`, `otzaria-linux-*`, `otzaria-macos*`, `otzaria-android*` | העברה בין jobs | התוכן הסופי עולה לטיוטה ונרשם ברשומה |
+| `otzaria-release-record-*` | רשומות (שם, גודל, sha256) + קובץ ראיות | הקלט של השער; נחתם ב-Attestation, לא מופץ |
+| `otzaria-library-*`, `otzaria-index-inputs`, `otzaria-*-symbols-*`, `otzaria-app-file-manifest-*` | ביניים | — |
+
+**מסלולי חנות שנבנים ב-workflows נפרדים** (מחוץ לשער הזה, אינם מפורסמים ב-Release): `deploy-google-play.yml` (AAB; Play חותם מחדש במפתח החתימה שלו, וה-AAB מקבל Attestation),
+`deploy-app-store.yml` (Apple חותמת), `deploy-microsoft-store.yml` (Microsoft חותמת). הם מוגנים ב-`inputs.signing_validation != true` ובכך שרצים רק אחרי `create_release` שפורסם ושהוא ה-Latest;
+`python tool/signing/audit_workflows.py --check` נכשל כשנוסף workflow שמפרסם/חותם/קורא לחנות ואינו מסווג.
