@@ -9,10 +9,13 @@ on:
       - '.github/actions/patched-flutter-engine/**'
       - '.github/workflows/auto-draft-failed-ci.yml'
       - '.github/workflows/automerge.yml'
+      - '.github/workflows/ci_required.yml'
       - '.github/workflows/dev_health.yml'
       - '.github/workflows/forum-labels.yml'
       - '.github/workflows/pr_labels.yml'
       - '.github/workflows/ci-automation-tests.yml'
+      # ci-required-policy.cjs reads the triggers of every other workflow too, and the tests check them.
+      - '.github/workflows/**'
   pull_request:
     paths:
       - '.github/scripts/**'
@@ -20,10 +23,13 @@ on:
       - '.github/actions/patched-flutter-engine/**'
       - '.github/workflows/auto-draft-failed-ci.yml'
       - '.github/workflows/automerge.yml'
+      - '.github/workflows/ci_required.yml'
       - '.github/workflows/dev_health.yml'
       - '.github/workflows/forum-labels.yml'
       - '.github/workflows/pr_labels.yml'
       - '.github/workflows/ci-automation-tests.yml'
+      # ci-required-policy.cjs reads the triggers of every other workflow too, and the tests check them.
+      - '.github/workflows/**'
 
 permissions:
   contents: read
