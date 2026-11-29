@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29T16:47:00Z",
+  "recorded_at": "2026-11-29T17:17:24Z",
   "status": "6298 Ready after final-head CI; 5272 full-source/ID/link/version regression WIP under review; then functional 5639 option and 4453.",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -782,11 +782,71 @@
   },
   "active_next_pr": {
     "issue": 6020,
-    "status": "implementation_in_progress_no_pr",
-    "assignee": "yom-chadash",
-    "scope": "Lazy display-only resolution with identity/generation guards and lifecycle/navigation regressions; execution will be original CI."
+    "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
+    "tree": "8544cf7ad52bf4ab98185201a28a820e44ac5829",
+    "branch": "codex/6020-resolve-history-location-labels",
+    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+    "entries": [
+      {
+        "path": "lib/history/utils/history_location_resolver.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "6b983628de56cfea3b575588d03e6db7d0ad38b8"
+      },
+      {
+        "path": "lib/history/view/history_screen.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "6689571ead19e5446c9b4c995d706f84beb0bb14"
+      },
+      {
+        "path": "lib/bookmarks/utils/bookmark_location.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "0de5f9b6f9001e8682d6ef045303400e85082c7b"
+      },
+      {
+        "path": "test/history/history_location_resolver_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "b44ec607f424d424752c6826e08bd22fe713ac5a"
+      },
+      {
+        "path": "test/history/view/history_location_display_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "59044a0d03d22687b5b97a40b3afaa282c705396"
+      }
+    ],
+    "status": "draft_ci_running",
+    "localExecution": false,
+    "tests": "19 unit/repository + 13 widget cases authored; not executed locally.",
+    "pr": 6310,
+    "reviews": "B production and C fixtures clean; no local execution",
+    "url": "https://github.com/Otzaria/otzaria/pull/6310",
+    "updatedAt": "2026-11-29T17:17:24Z"
   },
-  "next_investigation": "Existing CI/conflicts6273 and6210 before new5938 PR;6112 excluded due new assignee/PR.",
+  "next_investigation": {
+    "issue": "https://github.com/Otzaria/otzaria/issues/4899",
+    "status": "covered_by_existing_open_pr",
+    "verifiedAt": "2026-11-29T17:17:24Z",
+    "assignee": "yom-chadash",
+    "assignment": "Parent claimed at2026-11-29T17:06:58Z before discovering existing external Linker PR; shared-account assignment is not exclusive implementation ownership.",
+    "pr": "https://github.com/Otzaria/LinkerToOtzaria/pull/17",
+    "head": "dc807948317a7530acf7e6298207e779a96e0b70",
+    "draft": false,
+    "merged": false,
+    "finding": "Read production parenthesized_rif_daf and its process_batch integration. Restricts recovery to absolute parenthesized explicit daf+amud in Rif with exactly one declared Bavli base; preserves relative pagination, resolved targets/ibid history, and rejects independent foreign/commentator attribution. Unit controls and committed author evidence cover exact reported Rif Bava Metzia index36→Bava Metzia5a in a complete-book replay.",
+    "evidence": [
+      "https://github.com/Otzaria/LinkerToOtzaria/blob/dc807948317a7530acf7e6298207e779a96e0b70/src/link_books.py",
+      "https://github.com/Otzaria/LinkerToOtzaria/blob/dc807948317a7530acf7e6298207e779a96e0b70/tests/test_citation_recovery_v41.py",
+      "https://github.com/Otzaria/LinkerToOtzaria/blob/dc807948317a7530acf7e6298207e779a96e0b70/docs/citation-recovery-v41.md",
+      "https://github.com/Otzaria/LinkerToOtzaria/blob/dc807948317a7530acf7e6298207e779a96e0b70/docs/citation-recovery-v41-review2.md"
+    ],
+    "validationScope": "Independent code/doc review only. Author-reported real-resolver/complete-book measurements were read, not rerun by worker A. No production relink or library import performed.",
+    "next": "Do not duplicate. Existing PR remains unmerged and explicitly requires full production relink and library import after review."
+  },
   "completed_since_previous_checkpoint": [
     {
       "issue": 4172,

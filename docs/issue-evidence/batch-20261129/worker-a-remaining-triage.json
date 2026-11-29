@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29T16:47:00Z",
+  "recorded_at": "2026-11-29T17:17:24Z",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -370,11 +370,14 @@
       "next": "Need exact plugin/version and eventtrace keydown→hostshortcut→Flutter→routeguard on actualfailure. Do not ask alreadyanswered click/secondwindow questions or bypass modal guards."
     },
     "3671": {
-      "status": "research_complete_search_export_snapshot",
+      "status": "existing_external_pr_do_not_duplicate",
       "issue": "https://github.com/Otzaria/otzaria/issues/3671",
       "evidence": "https://github.com/Otzaria/otzaria/issues/3671#issuecomment-6610036692",
       "finding": "Copy-single exists; all-results requires complete paginated snapshot, not current state.results. Must include query/options/filter/order/grouping, cancellation and partial/truncated disclosure.",
-      "next": "Inspect live repository/engine snapshot API and plugins; define streaming TXT/copy collector with stable identity and >onepage regression, preserving copyformat. Not skipped for size."
+      "next": "Preserve external work; read the PR if future duplicate-scope question arises.",
+      "externalPR": "https://github.com/Otzaria/otzaria/pull/6307",
+      "head": "ab266feee65636d2033e63be64d9baf561b8b256",
+      "evidenceScope": "Parent confirmed external implementation despite shared-account assignee; source coverage not independently reread yet."
     },
     "3855": {
       "status": "research_optional_desktop_top_navigation",
@@ -634,18 +637,33 @@
       "next": "Confirm current branch scope and actual saved-state test evidence; do not invent newpresetselector without clear requirement."
     },
     "4899": {
-      "status": "viable_narrow_rif_absolute_daf_rule",
+      "status": "covered_by_existing_open_pr",
       "issue": "https://github.com/Otzaria/otzaria/issues/4899",
-      "evidence": "https://github.com/Otzaria/otzaria/issues/4899#issuecomment-7245302639",
-      "finding": "Exact RifBM4b:2/index36 has structural link toBM5a but no char anchor on(דף ה.). Research proves resolver excludesRif while models detect source marker. Need narrow absolute parenthesized citation with verifiedtractate metadata, excludingrelative/explicitotherwork.",
-      "next": "Inspect live LinkerToOtzaria policy/openPRs and tests. Re-link affected books and validate citation→link_anchor→consumer chain; do not globally supply tractate to allbareRefs."
+      "verifiedAt": "2026-11-29T17:17:24Z",
+      "assignee": "yom-chadash",
+      "assignment": "Parent claimed at2026-11-29T17:06:58Z before discovering existing external Linker PR; shared-account assignment is not exclusive implementation ownership.",
+      "pr": "https://github.com/Otzaria/LinkerToOtzaria/pull/17",
+      "head": "dc807948317a7530acf7e6298207e779a96e0b70",
+      "draft": false,
+      "merged": false,
+      "finding": "Read production parenthesized_rif_daf and its process_batch integration. Restricts recovery to absolute parenthesized explicit daf+amud in Rif with exactly one declared Bavli base; preserves relative pagination, resolved targets/ibid history, and rejects independent foreign/commentator attribution. Unit controls and committed author evidence cover exact reported Rif Bava Metzia index36→Bava Metzia5a in a complete-book replay.",
+      "evidence": [
+        "https://github.com/Otzaria/LinkerToOtzaria/blob/dc807948317a7530acf7e6298207e779a96e0b70/src/link_books.py",
+        "https://github.com/Otzaria/LinkerToOtzaria/blob/dc807948317a7530acf7e6298207e779a96e0b70/tests/test_citation_recovery_v41.py",
+        "https://github.com/Otzaria/LinkerToOtzaria/blob/dc807948317a7530acf7e6298207e779a96e0b70/docs/citation-recovery-v41.md",
+        "https://github.com/Otzaria/LinkerToOtzaria/blob/dc807948317a7530acf7e6298207e779a96e0b70/docs/citation-recovery-v41-review2.md"
+      ],
+      "validationScope": "Independent code/doc review only. Author-reported real-resolver/complete-book measurements were read, not rerun by worker A. No production relink or library import performed.",
+      "next": "Do not duplicate. Existing PR remains unmerged and explicitly requires full production relink and library import after review."
     },
     "4922": {
-      "status": "viable_biography_content_correction_with_source_review",
+      "status": "assigned_to_other_contributor",
       "issue": "https://github.com/Otzaria/otzaria/issues/4922",
-      "evidence": "https://github.com/Otzaria/otzaria/issues/4922#issuecomment-7245178070",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/4922",
       "finding": "Exact Q124715492 biography supplied in v0.3.1. Burial has conflicting cached sources; family+Hamichlol specify Ponevezh. Six teacher/student relations are family testimony, not independently verified by audit; preserve existing relations unless evidence rejects them.",
-      "next": "Read toldot repo instructions/schema/CI/currentPRs, verify burial source and attribute approved relationship additions. Fix source record and bundle workflow, not renderer or libraryDB."
+      "next": "Preserve prior content research, check external coverage; no duplicate implementation.",
+      "assignee": "Y-PLONI",
+      "verifiedAt": "2026-11-29T17:17:24Z"
     },
     "4941": {
       "status": "viable_metadata_network_error_explanation",
@@ -1260,15 +1278,51 @@
       "next": "Inspect existing updater orchestration and queued-report transport before deciding a focused sync action; retain missing-repro status separately for original bug."
     },
     "6020": {
-      "status": "implementation_in_progress",
-      "issue": "https://github.com/Otzaria/otzaria/issues/6020",
-      "evidence": "https://github.com/Otzaria/otzaria/issues/6020#issuecomment-7242597008",
-      "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
-      "finding": "Current code still stores ref verbatim and reads persisted labels without re-resolution. Official new captures reject synthetic bookTitle+index+1 heRef; attached sources do not. Published DB research proves TOC exists. Original history/source not available, so neither historical-record nor attached-source mechanism is proven for reporter.",
-      "next": "Lazy display-only resolution with identity/generation guards and lifecycle/navigation regressions; execution will be original CI.",
-      "assignee": "yom-chadash",
-      "ownership": "Parent verified connected account and assigned after live unassigned check.",
-      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf"
+      "issue": 6020,
+      "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
+      "tree": "8544cf7ad52bf4ab98185201a28a820e44ac5829",
+      "branch": "codex/6020-resolve-history-location-labels",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "entries": [
+        {
+          "path": "lib/history/utils/history_location_resolver.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6b983628de56cfea3b575588d03e6db7d0ad38b8"
+        },
+        {
+          "path": "lib/history/view/history_screen.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6689571ead19e5446c9b4c995d706f84beb0bb14"
+        },
+        {
+          "path": "lib/bookmarks/utils/bookmark_location.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0de5f9b6f9001e8682d6ef045303400e85082c7b"
+        },
+        {
+          "path": "test/history/history_location_resolver_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "b44ec607f424d424752c6826e08bd22fe713ac5a"
+        },
+        {
+          "path": "test/history/view/history_location_display_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "59044a0d03d22687b5b97a40b3afaa282c705396"
+        }
+      ],
+      "status": "draft_ci_running",
+      "localExecution": false,
+      "tests": "19 unit/repository + 13 widget cases authored; not executed locally.",
+      "pr": 6310,
+      "reviews": "B production and C fixtures clean; no local execution",
+      "url": "https://github.com/Otzaria/otzaria/pull/6310",
+      "updatedAt": "2026-11-29T17:17:24Z"
     },
     "6043": {
       "status": "existing_requested_full_width_behavior",
@@ -1589,9 +1643,50 @@
   ],
   "active_next_pr": {
     "issue": 6020,
-    "status": "implementation_in_progress_no_pr",
-    "assignee": "yom-chadash",
-    "scope": "Lazy display-only resolution with identity/generation guards and lifecycle/navigation regressions; execution will be original CI."
+    "head": "80a1dce090c3b84dc43c8fe4748ea49b6a272003",
+    "tree": "8544cf7ad52bf4ab98185201a28a820e44ac5829",
+    "branch": "codex/6020-resolve-history-location-labels",
+    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+    "entries": [
+      {
+        "path": "lib/history/utils/history_location_resolver.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "6b983628de56cfea3b575588d03e6db7d0ad38b8"
+      },
+      {
+        "path": "lib/history/view/history_screen.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "6689571ead19e5446c9b4c995d706f84beb0bb14"
+      },
+      {
+        "path": "lib/bookmarks/utils/bookmark_location.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "0de5f9b6f9001e8682d6ef045303400e85082c7b"
+      },
+      {
+        "path": "test/history/history_location_resolver_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "b44ec607f424d424752c6826e08bd22fe713ac5a"
+      },
+      {
+        "path": "test/history/view/history_location_display_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "59044a0d03d22687b5b97a40b3afaa282c705396"
+      }
+    ],
+    "status": "draft_ci_running",
+    "localExecution": false,
+    "tests": "19 unit/repository + 13 widget cases authored; not executed locally.",
+    "pr": 6310,
+    "reviews": "B production and C fixtures clean; no local execution",
+    "url": "https://github.com/Otzaria/otzaria/pull/6310",
+    "updatedAt": "2026-11-29T17:17:24Z"
   },
   "additional_preflight": {
     "checked_at": "2026-11-29T12:56:42Z",
