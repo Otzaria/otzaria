@@ -23,6 +23,7 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
+import 'package:otzaria/text_book/utils/toc_section_range.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -1901,6 +1902,21 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         state.showLeftPane;
   }
 
+  bool _isWholeHeadingSelected(TextBookLoaded state) {
+    final index = state.selectedIndex;
+    if (index == null || state.selectedIndices.length < 2) return false;
+    final section = tocSectionRange(
+      tableOfContents: state.tableOfContents,
+      contentLength: state.content.length,
+      index: index,
+    );
+    return section != null &&
+        state.selectedIndices.length == section.end - section.start + 1 &&
+        state.selectedIndices.every(
+          (line) => line >= section.start && line <= section.end,
+        );
+  }
+
   List<int> _targetIndicesForCommentaryRefresh(TextBookLoaded state) {
     if (state.showSplitView || state.showPageShapeView) {
       return state.visibleIndices;
@@ -2049,6 +2065,14 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     final currentState = state;
     if (currentState is! TextBookLoaded) return;
 
+    final section = event is SelectHeadingSection
+        ? headingSectionRange(
+            tableOfContents: currentState.tableOfContents,
+            content: currentState.content,
+            index: event.index!,
+          )
+        : null;
+    if (event is SelectHeadingSection && section == null) return;
     final Set<int> newIndices;
     final int? newPrimary;
     if (event.index == null) {
@@ -2063,6 +2087,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         newPrimary = event.index;
       }
       newIndices = updated;
+    } else if (section != null) {
+      newIndices = {
+        for (var line = section.start; line <= section.end; line++) line,
+      };
+      newPrimary = event.index;
     } else {
       newIndices = {event.index!};
       newPrimary = event.index;
@@ -2088,7 +2117,14 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         visibleLinks: visibleLinks,
       ),
     );
-    if (_isCommentariesBelowMode(currentState) &&
+    if (section != null) {
+      _loadLinksInBackground(
+        currentState.book,
+        newIndices.toList(),
+        force: true,
+        forceLoadAll: true,
+      );
+    } else if (_isCommentariesBelowMode(currentState) &&
         !currentState.showPageShapeView &&
         event.index != null &&
         newIndices.contains(event.index)) {
@@ -3172,7 +3208,10 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
 
     try {
       List<String>? targetBookTitles;
-      if (forceLoadAll) {
+      if (forceLoadAll ||
+          (runtimeStateBeforeWindowCheck is TextBookLoaded &&
+              _isWholeHeadingSelected(runtimeStateBeforeWindowCheck))) {
+        // בחירת כותרת נשארת מלאה גם אחרי שינוי מפרשים או רענון החלון.
         targetBookTitles = null;
       } else if (targetBookTitlesOverride != null) {
         targetBookTitles = _normalizeTargetBookTitles(targetBookTitlesOverride);
@@ -3339,17 +3378,15 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     final currentState = state as TextBookLoaded;
     if (currentState.book.title != stateBeforeAwait.book.title) return;
 
-    // הבחירה והחלון יכולים להשתנות בזמן העיבוד; משלימים את הקישורים שנגזמו.
-    if (retain != null &&
-        !event.replaceExisting &&
-        (!setEquals(
-              currentState.selectedIndices,
-              stateBeforeAwait.selectedIndices,
-            ) ||
-            !listEquals(
-              currentState.visibleIndices,
-              stateBeforeAwait.visibleIndices,
-            ))) {
+    // הבחירה והחלון יכולים להשתנות גם במהלך טעינת טווח כותרת שלם.
+    if (!setEquals(
+          currentState.selectedIndices,
+          stateBeforeAwait.selectedIndices,
+        ) ||
+        !listEquals(
+          currentState.visibleIndices,
+          stateBeforeAwait.visibleIndices,
+        )) {
       var links = processedLinks.links;
       var linksByLine = processedLinks.linksByLine;
       final newlyProtected =
@@ -3359,7 +3396,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
             }
             ..removeAll(stateBeforeAwait.selectedIndices)
             ..removeAll(stateBeforeAwait.visibleIndices);
-      if (newlyProtected.any((i) => i < retain.start || i > retain.end)) {
+      if (retain != null &&
+          !event.replaceExisting &&
+          newlyProtected.any((i) => i < retain.start || i > retain.end)) {
         links = mergeLinksByIdentity(
           retainLinksNearLines(
             currentState.links,
