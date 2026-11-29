@@ -1,13 +1,22 @@
 {
   "issue": 6011,
-  "head": "5e47dd8d841eaf949d768f7f0b11b66aa0b53482",
-  "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
-  "asOf": "2026-11-29 11:53:29 UTC",
+  "head": "b9485fc2384fc8295d9b289f4086b64191d43e9e",
+  "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+  "asOf": "2026-11-29 12:17:59 UTC",
   "prs": [
+    {
+      "number": 6273,
+      "title": "מפרשים מתחת: מעבר למפרש שנבחר בתפריט הפסקה (#1172)",
+      "head": "74a35aceec89c75648eff43fadfd1547abe6b72c",
+      "branch": "codex/fix-1172-below-commentary-menu-scroll-20261129",
+      "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+      "baseBranch": "dev",
+      "draft": true
+    },
     {
       "number": 6268,
       "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
-      "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
+      "head": "9a000fc8c4189232f24e3f187d242e047e4ace65",
       "branch": "codex/2892-heading-section-links",
       "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
       "baseBranch": "dev",
@@ -118,7 +127,8 @@
     "5658": "buildEntry/openAll; no change to sourceLinkForLine",
     "6213": "buildSourceEntry callback/menu dedupe; sourceLinkForLine optional ambiguity check remains independent",
     "6257": "reader viewport page controls; source mapping unchanged",
-    "6268": "TOC section query and parent line selection; preserves anchor callbacks",
+    "6268": "Latest9a000fc8 differs from reviewed e4bf only in heading_section_selection_test.dart. Reader TOC-section and parent selection code unchanged.",
+    "6273": "Current74a35ace includes6268 integration plus below-commentary reveal. Production delta reviewed previously; two test files reviewed for imports, inclusive0based fake section selection, REFERENCE control, FakeAsync/IO boundaries; source URI handler remains separate.",
     "6273Wip": "WorkerA published4aa37195 afterward: commentary-card reveal/notifier lifecycle, reviewed separately; source URI handler unaffected",
     "6162section8Wip": "WorkerC confirmed commentator-tab/PDF/TopBar/order helper only, no reader anchor changes"
   }

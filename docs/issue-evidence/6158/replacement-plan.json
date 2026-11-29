@@ -1,14 +1,14 @@
 {
   "task": "replacement-for-6158-after-closed-6200",
-  "status": "draft_ci_fix_running",
-  "updatedAt": "2026-11-29 11:53:29 UTC",
+  "status": "merged_by_maintainer_followup_draft_ci",
+  "updatedAt": "2026-11-29 12:17:59 UTC",
   "issue": "https://github.com/Otzaria/otzaria/issues/6158",
   "priorPR": "https://github.com/Otzaria/otzaria/pull/6200",
   "blockingReview": "https://github.com/Otzaria/otzaria/pull/6200#issuecomment-7254293010",
   "replacementPR": "https://github.com/Otzaria/otzaria/pull/6265",
   "branch": "codex/6158-recover-portable-attached-paths",
-  "head": "fce106fceac7682ecd4ddf074e7f33979a078b1b",
-  "tree": "ee3623ee6ed5a32bbc927df6c7e3236c3c19c361",
+  "head": "1d747e90904a918ba559cdf8a30146643616c206",
+  "tree": "42cb8b82af3a474022bfd44d1103b67874a6684c",
   "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
   "scope": "Portable root change only; Refs #6158, no independent volume discovery for installed app",
   "executor": "unavailable; no local test/format/analyze run claimed; original CI unchanged",
@@ -96,9 +96,9 @@
     }
   },
   "next": [
-    "Read CI failures and format diff, publish focused fixes; no blind reruns.",
-    "Verify all actual heavy jobs on final head, update PR body and Ready.",
-    "Resume frozen #6011 only after replacement6158 stable; queues preserved in worker-b-triage.json."
+    "Complete exact-head original CI for6278; inspect actual Windows/Linux jobs and new regression, then Ready.",
+    "Publish6011 only after6278Ready; restored tests require first normal-isolate CI execution.",
+    "Plan explicit choose-new-location follow-up separately;6158 remains partially covered."
   ],
   "completed": {
     "issue3775": "otzaria-library#1704 Ready on76a2821b all4workflowsgreen",
@@ -112,5 +112,32 @@
     "researchConfidence": "Static control flow confirmed (migrateIfMoved returns when !AppPaths.isPortable; root transition required). The reporter's exact installation mode and this independent-volume scenario were not physically reproduced in the original audit.",
     "researchProposedHandling": "Explicit choose-new-location action preserving AttachedLibrary identity and preferences; volume identity is a separate option if automatic reconnection is required. Neither option was specified as an implemented or user-tested solution.",
     "followup": "Keep6158 open/partial; first verify the remaining scenario against existing UI and avoid conflating installation mode with merely storing an exe onUSB. No new implementation scope added to6265."
+  },
+  "maintainerUpdate": {
+    "head": "1d747e90904a918ba559cdf8a30146643616c206",
+    "parent": "fce106fceac7682ecd4ddf074e7f33979a078b1b",
+    "run": 46260289039,
+    "note": "Maintainer added durable root/flush, reconciliation and serialized backup/restore. Preserve delta; current review and CI pending. Prior fce run cancelled by newer head.",
+    "merged": true,
+    "mergeCommit": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+    "mergedAt": "2026-11-29T12:05:54Z",
+    "finalCI": "Analyze failed at generated plugin spec check; merged by maintainer before completion. No full-green claim for final merged head."
+  },
+  "followup": {
+    "pr": 6278,
+    "url": "https://github.com/Otzaria/otzaria/pull/6278",
+    "head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+    "tree": "0853d19c62f0a70e980934b8caf80ce6501d009b",
+    "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+    "status": "draft",
+    "flutterRun": 46261113834,
+    "attempt": 2,
+    "scope": "Capture knownRoots after successful recordMove; regression for failed journal write plus deleted root marker; synchronize generated blockedKeys only.",
+    "validation": "Worker C reviewed production/regression/spec delta, no blocking findings. No local executor/formatter/test execution. Original CI active; three guards passed, heavy jobs executing.",
+    "files": [
+      "lib/core/portable_paths.dart",
+      "test/attached_libraries/attached_library_portability_test.dart",
+      "docs/plugin-sdk/spec.json"
+    ]
   }
 }

@@ -8,7 +8,7 @@
     "Explicit reselect is absent from current library/folder menus; they offer copy path, release, hide/order/remove.",
     "AttachedLibrary row identity is path, book identity is slug; preserve addedAt, hidden, priority, placement and pinned update source.",
     "Folder children retain folderPath in copyWith. Relocating a single folder child without updating its folder provenance risks removal by later scan.",
-    "mode.copy conveys owned files; merely repointing such a record to a user-selected external file could later delete that external file.",
+    "mode.copy conveys managed storage. Removal already guards p.isWithin(copyDirectory, path), so external deletion is blocked; manual relocation must still preserve correct ownership/update semantics instead of blindly repointing a copy-mode record.",
     "Existing portable journal is only for automatic root relocation; do not reuse its drive-letter heuristic for arbitrary manual choices.",
     "Plan explicit bounded library/folder mapping, serialize and probe identity before commit; read current row inside queue and reuse recovery/publication ordering where appropriate."
   ],
