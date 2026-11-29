@@ -1,0 +1,38 @@
+{
+  "issue": 6080,
+  "status": "wip_peer_reviewed_tests_unexecuted",
+  "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+  "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+  "change": "Reuse existing AdaptiveSidePane overlay; preview availability follows preference across all widths; remove duplicate semantic800px gates; retain explicit component opt-out.",
+  "reviewPlan": "Worker B no concrete objection; will review source/test once complete.",
+  "pending": [
+    "Static peer review and overlap hunks",
+    "All actual final-head CI after6304"
+  ],
+  "files": [
+    "lib/search/view/search_results_layout.dart",
+    "lib/semantic_search/view/semantic_search_results_screen.dart",
+    "lib/search/view/tantivy_search_results.dart",
+    "test/search/search_result_preview_toggle_test.dart",
+    "test/semantic_search/semantic_results_screen_test.dart"
+  ],
+  "regressions": {
+    "newText": 11,
+    "newSemantic": 9,
+    "pendingPreviewExistingTestStrengthened": true,
+    "scope": "360/799/800/1000, preference off, resize, facet visibility, Esc/text and explicit close/semantic, explicit open, RTL/text1.3/themes, late query invalidation"
+  },
+  "branch": "codex/6080-narrow-search-preview-wip-20261129",
+  "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
+  "tree": "10967205a56db50cfaf8d3568cb88fd27e73ccc3",
+  "review": {
+    "reviewer": "worker_b",
+    "status": "clean_static_review_after_two_fixes",
+    "fixes": [
+      "Declare finishPreview before singleTap",
+      "Remove duplicate blank line"
+    ],
+    "productionFindings": [],
+    "localExecution": false
+  }
+}

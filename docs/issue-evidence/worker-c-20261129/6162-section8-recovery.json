@@ -518,23 +518,10 @@
     "current_head": "30800b6097d0b5b845730858bf1ccc4823279f65"
   },
   "current_remote_checkpoint": {
-    "head": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
-    "tree": "36cba2cd5cffb4dacffc68727cf68331b75027f8",
-    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "branch": "codex/6162-commentators-quick-navigation-20261129",
-    "featureFiles": 11,
-    "featureBlobsUnchangedFrom": "8c2d4567f31a6e8a0c1b19aa5f58eeec684bacfa",
-    "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
-    "knownRootsFeatureIncluded": false,
-    "noLocalExecution": true,
-    "noPR": false,
-    "testOnlySupports": [
-      "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
-      "93e312c68c386da2f86a5bab786fd6fd0b85c7f1"
-    ],
+    "head": "4304ce05b69890bbf1eb8a166b447c95f2a57a38",
+    "tree": "08ad96bd9ace41cec125c310b527a6dc966be187",
     "pr": 6304,
-    "status": "draft_ci_running",
-    "flutterRun": 46282450022
+    "status": "draft_ci_pending"
   },
   "live_ownership": {
     "at": "2026-11-29T15:30:00Z",
@@ -542,5 +529,16 @@
     "assignee": "yom-chadash",
     "authenticated_login": "yom-chadash",
     "note": "Same connected account, not external active ownership."
+  },
+  "ci_focus_fix": {
+    "initialHead": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
+    "run": 46282450022,
+    "failures": 4,
+    "cause": "The first post-frame focus request can precede registration of a distant TabBarView search field; use animateTo and its completion listener to deliver an explicit request.",
+    "productionCommit": "4304ce05b69890bbf1eb8a166b447c95f2a57a38",
+    "formatterCommit": "4999b3ec2c292989daabfe00ed2addae6874d23c",
+    "reviewer": "worker_a",
+    "regressionCount": 28,
+    "localExecution": false
   }
 }

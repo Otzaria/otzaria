@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29T16:11:48.637Z",
+  "updated_at": "2026-11-29 16:38:46 UTC",
   "queue": [
     6194,
     6174,
@@ -1533,14 +1533,32 @@
       "title": "[דיווח מהתוכנה] לא עובד תומאה מקדימה",
       "url": "https://github.com/Otzaria/otzaria/issues/6080",
       "comments": 1,
-      "outcome": "wip_implementation_tests_in_progress",
+      "outcome": "wip_peer_reviewed_no_pr",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/6080#issuecomment-7242515712",
         "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/search/view/search_results_layout.dart",
-        "https://github.com/Otzaria/otzaria/blob/678ac7f834a16e253b24b07b9bdfdb9c443aaaaf/lib/widgets/layout/adaptive_side_pane.dart"
+        "https://github.com/Otzaria/otzaria/blob/678ac7f834a16e253b24b07b9bdfdb9c443aaaaf/lib/widgets/layout/adaptive_side_pane.dart",
+        "https://github.com/Otzaria/otzaria/commit/6d6733e8c09da71ca20c0957d8be6e64ca393a8c"
       ],
-      "details": "Live open/unassigned. Reusing existing AdaptiveSidePane overlay for narrow previews; keep preference independent of800px. Three production candidates plus text-preview fixture in memory; semantic fixture and peer review pending. No PR/execution.",
-      "checked_at": "2026-11-29T16:11:48.637Z"
+      "details": "Existing AdaptiveSidePane overlay reused on narrow search results, respecting preview preference. Three production files and two fixture files saved remotely.20 new cases written; no local runtime. B review clean after correcting local function order and one blank line. No PR until6304Ready.",
+      "checked_at": "2026-11-29 16:38:46 UTC",
+      "branch": "codex/6080-narrow-search-preview-wip-20261129",
+      "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
+      "tree": "10967205a56db50cfaf8d3568cb88fd27e73ccc3",
+      "review": {
+        "reviewer": "worker_b",
+        "status": "clean_static_review_after_two_fixes",
+        "fixes": [
+          "Declare finishPreview before singleTap",
+          "Remove duplicate blank line"
+        ],
+        "productionFindings": [],
+        "localExecution": false
+      },
+      "pending": [
+        "Overlap hunks and current ownership before PR",
+        "Actual analyze/formatter/tests/CI"
+      ]
     },
     "6106": {
       "issue": 6106,
@@ -1641,7 +1659,9 @@
     "6162": {
       "issue": 6162,
       "state": "open",
-      "assignees": [],
+      "assignees": [
+        "yom-chadash"
+      ],
       "outcome": "partially_delivered_remaining_work",
       "pr": 6251,
       "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
@@ -1656,7 +1676,7 @@
         9,
         10
       ],
-      "local_wip_blocker": "Original local WIP lost with executor. Item8 reconstructed remotely and independently reviewed; no execution until original CI. CI of existing6268 remains publication priority.",
+      "local_wip_blocker": "Original local WIP lost; item8 reconstructed, published6304 and under full CI. Latest CI fixes actual navigation focus delivery; remaining items are separate work.",
       "subitems": {
         "1": {
           "status": "behavior_reproduction_needed",
@@ -1732,22 +1752,22 @@
           "pr": 6251
         },
         "8": {
-          "status": "wip_peer_reviewed_no_execution_no_pr",
+          "status": "draft_ci_running",
           "evidence_file": "6162-section8-wip.json",
-          "branch": "codex/6162-commentators-navigation-reconstruction",
-          "head": "fb2a6a3fd8e8225a8b89dc88b3f488b1da41bc52",
-          "tree": "634d7453f40e5ef7d1bf2275ef4aa2e3c299a32c",
+          "branch": "codex/6162-commentators-quick-navigation-20261129",
+          "head": "4304ce05b69890bbf1eb8a166b447c95f2a57a38",
+          "tree": "08ad96bd9ace41cec125c310b527a6dc966be187",
           "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-          "pr": null,
+          "pr": 6304,
           "local_validation": "not_run_executor_unavailable",
-          "ci": "not_started_no_pr",
+          "ci": "running",
           "peer_review": {
             "reviewer": "worker_a",
             "head": "0b450f58e5158c655a5a9a1dfa47c648804e4ea4",
             "result": "No blocking findings in code review; no execution",
             "scope": "Initial saved-selection wait; live selection after await; manual-selection identity guard; mounted checks; lock release and real/FakeAsync draining in tests; Go-to navigation/pane/route/TickerMode guards; PDF screen test does not open a document"
           },
-          "planned_new_test_cases": 25,
+          "planned_new_test_cases": 28,
           "not_byte_identical_recovery": true,
           "overlap_review": {
             "checked_at": "2026-11-29T11:40:41.427Z",
@@ -1997,7 +2017,27 @@
           },
           "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
           "support_update_required": null,
-          "current_overlap_verification": "Pending comparison with conflict-repaired6223a856; no claim of conflict-free combination."
+          "current_overlap_verification": "Root full65PR map16:08; exact relevant hunks inspected, no claim of git merge-tree.",
+          "featureFiles": 11,
+          "testCases": 28,
+          "noLocalExecution": true,
+          "flutterRun": 46284824414,
+          "reviewedBy": "worker_a",
+          "testOnlySupports": [
+            "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+            "93e312c68c386da2f86a5bab786fd6fd0b85c7f1"
+          ],
+          "ciFix": {
+            "initialHead": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
+            "run": 46282450022,
+            "failures": 4,
+            "cause": "The first post-frame focus request can precede registration of a distant TabBarView search field; use animateTo and its completion listener to deliver an explicit request.",
+            "productionCommit": "4304ce05b69890bbf1eb8a166b447c95f2a57a38",
+            "formatterCommit": "4999b3ec2c292989daabfe00ed2addae6874d23c",
+            "reviewer": "worker_a",
+            "regressionCount": 28,
+            "localExecution": false
+          }
         },
         "9": {
           "status": "remaining_work_product_discussion_open",
@@ -2011,44 +2051,62 @@
       },
       "status": "partially_delivered_remaining_work",
       "section8": {
-        "head": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
-        "branch": "codex/6162-commentators-quick-navigation-20261129",
-        "status": "draft_ci_running",
+        "head": "4304ce05b69890bbf1eb8a166b447c95f2a57a38",
+        "tree": "08ad96bd9ace41cec125c310b527a6dc966be187",
         "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-        "l10nReview": "A verified two new entries and unchanged current base keys",
-        "next": "Finish existing6223CI, fresh ownership/overlap check, then Draft and actual CI.",
-        "tree": "36cba2cd5cffb4dacffc68727cf68331b75027f8",
-        "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "branch": "codex/6162-commentators-quick-navigation-20261129",
+        "pr": 6304,
+        "status": "draft_ci_running",
         "featureFiles": 11,
-        "featureBlobsUnchangedFrom": "8c2d4567f31a6e8a0c1b19aa5f58eeec684bacfa",
-        "knownRootsFeatureIncluded": false,
+        "testCases": 28,
         "noLocalExecution": true,
-        "noPR": false,
+        "flutterRun": 46284824414,
+        "reviewedBy": "worker_a",
+        "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
         "testOnlySupports": [
           "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
           "93e312c68c386da2f86a5bab786fd6fd0b85c7f1"
         ],
-        "pr": 6304,
-        "flutterRun": 46282450022
+        "ciFix": {
+          "initialHead": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
+          "run": 46282450022,
+          "failures": 4,
+          "cause": "The first post-frame focus request can precede registration of a distant TabBarView search field; use animateTo and its completion listener to deliver an explicit request.",
+          "productionCommit": "4304ce05b69890bbf1eb8a166b447c95f2a57a38",
+          "formatterCommit": "4999b3ec2c292989daabfe00ed2addae6874d23c",
+          "reviewer": "worker_a",
+          "regressionCount": 28,
+          "localExecution": false
+        }
       },
       "section8_current": {
-        "head": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
-        "tree": "36cba2cd5cffb4dacffc68727cf68331b75027f8",
+        "head": "4304ce05b69890bbf1eb8a166b447c95f2a57a38",
+        "tree": "08ad96bd9ace41cec125c310b527a6dc966be187",
         "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
         "branch": "codex/6162-commentators-quick-navigation-20261129",
+        "pr": 6304,
+        "status": "draft_ci_running",
         "featureFiles": 11,
-        "featureBlobsUnchangedFrom": "8c2d4567f31a6e8a0c1b19aa5f58eeec684bacfa",
-        "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
-        "knownRootsFeatureIncluded": false,
+        "testCases": 28,
         "noLocalExecution": true,
-        "noPR": false,
+        "flutterRun": 46284824414,
+        "reviewedBy": "worker_a",
+        "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
         "testOnlySupports": [
           "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
           "93e312c68c386da2f86a5bab786fd6fd0b85c7f1"
         ],
-        "pr": 6304,
-        "status": "draft_ci_running",
-        "flutterRun": 46282450022
+        "ciFix": {
+          "initialHead": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
+          "run": 46282450022,
+          "failures": 4,
+          "cause": "The first post-frame focus request can precede registration of a distant TabBarView search field; use animateTo and its completion listener to deliver an explicit request.",
+          "productionCommit": "4304ce05b69890bbf1eb8a166b447c95f2a57a38",
+          "formatterCommit": "4999b3ec2c292989daabfe00ed2addae6874d23c",
+          "reviewer": "worker_a",
+          "regressionCount": 28,
+          "localExecution": false
+        }
       },
       "section8_status": "draft_ci_running"
     },
@@ -2202,7 +2260,7 @@
     }
   },
   "active_ci_review": {
-    "updated_at": "2026-11-29T16:11:48.637Z",
+    "updated_at": "2026-11-29 16:38:46 UTC",
     "prs": [
       {
         "number": 6290,
@@ -2216,24 +2274,31 @@
       },
       {
         "number": 6223,
-        "status": "ready",
-        "head": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
-        "all14WorkflowsSucceeded": true,
-        "automaticRetriesDocumented": 2
+        "status": "draft_external_head_ci_running",
+        "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
+        "priorReadyHead": "af7cad5e2fe5b6ec8a37659cfcd10920b2792901",
+        "currentHeadChangedExternally": true,
+        "priorValidation": {
+          "all14WorkflowsSucceeded": true,
+          "automaticRetriesDocumented": 2
+        }
       },
       {
         "number": 6304,
         "status": "draft_ci_running",
-        "head": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
+        "head": "4304ce05b69890bbf1eb8a166b447c95f2a57a38",
         "issue": 6162,
-        "scope": "item8 only"
+        "scope": "item8 only",
+        "flutterRun": 46284824414,
+        "previousRunFailures": 4,
+        "fixReviewedBy": "worker_a"
       }
     ],
     "semantic_fixture_reuse": "Known timing fix d8b652c8 is test-only and passed19 cases on9365; B authorized byroot to reuse exactblob in6296 without feature2892.",
     "find_ref_fixture_support": {
       "issue": null,
       "scope": "shared CI fixture only",
-      "status": "peer_reviewed_ci_pending",
+      "status": "ci_file_passed_18_first_attempt",
       "parent": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
       "head": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
       "tree": "4ccdea63b479eb39f84b2a76625c8c1f20fe4a04",
@@ -2277,7 +2342,17 @@
           "run": 46282450022
         }
       ],
-      "updated_at": "2026-11-29T16:11:48.637Z"
+      "updated_at": "2026-11-29 16:38:46 UTC",
+      "runtimeValidation": {
+        "head": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
+        "run": 46282450022,
+        "job": 141407657389,
+        "attempt": 1,
+        "fileCasesPassed": 18,
+        "retryForThisFile": false,
+        "regressionPassTime": "2026-11-29T16:14:34.7037504Z",
+        "productionUnchanged": true
+      }
     }
   },
   "secondary_queue": {

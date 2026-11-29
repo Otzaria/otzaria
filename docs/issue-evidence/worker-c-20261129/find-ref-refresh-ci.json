@@ -1,7 +1,7 @@
 {
   "issue": null,
   "scope": "shared CI fixture only",
-  "status": "peer_reviewed_ci_pending",
+  "status": "ci_file_passed_18_first_attempt",
   "parent": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
   "head": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
   "tree": "4ccdea63b479eb39f84b2a76625c8c1f20fe4a04",
@@ -45,5 +45,15 @@
       "run": 46282450022
     }
   ],
-  "updated_at": "2026-11-29T16:11:48.637Z"
+  "updated_at": "2026-11-29 16:38:46 UTC",
+  "runtimeValidation": {
+    "head": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
+    "run": 46282450022,
+    "job": 141407657389,
+    "attempt": 1,
+    "fileCasesPassed": 18,
+    "retryForThisFile": false,
+    "regressionPassTime": "2026-11-29T16:14:34.7037504Z",
+    "productionUnchanged": true
+  }
 }
