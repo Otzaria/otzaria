@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -67,6 +68,7 @@ void main() {
   setUp(() async {
     cache = _MemoryCacheProvider();
     await Settings.init(cacheProvider: cache);
+    await const HiddenLibraryStore().resetRuntimeStateForAppRestart();
     tempDir = await Directory.systemTemp.createTemp('hidden_books_panel');
     droppedFromIndex.clear();
     addedToIndex.clear();
@@ -83,6 +85,8 @@ void main() {
     Future<String?> Function()? pickFile,
     Future<Library> Function()? libraryLoader,
     bool showSnacks = false,
+    HiddenLibraryStore store = const HiddenLibraryStore(),
+    Future<bool> Function(Iterable<Book> books)? dropper,
   }) async {
     await tester.binding.setSurfaceSize(const Size(1000, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -96,11 +100,12 @@ void main() {
             child: Scaffold(
               body: SingleChildScrollView(
                 child: HiddenBooksPanel(
+                  store: store,
                   pickFileOverride: pickFile,
                   libraryLoader: libraryLoader ?? () async => _library(),
                   indexDropper: (books) async {
                     droppedFromIndex.addAll(books.map((b) => b.title));
-                    return true;
+                    return dropper == null ? true : await dropper(books);
                   },
                   indexAdder: (books, _) {
                     addedToIndex.addAll(books.map((b) => b.title));
@@ -125,6 +130,153 @@ void main() {
     });
     await tester.pumpAndSettle();
   }
+
+  testWidgets('החרגה מחיפוש שומרת ספר זמין בספרייה ובאיתור', (tester) async {
+    const search = HiddenLibraryStore.searchOnly();
+    await pump(tester, store: search);
+    expect(find.text('בחר קובץ'), findsNothing);
+    await tester.tap(find.text('פתח רשימה'));
+    await tester.pumpAndSettle();
+    expect(find.text('בחירת ספרים וקטגוריות להחרגה מחיפוש'), findsWidgets);
+    await tester.tap(find.byType(CheckboxListTile).first);
+    await tester.tap(find.text('שמור'));
+    await tester.pumpAndSettle();
+
+    expect(search.load().bookKeys, {_key('בראשית')});
+    expect(const HiddenLibraryStore().load().isEmpty, isTrue);
+    expect(droppedFromIndex, ['בראשית']);
+    expect(libraryBloc.addedEvents.whereType<HiddenBooksChanged>(), isEmpty);
+    expect(find.text('בחירות החרגה מחיפוש: 1'), findsOneWidget);
+    expect(search.hasPendingVisibilityIndex, isFalse);
+  });
+
+  for (final searchOnly in [false, true]) {
+    final own = searchOnly
+        ? const HiddenLibraryStore.searchOnly()
+        : const HiddenLibraryStore();
+    final other = searchOnly
+        ? const HiddenLibraryStore()
+        : const HiddenLibraryStore.searchOnly();
+    final removeLabel = searchOnly ? 'בטל החרגה מחיפוש' : 'בטל הסתרה';
+
+    testWidgets(
+      'ביטול ספר משאיר אותו מחוץ לחיפוש דרך קטגוריה: search=$searchOnly',
+      (tester) async {
+        await own.save(HiddenLibrarySelection(bookKeys: {_key('בראשית')}));
+        await other.save(
+          const HiddenLibrarySelection(categoryPaths: {'/תורה'}),
+        );
+        await pump(tester, store: own);
+        await tester.tap(find.text('הצג רשימה'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(removeLabel));
+        await tester.tap(find.text('שמור'));
+        await tester.pumpAndSettle();
+
+        expect(own.load().isEmpty, isTrue);
+        expect(other.load().categoryPaths, {'/תורה'});
+        expect(addedToIndex, isEmpty);
+        expect(droppedFromIndex, isEmpty);
+        expect(own.hasPendingVisibilityIndex, isFalse);
+      },
+    );
+
+    testWidgets(
+      'ביטול קטגוריה מחזיר רק ספר שלא נבחר ברשימה האחרת: search=$searchOnly',
+      (tester) async {
+        await own.save(const HiddenLibrarySelection(categoryPaths: {'/תורה'}));
+        await other.save(HiddenLibrarySelection(bookKeys: {_key('בראשית')}));
+        await pump(tester, store: own);
+        await tester.tap(find.text('הצג רשימה'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(removeLabel));
+        await tester.tap(find.text('שמור'));
+        await tester.pumpAndSettle();
+
+        expect(own.load().isEmpty, isTrue);
+        expect(other.load().bookKeys, {_key('בראשית')});
+        expect(addedToIndex, ['שמות']);
+        expect(droppedFromIndex, isEmpty);
+      },
+    );
+  }
+
+  testWidgets('החרגה מציגה עדכון ממתין וכשל אינדקס בלי הבטחת הצלחה', (
+    tester,
+  ) async {
+    const search = HiddenLibraryStore.searchOnly();
+    final completion = Completer<bool>();
+    await pump(
+      tester,
+      store: search,
+      showSnacks: true,
+      dropper: (_) => completion.future,
+    );
+    await tester.tap(find.text('פתח רשימה'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CheckboxListTile).first);
+    await tester.tap(find.text('שמור'));
+    await tester.pumpAndSettle();
+
+    expect(search.load().bookKeys, {_key('בראשית')});
+    expect(find.text('בחירות החרגה מחיפוש: 1'), findsOneWidget);
+    expect(find.text('עדכון אינדקס החיפוש בתהליך'), findsOneWidget);
+    completion.complete(false);
+    await tester.pumpAndSettle();
+    expect(search.hasPendingVisibilityIndex, isTrue);
+    expect(search.isIndexUpdateRunning, isFalse);
+    expect(
+      find.text(
+        'עדכון אינדקס החיפוש לא הושלם; ייתכן שהבחירה עדיין אינה משתקפת בתוצאות',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(SettingsMessages.searchExclusionsIndexUpdateFailed),
+      findsOneWidget,
+    );
+    UiSnack.hide();
+  });
+
+  testWidgets('כשל כתיבה חלקי בהחרגה מציג את הבחירה שנשמרה בפועל', (
+    tester,
+  ) async {
+    const search = HiddenLibraryStore.searchOnly();
+    await search.save(const HiddenLibrarySelection(categoryPaths: {'/קודמת'}));
+    cache.failSearchCategoryWrites = true;
+    await pump(tester, store: search, showSnacks: true);
+    await tester.tap(find.text('פתח רשימה'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CheckboxListTile).first);
+    await tester.tap(find.text('שמור'));
+    await tester.pumpAndSettle();
+
+    expect(search.load().bookKeys, {_key('בראשית')});
+    expect(search.load().categoryPaths, {'/קודמת'});
+    expect(const HiddenLibraryStore().load().isEmpty, isTrue);
+    expect(droppedFromIndex, ['בראשית']);
+    expect(find.text('בחירות החרגה מחיפוש: 2'), findsOneWidget);
+    expect(
+      find.text(SettingsMessages.searchExclusionsSelectionSaveFailed),
+      findsOneWidget,
+    );
+    UiSnack.hide();
+  });
+
+  testWidgets('ביטול בחירת החרגה מחיפוש אינו שומר או מפעיל אינדוקס', (
+    tester,
+  ) async {
+    const search = HiddenLibraryStore.searchOnly();
+    await pump(tester, store: search);
+    await tester.tap(find.text('פתח רשימה'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CheckboxListTile).first);
+    await tester.tap(find.text('ביטול'));
+    await tester.pumpAndSettle();
+    expect(search.load().isEmpty, isTrue);
+    expect(search.hasPendingVisibilityIndex, isFalse);
+    expect(droppedFromIndex, isEmpty);
+  });
 
   testWidgets('בחירת ספר מהרשימה מסתירה אותו (issue #1448)', (tester) async {
     await pump(tester);
@@ -508,6 +660,7 @@ void main() {
 class _MemoryCacheProvider extends CacheProvider {
   final Map<String, Object?> _values = {};
   bool failCategoryWrites = false;
+  bool failSearchCategoryWrites = false;
   bool failMarkerWrites = false;
 
   @override
@@ -573,6 +726,10 @@ class _MemoryCacheProvider extends CacheProvider {
   Future<void> setObject<T>(String key, T? value) async {
     if (failCategoryWrites && key == HiddenLibraryStore.categoryPathsSetting) {
       throw StateError('second write failed');
+    }
+    if (failSearchCategoryWrites &&
+        key == HiddenLibraryStore.searchCategoryPathsSetting) {
+      throw StateError('second search-exclusion write failed');
     }
     if (failMarkerWrites &&
         key == HiddenLibraryStore.pendingVisibilityIndexSetting) {

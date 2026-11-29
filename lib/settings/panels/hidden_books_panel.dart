@@ -59,6 +59,9 @@ class HiddenBooksPanel extends StatefulWidget {
     this.indexAdder,
   });
 
+  const HiddenBooksPanel.searchOnly({Key? key})
+    : this(key: key, store: const HiddenLibraryStore.searchOnly());
+
   /// פריטי חיפוש בהגדרות. נסרק על-ידי tool/generate_search_index.dart.
   static const List<SettingsSearchEntry> searchEntries = [
     SettingsSearchEntry(
@@ -77,6 +80,15 @@ class HiddenBooksPanel extends StatefulWidget {
       cardId: 'library.hidden_books',
       keywords: ['הסתרה', 'מוסתר', 'ביטול', 'שחזור', 'ספרים', 'קטגוריות'],
     ),
+    SettingsSearchEntry(
+      id: 'library.search_exclusions.list',
+      title: 'החרגה מחיפוש טקסט בלבד',
+      subtitle:
+          'בחירת ספרים וקטגוריות שלא יופיעו בחיפוש ויישארו בספרייה ובאיתור',
+      tab: SettingsTab.library,
+      cardId: 'library.search_exclusions',
+      keywords: ['החרגה', 'הסתרה', 'חיפוש', 'כפולים', 'ספרים', 'קטגוריות'],
+    ),
   ];
 
   @override
@@ -86,6 +98,17 @@ class HiddenBooksPanel extends StatefulWidget {
 class _HiddenBooksPanelState extends State<HiddenBooksPanel> {
   late HiddenLibrarySelection _hidden = widget.store.load();
   StreamSubscription<HiddenLibrarySelection>? _hiddenChanges;
+  StreamSubscription<void>? _indexChanges;
+
+  bool get _searchOnly => widget.store.isSearchOnly;
+
+  String get _selectionSaveFailed => _searchOnly
+      ? SettingsMessages.searchExclusionsSelectionSaveFailed
+      : SettingsMessages.hiddenBooksSelectionSaveFailed;
+
+  String get _indexUpdateFailed => _searchOnly
+      ? SettingsMessages.searchExclusionsIndexUpdateFailed
+      : SettingsMessages.hiddenBooksIndexUpdateFailed;
 
   /// מפתח ספר → כותרת להצגה. ספר שאינו בספרייה יוצג לפי המפתח הגולמי, כדי
   /// שהמשתמש יוכל להסיר גם הסתרה של ספר שנעלם.
@@ -98,12 +121,16 @@ class _HiddenBooksPanelState extends State<HiddenBooksPanel> {
     _hiddenChanges = widget.store.changes.listen((selection) {
       if (mounted) setState(() => _hidden = selection);
     });
+    _indexChanges = widget.store.indexChanges.listen((_) {
+      if (mounted) setState(() {});
+    });
     unawaited(_loadTitles());
   }
 
   @override
   void dispose() {
     unawaited(_hiddenChanges?.cancel());
+    unawaited(_indexChanges?.cancel());
     super.dispose();
   }
 
@@ -147,24 +174,32 @@ class _HiddenBooksPanelState extends State<HiddenBooksPanel> {
     final saved = await HiddenLibraryUpdateQueue.instance.run(() async {
       final before = widget.store.load();
       final desired = applyHiddenSelectionChange(before, base, next);
+      if (desired == before) return true;
+      final indexBefore = widget.store.loadForIndex();
       final int revision;
       try {
         revision = await widget.store.beginVisibilityIndexUpdate();
       } catch (error) {
         debugPrint('[HiddenBooks] failed to mark index update: $error');
-        UiSnack.showError(SettingsMessages.hiddenBooksSelectionSaveFailed);
+        UiSnack.showError(_selectionSaveFailed);
         return false;
       }
       final result = await widget.store.saveAndRead(desired);
       final actual = result.actual;
-      final delta = hiddenIndexDelta(fullLibrary, before, actual);
+      final delta = hiddenIndexDelta(
+        fullLibrary,
+        indexBefore,
+        widget.store.loadForIndex(),
+      );
       if (mounted) {
         setState(() => _hidden = actual);
-        if (actual != before) {
+        if (actual != before && !_searchOnly) {
           context.read<LibraryBloc>().add(const HiddenBooksChanged());
         }
       }
-      if (indexing != null) {
+      if (delta.newlyHidden.isEmpty && delta.newlyVisible.isEmpty) {
+        await widget.store.completeVisibilityIndexUpdate(revision, true);
+      } else if (indexing != null) {
         indexing.add(
           ApplyHiddenIndexDelta(
             fullLibrary,
@@ -173,9 +208,7 @@ class _HiddenBooksPanelState extends State<HiddenBooksPanel> {
             visibilityRevision: revision,
             onCompleted: (success) {
               if (!success) {
-                UiSnack.showError(
-                  SettingsMessages.hiddenBooksIndexUpdateFailed,
-                );
+                UiSnack.showError(_indexUpdateFailed);
               }
             },
           ),
@@ -187,7 +220,7 @@ class _HiddenBooksPanelState extends State<HiddenBooksPanel> {
       }
       if (result.error != null) {
         debugPrint('[HiddenBooks] failed to save selection: ${result.error}');
-        UiSnack.showError(SettingsMessages.hiddenBooksSelectionSaveFailed);
+        UiSnack.showError(_selectionSaveFailed);
       }
       return result.error == null && actual == desired;
     });
@@ -200,6 +233,7 @@ class _HiddenBooksPanelState extends State<HiddenBooksPanel> {
       context: context,
       hidden: base,
       titles: _titles,
+      searchOnly: _searchOnly,
     );
     if (updated == null || !mounted) return;
     await _save(updated, base: base);
@@ -214,6 +248,7 @@ class _HiddenBooksPanelState extends State<HiddenBooksPanel> {
       context: context,
       library: library,
       hidden: base,
+      searchOnly: _searchOnly,
     );
     if (picked == null || !mounted) return;
 
@@ -269,13 +304,21 @@ class _HiddenBooksPanelState extends State<HiddenBooksPanel> {
         IndexingRepository(TantivyDataProvider.instance).dropBookIndexEntries;
     try {
       if (!await drop(books)) {
-        UiSnack.showError(SettingsMessages.hiddenBooksIndexDropFailed);
+        UiSnack.showError(
+          _searchOnly
+              ? _indexUpdateFailed
+              : SettingsMessages.hiddenBooksIndexDropFailed,
+        );
         return false;
       }
       return true;
     } catch (error) {
       debugPrint('[HiddenBooks] index drop failed: $error');
-      UiSnack.showError(SettingsMessages.hiddenBooksIndexDropFailed);
+      UiSnack.showError(
+        _searchOnly
+            ? _indexUpdateFailed
+            : SettingsMessages.hiddenBooksIndexDropFailed,
+      );
       return false;
     }
   }
@@ -303,8 +346,12 @@ class _HiddenBooksPanelState extends State<HiddenBooksPanel> {
     return Column(
       children: [
         SettingsActionTile.text(
-          icon: OtzariaIcons.book_eye_24_regular,
-          title: context.settingsText('בחירת ספרים וקטגוריות להסתרה'),
+          icon: _searchOnly
+              ? OtzariaIcons.search_in_library_24_regular
+              : OtzariaIcons.book_eye_24_regular,
+          title: _searchOnly
+              ? context.settingsText('בחירת ספרים וקטגוריות להחרגה מחיפוש')
+              : context.settingsText('בחירת ספרים וקטגוריות להסתרה'),
           subtitle: context.settingsText(
             'בחירת ספרים או קטגוריות מתוך הספרייה, עם חיפוש וסימון',
           ),
@@ -315,32 +362,52 @@ class _HiddenBooksPanelState extends State<HiddenBooksPanel> {
             ),
           ],
         ),
-        divider,
-        SettingsActionTile.text(
-          icon: FluentIcons.arrow_import_24_regular,
-          title: context.settingsText('ייבוא רשימת הסתרות'),
-          subtitle: context.settingsText(
-            'קובץ CSV עם שם ספר בכל שורה, או JSON עם מערך שמות. שם שלא יימצא בספרייה ידווח',
-          ),
-          actions: [
-            ActionButton.neutral(
-              text: context.settingsText('בחר קובץ'),
-              onPressed: _import,
+        if (!_searchOnly) ...[
+          divider,
+          SettingsActionTile.text(
+            icon: FluentIcons.arrow_import_24_regular,
+            title: context.settingsText('ייבוא רשימת הסתרות'),
+            subtitle: context.settingsText(
+              'קובץ CSV עם שם ספר בכל שורה, או JSON עם מערך שמות. שם שלא יימצא בספרייה ידווח',
             ),
-          ],
-        ),
+            actions: [
+              ActionButton.neutral(
+                text: context.settingsText('בחר קובץ'),
+                onPressed: _import,
+              ),
+            ],
+          ),
+        ],
         divider,
         SettingsActionTile.text(
           icon: FluentIcons.eye_off_24_regular,
-          title: count == 0
+          title: _searchOnly
+              ? count == 0
+                    ? context.settingsText('אין בחירות החרגה מחיפוש')
+                    : context.settingsText(
+                        'בחירות החרגה מחיפוש: {count}',
+                        args: {'count': count},
+                      )
+              : count == 0
               ? context.settingsText('אין בחירות הסתרה')
               : context.settingsText(
                   'בחירות הסתרה ישירות: {count}',
                   args: {'count': count},
                 ),
-          subtitle: context.settingsText(
-            'הסתרה משפיעה על מסך הספרייה, האיתור והחיפוש בלבד — ספר מוסתר עדיין נפתח מקישור או מההיסטוריה',
-          ),
+          subtitle: _searchOnly
+              ? widget.store.isIndexUpdateRunning
+                    ? context.settingsText('עדכון אינדקס החיפוש בתהליך')
+                    : widget.store.hasPendingVisibilityIndex ||
+                          widget.store.hasPendingIndexReconciliation
+                    ? context.settingsText(
+                        'עדכון אינדקס החיפוש לא הושלם; ייתכן שהבחירה עדיין אינה משתקפת בתוצאות',
+                      )
+                    : context.settingsText(
+                        'הספרים נשארים בספרייה ובאיתור. שינוי התוצאות נכנס לתוקף לאחר עדכון האינדקס',
+                      )
+              : context.settingsText(
+                  'הסתרה משפיעה על מסך הספרייה, האיתור והחיפוש בלבד — ספר מוסתר עדיין נפתח מקישור או מההיסטוריה',
+                ),
           actions: [
             if (count > 0)
               ActionButton.neutral(
