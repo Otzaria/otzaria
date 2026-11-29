@@ -145,10 +145,71 @@ class WorkflowWiringTest(unittest.TestCase):
         body = dict(steps(self.jobs["build_android_full"]))["Create Android FULL bundle"]
         self.assertIn("verify-android-zip", body)
 
-    def test_workflow_permissions_were_not_widened(self):
-        self.assertNotIn("id-token", self.text)  # attestations arrive with PR 3, per job
-        self.assertEqual(len(re.findall(r"^permissions:", self.text, re.M)), 1)
+    ATTEST_JOBS = {
+        "build_library_assets", "build_windows", "build_windows_arm64", "build_windows_installer", "build_linux",
+        "build_android", "build_android_full", "build_macos", "update_packages_windows", "update_packages_linux",
+        "update_packages_macos",
+    }
 
+    def test_oidc_and_attestation_permissions_are_per_job_and_only_where_needed(self):
+        self.assertEqual(len(re.findall(r"^permissions:", self.text, re.M)), 1)  # workflow level unchanged
+        top = self.text.split("jobs:", 1)[0]
+        self.assertNotIn("id-token", top)
+        with_oidc = {n for n, b in self.jobs.items() if "id-token: write" in b}
+        self.assertEqual(with_oidc, self.ATTEST_JOBS | {"create_release"})
+        for name in with_oidc:
+            block = self.jobs[name]
+            self.assertIn("attestations: write", block, name)
+            self.assertIn("contents: write", block, name)  # job-level permissions replace the inherited ones
+
+    def test_every_uploading_job_attests_its_record(self):
+        for name in self.ATTEST_JOBS:
+            block = self.jobs[name]
+            self.assertIn("tool/release/upload_release_assets.sh", block, name)
+            attest = [t for n, t in steps(block) if n == "Attest the uploaded release assets"]
+            self.assertEqual(len(attest), 1, name)
+            self.assertIn("records: release-record", attest[0])
+            self.assertIn("needs.prepare_release.outputs.sign_release == 'true'", attest[0])
+            self.assertNotIn("continue-on-error", attest[0], name)
+            order = [n for n, _ in steps(block)]
+            self.assertLess(order.index("Attest the uploaded release assets"), order.index("Upload release record"), name)
+
+    def test_optional_update_attestations_require_an_upload_and_block_signed_failures(self):
+        publish = self.jobs["create_release"].split("    outputs:", 1)[0]
+        self.assertIn("needs.prepare_release.outputs.sign_release != 'true' ||", publish)
+        for name in ("update_packages_windows", "update_packages_linux", "update_packages_macos"):
+            self.assertIn(f"needs.{name}.result == 'success'", publish)
+            job_steps = dict(steps(self.jobs[name]))
+            upload = next(body for step_name, body in job_steps.items()
+                          if step_name.startswith("Publish differential update packages"))
+            self.assertIn("continue-on-error: ${{ needs.prepare_release.outputs.sign_release != 'true' }}", upload)
+            self.assertLess(upload.index("exit 0"), upload.index('echo "uploaded=true"'))
+            self.assertLess(upload.index("upload_release_assets.sh"), upload.index('echo "uploaded=true"'))
+            self.assertIn("steps.publish_updates.outputs.uploaded == 'true'",
+                          job_steps["Attest the uploaded release assets"])
+
+    def test_attest_action_is_pinned_to_a_commit(self):
+        action = (WORKFLOW.parents[1] / "actions" / "attest-release-record" / "action.yml").read_text(encoding="utf-8")
+        match = re.search(r"uses: actions/attest@([0-9a-f]{40})\s*$", action, re.M)
+        self.assertTrue(match, "actions/attest must be pinned to a full commit SHA")
+        self.assertNotIn("continue-on-error", action)
+        self.assertIn("subject-checksums", action)
+        self.assertIn("if: steps.subjects.outputs.present == 'true'", action)
+
+    def test_release_signing_happens_after_the_manifest_and_before_publishing(self):
+        order = [n for n, _ in steps(self.jobs["create_release"])]
+        sign = order.index("Sign the release manifests and publish the verification files")
+        self.assertLess(order.index("Upload the release manifest"), sign)
+        self.assertLess(sign, order.index("Attest the signed manifests and verification files"))
+        self.assertLess(sign, order.index("Publish the release"))
+        body = dict(steps(self.jobs["create_release"]))["Sign the release manifests and publish the verification files"]
+        # SHA256SUMS is built after the other signature files are uploaded, so it covers them
+        self.assertLess(body.index("--only manifest"), body.index("--only sums"))
+        self.assertLess(body.index("signing-record-1"), body.index("--only sums"))
+        self.assertIn('sign --fingerprint-out "$fingerprint_file"', body)
+        self.assertEqual(body.count('--fingerprint "$fingerprint"'), 2)
+        self.assertIn("check-draft", body)
+        self.assertNotIn("continue-on-error", body.split("run:", 1)[0])
 
 if __name__ == "__main__":
     unittest.main()
