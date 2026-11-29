@@ -21,6 +21,7 @@ import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/library/view/book_preview_panel.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/models/search_preview_target.dart';
+import 'package:otzaria/search/services/search_result_parasha_resolver.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_event.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
@@ -67,6 +68,9 @@ class TantivySearchResults extends StatefulWidget {
   final SearchingTab tab;
   final VoidCallback? onEditSearch;
 
+  @visibleForTesting
+  final SearchResultParashaResolver? parashaResolver;
+
   /// האם לצרף חלונית תצוגה מקדימה לצד הרשימה (רק בפריסה הרחבה). כשפעילה
   /// (יחד עם ההגדרה), לחיצה אחת על תוצאה פותחת/סוגרת תצוגה מקדימה ולחיצה
   /// כפולה פותחת בעיון; אחרת לחיצה אחת פותחת בעיון כרגיל.
@@ -77,6 +81,7 @@ class TantivySearchResults extends StatefulWidget {
     required this.tab,
     this.onEditSearch,
     this.showPreviewPane = false,
+    this.parashaResolver,
   });
 
   @override
@@ -103,6 +108,9 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   final Map<String, SearchResultBookDisplay> _bookDisplays = {};
   final Set<String> _bookDisplayLoads = {};
   bool _isAutoLoadInFlight = false;
+  late SearchResultParashaResolver _parashaResolver;
+  List<SearchResult>? _pendingParashaResults;
+  bool _loadingParashaLabels = false;
 
   /// חתימת החיפוש האחרון, להבחנה בין חיפוש חדש לטעינת המשך ששומרת גלילה.
   String? _lastSearchSignature;
@@ -213,6 +221,48 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     _previewResultsState = searchState;
     _lastSearchSignature = _searchSignature(searchState);
     _lastFacets = searchState.currentFacets.join('|');
+    _initializeParashaResolver();
+    _queueParashaLabels(searchState.results);
+  }
+
+  void _initializeParashaResolver() {
+    _parashaResolver =
+        widget.parashaResolver ??
+        SearchResultParashaResolver(
+          resolveBook: (path, {required indexedTitle}) => widget.tab.searchBloc
+              .resolveBookForIndexedPath(path, indexedTitle: indexedTitle),
+        );
+  }
+
+  @override
+  void didUpdateWidget(covariant TantivySearchResults oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tab != widget.tab ||
+        oldWidget.parashaResolver != widget.parashaResolver) {
+      _parashaResolver.dispose();
+      _initializeParashaResolver();
+      _queueParashaLabels(context.read<SearchBloc>().state.results);
+    }
+  }
+
+  void _queueParashaLabels(List<SearchResult> results) {
+    _pendingParashaResults = results;
+    _parashaResolver.cancelPending();
+    if (!_loadingParashaLabels) unawaited(_loadParashaLabels());
+  }
+
+  Future<void> _loadParashaLabels() async {
+    _loadingParashaLabels = true;
+    try {
+      while (mounted && _pendingParashaResults != null) {
+        final results = _pendingParashaResults!;
+        _pendingParashaResults = null;
+        final changed = await _parashaResolver.load(results);
+        if (mounted && changed) setState(() {});
+      }
+    } finally {
+      _loadingParashaLabels = false;
+    }
   }
 
   /// חתימת חיפוש: זהה בין chunks של אותו חיפוש ובטעינת המשך, ומשתנה בכל
@@ -274,6 +324,8 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
 
   @override
   void dispose() {
+    _pendingParashaResults = null;
+    _parashaResolver.dispose();
     _scrollController.removeListener(_handleScroll);
     _scrollController.dispose();
     _arrowNavFocusNode.dispose();
@@ -884,6 +936,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               previous.currentFacets.join('|') !=
                   current.currentFacets.join('|'),
           listener: (context, state) {
+            _queueParashaLabels(state.results);
             // שינוי הגדרות עשוי להקדים את החלפת התוצאות; הוא אינו מוכיח התאמה.
             if (!identical(state.results, _previewResultsState.results)) {
               _previewResultsState = state;
@@ -943,6 +996,13 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
   }
 
   Widget _buildResultsContent(SearchState state, BoxConstraints constrains) {
+    if (!_parashaResolver.isCatalogCurrent) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_parashaResolver.isCatalogCurrent) {
+          _queueParashaLabels(context.read<SearchBloc>().state.results);
+        }
+      });
+    }
     // רשימת גלילה אחת לשני המקורות: הבלוק החיצוני הוא sliver באותו
     // CustomScrollView, ולכן כל מצבי המנוע (כולל ריק/טעינה/שגיאה) מרונדרים
     // אף הם כ-slivers — אחרת הבלוק החיצוני היה יורד מהעץ יחד עם הרשימה.
@@ -1201,7 +1261,19 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               final colorScheme = Theme.of(context).colorScheme;
               final previewEnabled =
                   widget.showPreviewPane && settingsState.searchShowPreview;
-              String titleText = result.reference;
+              final copyTitleText = settingsState.replaceHolyNames
+                  ? utils.replaceHolyNames(
+                      result.reference,
+                      style: settingsState.holyNameStyle,
+                    )
+                  : result.reference;
+              String titleText = _parashaResolver.referenceFor(
+                path: result.filePath,
+                title: result.title,
+                segment: result.segment.toInt(),
+                reference: result.reference,
+                isPdf: result.isPdf,
+              );
               if (settingsState.replaceHolyNames) {
                 titleText = utils.replaceHolyNames(
                   titleText,
@@ -1332,9 +1404,24 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
                             : () => copySearchResultText(
                                 result: result,
                                 rawHtml: snippet.displayHtml,
-                                titleText: titleText,
+                                titleText: copyTitleText,
                                 settingsState: settingsState,
                               ),
+                        referenceForSibling: (sibling) {
+                          final reference = _parashaResolver.referenceFor(
+                            path: sibling.filePath,
+                            title: sibling.title,
+                            segment: sibling.segment.toInt(),
+                            reference: sibling.reference,
+                            isPdf: sibling.isPdf,
+                          );
+                          return settingsState.replaceHolyNames
+                              ? utils.replaceHolyNames(
+                                  reference,
+                                  style: settingsState.holyNameStyle,
+                                )
+                              : reference;
+                        },
                         onOpenSibling: (sibling) => _openResultLocation(
                           title: sibling.title,
                           reference: sibling.reference,
@@ -1429,6 +1516,7 @@ class MergedSiblingsSection extends StatefulWidget {
     required this.onOpenSibling,
     required this.onOpenSiblingInBackground,
     this.onPreviewSibling,
+    this.referenceForSibling,
   });
 
   /// גודל הקבוצה כולה (כולל הנציג המוצג בכרטיס).
@@ -1446,6 +1534,7 @@ class MergedSiblingsSection extends StatefulWidget {
   /// כשהתצוגה המקדימה פעילה: לחיצה אחת על שורה עוברת לכאן (טוגל תצוגה)
   /// ולחיצה כפולה פותחת בעיון; null = לחיצה אחת פותחת בעיון כרגיל.
   final ValueChanged<MergedSibling>? onPreviewSibling;
+  final String Function(MergedSibling)? referenceForSibling;
 
   @override
   State<MergedSiblingsSection> createState() => _MergedSiblingsSectionState();
@@ -1532,7 +1621,8 @@ class _MergedSiblingsSectionState extends State<MergedSiblingsSection> {
                             vertical: 4.0,
                           ),
                           child: Text(
-                            '${sibling.title} — ${sibling.reference}',
+                            '${sibling.title} — '
+                            '${widget.referenceForSibling?.call(sibling) ?? sibling.reference}',
                             style: TextStyle(
                               fontSize: 13,
                               color: colorScheme.primary,
@@ -1584,6 +1674,7 @@ class EngineResultCard extends StatelessWidget {
     required this.onOpenSibling,
     required this.onOpenSiblingInBackground,
     required this.onPreviewSibling,
+    this.referenceForSibling,
   });
 
   final SearchResult result;
@@ -1601,6 +1692,7 @@ class EngineResultCard extends StatelessWidget {
   final ValueChanged<MergedSibling> onOpenSibling;
   final ValueChanged<MergedSibling> onOpenSiblingInBackground;
   final ValueChanged<MergedSibling>? onPreviewSibling;
+  final String Function(MergedSibling)? referenceForSibling;
 
   @override
   Widget build(BuildContext context) {
@@ -1736,6 +1828,7 @@ class EngineResultCard extends StatelessWidget {
               onOpenSibling: onOpenSibling,
               onOpenSiblingInBackground: onOpenSiblingInBackground,
               onPreviewSibling: onPreviewSibling,
+              referenceForSibling: referenceForSibling,
             ),
         ],
       ),
