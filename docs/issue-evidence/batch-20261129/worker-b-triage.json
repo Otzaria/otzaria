@@ -1,8 +1,9 @@
 {
-  "worker": "B",
-  "asOf": "2026-11-29",
+  "worker": "worker_b",
+  "asOf": "2026-11-29T09:59:28.691Z",
+  "repository": "Otzaria/otzaria",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
-  "environment": "Unavailable; read-only remote preflight. No new PR or runtime validation.",
+  "executionStatus": "local executor unavailable; read-only remote preflight, no new code PR",
   "queue": [
     6195,
     6185,
@@ -126,17 +127,6 @@
       "next": "When runtimeavailable try bounded sync/selection sequence and capture mainline/target/lastSyncedIndex/isAttached; do not change dataset or initialload as guessedfix."
     },
     {
-      "number": 6069,
-      "status": "candidate-anchor-labels-for-overlapping-notes",
-      "reason": "Current per-range note IDs already filter disjoint anchors. PersonalNotesListView still renders only content plus dividers; overlapping notes lack anchor context. The reporter explicitly accepted showing each note's short anchor text as an alternative. A bounded UI addition can address this remaining ambiguity without changing source matching.",
-      "evidence": [
-        "https://github.com/Otzaria/otzaria/issues/6069#issuecomment-7214279807",
-        "https://github.com/Otzaria/otzaria/issues/6069#issuecomment-7242559417",
-        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/personal_notes/widgets/personal_note_content_view.dart"
-      ],
-      "next": "Add anchor context for multiple previewed notes, preserve actual per-ID filtering and unanchored compatibility; test both readers, disjoint and overlapping ranges, whole-line note, legacy and special IDs. Use Refs if original loss of IDs cannot be reproduced."
-    },
-    {
       "number": 6046,
       "status": "candidate-verified-legacy-migration",
       "reason": "Current code cleans only app-owned legacy model directories; unmarked known historical bundles remain. Bounded migration can verify known asset identity/manifest before ownership+deletion after newmodelsuccess. Need historical artifact evidence, not deletion by foldername. PR4790 migratesPardes+ownedcleanup but doesnotcoverunmarkedbundles;6094isvectors.",
@@ -183,7 +173,8 @@
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/6007#issuecomment-7242592766"
       ],
-      "next": "VerifycurrentpublicsourceandRambam siteaccess; ifsourceavailable implementconversion/completeness+correctlinks. Keepthree synchronizedsectionsfeatureseparate, notauto-skip bysize."
+      "next": "VerifycurrentpublicsourceandRambam siteaccess; ifsourceavailable implementconversion/completeness+correctlinks. Keepthree synchronizedsectionsfeatureseparate, notauto-skip bysize.",
+      "sourceAccess": "2026-11-29: direct web open of https://rambam.genizah.org/ unavailable via the tool; no complete source was retrieved. This is an access limitation, not proof the content is absent."
     },
     {
       "number": 6002,
@@ -194,28 +185,147 @@
         "https://github.com/Otzaria/otzaria/issues/6002#issuecomment-7242947426"
       ],
       "next": "Auditbiographydatecoverage/multipleauthors, preservebasecommentarypriority ordocumentmode, designsharedresolverwithunknownperiodfallback;coordinateC6162generationnavigation ifsharedmetadata."
+    },
+    {
+      "number": 6069,
+      "status": "candidate-anchor-labels-for-overlapping-notes",
+      "reason": "Current per-range note IDs already filter disjoint anchors. PersonalNotesListView still renders only content plus dividers; overlapping notes lack anchor context. The reporter explicitly accepted showing each note's short anchor text as an alternative. A bounded UI addition can address this remaining ambiguity without changing source matching.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6069#issuecomment-7214279807",
+        "https://github.com/Otzaria/otzaria/issues/6069#issuecomment-7242559417",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/personal_notes/widgets/personal_note_content_view.dart"
+      ],
+      "next": "Add anchor context for multiple previewed notes, preserve actual per-ID filtering and unanchored compatibility; test both readers, disjoint and overlapping ranges, whole-line note, legacy and special IDs. Use Refs if original loss of IDs cannot be reproduced."
+    },
+    {
+      "number": 5987,
+      "status": "consistent-source-numbering",
+      "reason": "Reported Jeremiah31 firstverse matches the audited Sefaria export and all corresponding v41 text/TOC/references; another edition uses a different chapter boundary. Moving one row would corrupt reference/commentary alignment. No application mapping defect demonstrated.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/5987#issuecomment-7242662281"
+      ],
+      "next": "Alternate canonical numbering would require explicit corpus policy and compatibility mapping; do not patch row/TOC alone."
+    },
+    {
+      "number": 5951,
+      "status": "covered-by-merged-pr",
+      "pr": 5720,
+      "mergeCommit": "6ab71460061c736996e89dd17afdad857c61711e",
+      "reason": "Live PR5720 is merged2026-11-22; it fixes exactly Word-footnote-only commentary search counts/snippets/navigation, with before/after tests. Reporter version predates fix; live thread already identifies duplicate5715. Current dev also contains the notes-only/mixed/within-note navigation regression file.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/pull/5720",
+        "https://github.com/Otzaria/otzaria/issues/5951#issuecomment-7141792542"
+      ],
+      "next": "No duplicate PR; require minimal current-build Word/query only if still reproducible."
+    },
+    {
+      "number": 5927,
+      "status": "covered-by-open-generator-pr",
+      "repo": "Otzaria/SeforimLibrary",
+      "pr": 159,
+      "head": "cf7cc0b164e4936bc7bb473f5e09be3543105899",
+      "reason": "Open generator PR159 addresses the same synthetic Tur seif problem as5927. Source inspection confirms turSeifTargets reads canonical Tur section+siman and each marker's seif, constructs the exact Shulchan Arukh reference, and deliberately forbids nearby-siman fallback. Regeneration removes bad anchors and generates missing labels independently of NER.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/5927#issuecomment-7242648254",
+        "https://github.com/Otzaria/SeforimLibrary/pull/159",
+        "https://github.com/Otzaria/SeforimLibrary/blob/cf7cc0b164e4936bc7bb473f5e09be3543105899/generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTurSeifLinks.kt"
+      ],
+      "next": "No duplicate PR. Fresh Phase1 library regeneration is needed; old untagged Phase1 payload cannot restore all marker links."
+    },
+    {
+      "number": 5919,
+      "status": "needs-exact-query-and-target",
+      "reason": "Live thread still has no search expression or targetverse/page after priorrequest. Cannot distinguishfilter/mode/index/source mismatch or create faithful regression. Audit confirms request forwarding includes theseparameters; no reason toforceindexrebuild.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/5919#issuecomment-7124714164",
+        "https://github.com/Otzaria/otzaria/issues/5919#issuecomment-7242648676"
+      ],
+      "next": "Record blocked until exact query,target and activefilter/mode exist; no newcontact authorized."
+    },
+    {
+      "number": 5907,
+      "status": "reported-examples-explained-by-source-wording",
+      "reason": "Audited v41 plus locked engine7.5.3 found0 actual source occurrences for both typed variants, but3 Esther occurrences for 'לאסתר' and1 Shabbat occurrence for 'תרנגולת'. Exact/default/expanded engine controls agree. This explains these examples, not arbitrary claims about local index health.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/5907#issuecomment-7242662900"
+      ],
+      "next": "No engine normalization change or full reindex. A fresh failing query copied from source with scope/index metadata would be a new actionable case."
+    },
+    {
+      "number": 5891,
+      "status": "candidate-popup-note-reporting-partial",
+      "reason": "Historical report-to-Git tag preservation already has website loose matching; private report payloads unavailable. Separate concrete missingfeature: InlineBookNotePreviewContent has no report action or note identity, while sidebar already routes note separately from base text.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/5891#issuecomment-7243867412"
+      ],
+      "next": "Pass book/line/note identity and existing report callback to popup; test selected/allnote and two notes. Refs5891, explicitly leave private historical diff issue unresolved; never submit merged note text as base Git line."
+    },
+    {
+      "number": 5863,
+      "status": "covered-by-merged-pr",
+      "pr": 5249,
+      "mergeCommit": "76c753d9ffb689317bfc751e7a00aaa924686030",
+      "reason": "Live merged5249 replaces official-only scope filtering with knownvector coverage identity. Research reproduces personaluid and attacheddb facets; reportedversion predates merge. Unknown/failed coverage fallback stillrequires exact coverage data ifcurrentreport persists.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/pull/5249",
+        "https://github.com/Otzaria/otzaria/issues/5863#issuecomment-7243895247"
+      ],
+      "next": "Confirm currentcoveredOnly wiring; do not silently widen explicitscope or duplicatefix."
+    },
+    {
+      "number": 5781,
+      "status": "implemented-mouse-autoscroll-discoverability-candidate",
+      "reason": "Existing appwide middle-click autoscroll locks afterrelease, speed bypointeroffset, Escape/click stops; text andPDF tests exist. RequestisWindowsmouse continuousreading, already supported. Additionaltouch/numericspeed UI isseparateoptionalfeature, notenginebug.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/5781#issuecomment-7247156814"
+      ],
+      "next": "Checkcurrenthelp discoverability. Ifaddingfocused help, useRefs; no duplicate scrollengine. Preserve backgroundstop,link/tabexceptions andframe-independent speed."
+    },
+    {
+      "number": 5698,
+      "status": "candidate-mechanism-already-fixed-retest-needed",
+      "pr": 5099,
+      "mergeCommit": "4a9d08d748ceeb888cb1cfb06d0b98e2fc92ac32",
+      "reason": "Reporter clarified main book selection and both copy paths failed once; restart recovered. Merged5099 fixes a proven priming-flag leak and live dev retains both finally guards. The reported incident lacks the Shift+arrow sequence or a build/stack trace tying it to that mechanism, so it is not established as resolved and no duplicate fix is justified.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/5698#issuecomment-7244235714",
+        "https://github.com/Otzaria/otzaria/pull/5099",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/widgets/text/rtl_selection_shortcuts.dart"
+      ],
+      "next": "If an authorized original log or a current reproducible sequence becomes available, check build and priming state. Preserve both finally regressions and test copy shortcut/menu on any new failure."
+    },
+    {
+      "number": 5525,
+      "status": "candidate-current-semantic-retrieval-evaluation",
+      "reason": "Public issue has no research diagnosis beyond a maintainer mention. The concrete query is אוצר שביעית and desired corpus is Tosefta Sheviit where לאוצר occurs; omission may be model ranking/context rather than lexical search. Open4790 replaces the old semantic model, so current-model evaluation must precede a new retrieval change.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/5525",
+        "https://github.com/Otzaria/otzaria/pull/4790"
+      ],
+      "next": "Locate the exact public passage, record current model/vector identity and scoped/global ranks, then compare passage-only versus existing title/section context in an evaluation. Do not claim all semantic relevance can be fixed by forced lexical title matching or duplicate4790. Environment currently blocks the runtime experiment."
+    },
+    {
+      "number": 5322,
+      "status": "blocked-source-and-permission",
+      "reason": "Request is to add Shvut Yitzchak. Maintainer explicitly asked whether author consent exists and for the source archive. The only reply says the archive is offline and assumes it came from HebrewBooks; neither permission nor a source file/link was supplied. This is not an application-code issue.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/5322#issuecomment-7024447011",
+        "https://github.com/Otzaria/otzaria/issues/5322#issuecomment-7098030388"
+      ],
+      "next": "Requires an authorized complete source and the requested author consent before a content contribution. Do not contact the author/reporter without authorization or infer permission from archive availability."
+    },
+    {
+      "number": 5216,
+      "status": "candidate-scoped-android-build-backoff",
+      "reason": "Research diagnosed two Android PDF export jobs as Maven HTTP429 during APK dependency resolution before PDF tests. Current dev workflow still invokes flutter build apk and instrumentation Gradle directly; it lacks the bounded classified backoff already present in Android startup tooling. No current open application PR body covers this gap. This issue is an ongoing flake ledger, so the fix can only Refs it.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/5216#issuecomment-7242419305",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/.github/workflows/pdf_mobile_export_android.yml"
+      ],
+      "next": "Implement shared/reused 429-only build wrapper with bounded60/120s backoff, complete per-attempt log artifact, fake-process tests429→success/persistent429/404/compiler error; run actual PDF workflow. Inspect newer iOS/plugin lifecycle log entries separately and do not treat all ledger reports as the same cause. Do not loosen assertions or add blind reruns."
     }
   ],
-  "relatedPRInventory": {
-    "app": 65,
-    "library": 14,
-    "generator": 6,
-    "sefariaExport": 0,
-    "searchEngine": 0
-  },
   "pending": [
-    5987,
-    5951,
-    5927,
-    5919,
-    5907,
-    5891,
-    5863,
-    5781,
-    5698,
-    5525,
-    5322,
-    5216,
     5038,
     4986,
     4932,
@@ -247,5 +357,17 @@
     1636,
     1617,
     593
-  ]
+  ],
+  "notes": [
+    "Current issue state and comments checked at preflight; recheck live ownership/head before implementation.",
+    "Read-only source verification is not a runtime reproduction.",
+    "Existing PRs were checked for actual scope; unrelated or partial coverage is recorded explicitly.",
+    "The parent owns the shared recovery ledger; this worker evidence file does not modify it."
+  ],
+  "relatedPRInventory": {
+    "application": 65,
+    "library": 14,
+    "generator": 6
+  },
+  "recovery6011": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/6011/recovery.json"
 }
