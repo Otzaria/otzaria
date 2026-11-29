@@ -1,0 +1,402 @@
+{
+  "from": "c0626eb158ff8a30e7002c588244694810c5fb61",
+  "reviewedCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+  "reviews": {
+    "worker_b": {
+      "reviewedCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+      "scope": "Planner, bounded enumeration, normalized option keys, OrderedWindow/scorer and query/scope integration.",
+      "result": "Clean after two concrete findings were fixed. No Rust execution."
+    },
+    "worker_c": {
+      "reviewedCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+      "scope": "Matcher, display highlight, two API entries, snippets; final normalization delta, PDF threshold and negative alternative regressions.",
+      "result": "Clean after adding direct PDF API coverage. No Rust execution."
+    }
+  },
+  "delta": [
+    {
+      "path": "rust/src/advanced_alternatives.rs",
+      "edits": [
+        {
+          "start": 32,
+          "remove": [],
+          "insert": [
+            "    // Option keys follow the original consumer's normalization, independently",
+            "    // of the marked token text retained for phrase alternatives.",
+            "    option_words: Vec<String>,"
+          ]
+        },
+        {
+          "start": 72,
+          "remove": [
+            "            let key = format!(\"{}_{}\", self.words[origin], origin);"
+          ],
+          "insert": [
+            "            let Some(option_word) = self.option_words.get(origin) else {",
+            "                continue;",
+            "            };",
+            "            let key = format!(\"{option_word}_{origin}\");"
+          ]
+        },
+        {
+          "start": 97,
+          "remove": [],
+          "insert": [
+            "    option_words: &[String],"
+          ]
+        },
+        {
+          "start": 104,
+          "remove": [],
+          "insert": [
+            "        option_words: option_words.to_vec(),"
+          ]
+        },
+        {
+          "start": 124,
+          "remove": [
+            "            if unit_choices.iter().any(|choice| *choice == parts) {"
+          ],
+          "insert": [
+            "            if unit_choices.contains(&parts) {"
+          ]
+        },
+        {
+          "start": 156,
+          "remove": [],
+          "insert": [
+            "        0,"
+          ]
+        },
+        {
+          "start": 170,
+          "remove": [],
+          "insert": [
+            "    word_count: usize,"
+          ]
+        },
+        {
+          "start": 181,
+          "remove": [],
+          "insert": [
+            "            let next_word_count = word_count + choices[index][choice].len();",
+            "            // Every remaining logical unit contributes at least its original",
+            "            // one-token choice. Prune before visiting the Cartesian subtree:",
+            "            // rejected leaves must not bypass the variant budget.",
+            "            let minimum_remaining = choices.len() - index - 1;",
+            "            if next_word_count + minimum_remaining > MAX_VARIANT_WORDS {",
+            "                plan.truncated = true;",
+            "                continue;",
+            "            }"
+          ]
+        },
+        {
+          "start": 183,
+          "remove": [
+            "                plan, choices, selected, index + 1, gaps, distance, unordered, options,"
+          ],
+          "insert": [
+            "                plan,",
+            "                choices,",
+            "                selected,",
+            "                index + 1,",
+            "                next_word_count,",
+            "                gaps,",
+            "                distance,",
+            "                unordered,",
+            "                options,"
+          ]
+        },
+        {
+          "start": 195,
+          "remove": [
+            "    let word_count: usize = selected",
+            "        .iter()",
+            "        .enumerate()",
+            "        .map(|(origin, &choice)| choices[origin][choice].len())",
+            "        .sum();",
+            "    if word_count > MAX_VARIANT_WORDS {",
+            "        plan.truncated = true;",
+            "        return;",
+            "    }"
+          ],
+          "insert": []
+        },
+        {
+          "start": 277,
+          "remove": [],
+          "insert": [
+            "            &split_query_words(query),"
+          ]
+        },
+        {
+          "start": 285,
+          "remove": [],
+          "insert": [
+            "            &split_query_words(\"מלך\"),"
+          ]
+        },
+        {
+          "start": 296,
+          "remove": [],
+          "insert": [
+            "            &split_query_words(\"לפני י\\\"א אחרי\"),"
+          ]
+        },
+        {
+          "start": 336,
+          "remove": [],
+          "insert": [
+            "            &split_query_words(\"לפני י\\\"א\"),"
+          ]
+        },
+        {
+          "start": 366,
+          "remove": [],
+          "insert": [
+            "    }",
+            "",
+            "    #[test]",
+            "    fn overlength_subtrees_are_pruned_before_cartesian_enumeration() {",
+            "        let query = vec![\"word\"; MAX_VARIANT_WORDS].join(\" \");",
+            "        let alternatives: HashMap<_, _> = (0..MAX_VARIANT_WORDS)",
+            "            .map(|origin| (origin as u32, vec![\"one two\".to_string()]))",
+            "            .collect();",
+            "        for any_order in [false, true] {",
+            "            let plan = plan(&query, alternatives.clone(), any_order);",
+            "            assert_eq!(plan.words.len(), MAX_VARIANT_WORDS);",
+            "            assert_eq!(plan.replacements.len(), MAX_VARIANT_WORDS);",
+            "            assert!(plan.variants.is_empty());",
+            "            assert!(plan.truncated);",
+            "            assert!(!plan.units_truncated);",
+            "        }",
+            "    }",
+            "",
+            "    #[test]",
+            "    fn pruning_retains_every_single_replacement_at_the_word_limit() {",
+            "        let unit_count = MAX_VARIANT_WORDS - 1;",
+            "        let query = vec![\"word\"; unit_count].join(\" \");",
+            "        let alternatives: HashMap<_, _> = (0..unit_count)",
+            "            .map(|origin| (origin as u32, vec![\"one two\".to_string()]))",
+            "            .collect();",
+            "        let plan = plan(&query, alternatives, false);",
+            "        assert_eq!(plan.variants.len(), unit_count);",
+            "        assert!(plan.truncated);",
+            "        assert!(!plan.units_truncated);",
+            "        for origin in 0..unit_count {",
+            "            assert_eq!(",
+            "                plan.variants.iter().filter(|variant| {",
+            "                    variant.origins.len() == MAX_VARIANT_WORDS",
+            "                        && variant.origins.iter().filter(|&&value| value == origin).count() == 2",
+            "                }).count(),",
+            "                1,",
+            "            );",
+            "        }",
+            "    }",
+            "",
+            "    #[test]",
+            "    fn option_keys_follow_the_consumer_normalizer_without_cross_mode_fallback() {",
+            "        let query = \"מֶלֶך י\\\"א\";",
+            "        let alternatives = HashMap::from([(1, vec![\"אחד עשר\".to_string()])]);",
+            "        let enabled = HashMap::from([(\"קידומות\".to_string(), true)]);",
+            "        let disabled = HashMap::from([(\"קידומות\".to_string(), false)]);",
+            "        let options = HashMap::from([",
+            "            (\"מלך_0\".to_string(), enabled.clone()),",
+            "            (\"מֶלֶך_0\".to_string(), disabled.clone()),",
+            "        ]);",
+            "        for (option_words, expected) in [",
+            "            (split_query_words(&crate::hebrew_query::normalize_for_index(query)), &enabled),",
+            "            (split_query_words(&normalize_for_index_vocalized(query)), &disabled),",
+            "        ] {",
+            "            let plan = plan_phrase_alternatives(",
+            "                query, 0, &HashMap::new(), false, &alternatives, &options, &option_words,",
+            "            ).unwrap();",
+            "            assert_eq!(plan.variants[0].search_options.get(\"מֶלֶך_0\"), Some(expected));",
+            "            assert_eq!(plan.variants[0].search_options.get(\"מלך_0\"), Some(expected));",
+            "        }"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "rust/src/display_highlight.rs",
+      "edits": [
+        {
+          "start": 436,
+          "remove": [],
+          "insert": [
+            "        &split_query_words(query),"
+          ]
+        },
+        {
+          "start": 701,
+          "remove": [],
+          "insert": [
+            "        &split_query_words(&normalize_for_index(query)),"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "rust/src/api/search_engine.rs",
+      "edits": [
+        {
+          "start": 408,
+          "remove": [
+            "    /// bound while `total_count` stays exact."
+          ],
+          "insert": [
+            "    /// bound while `total_count` stays exact. Advanced multiword alternatives",
+            "    /// also report this flag when their bounded unit/variant plan is partial."
+          ]
+        },
+        {
+          "start": 3335,
+          "remove": [
+            "/// resolved proximity (folds `custom_spacing`/`distance`/any-order in — the",
+            "/// phrase highlight filter's allowances), and whether single-word",
+            "/// collection truncated. The fifth element carries the acronym-expansion",
+            "/// alternatives (\"ראשי תיבות\") as per-word literal-pattern lists — the",
+            "/// highlight builders materialize their terms so a document matched through",
+            "/// an expansion (רמב\"ם → \"רבי משה בן מיימון\") still gets its snippet painted."
+          ],
+          "insert": [
+            "/// resolved proximity, and whether collection or alternative planning",
+            "/// truncated. The fifth element carries complete explicit phrase alternatives",
+            "/// and dictionary acronym expansions with their own proximity. Snippet filters",
+            "/// retain each alternative's unit boundaries."
+          ]
+        },
+        {
+          "start": 16550,
+          "remove": [],
+          "insert": [
+            "        let option_words = hebrew_query::split_query_words(&if voc_mode.any() {",
+            "            hebrew_query::normalize_for_index_vocalized(query)",
+            "        } else {",
+            "            hebrew_query::normalize_for_index(query)",
+            "        });"
+          ]
+        },
+        {
+          "start": 16552,
+          "remove": [],
+          "insert": [
+            "            &option_words,"
+          ]
+        },
+        {
+          "start": 16856,
+          "remove": [
+            "    /// הפענוח **רב-מילי**, ולכן אינו יכול לרכוב על ערוץ `alternative_words`",
+            "    /// (החד-מילתי) כמו התרגום — כל חלופה נבנית כשאילתה שלמה ומצטרפת כ-OR."
+          ],
+          "insert": [
+            "    /// מסלול המילון הוותיק מוסיף חלופה לשאילתה כולה. חלופות מפורשות",
+            "    /// מרובות-מילים מטופלות בנפרד לפי מיקום המקור שלהן."
+          ]
+        },
+        {
+          "start": 17863,
+          "remove": [],
+          "insert": [
+            "            &hebrew_query::split_query_words(&hebrew_query::normalize_for_index(query)),"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "rust/src/api/multiword_alternative_tests.rs",
+      "edits": [
+        {
+          "start": 360,
+          "remove": [],
+          "insert": [
+            "#[test]",
+            "fn pdf_partial_threshold_counts_a_whole_alternative_once() {",
+            "    let alternatives = HashMap::from([(0, vec![\"אחד עשר\".to_string()])]);",
+            "    let matcher = generate_highlight_pattern(",
+            "        \"י\\\"א מלך\".to_string(), 0, HashMap::new(), alternatives, HashMap::new(), None,",
+            "    ).unwrap().matcher.unwrap();",
+            "    for text in [\"אחד עשר\", \"אחד רחוק עשר מלך\"] {",
+            "        assert!(matcher.find_pdf_word_matches(",
+            "            text.to_string(), Vec::new(), Some(WordMatchMode::AtLeast), Some(2),",
+            "        ).is_empty());",
+            "    }",
+            "    assert_eq!(matcher.find_pdf_word_matches(",
+            "        \"אחד עשר\\nמלך\".to_string(), Vec::new(), Some(WordMatchMode::AtLeast), Some(2),",
+            "    ).len(), 3);",
+            "}",
+            "",
+            "#[test]",
+            "fn negative_alternatives_exclude_only_the_complete_adjacent_phrase() {",
+            "    let (engine, _dir) = lines_engine(&[",
+            "        \"מלך אחד עשר\", \"מלך אחד רחוק עשר\", \"מלך\", \"מלך י\\\"א\",",
+            "    ]);",
+            "    let results = engine.search_advanced(",
+            "        \"מלך\".to_string(),",
+            "        \"י\\\"א\".to_string(),",
+            "        vec![\"/root\".to_string()],",
+            "        100, 0, 0, 0,",
+            "        HashMap::new(),",
+            "        HashMap::new(),",
+            "        HashMap::new(),",
+            "        HashMap::from([(0, vec![\"אחד עשר\".to_string()])]),",
+            "        HashMap::new(),",
+            "        HashMap::new(),",
+            "        ResultsOrder::Catalogue,",
+            "        false,",
+            "        false,",
+            "        SearchScope::WordDistance,",
+            "        SearchScope::WordDistance,",
+            "        None, None, None, None, None,",
+            "    ).unwrap();",
+            "    assert_eq!(",
+            "        results.iter().map(|result| result.segment / 2).collect::<Vec<_>>(),",
+            "        [1, 2],",
+            "    );",
+            "}",
+            "",
+            "#[test]",
+            "fn plain_phrase_search_keeps_plain_options_from_a_marked_source_query() {",
+            "    let lines = [\"ומלך אחד עשר\", \"מלך אחד עשר\", \"אבגדמלך אחד עשר\"];",
+            "    let (engine, _dir) = lines_engine(&lines);",
+            "    let mut call = PhraseCall::new(\"מֶלֶך י\\\"א\", &[(1, &[\"אחד עשר\"])]);",
+            "    call.options = HashMap::from([",
+            "        (\"מלך_0\".to_string(), HashMap::from([(\"קידומות\".to_string(), true)])),",
+            "        (\"מֶלֶך_0\".to_string(), HashMap::from([(\"קידומות\".to_string(), false)])),",
+            "    ]);",
+            "    assert_eq!(call.lines(&engine), [0, 1]);",
+            "    assert_eq!(call.count(&engine), 2);",
+            "    let matcher = engine.generate_index_highlight_pattern(",
+            "        call.query.to_string(), 0, HashMap::new(), call.alternatives.clone(),",
+            "        call.options.clone(), None, None,",
+            "    ).unwrap().unwrap().matcher.unwrap();",
+            "    for (line, text) in lines.iter().enumerate() {",
+            "        assert_eq!(",
+            "            !matcher.find_matches(text.to_string(), Vec::new()).is_empty(),",
+            "            line < 2,",
+            "        );",
+            "    }",
+            "}",
+            "",
+            "#[test]",
+            "fn vocalized_phrase_search_keeps_marked_options_without_plain_key_override() {",
+            "    let lines = [\"ומֶלֶך אחד עשר\", \"מֶלֶך אחד עשר\", \"ומלך אחד עשר\"];",
+            "    let (engine, _dir) = lines_engine(&lines);",
+            "    let mut call = PhraseCall::new(\"מֶלֶך י\\\"א\", &[(1, &[\"אחד עשר\"])]);",
+            "    call.nikud = true;",
+            "    call.options = HashMap::from([",
+            "        (\"מלך_0\".to_string(), HashMap::from([(\"קידומות\".to_string(), false)])),",
+            "        (\"מֶלֶך_0\".to_string(), HashMap::from([(\"קידומות\".to_string(), true)])),",
+            "    ]);",
+            "    assert_eq!(call.lines(&engine), [0, 1]);",
+            "    assert_eq!(call.count(&engine), 2);",
+            "}",
+            ""
+          ]
+        }
+      ]
+    }
+  ]
+}
