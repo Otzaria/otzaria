@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 23:54:04 UTC",
+  "as_of_utc": "2026-11-29 23:57:51 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -10181,7 +10181,26 @@
           }
         ]
       },
-      "bad": []
+      "bad": [
+        {
+          "run": 46318424675,
+          "job": 141525281287,
+          "conclusion": "failure"
+        }
+      ],
+      "latest_failure": {
+        "observed_at": "2026-11-29 23:57:51 UTC",
+        "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+        "run": 46318424675,
+        "job": 141525281287,
+        "completed_at": "2026-11-29T23:55:00Z",
+        "step": "Run actual PDF app and verify Simulator bundle provenance",
+        "evidence": "97PDFcontracts passed; build andsimctl install complete; launch returnedPID; Waiting forVMServiceport timedoutafter2100s",
+        "root_cause": "Unproven; noalias orPDFscenario failure demonstrated",
+        "artifact": 15335379341,
+        "artifact_files": 5,
+        "next": "WorkerC investigates runner/discovery and existingdiagnostics; no blindrerun or timeoutincrease"
+      }
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -17931,6 +17950,7 @@
       }
     ],
     "active_ci_repair": [
+      6361,
       6368
     ],
     "new_pr_ci_pending": [
@@ -18221,7 +18241,7 @@
   "active_work": {
     "worker_a": "6371 bookshelf Draft published28newcases,6358 all32featurecasespassed andApplepending; fresh4346/2846 preflight.",
     "worker_b": "6341Ready;6359fullCIpassed but newexplicitUIevidence hold;6368 one-fileformatterrepair;4165 implementation45tests.",
-    "worker_c": "6370 hover preview Draft published,38cases awaiting CI;6361 Apple iOS pending;3577 claimed and active.6334/6348 actual Windows manual acceptance remains.",
+    "worker_c": "6361iOSVMService discovery timeout under investigation;6370CIpending;3577explicit copy compatibility implementation;6334/6348manualholds.",
     "worker_a_3855": {
       "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
       "status": "Published Draft; current-head CI in progress",
