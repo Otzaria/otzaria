@@ -139,6 +139,7 @@ jobs:
           # 5. no expected fingerprint at all
           $threw = $false; try { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\bin -ExpectedSha256 @() } catch { $threw = $true }
           if (-not $threw) { throw 'verification without an expected key must fail' }
+          $global:LASTEXITCODE = 0   # the last expected failure must not become this step's exit code
 
       - name: Inno Setup - sign the installer and the uninstaller
         shell: pwsh

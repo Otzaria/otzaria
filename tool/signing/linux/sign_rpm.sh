@@ -65,7 +65,8 @@ for pkg in "${packages[@]}"; do
   out=$(rpmkeys --dbpath "$rpmdb" --checksig --verbose "$pkg" 2>&1) || true
   bad=0
   grep -Eqi 'NOT OK|NOKEY|BAD|MISSING' <<<"$out" && bad=1
-  grep -Eq 'Signature, key ID [0-9a-f]+: OK' <<<"$out" || bad=1
+  # rpm 4.18: 'Signature, key ID abcd: OK'; rpm 4.19+: 'signature, key fingerprint: abcd...: OK'
+  grep -Eqi 'signature, key (ID|fingerprint:?) [0-9a-f]+: OK' <<<"$out" || bad=1
   if [ "$bad" = 1 ]; then echo "::error::signature check failed for $pkg:"; echo "$out"; exit 1; fi
   echo "Signed and verified $(basename "$pkg") with key $primary (signing subkey ${subkey: -16})"
 done
