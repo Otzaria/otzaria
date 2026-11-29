@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:html/parser.dart' as html;
+import 'package:otzaria/text_book/utils/hadran_spacing.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart' as notes;
 import 'package:otzaria/text_book/utils/reading_extent_worker_queue.dart';
 import 'package:otzaria/text_book/utils/reading_segments.dart';
@@ -41,6 +42,7 @@ class ReadingExtentEstimates {
   Int32List _counts;
   // נשמר גם אחרי שחרור תוכן, בלי להחזיק עותק של טקסט הספר.
   Int64List _fingerprints;
+  final Set<int> _hadranLines = {};
   bool _disposed = false;
   // ממוצע קבוע מונע שינוי של כל הערכות הספר בכל מנת חימום.
   double _unloadedLineChars = 200;
@@ -79,6 +81,7 @@ class ReadingExtentEstimates {
         _counts = Int32List(next.content.length);
         _counts.fillRange(0, _counts.length, -1);
         _fingerprints = Int64List(next.content.length);
+        _hadranLines.clear();
         _unloadedLineChars = 200;
       }
     } else if (!_fullRefresh) {
@@ -89,9 +92,9 @@ class ReadingExtentEstimates {
   /// מדגם גדול נספר ב־isolate יחיד; עדכונים שמגיעים בינתיים מתמזגים אחריו.
   Future<({bool full, List<ContentLineRange> ranges})> refresh({
     bool Function()? shouldContinue,
-  }) => _refreshing ??= _refresh(
-    shouldContinue,
-  ).whenComplete(() => _refreshing = null);
+  }) =>
+      _refreshing ??= _refresh(shouldContinue)
+          .whenComplete(() => _refreshing = null);
 
   Future<({bool full, List<ContentLineRange> ranges})> _refresh(
     bool Function()? shouldContinue,
@@ -133,6 +136,7 @@ class ReadingExtentEstimates {
         return (full: false, ranges: <ContentLineRange>[]);
       }
       if (_fullRefresh) continue;
+      final hadranChanged = _updateHadranLines(result, ranges);
       final hasUnloaded = result.loaded != result.counts.length;
       var meanMayChange = !hasUnloaded;
       var known = result.loaded;
@@ -184,7 +188,11 @@ class ReadingExtentEstimates {
           _unloadedLineChars = known == 0 ? 200 : chars / known;
         }
         // גם טקסט/תג כותרת באותו אורך מבטלים מדידה, אך טעינה זהה לא.
-        if (!contentChanged && _unloadedLineChars == previousMean) continue;
+        if (!contentChanged &&
+            !hadranChanged &&
+            _unloadedLineChars == previousMean) {
+          continue;
+        }
         replacedAll = true;
         applied.addAll(ranges);
       }
@@ -205,11 +213,33 @@ class ReadingExtentEstimates {
     );
     _counts = result.counts;
     _fingerprints = result.fingerprints;
+    _hadranLines
+      ..clear()
+      ..addAll(result.hadranOffsets);
     _unloadedLineChars = result.loaded == 0
         ? 200
         : result.chars / result.loaded;
     debugCountedLines += _counts.length;
     _fullRefresh = false;
+  }
+
+  bool _updateHadranLines(_CountResult result, List<ContentLineRange> ranges) {
+    if (_hadranLines.isEmpty && result.hadranOffsets.isEmpty) return false;
+    final endings = result.hadranOffsets.toSet();
+    var changed = false;
+    var cursor = 0;
+    for (final range in ranges) {
+      for (var line = range.first; line <= range.last; line++, cursor++) {
+        // שורה ששוחררה מהזיכרון שומרת גם את רווח הסיום שנמדד לה.
+        if (result.counts[cursor] < 0) continue;
+        changed =
+            (endings.contains(cursor)
+                ? _hadranLines.add(line)
+                : _hadranLines.remove(line)) ||
+            changed;
+      }
+    }
+    return changed;
   }
 
   List<_CountChunk> _chunks(List<ContentLineRange> ranges) => [
@@ -242,12 +272,15 @@ class ReadingExtentEstimates {
     final first = layout.firstLineOf(index);
     final last = layout.lastLineOf(index);
     var chars = (last - first).toDouble();
+    var closingSpace = 0;
     for (var line = first; line <= last; line++) {
       final count = _counts[line];
       chars += count < 0 ? _unloadedLineChars : count;
+      if (_hadranLines.contains(line)) closingSpace++;
     }
     final lines = math.max(1, (chars * metrics.charWidth / available).ceil());
-    return lines * metrics.lineExtent + metrics.verticalPadding;
+    return (lines + closingSpace) * metrics.lineExtent +
+        metrics.verticalPadding;
   }
 }
 
@@ -257,6 +290,7 @@ typedef _CountResult = ({
   Int64List fingerprints,
   int chars,
   int loaded,
+  List<int> hadranOffsets,
 });
 
 final _countWorkers = ReadingExtentWorkerQueue();
@@ -282,12 +316,16 @@ _CountResult _countChunks(List<_CountChunk> chunks) {
   var cursor = 0;
   var chars = 0;
   var loaded = 0;
+  final hadranOffsets = <int>[];
   for (final chunk in chunks) {
     for (var line = 0; line < chunk.lines.length; line++) {
       final count = chunk.loaded == null || chunk.loaded![line]
           ? visibleReadingCharCount(chunk.lines[line])
           : -1;
       counts[cursor] = count;
+      if (count >= 0 && isStandaloneHadran(chunk.lines[line])) {
+        hadranOffsets.add(cursor);
+      }
       if (count >= 0) {
         fingerprints[cursor] = _contentFingerprint(chunk.lines[line]);
         chars += count;
@@ -301,6 +339,7 @@ _CountResult _countChunks(List<_CountChunk> chunks) {
     fingerprints: fingerprints,
     chars: chars,
     loaded: loaded,
+    hadranOffsets: hadranOffsets,
   );
 }
 
