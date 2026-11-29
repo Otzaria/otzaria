@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 19:54:24 UTC",
+  "as_of": "2026-11-29 20:03:51 UTC",
   "rows": [
     {
       "number": 6334,
@@ -220,7 +220,7 @@
     {
       "number": 6326,
       "title": "דיווח: הצעת יעד מדויק לקישור מתוך המקור שבו הופיע",
-      "head": "892a0cd09e2e4d8ed16f3d62820b9e2d99709fb4",
+      "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -265,7 +265,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 19:49:34 UTC"
+      "checked_at": "2026-11-29 20:03:51 UTC"
     },
     {
       "number": 6325,
