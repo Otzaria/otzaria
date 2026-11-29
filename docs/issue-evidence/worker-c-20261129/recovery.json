@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29 22:36:40 UTC",
+  "updated_at": "2026-11-29 23:08:59 UTC",
   "queue": [
     6194,
     6174,
@@ -1366,17 +1366,31 @@
     "5950": {
       "issue": 5950,
       "assigned_at": "2026-11-29T21:26:10Z",
-      "status": "app_draft_ci_data_review",
+      "status": "data_ready_app_full_ci_pending",
       "app_head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
-      "app_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
+      "app_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
       "app_branch": "codex/5950-responsa-title-compat-wip",
       "source_path": "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/אחרונים/מהרם לובלין.txt",
       "source_blob": "826fddc249a17e0d1e82f081929acdf5a490c44e",
       "target_title": "שו״ת מהר״ם לובלין",
       "book_id": 6292,
-      "tests": "not yet written or run",
-      "data_published": false,
-      "updated_at": "2026-11-29 22:03:20 UTC",
+      "tests": {
+        "written": 20,
+        "executed": true,
+        "files": 3,
+        "peer_review": "clean static review by worker_b",
+        "run": 46318424696,
+        "run_attempt": 2,
+        "first_test_pass": 20,
+        "jobs": [
+          141521990171,
+          141521990244,
+          141521990283
+        ],
+        "support_parent": "f4bdfd8e353acaed169c5227c33b07343750d637"
+      },
+      "data_published": true,
+      "updated_at": "2026-11-29 23:08:59 UTC",
       "source_display_title": "מהר״ם לובלין",
       "proposed_source_filename": "שות מהרם לובלין.txt",
       "source_findings": {
@@ -1386,7 +1400,7 @@
         "unchanged_contents_required": true,
         "generator_head": "5e1945856c573989fecde0838367214ef699d98e",
         "id_continuity": "Generator.registerBookAliases uses BookIdContinuity before allocation; unique matching content preserves ID. Existing aRenamedFileKeepsItsId test is more current than RenamedBookTitles documentation.",
-        "data_plan": "Still checking packaged source precedence, metadata/locks/link references and identity ledger; no data edits or PR.",
+        "data_plan": "Paired data PR1821 on7dc: R100 source, five metadata/identity/lock files, identity event6657; all5workflows passed including real ForDB consumer and unambiguous one-rename plan.",
         "negative_controls_required": [
           "ambiguous content match",
           "reused old title",
@@ -1397,9 +1411,116 @@
       },
       "app_files": 4,
       "app_review_requested": "worker_b; deferred behind6348",
-      "app_tests": "not yet written or run",
+      "app_tests": {
+        "written": 20,
+        "executed": true,
+        "files": 3,
+        "peer_review": "clean static review by worker_b",
+        "run": 46318424696,
+        "run_attempt": 2,
+        "first_test_pass": 20,
+        "jobs": [
+          141521990171,
+          141521990244,
+          141521990283
+        ],
+        "support_parent": "f4bdfd8e353acaed169c5227c33b07343750d637"
+      },
+      "peer_review": {
+        "reviewer": "worker_b",
+        "commit": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+        "scope": "4 production files and 20 new regression cases",
+        "result": "clean static review; not executed"
+      },
+      "data_head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
+      "data_branch": "codex/5950-maharam-lublin-responsa",
+      "data_base": "408615fd71142365700f785f20d05b16fdc09552",
+      "data_status": "ready_externally_observed_no_duplicate_transition",
+      "identity_event": {
+        "id": 6657,
+        "kind": "rename",
+        "old": {
+          "bookName": "מהר״ם לובלין",
+          "authorName": ""
+        },
+        "new": {
+          "bookName": "שו״ת מהר״ם לובלין",
+          "authorName": ""
+        },
+        "commit": "5424a67fbfa5b83331b4031dc3a3d8ea2263b71e"
+      },
       "app_pr": 6361,
-      "data_head": "2edfc9e826927b399b97d37cf06cefc9ff7a4c4e",
+      "data_static_proof": {
+        "files": 6,
+        "renamed_source_changes": 0,
+        "book_info_cells": 1,
+        "description_cells": 1,
+        "metadata_titles": 1,
+        "lock_keys": 2,
+        "app_tests": 20
+      },
+      "data_review": {
+        "reviewer": "worker_a",
+        "commit": "2edfc9e826927b399b97d37cf06cefc9ff7a4c4e",
+        "result": "clean source/diff review; no runtime execution",
+        "merged_feature_blobs": "identical"
+      },
+      "data_pr": 1821,
+      "data_ci": {
+        "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
+        "status": "complete_success",
+        "workflows": [
+          {
+            "id": 46319192480,
+            "name": "Validate Sefaria-shadowed books",
+            "conclusion": "success"
+          },
+          {
+            "id": 46319192466,
+            "name": "Validate author biography links",
+            "conclusion": "success"
+          },
+          {
+            "id": 46319192459,
+            "name": "Validate long lines",
+            "conclusion": "success"
+          },
+          {
+            "id": 46319192502,
+            "name": "Python tests",
+            "conclusion": "success"
+          },
+          {
+            "id": 46319192441,
+            "name": "Validate ForDB book names",
+            "conclusion": "success"
+          }
+        ],
+        "full_generator_database_built": false,
+        "actual_fordb_consumer": true,
+        "ready_waits_for_app": false,
+        "ready": true,
+        "catalog_release_requires_app_compatibility": true
+      },
+      "app_pr_base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "app_ci": {
+        "run": 46318424696,
+        "workflow_attempt": 2,
+        "new_tests_passed_first_attempt": 20,
+        "jobs": [
+          141521990171,
+          141521990244,
+          141521990283
+        ],
+        "remaining": "shard0 and native/resource workflows",
+        "unrelated_retry": {
+          "file": "test/semantic_search/semantic_compact_pardes_test.dart",
+          "line": 220,
+          "key": "semantic-data-model-choice",
+          "retry_passed": 7,
+          "manual_rerun": false
+        }
+      },
       "plan": "5950-title-rename-plan.json"
     },
     "5984": {
@@ -2568,7 +2689,7 @@
     },
     "6308": {
       "issue": 6308,
-      "status": "Draft: Flutter complete; final auxiliary workflow and native Windows-to-Word acceptance pending",
+      "status": "ci_complete_manual_windows_word_gate",
       "assignee": "yom-chadash",
       "assignmentEventUtc": "2026-11-29T19:55:26Z",
       "issueUrl": "https://github.com/Otzaria/otzaria/issues/6308",
@@ -2978,27 +3099,141 @@
         "provided": false
       },
       "externalDelta": {
-        "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
-        "parent": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
-        "scope": "nine exact CI formatter outputs plus one redundant import removal",
-        "identicalToPreparedUnpublishedCommit": "8d426d494ac82bb18dd2c8b9f5f0b501b48946fd",
-        "treeEquality": true
+        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+        "parent": "e55c1fb1d12a45686540de99efb5406472674153",
+        "scope": "One protection fixture, 40/41/50 lines in both readers; no production change",
+        "local_test_claim": "External author reports 71 tests and pre-commit; not our execution"
       },
-      "updated_at": "2026-11-29 22:03:20 UTC",
+      "updated_at": "2026-11-29 22:36:40 UTC",
       "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
       "unpublished_fixture_fix": "e55c1fb1d12a45686540de99efb5406472674153",
       "ci": {
-        "flutter": 46313532318,
-        "qa": 46313532445,
-        "qa_result": "success",
-        "flutter_result": "failure",
-        "failed_jobs": [
-          141505139859,
-          141505139931
+        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+        "flutter_run": 46316168913,
+        "flutter_result": "success",
+        "drag_cases": 33,
+        "printing_cases": 11,
+        "alt_arrow_regression": "passed",
+        "jobs": [
+          {
+            "id": 141513518385,
+            "name": "gate / run-ci label",
+            "status": "completed",
+            "result": "success"
+          },
+          {
+            "id": 141513518634,
+            "name": "Analyze",
+            "status": "completed",
+            "result": "success"
+          },
+          {
+            "id": 141513573709,
+            "name": "Test (Windows)",
+            "status": "completed",
+            "result": "success"
+          },
+          {
+            "id": 141513573750,
+            "name": "Detect native changes",
+            "status": "completed",
+            "result": "success"
+          },
+          {
+            "id": 141513573751,
+            "name": "Build (Windows)",
+            "status": "completed",
+            "result": "success"
+          },
+          {
+            "id": 141513573771,
+            "name": "Build (Linux)",
+            "status": "completed",
+            "result": "success"
+          },
+          {
+            "id": 141513573776,
+            "name": "Goldens (Windows)",
+            "status": "completed",
+            "result": "success"
+          },
+          {
+            "id": 141513573836,
+            "name": "Test (shard 4/5)",
+            "status": "completed",
+            "result": "success"
+          },
+          {
+            "id": 141513573858,
+            "name": "Test (shard 3/5)",
+            "status": "completed",
+            "result": "success"
+          },
+          {
+            "id": 141513573861,
+            "name": "Test (shard 2/5)",
+            "status": "completed",
+            "result": "success"
+          },
+          {
+            "id": 141513573895,
+            "name": "Test (shard 1/5)",
+            "status": "completed",
+            "result": "success"
+          },
+          {
+            "id": 141513573918,
+            "name": "Test (shard 0/5)",
+            "status": "completed",
+            "result": "success"
+          },
+          {
+            "id": 141514691584,
+            "name": "Native updater and download assistant (macOS)",
+            "status": "completed",
+            "result": "skipped"
+          },
+          {
+            "id": 141514692346,
+            "name": "Native updater and download assistant (Linux)",
+            "status": "completed",
+            "result": "skipped"
+          },
+          {
+            "id": 141520021964,
+            "name": "CI result",
+            "status": "completed",
+            "result": "success"
+          }
         ],
-        "failed_assertions": 3,
-        "diagnosis": "SelectionArea exact-type ancestor misses subclass; two copy guard fixtures expected live selection loss, which this feature deliberately prevents. Candidate changes tests only and adds copy-limit notice plus actual range equality.",
-        "reviewer": "worker_b"
+        "built_in_retries": [
+          {
+            "job": 141513573836,
+            "file": "test/data_providers/books_cache_catalog_seed_test.dart",
+            "initial_failure": "Future already completed at countReads:135",
+            "retry_passed": 8
+          },
+          {
+            "job": 141513573858,
+            "file": "test/semantic_search/semantic_compact_pardes_test.dart",
+            "initial_failure": "semantic-data-model-choice missing at line220",
+            "retry_passed": 7
+          }
+        ],
+        "checks": {
+          "total": 42,
+          "success": 39,
+          "skipped": 3
+        },
+        "workflows": 9,
+        "reportingQA": {
+          "run": 46316168949,
+          "job": 141514151673,
+          "passed": 846,
+          "skipped": 1,
+          "formatted": 42,
+          "changed": 0
+        }
       },
       "manual_acceptance_gate": {
         "comment": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038",
@@ -3006,6 +3241,7 @@
         "evidence": "not supplied",
         "ci_is_not_hardware_evidence": true
       },
+      "peer_review": "worker_b read delta plus ensureCopyAllowed/threshold, clean; no execution",
       "plan": "6308-selection-drag-plan.json"
     }
   },
@@ -3606,17 +3842,38 @@
       }
     },
     "latest_worker_c_update": {
-      "at": "2026-11-29 22:36:40 UTC",
-      "pr6361": {
-        "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
-        "status": "Draft; CI queued"
+      "at": "2026-11-29 23:08:59 UTC",
+      "app6361": {
+        "run": 46318424696,
+        "workflow_attempt": 2,
+        "new_tests_passed_first_attempt": 20,
+        "jobs": [
+          141521990171,
+          141521990244,
+          141521990283
+        ],
+        "remaining": "shard0 and native/resource workflows",
+        "unrelated_retry": {
+          "file": "test/semantic_search/semantic_compact_pardes_test.dart",
+          "line": 220,
+          "key": "semantic-data-model-choice",
+          "retry_passed": 7,
+          "manual_rerun": false
+        }
+      },
+      "data1821": {
+        "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
+        "ready": true,
+        "workflows": 5
       },
       "pr6348": {
         "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
-        "flutter": "success",
-        "gate": "Native Windows→Word not supplied"
-      },
-      "next_issue": 6029
+        "ci_complete": true,
+        "checks": 42,
+        "new_cases": 33,
+        "printing_cases": 11,
+        "manual_gate": "Windows native drag to Word"
+      }
     }
   },
   "secondary_queue": {
@@ -10108,13 +10365,41 @@
       "review": "Research and live coverage must be verified"
     },
     "6029": {
-      "status": "open_source_semantics_work_remaining",
-      "superseded_pr": "https://github.com/Otzaria/otzaria/pull/6214",
-      "closure_reason": "SOURCE is not a reliable base-book classification; reversed quoted commentary can occupy the base group. Maintainer rejected grouping on real DB example Beit Yosef CM14:2:1 ->Maharik14:1.",
-      "evidence": "https://github.com/Otzaria/otzaria/pull/6214#issuecomment-7256338867",
-      "issue_state": "open",
-      "assignees": [],
-      "remaining": "Reliable base-versus-quotation provenance/direction; do not revive rejected SOURCE grouping or infer direction from RELATED/OTHER."
+      "issue": 6029,
+      "checked_at": "2026-11-29 23:08:59 UTC",
+      "status": "explicit_relation_data_contract_needed",
+      "assigned": [
+        "yom-chadash"
+      ],
+      "no_new_pr": true,
+      "rejected_pr": 6214,
+      "rejection_evidence": "https://github.com/Otzaria/otzaria/pull/6214#issuecomment-7256338867",
+      "app_head": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "generator_head": "5e1945856c573989fecde0838367214ef699d98e",
+      "findings": [
+        "SOURCE is inverse dependent-link storage, not proof of a base passage. The real Beit Yosef CM14:2:1 example has Tur and cited Maharik both provenance0.",
+        "computeBaseProvenance returns2 only for Sefaria base_text_titles;1 for inferred titles; otherwise0. The reviewed curated commentary helper inserts missing line links without an independent trusted-role field.",
+        "REFERENCE/OTHER/RELATED are explicitly bidirectional in LinkTypes; storage order does not prove the direction of citation.",
+        "LINKER is directed but excluded from ordinary inverse queries because exported visibility masks do not cover it. A local anchor proves only that particular mention.",
+        "Official Sefaria About describes Beit Yosef as commentary on Tur, which establishes the work-level relationship, not which linked passage is the base of a particular paragraph."
+      ],
+      "sources": [
+        "https://www.sefaria.org/Tur%2C_Choshen_Mishpat.1?lang=he&vhe=hebrew%7CChoshen_Mishpat%2C_Vilna%2C_1923&with=About",
+        "https://github.com/Otzaria/otzaria/blob/678ac7f834a16e253b24b07b9bdfdb9c443aaaaf/lib/models/link_types.dart",
+        "https://github.com/Otzaria/SeforimLibrary/blob/5e1945856c573989fecde0838367214ef699d98e/generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinksImporter.kt",
+        "https://github.com/Otzaria/SeforimLibrary/blob/5e1945856c573989fecde0838367214ef699d98e/generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaCuratedCommentaryLinks.kt"
+      ],
+      "required_contract": "Persist or expose explicitly evidenced passage role and citation direction, leave unsupported/legacy links neutral, preserve per-side visibility and exact source-item deduplication. Do not classify all SOURCE links as bases or infer quotation direction from RELATED/OTHER.",
+      "negative_controls": [
+        "Tur0 versus cited Maharik0 in the maintainer example",
+        "a quote's forward and inverse view",
+        "old databases lacking role metadata",
+        "attached/user sources",
+        "source action target deduplication"
+      ],
+      "execution": "Static source review only. No fixture/implementation claimed and no rejected title heuristic revived.",
+      "next_active_work": "6162 item2 hover preview from saved design/cache draft;6029 remains open for explicit data contract.",
+      "evidence_file": "6029-source-role-preflight.json"
     }
   },
   "additional_queue": {

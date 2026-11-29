@@ -1,6 +1,6 @@
 {
   "issue": 6308,
-  "status": "Draft: Flutter complete; final auxiliary workflow and native Windows-to-Word acceptance pending",
+  "status": "CI complete; Draft awaiting native Windows-to-Word acceptance",
   "assignee": "yom-chadash",
   "assignmentEventUtc": "2026-11-29T19:55:26Z",
   "issueUrl": "https://github.com/Otzaria/otzaria/issues/6308",
@@ -530,7 +530,21 @@
         "initial_failure": "semantic-data-model-choice missing at line220",
         "retry_passed": 7
       }
-    ]
+    ],
+    "checks": {
+      "total": 42,
+      "success": 39,
+      "skipped": 3
+    },
+    "workflows": 9,
+    "reportingQA": {
+      "run": 46316168949,
+      "job": 141514151673,
+      "passed": 846,
+      "skipped": 1,
+      "formatted": 42,
+      "changed": 0
+    }
   },
   "manual_acceptance_gate": {
     "comment": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038",

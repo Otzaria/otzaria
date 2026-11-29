@@ -1,9 +1,9 @@
 {
   "issue": 5950,
   "assigned_at": "2026-11-29T21:26:10Z",
-  "status": "app Draft published; data candidate under peer review",
+  "status": "data_ready_app_full_ci_pending",
   "app_head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
-  "app_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
+  "app_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
   "app_branch": "codex/5950-responsa-title-compat-wip",
   "source_path": "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/אחרונים/מהרם לובלין.txt",
   "source_blob": "826fddc249a17e0d1e82f081929acdf5a490c44e",
@@ -11,13 +11,21 @@
   "book_id": 6292,
   "tests": {
     "written": 20,
-    "executed": false,
+    "executed": true,
     "files": 3,
-    "peer_review": "pending",
+    "peer_review": "clean static review by worker_b",
+    "run": 46318424696,
+    "run_attempt": 2,
+    "first_test_pass": 20,
+    "jobs": [
+      141521990171,
+      141521990244,
+      141521990283
+    ],
     "support_parent": "f4bdfd8e353acaed169c5227c33b07343750d637"
   },
-  "data_published": false,
-  "updated_at": "2026-11-29 22:36:40 UTC",
+  "data_published": true,
+  "updated_at": "2026-11-29 23:08:59 UTC",
   "source_display_title": "מהר״ם לובלין",
   "proposed_source_filename": "שות מהרם לובלין.txt",
   "source_findings": {
@@ -27,7 +35,7 @@
     "unchanged_contents_required": true,
     "generator_head": "5e1945856c573989fecde0838367214ef699d98e",
     "id_continuity": "Generator.registerBookAliases uses BookIdContinuity before allocation; unique matching content preserves ID. Existing aRenamedFileKeepsItsId test is more current than RenamedBookTitles documentation.",
-    "data_plan": "Still checking packaged source precedence, metadata/locks/link references and identity ledger; no data edits or PR.",
+    "data_plan": "Paired data PR1821 on7dc: R100 source, five metadata/identity/lock files, identity event6657; all5workflows passed including real ForDB consumer and unambiguous one-rename plan.",
     "negative_controls_required": [
       "ambiguous content match",
       "reused old title",
@@ -38,17 +46,31 @@
   },
   "app_files": 4,
   "app_review_requested": "worker_b; deferred behind6348",
-  "app_tests": "not yet written or run",
+  "app_tests": {
+    "written": 20,
+    "executed": true,
+    "files": 3,
+    "peer_review": "clean static review by worker_b",
+    "run": 46318424696,
+    "run_attempt": 2,
+    "first_test_pass": 20,
+    "jobs": [
+      141521990171,
+      141521990244,
+      141521990283
+    ],
+    "support_parent": "f4bdfd8e353acaed169c5227c33b07343750d637"
+  },
   "peer_review": {
     "reviewer": "worker_b",
     "commit": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
     "scope": "4 production files and 20 new regression cases",
     "result": "clean static review; not executed"
   },
-  "data_head": "2edfc9e826927b399b97d37cf06cefc9ff7a4c4e",
+  "data_head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
   "data_branch": "codex/5950-maharam-lublin-responsa",
-  "data_base": "6d8bb7fbe5ed0de1672a6352acaf41a6d3c43bd7",
-  "data_status": "WIP: peer review pending, canonical/link follow plan to verify through existing CI",
+  "data_base": "408615fd71142365700f785f20d05b16fdc09552",
+  "data_status": "ready_externally_observed_no_duplicate_transition",
   "identity_event": {
     "id": 6657,
     "kind": "rename",
@@ -71,5 +93,67 @@
     "metadata_titles": 1,
     "lock_keys": 2,
     "app_tests": 20
+  },
+  "data_review": {
+    "reviewer": "worker_a",
+    "commit": "2edfc9e826927b399b97d37cf06cefc9ff7a4c4e",
+    "result": "clean source/diff review; no runtime execution",
+    "merged_feature_blobs": "identical"
+  },
+  "data_pr": 1821,
+  "data_ci": {
+    "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
+    "status": "complete_success",
+    "workflows": [
+      {
+        "id": 46319192480,
+        "name": "Validate Sefaria-shadowed books",
+        "conclusion": "success"
+      },
+      {
+        "id": 46319192466,
+        "name": "Validate author biography links",
+        "conclusion": "success"
+      },
+      {
+        "id": 46319192459,
+        "name": "Validate long lines",
+        "conclusion": "success"
+      },
+      {
+        "id": 46319192502,
+        "name": "Python tests",
+        "conclusion": "success"
+      },
+      {
+        "id": 46319192441,
+        "name": "Validate ForDB book names",
+        "conclusion": "success"
+      }
+    ],
+    "full_generator_database_built": false,
+    "actual_fordb_consumer": true,
+    "ready_waits_for_app": false,
+    "ready": true,
+    "catalog_release_requires_app_compatibility": true
+  },
+  "app_pr_base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+  "app_ci": {
+    "run": 46318424696,
+    "workflow_attempt": 2,
+    "new_tests_passed_first_attempt": 20,
+    "jobs": [
+      141521990171,
+      141521990244,
+      141521990283
+    ],
+    "remaining": "shard0 and native/resource workflows",
+    "unrelated_retry": {
+      "file": "test/semantic_search/semantic_compact_pardes_test.dart",
+      "line": 220,
+      "key": "semantic-data-model-choice",
+      "retry_passed": 7,
+      "manual_rerun": false
+    }
   }
 }
