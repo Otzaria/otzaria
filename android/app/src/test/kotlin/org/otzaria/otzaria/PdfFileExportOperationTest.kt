@@ -81,6 +81,54 @@ class PdfFileExportOperationTest {
         assertNull(result.residualDocument)
     }
 
+    @Test fun cancelledCreateDocumentResultIsDeletedEvenBeforeTheSourceOpens() {
+        val operation = PdfFileExportOperation(id)
+        operation.cancel()
+        val store = Store()
+        val result = PdfFileExportWorker.export(operation, { error("must not open") }, store,
+            createdDocument = "content://fixture/created-by-picker")
+        assertEquals("cancelled", result.status)
+        assertEquals("deleted", result.cleanupStatus)
+        assertEquals(listOf("delete"), store.events)
+    }
+
+    @Test fun sourceFailureDeletesTheDocumentAlreadyCreatedByThePicker() {
+        val store = Store()
+        val result = PdfFileExportWorker.export(PdfFileExportOperation(id),
+            { throw IOException("upload was revoked") }, store,
+            createdDocument = "content://fixture/created-by-picker")
+        assertEquals("failed", result.status)
+        assertEquals("deleted", result.cleanupStatus)
+        assertEquals(listOf("delete"), store.events)
+    }
+
+    @Test fun createdDocumentIsWrittenWithoutCreatingASecondDocument() {
+        val store = Store()
+        store.onCreate = { error("must use the picker URI") }
+        val output = java.io.ByteArrayOutputStream()
+        store.onOpen = { output }
+        store.onName = { "חידושים (2).txt" }
+        val bytes = "שלום עולם".toByteArray(Charsets.UTF_8)
+        val result = PdfFileExportWorker.export(PdfFileExportOperation(id), { source(store, bytes) }, store,
+            createdDocument = "content://fixture/created-by-picker")
+        assertEquals("saved", result.status)
+        assertEquals("content://fixture/created-by-picker", result.documentUri)
+        assertEquals("חידושים (2).txt", result.displayName)
+        assertArrayEquals(bytes, output.toByteArray())
+        assertFalse(store.events.contains("create"))
+    }
+
+    @Test fun createdDocumentFailureReportsAResidualWhenProviderRefusesCleanup() {
+        val store = Store()
+        store.onOpen = { throw SecurityException("write permission lost") }
+        store.onDelete = { false }
+        val result = PdfFileExportWorker.export(PdfFileExportOperation(id), { source(store) }, store,
+            createdDocument = "content://fixture/created-by-picker")
+        assertEquals("failed", result.status)
+        assertEquals("failed", result.cleanupStatus)
+        assertEquals("content://fixture/created-by-picker", result.residualDocument)
+    }
+
     @Test fun cancellationBeforeStartNeverOpensTheSource() {
         val operation = PdfFileExportOperation(id)
         assertTrue(operation.cancel())
