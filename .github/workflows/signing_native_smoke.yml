@@ -168,6 +168,21 @@ jobs:
           ./tool/signing/windows/remove_certificate.ps1
           if (Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -like '*otzaria.org*') { throw 'the signing certificate is still in the store' }
 
+      - name: Inno Setup with signing NOT configured builds exactly as before (unsigned)
+        shell: pwsh
+        run: |
+          $env:WINDOWS_SIGNING_THUMBPRINT = ''
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup 6\ISCC.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          $signArgs = @(& ./tool/signing/windows/inno_args.ps1)
+          if ($signArgs.Count -ne 0) { throw 'inno_args.ps1 must print nothing without a certificate' }
+          $failed = $false; try { & ./tool/signing/windows/inno_args.ps1 -Required } catch { $failed = $true }
+          if (-not $failed) { throw '-Required without a certificate must fail' }
+          $out = Join-Path $PWD '.signing-smoke\out-unsigned'
+          & $iscc @signArgs "/DSmokeBin=$PWD\.signing-smoke\bin" "/DSmokeOut=$out" tool\signing\tests\fixtures\smoke.iss | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'unsigned ISCC build failed' }
+          if ((Get-AuthenticodeSignature "$out\smoke-setup.exe").Status -ne 'NotSigned') { throw 'the unsigned build came out signed' }
+          $global:LASTEXITCODE = 0
+
   macos:
     name: macOS
     runs-on: macos-latest
