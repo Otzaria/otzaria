@@ -8,6 +8,7 @@ Needs the `gpg` binary.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -24,7 +25,15 @@ from ..common.provider import (
 
 
 def _gpg_path(path: str | Path) -> str:
-    return Path(path).absolute().as_posix()
+    """A path gpg understands. The MSYS build of gpg that ships with Git for Windows takes `C:/x` for a
+    RELATIVE path (it only knows `/c/x`); Gpg4win and every Unix gpg take the plain absolute path."""
+    posix = Path(path).absolute().as_posix()
+    if os.name == "nt":
+        found = shutil.which("gpg") or ""
+        drive = re.match(r"^([A-Za-z]):/(.*)$", posix)
+        if drive and "\\usr\\bin\\" in found.lower():
+            return f"/{drive.group(1).lower()}/{drive.group(2)}"
+    return posix
 
 
 class OpenPgpProvider(SigningProvider):
@@ -141,14 +150,11 @@ class OpenPgpProvider(SigningProvider):
                 raise SigningError(f"{path.name}: signature is not acceptable ({bad.split()[1]})")
         validsig = next(l for l in status.splitlines() if l.startswith("[GNUPG:] VALIDSIG"))
         fields = validsig.split()
-<<<<<<< upstream/dev
         if fields[9] not in {"8", "9", "10"}:  # SHA-256, SHA-384, SHA-512
             raise SigningError(f"{path.name}: signature uses an unsupported digest")
-=======
         revoked = {normalize_fingerprint(str(f)) for f in (self.config.get("revokedSubkeys") or [])}  # type: ignore[union-attr]
         if normalize_fingerprint(fields[2]) in revoked:
             raise SigningError(f"{path.name}: signed by a revoked signing subkey ({fields[2]})")
->>>>>>> f259ec1fc
         primary = normalize_fingerprint(fields[11] if len(fields) > 11 else fields[2])
         if primary not in self._authorized():
             raise SigningError(f"{path.name} is signed by an unauthorized key: {primary}")

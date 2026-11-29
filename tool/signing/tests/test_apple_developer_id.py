@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from signing.common.policy import KNOWN_PROVIDERS, load_policy
+from signing.common.policy import load_policy
 from signing.common.provider import SigningError, create_provider, registered_providers
 from signing.providers import ad_hoc, apple_developer_id  # noqa: F401  (register the providers)
 from signing.providers.ad_hoc import AdHocProvider
@@ -100,7 +100,7 @@ class DeveloperIdConfigurationTest(unittest.TestCase):
 
     def test_the_provider_is_registered_and_known_to_the_policy(self):
         self.assertIn("apple_developer_id", registered_providers())
-        self.assertIn("apple_developer_id", KNOWN_PROVIDERS["macos"])
+        self.assertIn("apple_developer_id", registered_providers("macos"))
         self.assertIsInstance(create_provider("apple_developer_id", CONFIG), AppleDeveloperIdProvider)
 
 
@@ -177,7 +177,7 @@ class AdHocProviderTest(unittest.TestCase):
 
     def test_registered_and_known_to_the_policy(self):
         self.assertIn("ad_hoc", registered_providers())
-        self.assertIn("ad_hoc", KNOWN_PROVIDERS["macos"])
+        self.assertIn("ad_hoc", registered_providers("macos"))
 
     def test_failures_are_reported(self):
         provider = AdHocProvider({}, runner=lambda command: subprocess.CompletedProcess(command, 1, "", "bad"))

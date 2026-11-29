@@ -87,10 +87,15 @@ class MacosWorkflowTest(unittest.TestCase):
                     self.assertEqual(done.returncode, 0, f"{path.name} {job_name}: step {name!r}: {stderr_of(done)}")
         self.assertGreater(checked, 10)
 
-    def test_the_import_step_reads_the_fingerprints_with_a_real_line_continuation(self):
+    def test_the_import_step_reads_the_fingerprints_so_that_a_failure_stops_the_job(self):
+        """The list is captured by a plain assignment (under `set -e` a failing `authorized` aborts the step) and fed
+        to the loop as a here-string. A process substitution would swallow its failure, and a literal "\n" in place of a
+        line continuation was a real syntax error once (test_workflow_scripts_syntax)."""
         body = self.body["Import the macOS signing identity"]
-        self.assertNotRegex(body, r"done \\n")
-        self.assertIn("done \\\n            < <(python3 tool/signing/cli.py authorized --purpose macos --require)", body)
+        self.assertNotRegex(body, r"done \n")
+        self.assertIn("authorized=$(python3 tool/signing/cli.py authorized --purpose macos --require)", body)
+        self.assertIn('done <<< "$authorized"', body)
+        self.assertNotIn("< <(python3", body)
 
     def test_everything_that_goes_into_the_bundle_comes_before_the_final_signature(self):
         sign = self.order.index("Re-sign and verify the app bundle")

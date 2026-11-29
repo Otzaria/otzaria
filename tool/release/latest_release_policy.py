@@ -66,6 +66,9 @@ def publish(github, release_id, title, body):
     release = github.request(f"releases/{release_id}")
     if str(release.get("tag_name", "")).startswith("signing-validation-"):
         raise ValueError("A signing-validation draft is never published")
+    if release.get("prerelease") is True:
+        # the draft of a signing-validation run is created as a prerelease; this publisher only ever publishes full releases
+        raise ValueError("A draft marked as a prerelease (a signing-validation draft) is never published")
     if release.get("draft") is not True:
         raise ValueError("Only a draft release can be published")
     candidate = version_tuple(release["tag_name"])

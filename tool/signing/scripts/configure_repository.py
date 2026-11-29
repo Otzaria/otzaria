@@ -19,7 +19,10 @@ set_signing_secrets.sh, which streams them from files):
      only from dev, main and tags (deployment branch policies); optional required reviewers.
   2. A tag ruleset that stops published release tags from being moved or deleted.
   3. Immutable releases (a published release's assets and tag can no longer change).
-  4. Checks (no change): the secrets exist, CODEOWNERS covers the signing paths, and dev/main require
+  4. The owner's switch, the repository variable SIGNING_USE_PRODUCTION_ENVIRONMENT=true: the release workflow
+     uses the environment (and so reaches the production keys) only once it is "true". It is set ONLY after
+     the secrets are in the environment, never before, so a half-configured repository cannot lose its signing.
+  5. Checks (no change): leftover test-mode variables, the secrets exist, CODEOWNERS covers the signing paths, and dev/main require
      review by code owners. These depend on what the organisation can do and who the owners are, so the
      tool reports them and never invents names.
 """
@@ -36,6 +39,12 @@ ENVIRONMENT = "production-signing"
 BRANCHES = ("dev", "main")
 TAG_PATTERN = "*"
 RULESET_NAME = "otzaria-release-tags"
+SWITCH_VARIABLE = "SIGNING_USE_PRODUCTION_ENVIRONMENT"
+# Variables of the test setup that the release workflow no longer reads (the signing mode comes from the run's
+# inputs); one left in the official repository only misleads.
+STALE_VARIABLES = ("SIGNING_ENVIRONMENT", "SIGNING_TEST_FINGERPRINTS_WINDOWS", "SIGNING_TEST_FINGERPRINTS_MACOS",
+                   "SIGNING_TEST_FINGERPRINTS_LINUX_RPM", "SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST",
+                   "SIGNING_TEST_FINGERPRINTS_ANDROID", "ATTESTATIONS")
 REQUIRED_SECRETS = (
     "WINDOWS_SIGNING_PFX_BASE64", "WINDOWS_SIGNING_PFX_PASSWORD",
     "MACOS_SIGNING_P12_BASE64", "MACOS_SIGNING_P12_PASSWORD",
@@ -179,9 +188,32 @@ def inspect_state(gh: Gh, repo: str, reviewers: list[str], restrict_tag_creation
         plan.add("production signing secrets", "missing", "not set in the environment: " + ", ".join(missing) + " (set_signing_secrets.sh)")
     else:
         plan.add("production signing secrets", "ok")
+    plan.steps.extend(_switch_steps(gh, repo, secrets_ready=not missing))
+    plan.steps.extend(_stale_variable_steps(gh, repo))
     plan.steps.extend(_codeowners_steps(gh, repo))
     plan.steps.extend(_branch_steps(gh, repo))
     return plan
+
+
+def _switch_steps(gh: Gh, repo: str, *, secrets_ready: bool) -> list[Step]:
+    path = f"repos/{repo}/actions/variables"
+    current = _maybe(gh, f"{path}/{SWITCH_VARIABLE}")
+    if current is not None and current.get("value") == "true":
+        return [Step(f"variable {SWITCH_VARIABLE}", "ok")]
+    if not secrets_ready:
+        return [Step(f"variable {SWITCH_VARIABLE}", "warn", "not enabled yet: it is set only after the secrets are in the environment (re-run apply)")]
+    body = {"name": SWITCH_VARIABLE, "value": "true"}
+    if current is None:
+        return [Step(f"variable {SWITCH_VARIABLE}", "change", "the release workflow does not use the environment yet",
+                     lambda: gh.send("POST", path, body))]
+    return [Step(f"variable {SWITCH_VARIABLE}", "change", f"is {current.get('value')!r}, must be 'true'",
+                 lambda: gh.send("PATCH", f"{path}/{SWITCH_VARIABLE}", body))]
+
+
+def _stale_variable_steps(gh: Gh, repo: str) -> list[Step]:
+    present = {v.get("name") for v in ((_maybe(gh, f"repos/{repo}/actions/variables") or {}).get("variables", []))}
+    return [Step(f"variable {name}", "warn", f"is set but unused by the release workflow: gh variable delete {name} --repo {repo}")
+            for name in STALE_VARIABLES if name in present]
 
 
 def _put_environment(gh: Gh, repo: str, reviewer_ids: list[int]):
@@ -245,14 +277,23 @@ def run(gh: Gh, repo: str, command: str, reviewers: list[str], *, restrict_tag_c
         out("VERIFIED" if not problems else f"NOT READY: {len(problems)} item(s) above")
         return 1 if problems else 0
     failed = 0
-    for step in plan.pending:
-        try:
-            step.apply()
-            out(f"done    {step.name}")
-        except GhError as error:
-            failed += 1
-            out(f"FAILED  {step.name}: {error}")
-            out("        re-run `apply` after fixing the cause: the steps already done are skipped.")
+    done: set[str] = set()
+    # A later step can become possible only after an earlier one (the switch needs the environment's secrets, which are
+    # visible only once the environment exists): look again after each round, at most three rounds.
+    for _ in range(3):
+        todo = [s for s in plan.pending if s.name not in done]
+        if not todo:
+            break
+        for step in todo:
+            done.add(step.name)
+            try:
+                step.apply()
+                out(f"done    {step.name}")
+            except GhError as error:
+                failed += 1
+                out(f"FAILED  {step.name}: {error}")
+                out("        re-run `apply` after fixing the cause: the steps already done are skipped.")
+        plan = inspect_state(gh, repo, reviewers, restrict_tag_creation, no_reviewers)
     after = inspect_state(gh, repo, reviewers, restrict_tag_creation, no_reviewers)
     left = [s for s in after.steps if s.state == "change"]
     out("applied; verification pass:" if not left else f"applied with {len(left)} step(s) still pending:")

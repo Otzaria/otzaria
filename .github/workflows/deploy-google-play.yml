@@ -255,7 +255,7 @@ jobs:
 
       # הוכחת מקור הבנייה של הקובץ שמועלה ל-Google Play. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
       - name: Attest the AAB that is uploaded to Google Play
-        if: vars.ATTESTATIONS != 'off'
+        if: vars.ATTESTATIONS != 'off' || github.repository == 'Otzaria/otzaria'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: build/app/outputs/bundle/playRelease/app-play-release.aab

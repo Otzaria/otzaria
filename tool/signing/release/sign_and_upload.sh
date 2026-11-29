@@ -41,7 +41,12 @@ if [ -n "${LEGACY_MANIFEST:-}" ] && [ -f "$LEGACY_MANIFEST" ]; then
   cp "$LEGACY_MANIFEST" "$out/"
   to_sign+=("$out/otzaria-release-manifest.json")
 fi
-"${cli[@]}" sign "${to_sign[@]}"
+fingerprint_file="$RUNNER_TEMP/release-signing-fingerprint"
+"${cli[@]}" sign --fingerprint-out "$fingerprint_file" "${to_sign[@]}"
+# the primary-key fingerprint that REALLY signed (cmd_sign has already checked it is authorised): VERIFY.md and the
+# user-side check below use it, not a value looked up again
+VERIFY_FINGERPRINT=${VERIFY_FINGERPRINT:-$(head -n 1 "$fingerprint_file" | tr -d '\r\n')}
+[ -n "$VERIFY_FINGERPRINT" ] || { echo "::error::the signing step did not report its key fingerprint"; exit 1; }
 
 # 3. public key and VERIFY.md; upload the new files and record them
 cp "$key" "$out/otzaria-release-signing-key.asc"
