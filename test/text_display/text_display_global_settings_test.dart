@@ -122,6 +122,7 @@ Future<_ReaderFixture> _mountReader(
               AppSeedColors.defaultLight,
               Brightness.light,
             ),
+            compactMenuMode: false,
           ),
           home: MainWindowScreen(key: keys.mainWindowScreen),
         ),
@@ -293,6 +294,7 @@ void main() {
                 theme: AppThemeData.light(
                   AppThemeData.createColorScheme(theme.seed, theme.brightness),
                   variant: AppThemeVariant.ofSeed(theme.seed),
+                  compactMenuMode: false,
                 ),
                 builder: (context, child) => MediaQuery(
                   data: MediaQuery.of(context).copyWith(
