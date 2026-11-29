@@ -17,6 +17,8 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/theme/app_seed_colors.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
@@ -337,17 +339,21 @@ void main() {
         ),
       ),
     );
-    LinkPreviewOverlay.show(
+    LinkPreviewOverlay.showContent(
       host,
-      link: Link(
-        heRef: 'מפרש יא, א',
-        index1: 1,
-        path2: 'מפרש יא',
-        index2: 1,
-        connectionType: 'LINKER',
+      contentBuilder: (_) => LinkHoverPreviewContent(
+        link: Link(
+          heRef: 'מפרש יא, א',
+          index1: 1,
+          path2: 'מפרש יא',
+          index2: 1,
+          connectionType: 'LINKER',
+        ),
+        maxContentLines: 4,
+        compact: true,
+        displayProfile: TextDisplayProfile.defaults,
       ),
       globalPosition: const Offset(600, 100),
-      displayProfile: TextDisplayProfile.defaults,
     );
     await pumpFrames(tester);
 
@@ -362,6 +368,140 @@ void main() {
     final panel = materials.last;
     expect(button.color, Theme.of(host).colorScheme.surfaceContainerHigh);
     expect(button.color, panel.color);
+  });
+
+  group('ריחוף על קישור פותח חלונית נגללת (issue #6185)', () {
+    for (final (name, seed, brightness) in [
+      ('בהיר', AppSeedColors.defaultLight, Brightness.light),
+      ('כהה', AppSeedColors.defaultDark, Brightness.dark),
+      ('לבן', AppSeedColors.white, Brightness.light),
+    ]) {
+      for (final size in [const Size(800, 600), const Size(360, 320)]) {
+        testWidgets('$name $size: טעינה, גלגלת, כותרת וקיבוע', (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          addTearDown(LinkPreviewOverlay.dismiss);
+          Link.clearContentCache();
+          final provider = _DeferredContentProvider();
+          LibraryProviderManager.instance.seedMappingsForTesting(
+            mapping: const {},
+            providers: [provider],
+          );
+          final settings = StubSettingsBloc(SettingsState.initial());
+          addTearDown(settings.close);
+          final reader = ScrollController();
+          addTearDown(reader.dispose);
+          final scheme = AppThemeData.createColorScheme(seed, brightness);
+          final theme = brightness == Brightness.light
+              ? AppThemeData.light(
+                  scheme,
+                  compactMenuMode: false,
+                  variant: AppThemeVariant.ofSeed(seed),
+                )
+              : AppThemeData.dark(scheme, compactMenuMode: false);
+          late BuildContext host;
+          await tester.pumpWidget(
+            BlocProvider<SettingsBloc>.value(
+              value: settings,
+              child: MaterialApp(
+                theme: theme,
+                locale: const Locale('he', 'IL'),
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                supportedLocales: const [Locale('he', 'IL')],
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: const TextScaler.linear(1.3),
+                  ),
+                  child: child!,
+                ),
+                home: Builder(
+                  builder: (context) {
+                    host = context;
+                    return Scaffold(
+                      body: ListView.builder(
+                        controller: reader,
+                        itemExtent: 50,
+                        itemCount: 100,
+                        itemBuilder: (_, index) => Text('שורת הספר $index'),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          );
+          var opened = 0;
+          LinkPreviewOverlay.show(
+            host,
+            link: Link(
+              heRef: 'מקור, א',
+              index1: 1,
+              path2: 'מקור $name $size',
+              index2: 1,
+              connectionType: 'LINKER',
+            ),
+            globalPosition: Offset(size.width - 20, size.height - 20),
+            hoverMode: true,
+            onOpen: () => opened++,
+          );
+          await pumpFrames(tester);
+          expect(find.byType(LoadingIndicator), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          provider.pending.complete(List.filled(120, 'תוכן הקישור').join(' '));
+          await pumpFrames(tester);
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('…'), findsNothing);
+          final panel = tester.getRect(
+            find
+                .ancestor(
+                  of: find.byType(LinkHoverPreviewContent),
+                  matching: find.byType(Material),
+                )
+                .first,
+          );
+          expect(panel.left, greaterThanOrEqualTo(8));
+          expect(panel.top, greaterThanOrEqualTo(8));
+          expect(panel.right, lessThanOrEqualTo(size.width - 8));
+          expect(panel.bottom, lessThanOrEqualTo(size.height - 8));
+          final body = find
+              .descendant(
+                of: find.byType(LinkHoverPreviewContent),
+                matching: find.byType(Scrollable),
+              )
+              .last;
+          final position = tester.state<ScrollableState>(body).position;
+          expect(position.maxScrollExtent, greaterThan(0));
+          final title = find.byIcon(FluentIcons.open_24_regular);
+          final titleTop = tester.getTopLeft(title);
+          final pointer = TestPointer(1, PointerDeviceKind.mouse);
+          await tester.sendEventToBinding(
+            pointer.hover(tester.getCenter(body)),
+          );
+          await tester.sendEventToBinding(pointer.scroll(const Offset(0, 100)));
+          await pumpFrames(tester);
+          expect(position.pixels, greaterThan(0));
+          expect(reader.offset, 0);
+          expect(tester.getTopLeft(title), titleTop);
+
+          await tester.tap(title);
+          expect(opened, 1);
+          LinkPreviewOverlay.scheduleHide();
+          await pumpFrames(tester);
+          expect(find.byType(LinkHoverPreviewContent), findsOneWidget);
+          final bodyOffset = position.pixels;
+          await tester.sendEventToBinding(pointer.hover(const Offset(1, 1)));
+          await tester.sendEventToBinding(pointer.scroll(const Offset(0, 30)));
+          await tester.pump();
+          expect(reader.offset, greaterThan(0));
+          expect(position.pixels, bodyOffset);
+          await tester.tapAt(Offset(size.width - 1, size.height - 1));
+          await tester.pump();
+          expect(find.byType(LinkHoverPreviewContent), findsNothing);
+        });
+      }
+    }
   });
 
   testWidgets('תוכן קצר אינו מציג לחצן פרישה', (tester) async {

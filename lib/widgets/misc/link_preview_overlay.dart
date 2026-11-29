@@ -13,14 +13,8 @@ import 'package:otzaria/widgets/misc/overlay_scroll_anchor.dart';
 import 'package:otzaria/widgets/smart_text/smart_text.dart';
 import 'package:otzaria/theme/app_shadows.dart';
 
-/// חלונית צפה עם תצוגה מקדימה של מפרש, שנפתחת בריחוף או בלחיצה על עוגן-מילה,
-/// או לצד פריט בתפריט הקשר ([showBesideMenuItem]).
-///
-/// ממוקמת ליד נקודת הריחוף/הלחיצה, מוגבלת ברוחב ובגובה (4 שורות), נסגרת כשהסמן
-/// עוזב אותה או בהקשה מחוצה לה — ונשארת פתוחה כשהסמן נכנס לתוכה (לסימון
-/// והעתקה). לחיצה בתוך החלונית מקבעת אותה: היא נשארת פתוחה גם כשהסמן יוצא,
-/// עד הקשה במקום אחר בדף, וזזה יחד עם גלילת התוכן שעליו נפתחה.
-/// לחיצה על הכותרת פותחת את היעד. מוצגת חלונית אחת בכל רגע בכל חלון.
+/// תצוגה מקדימה נגללת בריחוף, בלחיצה או לצד תפריט; הכותרת פותחת את היעד.
+/// לחיצה בתוכה מקבעת אותה לעוגן, עד הקשה מחוצה לה. חלונית אחת לכל חלון.
 class LinkPreviewOverlay {
   LinkPreviewOverlay._();
 
@@ -49,7 +43,6 @@ class LinkPreviewOverlay {
       context,
       contentBuilder: (context) => LinkHoverPreviewContent(
         link: link,
-        maxContentLines: 4,
         compact: true,
         onOpen: onOpen,
         displayProfile: displayProfile,
@@ -58,6 +51,7 @@ class LinkPreviewOverlay {
         maxFontSize: maxFontSize,
       ),
       anchorPosition: globalPosition,
+      style: const _PanelStyle.floating(maxHeight: 420),
       onDismissed: onDismissed,
       hoverMode: hoverMode,
     );
@@ -218,9 +212,8 @@ extension on AppWindowKeys {
 /// מוגבה כמו תפריט ו-tooltip, או חלונית צמודה לפריט בתפריט הקשר — עם מסגרת,
 /// כהמשך שלו.
 class _PanelStyle {
-  const _PanelStyle.floating()
+  const _PanelStyle.floating({this.maxHeight})
     : maxWidth = 420,
-      maxHeight = null,
       minWidth = 0,
       anchorGap = 10,
       padding = const EdgeInsets.symmetric(
