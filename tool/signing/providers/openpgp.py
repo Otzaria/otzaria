@@ -186,7 +186,7 @@ class OpenPgpProvider(SigningProvider):
         original_error = sys.exc_info()[1]
         try:
             try:
-                gpgconf = shutil.which("gpgconf", path=str(Path(self._gpg()).parent)) or shutil.which("gpgconf")
+                gpgconf = shutil.which(str(Path(self._gpg()).with_name("gpgconf"))) or shutil.which("gpgconf")
                 if gpgconf:
                     gpgconf = str(Path(gpgconf).absolute())
                     subprocess.run(
