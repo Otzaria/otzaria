@@ -55,13 +55,8 @@ class _Release {
     releaseTag: tag,
     releaseAssets: assets,
     fetch: fetch,
-<<<<<<< upstream/dev
-    pinnedFingerprints: pins ?? [_fp('release-key.fingerprint')],
-    now: () => now ?? _fixtureTime,
-=======
     pinnedFingerprints: pins ?? [_fp('key.fingerprint')],
-    now: now == null ? null : () => now,
->>>>>>> f259ec1fc
+    now: () => now ?? _fixtureTime,
   );
 }
 
@@ -286,11 +281,7 @@ void main() {
       await expectFailure(
         () => _Release()
             .verifier(
-<<<<<<< upstream/dev
-              now: _fixtureTime.add(const Duration(days: 800)),
-=======
-              now: DateTime.now().toUtc().add(const Duration(days: 8000)),
->>>>>>> f259ec1fc
+              now: _fixtureTime.add(const Duration(days: 8000)),
             )
             .verifyFile(installer, 'otzaria-windows.exe'),
         ReleaseVerificationFailure.badSignature,

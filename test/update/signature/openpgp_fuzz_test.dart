@@ -179,8 +179,10 @@ String mutateText(Random r, String s) {
   return lines.join('\n');
 }
 
-List<({int type, bool critical})>? walkSubpackets(Uint8List a) {
-  final out = <({int type, bool critical})>[];
+List<({int type, bool critical, int length, int firstData})>? walkSubpackets(
+  Uint8List a,
+) {
+  final out = <({int type, bool critical, int length, int firstData})>[];
   var pos = 0;
   while (pos < a.length) {
     final b = a[pos++];
@@ -196,7 +198,12 @@ List<({int type, bool critical})>? walkSubpackets(Uint8List a) {
       pos += 4;
     }
     if (len < 1 || pos + len > a.length) return null;
-    out.add((type: a[pos] & 0x7F, critical: a[pos] & 0x80 != 0));
+    out.add((
+      type: a[pos] & 0x7F,
+      critical: a[pos] & 0x80 != 0,
+      length: len,
+      firstData: len > 1 ? a[pos + 1] : -1,
+    ));
     pos += len;
   }
   return out;
@@ -626,7 +633,7 @@ void main() {
                     ...primary.hashPrefixed,
                     ...keyHashPrefixed(body),
                   ],
-                  hashed: defaultHashed(primary, day(0), [sFlags(0x04)]),
+                  hashed: defaultHashed(primary, day(1), [sFlags(0x04)]),
                   unhashed: sIssuerId(primary.keyId),
                 ),
               ),
@@ -705,6 +712,8 @@ void main() {
         'e zero length': u16(0),
         'e = 1': mpi(BigInt.one),
         'e even': mpi(BigInt.from(65536)),
+        // the official limit (ypl) is 32 bits: stricter than the 64 of the first audit
+        'e 33 bits': mpi((BigInt.one << 32) + BigInt.one),
         'e 65 bits': mpi((BigInt.one << 64) + BigInt.one),
         'e 8192 bits': mpi((BigInt.one << 8191) + BigInt.one),
         'e bits lie': mpi(primary.rsa.e, bitsOverride: 8),
@@ -719,12 +728,12 @@ void main() {
       }
     });
 
-    test('exponents 3, 17, 65537 and 2^64-1 are accepted', () {
+    test('exponents 3, 17, 65537 and 2^32-1 are accepted', () {
       for (final e in [3, 17, 65537]) {
         OpenPgpKeyBundle.parseAll(keyWithMpis(goodN, mpi(BigInt.from(e))));
       }
       OpenPgpKeyBundle.parseAll(
-        keyWithMpis(goodN, mpi((BigInt.one << 64) - BigInt.one)),
+        keyWithMpis(goodN, mpi((BigInt.one << 32) - BigInt.one)),
       );
     });
 
@@ -765,27 +774,21 @@ void main() {
   });
 
   group('signature subpackets', () {
-    const understoodCritical = {
-      2,
-      3,
-      9,
-      16,
-      27,
-      29,
-      32,
-      33,
-      4,
-      7,
-      11,
-      21,
-      22,
-      23,
-      25,
-      30,
-      34,
-      39,
-    };
-    const singletons = {2, 3, 9, 27, 29, 33};
+    // The official implementation (ypl, b8bb45870) is stricter than the audited one: a critical
+    // bit is accepted only on the subpacket types it parses itself; every other critical type
+    // (also the preference-only ones that the first audit let through) is refused.
+    const understoodCritical = {2, 3, 9, 16, 27, 29, 32, 33};
+    // every parsed type but the embedded signature (32) must be unique in the hashed area
+    const singletons = {2, 3, 9, 16, 27, 29, 33};
+    // a parsed type with a wrong length is a malformed signature, not an ignorable one
+    bool wellSized(({int type, bool critical, int length, int firstData}) s) =>
+        switch (s.type) {
+          2 || 3 || 9 => s.length == 5,
+          16 => s.length == 9,
+          27 || 32 || 29 => s.length > 1,
+          33 => s.length == 22 && s.firstData == 4,
+          _ => true,
+        };
     const pool = [
       0,
       1,
@@ -876,6 +879,7 @@ void main() {
             if (s.critical && !understoodCritical.contains(s.type)) {
               expected = false;
             }
+            if (!wellSized(s)) expected = false;
             if (singletons.contains(s.type) && !seen.add(s.type)) {
               expected = false;
             }

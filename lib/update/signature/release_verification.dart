@@ -2,12 +2,9 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-<<<<<<< upstream/dev
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/utils/file/native_sha256.dart';
-=======
-import 'package:crypto/crypto.dart' as crypto;
->>>>>>> f259ec1fc
 
 import 'release_data.dart';
 import 'trusted_release_keys.dart';
@@ -41,8 +38,9 @@ typedef ReleaseFileFetcher = Future<Uint8List> Function(
 /// With no pinned key ([enforced] is false) nothing is verifiable and every check is a
 /// logged no-op, which is the behaviour before the production key exists.
 ///
-/// This library has no Flutter dependency: it is also compiled into the standalone verifier
-/// (`tool/verify/otzaria_verify.dart`) that ships with the download assistants.
+/// The cryptographic and schema checks live in `release_data.dart` (pure Dart), which is also
+/// what the standalone verifier (`tool/verify/otzaria_verify.dart`) runs: one implementation.
+/// Here they run in a background isolate so the UI thread never does the RSA work.
 class ReleaseVerifier {
   ReleaseVerifier({
     required this.releaseTag,
@@ -52,7 +50,8 @@ class ReleaseVerifier {
     DateTime Function()? now,
     this.installedVersion,
     this.expectedRepository = kReleaseRepository,
-    void Function(String message)? log,
+    Iterable<String> revokedSubkeys = kRevokedReleaseSigningSubkeys,
+    int minimumKeyUpdateSeconds = kMinimumReleaseKeyBundleUpdatedSeconds,
   }) : _assets = {
          for (final a in releaseAssets)
            if (a['name'] is String && a['browser_download_url'] is String)
@@ -60,18 +59,15 @@ class ReleaseVerifier {
        },
        // ignore: prefer_initializing_formals
        _fetch = fetch,
-<<<<<<< upstream/dev
-       pinnedFingerprints = Set.unmodifiable({
-         for (final f in pinnedFingerprints) normalizeFingerprint(f),
-       }),
+       pinnedFingerprints = Set.unmodifiable(normalizePins(pinnedFingerprints)),
+       revokedSubkeys = Set.unmodifiable(normalizePins(revokedSubkeys)),
+       minimumKeyUpdate = minimumKeyUpdateSeconds <= 0
+           ? null
+           : DateTime.fromMillisecondsSinceEpoch(
+               minimumKeyUpdateSeconds * 1000,
+               isUtc: true,
+             ),
        _now = now ?? (() => DateTime.now().toUtc());
-=======
-       pinnedFingerprints = normalizePins(pinnedFingerprints),
-       _now = now ?? (() => DateTime.now().toUtc()),
-       _log = log ?? _silent;
-
-  static void _silent(String message) {}
->>>>>>> f259ec1fc
 
   final String releaseTag;
 
@@ -80,10 +76,14 @@ class ReleaseVerifier {
   final String? installedVersion;
   final String expectedRepository;
   final Set<String> pinnedFingerprints;
+
+  /// Signing subkeys the application itself knows to be revoked, and the oldest key file it
+  /// accepts: neither depends on the key file that came with the release.
+  final Set<String> revokedSubkeys;
+  final DateTime? minimumKeyUpdate;
   final Map<String, Map<String, dynamic>> _assets;
   final ReleaseFileFetcher _fetch;
   final DateTime Function() _now;
-  final void Function(String message) _log;
 
   Future<SignedRelease>? _verified;
 
@@ -122,50 +122,18 @@ class ReleaseVerifier {
     Iterable<String>? architectures,
   }) async {
     if (!enforced) {
-      _log(
+      debugPrint(
         '[Update] release signature verification is not configured; skipping $assetName',
       );
       return null;
     }
     final release = await (_verified ??= _verifyRelease());
-<<<<<<< upstream/dev
-    final signedHash = release.sums[assetName];
-    if (signedHash == null) {
-      throw ReleaseVerificationException(
-        ReleaseVerificationFailure.mismatch,
-        '$assetName is not in the signed SHA256SUMS of $releaseTag',
-      );
-    }
-    final manifested = release.manifestAssets[assetName];
-    if (manifested == null || manifested['sha256'] != signedHash) {
-      throw ReleaseVerificationException(
-        ReleaseVerificationFailure.mismatch,
-        '$assetName is not in the signed manifest of $releaseTag or disagrees with SHA256SUMS',
-      );
-    }
-    final size = await file.length();
-    if (manifested['size'] != size) {
-      throw ReleaseVerificationException(
-        ReleaseVerificationFailure.mismatch,
-        '$assetName has $size bytes, the signed manifest says ${manifested['size']}',
-      );
-    }
-=======
     final expected = release.expectedFile(
       assetName,
       platforms: platforms,
       architectures: architectures,
     );
->>>>>>> f259ec1fc
-    final actual = await sha256OfFile(file);
-    if (actual != expected.sha256) {
-      throw ReleaseVerificationException(
-        ReleaseVerificationFailure.mismatch,
-        '$assetName has SHA-256 $actual, the signed list says ${expected.sha256}',
-      );
-    }
-<<<<<<< upstream/dev
-=======
+    // The size is checked first: a file of the wrong length is refused without reading it.
     final length = await file.length();
     if (length != expected.size) {
       throw ReleaseVerificationException(
@@ -173,8 +141,14 @@ class ReleaseVerifier {
         '$assetName has $length bytes, the signed manifest says ${expected.size}',
       );
     }
+    final actual = await sha256OfFile(file);
+    if (actual != expected.sha256) {
+      throw ReleaseVerificationException(
+        ReleaseVerificationFailure.mismatch,
+        '$assetName has SHA-256 $actual, the signed list says ${expected.sha256}',
+      );
+    }
     return expected;
->>>>>>> f259ec1fc
   }
 
   /// Downloads the small release asset [name] (at most [maxBytes]) and verifies its digest
@@ -194,27 +168,7 @@ class ReleaseVerifier {
       platforms: platforms,
       architectures: architectures,
     );
-    final asset = _assets[name];
-    if (asset == null) {
-      throw ReleaseVerificationException(
-        ReleaseVerificationFailure.unsigned,
-        'release $releaseTag has no $name',
-      );
-    }
-    final Uint8List bytes;
-    try {
-      bytes = await _fetch(
-        Uri.parse(asset['browser_download_url'] as String),
-        maxBytes: maxBytes,
-      );
-    } on ReleaseVerificationException {
-      rethrow;
-    } on Object catch (e) {
-      throw ReleaseVerificationException(
-        ReleaseVerificationFailure.network,
-        'could not download $name: $e',
-      );
-    }
+    final bytes = await _download(name, maxBytes);
     final actual = crypto.sha256.convert(bytes).toString();
     if (actual != expected.sha256 || bytes.length != expected.size) {
       throw ReleaseVerificationException(
@@ -225,47 +179,57 @@ class ReleaseVerifier {
     return bytes;
   }
 
-  Future<SignedRelease> _verifyRelease() async {
-    Future<Uint8List> get(String name, int max) async {
-      final asset = _assets[name];
-      if (asset == null) {
-        throw ReleaseVerificationException(
-          ReleaseVerificationFailure.unsigned,
-          'release $releaseTag has no $name',
-        );
-      }
-      try {
-        return await _fetch(
-          Uri.parse(asset['browser_download_url'] as String),
-          maxBytes: max,
-        );
-      } on ReleaseVerificationException {
-        rethrow;
-      } on Object catch (e) {
-        throw ReleaseVerificationException(
-          ReleaseVerificationFailure.network,
-          'could not download $name: $e',
-        );
-      }
+  Future<Uint8List> _download(String name, int max) async {
+    final asset = _assets[name];
+    if (asset == null) {
+      throw ReleaseVerificationException(
+        ReleaseVerificationFailure.unsigned,
+        'release $releaseTag has no $name',
+      );
     }
+    try {
+      return await _fetch(
+        Uri.parse(asset['browser_download_url'] as String),
+        maxBytes: max,
+      );
+    } on ReleaseVerificationException {
+      rethrow;
+    } on Object catch (e) {
+      throw ReleaseVerificationException(
+        ReleaseVerificationFailure.network,
+        'could not download $name: $e',
+      );
+    }
+  }
 
-<<<<<<< upstream/dev
+  Future<SignedRelease> _verifyRelease() async {
     return compute(_verifyReleaseFiles, (
       releaseTag: releaseTag,
+      installedVersion: installedVersion,
+      expectedRepository: expectedRepository,
       pinnedFingerprints: pinnedFingerprints,
-      sums: await get(kReleaseSumsAsset, 8 * 1024 * 1024),
-      sumsSig: await get(kReleaseSumsSignatureAsset, 64 * 1024),
-      keyBytes: await get(kReleaseKeyAsset, 256 * 1024),
-      manifest: await get(kReleaseManifestAsset, 8 * 1024 * 1024),
-      manifestSig: await get(kReleaseManifestSignatureAsset, 64 * 1024),
+      revokedSubkeys: revokedSubkeys,
+      minimumKeyUpdate: minimumKeyUpdate,
+      sums: await _download(kReleaseSumsAsset, kMaxSignedListBytes),
+      sumsSig: await _download(kReleaseSumsSignatureAsset, kMaxSignatureBytes),
+      keyBytes: await _download(kReleaseKeyAsset, kMaxKeyBlockBytes),
+      manifest: await _download(kReleaseManifestAsset, kMaxSignedListBytes),
+      manifestSig: await _download(
+        kReleaseManifestSignatureAsset,
+        kMaxSignatureBytes,
+      ),
       now: _now(),
     ));
   }
 
-  static _VerifiedRelease _verifyReleaseFiles(
+  static SignedRelease _verifyReleaseFiles(
     ({
       String releaseTag,
+      String? installedVersion,
+      String expectedRepository,
       Set<String> pinnedFingerprints,
+      Set<String> revokedSubkeys,
+      DateTime? minimumKeyUpdate,
       DateTime now,
       Uint8List sums,
       Uint8List sumsSig,
@@ -274,109 +238,20 @@ class ReleaseVerifier {
       Uint8List manifestSig,
     })
     files,
-  ) {
-    final (
-      :releaseTag,
-      :pinnedFingerprints,
-      :now,
-      :sums,
-      :sumsSig,
-      :keyBytes,
-      :manifest,
-      :manifestSig,
-    ) = files;
-
-    final OpenPgpKeyBundle key;
-    try {
-      key = parsePublicKeyBlock(
-        utf8.decode(keyBytes),
-        pinnedFingerprints: pinnedFingerprints,
-        now: now,
-      );
-    } on Object catch (e) {
-      throw ReleaseVerificationException(
-        ReleaseVerificationFailure.untrustedKey,
-        'unreadable release key: $e',
-      );
-    }
-    void check(Uint8List data, Uint8List armoredSignature, String what) {
-      try {
-        key.verifyDetached(
-          data: data,
-          signature: dearmor(
-            utf8.decode(armoredSignature),
-            expectedLabel: 'PGP SIGNATURE',
-          ),
-          now: now,
-        );
-      } on Object catch (e) {
-        throw ReleaseVerificationException(
-          ReleaseVerificationFailure.badSignature,
-          '$what: $e',
-        );
-      }
-    }
-
-    check(sums, sumsSig, kReleaseSumsAsset);
-    check(manifest, manifestSig, kReleaseManifestAsset);
-
-    final Map<String, dynamic> manifestJson;
-    final Map<String, Map<String, dynamic>> manifestAssets = {};
-    final Map<String, String> parsedSums;
-    try {
-      manifestJson = jsonDecode(utf8.decode(manifest)) as Map<String, dynamic>;
-      final entries = manifestJson['assets'] as List;
-      for (final entry in entries) {
-        final asset = entry as Map<String, dynamic>;
-        final name = asset['name'] as String;
-        if (manifestAssets.containsKey(name) ||
-            asset['size'] is! int ||
-            (asset['size'] as int) < 0 ||
-            asset['sha256'] is! String) {
-          throw const FormatException('invalid or duplicate manifest asset');
-        }
-        manifestAssets[name] = asset;
-      }
-      parsedSums = parseSums(utf8.decode(sums));
-    } on ReleaseVerificationException {
-      rethrow;
-    } on Object catch (e) {
-      throw ReleaseVerificationException(
-        ReleaseVerificationFailure.badSignature,
-        'unreadable signed manifest: $e',
-      );
-    }
-    if (manifestJson['releaseTag'] != releaseTag) {
-      throw ReleaseVerificationException(
-        ReleaseVerificationFailure.wrongRelease,
-        'the signed manifest is for ${manifestJson['releaseTag']}, not $releaseTag',
-      );
-    }
-    return _VerifiedRelease(parsedSums, manifestAssets);
-=======
-    final sums = await get(kReleaseSumsAsset, kMaxSignedListBytes);
-    final sumsSig = await get(kReleaseSumsSignatureAsset, kMaxSignatureBytes);
-    final keyBytes = await get(kReleaseKeyAsset, kMaxKeyBlockBytes);
-    final manifest = await get(kReleaseManifestAsset, kMaxSignedListBytes);
-    final manifestSig = await get(
-      kReleaseManifestSignatureAsset,
-      kMaxSignatureBytes,
-    );
-
-    return verifySignedRelease(
-      sums: sums,
-      sumsSignature: sumsSig,
-      keyBlock: keyBytes,
-      manifest: manifest,
-      manifestSignature: manifestSig,
-      pinnedFingerprints: pinnedFingerprints,
-      now: _now(),
-      expectedTag: releaseTag,
-      installedVersion: installedVersion,
-      expectedRepository: expectedRepository,
-    );
->>>>>>> f259ec1fc
-  }
+  ) => verifySignedRelease(
+    sums: files.sums,
+    sumsSignature: files.sumsSig,
+    keyBlock: files.keyBytes,
+    manifest: files.manifest,
+    manifestSignature: files.manifestSig,
+    pinnedFingerprints: files.pinnedFingerprints,
+    revokedSubkeys: files.revokedSubkeys,
+    minimumKeyUpdate: files.minimumKeyUpdate,
+    now: files.now,
+    expectedTag: files.releaseTag,
+    installedVersion: files.installedVersion,
+    expectedRepository: files.expectedRepository,
+  );
 }
 
 /// SHA-256 of a file, streamed (release packages are hundreds of megabytes).
