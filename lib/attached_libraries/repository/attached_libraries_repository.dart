@@ -240,7 +240,7 @@ class AttachedLibrariesRepository {
     var current = _locationSelection(stored, selected);
     if (current == null) return changed;
     if (!canSelectNewLocation(current)) return unsupported;
-    if (p.equals(current.path, targetPath)) {
+    if (current.isOk && p.equals(current.path, targetPath)) {
       return AttachedLibraryLocationResult.success(current);
     }
     if (!p.isAbsolute(targetPath)) {
@@ -248,7 +248,10 @@ class AttachedLibrariesRepository {
         AttachedLibraryLocationProblem.targetUnavailable,
       );
     }
-    if (stored!.any((library) => p.equals(library.path, targetPath))) {
+    if (stored!.any(
+      (library) =>
+          !identical(library, current) && p.equals(library.path, targetPath),
+    )) {
       return const AttachedLibraryLocationResult.failure(
         AttachedLibraryLocationProblem.targetInUse,
       );
@@ -286,7 +289,10 @@ class AttachedLibrariesRepository {
     final AttachedLibraryLocationProblem? problem;
     if (current == null || !canSelectNewLocation(current)) {
       problem = AttachedLibraryLocationProblem.selectionChanged;
-    } else if (stored!.any((library) => p.equals(library.path, targetPath))) {
+    } else if (stored!.any(
+      (library) =>
+          !identical(library, current) && p.equals(library.path, targetPath),
+    )) {
       problem = AttachedLibraryLocationProblem.targetInUse;
     } else if (originalAvailable) {
       problem = AttachedLibraryLocationProblem.originalAvailable;
