@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 20:10:00 UTC",
+  "as_of_utc": "2026-11-29 20:15:26 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8182,11 +8182,21 @@
         "allowlist_added": false
       },
       "manager_latest_observation": {
-        "as_of": "2026-11-29 20:02:25 UTC",
+        "as_of": "2026-11-29 20:15:26 UTC",
         "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
-        "source": "worker_b with worker_c peer review and root fresh PR metadata",
-        "change": "One fixture drain barrier atop external892a; preserves assertions, timeouts and external patch. No local runtime claim for our delta.",
-        "status": "Draft; current-head CI pending"
+        "source": "worker_b",
+        "failure": {
+          "run": 46303954628,
+          "job": 141475772861,
+          "workflow": "Installed plugin Android lifecycle and PDF runtime",
+          "phase": "APK build before scenarios",
+          "artifact": 15327412783,
+          "required_log": "raw/command-0035.stderr"
+        },
+        "evidence": "Compared full recursive trees to passing6304/d739: Android/native/perf-probe/package/workflow inputs unchanged; no root cause inferred.",
+        "artifact_access": "Artifact downloaded; inline Library read reports not visible in files surface. No archive bytes extracted and no broad Library search.",
+        "planned_diagnostic_fix": "On APK build failure only, print bounded stderr tail before preserving original raised failure and artifact. Isolated support commit plus focused output control and C peer review; no workflow/timeout change or blind rerun.",
+        "status": "Draft; remaining CI being collected"
       },
       "external_delta_latest": {
         "head": "892a0cd09e2e4d8ed16f3d62820b9e2d99709fb4",
@@ -8371,6 +8381,15 @@
         "root_cause": "Independent printing support e464 is based on dev678, not on93e/4779; earlier assumption of inherited CI fixes was wrong.",
         "repair": "Merge reviewed93e shared support (20 exact support blobs, no feature overlap) while preserving e464 and f571; gather active feature/QA results before publication",
         "status": "Draft; patch preparation and peer review"
+      },
+      "repair_candidate": {
+        "merge": "6270fa714b83b11d437c0d05ec2090a953bf9ee6",
+        "formatted_candidate": "d4704e8d416c3aa11919364d1e9b55ed165978fc",
+        "support_files": 20,
+        "feature_files_preserved": 20,
+        "exact_formatter_files": 6,
+        "status": "Worker B narrow peer review; ref not yet advanced",
+        "qa_observation": "846 passed plus1skip, and4+5 further tests; formatter-only QA failure"
       }
     },
     {
@@ -15363,30 +15382,8 @@
       "url": "https://github.com/Otzaria/otzaria/commit/14d86fc781de968240b073900ca1c3b5f01fca4d"
     },
     "worker_c": {
-      "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
-      "branch": "codex/evidence-worker-c-recovery-20261129",
-      "path": "docs/issue-evidence/worker-c-20261129/recovery.json",
-      "blob": "df6fa167fe1f4aabb8a4cc371fd996a1e8f9c8de",
-      "fetched_at": "2026-11-29 10:09:10 UTC",
-      "last_reported_commit": "d63937665f91ddbed16d01c79577d1140792718a",
-      "additional_triage": {
-        "ref": "d6c583d6bc30d547c1b012169b8e8c0f902e2fa9",
-        "path": "docs/issue-evidence/worker-c-20261129/secondary-preflight.json",
-        "blob": "f066f9a66f92afea83b05c38ef3cc9c887d24813",
-        "covers": [
-          6266,
-          6270,
-          6272,
-          6274,
-          6275
-        ],
-        "status": "Preflight5/5 complete; disposition is not claim of implementation."
-      },
-      "latest_checkpoint_prefix": "f9fa4c52",
-      "url": "https://github.com/Otzaria/otzaria/blob/bf51a567ba0ff6faf6cf7996f75daa176dcddce0/docs/issue-evidence/worker-c-20261129/recovery.json",
-      "latest_checkpoint": "bf51a567ba0ff6faf6cf7996f75daa176dcddce0",
-      "latest_commit": "f7c763e450a09c583c3ce34e82ec028e8d515d4b",
-      "latest_url": "https://github.com/Otzaria/otzaria/blob/f7c763e450a09c583c3ce34e82ec028e8d515d4b/docs/issue-evidence/worker-c-20261129/recovery.json"
+      "commit": "1def3c693ef512a0af54a657e51bf6e2e5dd0fc5",
+      "url": "https://github.com/Otzaria/otzaria/blob/1def3c693ef512a0af54a657e51bf6e2e5dd0fc5/docs/issue-evidence/worker-c-20261129/recovery.json"
     }
   },
   "ci_summary": {
@@ -15785,8 +15782,8 @@
       "local_execution_claimed": false
     },
     "worker_b_6318": {
-      "head": "44374f19cf67c26999db1ae8ddca7e695dea375b",
-      "status": "WIP: same-book two-tab text/PDF controls added; panel sliders and6289 integration in progress; no PR or local runtime claim",
+      "head": "52b71c3f0da293eb0de986ed6d07823c09ecd611",
+      "status": "WIP; no PR or local runtime claim",
       "tests_prepared": 19,
       "scope": "Separate per-tab sizes with independent clone/JSON/transfer; handle slider, zoom buttons and shortcuts; width6195 separate",
       "review": "C lifecycle review requested",
@@ -15794,7 +15791,9 @@
       "head_prefix": "af7616b3",
       "files": 22,
       "issue": 6318,
-      "owner": "worker_b"
+      "owner": "worker_b",
+      "feature_files": 23,
+      "support_validation": "93e/4779 actual ancestors and20matching support blobs; e464 exact printing blob; f571 added as separate parent with2exact blobs."
     },
     "worker_a_3200": {
       "issue": 3200,
