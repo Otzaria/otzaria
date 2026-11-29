@@ -2577,7 +2577,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     final rawLine = widget.content[index];
     if (widget.isMainText) {
       return prependSectionMarker(
-        _injectBodyAnchorMarkers(rawLine, index, state),
+        _injectPreviewMarkers(rawLine, index, state),
         _sectionMarkersByLine[index],
       );
     }
