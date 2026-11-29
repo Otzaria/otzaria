@@ -147,26 +147,30 @@ void main() {
   testWidgets('changing destinations requires the password even when mode is off', (
     tester,
   ) async {
-    await mount(tester, onOpen: showSaferPdfExportFoldersDialog);
-    expect(find.byType(SaferModePasswordDialog), findsOneWidget);
-    expect(find.byType(SaferPdfExportFoldersDialog), findsNothing);
-    await tester.enterText(find.byType(EditableText), 'wrong');
-    await tester.tap(_action('אישור'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SaferModePasswordDialog), findsOneWidget);
-    expect(find.byType(SaferPdfExportFoldersDialog), findsNothing);
-    expect(repository.folders, isEmpty);
-    UiSnack.hide();
+    try {
+      await mount(tester, onOpen: showSaferPdfExportFoldersDialog);
+      expect(find.byType(SaferModePasswordDialog), findsOneWidget);
+      expect(find.byType(SaferPdfExportFoldersDialog), findsNothing);
+      await tester.enterText(find.byType(EditableText), 'wrong');
+      await tester.tap(_action('אישור'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SaferModePasswordDialog), findsOneWidget);
+      expect(find.byType(SaferPdfExportFoldersDialog), findsNothing);
+      expect(repository.folders, isEmpty);
+      UiSnack.hide();
 
-    await tester.enterText(find.byType(EditableText), 'admin-password');
-    await tester.tap(_action('אישור'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SaferModePasswordDialog), findsNothing);
-    expect(find.byType(SaferPdfExportFoldersDialog), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    expect(find.byType(SaferPdfExportFoldersDialog), findsNothing);
-    expect(repository.folders, isEmpty);
+      await tester.enterText(find.byType(EditableText), 'admin-password');
+      await tester.tap(_action('אישור'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SaferModePasswordDialog), findsNothing);
+      expect(find.byType(SaferPdfExportFoldersDialog), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(SaferPdfExportFoldersDialog), findsNothing);
+      expect(repository.folders, isEmpty);
+    } finally {
+      UiSnack.hide();
+    }
   });
 
   testWidgets('cancelling password verification never opens folder management', (
@@ -274,31 +278,39 @@ void main() {
       expect(folder.listSync(), isEmpty);
       expect(find.text(folder.path), findsNothing);
     } finally {
-      if (!pending.isCompleted) pending.complete(null);
-      await tester.pump();
+      try {
+        if (!pending.isCompleted) pending.complete(null);
+        await tester.pump();
+      } finally {
+        UiSnack.hide();
+      }
     }
   });
 
   testWidgets('picker errors show a translated message without the raw exception', (
     tester,
   ) async {
-    await openAuthorized(
-      tester,
-      language: SettingsLanguage.english,
-      pick: () => Future<String?>.error(StateError('private picker detail')),
-    );
-    await tester.tap(_action('Approve folder'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text(resolveSettingsText(
-        SettingsMessages.saferPdfFoldersFailed,
+    try {
+      await openAuthorized(
+        tester,
         language: SettingsLanguage.english,
-      )),
-      findsOneWidget,
-    );
-    expect(find.textContaining('private picker detail'), findsNothing);
-    expect(repository.folders, isEmpty);
-    expect(tester.widget<ActionButton>(_action('Close')).onPressed, isNotNull);
+        pick: () => Future<String?>.error(StateError('private picker detail')),
+      );
+      await tester.tap(_action('Approve folder'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(resolveSettingsText(
+          SettingsMessages.saferPdfFoldersFailed,
+          language: SettingsLanguage.english,
+        )),
+        findsOneWidget,
+      );
+      expect(find.textContaining('private picker detail'), findsNothing);
+      expect(repository.folders, isEmpty);
+      expect(tester.widget<ActionButton>(_action('Close')).onPressed, isNotNull);
+    } finally {
+      UiSnack.hide();
+    }
   });
 
   testWidgets('Enter on the focused approve action performs one folder operation', (
