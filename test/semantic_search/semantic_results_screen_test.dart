@@ -256,7 +256,9 @@ void main() {
     );
     final Widget content;
     if (layoutWidth == null) {
-      content = Align(child: SizedBox(width: paneWidth, child: screen));
+      content = Align(
+        child: SizedBox(width: paneWidth, child: screen),
+      );
     } else {
       tab.isLeftPaneOpen.value = false;
       content = ValueListenableBuilder<double>(
@@ -963,7 +965,7 @@ void main() {
       .widgetList<AdaptiveSidePane>(find.byType(AdaptiveSidePane))
       .singleWhere((pane) => pane.paneContent is BookPreviewPanel);
 
-  for (final width in [360.0, 799.0, 800.0, 1000.0]) {
+  for (final width in [320.0, 360.0, 799.0, 800.0, 1000.0]) {
     testWidgets('6080 חיפוש חכם מציג preview ברוחב $width', (tester) async {
       final available = previewLayoutWidth(tester, width);
       final harness = await pumpScreen(
@@ -980,6 +982,21 @@ void main() {
       expect(find.byTooltip('הסתר תצוגה מקדימה'), findsOneWidget);
       // זיהוי הספר יכול להסתיים בפריים האחרון של הניקוז; מודדים לאחר ההחלקה.
       await tester.pump(AppTokens.animPanelSlide);
+      final slide = find.ancestor(
+        of: find.byType(BookPreviewPanel),
+        matching: find.byType(SlideTransition),
+      );
+      if (slide.evaluate().isNotEmpty) {
+        final position = tester.widget<SlideTransition>(slide.first).position;
+        expect(position.value, Offset.zero);
+        expect(
+          position.status,
+          isIn([
+            AnimationStatus.completed,
+            AnimationStatus.dismissed,
+          ]),
+        );
+      }
       final bounds = tester.getRect(find.byType(BookPreviewPanel));
       final region = tester.getRect(find.byType(SearchResultsLayout));
       expect(bounds.left, greaterThanOrEqualTo(region.left - 0.01));

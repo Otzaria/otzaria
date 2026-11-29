@@ -150,12 +150,18 @@ class SemanticResultCard extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (titleText.isNotEmpty)
-                Expanded(
-                  child: Text(
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: titleText.isEmpty
+                  ? WrapAlignment.end
+                  : WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppTokens.spaceSM,
+              runSpacing: AppTokens.spaceXS,
+              children: [
+                if (titleText.isNotEmpty)
+                  Text(
                     titleText,
                     style: TextStyle(
                       fontSize: 13,
@@ -164,14 +170,10 @@ class SemanticResultCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                )
-              else
-                const Spacer(),
-              if (item.textStatus == TextStatus.ok) ...[
-                const SizedBox(width: AppTokens.spaceSM),
-                SemanticSourceLabel(source: item.source),
+                if (item.textStatus == TextStatus.ok)
+                  SemanticSourceLabel(source: item.source),
               ],
-            ],
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -210,10 +212,14 @@ class SemanticSourceLabel extends StatelessWidget {
   final SemanticResultSource source;
 
   @override
-  Widget build(BuildContext context) => MetaChip(
-    size: MetaChipSize.small,
-    label: context.settingsText(semanticSourceLabel(source)),
-  );
+  Widget build(BuildContext context) {
+    final label = context.settingsText(semanticSourceLabel(source));
+    return MetaChip(
+      size: MetaChipSize.small,
+      label: label,
+      tooltip: label,
+    );
+  }
 }
 
 class _VoteButton extends StatelessWidget {

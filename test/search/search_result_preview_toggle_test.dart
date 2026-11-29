@@ -665,7 +665,7 @@ void main() {
     }
   }
 
-  for (final width in [360.0, 799.0, 800.0, 1000.0]) {
+  for (final width in [320.0, 360.0, 799.0, 800.0, 1000.0]) {
     testWidgets('6080 לחיצה מציגה preview לפי ההעדפה ברוחב $width', (
       tester,
     ) async {
@@ -682,6 +682,21 @@ void main() {
       expect(find.byTooltip('הסתר תצוגה מקדימה'), findsOneWidget);
       // זיהוי הספר יכול להסתיים בפריים האחרון של הניקוז; מודדים לאחר ההחלקה.
       await tester.pump(AppTokens.animPanelSlide);
+      final slide = find.ancestor(
+        of: find.byType(BookPreviewPanel),
+        matching: find.byType(SlideTransition),
+      );
+      if (slide.evaluate().isNotEmpty) {
+        final position = tester.widget<SlideTransition>(slide.first).position;
+        expect(position.value, Offset.zero);
+        expect(
+          position.status,
+          isIn([
+            AnimationStatus.completed,
+            AnimationStatus.dismissed,
+          ]),
+        );
+      }
       final bounds = tester.getRect(find.byType(BookPreviewPanel));
       final region = tester.getRect(find.byType(SearchResultsLayout));
       expect(bounds.left, greaterThanOrEqualTo(region.left - 0.01));
@@ -765,7 +780,9 @@ void main() {
     ) async {
       final available = layoutWidth(tester, 360);
       final scheme = AppThemeData.createColorScheme(
-        appearance == 'white' ? AppSeedColors.white : AppSeedColors.defaultLight,
+        appearance == 'white'
+            ? AppSeedColors.white
+            : AppSeedColors.defaultLight,
         appearance == 'dark' ? Brightness.dark : Brightness.light,
       );
       final harness = await pumpResults(
