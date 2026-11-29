@@ -1,3 +1,4 @@
+import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
 import 'dart:async';
 
 import 'package:otzaria/theme/app_density.dart';
@@ -723,7 +724,22 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context); // נדרש ע"י AutomaticKeepAliveClientMixin
+    super.build(context);
+    return TabCommentaryFontSizeScope(
+      sizes: widget.tab.commentaryFontSizes,
+      child: Builder(builder: _buildWithCommentaryFontScope),
+    );
+  }
+
+  void _adjustCommentaryFontSize(double delta) {
+    final settings = context.read<SettingsBloc>().state;
+    final inheritedSize = settings.commentatorsFontSize;
+    final sizes = widget.tab.commentaryFontSizes;
+    final next = (sizes.regularSize(inheritedSize) + delta).clamp(10.0, 40.0);
+    sizes.setRegular(next, inheritedSize: inheritedSize);
+  }
+
+  Widget _buildWithCommentaryFontScope(BuildContext context) {
     if (_sortedHeadings == null) _initHeadings();
     final paragraphs = _getParagraphs(_selectedHeadingIdx);
     final safeParaIdx = _selectedParagraphIdx == _kAllPara || paragraphs.isEmpty
@@ -739,7 +755,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       autofocus: true,
       onKeyEvent: (_, event) => handleCommentatorsTabShortcuts(
         event,
-        settings: context.read<SettingsBloc>(),
+        onZoom: _adjustCommentaryFontSize,
         onPrint: () => _panelKey.currentState?.printDisplayedCommentaries(),
         onSearch: _openSearchPanel,
         onToggleNavPane: _toggleNavPane,
@@ -819,8 +835,9 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       ),
       openBookCallback: (tab) =>
           openPreparedTab(context, tab, navigateToPositionIfReused: true),
-      fontSize: context.select(
-        (SettingsBloc bloc) => bloc.state.commentatorsFontSize,
+      fontSize: TabCommentaryFontSizeScope.regularOf(
+        context,
+        context.select((SettingsBloc bloc) => bloc.state.commentatorsFontSize),
       ),
       externalSearchController: _searchController,
       externalTotalResultsNotifier: _totalResultsNotifier,
@@ -965,6 +982,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       source.book.title,
     );
     return CommentatorsTabTopBar(
+      onZoom: _adjustCommentaryFontSize,
       title: 'מפרשים על $ref',
       titleMaxLines: 1,
       prevMajorTooltip: 'הכותרת הקודמת',
