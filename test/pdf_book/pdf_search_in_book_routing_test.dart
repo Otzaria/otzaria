@@ -951,9 +951,10 @@ Future<void> main() async {
 
       await tester.enterText(find.byType(TextField).first, 'ארץ');
       await tester.pump(const Duration(milliseconds: 800));
-      expect(lastOptions(repository).searchOrigin, InBookSearchOrigin.inBook);
-      expect(lastOptions(repository).searchMode, SearchMode.exact);
-      expect(lastOptions(repository).searchDistance, 3);
+      final edited = lastOptions(repository);
+      expect(edited.searchOrigin, InBookSearchOrigin.inBook);
+      expect(edited.searchMode, SearchMode.exact);
+      expect(edited.searchDistance, 3);
       expect(SearchDefaults.loadModeDefault(), SearchMode.advanced);
     });
 
