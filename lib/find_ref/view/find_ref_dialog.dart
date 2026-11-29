@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart' show bookIdentity;
@@ -27,6 +28,7 @@ import 'package:otzaria/find_ref/bloc/find_ref_state.dart';
 import 'package:otzaria/find_ref/find_ref_deep_link.dart';
 import 'package:otzaria/find_ref/find_ref_personal_books_setting.dart';
 import 'package:otzaria/find_ref/find_ref_recent_store.dart';
+import 'package:otzaria/find_ref/view/find_ref_report_dialog.dart';
 import 'package:otzaria/find_ref/repository/db_reference_result.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
@@ -58,6 +60,7 @@ import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/layout/centered_scrollable_state.dart';
 import 'package:otzaria/theme/app_motion.dart';
@@ -2012,6 +2015,21 @@ class _FindRefDialogState extends State<FindRefDialog> {
         surfaceKey: TourTargetKeys.of(context).findRefDialog,
         icon: OtzariaIcons.book_search_24_filled,
         title: context.settingsText('איתור מקורות'),
+        trailing: ValueListenableBuilder<String>(
+          valueListenable: _typedQuery,
+          builder: (context, query, _) => AppIconButton(
+            key: const ValueKey('find-ref-report'),
+            icon: const Icon(FluentIcons.person_feedback_24_regular),
+            tooltip: context.settingsText('דווח על תוצאות האיתור'),
+            onPressed: query.isEmpty
+                ? null
+                : () => showFindRefReportDialog(
+                    context,
+                    input: _focus.findRefSearchController.text,
+                    query: _typedQuery.value,
+                  ),
+          ),
+        ),
         subtitle: isShort
             ? null
             : context.settingsText('הקלד מקור מדויק והספר ייפתח במקומו'),

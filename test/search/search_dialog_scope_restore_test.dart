@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,6 +122,29 @@ Future<void> main() async {
         find.byType(SearchScopeMenuButton),
       )
       .selected;
+
+  testWidgets('6162: עזרת תבניות נפתחת מהמקלדת בלי לשנות את החיפוש', (
+    tester,
+  ) async {
+    final tab = SearchingTab.newSearch('חיפוש', '/מו?שה/');
+    addTearDown(tab.dispose);
+    await pumpDialog(tester, editTab: tab);
+    final help = find.byKey(const ValueKey('search-pattern-help'));
+    expect(help, findsOneWidget);
+    final icon = find.descendant(of: help, matching: find.byType(Icon));
+    Focus.of(tester.element(icon)).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('חיפוש עם תווים מיוחדים'), findsOneWidget);
+    expect(find.text('/מו?שה/'), findsWidgets);
+    expect(tab.queryController.text, '/מו?שה/');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('חיפוש עם תווים מיוחדים'), findsNothing);
+    expect(tab.queryController.text, '/מו?שה/');
+    expect(tester.takeException(), isNull);
+  }, skip: !engineReady);
 
   group('שחזור היקף החיפוש בדיאלוג חדש', () {
     testWidgets('בחירת ספרים שמורה עולה מסומנת בדיאלוג חיפוש חדש', (
