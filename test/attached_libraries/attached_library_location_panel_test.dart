@@ -209,23 +209,26 @@ Future<void> _withPanel(
     try {
       UiSnack.hide(window: window);
       await tester.pumpWidget(const SizedBox.shrink());
+    } finally {
       if (!picker.result.isCompleted) picker.result.complete(null);
       final operation = repository.operation;
       if (operation != null && !operation.isCompleted) operation.complete();
-      await tester.pump();
-    } finally {
       try {
-        if (!bloc.isClosed) await bloc.close();
+        await tester.pump(Duration.zero);
       } finally {
         try {
-          await repository.dispose();
-          repository.loadingPaths.dispose();
+          if (!bloc.isClosed) await bloc.close();
         } finally {
-          AttachedLibrariesRepository.instance = previousRepository;
-          FilePickerPlatform.instance = previousPicker;
-          OfficialAttachedLibraries.catalogForTesting = previousCatalog;
-          AppWindowKeys.activate(previousWindow);
-          await tester.binding.setSurfaceSize(null);
+          try {
+            await repository.dispose();
+            repository.loadingPaths.dispose();
+          } finally {
+            AttachedLibrariesRepository.instance = previousRepository;
+            FilePickerPlatform.instance = previousPicker;
+            OfficialAttachedLibraries.catalogForTesting = previousCatalog;
+            AppWindowKeys.activate(previousWindow);
+            await tester.binding.setSurfaceSize(null);
+          }
         }
       }
     }
