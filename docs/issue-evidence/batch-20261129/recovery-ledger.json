@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 20:41:17 UTC",
+  "as_of_utc": "2026-11-29 20:49:01 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8381,19 +8381,17 @@
         ]
       },
       "remaining_platform_jobs": {
-        "as_of": "2026-11-29 20:36 UTC",
+        "as_of": "2026-11-29 20:49:01 UTC",
         "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
-        "source": "worker_b",
+        "source": "root actual jobs and worker_b",
         "jobs": [
           {
             "id": 141475801899,
             "name": "iOS Simulator"
-          },
-          {
-            "id": 141476014553,
-            "name": "WPE x64"
           }
-        ]
+        ],
+        "wpe_run": 46303954729,
+        "wpe_jobs_success": 3
       }
     },
     {
@@ -8538,7 +8536,7 @@
       "number": 6333,
       "title": "ספרייה ומפרשים: קבוצת גאונים עצמאית (#6237)",
       "url": "https://github.com/Otzaria/otzaria/pull/6333",
-      "head": "c7e10a3acb70e486c16015833710327406b7c0b5",
+      "head": "94d66a451692734bc421b70deb818d060600dbe5",
       "branch": "codex/6237-geonim-era",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -8587,14 +8585,18 @@
         "qa_observation": "846 passed plus1skip, and4+5 further tests; formatter-only QA failure"
       },
       "previous_heads": [
-        "58925fc5026c2a9c1531d945a7bdf71f47d6cf48"
+        "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
+        "c7e10a3acb70e486c16015833710327406b7c0b5"
       ],
       "external_delta_latest": {
-        "head": "e92f482ab6445353439327bf3a260b8c1fbbf78e",
-        "as_of": "2026-11-29 20:18 UTC",
-        "source": "worker_a",
-        "change": "External8-file update:7identical planned spec/formatter blobs, plus chip-test state retains searchResults. Preserve whole external commit; peer review and merge shared93e plus saved-scope fixture scroll.",
-        "cancelled_run_note": "Old shard4 cancelled due head update; no timeout inference"
+        "head": "94d66a451692734bc421b70deb818d060600dbe5",
+        "source": "worker_a exact blob verification",
+        "change": "One external import blank-line change; exactd934c6f0 blob matches reviewed93c0964d candidate. Preserve external local AST/hook verification attribution; no duplicate commit.",
+        "runs": {
+          "flutter": 46307816769,
+          "qa": 46307816752
+        },
+        "status": "Draft; current-head CI pending; old run cancelled by supersession"
       },
       "current_head_workflows": {
         "head": "c7e10a3acb70e486c16015833710327406b7c0b5",
@@ -8706,7 +8708,7 @@
       "number": 6334,
       "title": "מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288)",
       "url": "https://github.com/Otzaria/otzaria/pull/6334",
-      "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af",
+      "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
       "branch": "codex/6288-touch-selection-wip-20261129",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -8744,7 +8746,8 @@
         "status": "Draft; combined production/fixture repair and peer review in progress"
       },
       "previous_heads": [
-        "9cadd9a67cc331ab787291cd4ef1f0eb18025118"
+        "9cadd9a67cc331ab787291cd4ef1f0eb18025118",
+        "a86f7dd8c966062845cb94b409b7d0e6d72860af"
       ],
       "repair_update": {
         "as_of": "2026-11-29 20:26:12 UTC",
@@ -8850,6 +8853,33 @@
         "positive_controls": "Actual selection, extension and context menu on existing selection passed",
         "repair_contract": "Fixture-only adjustment requiring empty range and real positive scroll offset; preserve behavior assertions",
         "status": "Draft; remaining Flutter active"
+      },
+      "external_delta_latest": {
+        "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+        "source": "worker_c and root fresh metadata/body",
+        "change": "External tests fix3empty-selection expectations and actual scroll motion; add2real-touch protected-copy boundary controls. No external production change; preserve whole commit and local test reports with attribution.",
+        "runs": {
+          "flutter": 46307891105,
+          "qa": 46307891086
+        },
+        "status": "Draft; current-head CI pending; old run cancelled by supersession"
+      },
+      "readiness_hold": {
+        "type": "explicit_project_QA_before_Ready",
+        "source_url": "https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951",
+        "author": "dudua99",
+        "author_association": "MEMBER",
+        "created_at": "2026-11-29T20:05:00Z",
+        "verified_by_root_at": "2026-11-29 20:49:01 UTC",
+        "requirements": [
+          "Current-head complete CI and clean formatting",
+          "Clean base alignment after6290",
+          "Resolve relevant6309/5740 overlaps",
+          "Windows11 hardware touch verification with protected text"
+        ],
+        "available_evidence": "External contributor reports local combined tests and merge-tree analysis; preserve attribution and exact scope, no own local/hardware claim",
+        "unavailable_evidence": "Windows11 physical touch verification",
+        "decision": "Finish authorized implementation and CI, retain Draft until explicit acceptance requirements met; continue remaining issue campaign. No merge or base-change bypass authorized."
       }
     },
     {
@@ -15844,7 +15874,7 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 20:42:53 UTC",
+    "as_of": "2026-11-29 20:49:01 UTC",
     "managed_total": 64,
     "open_ready": 41,
     "open_draft": 4,
@@ -15859,12 +15889,12 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6333,
-        "head": "c7e10a3acb70e486c16015833710327406b7c0b5"
+        "head": "94d66a451692734bc421b70deb818d060600dbe5"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6334,
-        "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af"
+        "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -16270,12 +16300,14 @@
     },
     "worker_a_3200": {
       "issue": 3200,
-      "status": "Implementation and permission-contract peer review",
+      "status": "WIP backed up; tests being written; B reviews approval/backup, C reviews publication/printing; no PR/local execution claim",
       "owner": "worker_a",
       "as_of": "2026-11-29 19:52:21 UTC",
       "scope": "Opt-in PDF export through internal picker to folders approved with Safe-mode admin password; exclude Word/OS file explorer paths",
       "permission_contract": "Exclude folder grants from backup and injected restore. Approved-folder marker prevents ordinary device/directory replacement at same path; revalidate before staging and publication. No OS-level concurrent-parent-replacement guarantee claimed.",
-      "base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e"
+      "base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+      "head": "046aeef38108f72a9b2ff4bedc1a9d37a7bb941c",
+      "production_and_translation_files": 13
     },
     "worker_c_6308": {
       "issue": 6308,
