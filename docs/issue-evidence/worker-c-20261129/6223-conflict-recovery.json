@@ -1,0 +1,16 @@
+{
+  "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
+  "tree": "c94c18cba1c4008d5af912f11451cf2a3665bd37",
+  "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+  "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
+  "parents": [
+    "61c9a370d481ee153d973a00b7e841c698e26258",
+    "4779cc9c17e9fba0feda9831e351c040080378ad"
+  ],
+  "files": 20,
+  "exactOriginalBlobs": 12,
+  "contextAppliedFiles": 7,
+  "manualResolution": "compact toolbar preserves current36px/density/style and original Next/spaceEvenly",
+  "review": "pending B",
+  "localExecution": false
+}

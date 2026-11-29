@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29T14:29:55.090Z",
+  "updated_at": "2026-11-29T14:54:28.947Z",
   "queue": [
     6194,
     6174,
@@ -118,22 +118,24 @@
       "details": "Four bounded APIs: streamingZstd with approved-path/size/hash/atomic-target; per-plugin download progress/cancel preservingresume; constrained settings-card navigation; read-onlyattachedmetadata without network. Existing app.openUrl blocks otzaria scheme, so adding route alone insufficient. Need live currentSDK overlap/source review and security/lifecycle tests before implementation."
     },
     "2365": {
-      "issue": 2365,
+      "issue": "https://github.com/Otzaria/otzaria/issues/2365",
       "title": "[דיווח מהתוכנה] שינוי סימן בקלות",
       "state": "open",
       "assignees": [],
       "url": "https://github.com/Otzaria/otzaria/issues/2365",
       "comments": 2,
-      "outcome": "implementation_pending_executor",
-      "checked_at": "2026-11-29T09:58:21.872Z",
-      "evidence": [
-        "https://github.com/Otzaria/otzaria/issues/2365#issuecomment-7247384200"
-      ],
+      "outcome": "covered_by_external_pr_and_assigned",
+      "checked_at": "2026-11-29T14:31:12.643Z",
+      "evidence": "Live open issue assigned to Y-PLONI. PR explicitly Fixes #2365. Source patch adds title activation and showTextBookTocDialog with existing TocViewer/tree/index navigation, covering the requested current-location selector. PR remains externally owned; no duplicate implementation.",
       "details": "Location-title chooser missing; reuseTOC identities/search/current selection, preserve titlecopy. Existing closePaneAfterNavigation already crossplatform and waits scroll; callback must close chooser, not sidepane. Needs duplicateheading,nestedTOC,sidepaneopen/closed and cancellation controls.",
-      "status": "external_pr_coverage_to_verify",
+      "status": "covered_by_external_pr_and_assigned",
       "candidatePr": "https://github.com/Otzaria/otzaria/pull/6267",
       "candidateHead": "5b3b3c6ff09f4f6d532219272330c59f079a1cfa",
-      "note": "Root reports reader-title location selector implementation; verify scope before final covered classification."
+      "note": "Root reports reader-title location selector implementation; verify scope before final covered classification.",
+      "assignee": "Y-PLONI",
+      "pr": "https://github.com/Otzaria/otzaria/pull/6267",
+      "prHead": "5b3b3c6ff09f4f6d532219272330c59f079a1cfa",
+      "checkedAt": "2026-11-29T14:31:12.643Z"
     },
     "2445": {
       "issue": 2445,
@@ -1655,7 +1657,7 @@
       "issue": 6162,
       "state": "open",
       "assignees": [],
-      "outcome": "partial_ready_more_in_progress",
+      "outcome": "partially_delivered_remaining_work",
       "pr": 6251,
       "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
       "ready": true,
@@ -2020,6 +2022,15 @@
           "status": "decompose_remaining_controls",
           "details": "8/9 cover specific controls. Remaining bounded history count, toolbar commands, wheel/arrow speed and commentary spacing should be reviewed against existing settings; no arbitrary removal/expansion."
         }
+      },
+      "status": "partially_delivered_remaining_work",
+      "section8": {
+        "head": "8c2d4567f31a6e8a0c1b19aa5f58eeec684bacfa",
+        "branch": "codex/6162-commentators-navigation-reconstruction",
+        "status": "wip_peer_reviewed_no_execution_no_pr",
+        "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "l10nReview": "A verified two new entries and unchanged current base keys",
+        "next": "After existing CI/conflict repairs; include final support then Draft and actual CI"
       }
     },
     "6174": {
@@ -2133,60 +2144,36 @@
     }
   },
   "active_ci_review": {
-    "6268": {
-      "pr": "https://github.com/Otzaria/otzaria/pull/6268",
-      "status": "draft_ci_running",
-      "head": "cadb9b1d46934cf66d32aa17246e5d704d448961",
-      "tree": "1f2484966134061840ca7ae5aaa3c4e97a8dcaf5",
+    "6223": {
+      "head": "a8565f591692c98225f7f6cf6cefd8962fc32568",
+      "tree": "c94c18cba1c4008d5af912f11451cf2a3665bd37",
       "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-      "support": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
-      "featureTreeReviewed": "e31838d51cacce9fb4a7fccc555251ddce1719e2",
-      "review": "B verified both reader merges preserve source-only queries and heading endIndex; displayedSourceLink captured for each menu.",
-      "filesBeyondSupport": 13,
-      "priorRun": {
-        "head": "8b9902800eec9ed4ec04246874d892b9909aa6c1",
-        "id": 46269864594,
-        "failures": "17 assertions in the seven release contract files, corrected by current shared support."
-      },
-      "updated": "2026-11-29T14:29:55.090Z"
+      "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "parents": [
+        "61c9a370d481ee153d973a00b7e841c698e26258",
+        "4779cc9c17e9fba0feda9831e351c040080378ad"
+      ],
+      "files": 20,
+      "exactOriginalBlobs": 12,
+      "contextAppliedFiles": 7,
+      "manualResolution": "compact toolbar preserves current36px/density/style and original Next/spaceEvenly",
+      "review": "pending B",
+      "localExecution": false
+    },
+    "6268": {
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "status": "draft_ci_running",
+      "run": 46275286711,
+      "unchangedFeatureBlobs": 13,
+      "priorHead": "cadb9b1d46934cf66d32aa17246e5d704d448961",
+      "priorResult": "Windows, builds, analyze, goldens and four shards passed; only same artwork assertion and three-file formatter failure."
     },
     "6290": {
-      "pr": "https://github.com/Otzaria/otzaria/pull/6290",
+      "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
       "status": "draft_ci_running",
-      "head": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
-      "tree": "aa8e64c9ef84baef0da9f9ec6d0120ea69feec4d",
-      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-      "scope": "Shared signing paths, exact CI cleanup/spec support, and seven release contract test files; no workflow changes or knownRoots feature.",
-      "fileCount": 18,
-      "reviews": [
-        "A: signing paths, Bash bytes and three final deltas; B: original six support blobs and feature exclusion.",
-        "C and A: seven release contract changes; B: both current-base conflict resolutions.",
-        "Five original support blobs and seven release test blobs verified identical; settings documentation reapplied over keyToolsSortMode, all 21 base wiring test methods retained."
-      ],
-      "runs": [
-        {
-          "id": 46272873955,
-          "name": "Signing Guard",
-          "status": "running; Windows unit step active, other jobs success"
-        },
-        {
-          "id": 46272874145,
-          "name": "Flutter Tests",
-          "status": "running; run-ci gate passed"
-        },
-        {
-          "id": 46272874071,
-          "name": "Signing Native Smoke",
-          "status": "success"
-        },
-        {
-          "id": 46272874049,
-          "name": "Signing Real Artifacts Smoke",
-          "status": "success"
-        }
-      ],
-      "localExecution": "Unavailable; no local formatter/analyzer/test success claimed.",
-      "updated": "2026-11-29T14:29:55.090Z"
+      "run": 46275098055,
+      "priorHead": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
+      "priorResult": "All Flutter jobs except one artwork contract passed; signing all three platforms and both smoke workflows passed; exact formatter patch and artwork contract corrected."
     },
     "pr": 6201,
     "head": "a977a0cf4a094e98d61b509420f36afe198f11a1",
@@ -2842,13 +2829,33 @@
   },
   "additional_queue": {
     "6288": {
-      "status": "preflight_pending",
-      "url": "https://github.com/Otzaria/otzaria/issues/6288",
-      "title": "סימון טקסט במסך מגע",
-      "priority": "after current CI",
-      "coverageCandidates": [
-        5740
-      ]
+      "issue": "https://github.com/Otzaria/otzaria/issues/6288",
+      "status": "preflight_complete_reproduction_pending",
+      "open": true,
+      "assignees": [],
+      "comments": 0,
+      "checkedAt": "2026-11-29T14:32:16.266Z",
+      "requested": "Windows 11 finger touch cannot begin text selection with short or long press in reader; version 0.9.98+99803.",
+      "coverageChecks": [
+        {
+          "pr": 5740,
+          "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+          "outcome": "No demonstrated coverage for initial finger selection. PenSelectionGestures supportedDevices are stylus/invertedStylus only; preserve-selection long-press recognizer joins only on existing selection. AppSelectionArea still uses native touch toolbar only for Android/iOS, with Windows long-press context menu."
+        },
+        {
+          "pr": 6243,
+          "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
+          "outcome": "Preserves existing selection across tab changes; does not claim initial touch selection."
+        }
+      ],
+      "sources": [
+        "https://github.com/Otzaria/otzaria/blob/08880e14e2c7bc7937e4bc5b66c2a94369f670c3/lib/widgets/selection/pen_selection_gestures.dart",
+        "https://github.com/Otzaria/otzaria/blob/08880e14e2c7bc7937e4bc5b66c2a94369f670c3/lib/widgets/misc/app_selection_area.dart",
+        "https://github.com/Otzaria/otzaria/blob/08880e14e2c7bc7937e4bc5b66c2a94369f670c3/packages/otzaria_context_menu/lib/src/context_menu_gestures.dart"
+      ],
+      "next": "Reproduce initial finger long-press selection in real reader fixture with TargetPlatform.windows, keeping scrolling and existing-selection context menu controls. Research comment absent; not an implementation blocker by itself. Queue after current CI and 6162/8.",
+      "privateAdminReport": "Not accessed",
+      "noExecutionClaim": true
     }
   }
 }

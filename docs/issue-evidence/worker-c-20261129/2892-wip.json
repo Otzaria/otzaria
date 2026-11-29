@@ -1,8 +1,8 @@
 {
   "issue": 2892,
   "name": "codex/2892-heading-section-links",
-  "head": "cadb9b1d46934cf66d32aa17246e5d704d448961",
-  "tree": "1f2484966134061840ca7ae5aaa3c4e97a8dcaf5",
+  "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+  "tree": "5da63daa32309451522c3a7091de7a4524236e17",
   "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
   "files": [
     {
@@ -709,5 +709,18 @@
       "failures": "17 assertions in the seven release contract files, corrected by current shared support."
     },
     "updated": "2026-11-29T14:29:55.090Z"
+  },
+  "updated_at": "2026-11-29T14:54:28.947Z",
+  "supportHead": "4779cc9c17e9fba0feda9831e351c040080378ad",
+  "currentRuns": {
+    "Flutter": 46275286711,
+    "ReportingQA": 46275286726
+  },
+  "priorProof": {
+    "head": "cadb9b1d46934cf66d32aa17246e5d704d448961",
+    "run": 46273007582,
+    "windows": "success",
+    "singleFunctionalFailure": "same artwork contract fixed in4779",
+    "QA": "three exact formatter deltas fixed in581c"
   }
 }

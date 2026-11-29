@@ -1,6 +1,6 @@
 {
-  "head": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
-  "tree": "aa8e64c9ef84baef0da9f9ec6d0120ea69feec4d",
+  "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+  "tree": "96675149bfb84c64c7c33ad6b6ed388679971fcb",
   "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
   "files": [
     {
@@ -128,5 +128,70 @@
     "updated": "2026-11-29T14:29:55.090Z"
   },
   "noLocalExecution": true,
-  "at": "2026-11-29T14:29:55.090Z"
+  "at": "2026-11-29T14:54:28.947Z",
+  "previousHead": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
+  "currentRuns": {
+    "Flutter": 46275098055,
+    "Signing": 46275098008,
+    "NativeSmoke": 46275098054,
+    "RealArtifacts": 46275098145
+  },
+  "knownFailureResolution": {
+    "formatterCommit": "581c6d46b86388de95d4bd4b92e724274b723566",
+    "artworkCommit": "4779cc9c17e9fba0feda9831e351c040080378ad",
+    "review": "C read actual two workflows; job-local fetch-before-compile and removal controls preserved; no workflow edits",
+    "pathsSince2a": [
+      {
+        "path": "test/installer/installer_scripts_test.dart",
+        "sha": "fe62460861a8133e0ccd2272686e4b395884a402"
+      },
+      {
+        "path": "test/installer/release_packaging_test.dart",
+        "sha": "ed9c7c5f76a41a617b1876631fa1c973144bd05a"
+      },
+      {
+        "path": "test/release/android_release_workflow_test.dart",
+        "sha": "7c7c0bcf5388511cea8468f38770197639bd5e10"
+      }
+    ]
+  },
+  "priorHeadProof": {
+    "head": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
+    "run": 46272873955,
+    "jobs": [
+      {
+        "id": 141377556286,
+        "platform": "Windows",
+        "total": 237,
+        "skipped": 1,
+        "failed": 0
+      },
+      {
+        "id": 141377556243,
+        "platform": "macOS",
+        "total": 237,
+        "skipped": 2,
+        "failed": 0
+      },
+      {
+        "id": 141377556320,
+        "platform": "Linux",
+        "total": 237,
+        "skipped": 2,
+        "failed": 0
+      }
+    ],
+    "newPathTests": 10,
+    "realUnicodeTest": "passed on all 3",
+    "originalMacosPasswordTest": "passed on all 3",
+    "bashWorkflowSyntax": "passed on all 3",
+    "remaining": "Flutter final-head CI"
+  },
+  "priorFlutter": {
+    "head": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
+    "run": 46272874145,
+    "failedJob": 141377519294,
+    "uniqueFailure": "assistant art fetch syntax in signing_native_smoke",
+    "othersPassed": true
+  }
 }
