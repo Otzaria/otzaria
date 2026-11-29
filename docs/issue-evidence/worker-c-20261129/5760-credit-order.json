@@ -8,7 +8,7 @@
   "base": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
   "file": "ForDB/book_banners.csv",
   "blob": "2dc878312bd83c0e264a91808b1f2d67cbfb92e2",
-  "status": "draft_ci_pending",
+  "status": "ready",
   "scope": "Credit order only, all names retained, Refs",
   "proof": {
     "dataRows": 431,
@@ -32,5 +32,23 @@
     "result": "clean",
     "scope": "Independent source/CSV parsing:431rows,944lines,1cell112; permission comment; no overlap1708-1715. No runtime."
   },
-  "ci_contract": "Existing Validate ForDB book names invokes real Kotlin applyBookNotices on copied released DB. Not yet run locally; final-head CI pending."
+  "ci_contract": "Existing Validate ForDB book names invokes real Kotlin applyBookNotices on copied released DB. Not yet run locally; final-head CI pending.",
+  "ci": {
+    "python": {
+      "run": 46268924996,
+      "job": 141365161408,
+      "passed": 315,
+      "skipped": 2
+    },
+    "fordb": {
+      "run": 46268924990,
+      "job": 141365160739,
+      "validatorTests": 216,
+      "downloadTests": 19,
+      "realConsumer": "validateForDbInputs",
+      "conclusion": "success",
+      "candidateArchiveSha256": "01ddd0d77939328db8f1fb8b08e36649de47c096b11cc260a4412eb6c5ac591d"
+    },
+    "localExecution": false
+  }
 }

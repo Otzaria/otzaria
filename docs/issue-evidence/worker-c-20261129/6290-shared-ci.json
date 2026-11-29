@@ -1,0 +1,86 @@
+{
+  "at": "2026-11-29T14:06:00Z",
+  "currentPr": 6290,
+  "currentHead": "cb0cc5a38daa976f9a26193b30dddd8307fe605d",
+  "newCandidate": "e2d403e7fea9eba5e81255fc9906038ff9087232",
+  "wipBranch": "codex/ci-signing-paths-wip",
+  "signingOriginal": {
+    "run": 46268795103,
+    "windowsJob": 141365035803,
+    "tests": 87,
+    "conclusion": "success",
+    "macosAndLinux": "success"
+  },
+  "newBaseFailure": {
+    "jobs": [
+      141366705992,
+      141366491182
+    ],
+    "tests": 155,
+    "failures": 4,
+    "errors": 11,
+    "skipped": 1,
+    "root": "MSYS GnuPG interprets native Windows absolute paths as relative; separate unqualified Bash executable in test",
+    "macosScriptStillPasses": true
+  },
+  "baseFlutterFailures": [
+    {
+      "job": 141364867310,
+      "test": "spec generator freshness"
+    },
+    {
+      "job": 141364894606,
+      "test": "plugin_spec_freshness"
+    },
+    {
+      "job": 141364894639,
+      "test": "settings_repository_all_keys",
+      "actual": "keyAttachedLibraryPortableMigration deliberately excluded"
+    },
+    {
+      "job": 141364894563,
+      "test": "main_window_attached_book_reveal tearDownAll",
+      "error": "Windows open directory handle"
+    }
+  ],
+  "newCandidateTests": {
+    "unitControls": 10,
+    "realUnicodeEndToEnd": 1,
+    "existingAssertions": "unchanged",
+    "localExecution": false
+  },
+  "scope": "pending final A review; B verified six exact CI-support blobs without knownRoots. Awaiting known installer/release test-contract corrections owned by B and shard3 diagnosis owned by A before PR ref update.",
+  "newTree": "ca14d3c40e969eaf4c14c395cfd7aa2f14feb9b7",
+  "sharedCiFiles": [
+    {
+      "path": "lib/app_scope/external_activation_service.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "1c95fea60cee4c8b87836b621c4b2e57bc61708e"
+    },
+    {
+      "path": "lib/settings/engine/settings_repository.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "7ef7e413f396a775ed0d718b8bc0701dea5b3d86"
+    },
+    {
+      "path": "test/app_scope/external_activation_service_test.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f218d65ba0bc3cfe5adccd5673cdcb6e89b3f7d2"
+    },
+    {
+      "path": "test/navigation/main_window_attached_book_reveal_test.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "92b700cc2c7d6e586c96cf67c956b630e52f3f25"
+    },
+    {
+      "path": "test/settings/engine/settings_repository_all_keys_test.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "8d0989e09a641f32b58c2766e1467af1fc165687"
+    }
+  ]
+}
