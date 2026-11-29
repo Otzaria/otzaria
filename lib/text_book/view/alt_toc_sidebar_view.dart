@@ -1,3 +1,4 @@
+import 'package:otzaria/utils/navigation/book_opening_policy.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/text_book_messages.dart';
 
@@ -840,17 +841,19 @@ class _AltTocSidebarViewState extends State<AltTocSidebarView>
       );
     } else {
       context.read<TabsBloc>().add(
-        OpenOrFocusTab(
-          TextBookTab(
-            book: TextBook(
-              title: link.path2,
-              categoryId: link.targetCategoryId,
-              fileType: link.targetFileType,
-              filePath: link.path2,
+        bookOpeningEvent(
+          OpenOrFocusTab(
+            TextBookTab(
+              book: TextBook(
+                title: link.path2,
+                categoryId: link.targetCategoryId,
+                fileType: link.targetFileType,
+                filePath: link.path2,
+              ),
+              index: link.index2,
             ),
-            index: link.index2,
+            insertAdjacent: true,
           ),
-          insertAdjacent: true,
         ),
       );
       context.read<NavigationBloc>().add(

@@ -133,6 +133,8 @@ class SettingsState extends Equatable {
 
   bool get backupIncludesAllSections => backupSections.values.every((v) => v);
 
+  final bool openBooksInNewTab;
+
   /// מיקום כרטיסיות העיון: `top` ברצועת הכותרת, `side` בעמודה אנכית.
   final String readingTabsPlacement;
   final double readingTabsColumnWidth;
@@ -214,6 +216,7 @@ class SettingsState extends Equatable {
     this.splitedView = true,
     this.libraryPath = '',
     this.hebrewBooksPath = '',
+    this.openBooksInNewTab = false,
     this.readingTabsPlacement = SettingsRepository.readingTabsPlacementTop,
     this.readingTabsColumnWidth =
         SettingsRepository.defaultReadingTabsColumnWidth,
@@ -344,6 +347,7 @@ class SettingsState extends Equatable {
     bool? splitedView,
     String? libraryPath,
     String? hebrewBooksPath,
+    bool? openBooksInNewTab,
     String? readingTabsPlacement,
     double? readingTabsColumnWidth,
     bool? readingTabsColumnCollapsed,
@@ -447,6 +451,7 @@ class SettingsState extends Equatable {
       splitedView: splitedView ?? this.splitedView,
       libraryPath: libraryPath ?? this.libraryPath,
       hebrewBooksPath: hebrewBooksPath ?? this.hebrewBooksPath,
+      openBooksInNewTab: openBooksInNewTab ?? this.openBooksInNewTab,
       readingTabsPlacement: readingTabsPlacement ?? this.readingTabsPlacement,
       readingTabsColumnWidth:
           readingTabsColumnWidth ?? this.readingTabsColumnWidth,
@@ -546,6 +551,7 @@ class SettingsState extends Equatable {
     splitedView,
     libraryPath,
     hebrewBooksPath,
+    openBooksInNewTab,
     readingTabsPlacement,
     readingTabsColumnWidth,
     readingTabsColumnCollapsed,

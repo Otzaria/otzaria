@@ -542,6 +542,15 @@ class UpdateFullscreenAutoHideToolbar extends SettingsEvent {
   List<Object?> get props => [autoHide];
 }
 
+class UpdateOpenBooksInNewTab extends SettingsEvent {
+  final bool enabled;
+
+  const UpdateOpenBooksInNewTab(this.enabled);
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
 class UpdateReadingTabsPlacement extends SettingsEvent {
   final String placement;
 
