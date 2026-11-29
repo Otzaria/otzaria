@@ -9,6 +9,7 @@ import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' show HolyNameStyle;
 import 'package:crypto/crypto.dart';
+
 import 'dart:convert';
 
 class SettingsRepository {
@@ -187,6 +188,8 @@ class SettingsRepository {
   static const String keyAttachedLibraries = 'key-attached-libraries';
   static const String keyAttachedLibraryFolders =
       'key-attached-library-folders';
+  static const String keyAttachedLibraryPortableMigration =
+      'attached-libraries-portable-migration';
   static const String keyAttachedLibraryPendingUpdates =
       'key-attached-library-pending-updates';
   static const String keyLastAttachedLibraryUpdateCheck =
@@ -249,6 +252,9 @@ class SettingsRepository {
   /// CSV של סדר הכלים המובנים שהמשתמש קבע. הסדר משמעותי — אינו ממוין.
   static const String keyBuiltInToolsOrder = 'key-builtin-tools-order';
 
+  /// מצב התצוגה במשגר, בנפרד מסדר הגרירה האישי.
+  static const String keyToolsSortMode = 'key-tools-sort-mode';
+
   // Protected Mode Settings
   static const String keyProtectedModeEnabled = 'key-protected-mode-enabled';
   static const String keyProtectedModePasswordHash =
@@ -299,11 +305,12 @@ class SettingsRepository {
       'key-calendar-ics-subscriptions';
   static const String keySettingsLanguage = 'key-settings-language';
 
-  /// כל מפתחות ההגדרות המוצהרים במחלקה זו.
+  /// מפתחות ההגדרות המוצהרים במחלקה זו, ללא יומן ההעברה הפנימי.
   ///
   /// משמש כרשת ביטחון לגיבוי כשלא ניתן לסרוק את ה-Hive box ישירות (ראה
   /// [BackupService.backupSettingsFromKeys]). `settings_repository_all_keys_test`
-  /// נכשל אם מפתח חדש הוגדר כאן ולא נוסף לרשימה — אחרת הוא נשמט מהגיבוי בשקט.
+  /// נכשל אם מפתח הגדרות חדש לא נוסף לרשימה. מצב ההעברה המקומי שב-
+  /// [keyAttachedLibraryPortableMigration] אינו הגדרה ניידת ואינו מגובה.
   static const List<String> allKeys = [
     keyDarkMode,
     keyFollowSystemTheme,
@@ -420,6 +427,7 @@ class SettingsRepository {
     keyBundledPluginsUpgradeCheckedVersion,
     keyBuiltInToolsPinnedToNavRail,
     keyBuiltInToolsOrder,
+    keyToolsSortMode,
     keyProtectedModeEnabled,
     keyProtectedModePasswordHash,
     keyCalendarNotificationsEnabled,

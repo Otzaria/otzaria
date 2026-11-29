@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_store.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_portability.dart';
 import 'package:otzaria/find_ref/repository/attached_find_ref_worker.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
@@ -38,6 +39,17 @@ class AttachedLibraryRegistry {
   /// מונע פתיחת SQLite סינכרונית לפני חשיפת החלון הראשי.
   static Future<void> Function() startupGate = _noGate;
   static Future<void> _noGate() async {}
+
+  static bool get pathsPending => AttachedLibraryPortability.instance.hasPending;
+
+  /// ממתין לשמירה ולפרסום לפני שקורא לוכד נתיב לפתיחה ברקע.
+  static Future<void> waitForPortablePaths() async {
+    if (!pathsPending) return;
+    await startupGate();
+    if (pathsPending) {
+      throw StateError('Attached library paths are awaiting relocation');
+    }
+  }
 
   /// בדיקת פתיחה ב-isolate לפני החיבור ב-main isolate: פתיחה של קובץ מת
   /// חוסמת את ה-thread, ו-timeout של Dart אינו עוזר שם.
@@ -82,6 +94,7 @@ class AttachedLibraryRegistry {
 
   /// הרשימה, או null כשהערך השמור פגום ולא הוחלף מאז ב-[update].
   List<AttachedLibrary>? get librariesIfKnown {
+    if (pathsPending) return null;
     final list = libraries;
     return _storeUnreadable ? null : list;
   }
@@ -96,8 +109,9 @@ class AttachedLibraryRegistry {
 
   /// המסדים שספריהם מוצגים בעץ הספרייה, לפי הסדר.
   List<AttachedLibrary> get visibleLibraries => [
-    for (final library in libraries)
-      if (library.isVisibleInLibrary) library,
+    if (!pathsPending)
+      for (final library in libraries)
+        if (library.isVisibleInLibrary) library,
   ];
 
   /// המסד התקין שה-slug שלו [slug].
@@ -107,7 +121,9 @@ class AttachedLibraryRegistry {
 
   /// נתיב הקובץ של מסד [source], או null כשאינו מסד מצורף רשום.
   String? pathFor(BookSource source) =>
-      source is AttachedBookSource ? libraryFor(source.slug)?.path : null;
+      !pathsPending && source is AttachedBookSource
+      ? libraryFor(source.slug)?.path
+      : null;
 
   /// מחליף את הרשימה. חיבור למסד שנתיבו או מצבו השתנה נסגר.
   void update(List<AttachedLibrary> libraries) {
@@ -139,8 +155,9 @@ class AttachedLibraryRegistry {
     if (!_engineSyncEnabled) return Future.value();
     return _enqueueEngine(() async {
       final wanted = {
-        for (final library in libraries)
-          if (library.isOk) library.slug: (library.path, library.immutable),
+        if (!pathsPending)
+          for (final library in libraries)
+            if (library.isOk) library.slug: (library.path, library.immutable),
       };
       for (final slug in _engineSources.keys.toList()) {
         if (wanted[slug] != _engineSources[slug]) await _unconfigure(slug);
@@ -211,14 +228,16 @@ class AttachedLibraryRegistry {
   }
 
   /// המאגר של מסד [slug], או null כשהמסד אינו תקין או שהקובץ אינו נגיש.
-  Future<SeforimRepository?> repositoryFor(String slug) {
+  Future<SeforimRepository?> repositoryFor(String slug) async {
+    await startupGate();
+    await waitForPortablePaths();
     final library = libraryFor(slug);
-    if (library == null) return Future.value();
+    if (library == null) return null;
     final open = _open[slug];
     if (open != null && open.path == library.path) {
       open.lastUsed = DateTime.now();
       _scheduleIdleCheck();
-      return Future.value(open.repository);
+      return open.repository;
     }
     // גוף בלוק: callback שמחזיר את ה-Future שהוסר היה ממתין לעצמו לנצח.
     return _opening[slug] ??= _openLibrary(library).whenComplete(() {
@@ -232,7 +251,6 @@ class AttachedLibraryRegistry {
       : Future.value();
 
   Future<SeforimRepository?> _openLibrary(AttachedLibrary library) async {
-    await startupGate();
     if (!await _preflight(library)) return null;
     final database = MyDatabase.untrusted(
       library.path,

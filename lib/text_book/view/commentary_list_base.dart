@@ -22,6 +22,7 @@ import 'package:otzaria/book_common/selection/commentary_selection.dart';
 import 'package:otzaria/book_common/selection/commentary_copy_guard.dart';
 import 'package:otzaria/book_common/utils/commentary_search_results.dart';
 import 'package:otzaria/book_common/utils/commentary_flat_items.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:flutter/gestures.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -2117,7 +2118,9 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                 if (state.linksLoading && !noCommentatorsAtAll) {
                   return Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(16.0),
+                      padding: EdgeInsets.all(
+                        AppDensity.of(context).spacing(AppTokens.spaceMD),
+                      ),
                       child: Text(
                         'טוען מפרשים...',
                         style: TextStyle(
@@ -2459,7 +2462,9 @@ class CommentaryListBaseState extends State<CommentaryListBase>
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.all(8.0),
+                padding: EdgeInsets.all(
+                  AppDensity.of(context).spacing(AppTokens.spaceSM),
+                ),
                 child: _showSearchField
                     ? _buildSearchFieldRow()
                     : _buildButtonsRow(selectedCommentators),
@@ -2474,7 +2479,9 @@ class CommentaryListBaseState extends State<CommentaryListBase>
               // כפתור גלובלי מעל הרשימה
               if (selectedCommentators.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.all(8.0),
+                  padding: EdgeInsets.all(
+                    AppDensity.of(context).spacing(AppTokens.spaceSM),
+                  ),
                   child: Align(
                     alignment: Alignment.centerRight,
                     child: IconButton(
@@ -2505,9 +2512,12 @@ class CommentaryListBaseState extends State<CommentaryListBase>
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: 4, // מציג 4 שלדים של פרשנויות
-      itemBuilder: (context, index) => const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        child: Column(
+      itemBuilder: (context, index) => Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: 16.0,
+          vertical: AppDensity.of(context).spacing(AppTokens.spaceSMD),
+        ),
+        child: const Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // כותרת הפרשן

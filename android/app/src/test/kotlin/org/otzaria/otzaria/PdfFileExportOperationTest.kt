@@ -19,12 +19,17 @@ class PdfFileExportOperationTest {
         var onCreate: () -> String = { "content://fixture/new-copy" }
         var onOpen: () -> OutputStream = { object : OutputStream() { override fun write(value: Int) {} } }
         var onDelete: () -> Boolean = { true }
+        val deletedDocuments = mutableListOf<String>()
         var onName: () -> String? = { "עותק (2).pdf" }
 
         override fun create(): String { events.add("create"); return onCreate() }
         override fun displayName(document: String): String? = onName()
         override fun openOutput(document: String): OutputStream { events.add("open"); return onOpen() }
-        override fun delete(document: String): Boolean { events.add("delete"); return onDelete() }
+        override fun delete(document: String): Boolean {
+            events.add("delete")
+            deletedDocuments.add(document)
+            return onDelete()
+        }
     }
 
     private fun source(store: Store, bytes: ByteArray = byteArrayOf(1, 2, 3)): PdfFileExportSource =
@@ -79,6 +84,26 @@ class PdfFileExportOperationTest {
         assertEquals("source_open_failed", result.errorCode)
         assertTrue(store.events.isEmpty())
         assertNull(result.residualDocument)
+    }
+
+    @Test fun cancellationAfterCreatingACopyPreservesThePreviouslyExistingDocument() {
+        val operation = PdfFileExportOperation(id)
+        val existing = "content://fixture/document.txt"
+        val copy = "content://fixture/document (1).txt"
+        val documents = mutableSetOf(existing)
+        val store = Store()
+        store.onCreate = {
+            documents.add(copy)
+            operation.cancel()
+            copy
+        }
+        store.onDelete = { documents.remove(copy) }
+        val result = PdfFileExportWorker.export(operation, { source(store) }, store)
+        assertEquals("cancelled", result.status)
+        assertEquals("deleted", result.cleanupStatus)
+        assertEquals(setOf(existing), documents)
+        assertEquals(listOf(copy), store.deletedDocuments)
+        assertEquals(listOf("create", "source-close", "delete"), store.events)
     }
 
     @Test fun cancellationBeforeStartNeverOpensTheSource() {

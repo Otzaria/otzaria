@@ -9,8 +9,10 @@ import 'dart:io';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:logging/logging.dart';
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_portability.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_probe.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -2064,6 +2066,154 @@ void main() {
       },
     );
 
+    test('גיבוי משמר ערכי רשימות מסדים כפי שנשמרו', () async {
+      const libraries = SettingsRepository.keyAttachedLibraries;
+      const folders = SettingsRepository.keyAttachedLibraryFolders;
+      await Settings.setValue(libraries, {'legacy': 4});
+      await Settings.setValue(folders, [7]);
+
+      final backup = await BackupService.createBackup(
+        includeSettings: true,
+        includeBookmarks: false,
+        includeHistory: false,
+        includeNotes: false,
+        includeWorkspaces: false,
+        includeShamorZachor: false,
+        includePlugins: false,
+      );
+      final data = jsonDecode(await File(backup.path).readAsString()) as Map;
+      final settings = data['settings'] as Map;
+      expect(settings[libraries], {'legacy': 4});
+      expect(settings[folders], [7]);
+    });
+
+    test('יומן העברת מסדים פנימי אינו מיוצא או משוחזר', () async {
+      const journal = SettingsRepository.keyAttachedLibraryPortableMigration;
+      expect(BackupService.isPortableSettingKey(journal), isFalse);
+      const localMetadata = 'root:/my-portable-drive';
+      await Settings.setValue(journal, localMetadata);
+
+      final backup = await BackupService.createBackup(
+        includeSettings: true,
+        includeBookmarks: false,
+        includeHistory: false,
+        includeNotes: false,
+        includeWorkspaces: false,
+        includeShamorZachor: false,
+        includePlugins: false,
+      );
+      final data = jsonDecode(await File(backup.path).readAsString()) as Map;
+      final settings = data['settings'] as Map;
+      expect(settings.containsKey(journal), isFalse);
+      settings[journal] = 'foreign journal';
+      await File(backup.path).writeAsString(jsonEncode(data));
+      await BackupService.restoreFromBackup(backup.path);
+
+      expect(Settings.getValue<String>(journal), localMetadata);
+    });
+
+    test('שחזור גיבוי מחליף רשומות אחרי השלמת העברה מקומית', () async {
+      final previous = AttachedLibraryPortability.instance;
+      final portability = AttachedLibraryPortability();
+      AttachedLibraryPortability.instance = portability;
+      addTearDown(() => AttachedLibraryPortability.instance = previous);
+      final oldRoot = p.join(tempDir.path, 'old');
+      final currentRoot = p.join(tempDir.path, 'current');
+      final archivedPath = p.join(oldRoot, 'archived.db');
+      Future<void> save(String path) => Settings.setValue(
+        SettingsRepository.keyAttachedLibraries,
+        jsonEncode([
+          {'slug': 'extra', 'path': path},
+        ]),
+      );
+
+      await save(archivedPath);
+      final backup = await BackupService.createBackup(
+        includeSettings: true,
+        includeBookmarks: false,
+        includeHistory: false,
+        includeNotes: false,
+        includeWorkspaces: false,
+        includeShamorZachor: false,
+        includePlugins: false,
+      );
+
+      await save(p.join(oldRoot, 'local.db'));
+      await portability.recordMove(oldRoot, currentRoot);
+      await BackupService.restoreFromBackup(backup.path);
+
+      expect(registry.libraries.single.path, archivedPath);
+      expect(portability.hasPending, isFalse);
+    });
+
+    test('גיבוי שמתחיל באמצע שחזור קורא זוג הגדרות שלם', () async {
+      final writer = _PausingFolderWriteCache();
+      await Settings.init(cacheProvider: writer);
+      addTearDown(writer.release);
+
+      const librariesKey = SettingsRepository.keyAttachedLibraries;
+      const foldersKey = SettingsRepository.keyAttachedLibraryFolders;
+      final archivedFolder = p.join(tempDir.path, 'archived');
+      final localFolder = p.join(tempDir.path, 'local');
+      String dbPath(String folder) => p.join(folder, 'extra.db');
+
+      Future<void> save(String folder) async {
+        await Settings.setValue(
+          librariesKey,
+          jsonEncode([
+            {'slug': 'extra', 'path': dbPath(folder)},
+          ]),
+        );
+        await Settings.setValue(foldersKey, jsonEncode([folder]));
+      }
+
+      Future<String> backup() async => (await BackupService.createBackup(
+        includeSettings: true,
+        includeBookmarks: false,
+        includeHistory: false,
+        includeNotes: false,
+        includeWorkspaces: false,
+        includeShamorZachor: false,
+        includePlugins: false,
+      )).path;
+
+      await save(archivedFolder);
+      final archive = await backup();
+      await save(localFolder);
+
+      writer.pauseNextFolderWrite = true;
+      final restoring = BackupService.restoreFromBackup(archive);
+      await writer.folderWriteStarted.future;
+      expect(Settings.getValue<String>(librariesKey), contains(archivedFolder));
+      expect(Settings.getValue<String>(foldersKey), jsonEncode([localFolder]));
+
+      final backupStarted = Completer<void>();
+      final previousLevel = Logger.root.level;
+      Logger.root.level = Level.INFO;
+      final subscription = Logger.root.onRecord.listen((record) {
+        if (!backupStarted.isCompleted &&
+            record.message.startsWith('Creating backup at:')) {
+          backupStarted.complete();
+        }
+      });
+      addTearDown(() async {
+        await subscription.cancel();
+        Logger.root.level = previousLevel;
+      });
+
+      final creating = backup();
+      await backupStarted.future.timeout(const Duration(seconds: 5));
+      await Future<void>.delayed(Duration.zero);
+      writer.release();
+      final result = await creating;
+      await restoring;
+
+      final data = jsonDecode(await File(result).readAsString()) as Map;
+      final settings = data['settings'] as Map;
+      expect(settings[librariesKey], contains(archivedFolder));
+      expect(settings[foldersKey], jsonEncode([archivedFolder]));
+    });
+
     test('a pinned update key in the archive is not trusted', () async {
       final missingPath = p.join(tempDir.path, 'gone', 'lib.db');
       await Settings.setValue<String>(
@@ -2231,4 +2381,25 @@ class _SpyFile implements File {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnsupportedError('$invocation');
+}
+
+class _PausingFolderWriteCache extends HiveCache {
+  bool pauseNextFolderWrite = false;
+  final folderWriteStarted = Completer<void>();
+  final _released = Completer<void>();
+
+  void release() {
+    if (!_released.isCompleted) _released.complete();
+  }
+
+  @override
+  Future<void> setObject<T>(String key, T? value) async {
+    if (pauseNextFolderWrite &&
+        key == SettingsRepository.keyAttachedLibraryFolders) {
+      pauseNextFolderWrite = false;
+      folderWriteStarted.complete();
+      await _released.future;
+    }
+    await super.setObject(key, value);
+  }
 }

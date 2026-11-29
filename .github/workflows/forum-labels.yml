@@ -1,5 +1,9 @@
 name: Apply forum labels
 
+# מתייג issue שנפתח בידי הבוט של הפורום או של האתר לפי הסימון בגוף ה-issue.
+# אבטחה: רק מחבר מוכר (הבוט), רק באירוע opened, ורק תוויות סיווג מרשימה סגורה.
+# תוויות תפעוליות (run-ci, automerge, goldens-approved, ui-baseline וכו') לעולם לא נוספות מכאן,
+# ותווית שאינה ברשימה לא נוצרת בריפו.
 on:
   issues:
     types: [opened]
@@ -9,22 +13,54 @@ permissions:
 
 jobs:
   label:
-    # בלי הסימון אין מה לעשות - מדלגים בלי לתפוס רנר מהתור.
-    if: contains(github.event.issue.body, '-labels:')
+    # בלי הסימון, או כשהמחבר אינו הבוט, אין מה לעשות - מדלגים בלי לתפוס רנר מהתור.
+    if: >-
+      contains(github.event.issue.body, '-labels:') &&
+      contains(fromJSON('["OtzariaBot","otzaria-bot[bot]"]'), github.event.issue.user.login) &&
+      github.event.issue.user.login == github.event.sender.login
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - uses: actions/github-script@v9.0.0
         with:
           script: |
-            const body = context.payload.issue.body || '';
-            const match = body.match(/<!--\s*(?:forum|app)-labels:\s*([^>]*?)\s*-->/);
-            if (!match) return;
-            const labels = match[1].split(',').map(s => s.trim()).filter(Boolean).slice(0, 10);
-            if (!labels.length) return;
+            // Accounts allowed to request labels via the marker (forum bridge user and the site's GitHub App).
+            const MARKER_KIND_BY_AUTHOR = new Map([
+              ['otzariabot', 'forum'],
+              ['otzaria-bot[bot]', 'app'],
+            ]);
+            // Categorization labels only. Everything else in the marker is ignored.
+            const ALLOWED = {
+              forum: new Set(['from-forum']),
+              app: new Set([
+                'from-app', 'auto-report', 'bug', 'crash', 'performance', 'suggestion',
+                'platform:windows', 'platform:macos', 'platform:linux', 'platform:android', 'platform:ios', 'platform:other',
+              ]),
+            };
+            const payload = context.payload;
+            const issue = payload.issue || {};
+            const author = String(issue.user?.login || '').toLowerCase();
+            const sender = String(payload.sender?.login || '').toLowerCase();
+            if (payload.action !== 'opened') return core.info(`ignored: action ${payload.action}`);
+            if (issue.pull_request) return core.info('ignored: pull request');
+            const expectedKind = MARKER_KIND_BY_AUTHOR.get(author);
+            if (!expectedKind || sender !== author) {
+              return core.notice(`ignored: marker from untrusted author/actor (${author || '?'} / ${sender || '?'})`);
+            }
+            const body = issue.body || '';
+            // Linear-time pattern: no two adjacent quantifiers overlap (the body includes forum users' text).
+            const markers = [...body.matchAll(/<!--\s*(forum|app)-labels:([^>]*)-->/g)];
+            if (markers.length !== 1) return core.info(`ignored: ${markers.length} label markers (need exactly 1)`);
+            const [, kind, list] = markers[0];
+            if (kind !== expectedKind) return core.info(`ignored: ${author} cannot request ${kind} labels`);
+            const requested = list.split(',').map((s) => s.trim()).filter(Boolean);
+            const labels = [...new Set(requested.filter((l) => ALLOWED[kind].has(l)))].slice(0, 10);
+            const rejected = requested.filter((l) => !ALLOWED[kind].has(l));
+            if (rejected.length) core.warning(`rejected labels not in the ${kind} allowlist: ${rejected.join(', ')}`);
+            if (!labels.length) return core.info('no allowed labels');
             await github.rest.issues.addLabels({
               owner: context.repo.owner,
               repo: context.repo.repo,
-              issue_number: context.payload.issue.number,
+              issue_number: issue.number,
               labels,
             });

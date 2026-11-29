@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:math';
+
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
@@ -15,6 +16,7 @@ import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
 import 'package:otzaria/tabs/models/pdf_commentators_tab.dart';
@@ -776,14 +778,17 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     // pinpoint מקבל קדימות על highlightText/permanentHighlightLine.
     final pinpoint = incomingTab.pinpointHighlight;
     final String effectiveHighlight;
+    final TextHighlightRange? effectiveRange;
     final int? effectiveLine;
     if (pinpoint != null && pinpoint.isNotEmpty) {
       effectiveHighlight = pinpoint;
+      effectiveRange = null;
       effectiveLine =
           incomingTab.pinpointHighlightSectionIndex ?? incomingTab.index;
     } else if (incomingTab.highlightText.isNotEmpty ||
         incomingTab.permanentHighlightLine != null) {
       effectiveHighlight = incomingTab.highlightText;
+      effectiveRange = incomingTab.highlightRange;
       effectiveLine = incomingTab.permanentHighlightLine;
     } else {
       return;
@@ -793,6 +798,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       targetText.bloc.add(
         ApplyMarkHighlight(
           highlightText: effectiveHighlight,
+          highlightRange: effectiveRange,
           permanentHighlightLine: effectiveLine,
         ),
       );
