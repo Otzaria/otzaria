@@ -126,6 +126,7 @@ jobs:
       CREATE_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos }}
     outputs:
       release_id: ${{ steps.draft.outputs.id }}
+      sign_release: ${{ steps.draft.outputs.sign_release }}
       tag: ${{ steps.version.outputs.tag }}
       title: ${{ steps.version.outputs.title }}
       version: ${{ steps.version.outputs.version }}
@@ -162,6 +163,7 @@ jobs:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
           RELEASE_TITLE: ${{ steps.version.outputs.title }}
           BUILD_SHA: ${{ needs.bump_version.outputs.sha }}
+          SIGN_RELEASE: ${{ secrets.RELEASE_GPG_PRIVATE_SUBKEY != '' }}
         run: |
           set -euo pipefail
           releases="repos/${{ github.repository }}/releases"
@@ -208,6 +210,7 @@ jobs:
           done
           echo "Created the draft release $id for $RELEASE_TAG"
           echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "sign_release=$SIGN_RELEASE" >> "$GITHUB_OUTPUT"
 
   # הספרייה ואינדקס החיפוש המוכן, כשני נכסים נפרדים שהמתקינים הרגילים של Windows
   # וחבילת Android המלאה פורסים מהחלקים שלצדם. אינם תלויים באפליקציה, ולכן נארזים
@@ -345,7 +348,7 @@ jobs:
       # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
       # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
       - name: Attest the uploaded release assets
-        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        if: needs.prepare_release.outputs.sign_release == 'true' && vars.ATTESTATIONS != 'off'
         uses: ./.github/actions/attest-release-record
         with:
           records: release-record
@@ -882,7 +885,7 @@ jobs:
       # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
       # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
       - name: Attest the uploaded release assets
-        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        if: needs.prepare_release.outputs.sign_release == 'true' && vars.ATTESTATIONS != 'off'
         uses: ./.github/actions/attest-release-record
         with:
           records: release-record
@@ -1255,7 +1258,7 @@ jobs:
       # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
       # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
       - name: Attest the uploaded release assets
-        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        if: needs.prepare_release.outputs.sign_release == 'true' && vars.ATTESTATIONS != 'off'
         uses: ./.github/actions/attest-release-record
         with:
           records: release-record
@@ -2172,7 +2175,7 @@ jobs:
       # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
       # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
       - name: Attest the uploaded release assets
-        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        if: needs.prepare_release.outputs.sign_release == 'true' && vars.ATTESTATIONS != 'off'
         uses: ./.github/actions/attest-release-record
         with:
           records: release-record
@@ -2429,7 +2432,7 @@ jobs:
       # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
       # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
       - name: Attest the uploaded release assets
-        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        if: needs.prepare_release.outputs.sign_release == 'true' && vars.ATTESTATIONS != 'off'
         uses: ./.github/actions/attest-release-record
         with:
           records: release-record
@@ -2552,7 +2555,7 @@ jobs:
       # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
       # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
       - name: Attest the uploaded release assets
-        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        if: needs.prepare_release.outputs.sign_release == 'true' && vars.ATTESTATIONS != 'off'
         uses: ./.github/actions/attest-release-record
         with:
           records: release-record
@@ -3000,7 +3003,7 @@ jobs:
       # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
       # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
       - name: Attest the uploaded release assets
-        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        if: needs.prepare_release.outputs.sign_release == 'true' && vars.ATTESTATIONS != 'off'
         uses: ./.github/actions/attest-release-record
         with:
           records: release-record
@@ -3194,7 +3197,7 @@ jobs:
       # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
       # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
       - name: Attest the uploaded release assets
-        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        if: needs.prepare_release.outputs.sign_release == 'true' && vars.ATTESTATIONS != 'off'
         uses: ./.github/actions/attest-release-record
         with:
           records: release-record
@@ -3247,7 +3250,8 @@ jobs:
           cache: true
 
       - name: Publish differential update packages
-        continue-on-error: true
+        id: publish_updates
+        continue-on-error: ${{ needs.prepare_release.outputs.sign_release != 'true' }}
         timeout-minutes: 30
         env:
           UPDATE_PACKAGES_SOURCE_REPO: ${{ github.repository }}
@@ -3270,11 +3274,12 @@ jobs:
             exit 0
           fi
           bash tool/release/upload_release_assets.sh "$RELEASE_ID" release-record update-packages/*
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
 
       # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
       # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
       - name: Attest the uploaded release assets
-        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        if: needs.prepare_release.outputs.sign_release == 'true' && steps.publish_updates.outputs.uploaded == 'true' && vars.ATTESTATIONS != 'off'
         uses: ./.github/actions/attest-release-record
         with:
           records: release-record
@@ -3325,7 +3330,8 @@ jobs:
           cache: true
 
       - name: Publish differential update packages (Linux)
-        continue-on-error: true
+        id: publish_updates
+        continue-on-error: ${{ needs.prepare_release.outputs.sign_release != 'true' }}
         timeout-minutes: 30
         env:
           UPDATE_PACKAGES_SOURCE_REPO: ${{ github.repository }}
@@ -3349,11 +3355,12 @@ jobs:
             exit 0
           fi
           bash tool/release/upload_release_assets.sh "$RELEASE_ID" release-record tree-update-packages/*
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
 
       # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
       # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
       - name: Attest the uploaded release assets
-        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        if: needs.prepare_release.outputs.sign_release == 'true' && steps.publish_updates.outputs.uploaded == 'true' && vars.ATTESTATIONS != 'off'
         uses: ./.github/actions/attest-release-record
         with:
           records: release-record
@@ -3401,7 +3408,8 @@ jobs:
           cache: true
 
       - name: Publish differential update packages (macOS)
-        continue-on-error: true
+        id: publish_updates
+        continue-on-error: ${{ needs.prepare_release.outputs.sign_release != 'true' }}
         timeout-minutes: 30
         env:
           UPDATE_PACKAGES_SOURCE_REPO: ${{ github.repository }}
@@ -3423,11 +3431,12 @@ jobs:
             exit 0
           fi
           bash tool/release/upload_release_assets.sh "$RELEASE_ID" release-record tree-update-packages/*
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
 
       # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
       # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
       - name: Attest the uploaded release assets
-        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        if: needs.prepare_release.outputs.sign_release == 'true' && steps.publish_updates.outputs.uploaded == 'true' && vars.ATTESTATIONS != 'off'
         uses: ./.github/actions/attest-release-record
         with:
           records: release-record
@@ -3459,7 +3468,11 @@ jobs:
       needs.build_android_full.result == 'success' &&
       needs.build_macos.result == 'success' &&
       needs.build_windows_installer.result == 'success' &&
-      (needs.build_windows_arm64.result == 'success' || needs.build_windows_arm64.result == 'skipped')
+      (needs.build_windows_arm64.result == 'success' || needs.build_windows_arm64.result == 'skipped') &&
+      (needs.prepare_release.outputs.sign_release != 'true' ||
+        (needs.update_packages_windows.result == 'success' &&
+         needs.update_packages_linux.result == 'success' &&
+         needs.update_packages_macos.result == 'success'))
     outputs:
       is_latest: ${{ steps.publish.outputs.is_latest }}
       tag: ${{ needs.prepare_release.outputs.tag }}
@@ -3472,7 +3485,7 @@ jobs:
       id-token: write
       attestations: write
     env:
-      SIGN_RELEASE: ${{ github.event_name == 'workflow_dispatch' && secrets.RELEASE_GPG_PRIVATE_SUBKEY != '' }}
+      SIGN_RELEASE: ${{ needs.prepare_release.outputs.sign_release }}
 
     steps:
       - name: Clone repository
@@ -3607,11 +3620,14 @@ jobs:
             cp release-files/otzaria-release-manifest.json "$out/"
             to_sign+=("$out/otzaria-release-manifest.json")
           fi
-          "${cli[@]}" sign "${to_sign[@]}"
+          fingerprint_file="$RUNNER_TEMP/release-signing-fingerprint"
+          "${cli[@]}" sign --fingerprint-out "$fingerprint_file" "${to_sign[@]}"
+          fingerprint=$(cat "$fingerprint_file")
 
           # 2. public key and VERIFY.md; upload the new files and record them
           cp tool/signing/keys/otzaria-release-signing-key.asc "$out/"
-          "${cli[@]}" verify-doc --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" --out "$out/VERIFY.md"
+          "${cli[@]}" verify-doc --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" --out "$out/VERIFY.md" \
+            --fingerprint "$fingerprint"
           uploads=("$out/otzaria-release-assets.json" "$out/otzaria-release-assets.json.asc"
                    "$out/otzaria-release-signing-key.asc" "$out/VERIFY.md")
           [ ! -f "$out/otzaria-release-manifest.json.asc" ] || uploads+=("$out/otzaria-release-manifest.json.asc")
@@ -3626,7 +3642,7 @@ jobs:
           records+=("$RUNNER_TEMP/signing-record-2")
 
           # 4. what a user will do: verify the signed files against the pinned key
-          "${cli[@]}" verify --dir "$out"
+          "${cli[@]}" verify --dir "$out" --fingerprint "$fingerprint"
 
           # 5. every asset in the draft must match the records, as GitHub itself computed it
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" --jq '.[]' | jq -s . > "$RUNNER_TEMP/draft-assets.json"

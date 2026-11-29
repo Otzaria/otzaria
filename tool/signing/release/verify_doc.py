@@ -45,14 +45,17 @@ The output must say `Good signature` and the primary key fingerprint must match.
 
 ## 2. Check your downloaded files / בדיקת הקבצים שהורדתם
 
-Linux / macOS:
+From a trusted checkout of the Otzaria repository, verify a folder containing the downloaded
+release files:
 ```
-sha256sum --ignore-missing -c SHA256SUMS      # macOS: shasum -a 256 -c SHA256SUMS
+python3 tool/signing/release/cli.py verify --dir DOWNLOAD_DIRECTORY --fingerprint {fp}
 ```
-Windows (PowerShell):
-```
-(Get-FileHash .\\FILE -Algorithm SHA256).Hash.ToLower()   # compare with the line in SHA256SUMS
-```
+
+When checking individual files by hand, find each exact file name in the signed
+`SHA256SUMS` and compare the hash printed by `sha256sum FILE` (Linux),
+`shasum -a 256 FILE` (macOS), or `(Get-FileHash .\\FILE -Algorithm SHA256).Hash`
+(Windows PowerShell). A file with no matching entry is unverified.
+באימות ידני יש למצוא את שמו המדויק של כל קובץ ברשימה החתומה ולהשוות את הגיבוב.
 
 ## 3. Release manifests / מניפסטים
 
@@ -72,21 +75,22 @@ Strict form / בדיקה מחמירה:
 gh attestation verify FILE --repo {repository} \\
   --signer-workflow {repository}/.github/workflows/build-and-announce.yml
 ```
-Offline: download the attestation bundle for the file and use `--bundle`
-(`gh attestation download FILE --repo {repository}` while online).
+For offline verification, download the per-file bundle with `gh attestation download`
+and the trusted roots with `gh attestation trusted-root` while online. Pass them to
+`gh attestation verify` using `--bundle` and `--custom-trusted-root`.
 
 ## 5. Platform signatures / חתימות מערכת ההפעלה
 
 * Windows: `Get-AuthenticodeSignature .\\otzaria.exe | Format-List` — compare the signer
   certificate's SHA-256 with the one published at otzaria.org/security.
 * macOS: `codesign --verify --deep --strict --verbose=2 Otzaria.app`
-* Linux RPM: `rpm --import otzaria-release-signing-key.asc` (or the RPM key listed on
-  otzaria.org/security), then `rpm --checksig package.rpm`
+* Linux RPM: import the dedicated RPM public key listed on otzaria.org/security, then run
+  `rpm --checksig package.rpm`.
 * Android: `apksigner verify --print-certs otzaria-android.apk` — the certificate SHA-256
   must equal the one published at otzaria.org/security (existing key; unchanged).
 
 ## What is not covered by `SHA256SUMS` / מה אינו ברשימה
 
-`SHA256SUMS` and `SHA256SUMS.asc` themselves (the signature cannot sign itself). The key file
-and this document are listed in `SHA256SUMS` but are authenticated by the fingerprint above.
+`SHA256SUMS.asc` authenticates `SHA256SUMS`. The key file and this document are listed
+in the signed checksum list.
 """

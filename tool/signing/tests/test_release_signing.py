@@ -3,6 +3,7 @@
 The signature tests use real gpg with throw-away TEST keys (skipped without bash/gpg)."""
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -11,6 +12,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 from signing.common.provider import SigningError
 from signing.providers.openpgp import OpenPgpProvider
@@ -58,6 +60,8 @@ class RecordsTest(unittest.TestCase):
         bad = [
             record(("../evil", 1, SHA_A)),
             record(("a b.zip", 1, SHA_A)),
+            record(("a.zip\n", 1, SHA_A)),
+            record(("a.zip", 1, SHA_A + "\n")),
             record(("a;rm.zip", 1, SHA_A)),
             record(("ok.zip", -1, SHA_A)),
             record(("ok.zip", 1, "xyz")),
@@ -165,10 +169,15 @@ class SumsAndManifestTest(unittest.TestCase):
         self.assertTrue(any("in no record" in p for p in S.compare_with_github(recorded, extra)))
         partial = [dict(good[0], state="starter"), good[1]]
         self.assertTrue(any("not fully uploaded" in p for p in S.compare_with_github(recorded, partial)))
-        # signature files uploaded by the signing step are expected extras
-        signed = good + [{"name": "SHA256SUMS", "size": 1, "digest": None}, {"name": "SHA256SUMS.asc", "size": 1, "digest": None},
-                         {"name": A.ASSETS_MANIFEST, "size": 1, "digest": None}, {"name": "x.json.asc", "size": 1, "digest": None}]
-        self.assertEqual(S.compare_with_github(recorded, signed), [])
+        for name in (A.SUMS_NAME, A.SUMS_SIGNATURE, A.ASSETS_MANIFEST, "VERIFY.md", "x.json.asc"):
+            with self.subTest(name=name):
+                uploaded = {"name": name, "size": 1, "digest": f"sha256:{SHA_A}", "state": "uploaded"}
+                signed = good + [uploaded]
+                self.assertTrue(any("in no record" in p for p in S.compare_with_github(recorded, signed)))
+                signed_records = recorded + [A.Asset(name, 1, SHA_A)]
+                self.assertEqual(S.compare_with_github(signed_records, signed), [])
+                wrong = good + [dict(uploaded, digest=f"sha256:{SHA_B}")]
+                self.assertTrue(S.compare_with_github(signed_records, wrong))
 
 
 class VerifyDocTest(unittest.TestCase):
@@ -191,8 +200,12 @@ class VerifyDocTest(unittest.TestCase):
             build_verify_doc(repository="r", tag="t", fingerprint="not hex")
 
     def test_attest_subjects_use_the_checksums_format(self):
-        text = S.build_attest_subjects([A.Asset("x.zip", 1, SHA_A), A.Asset("a b".replace(" ", "_"), 1, SHA_B)])
-        self.assertEqual(text, f"{SHA_B}  a_b\n{SHA_A}  x.zip\n")
+        text = S.build_attest_subjects([
+            A.Asset("x.zip", 1, SHA_A), A.Asset("a_b", 1, SHA_B),
+            A.Asset(A.SUMS_NAME, 1, SHA_C), A.Asset(A.SUMS_SIGNATURE, 1, SHA_A),
+        ])
+        self.assertEqual(text, f"{SHA_C}  SHA256SUMS\n{SHA_A}  SHA256SUMS.asc\n{SHA_B}  a_b\n{SHA_A}  x.zip\n")
+        self.assertEqual(S.build_attest_subjects([]), "")
 
 
 def run(args, **kw):
@@ -251,11 +264,18 @@ class SignedReleaseEndToEndTest(unittest.TestCase):
         })
         try:
             provider.initialize()
-            for name in (A.SUMS_NAME, A.ASSETS_MANIFEST, A.LEGACY_MANIFEST):
+            for name in (A.ASSETS_MANIFEST, A.LEGACY_MANIFEST):
                 provider.sign(self.release / name)
+            shutil.copy(key_dir / A.SIGNING_KEY_NAME, self.release / A.SIGNING_KEY_NAME)
+            records = [
+                A.Asset(path.name, path.stat().st_size, S.sha256_file(path))
+                for path in self.release.iterdir() if path.name not in A.EXCLUDED_FROM_SUMS
+            ]
+            sums_path = self.release / A.SUMS_NAME
+            sums_path.write_text(S.build_sums(records), encoding="utf-8", newline="\n")
+            provider.sign(sums_path)
         finally:
             provider.cleanup()
-        shutil.copy(self.keys / "otzaria-release-signing-key.asc", self.release / A.SIGNING_KEY_NAME)
 
     def verify(self, fingerprint=None, key_file=None):
         return release_cli.verify_release_folder(self.release, fingerprint or self.primary, key_file)
@@ -271,6 +291,12 @@ class SignedReleaseEndToEndTest(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             problems = self.verify()
         self.assertTrue(any("a.zip" in p and "does not match" in p for p in problems), problems)
+
+    def test_an_unlisted_download_is_rejected(self):
+        self.sign_all()
+        (self.release / "unlisted.exe").write_bytes(b"unlisted fixture")
+        with redirect_stdout(io.StringIO()):
+            self.assertIn("unlisted.exe is not listed in SHA256SUMS", self.verify())
 
     def test_a_changed_sums_file_fails_the_signature(self):
         self.sign_all()
@@ -314,6 +340,37 @@ class SignedReleaseEndToEndTest(unittest.TestCase):
         with self.assertRaisesRegex(SigningError, "not an authorized signing identity"):
             self.sign_all(key_dir=self.other, primary=self.primary)
         self.assertFalse((self.release / (A.SUMS_NAME + ".asc")).exists())
+
+    def test_two_authorized_keys_still_pin_the_actual_signer(self):
+        fingerprint_file = self.work / "signing-fingerprint"
+        sums_path = self.release / A.SUMS_NAME
+        env = {
+            "SIGNING_ENVIRONMENT": "test",
+            "SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST": f"{self.other_primary},{self.primary}",
+            "RELEASE_GPG_PRIVATE_SUBKEY": (self.keys / "release-signing-subkey.secret.asc").read_text(),
+            "RELEASE_GPG_PASSPHRASE": "",
+        }
+        with patch.dict(os.environ, env), redirect_stdout(io.StringIO()):
+            self.assertEqual(release_cli.main(["sign", "--fingerprint-out", str(fingerprint_file), str(sums_path)]), 0)
+        fingerprint = fingerprint_file.read_text().strip()
+        self.assertEqual(fingerprint, self.primary)
+
+        key_file = self.keys / A.SIGNING_KEY_NAME
+        with redirect_stdout(io.StringIO()):
+            problems = self.verify(self.other_primary, key_file)
+        self.assertTrue(any("unauthorized key" in problem for problem in problems), problems)
+
+    def test_signing_rejects_a_full_private_key_export(self):
+        provider = OpenPgpProvider({
+            "authorizedFingerprints": [self.primary],
+            "secretKey": (self.keys / "primary-key.secret.asc").read_text(),
+        })
+        try:
+            with self.assertRaisesRegex(SigningError, "primary-key stub only"):
+                provider.sign(self.release / A.SUMS_NAME)
+            self.assertFalse((self.release / A.SUMS_SIGNATURE).exists())
+        finally:
+            provider.cleanup()
 
     def test_signing_without_any_authorized_fingerprint_is_refused(self):
         provider = OpenPgpProvider({"authorizedFingerprints": [], "secretKey": "x"})

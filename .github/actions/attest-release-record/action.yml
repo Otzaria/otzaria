@@ -12,6 +12,7 @@ runs:
   using: composite
   steps:
     - name: List the attestation subjects
+      id: subjects
       shell: bash
       env:
         RECORDS: ${{ inputs.records }}
@@ -27,10 +28,13 @@ runs:
         dirs=()
         while IFS= read -r dir; do [ -z "$dir" ] || dirs+=("$dir"); done <<<"$RECORDS"
         "$py" tool/signing/release/cli.py attest-subjects --records "${dirs[@]}" --out "$RUNNER_TEMP/attest-subjects.txt"
-        echo "subjects: $(wc -l <"$RUNNER_TEMP/attest-subjects.txt")"
+        if [ -s "$RUNNER_TEMP/attest-subjects.txt" ]; then
+          echo "present=true" >> "$GITHUB_OUTPUT"
+        fi
 
     # actions/attest v4.2.2, pinned to the audited commit (tags can move).
     - name: Attest build provenance
+      if: steps.subjects.outputs.present == 'true'
       uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
       with:
         subject-checksums: ${{ runner.temp }}/attest-subjects.txt

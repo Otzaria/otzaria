@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Release-level signing commands, used by the create_release job and by users.
 
-  build           SHA256SUMS + otzaria-release-assets.json + attestation subject list
+  build           SHA256SUMS and otzaria-release-assets.json
                   from the build jobs' records
   sign            detached OpenPGP signatures (.asc) with the release subkey
   verify          offline check of a downloaded release folder against a pinned key
@@ -98,9 +98,12 @@ def cmd_sign(args: argparse.Namespace) -> int:
     )
     try:
         provider.initialize()
+        fingerprint = provider.get_signer_identity().fingerprint
         for name in args.files:
             provider.sign(Path(name))
-            print(f"signed {name} -> {name}.asc (key {provider.get_signer_identity().fingerprint})")
+            print(f"signed {name} -> {name}.asc (key {fingerprint})")
+        if args.fingerprint_out:
+            Path(args.fingerprint_out).write_text(fingerprint + "\n", encoding="utf-8")
     finally:
         provider.cleanup()
     return 0
@@ -135,9 +138,13 @@ def verify_release_folder(directory: Path, fingerprint: str, key_file: Path | No
     if problems:
         return problems
     sums = sums_mod.parse_sums(sums_path.read_text(encoding="utf-8"))
-    present = [p.name for p in directory.iterdir() if p.is_file() and p.name in sums]
+    exempt = assets_mod.EXCLUDED_FROM_SUMS
+    if key_file is not None and key.parent.absolute() == directory.absolute() and key.name not in sums:
+        exempt = exempt | {key.name}
+    present = sorted(path.name for path in directory.iterdir() if path.is_file() and path.name not in exempt)
     problems += sums_mod.check_files_against_sums(sums, directory, present)
-    print(f"{len(present)} file(s) checked against {assets_mod.SUMS_NAME}; {len(sums) - len(present)} listed file(s) not in this folder")
+    checked = len(sums.keys() & set(present))
+    print(f"{checked} file(s) checked against {assets_mod.SUMS_NAME}; {len(sums) - checked} listed file(s) not in this folder")
     return problems
 
 
@@ -196,6 +203,7 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_attest_subjects)
 
     p = sub.add_parser("sign")
+    p.add_argument("--fingerprint-out", help="write the primary fingerprint actually used to sign")
     p.add_argument("files", nargs="+")
     p.set_defaults(func=cmd_sign)
 
