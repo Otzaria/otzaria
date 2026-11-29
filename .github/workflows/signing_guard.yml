@@ -2,14 +2,17 @@ name: Signing Guard
 
 # Guards the code-signing infrastructure (tool/signing, docs/security). Runs on
 # pull requests from anywhere, including forks, so it has NO access to secrets
-# and never signs anything: it unit-tests the signing tooling, validates the
-# signing policy and fails if a private key or a key container is tracked.
+# and never signs anything: it unit-tests the signing tooling on all three
+# operating systems (the key-generation scripts run for real with throw-away
+# TEST keys), validates the signing policy and keyring, and fails if private key
+# material is tracked or was added by any commit of the pull request.
 
 on:
   pull_request:
     branches:
       - main
       - dev
+      - 'feat/signing-*'
     paths:
       - 'tool/signing/**'
       - 'docs/security/**'
@@ -19,9 +22,11 @@ on:
   push:
     branches:
       - dev
+      - 'feat/signing-*'
     paths:
       - 'tool/signing/**'
       - '.github/workflows/signing_guard.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -31,19 +36,54 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  guard:
-    name: signing tooling tests and secret guard
+  secrets:
+    name: no private keys in the tree or in the pull request history
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: No private keys or key containers in the repository
+          fetch-depth: 0
+      - name: Tracked files
         run: python3 tool/signing/common/secret_guard.py --root .
-      - name: Validate the signing policy
-        run: python3 -c "import sys; sys.path.insert(0, 'tool'); from signing.common.policy import load_policy; load_policy(); print('signing policy is valid')"
-      - name: Unit tests (providers, policy, guards, key scripts)
-        run: python3 -m unittest discover -s tool/signing/tests -t tool -v
-      - name: Key expiry check on the committed keyring
+      - name: Everything this pull request ever added
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 tool/signing/common/secret_guard.py --root . --history "$BASE_SHA..$HEAD_SHA"
+
+  policy:
+    name: policy, keyring and key expiry
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate the signing policy and the keyring
         run: python3 -m signing.common.key_expiry --fail-within 0
         working-directory: tool
+
+  tests:
+    name: unit tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Tool versions
+        shell: bash
+        run: |
+          python --version
+          gpg --version | head -1 || echo "gpg missing: its tests are skipped"
+          openssl version || true
+      - name: Unit and key-script tests
+        shell: bash   # Git Bash on Windows: the scripts are bash, and its PATH carries gpg/openssl
+        run: python -m unittest discover -s tool/signing/tests -t tool -v
