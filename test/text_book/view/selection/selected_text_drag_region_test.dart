@@ -23,7 +23,7 @@ void main() {
                   prepared.add(text);
                   return null;
                 },
-                child: SelectionArea(
+                child: DragPreservingSelectionArea(
                   onSelectionChanged: (text) => selected = text?.plainText,
                   child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

@@ -114,13 +114,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       tester
-          .widget<SelectableRegion>(find.byType(SelectableRegion))
+          .widget<SelectableRegion>(find.bySubtype<SelectableRegion>())
           .onSelectionChanged!(
         const SelectedContent(plainText: 'תחילה ראשון סוף'),
       );
       await tester.pump();
       tester
-          .widget<SelectableRegion>(find.byType(SelectableRegion))
+          .widget<SelectableRegion>(find.bySubtype<SelectableRegion>())
           .onSelectionChanged!(const SelectedContent(plainText: selected));
       await tester.pump();
       final regionFinder = find.byType(AppContextMenuRegion).at(2);

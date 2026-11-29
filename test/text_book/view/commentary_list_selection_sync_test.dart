@@ -426,7 +426,7 @@ SelectableRegionState _regionState(WidgetTester tester) =>
     tester.state<SelectableRegionState>(
       find.descendant(
         of: _selectionAreaFinder(),
-        matching: find.byType(SelectableRegion),
+        matching: find.bySubtype<SelectableRegion>(),
       ),
     );
 

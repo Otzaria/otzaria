@@ -1063,7 +1063,7 @@ void main() {
       SelectableRegionState region() => tester.state<SelectableRegionState>(
         find.descendant(
           of: _combinedSelectionAreaFinder(),
-          matching: find.byType(SelectableRegion),
+          matching: find.bySubtype<SelectableRegion>(),
         ),
       );
 

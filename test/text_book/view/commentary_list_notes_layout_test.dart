@@ -162,7 +162,7 @@ void main() {
     // רגרסיה: ההערות הוחזרו בעבר מחוץ ל-SelectionArea של רשימת המפרשים,
     // ולכן לא ניתן היה לבחור בהן טקסט כלל.
     expect(
-      find.ancestor(of: noteText, matching: find.byType(SelectionArea)),
+      find.ancestor(of: noteText, matching: find.bySubtype<SelectionArea>()),
       findsWidgets,
       reason: 'תוכן ההערות חייב להיות בתוך SelectionArea כדי לאפשר בחירה',
     );

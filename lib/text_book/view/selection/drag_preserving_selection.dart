@@ -133,8 +133,7 @@ class DragPreservingSelectableRegion extends SelectableRegion {
   });
 
   @override
-  SelectableRegionState createState() =>
-      _DragPreservingSelectableRegionState();
+  SelectableRegionState createState() => _DragPreservingSelectableRegionState();
 }
 
 class _DragPreservingSelectableRegionState extends SelectableRegionState {
@@ -227,7 +226,8 @@ class _DeferredSelectable with Selectable {
   void addListener(VoidCallback listener) => delegate.addListener(listener);
 
   @override
-  void removeListener(VoidCallback listener) => delegate.removeListener(listener);
+  void removeListener(VoidCallback listener) =>
+      delegate.removeListener(listener);
 
   @override
   SelectionResult dispatchSelectionEvent(SelectionEvent event) =>
