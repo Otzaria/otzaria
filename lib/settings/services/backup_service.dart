@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:hive_ce/hive.dart';
 import 'package:path/path.dart' as p;
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/search/search_defaults.dart';
 import 'package:logging/logging.dart';
 import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
@@ -388,6 +389,7 @@ class BackupService {
   /// כולל את הקיצורים הדינמיים, שמפתחותיהם נגזרים מהתוספים המותקנים.
   static List<String> get fallbackSettingsKeys => [
     ..._legacyFallbackSettingsKeys,
+    ...SearchDefaults.inBookSettingsKeys,
     TourSteps.statusKey,
     LiveTipStorage.resolvedTipsKey,
     LiveTipStorage.launchCountKey,

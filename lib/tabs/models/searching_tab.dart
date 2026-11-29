@@ -139,18 +139,27 @@ class SearchingTab extends OpenedTab {
     String query, {
     SearchMode? mode,
     bool withResultPreferences = true,
+    SearchDefaultsScope defaultsScope = SearchDefaultsScope.library,
   }) {
-    final searchMode = mode ?? SearchDefaults.initialModeForNewSearch();
-    final policy = SearchDefaults.initialMatchPolicyForNewSearch();
+    final searchMode =
+        mode ?? SearchDefaults.initialModeForNewSearch(scope: defaultsScope);
+    final policy = SearchDefaults.initialMatchPolicyForNewSearch(
+      scope: defaultsScope,
+    );
     final config = SearchConfiguration(
       searchMode: searchMode,
       distance: searchMode == SearchMode.fuzzy
           ? kMaxFuzzyDistance
-          : SearchDefaults.initialDistanceForNewSearch(searchMode),
+          : SearchDefaults.initialDistanceForNewSearch(
+              searchMode,
+              scope: defaultsScope,
+            ),
       proximityScope: policy.proximityScope,
       wordMatchMode: policy.wordMatchMode,
       wordMatchCount: policy.wordMatchCount,
-      anyOrder: SearchDefaults.initialAnyOrderForNewSearch(),
+      anyOrder: SearchDefaults.initialAnyOrderForNewSearch(
+        scope: defaultsScope,
+      ),
     );
     return SearchingTab(
         title,
@@ -160,7 +169,7 @@ class SearchingTab extends OpenedTab {
             : config,
       )
       ..globalSearchOptions.addAll(
-        SearchDefaults.initialOptionsForMode(searchMode),
+        SearchDefaults.initialOptionsForMode(searchMode, scope: defaultsScope),
       );
   }
 
