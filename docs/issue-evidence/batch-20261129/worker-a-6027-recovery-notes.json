@@ -1,6 +1,6 @@
 {
-  "recorded_at": "2026-11-29 10:40:50 UTC",
-  "status": "reconstructed_and_published_draft_ci_repair_pending",
+  "recorded_at": "2026-11-29 10:55:13 UTC",
+  "status": "remote_reconstruction_published_ci_fixes_verified_pending_full_ci",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
   "paths": [
@@ -23,19 +23,32 @@
   "current_published_pr": {
     "number": 6259,
     "url": "https://github.com/Otzaria/otzaria/pull/6259",
-    "head": "5a30681dea1f77125b89908cb3171b7390c80257",
+    "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
+    "tree": "132d3abc1ce7ec401bc9d8b02005fad21d0d4d33",
+    "base": "adc66516073e2e2c85b8cb9cf78a07feb8bed2fa",
     "status": "draft",
     "ci": {
-      "run": 46252853294,
-      "attempt": 2,
-      "status": "in_progress",
-      "known_failure": {
-        "job": 141314927929,
-        "kind": "analyze",
-        "diagnostic": "prefer_initializing_formals",
-        "path": "lib/search/services/search_result_parasha_resolver.dart:20",
-        "fix": "Use required this._resolveBook; prepared, not pushed yet"
-      }
+      "previous_run": 46252853294,
+      "previous_attempt": 2,
+      "previous_status": "completed_failure",
+      "previous_failures": [
+        {
+          "job": 141314927929,
+          "kind": "analyze",
+          "diagnostic": "prefer_initializing_formals"
+        },
+        {
+          "job": 141314952675,
+          "kind": "new_copy_expectation",
+          "expected_previous": "בראשית ו:ט\\nנח מצא חן",
+          "actual_existing_format": "בראשית, ו:ט\\nנח מצא חן"
+        }
+      ],
+      "fix_commit": "fd8ce3b1092c5899fc0113e9ea38a61e7a4c9b54",
+      "fix_review": "worker_b clean",
+      "run": 46254573429,
+      "status": "queued",
+      "local_execution": false
     }
   },
   "completed_ci_repairs": [
@@ -382,5 +395,17 @@
         }
       ]
     }
+  },
+  "external_head_revalidation": {
+    "number": 6244,
+    "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
+    "status": "draft_while_revalidating",
+    "reason": "Maintainer commit replaced head; run-ci label absent and heavy jobs skipped; added run-ci and verified full attempt 2 started",
+    "runs": [
+      46253950617,
+      46253950757
+    ],
+    "maintainer_ui_hold": "https://github.com/Otzaria/otzaria/issues/6244#issuecomment-7254663087",
+    "ui_hold_scope": "Merge held pending button design decision; Ready allowed after full CI; no automerge"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 10:40:50 UTC",
+  "recorded_at": "2026-11-29 10:55:13 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -174,11 +174,42 @@
       "next": "Need actual input/device/location/book/view and priorversion before choosing handler; do not change scroll distance globally."
     },
     "4172": {
-      "status": "viable_editor_approved_category_description",
+      "status": "prepared_reviewed_branch_awaiting_prior_pr_ci",
       "issue": "https://github.com/Otzaria/otzaria/issues/4172",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4172#issuecomment-6798038883",
-      "finding": "Editor explicitly specifies new description for דרשות ודרושים: דרשות ודרושים על סדר המקרא. Current source and owning repo/coverage still need verification.",
-      "next": "Find authoritative category metadata and persistent generation input; compare current wording and existing PRs, preserve identity/order."
+      "finding": "The authoritative row in ForDB/sefaria_category_changes.csv has been verified. Exactly heShortDescNew and heDescNew change to the editor-approved text: דרשות ודרושים על סדר המקרא. Runtime parser confirmed; all other 1,249 data rows/fields unchanged.",
+      "next": "Wait for #6259 final-head CI and Ready, refresh live ownership and overlaps, then publish the reviewed WIP branch as Draft and require all existing ForDB/runtime checks.",
+      "branch": "codex/fix-4172-category-description-20261129",
+      "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
+      "files": [
+        "ForDB/sefaria_category_changes.csv"
+      ],
+      "proof": {
+        "base": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089",
+        "rows": 1249,
+        "delta": [
+          {
+            "row": 1228,
+            "column": "heShortDescNew",
+            "path": "תנ״ך/דרשות ודרושים",
+            "before": "דרשות ודרושים על סדר המקרא. ובו: ליקוטי חבר בן חיים.",
+            "after": "דרשות ודרושים על סדר המקרא."
+          },
+          {
+            "row": 1228,
+            "column": "heDescNew",
+            "path": "תנ״ך/דרשות ודרושים",
+            "before": "דרשות ודרושים על סדר המקרא. ובו: ליקוטי חבר בן חיים.",
+            "after": "דרשות ודרושים על סדר המקרא."
+          }
+        ],
+        "identicalAllOtherCells": true,
+        "byteReversible": true,
+        "lfOnly": true,
+        "ciPending": true,
+        "localPythonNotRun": true
+      },
+      "peer": "worker_c clean, independent full CSV parsing and approved editor wording"
     },
     "4262": {
       "status": "blocked_missing_shift_target_and_keyboard_input",
