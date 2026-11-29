@@ -56,7 +56,7 @@ Windows, macOS, חתימת ההפצה (OpenPGP), RPM ו-Android הם מפתחו�
 
 | הרצה | חתימה |
 |---|---|
-| PR רגיל / ממזלג | בלי סודות. רק `signing_guard.yml` (בדיקות, בלי חתימה) |
+| PR רגיל / ממזלג | `signing_guard.yml` סורק את הקבצים וההיסטוריה לאיתור סודות. בדיקות כלי החתימה רצות בשינויים רלוונטיים עם `run-ci`. |
 | CI רגיל | בלי חתימה או מפתח בדיקות |
 | Release רשמי | חתימת production, בסביבת GitHub Environment `production-signing` עם מאשרים |
 

@@ -13,7 +13,8 @@ Detection does not rely on file names alone:
   * key container file names (.pfx .p12 .jks .keystore ...), even when empty.
 --history scans everything the commits in BASE..HEAD ever added, so a key that
 was committed and deleted again in the same pull request is still caught.
-Public keys, certificates and the allowlisted third-party paths are fine.
+Files above the per-file scan limit are reported as unscanned. Public keys
+and certificates are fine.
 """
 from __future__ import annotations
 
@@ -37,8 +38,6 @@ _KINDS = (
 )
 PRIVATE_KEY_MARKERS = tuple(_BEGIN + kind + "-----" for kind in _KINDS)
 FORBIDDEN_SUFFIXES = (".pfx", ".p12", ".jks", ".keystore", ".gpg", ".kdbx", ".key.pem")
-# Third-party public material that is legitimately tracked.
-ALLOWED_PATHS = ("assets/ca/",)
 MAX_SCAN_BYTES = 64 * 1024 * 1024
 
 JKS_MAGIC = (b"\xfe\xed\xfe\xed", b"\xce\xce\xce\xce")  # JKS, JCEKS
@@ -70,7 +69,7 @@ def looks_like_pkcs12(data: bytes) -> bool:
 
 
 def scan_bytes(name: str, data: bytes) -> list[str]:
-    """Findings for one file's (or one added hunk's) content."""
+    """Findings for one file's content."""
     findings: list[str] = []
     if name.lower().endswith(FORBIDDEN_SUFFIXES):
         findings.append(f"{name}: key container file type is not allowed in the repository")
@@ -88,11 +87,9 @@ def scan_bytes(name: str, data: bytes) -> list[str]:
     elif looks_like_pkcs12(data):
         findings.append(f"{name}: is a PKCS#12/PFX container (by content)")
     else:
-        for blob in _BASE64_BLOB.findall(data):
-            try:
-                decoded = base64.b64decode(blob + b"=" * (-len(blob) % 4), validate=False)
-            except ValueError:
-                continue
+        for blob in _BASE64_BLOB.finditer(data):
+            # Only the decoded container header is needed (160 bytes).
+            decoded = base64.b64decode(data[blob.start():blob.start() + 216])
             if looks_like_pkcs12(decoded) or decoded[:4] in JKS_MAGIC:
                 findings.append(f"{name}: contains a base64-encoded key container")
                 break
@@ -111,14 +108,19 @@ def tracked_files(root: Path) -> list[str]:
 def scan(root: Path, names: list[str]) -> list[str]:
     findings: list[str] = []
     for name in names:
-        if name.startswith(ALLOWED_PATHS):
-            continue
         path = root / name
         try:
-            if not path.is_file():
+            if path.is_symlink():
+                data = str(path.readlink()).encode("utf-8", "surrogateescape")
+            elif not path.is_file():
                 continue
-            data = path.read_bytes() if path.stat().st_size <= MAX_SCAN_BYTES else b""
+            else:
+                with path.open("rb") as handle:
+                    data = handle.read(MAX_SCAN_BYTES + 1)
         except OSError:
+            continue
+        if len(data) > MAX_SCAN_BYTES:
+            findings.append(f"{name}: exceeds the {MAX_SCAN_BYTES // (1024 * 1024)} MiB scan limit")
             continue
         findings.extend(scan_bytes(name, data))
     return findings
@@ -126,23 +128,37 @@ def scan(root: Path, names: list[str]) -> list[str]:
 
 def scan_history(root: Path, revision_range: str) -> list[str]:
     """Everything the commits in the range ever added, including later deletions."""
-    names = subprocess.run(
-        ["git", "-C", str(root), "log", "--format=", "--name-only", "--diff-filter=AMR", "-z", revision_range],
+    git = ["git", "-C", str(root)]
+    changes = subprocess.run(
+        [*git, "log", "--format=", "--raw", "-z", "--no-abbrev", "--no-renames",
+         "--no-color", "--diff-filter=AMT", "--diff-merges=first-parent", "--root",
+         "--end-of-options", revision_range, "--"],
         capture_output=True, check=True,
-    ).stdout.decode("utf-8", "surrogateescape").split("\0")
-    findings = [
-        f"{n} (in {revision_range} history): key container file type"
-        for n in set(names)
-        if n and n.lower().endswith(FORBIDDEN_SUFFIXES) and not n.startswith(ALLOWED_PATHS)
-    ]
-    patch = subprocess.run(
-        ["git", "-C", str(root), "log", "-p", "--format=commit %H", "--no-color", "--binary", revision_range],
-        capture_output=True, check=True,
-    ).stdout
-    # Only added lines count; --binary patches are base64 and still carry the needles.
-    added = b"\n".join(line[1:] for line in patch.split(b"\n") if line.startswith(b"+") and not line.startswith(b"+++"))
-    findings.extend(f"(in {revision_range} history) {f}" for f in scan_bytes("added content", added))
-    return findings
+    ).stdout.split(b"\0")
+    blobs: dict[bytes, str] = {}
+    forbidden_names: set[str] = set()
+    for metadata, path in zip(changes[::2], changes[1::2]):
+        _, mode, _, oid, _ = metadata.split()
+        name = path.decode("utf-8", "surrogateescape")
+        if name.lower().endswith(FORBIDDEN_SUFFIXES):
+            forbidden_names.add(name)
+        if mode != b"160000":  # submodules are commit IDs, not blobs
+            blobs.setdefault(oid, name)
+
+    findings = [f"{name}: key container file type is not allowed in the repository" for name in sorted(forbidden_names)]
+    sizes = subprocess.run(
+        [*git, "cat-file", "--batch-check=%(objectname) %(objectsize)"],
+        input=b"".join(oid + b"\n" for oid in blobs), capture_output=True, check=True,
+    ).stdout.splitlines()
+    for line in sizes:
+        oid, size = line.split()
+        name = blobs[oid]
+        if int(size) > MAX_SCAN_BYTES:
+            findings.append(f"{name}: exceeds the {MAX_SCAN_BYTES // (1024 * 1024)} MiB scan limit")
+            continue
+        blob = subprocess.run([*git, "cat-file", "blob", oid.decode("ascii")], capture_output=True, check=True)
+        findings.extend(scan_bytes(name, blob.stdout))
+    return [f"(in {revision_range} history) {finding}" for finding in dict.fromkeys(findings)]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -158,7 +174,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.history:
         findings += scan_history(root, args.history)
     for finding in findings:
-        print(f"::error::{finding}")
+        escaped = finding.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print(f"::error::{escaped}")
     if findings:
         print("Private key material must never be committed. Rotate anything that was.", file=sys.stderr)
         return 1

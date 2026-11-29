@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 from signing.common import key_expiry, keyring as kr, secret_guard
 from signing.common.policy import load_policy, validate_policy
@@ -36,6 +37,12 @@ class MalformedPolicyTest(unittest.TestCase):
         policy = self.good()
         policy["signing"]["windows"] = "self_signed"
         with self.assertRaisesRegex(SigningError, "signing.windows"):
+            validate_policy(policy)
+
+    def test_provider_of_the_wrong_type_is_rejected(self):
+        policy = self.good()
+        policy["signing"]["windows"]["provider"] = ["self_signed"]
+        with self.assertRaisesRegex(SigningError, "signing.windows.provider"):
             validate_policy(policy)
 
     def test_windows_identity_is_required(self):
@@ -124,21 +131,29 @@ class KeyringLifecycleTest(unittest.TestCase):
         self.assertEqual(self.auth(entry(environment="test")), set())
         self.assertEqual(self.auth(entry(environment="test"), environments=("test",)), {"AB" * 32})
 
+    def test_environment_iterators_are_used_for_all_keys(self):
+        second = entry(id="second", fingerprint="CD" * 32)
+        self.assertEqual(self.auth(entry(), second, environments=iter(["production"])), {"AB" * 32, "CD" * 32})
+
     def test_purposes_are_separate(self):
         self.assertEqual(self.auth(entry(), purpose="macos"), set())
 
     def test_validation_rejects_bad_entries(self):
         cases = {
             "duplicate id": ring(entry(), entry(fingerprint="CD" * 32)),
+            "id must be": ring(entry(id=["win-1"])),
             "fingerprint must be": ring(entry(fingerprint="ABCD")),
+            "hex string": ring(entry(fingerprint=int("12" * 32))),
             "not a hex": ring(entry(fingerprint="zz")),
             "purpose must be": ring(entry(purpose="ios")),
             "status must be": ring(entry(status="gone")),
             "environment must be": ring(entry(environment="staging")),
             "YYYY-MM-DD": ring(entry(notAfter="01/01/2029")),
+            "notBefore must be YYYY-MM-DD": ring(entry(notBefore="20260101")),
             "after notBefore": ring(entry(notAfter="2025-01-01")),
             "needs notAfter": ring({k: v for k, v in entry().items() if k != "notAfter"}),
             "replacedBy": ring(entry(replacedBy="nope")),
+            "replacedBy must name": ring(entry(replacedBy=["win-1"])),
             "listed twice": ring(entry(), entry(id="other")),
         }
         for needle, document in cases.items():
@@ -245,6 +260,48 @@ class HistoryScanTest(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-qm", "gone")
         self.assertTrue(secret_guard.scan_history(Path(self.root), f"{self.base}..HEAD"))
+
+    def test_deleted_binary_key_containers_are_scanned_once_per_blob(self):
+        root = Path(self.root)
+        names = ("asset.bin", "second.bin", "data.bin")
+        for name in names[:2]:
+            (root / name).write_bytes(PFX_HEADER + b"\0" * 200)
+        (root / names[2]).write_bytes(secret_guard.JKS_MAGIC[0] + b"\0" * 200)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "add synthetic binary containers")
+        self.git("rm", "--", *names)
+        self.git("commit", "-qm", "remove them")
+
+        self.assertEqual(secret_guard.scan(root, secret_guard.tracked_files(root)), [])
+        findings = secret_guard.scan_history(root, f"{self.base}..HEAD")
+        self.assertEqual(len(findings), 2)
+        self.assertTrue(any("asset.bin" in f and "PKCS#12" in f for f in findings))
+        self.assertTrue(any("data.bin" in f and "Java keystore" in f for f in findings))
+
+    def test_content_added_by_a_merge_and_deleted_later_is_scanned(self):
+        branch = self.git("branch", "--show-current").strip()
+        self.git("branch", "side")
+        self.git("switch", "-q", "side")
+        self.git("commit", "-qm", "clean side commit", "--allow-empty")
+        self.git("switch", "-q", branch)
+        self.git("merge", "-q", "--no-ff", "--no-commit", "side")
+        (Path(self.root) / "logo.bin").write_bytes(PFX_HEADER + b"\0" * 100)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "merge result")
+        self.git("rm", "--", "logo.bin")
+        self.git("commit", "-qm", "remove it")
+
+        findings = secret_guard.scan_history(Path(self.root), f"{self.base}..HEAD")
+        self.assertTrue(any("logo.bin" in f and "PKCS#12" in f for f in findings))
+
+    def test_large_blob_is_reported_without_reading_it(self):
+        (Path(self.root) / "large.bin").write_bytes(b"\0" * 101)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "large blob")
+        with patch.object(secret_guard, "MAX_SCAN_BYTES", 100), patch.object(secret_guard, "scan_bytes") as scan:
+            findings = secret_guard.scan_history(Path(self.root), f"{self.base}..HEAD")
+        scan.assert_not_called()
+        self.assertTrue(any("large.bin" in f for f in findings))
 
     def test_clean_range_passes(self):
         (Path(self.root) / "b.txt").write_text("b")

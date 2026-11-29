@@ -1,31 +1,13 @@
 name: Signing Guard
 
-# Guards the code-signing infrastructure (tool/signing, docs/security). Runs on
-# pull requests from anywhere, including forks, so it has NO access to secrets
-# and never signs anything: it unit-tests the signing tooling on all three
-# operating systems (the key-generation scripts run for real with throw-away
-# TEST keys), validates the signing policy and keyring, and fails if private key
-# material is tracked or was added by any commit of the pull request.
+# Checks all PRs for private keys. Policy and TEST key checks use the CI gate.
 
 on:
   pull_request:
-    branches:
-      - main
-      - dev
-      - 'feat/signing-*'
-    paths:
-      - 'tool/signing/**'
-      - 'docs/security/**'
-      - 'CODE_SIGNING_POLICY.md'
-      - '.github/workflows/signing_guard.yml'
-      - '.github/workflows/signing_key_expiry.yml'
   push:
     branches:
       - dev
       - 'feat/signing-*'
-    paths:
-      - 'tool/signing/**'
-      - '.github/workflows/signing_guard.yml'
   workflow_dispatch:
 
 permissions:
@@ -36,25 +18,47 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
   secrets:
     name: no private keys in the tree or in the pull request history
     runs-on: ubuntu-latest
+    outputs:
+      signing: ${{ steps.changes.outputs.signing }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Tracked files
-        run: python3 tool/signing/common/secret_guard.py --root .
-      - name: Everything this pull request ever added
-        if: github.event_name == 'pull_request'
+      - name: Detect signing changes
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git diff --quiet "$BASE" "$GITHUB_SHA" -- \
+              tool/signing docs/security CODE_SIGNING_POLICY.md \
+              .github/workflows/{signing_guard,signing_key_expiry,ci_gate}.yml; then
+            echo 'signing=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Scan tracked files and pull request commits
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 tool/signing/common/secret_guard.py --root . --history "$BASE_SHA..$HEAD_SHA"
+        run: |
+          args=(--root .)
+          if [ -n "$HEAD_SHA" ]; then
+            args+=(--history "$BASE_SHA..$HEAD_SHA")
+          fi
+          python3 tool/signing/common/secret_guard.py "${args[@]}"
 
   policy:
     name: policy, keyring and key expiry
+    needs: [gate, secrets]
+    if: needs.gate.outputs.run == 'true' && needs.secrets.outputs.signing == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -66,6 +70,8 @@ jobs:
 
   tests:
     name: unit tests (${{ matrix.os }})
+    needs: [gate, secrets]
+    if: needs.gate.outputs.run == 'true' && needs.secrets.outputs.signing == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

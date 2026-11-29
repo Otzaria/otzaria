@@ -5,8 +5,8 @@ usage (from tool/): python -m signing.common.key_expiry [--keyring FILE] [--toda
                                                         [--fail-within DAYS]
 Thresholds come from policy.json (expiryWarningDays). Prints a GitHub Actions
 annotation per key: warning inside the widest window, error inside the
-narrowest window or once expired. Exit 1 when an active production key is
-expired or inside --fail-within days (default 0: only expired keys fail).
+narrowest window or once expired. Exit 1 when an active production key reaches
+its expiry date or is within --fail-within days of it (default 0).
 """
 from __future__ import annotations
 
@@ -32,12 +32,12 @@ def evaluate(keys: list[dict], today: date, windows: list[int], fail_within: int
         left = (date.fromisoformat(key["notAfter"]) - today).days
         label = f"{key.get('id', '?')} ({key.get('purpose', '?')}, {key.get('environment', '?')})"
         production = key.get("environment") == "production"
+        fails_threshold = production and left <= max(0, fail_within)
+        failed = failed or fails_threshold
         if left < 0:
             messages.append(("error", f"{label} expired {-left} days ago"))
-            failed = failed or production
-        elif left <= narrowest:
+        elif left <= narrowest or fails_threshold:
             messages.append(("error", f"{label} expires in {left} days"))
-            failed = failed or (production and left <= fail_within)
         elif left <= widest:
             messages.append(("warning", f"{label} expires in {left} days"))
     return messages, failed
@@ -55,7 +55,8 @@ def main(argv: list[str] | None = None) -> int:
         keyring.get("keys", []), date.fromisoformat(args.today), windows, args.fail_within
     )
     for level, text in messages:
-        print(f"::{level}::{text}")
+        escaped = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print(f"::{level}::{escaped}")
     if not messages:
         print("key expiry: no key inside a warning window")
     return 1 if failed else 0

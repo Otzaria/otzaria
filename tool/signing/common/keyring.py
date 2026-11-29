@@ -25,15 +25,18 @@ FINGERPRINT_LENGTHS = (40, 64)
 
 def _date(value: Any, field: str, problems: list[str], key_id: str) -> date | None:
     try:
-        return date.fromisoformat(value)
+        parsed = date.fromisoformat(value)
+        if parsed.isoformat() == value:
+            return parsed
     except (TypeError, ValueError):
-        problems.append(f"{key_id}: {field} must be YYYY-MM-DD, got {value!r}")
-        return None
+        pass
+    problems.append(f"{key_id}: {field} must be YYYY-MM-DD, got {value!r}")
+    return None
 
 
 def validate_keyring(keyring: Any) -> None:
     problems: list[str] = []
-    if not isinstance(keyring, dict) or keyring.get("schemaVersion") != 1:
+    if not isinstance(keyring, dict) or type(keyring.get("schemaVersion")) is not int or keyring["schemaVersion"] != 1:
         raise SigningError("invalid keyring: schemaVersion must be 1")
     keys = keyring.get("keys")
     if not isinstance(keys, list):
@@ -44,12 +47,14 @@ def validate_keyring(keyring: Any) -> None:
         if not isinstance(key, dict):
             problems.append(f"entry {index} is not an object")
             continue
-        key_id = str(key.get("id") or f"entry {index}")
-        if not key.get("id"):
-            problems.append(f"entry {index}: id is missing")
+        key_id = key.get("id")
+        if not isinstance(key_id, str) or not key_id.strip():
+            problems.append(f"entry {index}: id must be a non-empty string")
+            key_id = f"entry {index}"
         elif key_id in seen_ids:
             problems.append(f"{key_id}: duplicate id")
-        seen_ids.add(key_id)
+        else:
+            seen_ids.add(key_id)
         if key.get("purpose") not in PURPOSES:
             problems.append(f"{key_id}: purpose must be one of {PURPOSES}")
         if key.get("status") not in STATUSES:
@@ -57,7 +62,10 @@ def validate_keyring(keyring: Any) -> None:
         if key.get("environment") not in ENVIRONMENTS:
             problems.append(f"{key_id}: environment must be one of {ENVIRONMENTS}")
         try:
-            fingerprint = normalize_fingerprint(str(key.get("fingerprint", "")))
+            fingerprint = key.get("fingerprint")
+            if not isinstance(fingerprint, str):
+                raise SigningError("fingerprint must be a hex string")
+            fingerprint = normalize_fingerprint(fingerprint)
             if len(fingerprint) not in FINGERPRINT_LENGTHS:
                 problems.append(f"{key_id}: fingerprint must be {FINGERPRINT_LENGTHS} hex characters")
             pair = (str(key.get("purpose")), fingerprint)
@@ -72,10 +80,11 @@ def validate_keyring(keyring: Any) -> None:
             problems.append(f"{key_id}: notAfter must be after notBefore")
         if key.get("status") == "active" and key.get("environment") == "production" and not_after is None:
             problems.append(f"{key_id}: an active production key needs notAfter")
-    ids = {k.get("id") for k in keys if isinstance(k, dict)}
     for key in keys:
-        if isinstance(key, dict) and key.get("replacedBy") and key["replacedBy"] not in ids:
-            problems.append(f"{key.get('id')}: replacedBy {key['replacedBy']!r} is not in the keyring")
+        if isinstance(key, dict) and "replacedBy" in key:
+            replacement = key["replacedBy"]
+            if not isinstance(replacement, str) or replacement not in seen_ids or replacement == key.get("id"):
+                problems.append(f"{key.get('id')}: replacedBy must name a different key in the keyring")
     if problems:
         raise SigningError("invalid keyring:\n  - " + "\n  - ".join(problems))
 
@@ -98,11 +107,12 @@ def authorized_fingerprints(
 ) -> set[str]:
     """Fingerprints a verifier may accept for `purpose` on `today`."""
     statuses = {"active", "retired"} if include_retired else {"active"}
+    accepted_environments = set(environments)
     result: set[str] = set()
     for key in keyring.get("keys", []):
         if key["purpose"] != purpose or key["status"] not in statuses:
             continue
-        if key["environment"] not in set(environments):
+        if key["environment"] not in accepted_environments:
             continue
         not_before = date.fromisoformat(key["notBefore"]) if key.get("notBefore") else None
         not_after = date.fromisoformat(key["notAfter"]) if key.get("notAfter") else None

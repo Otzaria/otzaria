@@ -48,12 +48,13 @@ def validate_policy(policy: dict[str, Any]) -> None:
     if not isinstance(policy, dict):
         raise SigningError("invalid signing policy: the document must be an object")
     problems: list[str] = []
-    if policy.get("schemaVersion") != 1:
+    if type(policy.get("schemaVersion")) is not int or policy["schemaVersion"] != 1:
         problems.append("schemaVersion must be 1")
 
     publisher = _section(policy, "publisher", problems)
     for field in ("commonName", "organization", "country", "website", "contact"):
-        if not publisher.get(field):
+        value = publisher.get(field)
+        if not isinstance(value, str) or not value.strip():
             problems.append(f"publisher.{field} is missing")
 
     signing = _section(policy, "signing", problems)
@@ -63,12 +64,13 @@ def validate_policy(policy: dict[str, Any]) -> None:
             problems.append(f"signing.{platform} is missing")
             continue
         provider = entry.get("provider")
-        if provider not in KNOWN_PROVIDERS[platform]:
+        if not isinstance(provider, str) or provider not in KNOWN_PROVIDERS[platform]:
             problems.append(
                 f"signing.{platform}.provider {provider!r} is not one of {sorted(KNOWN_PROVIDERS[platform])}"
             )
         # Windows and macOS identities are named; Android keeps its existing key.
-        if platform in ("windows", "macos") and not entry.get("identity"):
+        identity = entry.get("identity")
+        if platform in ("windows", "macos") and (not isinstance(identity, str) or not identity.strip()):
             problems.append(f"signing.{platform}.identity is missing")
     extra = set(signing) - set(PLATFORMS)
     if extra:

@@ -51,9 +51,12 @@ class OpenPgpScriptTest(unittest.TestCase):
         self.assertEqual(len(entry["fingerprint"]), 40)
 
     def _home(self):
-        home = gpg_path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
-        return home
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home)
+        posix = gpg_path(home)
+        if shutil.which("gpgconf"):
+            self.addCleanup(run, ["gpgconf", "--homedir", posix, "--kill", "all"])
+        return posix
 
     def test_subkey_signs_and_public_key_verifies_and_tamper_fails(self):
         signer, verifier = self._home(), self._home()
@@ -125,6 +128,34 @@ class MacosScriptTest(unittest.TestCase):
             b64 = (out / "MACOS_SIGNING_P12_BASE64.txt")
             self.assertTrue(secret_guard.scan(Path(tmp), ["mac/MACOS_SIGNING_P12_BASE64.txt"]), "base64 P12 must be detected")
             self.assertEqual(secret_guard.scan(Path(tmp), ["mac/otzaria-macos-signing.crt.pem"]), [], "the public certificate is fine")
+
+
+@unittest.skipUnless(BASH, "bash is required")
+class BashScriptSafetyTest(unittest.TestCase):
+    def test_existing_output_is_refused_even_if_the_anchor_file_is_missing(self):
+        for script, tool in (("new_macos_identity.sh", "openssl"), ("new_openpgp_keys.sh", "gpg")):
+            if not shutil.which(tool):
+                continue
+            with self.subTest(script=script), tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp) / "keys"
+                out.mkdir()
+                sentinel = out / "fingerprints.txt"
+                sentinel.write_text("existing data")
+                refused = run([BASH, str(SCRIPTS / script), "--test", "--out", str(out)])
+                self.assertIn("new directory", refused.stderr)
+                self.assertNotEqual(refused.returncode, 0)
+                self.assertEqual(sentinel.read_text(), "existing data")
+                self.assertEqual(list(out.iterdir()), [sentinel])
+
+    def test_empty_first_password_line_is_refused_before_writing(self):
+        for script, arg in (("new_macos_identity.sh", "--password-file"), ("new_openpgp_keys.sh", "--passphrase-file")):
+            with self.subTest(script=script), tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp) / "keys"
+                password_file = Path(tmp) / "input.txt"
+                password_file.write_bytes(b"\r\nunused second line\n")
+                refused = run([BASH, str(SCRIPTS / script), "--production", "--out", str(out), arg, str(password_file)])
+                self.assertEqual(refused.returncode, 2)
+                self.assertFalse(out.exists())
 
 
 @unittest.skipUnless(sys.platform == "win32" and shutil.which("pwsh") or shutil.which("powershell"), "Windows PowerShell is required")
