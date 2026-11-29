@@ -197,10 +197,12 @@ Future<void> _select(
 ) async {
   final selected = text == null ? null : SelectedContent(plainText: text);
   if (pageShape) {
-    tester.widget<SelectableRegion>(find.byType(SelectableRegion))
+    tester
+        .widget<SelectableRegion>(find.bySubtype<SelectableRegion>())
         .onSelectionChanged!(selected);
   } else {
-    tester.widget<SelectionArea>(find.byType(SelectionArea))
+    tester
+        .widget<SelectionArea>(find.bySubtype<SelectionArea>())
         .onSelectionChanged!(selected);
   }
   await tester.pump();
@@ -307,28 +309,31 @@ void main() {
       expect(await printing.data, isEmpty);
     });
 
-    testWidgets('protected unknown selection cannot open printing: $pageShape', (
-      tester,
-    ) async {
-      await _pumpReader(
+    testWidgets(
+      'protected unknown selection cannot open printing: $pageShape',
+      (
         tester,
-        pageShape: pageShape,
-        protection: const BookProtection(level: 2),
-      );
-      try {
-        await _select(tester, pageShape, 'not in the original paragraphs');
-        _printEntries(tester).single.onTap!();
-        await tester.pump();
-        expect(find.byType(PrintingScreen), findsNothing);
-        expect(
-          find.text(PdfMessages.printSelectionRangeUnavailable),
-          findsOneWidget,
+      ) async {
+        await _pumpReader(
+          tester,
+          pageShape: pageShape,
+          protection: const BookProtection(level: 2),
         );
-      } finally {
-        UiSnack.hide();
-        await tester.pump();
-      }
-    });
+        try {
+          await _select(tester, pageShape, 'not in the original paragraphs');
+          _printEntries(tester).single.onTap!();
+          await tester.pump();
+          expect(find.byType(PrintingScreen), findsNothing);
+          expect(
+            find.text(PdfMessages.printSelectionRangeUnavailable),
+            findsOneWidget,
+          );
+        } finally {
+          UiSnack.hide();
+          await tester.pump();
+        }
+      },
+    );
   }
 
   testWidgets('preview selection does not offer main-book printing', (

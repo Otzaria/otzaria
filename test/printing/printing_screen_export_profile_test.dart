@@ -856,5 +856,4 @@ void main() {
     expect(text, isNot(contains('before')));
     expect(text, isNot(contains('after')));
   });
-
 }

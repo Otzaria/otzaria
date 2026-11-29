@@ -66,7 +66,8 @@ class SelectedTextPrintRequest {
       sourceContent: content,
       selectionLineStart: first,
       selectionLineEnd: last,
-      divineNames: identical(content, state.content) &&
+      divineNames:
+          identical(content, state.content) &&
               state.bodyDisplayProfile.substituteDivineNames
           ? state.divineNames
           : null,
@@ -87,9 +88,7 @@ class SelectedTextPrintRequest {
     if (sourceSegments == null) {
       return PdfMessages.printSelectionRangeUnavailable;
     }
-    return sourceSegments! > limit
-        ? PdfMessages.printSelectionTooLong
-        : null;
+    return sourceSegments! > limit ? PdfMessages.printSelectionTooLong : null;
   }
 }
 
