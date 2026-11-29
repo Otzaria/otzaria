@@ -1,0 +1,253 @@
+{
+  "issue": 6011,
+  "repository": "Otzaria/otzaria",
+  "status": "production-backed-up-no-PR",
+  "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+  "productionCommit": "6aab962bc2364a0710fe6d268d4854c4f638d4ee",
+  "productionTree": "7903900f32d6e1751e23d50a3c9c43feb263e8df",
+  "productionBranch": "codex/6011-wip-recovery-20261129",
+  "research": "https://github.com/Otzaria/otzaria/issues/6011#issuecomment-7242592441",
+  "peerReview": "Worker C: source identity, heading boundaries, nested links and stale navigation clean; no source changes since review.",
+  "architecture": [
+    "sectionSourceLine: injected marker belongs to its own line; h2-h6 standalone heading resolves first following nonempty stripped content; stop at any new h1-h6.",
+    "sourceLinkForLine(requireUnambiguous:true): highest baseProvenance; equal-ranked different contentIdentityKey -> no source. Existing default behavior unchanged.",
+    "decorate after offset anchors, retain heading attributes/markup and avoid nested anchors.",
+    "otzaria://anchor?sourceLine=<zero-based>&sourceTarget=<identity>; re-resolve current source on click and delayed hover. Stale changed/disappeared/ambiguous targets remain inert.",
+    "Both combined/page readers reuse actual SOURCE navigation and LinkPreviewOverlay; only main text with HTML enabled and no alternate version.",
+    "Database test proved inverse SOURCE rows still returned with targetBookTitles:[] (no selected commentators)."
+  ],
+  "lostLocalTestFiles": [
+    {
+      "path": "test/text_book/utils/section_source_links_test.dart",
+      "lines": 276,
+      "cases": [
+        "higher baseProvenance wins side references",
+        "ambiguous highest rank rejected",
+        "duplicate same content identity allowed",
+        "different BookSource identity remains distinct",
+        "queriedLinks merged with indexed links",
+        "existing default retains old first-choice behavior",
+        "first nonempty paragraph after heading",
+        "br/nbsp empty lines skipped",
+        "new heading boundary stops lookup",
+        "h1 and nonheading not linked",
+        "out-of-range safe",
+        "injected markers A-E all open same source index1",
+        "markup/attributes retained",
+        "no nested anchor",
+        "missing source plain",
+        "injection follows existing offset anchors",
+        "stale changed/missing/ambiguous URL fails",
+        "malformed/negative URL fails"
+      ]
+    },
+    {
+      "path": "test/text_book/view/section_source_link_test.dart",
+      "lines": 464,
+      "cases": [
+        "Both readers: actual pointer hover shows same highest-provenance Link object, click opens source index0 with correct source/category.",
+        "Both readers: missing/ambiguous source, disabled HTML, alternate version leave label plain.",
+        "Both readers: source changes while hover pending; old callback URL inert, new URL opens new source.",
+        "Both readers: real SQLite COMMENTARY inverse source plus Seifim marker opens source index0 without selected commentators."
+      ],
+      "fixture": [
+        "setUp Settings.init(MemoryCacheProvider), force Talmud opening format=text.",
+        "StubNavigationBloc + StubTabsBloc(TabsState([tab],currentTabIndex:0)) wrap MaterialApp along with TextBookBloc, SettingsBloc and notes.",
+        "TextBookTab(...,blocOverride:fakeBloc) passed to both real readers; SettingsBloc above MaterialApp so overlay can resolve it.",
+        "Fake bloc updateLinks emits linksLoading:true then new linksLoading:false to make same-length map changes rebuild like real state.",
+        "pump450ms after tap to drain existing CombinedView400ms guard before Flutter invariant checks.",
+        "DB fixture created outside widget fake clock: category/source/books/lines/tocText/alt_toc_structure(Seifim)/alt_toc_entry; optional baseProvenance ALTER then inverse COMMENTARY link with rank2.",
+        "DB source1 titleShulchanArukh one line; commentary2 three lines, marker line2 labelSeifGimel; Links targetBookTitles:[] expected SOURCE rank2.",
+        "DB setup normalize journal, Settings keyDbEffectivePath, SQL dispose/init, clear DB cache + manager reset/init; teardown close worker/SQL/user DB, reset paths/cache and remove temp.",
+        "Unmount reader and wait for DbReadWorker before DB teardown; close all stub blocs, tab, opened tabs, hover gesture/overlay."
+      ]
+    }
+  ],
+  "completedValidation": {
+    "scopedAnalyze": "5 production and2 tests clean; latest Navigation/Tabs provider addition analyzed clean",
+    "sourceCore": 104,
+    "uiLintTests": 133,
+    "cliUiLint": "clean",
+    "visual": {
+      "after": 12,
+      "before": 2,
+      "conditions": "both readers, RTL Hebrew, light/dark/white, width360/720, textscale1.3; Rubik and Fluent Regular/Filled; Windows font variant",
+      "pngs": "4 generated and visually inspected, not backed up"
+    },
+    "before": "Two new reader heading tests fail on untouched dev; two missing-source controls pass.",
+    "aggregateReportDiagnostic": "Existing continuous_line_interaction_test 'צורת הדף: דיווח טעות מהתפריט מכוון לשורה שנלחצה' fails only in combined-mains fixture: TabbedReportDialog missing after10s, Bad state: No element. Same case isolated passes;14 new UI tests followed by case pass15/15. Untouched dev combined_book_screen_test59pass followed by report reproduces failure; trace SQL init/pending and DataRepository libraryFuture false, so SQL is not established as exact culprit.",
+    "isolatedFinal": "11 entrypoints separately preserve original CI isolation. Session72060 queued/running when environment disconnected; result UNKNOWN."
+  },
+  "requiredNext": [
+    "Restore2 test files from returned environment or recreate based on cases; do not claim old source equality without checking.",
+    "Run11 individual entrypoints: new units/new UI/inline_section_markers/sibling_commentaries_menu/note_inline_render/combined_book_screen/simple_text_viewer/both full menu snapshots/continuous_line_interaction/visible_indices_rebuild_gate.",
+    "Do not modify source tests or production just to support combined-main fixture; parent required original isolation.",
+    "Merge support commit1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba (PR6249), retain ancestry; run9 support tests.",
+    "Official precommit hook; final merge-tree overlap inspection; re-generate/upload4 before-after PNGs if lost.",
+    "Open Draft with run-ci; all exact-head relevant CI green then Ready before next PR."
+  ],
+  "overlapHeads": [
+    {
+      "number": 6254,
+      "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
+      "base": "dev",
+      "baseHead": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart"
+      ]
+    },
+    {
+      "number": 6251,
+      "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+      "base": "dev",
+      "baseHead": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart"
+      ]
+    },
+    {
+      "number": 6250,
+      "head": "c4b769df8da0a238b201baf123fc827686c6c6e5",
+      "base": "dev",
+      "baseHead": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart"
+      ]
+    },
+    {
+      "number": 6249,
+      "head": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
+      "base": "dev",
+      "baseHead": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart"
+      ]
+    },
+    {
+      "number": 6244,
+      "head": "78e6722bf1f21c33c2b31431ae6b5b9a81cd3032",
+      "base": "dev",
+      "baseHead": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart"
+      ]
+    },
+    {
+      "number": 6223,
+      "head": "61c9a370d481ee153d973a00b7e841c698e26258",
+      "base": "dev",
+      "baseHead": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ]
+    },
+    {
+      "number": 6214,
+      "head": "605f38b8c0830856e5570d38befe51080d4e2049",
+      "base": "codex/6076-deduplicate-source-menu",
+      "baseHead": "7f4d44383a976e19727ec19a3654920aa59bc56b",
+      "files": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "lib/text_book/view/sibling_commentaries_menu.dart"
+      ]
+    },
+    {
+      "number": 6213,
+      "head": "7f4d44383a976e19727ec19a3654920aa59bc56b",
+      "base": "dev",
+      "baseHead": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "lib/text_book/view/sibling_commentaries_menu.dart"
+      ]
+    },
+    {
+      "number": 6211,
+      "head": "89aa3a0252c8f9939dfffbfbd6c63fc4702d6968",
+      "base": "dev",
+      "baseHead": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ]
+    },
+    {
+      "number": 6210,
+      "head": "0aa690353ec9995c2180822478d7d9128b7c44f3",
+      "base": "dev",
+      "baseHead": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "files": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ]
+    },
+    {
+      "number": 5740,
+      "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+      "base": "dev",
+      "baseHead": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "files": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ]
+    },
+    {
+      "number": 5691,
+      "head": "c4efbed0e49fcf365e6387e70933a1936d1a53a7",
+      "base": "dev",
+      "baseHead": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "files": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ]
+    },
+    {
+      "number": 5688,
+      "head": "3cbbe111f391293a8bc0422a0f215d17f7be856e",
+      "base": "dev",
+      "baseHead": "4fe1973a4ae098d03b6b3eb8b080b2b0915ee8d7",
+      "files": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart"
+      ]
+    },
+    {
+      "number": 5658,
+      "head": "38cb403281f00469b53f7921aeaadb2e64bf2405",
+      "base": "dev",
+      "baseHead": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "files": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "lib/text_book/view/sibling_commentaries_menu.dart"
+      ]
+    },
+    {
+      "number": 3036,
+      "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
+      "base": "dev",
+      "baseHead": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "files": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ]
+    },
+    {
+      "number": 2788,
+      "head": "cf9096007504d38de5e129a47f63f72991236157",
+      "base": "dev",
+      "baseHead": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "files": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ]
+    }
+  ],
+  "nextIssue": {
+    "issue": 6195,
+    "scope": "Investigate per-book text width extension. Copy-format preference was explicitly rejected in maintainer comment7247934137 and must remain unchanged. Parent authorized routine engineering judgment; width is NOT finally blocked just because comment said maybe. If width only fixed, Refs6195 with partial scope."
+  }
+}
