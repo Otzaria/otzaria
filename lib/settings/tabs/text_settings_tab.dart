@@ -143,8 +143,7 @@ class TextSettingsTab extends StatelessWidget {
     SettingsSearchEntry(
       id: 'text.nikud.display_mode',
       title: 'תצוגת הטקסט',
-      subtitle:
-          'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
+      subtitle: 'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
       tab: SettingsTab.text,
       cardId: 'text.nikud',
       keywords: [
@@ -719,35 +718,61 @@ class _FontDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        RtlIcon(icon),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 100,
-          child: Text(
-            label,
-            style: AppTextStyles.settingTitle,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: FontDropdownField(
-            value: value,
-            onChanged: onChanged,
-          ),
-        ),
-        const SizedBox(width: 8),
-        IconButton(
-          tooltip: context.settingsText(
-            bold ? 'הצגה במשקל רגיל' : 'הדגשת הגופן (בולד)',
-          ),
-          isSelected: bold,
-          onPressed: () => onBoldChanged(!bold),
-          icon: const Icon(FluentIcons.text_bold_24_regular),
-          selectedIcon: const Icon(FluentIcons.text_bold_24_filled),
-        ),
-      ],
+    const labelWidth = 100.0;
+    final title = Text(label, style: AppTextStyles.settingTitle);
+    final field = FontDropdownField(value: value, onChanged: onChanged);
+    final boldButton = IconButton(
+      tooltip: context.settingsText(
+        bold ? 'הצגה במשקל רגיל' : 'הדגשת הגופן (בולד)',
+      ),
+      isSelected: bold,
+      onPressed: () => onBoldChanged(!bold),
+      icon: const Icon(FluentIcons.text_bold_24_regular),
+      selectedIcon: const Icon(FluentIcons.text_bold_24_filled),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // שומרים מקום לשדה ולכפתור בולד גם כשהממשק מוגדל בחלון צר.
+        const minimumInlineWidth =
+            labelWidth +
+            AppTokens.iconLG +
+            2 * AppTokens.spaceSM +
+            AppTokens.spaceSMD +
+            2 * kMinInteractiveDimension;
+        if (constraints.maxWidth < minimumInlineWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  RtlIcon(icon),
+                  const SizedBox(width: AppTokens.spaceSM),
+                  Expanded(child: title),
+                ],
+              ),
+              const SizedBox(height: AppTokens.spaceSM),
+              Row(
+                children: [
+                  Expanded(child: field),
+                  const SizedBox(width: AppTokens.spaceSM),
+                  boldButton,
+                ],
+              ),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            RtlIcon(icon),
+            const SizedBox(width: AppTokens.spaceSM),
+            SizedBox(width: labelWidth, child: title),
+            const SizedBox(width: AppTokens.spaceSMD),
+            Expanded(child: field),
+            const SizedBox(width: AppTokens.spaceSM),
+            boldButton,
+          ],
+        );
+      },
     );
   }
 }

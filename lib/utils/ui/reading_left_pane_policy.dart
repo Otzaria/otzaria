@@ -2,13 +2,20 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/settings/models/interface_scale.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 
 double _logicalWidthOf(ui.FlutterView view) {
   if (view.devicePixelRatio == 0) {
     return LayoutBreakpoints.expanded;
   }
-  return view.physicalSize.width / view.devicePixelRatio;
+  final scale = interfaceScaleFactor(
+    resolveInterfaceScalePercent(
+      Settings.getValue<Object?>(SettingsRepository.keyInterfaceScalePercent),
+    ),
+  );
+  return view.physicalSize.width / view.devicePixelRatio / scale;
 }
 
 /// ברירת המחדל בלי הקשר: התצוגה הראשונה של התהליך.

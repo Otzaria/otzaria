@@ -13,6 +13,7 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
+import 'package:otzaria/settings/models/interface_scale.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 
 class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
@@ -96,6 +97,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       _onUpdatePersonalNotesCollapsedByDefault,
     );
     on<UpdateCompactMenuMode>(_onUpdateCompactMenuMode);
+    on<UpdateInterfaceScalePercent>(_onUpdateInterfaceScalePercent);
     on<UpdateFullscreenAutoHideToolbar>(_onUpdateFullscreenAutoHideToolbar);
     on<UpdateAutoSync>(_onUpdateAutoSync);
     on<UpdateUpdateCheckFrequency>(_onUpdateUpdateCheckFrequency);
@@ -237,6 +239,9 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           settings['personalNotesCollapsedByDefault'] ?? true,
       compactMenuMode: settings['compactMenuMode'] ?? false,
       compactMenuModeIsSet: settings['compactMenuMode'] != null,
+      interfaceScalePercent: resolveInterfaceScalePercent(
+        settings['interfaceScalePercent'],
+      ),
       fullscreenAutoHideToolbar: settings['fullscreenAutoHideToolbar'] ?? true,
       autoSync: settings['autoSync'] ?? true,
       updateCheckFrequency: settings['updateCheckFrequency'] ?? '',
@@ -453,6 +458,15 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateFullscreenAutoHideToolbar(event.autoHide);
     emit(state.copyWith(fullscreenAutoHideToolbar: event.autoHide));
+  }
+
+  Future<void> _onUpdateInterfaceScalePercent(
+    UpdateInterfaceScalePercent event,
+    Emitter<SettingsState> emit,
+  ) async {
+    final value = resolveInterfaceScalePercent(event.percent);
+    await _repository.updateInterfaceScalePercent(value);
+    emit(state.copyWith(interfaceScalePercent: value));
   }
 
   Future<void> _onUpdateReadingTabsPlacement(

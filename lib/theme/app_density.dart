@@ -94,9 +94,14 @@ class AppDensity extends ThemeExtension<AppDensity> {
 /// [builder] מקבל רק את התשובה, ולא context: תלות אחרת שהייתה נקראת דרכו
 /// לא הייתה מרעננת את התוצאה השמורה.
 class SmallWindowBuilder extends StatefulWidget {
-  const SmallWindowBuilder({super.key, required this.builder});
+  const SmallWindowBuilder({
+    super.key,
+    required this.builder,
+    this.layoutScale = 1,
+  });
 
   final Widget Function(bool isSmallWindow) builder;
+  final double layoutScale;
 
   @override
   State<SmallWindowBuilder> createState() => _SmallWindowBuilderState();
@@ -114,7 +119,9 @@ class _SmallWindowBuilderState extends State<SmallWindowBuilder> {
 
   @override
   Widget build(BuildContext context) {
-    final isSmall = AppDensity.isSmallWindow(MediaQuery.sizeOf(context));
+    final isSmall = AppDensity.isSmallWindow(
+      MediaQuery.sizeOf(context) / widget.layoutScale,
+    );
     if (_built == null || isSmall != _isSmall) {
       _isSmall = isSmall;
       _built = widget.builder(isSmall);

@@ -48,6 +48,7 @@ import 'package:otzaria/navigation/startup_indexing_decision.dart';
 import 'package:otzaria/navigation/view/startup_work_gate.dart';
 import 'package:otzaria/settings/dialogs/reports_management_dialog.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/models/interface_scale.dart';
 import 'package:otzaria/find_ref/bloc/find_ref_bloc.dart';
 import 'package:otzaria/find_ref/view/find_ref_dialog.dart';
 import 'package:otzaria/find_ref/bloc/find_ref_event.dart';
@@ -1443,8 +1444,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       final result = await showTwoActionsDialog(
         context: context,
         title: 'נדרש איפוס אינדקס',
-        content:
-            'האינדקס הקיים אינו מעודכן ביחס לשינויים האחרונים בחיפוש. עד שתבצע איפוס ואינדוקס מחדש, ייתכן שחלק מיכולות החיפוש לא יעבדו כראוי.',
+        content: 'האינדקס הקיים אינו מעודכן ביחס לשינויים האחרונים בחיפוש. עד שתבצע איפוס ואינדוקס מחדש, ייתכן שחלק מיכולות החיפוש לא יעבדו כראוי.',
         cancelText: 'אחר כך',
         confirmText: 'אפס ועדכן',
       );
@@ -3582,7 +3582,8 @@ class MainWindowScreenState extends State<MainWindowScreen>
                     isCompact: current.compactMenuModeFor(
                       isSmallWindow: AppDensity.isSmallWindow(
                         View.of(context).physicalSize /
-                            View.of(context).devicePixelRatio,
+                            View.of(context).devicePixelRatio /
+                            interfaceScaleFactor(current.interfaceScalePercent),
                       ),
                     ),
                   ),

@@ -833,9 +833,8 @@ class _DraggableTabState extends State<_DraggableTab> {
   /// * צילום התוכן לבדו — לתצוגה המוקטנת שבתוך החלון, שם ראש הכרטיסיה
   ///   מוצג כווידג'ט אמיתי ולא כתמונה.
   Future<void> _buildPreview(int generation) async {
-    final view = View.of(context);
-    final dpr = view.devicePixelRatio;
-    final logical = view.physicalSize / dpr;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final logical = MediaQuery.sizeOf(context);
     final ratio = previewCaptureRatio(logical, dpr);
 
     final content = await _captureContent(ratio);

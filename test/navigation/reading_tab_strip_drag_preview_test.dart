@@ -7,6 +7,7 @@ import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/tab_drag_preview.dart';
 import 'package:otzaria/navigation/view/reading_tab_strip.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/theme/app_display_scale.dart';
 
 class _StubTab extends OpenedTab {
   _StubTab(super.title);
@@ -59,8 +60,11 @@ void main() {
     required List<OpenedTab> tabs,
     required PageController controller,
     required void Function(OpenedTab tab, TabWindowPreview preview) onSnapshot,
+    double interfaceScale = 1,
   }) {
     return MaterialApp(
+      builder: (context, child) =>
+          AppDisplayScale(factor: interfaceScale, child: child!),
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
@@ -160,6 +164,29 @@ void main() {
   }
 
   group('מוק הגרירה מציג את תוכן הכרטיסיה הנגררת', () {
+    testWidgets('150% ו־DPI 1.5 שומרים גודל צילום פיזי ותוכן', (tester) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1.5;
+      addTearDown(tester.view.reset);
+      final snapshots = <TabWindowPreview>[];
+      final tabs = [_StubTab('א'), _StubTab('ב')];
+      final controller = PageController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        host(
+          tabs: tabs,
+          controller: controller,
+          onSnapshot: (tab, preview) => snapshots.add(preview),
+          interfaceScale: 1.5,
+        ),
+      );
+      final preview = await dragAside(tester, 'א', snapshots);
+      expect(preview, isNotNull);
+      addTearDown(preview!.image.dispose);
+      expect(preview.image.width, 1200);
+      expect(preview.image.height, 900);
+      expect(await contentColour(tester, preview.image), colors[0]);
+    });
     testWidgets('כרטיסיה שאינה מוצגת מצטלמת בתוכן שלה, לא של הפעילה', (
       tester,
     ) async {

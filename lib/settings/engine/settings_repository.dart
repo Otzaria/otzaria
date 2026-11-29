@@ -6,6 +6,7 @@ import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/settings/engine/settings_wrapper.dart';
 import 'package:otzaria/settings/l10n/settings_language.dart';
+import 'package:otzaria/settings/models/interface_scale.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' show HolyNameStyle;
 import 'package:crypto/crypto.dart';
@@ -210,6 +211,7 @@ class SettingsRepository {
   static const String keyPersonalNotesCollapsedByDefault =
       'key-personal-notes-collapsed';
   static const String keyCompactMenuMode = 'key-compact-menu-mode';
+  static const String keyInterfaceScalePercent = 'key-interface-scale-percent';
   static const String keyFullscreenAutoHideToolbar =
       'key-fullscreen-auto-hide-toolbar';
   static const String keyFullscreenToolbarHintShown =
@@ -415,6 +417,7 @@ class SettingsRepository {
     keyEnableHtmlLinks,
     keyPersonalNotesCollapsedByDefault,
     keyCompactMenuMode,
+    keyInterfaceScalePercent,
     keyFullscreenAutoHideToolbar,
     keyFullscreenToolbarHintShown,
     keyReadingTabsPlacement,
@@ -667,6 +670,12 @@ class SettingsRepository {
       'compactMenuMode': _settings.getValue<bool?>(
         keyCompactMenuMode,
         defaultValue: null,
+      ),
+      'interfaceScalePercent': resolveInterfaceScalePercent(
+        _settings.getValue<Object?>(
+          keyInterfaceScalePercent,
+          defaultValue: null,
+        ),
       ),
       'fullscreenAutoHideToolbar': _settings.getValue<bool>(
         keyFullscreenAutoHideToolbar,
@@ -1102,6 +1111,13 @@ class SettingsRepository {
     } else {
       await _settings.setValue(keyCompactMenuMode, value);
     }
+  }
+
+  Future<void> updateInterfaceScalePercent(int value) async {
+    await _settings.setValue(
+      keyInterfaceScalePercent,
+      resolveInterfaceScalePercent(value),
+    );
   }
 
   Future<void> updateFullscreenAutoHideToolbar(bool value) async {

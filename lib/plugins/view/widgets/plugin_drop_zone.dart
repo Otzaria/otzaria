@@ -38,7 +38,7 @@ class _PluginDropZoneState extends State<PluginDropZone>
   bool _contains(Offset physicalPosition) {
     final box = context.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return false;
-    final ratio = MediaQuery.devicePixelRatioOf(context);
+    final ratio = View.of(context).devicePixelRatio;
     if (ratio <= 0) return false;
     final local = box.globalToLocal(physicalPosition / ratio);
     return local.dx >= 0 &&

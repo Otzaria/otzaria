@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+
 import 'package:otzaria/android_update/view/android_update_view.dart';
 
 import 'package:otzaria/theme/app_density.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/plugins/view/safe_mode_controls.dart';
 import 'package:otzaria/work_status/work_status_title_chips.dart';
@@ -250,6 +252,33 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     return !WindowClass.usesSideNavigationOf(context);
   }
 
+  double _windowControlsWidth(BuildContext context) {
+    if (!DeviceChrome.hasWindowCaption) return 0;
+    final fullscreen = context.select(
+      (WindowFullscreenCubit cubit) => cubit.state,
+    );
+    return _kWindowCaptionButtonsWidth +
+        (FullscreenHelper.isAllowedInContext(context)
+            ? AppCaptionIconButton.width
+            : 0) -
+        (fullscreen ? AppCaptionIconButton.width : 0);
+  }
+
+  // ברוחב לוגי קטן במיוחד הפקדים עוברים לשורת הכרטיסיות הקיימת.
+  // שורת הכותרת ממלאת את חלון ה-MediaQuery המקומי; הטאבים עצמם נשארים
+  // מחוץ ל-LayoutBuilder כדי לשמור על מחזור החיים של ה-OverlayPortal.
+  bool _readingActionsInTabsRow(BuildContext context) {
+    final buttonWidth = AppIconButtonSize.small.extent(
+      compact: AppDensity.of(context).isCompact,
+    );
+    return DeviceChrome.hasWindowCaption &&
+        MediaQuery.sizeOf(context).width <
+            _kAppBarControlsWidth +
+                _windowControlsWidth(context) +
+                2 * buttonWidth +
+                AppTokens.spaceSM;
+  }
+
   /// במצב "בצד" הכרטיסיות מוצגות בעמודה אנכית שבמסך הראשי, ולכן הרצועה
   /// שבכותרת אינה נבנית כלל. בחלון צר — שורה שנייה, כמו בלי "בצד".
   bool _useSideTabs(
@@ -423,9 +452,20 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     final historyShortcut = _shortcutOf('key-shortcut-open-history');
     final bookmarksShortcut = _shortcutOf('key-shortcut-open-bookmarks');
     final workspaceShortcut = _shortcutOf('key-shortcut-switch-workspace');
+    // הגדלת הממשק יכולה להשאיר פחות יחידות פריסה ממינימום החלון. בסרגל
+    // המלא נשמר רק הרוחב הנחוץ לפקדים, בלי לצמצם את יעדי הלחיצה עצמם.
+    final tightCaption =
+        DeviceChrome.hasWindowCaption &&
+        MediaQuery.sizeOf(context).width <
+            _kAppBarControlsWidth + _windowControlsWidth(context);
 
     return SizedBox(
-      width: _kAppBarControlsWidth,
+      width: tightCaption
+          ? 3 *
+                AppIconButtonSize.small.extent(
+                  compact: AppDensity.of(context).isCompact,
+                )
+          : _kAppBarControlsWidth,
       child: Stack(
         children: [
           const AppDragToMoveArea(child: SizedBox.expand()),
@@ -505,6 +545,9 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
   ) {
     if (_isReadingScreen(navState)) {
       final stacked = _useStackedTabs(context, navState);
+      if (stacked && _readingActionsInTabsRow(context)) {
+        return const AppDragToMoveArea(child: SizedBox.expand());
+      }
       if (stacked || _useSideTabs(context, navState, settingsState)) {
         return Row(
           children: [
@@ -992,13 +1035,23 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     return BlocBuilder<TabsBloc, TabsState>(
       buildWhen: TabsState.changedBesidesActivePane,
       builder: (context, state) {
-        if (!state.hasOpenTabs) return const SizedBox.shrink();
+        final moveActions = _readingActionsInTabsRow(context);
+        if (!state.hasOpenTabs && !moveActions) return const SizedBox.shrink();
         return Container(
           color: AppSurfaces.readerBackground(context),
           height: _topBarHeight,
           child: Row(
             children: [
-              Expanded(child: _buildScrollableTabsArea(state)),
+              if (moveActions)
+                const TabSearchButton(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              Expanded(
+                child: state.hasOpenTabs
+                    ? _buildScrollableTabsArea(state)
+                    : const AppDragToMoveArea(child: SizedBox.expand()),
+              ),
+              if (moveActions) _buildReadingSettingsButton(context),
             ],
           ),
         );

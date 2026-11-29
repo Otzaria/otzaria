@@ -46,6 +46,10 @@ void main() {
       // הקורא (TextBookBloc) ושירות הגיבוי כותבים ישר ל־Settings.
       await Settings.setValue<bool>(SettingsRepository.keySplitedView, false);
       await Settings.setValue<bool>(SettingsRepository.keyBackupNotes, false);
+      await Settings.setValue<int>(
+        SettingsRepository.keyInterfaceScalePercent,
+        125,
+      );
       // הגדרת הספרייה כותבת את הנתיב ישר ל־Settings (q10 שאלה 21).
       await Settings.setValue<String>(
         SettingsRepository.keyLibraryPath,
@@ -60,6 +64,7 @@ void main() {
       );
       expect(bloc.state.backupIncludesAllSections, isFalse);
       expect(bloc.state.libraryPath, 'C:/otzaria/books');
+      expect(bloc.state.interfaceScalePercent, 125);
       await bloc.close();
     },
   );

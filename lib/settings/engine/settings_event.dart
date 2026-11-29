@@ -525,6 +525,15 @@ class UpdateCompactMenuMode extends SettingsEvent {
   List<Object?> get props => [compactMenuMode];
 }
 
+class UpdateInterfaceScalePercent extends SettingsEvent {
+  final int percent;
+
+  const UpdateInterfaceScalePercent(this.percent);
+
+  @override
+  List<Object?> get props => [percent];
+}
+
 class UpdateFullscreenAutoHideToolbar extends SettingsEvent {
   final bool autoHide;
 

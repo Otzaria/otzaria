@@ -19,6 +19,8 @@ import 'package:otzaria/core/diagnostics/process_tree_sampler.dart';
 import 'package:otzaria/plugins/view/webview_environment_holder.dart';
 import 'package:win32/win32.dart';
 
+import 'support/webview_interface_scale_probe.dart';
+
 const _nativeDeadline = Duration(seconds: 10);
 const _loadDeadline = Duration(seconds: 30);
 // הטעינה הראשונה מפעילה גם את תהליך הדפדפן של WebView2, ובמכונת CI טרייה זה לבד חורג מ-30 שניות.
@@ -44,6 +46,7 @@ setInterval(() => {
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  registerWebViewInterfaceScaleTests(closeProbe: _closeProbe);
 
   testWidgets(
     'WebView2 confirms suspend, preserves drafts, and releases repeated hosts',

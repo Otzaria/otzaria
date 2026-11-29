@@ -9,6 +9,7 @@ import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/core/windowing/window_caption_hit_test.dart';
 import 'package:otzaria/core/windowing/window_manager_app_window_controller.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:otzaria/theme/app_display_scale.dart';
 
 /// DD-16 (q11 Q3 B): כפתורי החלון ואזור הגרירה פעילים מעל שכבת ההחשכה של
 /// דיאלוג. שאר האפליקציה נשארת חסומה.
@@ -23,6 +24,7 @@ void main() {
     WidgetTester tester, {
     bool scope = true,
     bool splash = false,
+    double scale = 1,
   }) async {
     window = _RecordingWindow();
     addTearDown(window.changes.dispose);
@@ -36,7 +38,10 @@ void main() {
       MaterialApp(
         builder: (context, child) => Directionality(
           textDirection: TextDirection.rtl,
-          child: scope ? WindowCaptionHitTestScope(child: child!) : child!,
+          child: AppDisplayScale(
+            factor: scale,
+            child: scope ? WindowCaptionHitTestScope(child: child!) : child!,
+          ),
         ),
         home: AppWindowScope(
           controller: window,
@@ -145,6 +150,35 @@ void main() {
     );
     return result.path.any((e) => identical(e.target, box));
   }
+
+  testWidgets('150%: כפתורי חלון וגרירה פעילים מעל ההחשכה', (tester) async {
+    await pump(tester, scale: 1.5);
+    await openDialog(tester);
+    for (var i = 0; i < 3; i++) {
+      expect(reaches(tester, captionButton(i)), isTrue);
+    }
+    await tester.tap(captionButton(0));
+    await tester.drag(
+      find.byType(AppDragToMoveArea).first,
+      const Offset(40, 0),
+    );
+    await tester.pumpAndSettle(kDoubleTapTimeout);
+    expect(window.calls.where((call) => call == 'minimize'), hasLength(1));
+    expect(window.calls, contains('startDragging'));
+    expect(find.text('בדיאלוג'), findsOneWidget);
+    expect(reaches(tester, find.text('גוף')), isFalse);
+  });
+
+  testWidgets('150%: תוכן דיאלוג מעל הכותרת קודם לכפתורי החלון', (
+    tester,
+  ) async {
+    await pump(tester, scale: 1.5);
+    await openDialog(tester, at: Alignment.topLeft);
+    await tester.tap(find.text('בדיאלוג'));
+    await tester.pump();
+    expect(dialogTaps, 1);
+    expect(window.calls, isEmpty);
+  });
 
   testWidgets('בלי דיאלוג: הכול כרגיל', (tester) async {
     await pump(tester);

@@ -99,6 +99,8 @@ class SettingsState extends Equatable {
   /// האם המשתמש בחר "צפיפות ממשק" (יש ערך שמור, גם "רגיל").
   final bool compactMenuModeIsSet;
 
+  final int interfaceScalePercent;
+
   /// במסך מלא בדסקטופ סרגל הקורא מוסתר ומוצג בריחוף בראש החלונית.
   final bool fullscreenAutoHideToolbar;
   final bool autoSync;
@@ -200,6 +202,7 @@ class SettingsState extends Equatable {
     this.protectedModePasswordSet = false,
     this.compactMenuMode = false,
     this.compactMenuModeIsSet = false,
+    this.interfaceScalePercent = 100,
     this.fullscreenAutoHideToolbar = true,
     this.autoSync = true,
     this.updateCheckFrequency = '',
@@ -327,6 +330,7 @@ class SettingsState extends Equatable {
     bool? protectedModePasswordSet,
     bool? compactMenuMode,
     bool? compactMenuModeIsSet,
+    int? interfaceScalePercent,
     bool? fullscreenAutoHideToolbar,
     bool? autoSync,
     String? updateCheckFrequency,
@@ -426,6 +430,8 @@ class SettingsState extends Equatable {
           protectedModePasswordSet ?? this.protectedModePasswordSet,
       compactMenuMode: compactMenuMode ?? this.compactMenuMode,
       compactMenuModeIsSet: compactMenuModeIsSet ?? this.compactMenuModeIsSet,
+      interfaceScalePercent:
+          interfaceScalePercent ?? this.interfaceScalePercent,
       fullscreenAutoHideToolbar:
           fullscreenAutoHideToolbar ?? this.fullscreenAutoHideToolbar,
       autoSync: autoSync ?? this.autoSync,
@@ -526,6 +532,7 @@ class SettingsState extends Equatable {
     protectedModePasswordSet,
     compactMenuMode,
     compactMenuModeIsSet,
+    interfaceScalePercent,
     fullscreenAutoHideToolbar,
     autoSync,
     updateCheckFrequency,

@@ -134,6 +134,8 @@ class _SettingsBloc extends Bloc<SettingsEvent, SettingsState>
 class _TabsBloc extends _Cubit<TabsState> implements TabsBloc {
   _TabsBloc(super.initialState);
   @override
+  List<OpenedTab> get recentlyClosedTabs => const [];
+  @override
   void add(TabsEvent event) {}
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

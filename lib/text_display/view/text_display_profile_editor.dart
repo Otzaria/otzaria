@@ -464,16 +464,20 @@ final class _TeamimField extends _Field {
     BuildContext context,
     TextDisplayProfile profile,
     ValueChanged<TextDisplayProfile> onChanged,
-  ) => Row(
-    mainAxisSize: MainAxisSize.min,
+  ) => Wrap(
+    spacing: AppTokens.spaceSM,
+    runSpacing: AppTokens.spaceXS,
+    crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      TextDisplayProfileEditor.followNikudChip(
-        context,
-        profile: profile,
-        onChanged: onChanged,
-        textStyle: Theme.of(context).textTheme.bodyMedium ?? const TextStyle(),
+      IntrinsicWidth(
+        child: TextDisplayProfileEditor.followNikudChip(
+          context,
+          profile: profile,
+          onChanged: onChanged,
+          textStyle:
+              Theme.of(context).textTheme.bodyMedium ?? const TextStyle(),
+        ),
       ),
-      const SizedBox(width: AppTokens.spaceSM),
       TextDisplayProfileEditor.teamimSwitch(
         context,
         profile: profile,

@@ -8,6 +8,7 @@ import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/core/windowing/window_manager_app_window_controller.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:otzaria/core/windowing/window_caption_hit_test.dart';
+import 'package:otzaria/theme/app_display_scale.dart';
 
 void main() {
   late List<Map<String, Object?>> sent;
@@ -202,6 +203,39 @@ void main() {
       'bottom': 48,
     });
   });
+
+  testWidgets(
+    'UI scale changes Snap bounds while preserving the native resize strip',
+    (tester) async {
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      for (final factor in [1.0, 1.5, 1.25, 1.0]) {
+        await tester.pumpWidget(
+          MediaQuery.fromView(
+            view: tester.view,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: DragToResizeArea(
+                enableResizeEdges: const [ResizeEdge.top],
+                child: AppDisplayScale(
+                  factor: factor,
+                  child: app(maximized: false),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(sent.last, {
+          'hwnd': 0,
+          'left': (100 * factor * 2).round(),
+          'top': (AppVirtualWindowFrame.edgeSize * 2).ceil(),
+          'right': (146 * factor * 2).round(),
+          'bottom': (32 * factor * 2).round(),
+        });
+      }
+    },
+  );
 
   testWidgets('a menu over one corner of the button disables Snap Layouts', (
     tester,

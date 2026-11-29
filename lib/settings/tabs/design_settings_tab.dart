@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/dialogs/settings_dialogs_exports.dart';
 import 'package:otzaria/settings/engine/settings_engine_exports.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/settings/models/interface_scale.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/settings/search/settings_search_models.dart';
 import 'package:otzaria/settings/view/settings_screen.dart';
@@ -61,6 +62,14 @@ class DesignSettingsTab extends StatelessWidget {
       tab: SettingsTab.design,
       cardId: 'design.theme',
       keywords: ['צבע', 'ערכת נושא'],
+    ),
+    SettingsSearchEntry(
+      id: 'design.display.interface_scale',
+      title: 'גודל הממשק',
+      subtitle: 'הגדלת הממשק כולו במחשב, כולל טקסט וכפתורים',
+      tab: SettingsTab.design,
+      cardId: 'design.display',
+      keywords: ['גודל', 'הגדלה', 'אחוזים', 'זום', 'scale', 'zoom'],
     ),
     SettingsSearchEntry(
       id: 'design.display.compact',
@@ -315,6 +324,22 @@ class DesignSettingsTab extends StatelessWidget {
                   cardId: 'design.display',
                   title: context.settingsText('תצוגה'),
                   children: [
+                    if (!DeviceChrome.isMobile)
+                      SettingsSegmentedTile<int>(
+                        icon: FluentIcons.resize_large_24_regular,
+                        title: context.settingsText('גודל הממשק'),
+                        subtitle: context.settingsText(
+                          'הגדלת הממשק כולו במחשב, כולל טקסט וכפתורים. 100% מחזיר לגודל הרגיל.',
+                        ),
+                        options: [
+                          for (final percent in interfaceScalePercentages)
+                            SegmentOption(value: percent, label: '$percent%'),
+                        ],
+                        currentValue: state.interfaceScalePercent,
+                        onChanged: (value) => context.read<SettingsBloc>().add(
+                          UpdateInterfaceScalePercent(value),
+                        ),
+                      ),
                     // null: "אוטומטי", אין בחירה שמורה והצפיפות לפי החלון.
                     // באמצע, כמו "מערכת" ו"אוטומטי" בשאר הבוררים במסך.
                     SettingsSegmentedTile<bool?>(

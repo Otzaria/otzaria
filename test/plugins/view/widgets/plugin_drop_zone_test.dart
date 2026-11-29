@@ -11,6 +11,7 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/theme/app_display_scale.dart';
 
 class _RecordingPluginSystemBloc
     extends Bloc<PluginSystemEvent, PluginSystemState>
@@ -54,7 +55,10 @@ void main() {
   tearDown(() => pluginBloc.close());
 
   // אזור הקליטה תופס 100x100 לוגיים בפינה השמאלית-עליונה של חלון 400x400.
-  Future<void> pumpZone(WidgetTester tester) async {
+  Future<void> pumpZone(WidgetTester tester, {double scale = 1}) async {
+    tester.view.devicePixelRatio = _ratio;
+    tester.view.physicalSize = const Size(800, 800);
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MediaQuery(
         data: const MediaQueryData(
@@ -71,6 +75,8 @@ void main() {
           child: RepositoryProvider<SettingsRepository>.value(
             value: _StubSettingsRepository(),
             child: MaterialApp(
+              builder: (context, child) =>
+                  AppDisplayScale(factor: scale, child: child!),
               home: Scaffold(
                 body: Align(
                   alignment: Alignment.topLeft,
@@ -206,5 +212,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(pluginBloc.added, isEmpty);
+  });
+
+  testWidgets('הגדלת150% אינה מכפילה את המרת קואורדינטות המערכת', (
+    tester,
+  ) async {
+    await pumpZone(tester, scale: 1.5);
+    service.handleDrag(
+      at(paths: ['C:/x.otzplugin'], logicalX: 175, logicalY: 75),
+    );
+    await tester.pump();
+    expect(find.text('שחרר כדי להתקין את התוסף'), findsNothing);
+    await service.handleDrop(
+      at(paths: ['C:/x.otzplugin'], logicalX: 175, logicalY: 75),
+    );
+    expect(pluginBloc.added, isEmpty, reason: 'מחוץ לגבול150 המצויר');
+    await service.handleDrop(
+      at(paths: ['C:/x.otzplugin'], logicalX: 140, logicalY: 75),
+    );
+    await tester.pumpAndSettle();
+    expect(pluginBloc.added, hasLength(1), reason: 'בתוך הגבול המוגדל');
   });
 }

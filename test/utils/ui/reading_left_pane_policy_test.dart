@@ -110,5 +110,22 @@ void main() {
       second.physicalSize = const Size(4200, 2400);
       expect(resolve(), 1400);
     });
+
+    testWidgets('ה-resolver הקיים רואה אחוז ממשק חדש ושומר DPI נפרד לכל חלון', (
+      tester,
+    ) async {
+      await pumpTwoViews(tester);
+      final first = readingLayoutWidthResolverOf(wide);
+      final other = readingLayoutWidthResolverOf(narrow);
+      await Settings.setValue('key-interface-scale-percent', 150);
+      expect(first(), closeTo(1400 / 1.5, .001));
+      expect(other(), closeTo(411 / 1.5, .001));
+      second.physicalSize = const Size(2400, 2400);
+      expect(other(), closeTo(800 / 1.5, .001));
+      expect(isCompactReadingLayout(screenWidth: other()), isTrue);
+      await Settings.setValue('key-interface-scale-percent', 100);
+      expect(other(), 800);
+      expect(isCompactReadingLayout(screenWidth: other()), isFalse);
+    });
   });
 }

@@ -1,5 +1,8 @@
 {
   "@@locale": "en",
+  "גודל הממשק": "Interface size",
+  "הגדלת הממשק כולו במחשב, כולל טקסט וכפתורים": "Enlarge the entire desktop interface, including text and buttons",
+  "הגדלת הממשק כולו במחשב, כולל טקסט וכפתורים. 100% מחזיר לגודל הרגיל.": "Enlarge the entire desktop interface, including text and buttons. Select 100% to restore the normal size.",
   "כלול ציוני מפרשים": "Include commentary markers",
   "@@comment": "קטלוג התרגום של מסך ההגדרות. המפתח הוא המקור העברי, כדי שחיפוש בקוד לפי מה שכתוב על המסך ימשיך למצוא את מקום השימוש. מפתח שנושא הקשר מופרד ב-'|'. הרץ dart run tool/generate_settings_l10n.dart אחרי עריכה.",
   "משאבי אינדוקס": "Indexing resources",

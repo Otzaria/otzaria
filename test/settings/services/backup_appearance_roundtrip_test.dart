@@ -85,6 +85,7 @@ void main() {
     await source.updateDarkSeedColor(darkColor);
     await source.updateFontFamily(textFont);
     await source.updateCommentatorsFontFamily(commentaryFont);
+    await source.updateInterfaceScalePercent(150);
     await Settings.setValue(
       SettingsRepository.keyPageShapeBottomFont,
       bottomFont,
@@ -107,6 +108,7 @@ void main() {
     expect(saved[SettingsRepository.keyFontFamily], textFont);
     expect(saved[SettingsRepository.keyCommentatorsFontFamily], commentaryFont);
     expect(saved[SettingsRepository.keyPageShapeBottomFont], bottomFont);
+    expect(saved[SettingsRepository.keyInterfaceScalePercent], 150);
     final includes = manifest['includes'] as Map;
     expect(
       includes.entries
@@ -122,6 +124,7 @@ void main() {
     expect(defaults['seedColor'], isNot(lightColor));
     expect(defaults['darkSeedColor'], isNot(darkColor));
     expect(defaults['fontFamily'], isNot(textFont));
+    expect(defaults['interfaceScalePercent'], 100);
 
     final restored = await BackupService.restoreFromBackup(backup.path);
     expect(restored.skippedSections, isEmpty);
@@ -143,6 +146,7 @@ void main() {
     expect(bloc.state.darkSeedColor, darkColor);
     expect(bloc.state.fontFamily, textFont);
     expect(bloc.state.commentatorsFontFamily, commentaryFont);
+    expect(bloc.state.interfaceScalePercent, 150);
 
     final loaded = bloc.stream.first;
     bloc.add(LoadSettings());
@@ -153,5 +157,6 @@ void main() {
     expect(bloc.state.fontFamily, textFont);
     expect(bloc.state.commentatorsFontFamily, commentaryFont);
     expect(requestedFonts, [textFont, commentaryFont, bottomFont]);
+    expect(bloc.state.interfaceScalePercent, 150);
   });
 }

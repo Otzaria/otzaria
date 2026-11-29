@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/theme/app_display_scale.dart';
+import 'package:otzaria/settings/models/interface_scale.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/core/startup_timeline.dart';
 import 'package:otzaria/core/diagnostics/app_context_snapshot.dart';
@@ -39,12 +41,14 @@ class App extends StatelessWidget {
             previous.darkSeedColor != current.darkSeedColor ||
             previous.compactMenuMode != current.compactMenuMode ||
             previous.compactMenuModeIsSet != current.compactMenuModeIsSet ||
+            previous.interfaceScalePercent != current.interfaceScalePercent ||
             previous.followSystemTheme != current.followSystemTheme ||
             previous.isDarkMode != current.isDarkMode;
       },
       builder: (context, settingsState) {
         StartupTimeline.instance.markOnce('appBuild');
         final state = settingsState;
+        final displayScale = interfaceScaleFactor(state.interfaceScalePercent);
         final lightColorScheme = AppThemeData.createColorScheme(
           state.seedColor,
           Brightness.light,
@@ -61,6 +65,7 @@ class App extends StatelessWidget {
         // "צפיפות ממשק" שלא נבחרה מצומצמת בחלון קטן; ערכת הנושא נבנית מחדש
         // רק כשהחלון עובר את הסף.
         return SmallWindowBuilder(
+          layoutScale: displayScale,
           builder: (isSmallWindow) {
             final compact = state.compactMenuModeFor(
               isSmallWindow: isSmallWindow,
@@ -136,10 +141,6 @@ class App extends StatelessWidget {
                     );
                   }
 
-                  // גלילה אוטומטית בלחיצת גלגל העכבר — עטיפה אחת לכל האפליקציה,
-                  // מתחת למסגרת החלון כדי שכפתורי המסגרת יישארו לחיצים.
-                  content = MiddleClickAutoScroll(child: content);
-
                   content = MacMenuBar(child: content);
                   content = FrameStatsOverlay(
                     contextProvider: () => _diagnosticsContext(context),
@@ -148,6 +149,13 @@ class App extends StatelessWidget {
                     ),
                     child: content,
                   );
+
+                  content = AppDisplayScale(
+                    factor: displayScale,
+                    child: content,
+                  );
+                  // סמן הגלילה מצויר בקואורדינטות החלון, כמו סמן המערכת.
+                  content = MiddleClickAutoScroll(child: content);
 
                   if (!useVirtualWindowFrame) {
                     return content;
