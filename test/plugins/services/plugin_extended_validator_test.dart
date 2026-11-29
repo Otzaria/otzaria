@@ -530,6 +530,8 @@ void main() {
         'fs.deleteEntry',
         'fs.stat',
         'plugin.backgroundDone',
+        // ביטול הוא ניהול עצמי של פעולה שכבר שייכת למופע, גם אחרי שלילת הרשאה.
+        'network.cancelDownload',
         'feedback.report',
         'feedback.hasReporterEmail',
         'ui.print',
@@ -1010,6 +1012,34 @@ void main() {
         );
       },
     );
+
+    for (final version in ['0.9.98', '0.9.99']) {
+      test(
+        'download progress requires version 0.9.99, without event permission ($version)',
+        () {
+          final report = _runOn(
+            tempDir,
+            manifestOverride: _baseManifest(minAppVersion: version),
+            files: {
+              'index.html': '<html lang="he" dir="rtl"></html>',
+              'app.js': "Otzaria.on('network.downloadProgress', () => {});",
+            },
+          );
+          expect(
+            report.errors.any(
+              (error) => error.contains('network.downloadProgress'),
+            ),
+            version == '0.9.98',
+          );
+          expect(
+            report.warnings.where(
+              (warning) => warning.contains('network.downloadProgress'),
+            ),
+            isEmpty,
+          );
+        },
+      );
+    }
   });
 
   group('ui.fullscreenChanged', () {

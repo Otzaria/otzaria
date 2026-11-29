@@ -295,6 +295,7 @@ if (response.success) {
 | `library.setProviderBooks` | 0.9.98 |
 | `network.fetchStream` | 0.9.97 |
 | `network.download` | 0.9.93 |
+| `network.cancelDownload` | 0.9.99 |
 | `network.fetchFile` | 0.9.98.1 |
 | `search.fullText` | 0.9.89 |
 | `search.query` | 0.9.97 |
@@ -1747,6 +1748,66 @@ if (folder.success && folder.data.path) {
 שגיאות אפשריות: `error.permission_denied` (אין ההרשאה המתאימה ליעד: network.access לאינטרנט או network.localhost למקומי),
 `error.forbidden` (URL לא ברשימת ההיתר, או `destPath` מחוץ לתיקייה מאושרת),
 `error.invalid_params` (URL חסר/לא תקין), `error.internal` (כשל הורדה).
+
+#### התקדמות וביטול (מגרסה 0.9.99)
+
+`downloadId` הוא פרמטר אופציונלי של `network.download`: מזהה בן 1–64 אותיות
+לטיניות, ספרות, `_` או `-`, ייחודי בין ההורדות הפעילות **במופע הקורא**.
+התשובה נשארת `{ path, filename }`; קריאה ללא מזהה ממשיכה לעבוד כמו קודם.
+מזהה פעיל כפול נדחה ב־`error.invalid_params`.
+
+רק המופע שהתחיל את הקריאה מקבל `network.downloadProgress`:
+
+```ts
+{ downloadId: string, receivedBytes: number, totalBytes: number | null,
+  state: 'downloading' | 'completed' }
+```
+
+האירוע הראשון כולל את נקודת ההתחלה; ב־resume היא כוללת את הקידומת השמורה
+שאומתה. `totalBytes` הוא `null` כשהשרת אינו מספק גודל. אם השרת מתחיל מחדש
+במקום להמשיך, מונה ההתקדמות חוזר לאפס. עדכוני ביניים מאוחדים לעד כעשרה
+בשנייה; יש גם עדכון סיום. בייטים שהתקבלו עדיין אינם הבטחה להצלחת הקובץ:
+`completed` מופיע אחרי כתיבה ואימות, ותוצאת ה־RPC היא תוצאת הפעולה.
+כשל במסירת אירוע הסיום אינו הופך קובץ שכבר הושלם לכשל; יש להסתמך על תשובת
+ה־RPC גם אם אירוע זה לא הגיע.
+
+```javascript
+const downloadId = crypto.randomUUID();
+const onProgress = event => {
+  if (event.downloadId === downloadId) updateProgress(event);
+};
+Otzaria.on('network.downloadProgress', onProgress);
+try {
+  const result = await Otzaria.call('network.download', {
+    url, destPath, resume: true, downloadId
+  });
+  if (result.success) showDownloadedFile(result.data);
+} finally {
+  Otzaria.off('network.downloadProgress', onProgress);
+}
+// בפעולת הביטול של הממשק, בזמן שההורדה פעילה:
+// await Otzaria.call('network.cancelDownload', { downloadId });
+```
+
+הסרת הדף או סגירת המופע מבטלות את ההורדות שלו. מזהה במופע אחר, גם של אותו
+תוסף, אינו מזוהה כאן ואינו ניתן לביטול. אין אירוע שידור לכל התוספים ואין
+הרשאת events נוספת; הרשאות הרשת והנתיב של ההורדה עצמה נשארות כמתואר לעיל.
+סגירת הדף או שלילת הגישה שומרות את קוד `error.unavailable` של ה־API הקיים.
+
+### `network.cancelDownload`
+**מגרסה:** 0.9.99 · **הרשאה:** אין הרשאה נוספת — אפשר לבטל רק פעולה של המופע הקורא.
+
+פרמטר: `{ downloadId }`. תשובה: `{ cancelled: boolean }`. `true` אומר שבקשת
+הביטול התקבלה לפעולה פעילה; הבטחת `network.download` המקורית תסתיים
+ב־`error.cancelled`. מזהה לא פעיל, ביטול חוזר או פעולה שכבר השלימה כתיבה
+ואימות מחזירים `false`. ביטול לאחר גבול הסיום אינו מוחק את הקובץ המוכן.
+קריאת ביטול תקינה זמינה גם כשהתוסף מיצה את מכסת קריאות ה־RPC; בדיקת ה־nonce
+והבעלות על הפעולה עדיין נאכפות.
+
+ללא `resume`, כשל וביטול מנקים את הקובץ החלקי. עם `resume: true`, נשמר רק
+חלקי שעומד בכללי ה־ETag החזק וגבולות הטווח הקיימים, כדי שאפשר יהיה להמשיך
+אותו בקריאה הבאה. יש להמתין לסיום ההבטחה המקורית לפני ניסיון חדש לאותו נתיב;
+בעלות על מזהה פעולה אינה נעילת קובץ משותפת בין חלונות.
 
 ### `network.fetchFile`
 **הרשאה:** `network.access` ליעד אינטרנט, `network.localhost` ליעד מקומי (מאוצריא גרסה 0.9.98.1 ואילך אחת אינה מחליפה את השנייה) · **מגרסה:** 0.9.98.1
@@ -6074,6 +6135,8 @@ Otzaria.on('reader.selection_changed', (data) => {
 ```
 
 ### אירועים זמינים:
+
+- `network.downloadProgress` — התקדמות וסיום של הורדה עם `downloadId`, רק למופע הקורא (מגרסה 0.9.99; ראו `network.download`).
 
 **הרשאה נדרשת:** כל אירוע מצריך הרשאה מתאימה מסוג `events.subscribe:<event_name>`
 

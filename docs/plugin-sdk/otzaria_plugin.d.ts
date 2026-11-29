@@ -760,6 +760,32 @@ export interface NetworkFetchParams {
   timeoutMs?: number;
 }
 
+/** Same destination and resume rules as network.download; tracking is available from 0.9.99. */
+export interface NetworkDownloadParams {
+  url: string;
+  filename?: string;
+  /** A file in a folder granted by ui.pickFolder. Existing files are overwritten. */
+  destPath?: string;
+  resume?: boolean;
+  /** Optional, unique among active downloads in this instance; 1-64 ASCII letters, digits, _ or -. */
+  downloadId?: string;
+}
+
+export interface NetworkDownloadResult {
+  path: string;
+  filename: string;
+}
+
+/** Only the calling plugin instance receives these events (from 0.9.99). */
+export interface NetworkDownloadProgress {
+  downloadId: string;
+  /** Includes a validated saved prefix when resuming; may reset if the server restarts. */
+  receivedBytes: number;
+  /** null when the server did not provide a size. */
+  totalBytes: number | null;
+  state: 'downloading' | 'completed';
+}
+
 /**
  * ההרשאה נקבעת לפי ה-host שב-`url`: `localhost` / `::1` / `127.0.0.0`–`127.0.0.255`
  * דורשים `network.localhost`; כל יעד אחר (אינטרנט) דורש `network.access`.
@@ -2118,6 +2144,7 @@ export interface CalendarEventPayload {
 // ---------------------------------------------------------------------------
 
 export interface OtzariaEventMap {
+  'network.downloadProgress': NetworkDownloadProgress;
   /** Fired once after the SDK is ready, carries full boot context. */
   'plugin.boot': BootPayload;
   /** Fired once after boot. Payload is null. */
@@ -3031,6 +3058,7 @@ export type OtzariaMethod =
   | 'database.batchQuery'
   | 'network.fetchStream'
   | 'network.download'
+  | 'network.cancelDownload'
   | 'network.fetchFile'
   | 'fs.pickUserFile'
   | 'fs.resolveFileUrl'
@@ -3139,6 +3167,18 @@ export interface OtzariaGlobal {
     method: 'network.fetchStream',
     payload: NetworkFetchParams
   ): AsyncIterable<NetworkFetchStreamChunk>;
+
+  /** A tracked call keeps the same result as the original network.download API. */
+  call(
+    method: 'network.download',
+    payload: NetworkDownloadParams
+  ): Promise<OtzariaResponse<NetworkDownloadResult>>;
+
+  /** Cancels only an active download in this instance; false after completion or if unknown. */
+  call(
+    method: 'network.cancelDownload',
+    payload: { downloadId: string }
+  ): Promise<OtzariaResponse<{ cancelled: boolean }>>;
 
   /** The state of the meaning-based search (from 0.9.99). Requires search.semantic.read. */
   call(method: 'semantic.getStatus'): Promise<OtzariaResponse<SemanticStatus>>;

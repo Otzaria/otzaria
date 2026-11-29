@@ -307,10 +307,12 @@ class PluginBridgeHandler {
     // לקריאות תוכן; שאר הקריאות נבדקות כרגיל בהמשך.
     final isContentRead = isRateLimitExempt(request.method);
     final isStreamCancellation =
-        (request.method == 'search.query' ||
-            request.method == 'semantic.nearest' ||
-            request.method == 'network.fetchStream') &&
-        PluginBridgeAdapter.isStreamCancellationPayload(request.payload);
+        ((request.method == 'search.query' ||
+                request.method == 'semantic.nearest' ||
+                request.method == 'network.fetchStream') &&
+            PluginBridgeAdapter.isStreamCancellationPayload(request.payload)) ||
+        (request.method == 'network.cancelDownload' &&
+            PluginBridgeAdapter.isDownloadCancellationPayload(request.payload));
     bool? grantedEarly;
     if (isContentRead && declaresPermission && requiredPermission != null) {
       grantedEarly =

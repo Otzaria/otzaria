@@ -604,6 +604,7 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
     validationPermission: 'network.access',
     hasPermissionHint: true,
   ),
+  'network.cancelDownload': PluginApiMethod(null, '0.9.99'),
   'network.fetchFile': PluginApiMethod(
     null,
     '0.9.98.1',
