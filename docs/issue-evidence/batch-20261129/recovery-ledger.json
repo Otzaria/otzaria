@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 10:46:02 UTC",
+  "as_of_utc": "2026-11-29 11:00:04 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
   "managed_prs": [
@@ -2247,242 +2247,248 @@
       "number": 6201,
       "title": "הערות אישיות: מניעת שינוי עיצוב מקיצורי מקלדת במצב תצוגה (#6108)",
       "url": "https://github.com/Otzaria/otzaria/pull/6201",
-      "head": "f4e96b6326182f6d83b69c362eb20fab43bd485d",
+      "head": "f9cd5a20e46dca8bb33e8334a7f9ab4f7f967c7c",
       "branch": "codex/6108-read-only-note-shortcuts",
       "base": "dev",
       "state": "open",
-      "draft": false,
+      "draft": true,
       "merged": false,
       "mergeable": true,
-      "checks": 70,
-      "pending": [],
+      "checks": null,
+      "pending": [
+        {
+          "id": 46253185552,
+          "name": "Apple native smoke (WebView and installed PDF)",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185431,
+          "name": "PDF file export (iOS UIKit and Files)",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185366,
+          "name": "Flutter Tests",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185354,
+          "name": "Installed plugin resource scenario (Linux WPE)",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185341,
+          "name": "Installed plugin resource scenario",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185329,
+          "name": "Performance probe tools",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
+        }
+      ],
       "bad": [],
       "related_issues": [
         6108
       ],
       "workflows": [
         {
-          "id": 46212554727,
-          "workflow_id": 420045982,
-          "name": "Automerge",
-          "event": "pull_request_target",
-          "suite": 125010980271,
+          "id": 46253215061,
+          "name": "PR labels",
           "status": "completed",
           "conclusion": "skipped",
-          "attempt": 1
+          "attempt": 1,
+          "event": "pull_request_target"
         },
         {
-          "id": 46209741602,
-          "workflow_id": 409608119,
-          "name": "Installed plugin resource scenario",
-          "event": "pull_request",
-          "suite": 125003692431,
+          "id": 46253215040,
+          "name": "Automerge",
           "status": "completed",
           "conclusion": "success",
-          "attempt": 1
+          "attempt": 1,
+          "event": "pull_request_target"
         },
         {
-          "id": 46209741562,
-          "workflow_id": 427885893,
-          "name": "PDF file export (iOS UIKit and Files)",
-          "event": "pull_request",
-          "suite": 125003692335,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741540,
-          "workflow_id": 409698094,
-          "name": "Installed plugin resource scenario (Linux WPE)",
-          "event": "pull_request",
-          "suite": 125003692261,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741524,
-          "workflow_id": 409538662,
-          "name": "Android WebView startup contracts",
-          "event": "pull_request",
-          "suite": 125003692213,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741518,
-          "workflow_id": 409925764,
-          "name": "Installed plugin Android lifecycle and PDF runtime",
-          "event": "pull_request",
-          "suite": 125003692198,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741502,
-          "workflow_id": 414616772,
-          "name": "Apple native smoke (WebView and installed PDF)",
-          "event": "pull_request",
-          "suite": 125003692150,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741497,
-          "workflow_id": 408482243,
-          "name": "Performance probe tools",
-          "event": "pull_request",
-          "suite": 125003692149,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741490,
-          "workflow_id": 408487045,
-          "name": "Library streaming probe",
-          "event": "pull_request",
-          "suite": 125003692137,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741476,
-          "workflow_id": 408657591,
-          "name": "Reporting QA",
-          "event": "pull_request",
-          "suite": 125003692085,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741462,
-          "workflow_id": 331402411,
-          "name": "Windows WebView2 Smoke",
-          "event": "pull_request",
-          "suite": 125003692057,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741415,
-          "workflow_id": 427897144,
-          "name": "Android PDF file export",
-          "event": "pull_request",
-          "suite": 125003691945,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741411,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "suite": 125003691936,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741382,
-          "workflow_id": 427737597,
-          "name": "PDF file export (Windows and macOS)",
-          "event": "pull_request",
-          "suite": 125003691825,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741368,
-          "workflow_id": 408208404,
-          "name": "UI Baseline Guard",
-          "event": "pull_request",
-          "suite": 125003691824,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741358,
-          "workflow_id": 418636158,
-          "name": "Search Engine Binaries",
-          "event": "pull_request",
-          "suite": 125003691809,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741352,
-          "workflow_id": 410766364,
-          "name": "Android app update contracts",
-          "event": "pull_request",
-          "suite": 125003691792,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741341,
-          "workflow_id": 428003369,
-          "name": "PDF text pipeline (native AOT)",
-          "event": "pull_request",
-          "suite": 125003691770,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741339,
-          "workflow_id": 373181324,
-          "name": "Engine SQLite Integration",
-          "event": "pull_request",
-          "suite": 125003691765,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741335,
-          "workflow_id": 373160337,
-          "name": "Lockfile Guard",
-          "event": "pull_request",
-          "suite": 125003691760,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46209741323,
-          "workflow_id": 408208406,
+          "id": 46253214835,
           "name": "Goldens Guard",
-          "event": "pull_request",
-          "suite": 125003691734,
           "status": "completed",
           "conclusion": "success",
-          "attempt": 1
+          "attempt": 1,
+          "event": "pull_request"
         },
         {
-          "id": 46209739507,
-          "workflow_id": 420045994,
-          "name": "PR labels",
-          "event": "pull_request_target",
-          "suite": 125003687041,
+          "id": 46253214819,
+          "name": "Lockfile Guard",
           "status": "completed",
           "conclusion": "success",
-          "attempt": 1
+          "attempt": 1,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253214804,
+          "name": "UI Baseline Guard",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185634,
+          "name": "Android app update contracts",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185554,
+          "name": "PDF file export (Windows and macOS)",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185552,
+          "name": "Apple native smoke (WebView and installed PDF)",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185528,
+          "name": "Engine SQLite Integration",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185507,
+          "name": "Windows WebView2 Smoke",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185497,
+          "name": "Android PDF file export",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185478,
+          "name": "Android WebView startup contracts",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185474,
+          "name": "Library streaming probe",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185431,
+          "name": "PDF file export (iOS UIKit and Files)",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185401,
+          "name": "Search Engine Binaries",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185378,
+          "name": "Installed plugin Android lifecycle and PDF runtime",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185368,
+          "name": "Reporting QA",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185366,
+          "name": "Flutter Tests",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185354,
+          "name": "Installed plugin resource scenario (Linux WPE)",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185341,
+          "name": "Installed plugin resource scenario",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185329,
+          "name": "Performance probe tools",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253185317,
+          "name": "PDF text pipeline (native AOT)",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2,
+          "event": "pull_request"
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "previous_head": "f4e96b6326182f6d83b69c362eb20fab43bd485d"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -2635,21 +2641,25 @@
       "number": 1,
       "title": "תיקון קיצורי מקלדת שמשנים עורך לקריאה בלבד (#6108)",
       "url": "https://github.com/Otzaria/flutter-quill/pull/1",
-      "head": "b6642877fec85ad7674fa4212648fee945353554",
+      "head": "de9bf2658dddd5bea63f895d6cab3691323a0c9f",
       "branch": "codex/6108-read-only-keyboard",
       "base": "codex/pr5625-repair",
       "state": "open",
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 0,
-      "pending": [],
+      "checks": null,
+      "pending": [
+        "Validation of updated maintainer head"
+      ],
       "bad": [],
       "related_issues": [
         6108
       ],
       "workflows": [],
-      "unmapped": []
+      "unmapped": [],
+      "previous_head": "b6642877fec85ad7674fa4212648fee945353554",
+      "validation_status": "No repository workflow. Maintainer reports35Quill and135application tests on updated change. Full dependent application6201 current-head CI is in progress; earlier b664 local tests are historical only."
     },
     {
       "repo": "Otzaria/otzaria",
@@ -2748,92 +2758,101 @@
       "number": 6244,
       "title": "ספרייה: פתיחת טיוטת דיווח על ספר או על הספרייה (#4891)",
       "url": "https://github.com/Otzaria/otzaria/pull/6244",
-      "head": "78e6722bf1f21c33c2b31431ae6b5b9a81cd3032",
+      "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
       "branch": "codex/fix-4891-library-report-20261129",
       "base": "dev",
       "state": "open",
-      "draft": false,
+      "draft": true,
       "merged": false,
       "mergeable": true,
-      "checks": 25,
-      "pending": [],
+      "checks": null,
+      "pending": [
+        {
+          "id": 46253950757,
+          "name": "Reporting QA",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253950617,
+          "name": "Flutter Tests",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
+        }
+      ],
       "bad": [],
       "related_issues": [
         4891
       ],
       "workflows": [
         {
-          "id": 46247357373,
-          "workflow_id": 420045982,
+          "id": 46254242869,
           "name": "Automerge",
-          "event": "pull_request_target",
-          "suite": 125103242027,
           "status": "completed",
           "conclusion": "skipped",
-          "attempt": 1
+          "attempt": 1,
+          "event": "pull_request_target"
         },
         {
-          "id": 46245182170,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "suite": 125097538035,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46245182099,
-          "workflow_id": 408208404,
-          "name": "UI Baseline Guard",
-          "event": "pull_request",
-          "suite": 125097537882,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46245182094,
-          "workflow_id": 408208406,
-          "name": "Goldens Guard",
-          "event": "pull_request",
-          "suite": 125097537872,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46245182092,
-          "workflow_id": 373160337,
-          "name": "Lockfile Guard",
-          "event": "pull_request",
-          "suite": 125097537870,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46245182077,
-          "workflow_id": 408657591,
-          "name": "Reporting QA",
-          "event": "pull_request",
-          "suite": 125097537842,
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46245180396,
-          "workflow_id": 420045994,
+          "id": 46254242861,
           "name": "PR labels",
-          "event": "pull_request_target",
-          "suite": 125097533343,
           "status": "completed",
           "conclusion": "success",
-          "attempt": 1
+          "attempt": 1,
+          "event": "pull_request_target"
+        },
+        {
+          "id": 46254242436,
+          "name": "Goldens Guard",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1,
+          "event": "pull_request"
+        },
+        {
+          "id": 46254242426,
+          "name": "Lockfile Guard",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1,
+          "event": "pull_request"
+        },
+        {
+          "id": 46254242419,
+          "name": "UI Baseline Guard",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253950757,
+          "name": "Reporting QA",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
+        },
+        {
+          "id": 46253950617,
+          "name": "Flutter Tests",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2,
+          "event": "pull_request"
         }
       ],
-      "unmapped": []
+      "unmapped": [],
+      "previous_head": "78e6722bf1f21c33c2b31431ae6b5b9a81cd3032",
+      "merge_hold": {
+        "type": "UI_HOLD",
+        "url": "https://github.com/Otzaria/otzaria/pull/6244#issuecomment-7254663087",
+        "scope": "Merge is held pending product/design decision on new library toolbar button; Ready for review remains permitted after full CI."
+      }
     },
     {
       "repo": "Otzaria/SeforimLibrary",
@@ -2906,22 +2925,11 @@
       "branch": "codex/6173-highlight-selection-range",
       "base": "dev",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "checks": 22,
-      "pending": [
-        {
-          "workflow": "Flutter Tests",
-          "run": 46251892412,
-          "name": "Test (Windows)"
-        },
-        {
-          "workflow": "Flutter Tests",
-          "run": 46251892412,
-          "name": "Test (shard 1/5)"
-        }
-      ],
+      "pending": [],
       "bad": [],
       "related_issues": [
         6173
@@ -3009,7 +3017,7 @@
         }
       ],
       "unmapped": [],
-      "validation_status": "Current-head workflow success had heavy tests/builds skipped because run-ci absent. Full CI required; temporarily Draft."
+      "validation_status": "0ad72c0: full original Flutter CI attempt2 passed with all five shards, Windows tests/goldens, both builds, Analyze and CI result. WebView2 and Reporting QA ran and passed. Existing native updater path skips only. Maintainer changes and both labels preserved."
     },
     {
       "repo": "Otzaria/otzaria",
@@ -3337,7 +3345,7 @@
       "number": 6259,
       "title": "חיפוש: הצגת הפרשה לפי ספר התוצאה ומיקום המקטע (#6027)",
       "url": "https://github.com/Otzaria/otzaria/pull/6259",
-      "head": "5a30681dea1f77125b89908cb3171b7390c80257",
+      "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
       "branch": "codex/fix-6027-search-parasha-20261129",
       "base": "dev",
       "state": "open",
@@ -3346,53 +3354,89 @@
       "checks": null,
       "pending": [
         {
-          "workflow": "Flutter Tests",
-          "run": 46252853294,
-          "name": "Build (Windows)"
+          "id": 46254573510,
+          "name": "Windows personal-book scan I/O regression",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1,
+          "event": "pull_request"
         },
         {
-          "workflow": "Flutter Tests",
-          "run": 46252853294,
-          "name": "Test (shard 1/5)"
+          "id": 46254573459,
+          "name": "UI Baseline Guard",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1,
+          "event": "pull_request"
         },
         {
-          "workflow": "Flutter Tests",
-          "run": 46252853294,
-          "name": "Test (shard 0/5)"
-        },
-        {
-          "workflow": "Flutter Tests",
-          "run": 46252853294,
-          "name": "Test (Windows)"
-        },
-        {
-          "workflow": "Flutter Tests",
-          "run": 46252853294,
-          "name": "Test (shard 3/5)"
-        },
-        {
-          "workflow": "Flutter Tests",
-          "run": 46252853294,
-          "name": "Test (shard 2/5)"
-        },
-        {
-          "workflow": "Flutter Tests",
-          "run": 46252853294,
-          "name": "Test (shard 4/5)"
+          "id": 46254573429,
+          "name": "Flutter Tests",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1,
+          "event": "pull_request"
         }
       ],
-      "bad": [
-        {
-          "workflow": "Flutter Tests",
-          "run": 46252853294,
-          "name": "Analyze",
-          "steps": [
-            "Analyze"
-          ]
-        }
-      ],
+      "bad": [],
       "related_issues": [
         6027
+      ],
+      "ci_history": [
+        {
+          "head": "5a30681dea1f77125b89908cb3171b7390c80257",
+          "status": "Superseded; new code/test correction requires full current-head CI."
+        }
+      ],
+      "workflows": [
+        {
+          "id": 46254573510,
+          "name": "Windows personal-book scan I/O regression",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1,
+          "event": "pull_request"
+        },
+        {
+          "id": 46254573459,
+          "name": "UI Baseline Guard",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1,
+          "event": "pull_request"
+        },
+        {
+          "id": 46254573436,
+          "name": "Goldens Guard",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1,
+          "event": "pull_request"
+        },
+        {
+          "id": 46254573429,
+          "name": "Flutter Tests",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1,
+          "event": "pull_request"
+        },
+        {
+          "id": 46254573401,
+          "name": "Lockfile Guard",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1,
+          "event": "pull_request"
+        },
+        {
+          "id": 46254572621,
+          "name": "PR labels",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1,
+          "event": "pull_request_target"
+        }
       ]
     }
   ],
@@ -9929,7 +9973,13 @@
       "previous_checkout": "worker-a-6027",
       "backup": "Pending exact recovery",
       "reconstructed_branch": "codex/fix-6027-search-parasha-20261129",
-      "reconstructed_commit": "50be717ff5e8ad421d3f60bb13ab174dbeecd5d4"
+      "reconstructed_commit": "50be717ff5e8ad421d3f60bb13ab174dbeecd5d4",
+      "next_source_patch": {
+        "issue": 4172,
+        "repo": "Otzaria/otzaria-library",
+        "commit": "06e87e36e971efc50004a07b2d06df1044647bd2",
+        "status": "Reviewed two-cell category-description correction; no PR until current CI work complete."
+      }
     },
     "worker_b": {
       "issue": 6011,
@@ -9950,7 +10000,12 @@
         2,
         8,
         9
-      ]
+      ],
+      "additional_wip": {
+        "issue": 2892,
+        "url": "https://github.com/Otzaria/otzaria/blob/911e3b09cfd61eddf50fbe38ddaa8c8c6395fbe1/docs/issue-evidence/worker-c-20261129/2892-wip.json",
+        "status": "Partial unverified source checkpoint, noPR; based on adc66516."
+      }
     }
   },
   "publication_blocked": {
@@ -10045,7 +10100,7 @@
     "native_engine_sha256": "1dd0c6e68a35fb466e58d68ad5dfea10a7ffda8d3ea696db76a9a80ccc89dec0",
     "local_test_guidance": "Locked dependency graph and required native engine; oneentrypoint per originaltestfile with originaltestExecutable. Do not combine unrelated main functions into oneisolate. Original repositoryCI remains unmodified.",
     "first_step": "Recover unpushed localchanges andtests if oldworkspace becomes accessible, before further test runs.",
-    "current_app_base": "ec0aab116fc442acd966077a21e993f43fb69900"
+    "current_app_base": "adc66516073e2e2c85b8cb9cf78a07feb8bed2fa"
   },
   "agent_evidence": {
     "worker_b": {
@@ -10062,7 +10117,8 @@
       "path": "docs/issue-evidence/batch-20261129/worker-a-remaining-triage.json",
       "blob": "ca7ce1565208a91fb85b7cdb6a52794aaf49ff8e",
       "fetched_at": "2026-11-29 10:09:10 UTC",
-      "commit": "aadf0c1fc24bf46b72856b6527c7b8333679c608"
+      "commit": "aadf0c1fc24bf46b72856b6527c7b8333679c608",
+      "last_reported_commit": "9be0d23d31f70c5a7fb716066eb3b59e83a13b7c"
     },
     "worker_c": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
@@ -10070,50 +10126,45 @@
       "path": "docs/issue-evidence/worker-c-20261129/recovery.json",
       "blob": "df6fa167fe1f4aabb8a4cc371fd996a1e8f9c8de",
       "fetched_at": "2026-11-29 10:09:10 UTC",
-      "last_reported_commit": "8e262260b01d693e2d57ef4bc1e57101c8af536c"
+      "last_reported_commit": "911e3b09cfd61eddf50fbe38ddaa8c8c6395fbe1"
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 10:46:02 UTC",
+    "as_of": "2026-11-29 11:00:04 UTC",
     "managed_total": 38,
-    "open_ready": 34,
-    "open_draft": 2,
+    "open_ready": 33,
+    "open_draft": 3,
     "merged": 1,
     "closed_without_merge": 1,
     "pending": [
       {
         "repo": "Otzaria/otzaria",
-        "number": 6250,
-        "head": "0ad72c0832354bba9b8ef3af1147ba40fb232d00"
+        "number": 6201,
+        "head": "f9cd5a20e46dca8bb33e8334a7f9ab4f7f967c7c"
+      },
+      {
+        "repo": "Otzaria/flutter-quill",
+        "number": 1,
+        "head": "de9bf2658dddd5bea63f895d6cab3691323a0c9f"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6244,
+        "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6259,
-        "head": "5a30681dea1f77125b89908cb3171b7390c80257"
+        "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6"
       }
     ],
-    "failures": [
-      {
-        "repo": "Otzaria/otzaria",
-        "number": 6259,
-        "head": "5a30681dea1f77125b89908cb3171b7390c80257",
-        "bad": [
-          {
-            "workflow": "Flutter Tests",
-            "run": 46252853294,
-            "name": "Analyze",
-            "steps": [
-              "Analyze"
-            ]
-          }
-        ]
-      }
-    ],
+    "failures": [],
     "no_configured_checks": [
       {
         "repo": "Otzaria/flutter-quill",
         "number": 1,
-        "validation": "144+35 local tests and dependent application PR6201 full CI verified; repository has no configured workflow."
+        "head": "de9bf2658dddd5bea63f895d6cab3691323a0c9f",
+        "validation": "No repository workflow. Maintainer reports35Quill and135application tests on updated change. Full dependent application6201 current-head CI is in progress; earlier b664 local tests are historical only."
       }
     ]
   },
@@ -10332,7 +10383,12 @@
         "Keep slow DB probes out of pre-reveal startup and coordinate migration with repository loading/scanning.",
         "Recover idempotently from a partial Settings update, including failure of the second write; unawaited-only and write-order reversal are insufficient."
       ],
-      "issue_open_unassigned": true
+      "issue_open_unassigned": true,
+      "wip": {
+        "branch": "codex/6158-recover-portable-attached-paths",
+        "head": "01feb5f54f55d40792985055e0bbe47576c91015",
+        "status": "Production draft saved; tests and C review underway; no PR."
+      }
     },
     "6160": {
       "status": "ready_pr",
@@ -10372,7 +10428,7 @@
     }
   },
   "environment_health_check": {
-    "time": "2026-11-29 10:20:06 UTC",
+    "time": "2026-11-29 10:54:58 UTC",
     "error": "No usable execution environment is available. Wait for an environment to become available before using this tool."
   },
   "active_work": {
@@ -12631,5 +12687,138 @@
     "remaining_queues_complete": true,
     "outside_queue_outcomes": 50,
     "note": "Preflight complete means an evidence-backed disposition or implementation plan, not that all issues have been fixed."
+  },
+  "seforim_pr_file_coverage": {
+    "repo": "Otzaria/SeforimLibrary",
+    "as_of": "2026-11-29 10:57:18 UTC",
+    "rows": [
+      {
+        "number": 166,
+        "title": "ספריא: קישורים מקבילים בין בית יוסף לשולחן ערוך לפי סימן",
+        "head": "8925afcb0a43f66b7b46bc37b2d54f906ef57406",
+        "files": [
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBeitYosefParallelLinks.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaDirectImporter.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBeitYosefParallelImportTest.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBeitYosefParallelLinksTest.kt"
+        ]
+      },
+      {
+        "number": 165,
+        "title": "ספריא: סיווג הפניית בועז לטהרות ו, ז כמראה מקום",
+        "head": "47d4e710953d7c346c2aa26cec8f1b03d3b48d79",
+        "files": [
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinksImporter.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBoazCrossReferenceTest.kt",
+          "generator/sefariasqlite/src/jvmTest/resources/boaz_tahorot_v41/books.json",
+          "generator/sefariasqlite/src/jvmTest/resources/boaz_tahorot_v41/links4.csv"
+        ]
+      },
+      {
+        "number": 164,
+        "title": "fix(announce): השמעת ספרים חדשים לפני ספרים שהשתנו",
+        "head": "6758ee7d113fad081174c78b731640ff75480d3c",
+        "files": [
+          ".github/scripts/library_announce/test_library_update_announce.py",
+          ".github/scripts/library_announce/yemot.py"
+        ]
+      },
+      {
+        "number": 163,
+        "title": "fix(sefaria): סדר מספור התשובות והפסקאות ברדב״ז חלק ה",
+        "head": "e104ba58ae1e1236d78201d30b4e88f866ec8105",
+        "files": [
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/GeneratedTextInsertion.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReader.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaCharLevelAnchors.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaDirectImporter.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaImportModels.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaInlineAnchors.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaRadbazParagraphNumbers.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaSameTractateRefs.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaRadbazAnchorsTest.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaRadbazParagraphNumbersTest.kt",
+          "generator/sefariasqlite/src/jvmTest/resources/radbaz_volume_5_excerpt.json"
+        ]
+      },
+      {
+        "number": 162,
+        "title": "ספריא: כותרות סעיף קטן בש״ך וחלוקה לפי סעיפי השולחן ערוך",
+        "head": "a2641c618a2ee2f966f2bc9ab6dcb1670fde5f3f",
+        "files": [
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReader.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaImportModels.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTocInserter.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SynthesizeSeifimAltTocPostProcess.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaShachSeifimTest.kt"
+        ]
+      },
+      {
+        "number": 159,
+        "title": "fix(sefaria): restore Tur commentary anchors and correct seif links",
+        "head": "cf7cc0b164e4936bc7bb473f5e09be3543105899",
+        "files": [
+          ".github/scripts/test_manual_release_workflow.py",
+          ".github/workflows/manual-generate-release.yml",
+          "generator/common/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/common/linker/LinkerInputView.kt",
+          "generator/common/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/common/linker/LinkerInputViewTest.kt",
+          "generator/packaging/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/packaging/DumpLinesTest.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/GenerateLinkerLinks.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReader.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaDirectImporter.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaImportModels.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaInlineAnchors.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTurSeifLinks.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTurSeifMarkers.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/GenerateLinkerLinksTest.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaInlineAnchorsTest.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaParagraphSchemaTest.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTurInlineAnchorsTest.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTurSeifLinksIntegrationTest.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTurSeifLinksTest.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTurSeifMarkersTest.kt",
+          "generator/sefariasqlite/src/jvmTest/resources/tur_inline_markers.json"
+        ]
+      },
+      {
+        "number": 158,
+        "title": "יכין: אותיות תפארת ישראל במשנה לפי הדיבור המתחיל",
+        "head": "e3a29b1096b95ebb3d7667c936fec9365899917b",
+        "files": [
+          "build.gradle.kts",
+          "generator/common/build.gradle.kts",
+          "generator/common/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/common/anchors/BuildDibburAnchorsCli.kt",
+          "generator/common/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/common/anchors/DibburMatchedAnchors.kt",
+          "generator/common/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/common/anchors/DibburMatcher.kt",
+          "generator/common/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/common/anchors/DibburMatchedAnchorsTest.kt"
+        ]
+      },
+      {
+        "number": 105,
+        "title": "seedCollectiveTitles: שם המפרש כישות לספרים שאינם מספריא (Otzaria/otzaria#2704)",
+        "head": "42742045e35984296d9166f8b07a42124dedb051",
+        "files": [
+          "build.gradle.kts",
+          "generator/sefariasqlite/build.gradle.kts",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SeedCollectiveTitlesPostProcess.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/ValidateForDbInputs.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SeedCollectiveTitlesTest.kt"
+        ]
+      },
+      {
+        "number": 100,
+        "title": "ספריא: מקום פרסום עברי ושנת פרסום עברית מדויקת",
+        "head": "7f92744edb9a9cbc6e1740612d1b89654bb7c9ee",
+        "files": [
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReader.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaDirectImporter.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaHebrewPubDates.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaImportModels.kt",
+          "generator/sefariasqlite/src/jvmMain/resources/pub_dates_he.tsv",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReaderTest.kt"
+        ]
+      }
+    ],
+    "errors": []
   }
 }
