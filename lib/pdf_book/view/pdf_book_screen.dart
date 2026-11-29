@@ -15,6 +15,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:otzaria/book_common/view/commentary_opening_action.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -462,6 +463,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   }
 
   void _setRightPaneVisibility(bool show) {
+    if (!show) _didAutoOpenCommentary = true;
     final current = _bloc.state;
     if (current is PdfBookLoaded && current.showRightPane == show) {
       return;
@@ -3717,6 +3719,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   /// טוען את בחירת המפרשים השמורה פר-ספר (תמיד, ללא תלות ב-enablePerBookSettings).
   Future<void> _loadActiveCommentators() async {
     final settings = await _loadPerBookSettings();
+    if (!mounted) return;
+    _defaultCommentaryOpen = settings?.defaultCommentaryOpen;
     if (settings?.activeCommentators != null && mounted) {
       widget.tab.activeCommentators.clear();
       widget.tab.activeCommentators.addAll(settings!.activeCommentators!);
@@ -3745,6 +3749,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
   // פתיחה אוטומטית של פאנל המפרשים מתבצעת פעם אחת בלבד לכל טעינת מסך.
   bool _didAutoOpenCommentary = false;
+  bool? _defaultCommentaryOpen;
 
   /// פותח אוטומטית את פאנל המפרשים (right pane) בפתיחת ספר, אם ההגדרה דולקת
   /// ויש מפרשים נבחרים. פעם אחת בלבד, כדי לא להיאבק עם סגירה ידנית של המשתמש.
@@ -3753,6 +3758,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     final pdfState = _bloc.state;
     if (!shouldAutoOpenCommentaryPane(
       settingEnabled: context.read<SettingsBloc>().state.defaultCommentaryOpen,
+      perBookOverride: _defaultCommentaryOpen,
       isSupportedMode: true,
       hasSelectedCommentators: widget.tab.activeCommentators.isNotEmpty,
       alreadyAutoOpened: _didAutoOpenCommentary,
@@ -5710,6 +5716,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               : null,
         ),
       ),
+      (38, buildCommentaryOpeningAction(context, book: widget.tab.book)),
       if (!widget.isInCombinedView &&
           context.read<SettingsBloc>().state.enablePerBookSettings)
         (

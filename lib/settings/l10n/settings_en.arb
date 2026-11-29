@@ -1,5 +1,10 @@
 {
   "@@locale": "en",
+  "פתיחת מפרשים בספר זה": "Opening meforshim for this Sefer",
+  "הבחירה תחול בפתיחות הבאות של ספר זה. פתיחה אוטומטית דורשת מפרשים נבחרים ותצוגת מפרשים בצד.": "This choice applies the next time this Sefer opens. Automatic opening requires selected meforshim and the side panel view.",
+  "לפי ההגדרה הכללית": "Use the general setting",
+  "פתח אוטומטית": "Open automatically",
+  "שמירת הגדרות הספר נכשלה": "Could not save settings for this Sefer",
   "כלול ציוני מפרשים": "Include commentary markers",
   "@@comment": "קטלוג התרגום של מסך ההגדרות. המפתח הוא המקור העברי, כדי שחיפוש בקוד לפי מה שכתוב על המסך ימשיך למצוא את מקום השימוש. מפתח שנושא הקשר מופרד ב-'|'. הרץ dart run tool/generate_settings_l10n.dart אחרי עריכה.",
   "משאבי אינדוקס": "Indexing resources",

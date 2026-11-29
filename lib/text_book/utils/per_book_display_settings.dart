@@ -200,6 +200,7 @@ TextBookPerBookSettings _withDisplayFields(
   required TextDisplayLayer? displayLayer,
 }) {
   return TextBookPerBookSettings(
+    defaultCommentaryOpen: existing?.defaultCommentaryOpen,
     fontSize: fontSize,
     commentatorsFontSize: commentatorsFontSize,
     lineHeight: lineHeight,

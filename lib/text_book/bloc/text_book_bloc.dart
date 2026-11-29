@@ -3,8 +3,10 @@ import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_default_commentators.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/hidden/hidden_titles.dart';
+
 import 'dart:async';
 import 'dart:math';
+
 import 'package:otzaria/app_report/services/recent_book_opens.dart';
 import 'package:otzaria/core/error_log_file.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
@@ -833,6 +835,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     List<CommentatorGroup> existingCommentatorGroups = const [];
     var existingCommentatorsLoaded = false;
     TextDisplayLayer? preservedDisplayOverrides;
+    final preserveCommentaryOpening =
+        state is TextBookLoaded && event.preserveState;
+    final preservedCommentaryOpening = state is TextBookLoaded
+        ? (state as TextBookLoaded).defaultCommentaryOpen
+        : null;
 
     if (state is TextBookLoaded && event.preserveState) {
       final currentState = state as TextBookLoaded;
@@ -1056,9 +1063,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
             SettingsRepository.keyEnablePerBookSettings,
           ) ??
           false;
-      final perBookSettings = perBookSettingsEnabled
-          ? await TextBookPerBookSettings.load(book)
-          : null;
+      final savedBookSettings = await TextBookPerBookSettings.load(book);
+      final perBookSettings = perBookSettingsEnabled ? savedBookSettings : null;
       final bookDisplayLayer =
           perBookSettings?.effectiveDisplayLayer ?? TextDisplayLayer.empty;
       // שינוי הגדרות ניקוד/פיסוק גלובלי מפיל את העקיפה הזמנית של הגוף באותו
@@ -1141,6 +1147,9 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         showSplitView: event.showSplitView,
         showPageShapeView: initialShowPageShapeView,
         activeCommentators: commentators,
+        defaultCommentaryOpen: preserveCommentaryOpening
+            ? preservedCommentaryOpening
+            : savedBookSettings?.defaultCommentaryOpen,
         hasExplicitCommentators: hasExplicitCommentators,
         commentatorGroups: existingCommentatorGroups,
         isTanach: isTanach,
