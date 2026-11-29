@@ -14,10 +14,15 @@ part 'context_menu_gestures.dart';
 part 'context_menu_entries.dart';
 part 'context_menu_rows.dart';
 part 'lazy_submenu_button.dart';
+part 'menu_keyboard.dart';
 
 class ContextMenuRegion extends StatefulWidget {
   final MenuPresentation presentation;
   final MenuEscapeRegistrar registerEscape;
+
+  /// האם האזור יושב בחלון הפעיל. מקשים מגיעים לכל החלונות, ולכן פתיחה
+  /// מהמקלדת נבדקת מולו. ברירת המחדל: תמיד פעיל.
+  final bool Function(BuildContext context)? isActiveWindow;
   final void Function(BuildContext context, Offset position)? onMenuOpening;
   final MenuPreviewWrapper? previewWrapper;
   final VoidCallback? onMenuClosed;
@@ -43,6 +48,7 @@ class ContextMenuRegion extends StatefulWidget {
     required this.menuBuilder,
     required this.presentation,
     required this.registerEscape,
+    this.isActiveWindow,
     this.onMenuOpening,
     this.previewWrapper,
     this.onMenuClosed,
@@ -72,15 +78,30 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
   double? _menuAnchorX;
 
   VoidCallback? _unregisterEscape;
+  final _swallowedKeys = <LogicalKeyboardKey>{};
+  late final _keyboard = _MenuKeyboard(
+    isRtl: () => Directionality.of(context) == TextDirection.rtl,
+  );
 
   MenuPresentation get presentation => widget.presentation;
+
+  bool get _isCurrent => mounted && (ModalRoute.isCurrentOf(context) ?? true);
+
+  bool get _isActiveWindow =>
+      mounted && (widget.isActiveWindow?.call(context) ?? true);
+
+  @override
+  void initState() {
+    super.initState();
+    _KeyboardMenuOpener.attach(this);
+  }
 
   @override
   void didUpdateWidget(ContextMenuRegion oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_isMenuOpen && oldWidget.registerEscape != widget.registerEscape) {
       _unregisterEscape?.call();
-      _unregisterEscape = widget.registerEscape(_handleEscape);
+      _unregisterEscape = widget.registerEscape(_handleKey);
     }
     if (oldWidget.presentation != widget.presentation) _rebuildOpenMenu();
   }
@@ -98,6 +119,9 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
     });
   }
 
+  @visibleForTesting
+  String? get debugKeyboardActiveId => _keyboard.activeId;
+
   final _submenuControllers = <MenuController, int>{};
 
   @visibleForTesting
@@ -105,33 +129,87 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
 
   @override
   void dispose() {
+    _KeyboardMenuOpener.detach(this);
+    _keyboard.dispose();
     _removeContextMenuOverlay();
     super.dispose();
   }
 
-  // התפריט אינו מקבל פוקוס (כדי לשמור את הבחירה), לכן Escape נתפס לפני עץ
-  // הפוקוס ונבלע — שלא ינקה גם הדגשה/בחירה או יצא ממסך מלא.
-  KeyEventResult _handleEscape(KeyEvent event) {
-    if (event.logicalKey != LogicalKeyboardKey.escape ||
-        !(ModalRoute.isCurrentOf(context) ?? true)) {
+  static bool _isNavigationKey(LogicalKeyboardKey key) =>
+      key == LogicalKeyboardKey.arrowUp ||
+      key == LogicalKeyboardKey.arrowDown ||
+      key == LogicalKeyboardKey.arrowLeft ||
+      key == LogicalKeyboardKey.arrowRight ||
+      key == LogicalKeyboardKey.home ||
+      key == LogicalKeyboardKey.end ||
+      key == LogicalKeyboardKey.enter ||
+      key == LogicalKeyboardKey.numpadEnter ||
+      key == LogicalKeyboardKey.space;
+
+  // התפריט אינו מקבל פוקוס (כדי לשמור את הבחירה), לכן המקשים נתפסים לפני עץ
+  // הפוקוס ונבלעים — Escape שלא ינקה גם הדגשה/בחירה או יצא ממסך מלא, וחיצים
+  // שלא יגללו את הקורא שמאחור.
+  KeyEventResult _handleKey(KeyEvent event) {
+    if (!(ModalRoute.isCurrentOf(context) ?? true)) {
       return KeyEventResult.ignored;
     }
-    if (event is KeyDownEvent) {
-      final openSubmenus = _submenuControllers.entries
-          .where((entry) => entry.key.isOpen)
-          .toList();
-      if (openSubmenus.isEmpty) {
-        _closeContextMenu();
-      } else {
-        final deepest = openSubmenus
-            .map((entry) => entry.value)
-            .reduce((a, b) => a > b ? a : b);
-        for (final entry in openSubmenus) {
-          if (entry.value == deepest) entry.key.close();
-        }
-      }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      if (event is KeyDownEvent) _handleEscape();
+      return KeyEventResult.handled;
     }
+    if (!_isNavigationKey(key)) return KeyEventResult.ignored;
+    if (event is KeyUpEvent) {
+      return _swallowedKeys.remove(key)
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isShiftPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isAltPressed ||
+        keyboard.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
+    // נרשם לפני הפעולה: פעולה שסוגרת את התפריט מעבירה אותו להמשך הנבלע.
+    _swallowedKeys.add(key);
+    _keyboard.handleKey(key, isRepeat: event is KeyRepeatEvent);
     return KeyEventResult.handled;
+  }
+
+  void _handleEscape() {
+    final openSubmenus = _submenuControllers.entries
+        .where((entry) => entry.key.isOpen)
+        .toList();
+    if (openSubmenus.isEmpty) {
+      _closeContextMenu();
+      return;
+    }
+    final deepest = openSubmenus
+        .map((entry) => entry.value)
+        .reduce((a, b) => a > b ? a : b);
+    final closing = {
+      for (final entry in openSubmenus)
+        if (entry.value == deepest) entry.key,
+    };
+    for (final controller in closing) {
+      controller.close();
+    }
+    _keyboard.syncWithOpenSubmenus(closing: closing);
+  }
+
+  bool _openFromKeyboard(Offset globalPosition) {
+    final box = context.findRenderObject();
+    widget.onSecondaryTapDown?.call(
+      TapDownDetails(
+        globalPosition: globalPosition,
+        localPosition: box is RenderBox && box.hasSize
+            ? box.globalToLocal(globalPosition)
+            : globalPosition,
+      ),
+    );
+    _openContextMenu(globalPosition);
+    return _isMenuOpen;
   }
 
   void _removeContextMenuOverlay() {
@@ -139,6 +217,9 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
     _unregisterEscape?.call();
     _unregisterEscape = null;
     _submenuControllers.clear();
+    _keyboard.reset();
+    _KeyboardMenuOpener.holdUntilRelease(_swallowedKeys);
+    _swallowedKeys.clear();
     final overlayEntry = _menuOverlayEntry;
     _menuOverlayEntry = null;
     // OverlayEntry is a Listenable; removing it from the overlay does not
@@ -435,7 +516,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
 
     setState(() => _isMenuOpen = true);
     overlay.insert(_menuOverlayEntry!);
-    _unregisterEscape = widget.registerEscape(_handleEscape);
+    _unregisterEscape = widget.registerEscape(_handleKey);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_isMenuOpen) return;
       _repositionContextMenuWithinOverlay(overlayRenderObject.size);
