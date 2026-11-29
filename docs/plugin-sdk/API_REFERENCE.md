@@ -279,6 +279,7 @@ if (response.success) {
 | `library.resolveBooks` | 0.9.97 |
 | `library.resolveCategoryPaths` | 0.9.97 |
 | `library.listRecentBooks` | 0.9.89 |
+| `library.listAttachedDatabases` | 0.9.99 |
 | `library.getBookContent` | 0.9.89 |
 | `library.getBookToc` | 0.9.89 |
 | `library.listBookAltStructures` | 0.9.96 |
@@ -1034,6 +1035,30 @@ const { data } = await Otzaria.call('library.resolveCategoryPaths', {
 const { data } = await Otzaria.call('library.listRecentBooks');
 // [{ bookId: "בראשית", title: "בראשית", ref: "פרק א" }, ...]
 ```
+
+### `library.listAttachedDatabases`
+**הרשאה:** `library.books.read` · **מגרסה:** 0.9.99
+
+צילום מטא־נתונים של כל המסדים המצורפים המוגדרים, לפי סדר העדיפות השמור,
+כולל מסדים שאינם זמינים כרגע. לא מוחזרים נתיבי קבצים, כתובות עדכון או תוכן ספרים.
+הקריאה אינה פותחת מסד, ממתינה לטעינת הקטלוג, סורקת תיקיות או מתחילה בדיקת עדכון.
+
+```javascript
+const { data } = await Otzaria.call('library.listAttachedDatabases');
+// [{ slug: "my-library", displayName: "הספרייה שלי", dbVersion: "42",
+//    status: "ok", updateAvailable: null }]
+```
+
+| שדה | משמעות |
+|---|---|
+| `slug` | מזהה הספרייה כפי שנשמר בהגדרה. במקרה `duplicateSlug` הוא אינו ייחודי. |
+| `displayName` | השם שמוצג למשתמש. |
+| `dbVersion` | מחרוזת הגרסה מהבדיקה האחרונה של המסד, או `null` אם אינה ידועה. |
+| `status` | המצב האחרון שנבדק: `ok`, `unreachable`, `invalid` או `duplicateSlug`. |
+| `updateAvailable` | מצב העדכון השמור: `true` כשקיימת הצעת עדכון, גם בזמן התקנה או אחרי כשל ששמר את ההצעה; `false` אחרי בדיקה שהמסד מעודכן או אחרי התקנה מוצלחת; `null` כשלא ידוע — לפני בדיקה, בזמן בדיקה או אחרי כשל ללא הצעה. |
+
+אלו ערכים שמורים, לא בדיקה חדשה של הקובץ או הרשת. `null` אינו מעיד שהמסד מעודכן.
+כל קריאה מקבלת צילום חדש של המצב באותו רגע; אין כאן פעולה לצירוף, עדכון או הסרת מסד.
 
 ### `library.getTree`
 **הרשאה:** `library.books.read`

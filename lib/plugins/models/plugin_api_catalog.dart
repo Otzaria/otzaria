@@ -127,6 +127,11 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
     '0.9.89',
     hasPermissionHint: true,
   ),
+  'library.listAttachedDatabases': PluginApiMethod(
+    'library.books.read',
+    '0.9.99',
+    hasPermissionHint: true,
+  ),
   'library.getTree': PluginApiMethod(
     'library.books.read',
     '0.9.93',
