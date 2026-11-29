@@ -239,6 +239,15 @@ class ShortcutsSettingsTab extends StatefulWidget {
       keywords: ['סגור הכל', 'ctrl+shift+w', 'מקלדת'],
     ),
     SettingsSearchEntry(
+      id: 'shortcuts.book.last_viewed',
+      title: 'קיצור לחזרה לכרטיסייה האחרונה שנצפתה',
+      subtitle: 'מעבר לכרטיסייה שהייתה פעילה לפני הנוכחית',
+      tab: SettingsTab.shortcuts,
+      cardId: 'shortcuts.book',
+      expandSection: ShortcutValidator.lastViewedTabKey,
+      keywords: ['חזרה', 'כרטיסייה קודמת', 'טאב אחרון', 'מקלדת'],
+    ),
+    SettingsSearchEntry(
       id: 'shortcuts.book.restore_closed',
       title: 'קיצור לפתיחת כרטיסייה אחרונה שנסגרה',
       subtitle: 'שחזור הכרטיסייה האחרונה שנסגרה',
@@ -1025,6 +1034,15 @@ class _ShortcutsSettingsTabState extends State<ShortcutsSettingsTab> {
               settingKey: 'key-shortcut-close-all-tabs',
               label: context.settingsText('סגור כל הספרים'),
               icon: FluentIcons.dismiss_24_regular,
+              allShortcuts: _shortcutsList,
+            ),
+            _ShortcutTile(
+              settingKey: ShortcutValidator.lastViewedTabKey,
+              label: context.settingsText('חזרה לכרטיסייה האחרונה שנצפתה'),
+              subtitle: context.settingsText(
+                'מעבר לכרטיסייה שהייתה פעילה לפני הנוכחית',
+              ),
+              icon: FluentIcons.arrow_swap_24_regular,
               allShortcuts: _shortcutsList,
             ),
             _ShortcutTile(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:math';
+
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
@@ -61,7 +62,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
   final Future<OpenedTab> Function(OpenedTab tab) _withCompanion;
   final List<_ClosedTabEntry> _recentlyClosedTabs = <_ClosedTabEntry>[];
 
-  /// מתי כל כרטיסיה הוצגה לאחרונה, כדי שסגירת הפעילה תחזור לקודמתה.
+  /// מתי כל כרטיסיה הוצגה לאחרונה, לחזרה לקודמתה ולסגירת הפעילה.
   final Expando<int> _lastViewedAt = Expando<int>();
   int _viewClock = 0;
 
@@ -282,6 +283,10 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     on<CloseOtherTabs>(_onCloseOtherTabs, transformer: sequential());
     on<CloneTab>(_onCloneTab, transformer: sequential());
     on<MoveTab>(_onMoveTab, transformer: sequential());
+    on<NavigateToLastViewedTab>(
+      _onNavigateToLastViewedTab,
+      transformer: sequential(),
+    );
     on<NavigateToNextTab>(_onNavigateToNextTab, transformer: sequential());
     on<NavigateToPreviousTab>(
       _onNavigateToPreviousTab,
@@ -1413,16 +1418,8 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     if (current != null && !removed.contains(current)) {
       return remaining.indexOf(current);
     }
-    var best = -1;
-    var bestViewedAt = 0;
-    for (var i = 0; i < remaining.length; i++) {
-      final viewedAt = _lastViewedAt[remaining[i]];
-      if (viewedAt != null && viewedAt > bestViewedAt) {
-        best = i;
-        bestViewedAt = viewedAt;
-      }
-    }
-    if (best != -1) return best;
+    final lastViewed = _lastViewedTab(remaining);
+    if (lastViewed != null) return remaining.indexOf(lastViewed);
     final removedBefore = state.tabs
         .take(state.currentTabIndex)
         .where(removed.contains)
@@ -1726,6 +1723,33 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
       ),
     );
     _scheduleSave(newTabs, targetIndex);
+  }
+
+  OpenedTab? _lastViewedTab(Iterable<OpenedTab> tabs) {
+    OpenedTab? latest;
+    var bestViewedAt = 0;
+    for (final tab in tabs) {
+      final viewedAt = _lastViewedAt[tab];
+      if (viewedAt != null && viewedAt > bestViewedAt) {
+        latest = tab;
+        bestViewedAt = viewedAt;
+      }
+    }
+    return latest;
+  }
+
+  Future<void> _onNavigateToLastViewedTab(
+    NavigateToLastViewedTab event,
+    Emitter<TabsState> emit,
+  ) async {
+    final tabsToSave = state.tabs;
+    final target = _lastViewedTab(
+      tabsToSave.where((tab) => !identical(tab, state.currentTab)),
+    );
+    if (target == null) return;
+    final newIndex = tabsToSave.indexOf(target);
+    emit(state.copyWith(currentTabIndex: newIndex));
+    await _saveCurrentTabIndex(tabsToSave, newIndex);
   }
 
   Future<void> _onNavigateToNextTab(

@@ -17,6 +17,7 @@ import 'package:otzaria/personal_notes/models/pdf_note_anchor.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
 import 'package:otzaria/tabs/models/pdf_commentators_tab.dart';
@@ -42,6 +43,122 @@ import '../../plugins/services/plugin_text_reader_registry_test.dart' as reader;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('חזרה לכרטיסייה האחרונה שנצפתה', () {
+    late TabsBloc bloc;
+
+    setUp(() async {
+      await Settings.init(cacheProvider: _MemoryCacheProvider());
+      bloc = _newBloc(_FakeTabsRepository());
+    });
+
+    tearDown(() => _closeBlocAndAllowDeferredDispose(bloc));
+
+    Future<void> dispatch(
+      TabsEvent event,
+      bool Function(TabsState) reached,
+    ) async {
+      final changed = bloc.stream.firstWhere(reached);
+      bloc.add(event);
+      await changed;
+    }
+
+    Future<List<TextBookTab>> addThree() async {
+      final tabs = [
+        for (var i = 0; i < 3; i++) _createTextTab('$i', categoryId: i),
+      ];
+      for (final tab in tabs) {
+        await dispatch(AddTab(tab), (s) => identical(s.currentTab, tab));
+      }
+      await dispatch(const SetCurrentTab(0), (s) => s.currentTabIndex == 0);
+      await dispatch(const SetCurrentTab(2), (s) => s.currentTabIndex == 2);
+      return tabs;
+    }
+
+    Future<void> goBackTo(OpenedTab expected) => dispatch(
+      NavigateToLastViewedTab(),
+      (s) => identical(s.currentTab, expected),
+    );
+
+    test('A → C → A → C בלי לסגור כרטיסיות', () async {
+      final tabs = await addThree();
+
+      await goBackTo(tabs.first);
+      await goBackTo(tabs.last);
+
+      expect(bloc.state.tabs, orderedEquals(tabs));
+    });
+
+    test('הסדר החדש אינו משנה את זהות הכרטיסייה הקודמת', () async {
+      final tabs = await addThree();
+      await dispatch(MoveTab(tabs.last, 0), (s) => s.currentTabIndex == 0);
+
+      await goBackTo(tabs.first);
+
+      expect(bloc.state.currentTabIndex, 1);
+    });
+
+    test('כרטיסייה שנסגרה מדולגת לטובת האחרונה שעדיין פתוחה', () async {
+      final tabs = await addThree();
+      await dispatch(RemoveTab(tabs.first), (s) => s.tabs.length == 2);
+
+      await goBackTo(tabs[1]);
+
+      expect(bloc.state.tabs, hasLength(2));
+    });
+
+    test('פתיחה ברקע אינה בחירה חדשה', () async {
+      final tabs = await addThree();
+      final background = _createTextTab('רקע', categoryId: 4);
+      await dispatch(
+        AddTab(background, index: 0, inBackground: true),
+        (s) => s.tabs.length == 4,
+      );
+
+      await goBackTo(tabs.first);
+    });
+
+    test('שני עותקים של אותו ספר מזוהים לפי המופע', () async {
+      final first = _createTextTab('ספר', categoryId: 1);
+      final copy = OpenedTab.from(first);
+      await dispatch(AddTab(first), (s) => s.tabs.length == 1);
+      await dispatch(AddTab(copy), (s) => s.tabs.length == 2);
+
+      await goBackTo(first);
+      await goBackTo(copy);
+
+      expect(bloc.state.tabs, hasLength(2));
+    });
+
+    test('החלפת מופע ברקע שומרת את זמן הצפייה', () async {
+      final tabs = await addThree();
+      final refreshed = _createTextTab('0', categoryId: 0);
+      await dispatch(
+        ReplaceTab(oldTab: tabs.first, newTab: refreshed),
+        (s) => identical(s.tabs.first, refreshed),
+      );
+
+      await goBackTo(refreshed);
+      await goBackTo(tabs.last);
+    });
+
+    for (final count in [0, 1, 3]) {
+      test('ללא כרטיסייה קודמת שנצפתה אין מעבר ($count פתוחות)', () async {
+        final tabs = [
+          for (var i = 0; i < count; i++) _createTextTab('$i', categoryId: i),
+        ];
+        if (tabs.isNotEmpty) {
+          await dispatch(ReplaceAllTabs(tabs, 0), (s) => s.tabs.isNotEmpty);
+        }
+        final previous = bloc.state;
+
+        bloc.add(NavigateToLastViewedTab());
+        await Future<void>.delayed(Duration.zero);
+
+        expect(bloc.state, same(previous));
+      });
+    }
+  });
 
   for (final replacement in ['resolve', 'swap', 'closePane', 'remap']) {
     for (final viewed in [false, true]) {
@@ -2547,8 +2664,7 @@ void main() {
       expect(
         cloned.pinpointHighlightSectionIndex,
         7,
-        reason:
-            'בעת clone או side-by-side חייבים לשמר את הסעיף שעליו הוחלה ההדגשה, אחרת ההדגשה תיעלם או תופיע בסעיף שגוי.',
+        reason: 'בעת clone או side-by-side חייבים לשמר את הסעיף שעליו הוחלה ההדגשה, אחרת ההדגשה תיעלם או תופיע בסעיף שגוי.',
       );
 
       original.dispose();
@@ -2572,8 +2688,7 @@ void main() {
       expect(
         clonedState.showPageShapeView,
         isTrue,
-        reason:
-            'טאב בשולחן עבודה לא-פעיל נשאר ב-TextBookInitial; בלי קריאת הערכים ממנו צורת הדף מתאפסת בכל החלפת שולחן עבודה.',
+        reason: 'טאב בשולחן עבודה לא-פעיל נשאר ב-TextBookInitial; בלי קריאת הערכים ממנו צורת הדף מתאפסת בכל החלפת שולחן עבודה.',
       );
       expect(clonedState.splitedView, isFalse);
       expect(clonedState.showLeftPane, isTrue);
@@ -2615,8 +2730,7 @@ void main() {
       expect(
         () => tab.openNotesTabNotifier.addListener(() {}),
         throwsA(isA<FlutterError>()),
-        reason:
-            'ה-notifier נוסף בסטייט של הטאב וחייב להשתחרר יחד איתו כדי לא להשאיר מאזינים דולפים.',
+        reason: 'ה-notifier נוסף בסטייט של הטאב וחייב להשתחרר יחד איתו כדי לא להשאיר מאזינים דולפים.',
       );
     });
   });
@@ -2823,9 +2937,9 @@ void main() {
         initialIndex: 2,
         content: ['שורה', 'שורה', longLine].join('\n'),
       );
-      final loaded =
-          await existingBloc.stream.firstWhere((s) => s is TextBookLoaded)
-              as TextBookLoaded;
+      final loaded = await existingBloc.stream.firstWhere(
+        (s) => s is TextBookLoaded,
+      ) as TextBookLoaded;
       expect(loaded.searchWholeWord, isFalse);
       final existingTab = TextBookTab(
         book: TextBook(id: 42, title: 'בראשית'),

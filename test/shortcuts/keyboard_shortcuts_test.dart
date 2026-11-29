@@ -58,6 +58,7 @@ import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/widgets_exports.dart' show ActionButton;
 import 'package:otzaria_report_contract/otzaria_report_contract.dart';
 import 'package:provider/provider.dart';
+
 import '../app_report/app_report_test_fakes.dart';
 import '../helpers/memory_settings_cache.dart';
 
@@ -1137,7 +1138,7 @@ void main() {
     });
   });
 
-  group('KeyboardShortcuts - Ctrl+1..9 מעבר לטאב', () {
+  group('KeyboardShortcuts - ניווט כרטיסיות', () {
     late MockSettingsBloc settingsBlocLocal;
     late StreamController<SettingsState> settingsControllerLocal;
 
@@ -1165,10 +1166,11 @@ void main() {
       WidgetTester tester,
       int tabCount, {
       VoidCallback? onFindRefRequested,
+      Screen screen = Screen.reading,
     }) async {
       final tabsBloc = TabsBloc(repository: _FakeTabsRepository());
       final historyBloc = _StubHistoryBloc();
-      final navigationBloc = _StubNavigationBloc();
+      final navigationBloc = _StubNavigationBloc(screen);
       addTearDown(() async {
         await tabsBloc.close();
         await historyBloc.close();
@@ -1210,6 +1212,90 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pump();
     }
+
+    testWidgets('קיצור חזרה לכרטיסייה האחרונה עובר הלוך ושוב', (
+      tester,
+    ) async {
+      whenListen(
+        settingsBlocLocal,
+        settingsControllerLocal.stream,
+        initialState: SettingsState.initial().copyWith(
+          shortcuts: const {'key-shortcut-last-viewed-tab': 'ctrl+j'},
+        ),
+      );
+      final tabsBloc = await pumpWithTabs(tester, 3);
+      tabsBloc.add(const SetCurrentTab(0));
+      await tester.pump();
+      tabsBloc.add(const SetCurrentTab(2));
+      await tester.pump();
+
+      await sendCtrl(tester, LogicalKeyboardKey.keyJ);
+      expect(tabsBloc.state.currentTabIndex, 0);
+      await sendCtrl(tester, LogicalKeyboardKey.keyJ);
+      expect(tabsBloc.state.currentTabIndex, 2);
+
+      // Ctrl+Tab ממשיך לעבור לפי סדר הכרטיסיות.
+      await sendCtrl(tester, LogicalKeyboardKey.tab);
+      await sendCtrl(tester, LogicalKeyboardKey.tab);
+      expect(tabsBloc.state.currentTabIndex, 1);
+    });
+
+    testWidgets('קיצור חזרה ריק אינו מופעל', (tester) async {
+      whenListen(
+        settingsBlocLocal,
+        settingsControllerLocal.stream,
+        initialState: SettingsState.initial().copyWith(
+          shortcuts: const {'key-shortcut-last-viewed-tab': ''},
+        ),
+      );
+      final tabsBloc = await pumpWithTabs(tester, 3);
+
+      await sendCtrl(tester, LogicalKeyboardKey.keyJ);
+
+      expect(tabsBloc.state.currentTabIndex, 2);
+    });
+
+    testWidgets('קיצור חזרה לכרטיסייה מושבת מחוץ למסך העיון', (
+      tester,
+    ) async {
+      whenListen(
+        settingsBlocLocal,
+        settingsControllerLocal.stream,
+        initialState: SettingsState.initial().copyWith(
+          shortcuts: const {'key-shortcut-last-viewed-tab': 'ctrl+j'},
+        ),
+      );
+      final tabsBloc = await pumpWithTabs(tester, 3, screen: Screen.library);
+
+      await sendCtrl(tester, LogicalKeyboardKey.keyJ);
+
+      expect(tabsBloc.state.currentTabIndex, 2);
+    });
+
+    testWidgets('קיצור חזרה לכרטיסייה מושבת כשדיאלוג פתוח', (
+      tester,
+    ) async {
+      whenListen(
+        settingsBlocLocal,
+        settingsControllerLocal.stream,
+        initialState: SettingsState.initial().copyWith(
+          shortcuts: const {'key-shortcut-last-viewed-tab': 'ctrl+j'},
+        ),
+      );
+      final tabsBloc = await pumpWithTabs(tester, 3);
+      unawaited(
+        showDialog<void>(
+          context: tester.element(find.byType(Scaffold)),
+          builder: (_) => const Dialog(child: Text('דיאלוג פתוח')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await sendCtrl(tester, LogicalKeyboardKey.keyJ);
+
+      expect(tabsBloc.state.currentTabIndex, 2);
+      expect(find.text('דיאלוג פתוח'), findsOneWidget);
+    });
 
     for (final (key, shortcut) in [
       (LogicalKeyboardKey.tab, 'ctrl+tab'),
