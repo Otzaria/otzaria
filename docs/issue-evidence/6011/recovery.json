@@ -252,7 +252,7 @@
     "head": "ad1a0f9bc8be5c0582ad86efa8901758a5af7962",
     "tree": "0d105bc8ae4008331e4229641791af8346172318",
     "branch": "codex/6011-section-source-links",
-    "updatedAt": "2026-11-29 12:17:59 UTC",
+    "updatedAt": "2026-11-29T12:46:57.672Z",
     "paths": [
       "lib/text_book/utils/inline_section_markers.dart",
       "lib/text_book/utils/section_source_links.dart",
@@ -274,10 +274,10 @@
     ],
     "validation": "API compare support head→WIP is ahead with exact support merge base and only seven feature files. Feature source and tests unchanged; no local or CI execution of restored 45 tests yet.",
     "peerReview": "Worker C read production and restored tests at4f9a6c18: no production/identity issue; recommended mount-failure cleanup, implemented in27800ebc. Pointer fixture expanded in5e47dd8d to both readers x three themes x widths360/720 x text scale1.3.",
-    "support": "Current dev341c includes6250/6249/6265. Merge preserves6278 support ancestry; source/tests unchanged from reviewed5e47 tree. Only7files differ fromcb99.",
+    "support": "Current dev341c includes6250/6249/6265. Merge preserves6278 support ancestry through c7f08240. Only7 feature files differ from support head; feature contents unchanged.",
     "screenshots": "Old PNGs lost with executor. No new screenshots or local formatter/pre-commit execution claimed.",
     "publicationGate": "PR6278 must finish full exact-head CI and becomeReady before opening this PR.",
-    "mergedSupport": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+    "mergedSupport": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
     "baseUpdateProof": [
       {
         "path": "lib/text_book/utils/inline_section_markers.dart",

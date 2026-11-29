@@ -1,7 +1,7 @@
 {
   "issue": 6158,
   "kind": "explicit_location_follow_up",
-  "asOf": "2026-11-29 12:25:05 UTC",
+  "asOf": "2026-11-29T12:47:52.817Z",
   "status": "read_only_preflight_after6011",
   "research": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357",
   "findings": [
@@ -17,7 +17,7 @@
     "No physical USB test",
     "Prepared journal representation and interleaving with root-move recovery still require a concrete reviewed design before code"
   ],
-  "base": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+  "base": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
   "designConstraints": [
     "Standalone external linked database: explicit file picker, resolve current identity (path/slug/addedAt) inside repository serial queue, verify candidate metadata/fingerprint before changing anything, preserve all user fields and pins.",
     "Watched folder: relocate folder origin and member paths together. Capture expected member identities before picker, revalidate live membership inside queue, verify every corresponding candidate; do not remap one member while leaving its old watched-folder origin.",
@@ -33,5 +33,25 @@
     "Fault injection before/after journal and each pair write, restart/retry and marker/root changes; catalog never treats pending data as removed.",
     "Delayed picker/probe while membership or selected row changes, old path reused by different addedAt, stale selection with removed target; no mutation of a different library.",
     "User cancellation and window disposal after picker leave state unchanged; library/folder menu and keyboard actions follow existing components/localization."
-  ]
+  ],
+  "designUnderReview": {
+    "status": "concept only, requested C review; no code",
+    "journal": "Explicit prepared relocation intent in existing durable pair protocol, with backwards reading of v1 and discriminated new version. Only actual app root in root bookkeeping; never encode chosen external file/folder as app root.",
+    "operation": "Resolve current selection identity inside serial queue, probe complete chosen target(s), preserve preferences and pin fields, persist journal before libraries/folders, close old handles and publish after durable completion.",
+    "restart": "Persist explicit mapping/identity intent so reconciliation can reconstruct it against current settings. A later app root move queues after prepared explicit operation; no catalog publication between them.",
+    "reconcile": "Keep unrelated edits; do not resurrect removed/replaced rows. Never drop explicit intent by routing through root-only unpreparedBetween heuristic.",
+    "writeFailure": "Before first durable write, retain pending intent in memory and defer readers if an after-write/flush failure may have changed settings. Failure without mutation must not silently rewrite different data on retry.",
+    "peerReview": {
+      "reviewer": "worker_c",
+      "scope": "conceptual, no code or run",
+      "finding": "Explicit intent and shared pair writer must remain semantically separate from root heuristics. Reconcile must revalidate original source identity AND target file identity. Removed/replaced/ambiguous identity cancels intent without resurrecting rows. Unknown journal versions remain safely pending, never silently reset."
+    },
+    "validationAdditions": [
+      "Inject failure both before and after journal/pair writes and flush; show pending cannot expose a mixed libraries/folders snapshot.",
+      "Prepared explicit intent followed by app root move finishes before automatic relocation and publishes once; actual app root is retained in knownRoots.",
+      "After a settings edit/restart, re-probe candidate identity and revalidate selected identity before reconstructing explicit intent; no path-only consent and no resurrected records.",
+      "Unknown journal version leaves hasPending true and fails safe without deleting the journal.",
+      "Relocation's source/target validation uses existing fingerprint+slug+schema metadata; it does not claim cryptographic equality or permit arbitrary replacement files."
+    ]
+  }
 }

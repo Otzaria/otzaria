@@ -1,6 +1,6 @@
 {
   "worker": "worker_b",
-  "asOf": "2026-11-29T10:30:07.975Z",
+  "asOf": "2026-11-29T12:55:19.452Z",
   "repository": "Otzaria/otzaria",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
   "executionStatus": "local executor unavailable; all56 remote preflight complete. Manager authorized API implementation and existing CI for suitable focused changes; no local uncompleted test run is counted as success.",
@@ -610,20 +610,22 @@
     },
     {
       "number": 4035,
-      "status": "core-need-covered-background-action-optional",
-      "pr": 4777,
+      "status": "covered-by-active-external-pr",
+      "pr": 6276,
       "mergeCommit": "9890279776fb4b77e555a06117cf7134a70836f8",
-      "reason": "Maintainer's proposed multi-select alternative was merged4777: Ctrl/Shift selection and open selected avoids returning to library for each book, supports formats and one navigation. An explicit background/new-copy context action remains absent and is a distinct optional behavior, not an unfixed multi-open bug.",
+      "reason": "Live external PR6276 implements the exact remaining explicit background/new-copy context action for one local book, through the existing coordinator/Talmud format route; it preserves the current screen/tab and handles already-open books. Existing multi-select4777 remains separate. Scope inspected from live PR body; no duplicate implementation.",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/4035#issuecomment-7247196025",
-        "https://github.com/Otzaria/otzaria/pull/4777"
+        "https://github.com/Otzaria/otzaria/pull/4777",
+        "https://github.com/Otzaria/otzaria/pull/6276"
       ],
-      "next": "If extending explicit background action, carry inBackground through existing book coordinator/Talmud format choice and preserve active tab as well as screen; navigate:false alone is insufficient. Define duplicate-book behavior and empty reader. Coordinate newer6225 bookOpeningEvent policy. Do not claim4777 provides a background menu item.",
+      "next": "Track external PR6276; do not start another implementation unless it closes without coverage and the live issue remains actionable.",
       "liveIssue": {
         "state": "open",
         "assignees": [],
         "updatedAt": "2026-11-28T23:05:46Z"
-      }
+      },
+      "activeHead": "a9db4f36f8a03f12d8b7b67704c54f03d9d0d9b1"
     },
     {
       "number": 4165,
@@ -658,16 +660,17 @@
     },
     {
       "number": 3775,
-      "status": "implemented-ready-ci-green",
+      "status": "accepted-rebased-into-library-main",
       "repository": "Otzaria/otzaria-library",
-      "reason": "Research tracks all39 missing footnote anchors to malformed source nesting. Live source still has 39 malformed note headers; body markers/links exist and v41 preserves all note content. Fix source39 wrappers, not app-wide sup handling or database flags. No overlapping library/application PR found.",
+      "reason": "Maintainer closed1704 without GitHub merge after accepting the exact source/test/workflow contents through rebase commit564730fb. Full raw file equality against library main was verified; do not reopen or duplicate.",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/3775#issuecomment-7245848247",
         "https://github.com/Otzaria/otzaria-library/blob/main/MoreBooks/%D7%A1%D7%A4%D7%A8%D7%99%D7%9D/%D7%90%D7%95%D7%A6%D7%A8%D7%99%D7%90/%D7%A1%D7%A4%D7%A8%D7%99%20%D7%9E%D7%95%D7%A1%D7%A8/%D7%90%D7%97%D7%A8%D7%95%D7%A0%D7%99%D7%9D/%D7%94%D7%A2%D7%A8%D7%95%D7%AA%20%D7%A2%D7%9C%20%D7%9E%D7%90%D7%9E%D7%A8%20%D7%93%D7%91%D7%A8%20%D7%AA%D7%95%D7%A8%D7%94.txt",
-        "https://github.com/Otzaria/otzaria-library/pull/1704"
+        "https://github.com/Otzaria/otzaria-library/pull/1704",
+        "https://github.com/Otzaria/otzaria-library/pull/1704#issuecomment-7255454087"
       ],
       "sourceBlob": "dffbff0f72f3f50f01f10db09a81a7d5d61f2ad3",
-      "next": "Ready for maintainer review. Source correction validated by all applicable library workflows; full regenerated DB/GUI not run.",
+      "next": "Source work complete. After regenerated library is available, GUI interaction of notes10/11/12 remains unclaimed.",
       "liveIssue": {
         "state": "open",
         "assignees": [],
@@ -716,8 +719,12 @@
             "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
             "url": "https://github.com/Otzaria/otzaria-library/actions/runs/46251853223"
           }
-        ]
-      }
+        ],
+        "state": "closed",
+        "merged": false,
+        "acceptedByRebase": "564730fb9b52592ccfea4976c4fb089c6b23e28f"
+      },
+      "acceptedCommit": "564730fb9b52592ccfea4976c4fb089c6b23e28f"
     },
     {
       "number": 3580,
