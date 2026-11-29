@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 20:30:10 UTC",
+  "as_of_utc": "2026-11-29 20:38:19 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8379,6 +8379,21 @@
             "event": "pull_request_target"
           }
         ]
+      },
+      "remaining_platform_jobs": {
+        "as_of": "2026-11-29 20:36 UTC",
+        "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
+        "source": "worker_b",
+        "jobs": [
+          {
+            "id": 141475801899,
+            "name": "iOS Simulator"
+          },
+          {
+            "id": 141476014553,
+            "name": "WPE x64"
+          }
+        ]
       }
     },
     {
@@ -16154,11 +16169,11 @@
       "local_execution_claimed": false
     },
     "worker_b_6318": {
-      "head": "d8b5dab73264b36fa300c0032261b949a0de2ed0",
-      "status": "WIP; no PR or local runtime claim",
+      "head": "3c2db82e9d21d58936eeb09e7b19411aea162c74",
+      "status": "Draft publication next; no managerial dependency on6326 Ready",
       "tests_prepared": 19,
       "scope": "Separate per-tab sizes with independent clone/JSON/transfer; handle slider, zoom buttons and shortcuts; width6195 separate",
-      "review": "Panel10 and3Zoom fixtures reviewed;2PageShape cases under A review",
+      "review": "All fixtures reviewed; completing production consumer review and fresh publication preflight",
       "local_execution_claimed": false,
       "head_prefix": "af7616b3",
       "files": 22,
@@ -16173,13 +16188,18 @@
         "total": 31
       },
       "existing_zoom_cases_extended": true,
-      "external_overlap": "6289 pane snapshot and6294 TARGUM remain distinct; preserve both snapshot fields andisTargum kwargs during eventual integration; source delta review only, no combined merge/runtime claim"
+      "external_overlap": "6289 pane snapshot and6294 TARGUM remain distinct; preserve both snapshot fields andisTargum kwargs during eventual integration; source delta review only, no combined merge/runtime claim",
+      "support_blobs": 25,
+      "support_status": "Exact shared23 plus reviewed aa5 diagnostic2; diagnostic controls not yet executed"
     },
     "worker_a_3200": {
       "issue": 3200,
-      "status": "Claimed after open/unassigned/no explicit existing PR coverage; examining authorized PDF export under Safe mode",
+      "status": "Implementation and permission-contract peer review",
       "owner": "worker_a",
-      "as_of": "2026-11-29 19:52:21 UTC"
+      "as_of": "2026-11-29 19:52:21 UTC",
+      "scope": "Opt-in PDF export through internal picker to folders approved with Safe-mode admin password; exclude Word/OS file explorer paths",
+      "permission_contract": "Exclude folder grants from backup and injected restore. Approved-folder marker prevents ordinary device/directory replacement at same path; revalidate before staging and publication. No OS-level concurrent-parent-replacement guarantee claimed.",
+      "base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e"
     },
     "worker_c_6308": {
       "issue": 6308,
@@ -18383,7 +18403,7 @@
     "note": "Preflight complete means an evidence-backed disposition or implementation plan, not that all issues have been fixed.",
     "additional_discovered": 15,
     "additional_triage_complete": true,
-    "total_unique_discovered": 243,
+    "total_unique_discovered": 244,
     "additional_triage_done": {
       "worker_b": 5,
       "worker_a": 5,
@@ -18394,7 +18414,8 @@
     "total_preflight_completed": 242,
     "late_pending": [],
     "continuing_pending": [
-      6328
+      6328,
+      6335
     ],
     "continuing_disposition_note": "All7newlyeligible issues have evidence-backed dispositions or active implementation plans; this does not mean they are fixed."
   },
@@ -23098,7 +23119,7 @@
   },
   "latest_file_coverage": {
     "app": {
-      "as_of": "2026-11-29 20:17:32 UTC",
+      "as_of": "2026-11-29 20:33:53 UTC",
       "count": 93,
       "path": "docs/issue-evidence/batch-20261129/pr-file-coverage-live.json",
       "incremental_pr": 6334
@@ -23109,8 +23130,8 @@
       "path": "docs/issue-evidence/batch-20261129/pr-file-coverage-website-live.json"
     },
     "library": {
-      "as_of": "2026-11-29 19:49:34 UTC",
-      "count": 10,
+      "as_of": "2026-11-29 20:33:53 UTC",
+      "count": 35,
       "path": "docs/issue-evidence/batch-20261129/pr-file-coverage-library-live.json"
     }
   },
@@ -23331,6 +23352,16 @@
       "owner": "worker_a",
       "status": "new_research_comment_to_preflight",
       "discovered_at": "2026-11-29 19:54:24 UTC",
+      "preflight_complete": false
+    },
+    "6335": {
+      "number": 6335,
+      "title": "חוסר בפירוש רש״י על עין יעקב",
+      "owner": "worker_c",
+      "status": "new_source_report_preflight_pending",
+      "created_at": "2026-11-29T20:06:20Z",
+      "discovered_at": "2026-11-29 20:32:25 UTC",
+      "comments": 0,
       "preflight_complete": false
     }
   },
@@ -23598,5 +23629,199 @@
     "independent_rpm": "f571a5e93806ed4715e2df907a43a04f400abed2",
     "lesson": "Printing support is independent and does not substitute for the shared CI chain. Verify actual dependency composition before publishing new branches; keep unrelated feature commits out. Existing green PRs need no uniformity-only updates.",
     "consolidated_base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e"
+  },
+  "managed_metadata_audit_latest": {
+    "as_of": "2026-11-29 20:32:25 UTC",
+    "results": [
+      {
+        "repo": "Otzaria/otzaria",
+        "open": 93,
+        "needs_page2": false,
+        "managed_drift": [],
+        "changed": [
+          {
+            "number": 6334,
+            "title": "מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288)",
+            "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af"
+          },
+          {
+            "number": 6333,
+            "title": "ספרייה ומפרשים: קבוצת גאונים עצמאית (#6237)",
+            "head": "c7e10a3acb70e486c16015833710327406b7c0b5"
+          },
+          {
+            "number": 6316,
+            "title": "קורא: סימניות אישיות בחלונית הניווט",
+            "head": "d76aaab6a240b4e6cd18225f8432acf55e945df0"
+          },
+          {
+            "number": 6306,
+            "title": "התקנת ספרייה: הודעת המשך ברורה בכשל לקבלת פרטי ההורדה (#4941)",
+            "head": "0c30adac9ba5ecf7dcf7322cd61b5ebc972fb0c2"
+          }
+        ]
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "open": 35,
+        "needs_page2": false,
+        "managed_drift": [],
+        "changed": [
+          {
+            "number": 1771,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אסי חבירו דר' אמי, תלמידיו ואומרי מאמריו",
+            "head": "f680685c8077431f949c5ac153cfb69e0e060e6b"
+          },
+          {
+            "number": 1770,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אלעזר בר' צדוק (תנא דמתניתן), ר' אלעזר בר' צדוק",
+            "head": "4528d25703f85ba8e0b78ebfddb1921c8946d7e4"
+          },
+          {
+            "number": 1769,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אלעזר בן פדת, מקראיו הפרטים ומדותיו היקרות",
+            "head": "f4f8748496e5781768bca07f265359255a3ae031"
+          },
+          {
+            "number": 1768,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אלעזר בן עזריה",
+            "head": "d4a21e76dbfaf4048c21637255bf239bdcc50f5c"
+          },
+          {
+            "number": 1767,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אלעזר בן עזריה",
+            "head": "aec2365ec4bdabf72fdc1794576d7f0cebd55d70"
+          },
+          {
+            "number": 1766,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אליעזר בן יעקב",
+            "head": "45b2a5b2f974c4226eb3d88021db6f30da5fff70"
+          },
+          {
+            "number": 1765,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אלעזר בר' יוסי בן חלפתא",
+            "head": "c2675433680d8982b18ddb288124eb0cdd0f7c0f"
+          },
+          {
+            "number": 1764,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אלעזר בר' יוסי בן חלפתא",
+            "head": "3a518618e5d724e430cc32be3c2f30d2145e03eb"
+          },
+          {
+            "number": 1763,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אליעזר בן הורקנוס, אם היה כהן או לוי",
+            "head": "7ecdded752dd83ba539489d14d579836a42df0ef"
+          },
+          {
+            "number": 1762,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, איסי בן יהודה",
+            "head": "772242192138d8a2150fba8b2f456cbce3d3fd0d"
+          },
+          {
+            "number": 1761,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, רב אחא מאקרא דאגמא",
+            "head": "f212795892753f95e84456b53019c7731bcdbf46"
+          },
+          {
+            "number": 1760,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אושעיא ובירושלמי הושעיא",
+            "head": "6396a8c6b5c6d4612d317839b1a42c955a2788a4"
+          },
+          {
+            "number": 1759,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, רב אחא בר רב",
+            "head": "43966f0fb63cf0c2ac0b15ccf3cf5c130ad9fe00"
+          },
+          {
+            "number": 1758,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, אונקלוס הגר",
+            "head": "575ad7225099d36b496be2bb8e9b7fd65caab292"
+          },
+          {
+            "number": 1757,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, רב אדא מרי",
+            "head": "487577da95723351d8268bb9bc81b52ca5a8fb01"
+          },
+          {
+            "number": 1756,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אבין - רבין - ר' בון",
+            "head": "9e802b4da10302808b4e988bf982602616d35653"
+          },
+          {
+            "number": 1755,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, אביי (בר כייליל הכהן), תלמידיו ואומרי מאמריו",
+            "head": "f3fcd64bab2d611360b6ae2ba7aa82491f31ae42"
+          },
+          {
+            "number": 1754,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, אביי (בר כייליל הכהן), לשונותיו שהשתמש בהם",
+            "head": "6adcd3a424b3dbdf5d58bffd03cd2f2f7e092d5c"
+          },
+          {
+            "number": 1753,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אבא סומקה",
+            "head": "641472f5b3d5409a7b52cb828d61ed26aa39579d"
+          },
+          {
+            "number": 1752,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אבא בר פפא",
+            "head": "7b14b9737748950e9c1371748d96f4e08c193020"
+          },
+          {
+            "number": 1751,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אבא בר כהנא",
+            "head": "cfd80e1230184c02ac35c108646ea7ecc4f87bf3"
+          },
+          {
+            "number": 1750,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, ר' אבא בר יוסף",
+            "head": "638f3eb9890a3bffccd8d34b8a4440caae3cb3a1"
+          },
+          {
+            "number": 1749,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, א, אבא בר אבא אבוה דשמואל כהן",
+            "head": "fe7aefdc554545fd1a094877cf8aa866604dd2c9"
+          },
+          {
+            "number": 1748,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, סימני הש\"ס, מנחות",
+            "head": "ddf3526235cce3350dd6d6b4323888b55485a628"
+          },
+          {
+            "number": 1747,
+            "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, סימני הש\"ס, עירובין",
+            "head": "a995d19151913354d5aa77327192fb6411b7b928"
+          }
+        ]
+      },
+      {
+        "repo": "Otzaria/Otzaria_Website",
+        "open": 17,
+        "needs_page2": false,
+        "managed_drift": [],
+        "changed": []
+      },
+      {
+        "repo": "Otzaria/SeforimLibrary",
+        "open": 3,
+        "needs_page2": false,
+        "managed_drift": [],
+        "changed": []
+      },
+      {
+        "repo": "Otzaria/flutter-quill",
+        "open": 1,
+        "needs_page2": false,
+        "managed_drift": [],
+        "changed": []
+      },
+      {
+        "repo": "Otzaria/LinkerToOtzaria",
+        "open": 1,
+        "needs_page2": false,
+        "managed_drift": [],
+        "changed": []
+      }
+    ]
   }
 }
