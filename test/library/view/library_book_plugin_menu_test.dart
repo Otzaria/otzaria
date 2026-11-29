@@ -188,7 +188,7 @@ void main() {
     ) async {
       await _pump(tester, recorder);
       final labels = describeContextMenu(_menuOf(tester, 'שולחן ערוך'));
-      expect(labels.first, 'הוסף לבחירה');
+      expect(labels.take(2), ['פתח בכרטיסייה חדשה ברקע', 'הוסף לבחירה']);
       expect(labels.sublist(labels.length - 2), ['---', 'הוסף לתוכנית']);
       expect(labels, isNot(contains('פעולה על סימון')));
     });
@@ -234,10 +234,13 @@ void main() {
       );
     });
 
-    testWidgets('בלי פריטי library-book התפריט לא משתנה', (tester) async {
+    testWidgets('בלי פריטי library-book נשארות רק פעולות הספרייה', (
+      tester,
+    ) async {
       ContextMenuRegistry.instance.removeAll('test.plan');
       await _pump(tester, recorder);
       expect(describeContextMenu(_menuOf(tester, 'שולחן ערוך')), [
+        'פתח בכרטיסייה חדשה ברקע',
         'הוסף לבחירה',
       ]);
     });
