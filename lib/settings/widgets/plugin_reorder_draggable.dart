@@ -8,7 +8,10 @@ class PluginReorderDraggable extends Draggable<String> {
     required super.data,
     required super.feedback,
     required super.child,
-  }) : super(dragAnchorStrategy: pointerDragAnchorStrategy);
+  }) : super(
+         dragAnchorStrategy: pointerDragAnchorStrategy,
+         maxSimultaneousDrags: 1,
+       );
 
   @override
   MultiDragGestureRecognizer createRecognizer(
