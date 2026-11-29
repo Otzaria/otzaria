@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 17:24:01 UTC",
+  "as_of_utc": "2026-11-29 17:29:23 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -5817,6 +5817,47 @@
         "qa": "QA tests passed;formatterfailure in2files.",
         "fix": "Useexistingconcreteconstructor+exactformatterpatch;assertions/gatesunchanged.",
         "status": "Ownerpreparingcombinedupdateafterrepositorytestresults."
+      }
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6314,
+      "title": "חיפוש: תצוגה מקדימה גם כשהחלונית צרה",
+      "url": "https://github.com/Otzaria/otzaria/pull/6314",
+      "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
+      "branch": "codex/6080-narrow-search-preview-wip-20261129",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_c",
+      "related_issues": [
+        6080
+      ],
+      "scope": "Preview atnarrowavailablewidth insteadofsilentlyopeningbook; preserveexistingpreviewpreference/actions.20newcases.",
+      "review": "WorkerB clean; existingoverlap5740reviewed; new6307menu threshold/querylabelhunk disjointfrompreview/resultsBuilder.",
+      "validation": {
+        "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
+        "main_run": 46289462285,
+        "tests_prepared": 20,
+        "result": "Draft/run-ci;actualCIstarted, no localexecutionclaim.",
+        "local_execution_claimed": false
+      },
+      "dependencies": [
+        6290
+      ],
+      "workflows": [],
+      "checks": null,
+      "pending": [],
+      "bad": [],
+      "validation_scope": {
+        "reporting_qa": "Nottriggeredforfivefeaturepaths byexistingworkflowpaths.",
+        "flutter": "Analyze andfulltests run; formatter step coverscontext-menu package, notappfiles.",
+        "app_formatter_execution_claimed": false,
+        "workflow_modified": false,
+        "dispatch_available": false
       }
     }
   ],
@@ -12628,15 +12669,15 @@
         "status": "Preflight5/5 complete; disposition is not claim of implementation."
       },
       "latest_checkpoint_prefix": "f9fa4c52",
-      "url": "https://github.com/Otzaria/otzaria/blob/f578ba508d8825d6a4f46f1e226ce461eedf7f00/docs/issue-evidence/worker-c-20261129/recovery.json",
-      "latest_checkpoint": "233f5b73f86c7a712d068f7313fbf7414e4516e2"
+      "url": "https://github.com/Otzaria/otzaria/blob/bf51a567ba0ff6faf6cf7996f75daa176dcddce0/docs/issue-evidence/worker-c-20261129/recovery.json",
+      "latest_checkpoint": "bf51a567ba0ff6faf6cf7996f75daa176dcddce0"
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 17:24:01 UTC",
-    "managed_total": 54,
+    "as_of": "2026-11-29 17:26:58 UTC",
+    "managed_total": 55,
     "open_ready": 33,
-    "open_draft": 2,
+    "open_draft": 3,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
@@ -12649,6 +12690,11 @@
         "repo": "Otzaria/otzaria",
         "number": 6311,
         "head": "1e69051a0c81a0e04e988b390bb84f2a58a09941"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6314,
+        "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c"
       }
     ],
     "no_configured_checks": [
@@ -12939,9 +12985,9 @@
     "result": "No usable execution environment is available. Wait for an environment to become available before using this tool."
   },
   "active_work": {
-    "worker_a": "6020 implementingdisplay-onlyhistoryresolver.4453externallyassigned; final92d402a8+23unrunreviewedtests preserved.168Ready.",
-    "worker_b": "6296Readyfd4,57feature+18FindRef firstattempt,fullCIgreen. Preparing6158manualrebindpublication on6278+93e,without6011.6195reviewedWIP follows;4614 nextfocusedcandidate.",
-    "worker_c": "6223Ready4c7currentCIproof290cases.6304externallyupdatedtod739 after4304fixedfocus;onePDFexpectationcorrected,newCI46286188411.6080reviewed6d6733 WIP awaiting6304Ready."
+    "worker_a": "6310 Draft80a:19resolverSQLtests passed;13UI awaitactive shard. Focused4lintrepair47dd reviewed/heldforcombinedupdate. Next3855 ownedroot17:24;4899coveredexternalLinker17.",
+    "worker_b": "6311 Draft1e69: PlatformFile testfixtureAPI+2fileformatter failures; reviewedpatch5a7f9d10 ready, waiting16repositorytestevidence.6195reviewedWIP;4614claimedbyB17:25:13.6296Readyfd4fullCI.",
+    "worker_c": "6314 Draft6d6733:20tests/newactualCI; ReportingQAnotconfiguredforthese paths, no appformatterclaim.6314then6080issuecomplete;5518WIP1e19f0f2 reviewed27cases awaitsReady6314.6304Ready d739 fullCI."
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
@@ -16892,6 +16938,14 @@
       "peer_review": "B/C",
       "tests_run_locally": false
     },
+    "4614": {
+      "as_of": "2026-11-29T17:25:13Z",
+      "assignees": [
+        "yom-chadash"
+      ],
+      "event": 37623846093,
+      "action": "WorkerB assignedverifiedself afterfreshopen/unassigned+coveragecheck."
+    },
     "4899": {
       "as_of": "2026-11-29T17:06:58Z",
       "assignees": [
@@ -17037,7 +17091,7 @@
     },
     "4614": {
       "owner": "worker_b",
-      "status": "Nextfocusedcandidate after6158/6195; readexistingresearch andverifycoveragebeforecode.",
+      "status": "OwnedbyB; preparingdraftreport path with explicitsource, noautomatictargetmutation.",
       "published": false
     },
     "4899": {
@@ -17081,7 +17135,9 @@
       "duplicate_check": "WorkerC freshPR5518search empty",
       "published": false,
       "tests_prepared": 27,
-      "production_files": 2
+      "production_files": 2,
+      "wip": "1e19f0f224b0f9bbc856d2b95f863a4c4672301b",
+      "review": "Twopeerreviewscomplete"
     },
     "6020": {
       "owner": "worker_a",
@@ -17107,12 +17163,15 @@
     "6080": {
       "owner": "worker_c",
       "wip": "6d6733",
-      "published": false,
+      "published": true,
       "reviewer": "worker_b",
-      "status": "Active implementation WIP underreview; noPR.",
+      "status": "Draft; actualCIrunning",
       "review": "WorkerB clean; C overlap hunk review complete; no merge-treeexecutionclaimed.",
       "ownership": "Rootclaimedself16:41:08UTC",
-      "tests_run_locally": false
+      "tests_run_locally": false,
+      "pr": 6314,
+      "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
+      "tests_prepared": 20
     },
     "6195": {
       "owner": "worker_b",
