@@ -719,9 +719,9 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: b6642877fec85ad7674fa4212648fee945353554
-      resolved-ref: b6642877fec85ad7674fa4212648fee945353554
-      url: "https://github.com/yom-chadash/flutter-quill"
+      ref: de9bf2658dddd5bea63f895d6cab3691323a0c9f
+      resolved-ref: de9bf2658dddd5bea63f895d6cab3691323a0c9f
+      url: "https://github.com/Otzaria/flutter-quill.git"
     source: git
     version: "11.6.0"
   flutter_quill_delta_from_html:
