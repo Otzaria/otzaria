@@ -390,6 +390,32 @@ class EnforcementTest(unittest.TestCase):
         code, out = self.run_ps("verify_signatures.ps1", "-Root", root, "-ExpectedSha256", "")
         self.assertNotEqual(code, 0, out)
 
+    # --- the temporary machine-wide trust (-TrustCertificate) is a CI-runner-only convenience ------
+    def public_certificate(self):
+        openssl = shutil.which("openssl")
+        if openssl is None:
+            self.skipTest("needs openssl to make a throw-away certificate")
+        key, pem, der = self.tmp / "t.key", self.tmp / "t.pem", self.tmp / "t.cer"
+        made = subprocess.run([openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=Throwaway Trust Test",
+                               "-keyout", str(key), "-out", str(pem), "-days", "1"], capture_output=True, text=True)
+        if made.returncode != 0:
+            self.skipTest(f"openssl could not make a certificate: {made.stderr[-200:]}")
+        subprocess.run([openssl, "x509", "-in", str(pem), "-outform", "der", "-out", str(der)], check=True, capture_output=True)
+        return der
+
+    def test_temporary_trust_is_refused_outside_a_ci_runner(self):
+        root = self.tree({"otzaria.exe": self.tiny_pe()})
+        code, out = self.verify(root, "-TrustCertificate", self.public_certificate(), env={"GITHUB_ACTIONS": ""})
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("only supported on a CI runner", out)
+
+    def test_temporary_trust_is_refused_for_a_certificate_that_is_not_authorized(self):
+        root = self.tree({"otzaria.exe": self.tiny_pe()})
+        cert = self.public_certificate()
+        code, out = self.verify(root, "-TrustCertificate", cert, env={"GITHUB_ACTIONS": "true"})
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("not authorized", out)
+
     # --- sign_tree: the Otzaria key never signs something nobody declared -----------------
     def test_sign_tree_refuses_an_unlisted_pe_and_signs_nothing(self):
         root = self.tree({"otzaria.exe": self.tiny_pe(), "rogue.dll": self.tiny_pe()})
