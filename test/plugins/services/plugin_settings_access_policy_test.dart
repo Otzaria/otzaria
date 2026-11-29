@@ -26,6 +26,7 @@ void main() {
       SettingsRepository.keyAndroidLibraryRoot,
       SettingsRepository.keyCustomFolders,
       SettingsRepository.keyLibraryFolderName,
+      SettingsRepository.keyAttachedLibraryPortableMigration,
     ];
 
     const personal = [

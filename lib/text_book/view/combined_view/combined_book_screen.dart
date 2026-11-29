@@ -8,6 +8,7 @@ import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart';
 import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
+import 'package:otzaria/text_book/utils/text_mark_selection.dart';
 import 'package:otzaria/text_book/utils/reader_plugin_menu_entries.dart';
 import 'package:otzaria/book_common/utils/commentators_menu.dart';
 import 'package:otzaria/text_display/view/copy_as_menu.dart';
@@ -1402,6 +1403,29 @@ class _CombinedViewState extends State<CombinedView> {
     // גם לקישורים: linksByLine מכסה רק את חלון הטעינה סביב האזור הנראה.
     _prefetchParagraphCommentators(state, paragraphIndex);
 
+    final sourceLink = _siblingController.sourceLinkForLine(
+      state.linksByLine,
+      paragraphIndex + 1,
+      queriedLinks: _paragraphCommentatorsCache.referenceLinks(
+        state.book,
+        paragraphIndex,
+      ),
+    );
+    Link? displayedSourceLink;
+    final sourceEntry = _siblingController.buildSourceEntry(
+      sourceLink: sourceLink,
+      pendingLinks: sourceLink == null
+          ? _paragraphCommentatorsCache.pendingReferenceLinks(
+              state.book,
+              paragraphIndex,
+            )
+          : null,
+      displayProfile: state.commentaryDisplayProfile,
+      maxFontSize: widget.textSize,
+      onNavigate: (link) => openLinkTarget(link, _openTab),
+      onSourceResolved: (link) => displayedSourceLink = link,
+    );
+
     List<Link> currentParagraphLinks() =>
         buildCombinedViewContextMenuLinksForParagraph(
           linksByLine: state.linksByLine,
@@ -1481,6 +1505,7 @@ class _CombinedViewState extends State<CombinedView> {
       );
       return buildParagraphLinksMenuChildren(
         links: currentParagraphLinks(),
+        displayedSourceLink: displayedSourceLink,
         isLoading: _paragraphCommentatorsCache.isLoading(
           state.book,
           paragraphIndex,
@@ -1519,6 +1544,19 @@ class _CombinedViewState extends State<CombinedView> {
         paragraphIndex: paragraphIndex,
         selectedText: selectedText,
         sourceSelectedText: sourceText,
+        markSelection: buildReaderTextMarkSelection(
+          state: state,
+          lines: widget.data,
+          paragraphIndex: paragraphIndex,
+          selectedText: sourceText,
+          lineStart: _selectionLineStart,
+          lineEnd: _selectionLineEnd,
+          startColumn: source.column,
+          settings: _selectionRenderSettings(
+            state,
+            menuContext.read<SettingsBloc>().state,
+          ),
+        ),
         protection: state.protection,
         onCopy: () => _copyFormattedText(selectedText),
         onAddNote: () => _showNoteEditor(
@@ -1552,26 +1590,6 @@ class _CombinedViewState extends State<CombinedView> {
         childrenRefreshStream: _paragraphCommentatorsCache.changes,
       ),
       ...() {
-        final sourceLink = _siblingController.sourceLinkForLine(
-          state.linksByLine,
-          paragraphIndex + 1,
-          queriedLinks: _paragraphCommentatorsCache.referenceLinks(
-            state.book,
-            paragraphIndex,
-          ),
-        );
-        final sourceEntry = _siblingController.buildSourceEntry(
-          sourceLink: sourceLink,
-          pendingLinks: sourceLink == null
-              ? _paragraphCommentatorsCache.pendingReferenceLinks(
-                  state.book,
-                  paragraphIndex,
-                )
-              : null,
-          displayProfile: state.commentaryDisplayProfile,
-          maxFontSize: widget.textSize,
-          onNavigate: (link) => openLinkTarget(link, _openTab),
-        );
         final entry = _siblingController.buildEntry(
           lineIndex: paragraphIndex,
           sourceLink: sourceLink,

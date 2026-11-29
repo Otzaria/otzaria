@@ -1,5 +1,8 @@
 /// ריכוז הודעות המערכת (UiSnack) של מערכת התוספים.
 abstract class PluginMessages {
+  static const String fileExportIncomplete =
+      'שמירת הקובץ לא הושלמה. ייתכן שנשאר קובץ חלקי במיקום שנבחר; בדוק אותו לפני ניסיון נוסף.';
+
   static const String pluginGroupSaveFailed =
       'לא ניתן לשמור את קבוצת התוספים. בדוק אם הקבוצה השתנתה ונסה שוב.';
   static const String pluginGroupLoadFailed =

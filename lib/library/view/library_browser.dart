@@ -946,18 +946,12 @@ class _LibraryBrowserState extends State<LibraryBrowser>
 
   // ── Deep link from search bar ─────────────────────────────────────────────
 
-  /// בודק אם מחרוזת היא קישור otzaria:// או zayit:// תקין וניתן לפענוח.
-  static bool _isDeepLinkText(String text) {
-    final trimmed = text.trim().toLowerCase();
-    if (!trimmed.startsWith('otzaria://') && !trimmed.startsWith('zayit://')) {
-      return false;
-    }
-    final uri = Uri.tryParse(text.trim());
-    if (uri == null) return false;
-    return ExternalUriRouter.parseUri(uri) != null;
-  }
+  /// בודק אם מחרוזת היא קישור נתמך וניתן לפענוח (otzaria://, zayit://,
+  /// kitveihakodeshapp://).
+  static bool _isDeepLinkText(String text) =>
+      ExternalUriRouter.isDeepLinkText(text);
 
-  /// בודק אם הטקסט שהוגש הוא קישור otzaria:// או zayit:// ומנתב אותו.
+  /// בודק אם הטקסט שהוגש הוא קישור נתמך ומנתב אותו.
   /// מחזיר true אם הטקסט טופל כקישור (ואז שדה החיפוש מנוקה).
   /// השדה מנוקה רק לאחר אימות הצלחת הטיפול — אם הקישור תקין תחבירית אך
   /// ה-bookId לא קיים בספרייה, השדה נשאר עם הטקסט שהמשתמש הדביק.
@@ -1750,7 +1744,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   }
 
   /// בונה את ווידג'ט המצב הריק עם הלוגיקה המתאימה.
-  /// אם טקסט החיפוש הוא קישור otzaria://, מציג מצב קישור ישיר.
+  /// אם טקסט החיפוש הוא קישור נתמך, מציג מצב קישור ישיר.
   Widget _buildEmptyState(
     BuildContext context,
     LibraryState state,

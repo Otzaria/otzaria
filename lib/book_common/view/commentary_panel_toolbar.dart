@@ -1,8 +1,10 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
-import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/theme/app_input_tokens.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/misc/commentators_filter_button.dart';
+import 'package:otzaria/widgets/text/otzaria_search_field_button.dart';
 
 /// סרגל הכפתורים בראש חלונית המפרשים, בקורא הטקסט וב-PDF: בחירת מפרשים,
 /// הרחבה או כיווץ של כולם, פתיחה בכרטיסייה, מעבר למפרש הבא וחיפוש.
@@ -36,50 +38,62 @@ class CommentaryPanelToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // גובה 36 כשדה החיפוש המצומצם, כדי שפתיחת החיפוש לא תזיז את הרשימה.
+    final desktopCompact =
+        theme.extension<AppMenuMetrics>()?.compactMenus == true;
+    const action = OtzariaSearchActionSize.slim;
+    final style = theme.iconButtonTheme.style ?? const ButtonStyle();
     return IconButtonTheme(
       data: IconButtonThemeData(
-        style: (theme.iconButtonTheme.style ?? const ButtonStyle()).copyWith(
-          visualDensity: theme.extension<AppMenuMetrics>()?.compactMenus == true
-              ? const VisualDensity(vertical: -1)
-              : null,
-        ),
+        // מצומצם בדסקטופ: כפתור ואייקון בגודל כפתורי שורת החיפוש. במגע בלי שינוי.
+        style: desktopCompact
+            ? style.copyWith(
+                padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+                minimumSize: WidgetStatePropertyAll(Size.square(action.button)),
+                fixedSize: WidgetStatePropertyAll(Size.square(action.button)),
+                iconSize: WidgetStatePropertyAll(action.icon),
+                visualDensity: VisualDensity.compact,
+              )
+            : style,
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          CommentatorsFilterButton(onPressed: onOpenFilter),
-          if (onToggleAllExpanded != null) ...[
-            IconButton(
-              icon: Icon(
-                allExpanded
-                    ? FluentIcons.arrow_collapse_all_24_regular
-                    : FluentIcons.arrow_expand_all_24_regular,
+      // גובה השורה כשדה החיפוש המצומצם, כדי שפתיחת החיפוש לא תזיז את הרשימה.
+      child: SizedBox(
+        height: desktopCompact ? AppInputTokens.compactHeight : null,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            CommentatorsFilterButton(onPressed: onOpenFilter),
+            if (onToggleAllExpanded != null) ...[
+              IconButton(
+                icon: Icon(
+                  allExpanded
+                      ? FluentIcons.arrow_collapse_all_24_regular
+                      : FluentIcons.arrow_expand_all_24_regular,
+                ),
+                tooltip: allExpanded
+                    ? 'כווץ את כל המפרשים'
+                    : 'הרחב את כל המפרשים',
+                onPressed: onToggleAllExpanded,
               ),
-              tooltip: allExpanded
-                  ? 'כווץ את כל המפרשים'
-                  : 'הרחב את כל המפרשים',
-              onPressed: onToggleAllExpanded,
-            ),
-          ],
-          if (onOpenInNewTab != null) ...[
+            ],
+            if (onOpenInNewTab != null) ...[
+              IconButton(
+                icon: const Icon(FluentIcons.open_24_regular),
+                tooltip: openInNewTabTooltip,
+                onPressed: onOpenInNewTab,
+              ),
+            ],
             IconButton(
-              icon: const Icon(FluentIcons.open_24_regular),
-              tooltip: openInNewTabTooltip,
-              onPressed: onOpenInNewTab,
+              icon: const Icon(FluentIcons.arrow_down_24_regular),
+              tooltip: context.settingsText('המפרש הבא'),
+              onPressed: onNextCommentator,
+            ),
+            IconButton(
+              icon: const Icon(FluentIcons.search_24_regular),
+              tooltip: 'חיפוש',
+              onPressed: onOpenSearch,
             ),
           ],
-          IconButton(
-            icon: const Icon(FluentIcons.arrow_down_24_regular),
-            tooltip: context.settingsText('המפרש הבא'),
-            onPressed: onNextCommentator,
-          ),
-          IconButton(
-            icon: const Icon(FluentIcons.search_24_regular),
-            tooltip: 'חיפוש',
-            onPressed: onOpenSearch,
-          ),
-        ],
+        ),
       ),
     );
   }

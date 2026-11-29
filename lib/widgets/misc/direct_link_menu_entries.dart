@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
 import 'package:otzaria/book_protection/utils/copy_guard.dart';
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/utils/link_helpers.dart';
 import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -27,6 +28,7 @@ List<AppContextMenuSubAction> buildDirectLinkSubmenuActions({
   BookSource source = BookSource.official,
   required int index,
   required String? selectedText,
+  TextMarkSelection? markSelection,
   Future<BookProtection> Function()? protection,
 }) {
   final entries = buildDirectLinkSubmenuEntries(
@@ -34,6 +36,7 @@ List<AppContextMenuSubAction> buildDirectLinkSubmenuActions({
     source: source,
     index: index,
     selectedText: selectedText,
+    markSelection: markSelection,
   );
   return entries
       .map(
@@ -46,23 +49,29 @@ List<AppContextMenuSubAction> buildDirectLinkSubmenuActions({
               : () async {
                   var link = e.link!;
                   if (e.kind == DirectLinkKind.textMark && protection != null) {
+                    final text = markSelection?.text ?? selectedText!;
                     final limited = limitTextToCopySegments(
                       await protection(),
-                      selectedText!,
+                      text,
                     );
                     link =
                         buildTextMarkLink(
                           bookId,
-                          index,
+                          markSelection?.index ?? index,
                           limited,
                           source: source,
+                          range: limited == text ? markSelection?.range : null,
                         ) ??
                         link;
                   }
                   await copyLinkToClipboard(
                     link,
                     sectionMarkAlternative: e.kind == DirectLinkKind.textMark
-                        ? buildSectionMarkLink(bookId, index, source: source)
+                        ? buildSectionMarkLink(
+                            bookId,
+                            markSelection?.index ?? index,
+                            source: source,
+                          )
                         : null,
                   );
                 },
@@ -78,6 +87,7 @@ List<AppContextMenuEntry> buildDirectLinkContextMenuEntries({
   BookSource source = BookSource.official,
   required int index,
   required String? selectedText,
+  TextMarkSelection? markSelection,
   Future<BookProtection> Function()? protection,
 }) =>
     buildDirectLinkSubmenuActions(
@@ -85,6 +95,7 @@ List<AppContextMenuEntry> buildDirectLinkContextMenuEntries({
           source: source,
           index: index,
           selectedText: selectedText,
+          markSelection: markSelection,
           protection: protection,
         )
         .map(
@@ -104,6 +115,7 @@ AppContextMenuEntry buildCopyDirectLinkEntry({
   BookSource source = BookSource.official,
   required int index,
   required String? selectedText,
+  TextMarkSelection? markSelection,
   Future<BookProtection> Function()? protection,
 }) => AppContextMenuEntry(
   label: 'העתק קישור ישיר',
@@ -113,6 +125,7 @@ AppContextMenuEntry buildCopyDirectLinkEntry({
     source: source,
     index: index,
     selectedText: selectedText,
+    markSelection: markSelection,
     protection: protection,
   ),
 );

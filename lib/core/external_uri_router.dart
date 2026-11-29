@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:otzaria/core/info/info_topic.dart';
 import 'package:otzaria/core/info/personal_folders_info.dart';
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
 import 'package:otzaria/plugins/models/plugin_store_install_request.dart';
 import 'package:otzaria/plugins/services/plugin_store_link_parser.dart';
@@ -63,6 +64,7 @@ class OpenBookAction extends ExternalUriAction {
   final String? searchQuery;
   final bool markSection;
   final String? markText;
+  final TextHighlightRange? markRange;
   final bool selectLine;
   const OpenBookAction(
     this.bookId, {
@@ -71,6 +73,7 @@ class OpenBookAction extends ExternalUriAction {
     this.searchQuery,
     this.markSection = false,
     this.markText,
+    this.markRange,
     this.selectLine = false,
   });
 
@@ -337,40 +340,72 @@ class ExternalUriRouter {
     'about': SettingsTab.about,
   };
 
-  /// ממיר קישור `zayit://` לפורמט `otzaria://` המקביל.
+  static const String _zayitScheme = 'zayit';
+  static const String _kitveiHaKodeshScheme = 'kitveihakodeshapp';
+
+  /// סכמות של אפליקציות אחרות שמומרות לקישור ספר של אוצריא.
+  static const List<String> _foreignBookSchemes = [
+    _zayitScheme,
+    _kitveiHaKodeshScheme,
+  ];
+
+  /// האם [text] (כפי שהודבק בשדה חיפוש) הוא קישור נתמך וניתן לפענוח:
+  /// `otzaria://`, או קישור ספר של אפליקציה אחרת שמומר בעזרת [normalizeUri].
+  static bool isDeepLinkText(String text) {
+    final trimmed = text.trim();
+    final lower = trimmed.toLowerCase();
+    if (!lower.startsWith('otzaria://') &&
+        !_foreignBookSchemes.any((scheme) => lower.startsWith('$scheme://'))) {
+      return false;
+    }
+    final uri = Uri.tryParse(trimmed);
+    return uri != null && parseUri(uri) != null;
+  }
+
+  /// ממיר קישורי ספר של אפליקציות אחרות לפורמט `otzaria://` המקביל.
   /// מחזיר את ה-Uri המקורי אם הוא כבר `otzaria://`, ו-null אם הסכמה לא מוכרת.
   ///
   /// נתמך:
-  ///   `zayit://book/{id}`              → `otzaria://open/book/{id}`
-  ///   `zayit://book/{id}/line/{index}` → `otzaria://open/book/{id}?index={index}`
+  ///   `zayit://book/{id}`                    → `otzaria://open/book/{id}`
+  ///   `zayit://book/{id}/line/{index}`       → `otzaria://open/book/{id}?index={index}`
+  ///   `kitveihakodeshapp://book/{id}`        → `otzaria://open/book/{id}`
+  ///   `kitveihakodeshapp://book/{id}?index=` → `otzaria://open/book/{id}?index={index}`
+  ///
+  /// מזהה הספר הוא מזהה ה-DB של אוצריא. `index` שאינו מספר שלם אי-שלילי נשמט,
+  /// והספר נפתח בלי מיקום.
   static Uri? normalizeUri(Uri uri) {
-    if (uri.scheme.toLowerCase() == 'otzaria') return uri;
-    if (uri.scheme.toLowerCase() != 'zayit') return null;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme == 'otzaria') return uri;
+    if (scheme != _zayitScheme && scheme != _kitveiHaKodeshScheme) return null;
+    if (uri.host.toLowerCase() != 'book') return null;
 
-    if (uri.host.toLowerCase() == 'book') {
-      final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-      if (segments.isEmpty) return null;
-      final bookId = int.tryParse(segments[0]);
-      if (bookId == null || bookId <= 0) return null;
-
-      int? lineIndex;
-      if (segments.length >= 3 && segments[1].toLowerCase() == 'line') {
-        lineIndex = int.tryParse(segments[2]);
-      }
-
-      final queryParams = <String, String>{};
-      if (lineIndex != null && lineIndex >= 0) {
-        queryParams['index'] = lineIndex.toString();
-      }
-
-      return Uri(
-        scheme: 'otzaria',
-        host: 'open',
-        pathSegments: ['book', bookId.toString()],
-        queryParameters: queryParams.isEmpty ? null : queryParams,
-      );
+    final List<String> segments;
+    try {
+      segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    } on FormatException {
+      return null;
     }
-    return null;
+    if (segments.isEmpty) return null;
+    final bookId = int.tryParse(segments[0]);
+    if (bookId == null || bookId <= 0) return null;
+
+    final int? index;
+    if (scheme == _kitveiHaKodeshScheme) {
+      index = int.tryParse(_queryParametersOf(uri)['index'] ?? '');
+    } else if (segments.length >= 3 && segments[1].toLowerCase() == 'line') {
+      index = int.tryParse(segments[2]);
+    } else {
+      index = null;
+    }
+
+    return Uri(
+      scheme: 'otzaria',
+      host: 'open',
+      pathSegments: ['book', bookId.toString()],
+      queryParameters: index != null && index >= 0
+          ? {'index': index.toString()}
+          : null,
+    );
   }
 
   static ExternalUriAction? parseUri(Uri uri) {
@@ -740,6 +775,9 @@ class ExternalUriRouter {
         searchQuery: searchQuery,
         markSection: markSection,
         markText: markText,
+        markRange: markText == null
+            ? null
+            : TextHighlightRange.fromQueryParameters(queryParameters),
         selectLine: selectLine,
       );
     }

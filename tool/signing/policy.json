@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "publisher": {
+    "commonName": "otzaria.org",
+    "organization": "Otzaria Project",
+    "country": "IL",
+    "website": "https://otzaria.org",
+    "contact": "otzaria.1@gmail.com"
+  },
+  "repository": "Otzaria/otzaria",
+  "signing": {
+    "windows": { "provider": "self_signed", "identity": "otzaria.org" },
+    "macos": { "provider": "self_signed", "identity": "otzaria.org" },
+    "linux": { "provider": "openpgp" },
+    "android": { "provider": "existing_keystore" },
+    "release_manifest": { "provider": "openpgp" }
+  },
+  "attestations": { "enabled": true },
+  "enforcement": {
+    "mode": "report",
+    "allowFallbackToWeakerProvider": false
+  },
+  "expiryWarningDays": [90, 60, 30, 7]
+}

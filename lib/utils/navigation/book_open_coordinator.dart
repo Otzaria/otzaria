@@ -3,6 +3,7 @@ import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -42,6 +43,7 @@ class BookOpenCoordinator {
     String? pinpointHighlight,
     bool markSection = false,
     String? markText,
+    TextHighlightRange? markRange,
     bool selectLine = false,
     bool insertAdjacent = false,
     List<String>? initialCommentators,
@@ -62,6 +64,7 @@ class BookOpenCoordinator {
       pinpointHighlight: pinpointHighlight,
       markSection: markSection,
       markText: markText,
+      markRange: markRange,
       selectLine: selectLine,
       initialCommentators: initialCommentators,
       externalMatches: externalMatches,
@@ -134,6 +137,7 @@ class BookOpenCoordinator {
     String? pinpointHighlight,
     bool markSection = false,
     String? markText,
+    TextHighlightRange? markRange,
     bool selectLine = false,
     List<String>? initialCommentators,
     String? dedupeKey,
@@ -227,6 +231,7 @@ class BookOpenCoordinator {
           : null,
       searchText: searchQuery,
       highlightText: effectiveHighlightText,
+      highlightRange: hasMarkText ? markRange : null,
       permanentHighlightLine: effectivePermanentHighlightLine,
       commentators: resolvedCommentators,
       openLeftPane: shouldOpenLeftPane,

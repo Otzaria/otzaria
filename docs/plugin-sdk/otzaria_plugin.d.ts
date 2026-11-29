@@ -2547,13 +2547,15 @@ export interface BinaryWriteTicket {
   /** ISO-8601. */
   expiresAt: string;
   maxBytes: number;
+  /** מסלול „שמור בשם”; חסר במארח ישן. document-copy אינו מחזיר token לכתיבה. */
+  saveAsMode?: 'file' | 'document-copy';
 }
 
 /** תוצאת `fs.commitUserFileWrite`. */
 export interface UserFileWriteResult {
   /** `true` כשהמשתמש ביטל את „שמור בשם”. אין שינוי בקובץ ובהרשאות. */
   cancelled: boolean;
-  /** token לכתיבה — אפשר להעביר אותו כ-`targetToken` בשמירה הבאה. */
+  /** token לכתיבה במערכת הקבצים. אינו מוחזר משמירה כעותק דרך SAF ב־Android. */
   token?: string;
   name?: string;
   size?: number;

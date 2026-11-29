@@ -71,6 +71,12 @@ PrivilegesRequiredOverridesAllowed=commandline
 DefaultDirName={code:GetDefaultInstallDir}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
+#ifdef SignInstaller
+; Authenticode: ISCC /Sotzariasign=... defines the tool (tool/signing/windows/sign_file.ps1).
+; SignedUninstaller signs the uninstaller that Setup writes into the install folder.
+SignTool=otzariasign
+SignedUninstaller=yes
+#endif
 OutputDir=.\
 #if AppArch == "arm64"
 ; "_" ולא "-": הוא ממוין אחרי "-windows.exe", וגרסאות עד 0.9.96 בוחרות את ה-exe הראשון בשם.

@@ -111,6 +111,7 @@ class AppContextMenuRegionState extends State<AppContextMenuRegion> {
       presentation: presentation,
       // ESC מחלון אחר (אותו FocusManager) לא סוגר תפריט בחלון הזה.
       registerEscape: _registerWindowEscape,
+      isActiveWindow: AppWindowKeys.isActiveWindow,
       menuBuilder: widget.menuBuilder,
       menuItemKeysByLabel: widget.menuItemKeysByLabel,
       onSecondaryTapDown: widget.onSecondaryTapDown,

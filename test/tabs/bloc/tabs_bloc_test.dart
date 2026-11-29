@@ -12,6 +12,7 @@ import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/core/pre_close_registry.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/personal_notes/models/pdf_note_anchor.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -2547,8 +2548,7 @@ void main() {
       expect(
         cloned.pinpointHighlightSectionIndex,
         7,
-        reason:
-            'בעת clone או side-by-side חייבים לשמר את הסעיף שעליו הוחלה ההדגשה, אחרת ההדגשה תיעלם או תופיע בסעיף שגוי.',
+        reason: 'בעת clone או side-by-side חייבים לשמר את הסעיף שעליו הוחלה ההדגשה, אחרת ההדגשה תיעלם או תופיע בסעיף שגוי.',
       );
 
       original.dispose();
@@ -2572,8 +2572,7 @@ void main() {
       expect(
         clonedState.showPageShapeView,
         isTrue,
-        reason:
-            'טאב בשולחן עבודה לא-פעיל נשאר ב-TextBookInitial; בלי קריאת הערכים ממנו צורת הדף מתאפסת בכל החלפת שולחן עבודה.',
+        reason: 'טאב בשולחן עבודה לא-פעיל נשאר ב-TextBookInitial; בלי קריאת הערכים ממנו צורת הדף מתאפסת בכל החלפת שולחן עבודה.',
       );
       expect(clonedState.splitedView, isFalse);
       expect(clonedState.showLeftPane, isTrue);
@@ -2615,8 +2614,7 @@ void main() {
       expect(
         () => tab.openNotesTabNotifier.addListener(() {}),
         throwsA(isA<FlutterError>()),
-        reason:
-            'ה-notifier נוסף בסטייט של הטאב וחייב להשתחרר יחד איתו כדי לא להשאיר מאזינים דולפים.',
+        reason: 'ה-notifier נוסף בסטייט של הטאב וחייב להשתחרר יחד איתו כדי לא להשאיר מאזינים דולפים.',
       );
     });
   });
@@ -2625,6 +2623,85 @@ void main() {
     setUp(() async {
       await Settings.init(cacheProvider: _MemoryCacheProvider());
     });
+
+    for (final loadedBeforeOpen in [true, false]) {
+      test(
+        'קישור טווח ממוחזר ושומר את גבולותיו (loaded=$loadedBeforeOpen)',
+        () async {
+          final tabs = _newBloc(_FakeTabsRepository());
+          addTearDown(() => _closeBlocAndAllowDeferredDispose(tabs));
+          final book = TextBook(id: 42, title: 'ספר טווח');
+          final content = Completer<String>();
+          final reader = TextBookBloc(
+            repository: _PinpointFakeTextBookRepository(
+              pendingContent: content.future,
+            ),
+            initialState: TextBookInitial.named(book, 0, false, const []),
+          );
+          reader.add(
+            const LoadContent(
+              fontSize: 18,
+              showSplitView: false,
+              removeNikud: false,
+              loadCommentators: false,
+            ),
+          );
+          if (loadedBeforeOpen) {
+            content.complete('לפני ראשון\nאמצע\nאחרון סוף');
+            await reader.stream.firstWhere((state) => state is TextBookLoaded);
+          }
+          final existing = TextBookTab(
+            book: book,
+            index: 0,
+            blocOverride: reader,
+          );
+          tabs.add(AddTab(existing));
+          await tabs.stream.firstWhere((state) => state.tabs.length == 1);
+          const range = TextHighlightRange(
+            startLine: 0,
+            endLine: 2,
+            startOffset: 5,
+            endOffset: 5,
+          );
+          final updated = reader.stream.firstWhere(
+            (state) => state is TextBookLoaded && state.highlightRange == range,
+          );
+          tabs.add(
+            OpenOrFocusTab(
+              TextBookTab(
+                book: book,
+                index: 0,
+                highlightText: 'ראשון\nאמצע\nאחרון',
+                permanentHighlightLine: 0,
+                highlightRange: range,
+              ),
+            ),
+          );
+          if (!loadedBeforeOpen) {
+            await Future<void>.delayed(Duration.zero);
+            content.complete('לפני ראשון\nאמצע\nאחרון סוף');
+          }
+          await updated.timeout(const Duration(seconds: 5));
+          expect(tabs.state.tabs.single, same(existing));
+          expect((reader.state as TextBookLoaded).highlightRange, range);
+          final saved = existing.toJson();
+          final restored = TextBookTab.fromJson(saved);
+          expect(restored.highlightRange, range);
+          restored.dispose();
+          final cleared = reader.stream.firstWhere(
+            (state) => state is TextBookLoaded && state.highlightRange == null,
+          );
+          reader.add(
+            const ApplyMarkHighlight(
+              highlightText: 'ישן',
+              permanentHighlightLine: 1,
+            ),
+          );
+          await cleared.timeout(const Duration(seconds: 5));
+          expect((reader.state as TextBookLoaded).highlightText, 'ישן');
+        },
+      );
+    }
 
     test(
       'מחיל ApplyMarkHighlight על ה-bloc של הטאב הקיים במקום לפתוח טאב חדש',
@@ -2823,9 +2900,9 @@ void main() {
         initialIndex: 2,
         content: ['שורה', 'שורה', longLine].join('\n'),
       );
-      final loaded =
-          await existingBloc.stream.firstWhere((s) => s is TextBookLoaded)
-              as TextBookLoaded;
+      final loaded = await existingBloc.stream.firstWhere(
+        (s) => s is TextBookLoaded,
+      ) as TextBookLoaded;
       expect(loaded.searchWholeWord, isFalse);
       final existingTab = TextBookTab(
         book: TextBook(id: 42, title: 'בראשית'),

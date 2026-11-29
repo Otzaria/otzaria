@@ -10,8 +10,6 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:logging/logging.dart';
 import 'package:otzaria/app_report/services/app_report_service.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
-import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
-import 'package:otzaria/attached_libraries/repository/attached_library_store.dart';
 import 'package:otzaria/settings/services/custom_folders/custom_folder.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/bookmarks/repository/bookmark_repository.dart';
@@ -409,22 +407,34 @@ class BackupService {
   static Future<Map<String, dynamic>> _backupSettings(
     List<String> skippedSections,
   ) async {
+    final attached = await AttachedLibrariesRepository.instance
+        .settingsForBackup();
+    final settings = <String, dynamic>{};
     if (!Hive.isBoxOpen(HiveCache.keyName)) {
       _logger.warning(
         '_backupSettings: Hive box not open — falling back to declared keys',
       );
       skippedSections.add('settings');
-      return backupSettingsFromKeys(fallbackSettingsKeys);
+      settings.addAll(backupSettingsFromKeys(fallbackSettingsKeys));
+    } else {
+      final box = Hive.box<dynamic>(HiveCache.keyName);
+      for (final key in box.keys) {
+        final name = key.toString();
+        if (!isPortableSettingKey(name)) continue;
+        final value = box.get(key);
+        if (value != null) {
+          settings[name] = value;
+        }
+      }
     }
-
-    final box = Hive.box<dynamic>(HiveCache.keyName);
-    final settings = <String, dynamic>{};
-    for (final key in box.keys) {
-      final name = key.toString();
-      if (!isPortableSettingKey(name)) continue;
-      final value = box.get(key);
-      if (value != null) {
-        settings[name] = value;
+    for (final (key, value) in [
+      (SettingsRepository.keyAttachedLibraries, attached.libraries),
+      (SettingsRepository.keyAttachedLibraryFolders, attached.folders),
+    ]) {
+      if (value == null) {
+        settings.remove(key);
+      } else {
+        settings[key] = value;
       }
     }
     return settings;
@@ -477,6 +487,7 @@ class BackupService {
   /// האם המפתח אינו הגדרה כלל, לפי [_nonSettingKeyPrefixes].
   @visibleForTesting
   static bool isNonSettingKey(String key) =>
+      key == SettingsRepository.keyAttachedLibraryPortableMigration ||
       key == FindRefPreferenceStore.scoresKey ||
       _nonSettingKeyPrefixes.any(key.startsWith);
 
@@ -1021,11 +1032,7 @@ class BackupService {
             settings.containsKey(HiddenLibraryStore.categoryPathsSetting)) {
           await const HiddenLibraryStore().markIndexReconciliationPending();
         }
-        await _refreshAttachedLibrariesAfterRestore(
-          forgetPins: settings.containsKey(
-            SettingsRepository.keyAttachedLibraries,
-          ),
-        );
+        await _refreshAttachedLibrariesAfterRestore(settings);
         missingCustomFolders.addAll(await findMissingCustomFolders());
         hasLegacyPartialSettings = isPartialSettingsSection(
           settings,
@@ -1313,13 +1320,13 @@ class BackupService {
 
   /// הרשימה המשוחזרת נושאת את מצב המכשיר שגובה — מסד שקובצו חסר כאן מסומן
   /// 'לא זמין' ונשאר ברשימה, כך שאפשר לצרפו מחדש.
-  static Future<void> _refreshAttachedLibrariesAfterRestore({
-    required bool forgetPins,
-  }) async {
+  static Future<void> _refreshAttachedLibrariesAfterRestore(
+    Map<String, dynamic> settings,
+  ) async {
+    final repository = AttachedLibrariesRepository.instance;
+    await repository.restoreAttachedSettings(settings);
     try {
-      if (forgetPins) await const AttachedLibraryStore().forgetUpdatePins();
-      await AttachedLibraryRegistry.instance.reset();
-      await AttachedLibrariesRepository.instance.rescan();
+      await repository.rescan();
     } catch (e) {
       _logger.warning('Attached libraries refresh after restore failed: $e');
     }
@@ -1349,7 +1356,11 @@ class BackupService {
   static Future<void> _restoreSettings(Map<String, dynamic> settings) async {
     for (final entry in settings.entries) {
       // גיבויים ישנים עשויים להכיל נתונים שאינם הגדרות בסעיף הזה.
-      if (isNonSettingKey(entry.key)) continue;
+      if (isNonSettingKey(entry.key) ||
+          entry.key == SettingsRepository.keyAttachedLibraries ||
+          entry.key == SettingsRepository.keyAttachedLibraryFolders) {
+        continue;
+      }
       // keyDbEffectivePath הוא setting פנימי ל-Android בלבד.
       // אם backup נוצר ב-Android ומשוחזר על macOS/Windows — מדלגים,
       // כדי למנוע נתיב /data/user/0/... להחליף את ה-DB path הנכון.

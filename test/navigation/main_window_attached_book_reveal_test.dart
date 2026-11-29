@@ -8,6 +8,10 @@ import 'package:provider/provider.dart';
 import 'package:otzaria/app_scope/external_activation_service.dart';
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_portability.dart';
+import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_store.dart';
+import 'package:path/path.dart' as p;
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
@@ -26,6 +30,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/core/windowing/app_window_controller.dart';
 import 'package:otzaria/core/windowing/app_window_id.dart';
 import 'package:otzaria/core/windowing/app_window_scope.dart';
@@ -48,6 +53,7 @@ import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
+import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
@@ -74,6 +80,13 @@ void main() {
     await QueryLoader.initialize();
   });
   tearDownAll(() async {
+    final currentDirectory = p.normalize(p.absolute(Directory.current.path));
+    final root = p.normalize(p.absolute(dataRoot.path));
+    expect(
+      p.equals(root, currentDirectory) || p.isWithin(root, currentDirectory),
+      isFalse,
+      reason: 'תיקיית העבודה אינה יכולה להישאר בתוך תיקיית הבדיקה',
+    );
     AppPaths.debugOverrideDataRootPath(null);
     await dataRoot.delete(recursive: true);
   });
@@ -104,7 +117,16 @@ void main() {
         final gate = Completer<void>();
         final nativeClose = Completer<void>();
         final previousGate = AttachedLibraryRegistry.startupGate;
-        AttachedLibraryRegistry.startupGate = () => gate.future;
+        final previousMigrationGate =
+            AttachedLibrariesRepository.portableMigrationGate;
+        final previousPortability = AttachedLibraryPortability.instance;
+        AttachedLibrariesRepository? migrationRepository;
+        AttachedLibrariesRepository.portableMigrationGate = () => gate.future;
+        AttachedLibraryRegistry.startupGate = () async {
+          await gate.future;
+          final migration = migrationRepository;
+          if (migration != null) await migration.preparePortablePaths();
+        };
         final dbDir = Directory.systemTemp.createTempSync(
           'attached-reveal-db-',
         );
@@ -114,22 +136,57 @@ void main() {
         late Future<SeforimRepository?> pending;
         await tester.runAsync(() async {
           // אתחול ה-worker וההמתנה לסגירתו צריכים להישאר מחוץ ל-fakeAsync.
-          registry.update([
+          final oldRoot = p.join(dbDir.path, 'previous-location');
+          final libraries = [
             AttachedLibrary(
               slug: 'a',
               displayName: 'ספרייה',
-              path: path,
+              path: source.isAttached
+                  ? p.join(oldRoot, p.basename(path))
+                  : path,
               priority: 0,
               hidden: false,
               status: AttachedLibraryStatus.ok,
               addedAt: DateTime(2026),
             ),
-          ]);
+          ];
+          registry.update(libraries);
+          if (source.isAttached) {
+            await const AttachedLibraryStore().saveLibraries(libraries);
+            final portability = AttachedLibraryPortability();
+            AttachedLibraryPortability.instance = portability;
+            migrationRepository = AttachedLibrariesRepository(
+              registry: registry,
+              probe: (_) => throw StateError('internal move must not probe'),
+            );
+            await portability.recordMove(oldRoot, dbDir.path);
+          }
           pending = registry.repositoryFor('a').then((repository) {
             opened = true;
             return repository;
           });
         });
+        // MainWindow הוא בעל התהליך גם כאן. משאירים את ניטור הקבצים אמיתי,
+        // אבל מודדים את סוף הביטול כדי שה-fixture לא ימחק תיקייה בעודו פעיל.
+        Future<void>? watcherStopped;
+        Stream<FileSystemEvent> watchDirectory(Directory directory) async* {
+          final stopped = Completer<void>();
+          watcherStopped = stopped.future;
+          try {
+            if (FileSystemEntity.isWatchSupported) {
+              yield* directory.watch();
+            }
+          } catch (error, stack) {
+            stopped.completeError(error, stack);
+            rethrow;
+          } finally {
+            if (!stopped.isCompleted) stopped.complete();
+          }
+        }
+
+        final activation = _TrackedExternalActivationService(
+          watchDirectory: watchDirectory,
+        );
         final calls = <String>[];
         final messenger = tester.binding.defaultBinaryMessenger;
         messenger.setMockMethodCallHandler(
@@ -148,6 +205,9 @@ void main() {
             if (call.method == 'close') {
               expect(opened, isFalse);
               expect(registry.isOpen('a'), isFalse);
+              if (source.isAttached) {
+                expect(AttachedLibraryPortability.instance.hasPending, isTrue);
+              }
               await nativeClose.future;
               gate.complete();
             }
@@ -213,43 +273,73 @@ void main() {
         );
 
         addTearDown(() async {
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.pump();
-          tab.dispose();
-          await bookChanges.close();
-          await changes.close();
-          for (final bloc in [
-            navigation,
-            settings,
-            indexing,
-            history,
-            library,
-            tabs,
-            workspace,
-            pluginSystem,
-            libraryUpdate,
-            workStatus,
-          ]) {
-            await bloc.close();
+          try {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            // ה-Provider כבר קרא dispose. הקריאה השנייה עדיין ממתינה
+            // לאותו ביטול, גם אם start היה באמצע I/O בזמן unmount.
+            await _completeWithFrames(tester, activation.dispose());
+            final activationStarted = activation.started;
+            if (activationStarted != null) {
+              await _completeWithFrames(tester, activationStarted);
+            }
+            final stopped = watcherStopped;
+            if (stopped != null) {
+              await _completeWithFrames(tester, stopped);
+            }
+            tab.dispose();
+            await bookChanges.close();
+            await changes.close();
+            for (final bloc in [
+              navigation,
+              settings,
+              indexing,
+              history,
+              library,
+              tabs,
+              workspace,
+              pluginSystem,
+              libraryUpdate,
+              workStatus,
+            ]) {
+              await bloc.close();
+            }
+            if (!nativeClose.isCompleted) nativeClose.complete();
+            if (!gate.isCompleted) gate.complete();
+            await tester.pump();
+            await _completeWithFrames(tester, pending);
+            await tester.runAsync(registry.closeAll);
+            // לוח השנה של MainWindow פותח גם את מסד התוספים. הוא אינו
+            // שייך ל-registry המקומי, והחיבור נשאר נעול ב-Windows אחרי unmount.
+            // הסגירה ממתינה גם לפתיחה ולקריאות שהתחילו בשעון הווידג'ט.
+            await _completeWithFrames(
+              tester,
+              PluginSystemDatabase.instance.close(),
+            );
+            expect(PluginSystemDatabase.instance.openDatabase, isNull);
+            // יצירת IndexingRepository ב-MainWindow מתחילה את מנוע החיפוש
+            // המשותף. חיבוריו לא שייכים ל-registry של מסד הספר שבבדיקה.
+            final search = TantivyDataProvider.instanceIfCreated;
+            if (search != null) {
+              await _completeWithFrames(tester, search.dispose());
+            }
+          } finally {
+            AttachedLibraryRegistry.startupGate = previousGate;
+            AttachedLibrariesRepository.portableMigrationGate =
+                previousMigrationGate;
+            AttachedLibraryPortability.instance = previousPortability;
+            messenger.setMockMethodCallHandler(
+              const MethodChannel('window_manager'),
+              null,
+            );
+            messenger.setMockMethodCallHandler(
+              const MethodChannel('otzaria/splash'),
+              null,
+            );
+            await migrationRepository?.dispose();
+            await tester.binding.setSurfaceSize(null);
+            dbDir.deleteSync(recursive: true);
           }
-          if (!nativeClose.isCompleted) nativeClose.complete();
-          if (!gate.isCompleted) gate.complete();
-          await tester.pump();
-          await tester.runAsync(() async {
-            await pending;
-            await registry.closeAll();
-          });
-          AttachedLibraryRegistry.startupGate = previousGate;
-          messenger.setMockMethodCallHandler(
-            const MethodChannel('window_manager'),
-            null,
-          );
-          messenger.setMockMethodCallHandler(
-            const MethodChannel('otzaria/splash'),
-            null,
-          );
-          await tester.binding.setSurfaceSize(null);
-          dbDir.deleteSync(recursive: true);
         });
         const window = _FakeWindow(AppWindowId('test-window'));
         await tester.pumpWidget(
@@ -288,7 +378,7 @@ void main() {
                         create: (_) => _ShamorProgress(),
                       ),
                       Provider<ExternalActivationService>(
-                        create: (_) => ExternalActivationService(),
+                        create: (_) => activation,
                         dispose: (_, service) => service.dispose(),
                       ),
                     ],
@@ -317,20 +407,84 @@ void main() {
         expect(calls, contains('splash:close'));
         expect(gate.isCompleted, isFalse);
         expect(opened, isFalse);
+        // קריאת UI באותו שעון מדומה נכנסת ראשונה לתור, לפני שה-native
+        // מאשר חשיפה. הפתיחה שנוצרה ב-runAsync חייבת להמתין לה בלי לקפוא.
+        Future<void>? uiMigration;
+        if (source.isAttached) {
+          uiMigration = migrationRepository!.preparePortablePaths();
+          await tester.pump();
+          expect(opened, isFalse);
+          expect(AttachedLibraryPortability.instance.hasPending, isTrue);
+        }
         nativeClose.complete();
         await tester.pump();
         expect(gate.isCompleted, isTrue);
-        final repository = await tester.runAsync(() => pending);
+        final repository = await _completeWithFrames(tester, pending);
+        if (uiMigration != null) {
+          await _completeWithFrames(tester, uiMigration);
+        }
         expect(repository, isNotNull);
         expect(
           await tester.runAsync(() => repository!.getBookToc(book.id!)),
           isNotEmpty,
         );
         expect(opened, isTrue);
+        expect(registry.libraries.single.path, path);
+        expect(AttachedLibraryPortability.instance.hasPending, isFalse);
         expect(tester.takeException(), isNull);
       },
     );
   }
+}
+
+/// בקשת UI יכולה להיכנס לתור המיגרציה מתוך FakeAsync לפני בקשת הפתיחה
+/// שנוצרה ב-runAsync. ממתינים ל-I/O האמיתי ומקדמים גם את המשכי התור
+/// בשעון הווידג'ט; await על כל הבקשה בתוך runAsync היה מקפיא אותם.
+Future<T> _completeWithFrames<T>(
+  WidgetTester tester,
+  Future<T> pending,
+) async {
+  var completed = false;
+  late T value;
+  Object? error;
+  StackTrace? errorStack;
+  unawaited(
+    pending.then<void>(
+      (result) {
+        value = result;
+        completed = true;
+      },
+      onError: (Object cause, StackTrace stack) {
+        error = cause;
+        errorStack = stack;
+        completed = true;
+      },
+    ),
+  );
+  final elapsed = Stopwatch()..start();
+  do {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    // משלימים גם Timer(Duration.zero) שנוצר בהמשך פתיחה או סגירה.
+    await tester.pump(Duration.zero);
+  } while (!completed && elapsed.elapsed < const Duration(seconds: 10));
+  expect(
+    completed,
+    isTrue,
+    reason: 'פתיחת המסד והמיגרציה צריכות להסתיים אחרי חשיפת החלון',
+  );
+  if (error != null) Error.throwWithStackTrace(error!, errorStack!);
+  return value;
+}
+
+class _TrackedExternalActivationService extends ExternalActivationService {
+  _TrackedExternalActivationService({super.watchDirectory});
+
+  Future<void>? started;
+
+  @override
+  Future<void> start() => started ??= super.start();
 }
 
 class _TextBookBloc extends MockBloc<TextBookEvent, TextBookState>

@@ -18,48 +18,58 @@ class _CommentaryGroupHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final density = AppDensity.of(context);
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-        child: Row(
-          children: [
-            ExpandingChevron(
-              isExpanded: isExpanded,
-              style: ExpandingChevronStyle.tree,
-              size: 20,
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: 0.6),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: BlocBuilder<SettingsBloc, SettingsState>(
-                builder: (context, settingsState) {
-                  String displayTitle = bookTitle;
-                  if (settingsState.replaceHolyNames) {
-                    displayTitle = utils.replaceHolyNames(
-                      displayTitle,
-                      style: settingsState.holyNameStyle,
-                    );
-                  }
-                  return Text(
-                    displayTitle,
-                    style: TextStyle(
-                      fontSize: fontSize * 0.85,
-                      fontWeight: FontWeight.bold,
-                      fontVariations: AppFonts.boldFontVariations(
-                        settingsState.commentatorsFontFamily,
-                      ),
-                      fontFamily: AppFonts.renderFontFamily(
-                        settingsState.commentatorsFontFamily,
-                      ),
-                    ),
-                  );
-                },
+      child: ConstrainedBox(
+        // הצמצום לא מוריד את יעד הלחיצה מתחת למינימום הפלטפורמה.
+        constraints: BoxConstraints(
+          minHeight: density.isCompact ? AppDensity.minTapTarget(context) : 0,
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: 16.0,
+            vertical: density.spacing(AppTokens.spaceSMD),
+          ),
+          child: Row(
+            children: [
+              ExpandingChevron(
+                isExpanded: isExpanded,
+                style: ExpandingChevronStyle.tree,
+                size: 20,
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.6),
               ),
-            ),
-          ],
+              SizedBox(width: density.spacing(AppTokens.spaceSM)),
+              Expanded(
+                child: BlocBuilder<SettingsBloc, SettingsState>(
+                  builder: (context, settingsState) {
+                    String displayTitle = bookTitle;
+                    if (settingsState.replaceHolyNames) {
+                      displayTitle = utils.replaceHolyNames(
+                        displayTitle,
+                        style: settingsState.holyNameStyle,
+                      );
+                    }
+                    return Text(
+                      displayTitle,
+                      style: TextStyle(
+                        fontSize: fontSize * 0.85,
+                        fontWeight: FontWeight.bold,
+                        fontVariations: AppFonts.boldFontVariations(
+                          settingsState.commentatorsFontFamily,
+                        ),
+                        fontFamily: AppFonts.renderFontFamily(
+                          settingsState.commentatorsFontFamily,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -233,14 +243,15 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
   @override
   Widget build(BuildContext context) {
     final link = widget.link;
+    final density = AppDensity.of(context);
     final Widget itemContent = ValueListenableBuilder<String?>(
       valueListenable: widget.savedSelectedTextListenable,
       child: Padding(
         key: widget.itemKeys[widget.getLinkKey(link)],
-        padding: const EdgeInsetsDirectional.only(
+        padding: EdgeInsetsDirectional.only(
           start: 32.0,
           end: 16.0,
-          bottom: 8.0,
+          bottom: density.spacing(AppTokens.spaceSM),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,7 +323,10 @@ class _CommentaryLinkItemState extends State<_CommentaryLinkItem> {
                         );
                       });
                       return Padding(
-                        padding: const EdgeInsets.only(top: 8.0, bottom: 4.0),
+                        padding: EdgeInsets.only(
+                          top: density.spacing(AppTokens.spaceSM),
+                          bottom: density.spacing(AppTokens.spaceXS),
+                        ),
                         child: Text(
                           displayTitle,
                           key: _titleKey,
@@ -703,6 +717,7 @@ class _NotesCommentaryWidgetState extends State<_NotesCommentaryWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final density = AppDensity.of(context);
     return BlocBuilder<SettingsBloc, SettingsState>(
       builder: (context, settingsState) {
         final renderSettings = _renderSettings(settingsState);
@@ -775,9 +790,9 @@ class _NotesCommentaryWidgetState extends State<_NotesCommentaryWidget> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.symmetric(
+                        padding: EdgeInsets.symmetric(
                           horizontal: 16.0,
-                          vertical: 12.0,
+                          vertical: density.spacing(AppTokens.spaceSMD),
                         ),
                         child: Text(
                           kNotesCommentatorTitle,
@@ -797,10 +812,10 @@ class _NotesCommentaryWidgetState extends State<_NotesCommentaryWidget> {
                         final (index, note) = entry;
                         return Padding(
                           key: widget.noteKeys[index],
-                          padding: const EdgeInsets.only(
-                            right: 32.0,
-                            left: 16.0,
-                            bottom: 12.0,
+                          padding: EdgeInsetsDirectional.only(
+                            start: 32.0,
+                            end: 16.0,
+                            bottom: density.spacing(AppTokens.spaceSMD),
                           ),
                           child: SmartTextWidget(
                             text: note,

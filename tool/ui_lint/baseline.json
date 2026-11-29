@@ -844,9 +844,6 @@
         {"scope":"_PdfBookScreenState._buildBookViewTurnButtons","fp":"ac14be76","n":1},
         {"scope":"_PdfBookScreenState._buildReaderMainContent","fp":"271f0eee","n":1}
       ],
-      "lib/pdf_book/view/pdf_commentary_panel.dart": [
-        {"scope":"_PdfCommentaryLinkItem.build","fp":"1242d491","n":1}
-      ],
       "lib/pdf_book/view/pdf_scrollbar.dart": [
         {"scope":"_PdfHorizontalScrollbarState.build","fp":"d9a54e93","n":1},
         {"scope":"_PdfScrollbarState.build","fp":"373e4811","n":1},
@@ -869,9 +866,6 @@
       ],
       "lib/text_book/view/commentary_list_base.dart": [
         {"scope":"CommentaryListBaseState.build","fp":"373e4811","n":1}
-      ],
-      "lib/text_book/view/commentary_list_items.dart": [
-        {"scope":"_NotesCommentaryWidgetState.build","fp":"4a334ce9","n":1}
       ],
       "lib/tools/calendar/dialogs/calendar_event_dialog.dart": [
         {"scope":"_AnchoredMenuState._buildOverlay","fp":"b6ab0503","n":1}
