@@ -1,7 +1,7 @@
 ---
 name: "Bug report \U0001F41E דיווח על באג"
 about: Create a bug report | משהו אינו עובד כצפוי
-labels: באג
+labels: bug
 
 ---
 

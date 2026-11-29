@@ -1,0 +1,138 @@
+"""Release assets as reported by the build jobs, and what we know about each.
+
+Every build job uploads its assets straight to the draft release with
+tool/release/upload_release_assets.sh, which writes <record>/uploaded-assets.json
+({name, size, sha256} per FINAL uploaded file, split parts included). This module
+reads those records, so no large file is ever downloaded again.
+"""
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Iterable
+
+from ..common.provider import SigningError
+
+SAFE_NAME = re.compile(r"^[A-Za-z0-9._+-]+$")
+SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
+RECORD_FILE = "uploaded-assets.json"
+
+# Files that are the signature material itself: they cannot be listed in the thing they sign.
+SUMS_NAME = "SHA256SUMS"
+SUMS_SIGNATURE = "SHA256SUMS.asc"
+ASSETS_MANIFEST = "otzaria-release-assets.json"
+LEGACY_MANIFEST = "otzaria-release-manifest.json"
+SIGNING_KEY_NAME = "otzaria-release-signing-key.asc"
+EXCLUDED_FROM_SUMS = frozenset({SUMS_NAME, SUMS_SIGNATURE})
+EXCLUDED_FROM_ASSETS_MANIFEST = frozenset({SUMS_NAME, SUMS_SIGNATURE, ASSETS_MANIFEST, ASSETS_MANIFEST + ".asc"})
+
+
+@dataclass(frozen=True)
+class Asset:
+    name: str
+    size: int
+    sha256: str
+
+
+def parse_record(document: object, source: str) -> list[Asset]:
+    if not isinstance(document, list):
+        raise SigningError(f"{source}: a record must be a JSON list")
+    assets = []
+    for index, entry in enumerate(document):
+        if not isinstance(entry, dict):
+            raise SigningError(f"{source}[{index}]: not an object")
+        name, size, sha = entry.get("name"), entry.get("size"), entry.get("sha256")
+        if not isinstance(name, str) or not SAFE_NAME.fullmatch(name) or name in (".", ".."):
+            raise SigningError(f"{source}[{index}]: unsafe asset name {name!r}")
+        if not isinstance(size, int) or isinstance(size, bool) or size < 0:
+            raise SigningError(f"{source}: {name}: invalid size {size!r}")
+        if not isinstance(sha, str) or not SHA256_HEX.fullmatch(sha.lower()):
+            raise SigningError(f"{source}: {name}: invalid sha256")
+        assets.append(Asset(name, size, sha.lower()))
+    return assets
+
+
+def load_records(record_dirs: Iterable[Path]) -> list[Asset]:
+    """All assets of every record under the given directories (recursively), de-duplicated.
+
+    The same file may be reported twice (assemble scripts are uploaded by one job but a
+    FULL package's parts may be re-reported on a re-run): identical entries merge; the
+    same name with a different digest or size is an error."""
+    merged: dict[str, Asset] = {}
+    found = 0
+    for directory in record_dirs:
+        for path in sorted(Path(directory).rglob(RECORD_FILE)):
+            found += 1
+            try:
+                document = json.loads(path.read_text(encoding="utf-8"))
+            except ValueError as error:
+                raise SigningError(f"{path}: not valid JSON ({error})") from error
+            for asset in parse_record(document, str(path)):
+                previous = merged.get(asset.name)
+                if previous and previous != asset:
+                    raise SigningError(
+                        f"{asset.name} is reported with two different contents "
+                        f"({previous.sha256[:12]} vs {asset.sha256[:12]}): refusing to sign an ambiguous release"
+                    )
+                merged[asset.name] = asset
+    if found == 0:
+        raise SigningError("no release record (uploaded-assets.json) found")
+    return sorted(merged.values(), key=lambda a: a.name)
+
+
+# --- classification --------------------------------------------------------------------
+def classify(name: str) -> dict[str, str]:
+    """platform / architecture / kind / native signature, from the asset name alone."""
+    n = name.lower()
+    platform = "shared"
+    for key in ("windows", "linux", "macos", "android"):
+        if key in n:
+            platform = key
+            break
+    if n.endswith((".deb", ".rpm")):
+        platform = "linux"
+    if n.endswith(".apk"):
+        platform = "android"
+
+    if "arm64" in n or "aarch64" in n:
+        arch = "arm64"
+    elif platform == "macos":
+        arch = "universal"
+    elif any(t in n for t in ("x64", "x86_64", "amd64")):
+        arch = "x64"
+    elif platform in ("windows", "linux"):
+        arch = "x64"  # unlabeled Windows/Linux assets are the x64 builds
+    else:
+        arch = "any"
+
+    native = "none"
+    if platform == "windows" and n.endswith(".exe"):
+        native = "authenticode"
+    elif n.endswith(".rpm"):
+        native = "rpm"
+    elif n.endswith(".apk"):
+        native = "apk-v2-v3"
+    elif n.endswith(".dmg"):
+        native = "codesign"
+    if n.startswith("otzaria-download-assistant") or n.startswith("assemble_split_asset"):
+        native = "authenticode" if n.endswith(".exe") else ("codesign" if platform == "macos" else "none")
+
+    if n.endswith(".json") or n.endswith(".asc") or n == SUMS_NAME.lower():
+        kind = "manifest" if n.endswith(".json") else "signature"
+    elif "-full" in n or ".part-" in n:
+        kind = "split-part" if ".part-" in n else "full-package"
+    elif n.endswith((".deb", ".rpm", ".apk")) or (platform == "windows" and n.endswith(".exe")) or n.endswith(".dmg"):
+        kind = "installer"
+    elif n.endswith((".debug", "symbols.zip")) or "symbols" in n:
+        kind = "symbols"
+    elif n.startswith("otzaria-update-"):
+        kind = "update-package"
+    elif n.endswith((".zip", ".tar.gz", ".tar.zst")):
+        kind = "archive"
+    else:
+        kind = "data"
+    if n.startswith("otzaria-download-assistant"):
+        kind = "download-assistant"
+    return {"platform": platform, "architecture": arch, "kind": kind, "nativeSignature": native}
