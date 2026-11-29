@@ -1,5 +1,7 @@
 {
   "@@locale": "en",
+  "קיצור מקשים לפעולה הזאת": "A shortcut for this action",
+  "לפעולה ״{action}״ מוגדר הקיצור {shortcut}. אפשר לשנות אותו בהגדרות ← קיצורי מקלדת.": "Use {shortcut} for \"{action}\". You can change it in Settings → Keyboard Shortcuts.",
   "כלול ציוני מפרשים": "Include commentary markers",
   "@@comment": "קטלוג התרגום של מסך ההגדרות. המפתח הוא המקור העברי, כדי שחיפוש בקוד לפי מה שכתוב על המסך ימשיך למצוא את מקום השימוש. מפתח שנושא הקשר מופרד ב-'|'. הרץ dart run tool/generate_settings_l10n.dart אחרי עריכה.",
   "משאבי אינדוקס": "Indexing resources",

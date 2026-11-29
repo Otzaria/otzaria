@@ -11,6 +11,7 @@ class LiveTipCard extends StatelessWidget {
   /// הטקסט העברי, שהוא גם מפתח התרגום.
   final String title;
   final String description;
+  final Map<String, Object?> descriptionArgs;
   final VoidCallback onDismiss;
   final VoidCallback onDismissAll;
 
@@ -18,6 +19,7 @@ class LiveTipCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.description,
+    this.descriptionArgs = const {},
     required this.onDismiss,
     required this.onDismissAll,
   });
@@ -66,7 +68,7 @@ class LiveTipCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                context.settingsText(description),
+                context.settingsText(description, args: descriptionArgs),
                 style: textTheme.bodyMedium,
               ),
               const SizedBox(height: 14),

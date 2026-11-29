@@ -71,7 +71,9 @@ import 'package:otzaria/tools/tools_launcher_controller.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/shortcuts/keyboard_shortcuts.dart';
 import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_invocation_source.dart';
 import 'package:otzaria/shortcuts/shortcut_validator.dart';
+import 'package:otzaria/shortcuts/widgets/shortcut_activation_listener.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -1443,8 +1445,7 @@ class MainWindowScreenState extends State<MainWindowScreen>
       final result = await showTwoActionsDialog(
         context: context,
         title: 'נדרש איפוס אינדקס',
-        content:
-            'האינדקס הקיים אינו מעודכן ביחס לשינויים האחרונים בחיפוש. עד שתבצע איפוס ואינדוקס מחדש, ייתכן שחלק מיכולות החיפוש לא יעבדו כראוי.',
+        content: 'האינדקס הקיים אינו מעודכן ביחס לשינויים האחרונים בחיפוש. עד שתבצע איפוס ואינדוקס מחדש, ייתכן שחלק מיכולות החיפוש לא יעבדו כראוי.',
         cancelText: 'אחר כך',
         confirmText: 'אפס ועדכן',
       );
@@ -2772,6 +2773,12 @@ class MainWindowScreenState extends State<MainWindowScreen>
   }
 
   Rect? _exactTourTargetRect(TourStep step) {
+    for (var index = 0; index < _navData.length; index++) {
+      final tip = liveTipSpecForShortcut(_navData[index].shortcutKey);
+      if (tip != null && step.id == 'live_tip_${tip.id.name}') {
+        return _navItemTourRect(index);
+      }
+    }
     switch (step.id) {
       case 'navigation':
         return _combinedRectForKeys(_windowKeys.tour.mainNavigation);
@@ -3899,6 +3906,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
                 onFindRefRequested: () => _handleFindRefOpen(context),
                 onNewSearchRequested: () => _handleSearchTabOpen(context),
                 settingsController: _settingsScreenController,
+                onNavigationShortcutInvoked: (settingKey) =>
+                    _tourCubit.recordShortcutInvocation(
+                      settingKey: settingKey,
+                      source: ShortcutInvocationSource.shortcut,
+                    ),
                 child: MyUpdatWidget(
                   child: PopScope(
                     canPop: !Platform.isAndroid,
@@ -4326,10 +4338,11 @@ class MainWindowScreenState extends State<MainWindowScreen>
     Screen currentScreen,
     List<_PinnedToolNavItem> pinnedItems, {
     required bool hideTools,
+    ShortcutInvocationSource source = ShortcutInvocationSource.other,
   }) async {
     final effectiveSettingsIdx = _effectiveSettingsNavIndex(hideTools);
     if (index < effectiveSettingsIdx) {
-      await _onNavTap(context, index, currentScreen);
+      await _onNavTap(context, index, currentScreen, source: source);
       return;
     }
     final pinnedEnd = effectiveSettingsIdx + pinnedItems.length;
@@ -4342,15 +4355,20 @@ class MainWindowScreenState extends State<MainWindowScreen>
       return;
     }
     // האחרון — "הגדרות" שמופה ל-_navData[_settingsNavIndex]
-    await _onNavTap(context, _settingsNavIndex, currentScreen);
+    await _onNavTap(context, _settingsNavIndex, currentScreen, source: source);
   }
 
   Future<void> _onNavTap(
     BuildContext context,
     int index,
-    Screen currentScreen,
-  ) async {
+    Screen currentScreen, {
+    ShortcutInvocationSource source = ShortcutInvocationSource.other,
+  }) async {
     final item = _navData[index];
+    _tourCubit.recordShortcutInvocation(
+      settingKey: item.shortcutKey,
+      source: source,
+    );
     // "כלים" אינו מסך אלא טוגל של פאנל; הבדיקה קודמת ל-currentIndex, שלעולם
     // אינו שווה לאינדקס שלו.
     final screen = item.screen;
@@ -4481,34 +4499,37 @@ class MainWindowScreenState extends State<MainWindowScreen>
                 pinnedItems,
                 hideTools: hideTools,
               );
-              return LayoutBuilder(
-                builder: (context, constraints) => NavigationBar(
-                  // צבע הסרגל, כמו עמודת הניווט במחשב (q10 Q18 A).
-                  backgroundColor: AppSurfaces.navPanelBackground(context),
-                  surfaceTintColor: Colors.transparent,
-                  // תווית לכל יעד; רק כשהתווית הארוכה לא נכנסת ברוחב של יעד,
-                  // תווית רק לנבחר (review-r3, q-bottom-bar).
-                  labelBehavior: BottomNavLabels.behaviorFor(
-                    context,
-                    barWidth: constraints.maxWidth,
-                    labels: [for (final d in destinations) d.label],
-                  ),
-                  destinations: destinations,
-                  selectedIndex: _getBarSelectedIndex(
-                    state.currentScreen,
-                    pinnedItems,
-                    activeToolId,
-                    hideTools: hideTools,
-                  ),
-                  onDestinationSelected: (index) async {
-                    await _onBarNavTap(
+              return ShortcutActivationListener(
+                builder: (context, takeSource) => LayoutBuilder(
+                  builder: (context, constraints) => NavigationBar(
+                    // צבע הסרגל, כמו עמודת הניווט במחשב (q10 Q18 A).
+                    backgroundColor: AppSurfaces.navPanelBackground(context),
+                    surfaceTintColor: Colors.transparent,
+                    // תווית לכל יעד; רק כשהתווית הארוכה לא נכנסת ברוחב של יעד,
+                    // תווית רק לנבחר (review-r3, q-bottom-bar).
+                    labelBehavior: BottomNavLabels.behaviorFor(
                       context,
-                      index,
+                      barWidth: constraints.maxWidth,
+                      labels: [for (final d in destinations) d.label],
+                    ),
+                    destinations: destinations,
+                    selectedIndex: _getBarSelectedIndex(
                       state.currentScreen,
                       pinnedItems,
+                      activeToolId,
                       hideTools: hideTools,
-                    );
-                  },
+                    ),
+                    onDestinationSelected: (index) async {
+                      await _onBarNavTap(
+                        context,
+                        index,
+                        state.currentScreen,
+                        pinnedItems,
+                        hideTools: hideTools,
+                        source: takeSource(),
+                      );
+                    },
+                  ),
                 ),
               );
             },
@@ -4538,17 +4559,25 @@ class MainWindowScreenState extends State<MainWindowScreen>
       index,
       currentScreen,
     );
-    return NavRailItem(
-      icon: item.icon,
-      iconFilled: item.iconFilled,
-      label: context.settingsText(item.label),
-      isSelected: isSelected,
-      onTap: () => _onNavTap(context, index, currentScreen),
-      tooltip: tooltip,
-      tourTargetKey: _windowKeys.tour.mainNavigation[index],
-      tourItemKey: _windowKeys.tour.mainNavigationItems[index],
-      isTourHighlighted: isTourHighlighted,
-      compact: compact,
+    return ShortcutActivationListener(
+      key: ValueKey(item.shortcutKey),
+      builder: (context, takeSource) => NavRailItem(
+        icon: item.icon,
+        iconFilled: item.iconFilled,
+        label: context.settingsText(item.label),
+        isSelected: isSelected,
+        onTap: () => _onNavTap(
+          context,
+          index,
+          currentScreen,
+          source: takeSource(),
+        ),
+        tooltip: tooltip,
+        tourTargetKey: _windowKeys.tour.mainNavigation[index],
+        tourItemKey: _windowKeys.tour.mainNavigationItems[index],
+        isTourHighlighted: isTourHighlighted,
+        compact: compact,
+      ),
     );
   }
 

@@ -6,8 +6,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/shortcuts/shortcut_invocation_source.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tour/bloc/tour_state.dart';
 import 'package:otzaria/tour/models/live_tip.dart';
+import 'package:otzaria/tour/models/shortcut_usage_tracker.dart';
 import 'package:otzaria/tour/models/tour_steps.dart';
 
 /// תזמון טיפ "הידעת" מבוסס-ותק: מוצג מההפעלה ה-N ואילך, לאחר זמן שימוש בסשן.
@@ -28,7 +31,9 @@ class TourCubit extends Cubit<TourState> {
     List<DelayedTipSchedule>? delayedTipSchedules,
     this._printHintMinimumSessionDuration = const Duration(minutes: 3),
   }) : _delayedTipSchedules = delayedTipSchedules ?? defaultDelayedTipSchedules,
-       super(_loadInitialState());
+       super(_loadInitialState()) {
+    _settingsSubscription = Settings.changes.listen(_onSettingsChanged);
+  }
 
   /// סדר הרשימה קובע עדיפות: בכל סשן מתוזמן רק הטיפ הזכאי הראשון.
   static const List<DelayedTipSchedule> defaultDelayedTipSchedules = [
@@ -77,6 +82,8 @@ class TourCubit extends Cubit<TourState> {
   bool _sessionTipShown = false;
   Timer? _delayedTipTimer;
   Timer? _autoPlayTimer;
+  late final StreamSubscription<String> _settingsSubscription;
+  final _shortcutUsage = ShortcutUsageTracker();
   final List<TourInteraction> _recentInteractions = <TourInteraction>[];
   final Set<String> _openedTextBooks = <String>{};
   bool _hasOpenedTextBookThisSession = false;
@@ -130,6 +137,7 @@ class TourCubit extends Cubit<TourState> {
       return;
     }
     _sessionRegistered = true;
+    _refreshResolvedTips();
 
     final launchCount =
         (Settings.getValue<int>(LiveTipStorage.launchCountKey) ?? 0) + 1;
@@ -149,6 +157,7 @@ class TourCubit extends Cubit<TourState> {
   }
 
   void _maybeShowDelayedTip(LiveTipId tipId) {
+    _refreshResolvedTips();
     if (state.isActive ||
         state.hasActiveLiveTip ||
         _sessionTipShown ||
@@ -168,12 +177,66 @@ class TourCubit extends Cubit<TourState> {
   }
 
   Future<void> recordInteraction(TourInteraction interaction) async {
+    _refreshResolvedTips();
     _rememberInteraction(interaction);
     _updateDerivedSignals(interaction);
     _maybeShowLiveTip(interaction);
   }
 
+  /// כל לקוח מוסר מזהה פעולה ומקור בפועל; קריאה תוכנתית אינה נספרת.
+  void recordShortcutInvocation({
+    required String settingKey,
+    required ShortcutInvocationSource source,
+  }) {
+    _refreshResolvedTips();
+    final tip = liveTipSpecForShortcut(settingKey);
+    if (tip == null) return;
+    final shortcut = ShortcutValidator.getShortcutValue(settingKey) ?? '';
+    final repeated = _shortcutUsage.record(
+      actionId: settingKey,
+      source: source,
+      shortcut: shortcut,
+    );
+    if (source == ShortcutInvocationSource.shortcut || shortcut.isEmpty) {
+      if (state.activeLiveTipId == tip.id) {
+        emit(state.copyWith(clearLiveTip: true));
+      }
+      return;
+    }
+    if (repeated) _maybeShowDelayedTip(tip.id);
+  }
+
+  void _onSettingsChanged(String key) {
+    if (isClosed) return;
+    if (key == LiveTipStorage.resolvedTipsKey) {
+      _refreshResolvedTips();
+      return;
+    }
+    final tip = liveTipSpecForShortcut(key);
+    if (tip == null) return;
+    _shortcutUsage.reset(key);
+    // לא משאירים הצעה עם קיצור שבוטל או הוחלף בחלון אחר.
+    if (state.activeLiveTipId == tip.id) {
+      emit(state.copyWith(clearLiveTip: true));
+    }
+  }
+
+  void _refreshResolvedTips() {
+    final resolved = LiveTipStorage.decode(
+      Settings.getValue<String>(LiveTipStorage.resolvedTipsKey),
+    );
+    if (setEquals(resolved, state.resolvedTips)) return;
+    _shortcutUsage.clear();
+    emit(
+      state.copyWith(
+        resolvedTips: resolved,
+        clearLiveTip: resolved.contains(state.activeLiveTipId),
+      ),
+    );
+  }
+
   void dismissLiveTip() {
+    _refreshResolvedTips();
     if (!state.hasActiveLiveTip) {
       return;
     }
@@ -265,10 +328,11 @@ class TourCubit extends Cubit<TourState> {
   }
 
   @override
-  Future<void> close() {
+  Future<void> close() async {
     _cancelAutoPlay();
     _delayedTipTimer?.cancel();
-    return super.close();
+    await _settingsSubscription.cancel();
+    await super.close();
   }
 
   bool _wasHandledWithoutLibrary(String status) {

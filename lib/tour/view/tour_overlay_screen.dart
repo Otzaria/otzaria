@@ -2,13 +2,18 @@
 // docs/guided_tour_developer_guide.md
 
 import 'dart:math' as math;
+
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
+import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/tour/bloc/tour_state.dart';
 import 'package:otzaria/tour/models/live_tip.dart';
@@ -448,6 +453,13 @@ class _LiveTipOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shortcutKey = tip.shortcutSettingKey;
+    final shortcut = shortcutKey == null
+        ? null
+        : ShortcutValidator.getShortcutValue(shortcutKey);
+    if (shortcutKey != null && (shortcut == null || shortcut.isEmpty)) {
+      return const SizedBox.shrink();
+    }
     return Positioned.fill(
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -482,6 +494,16 @@ class _LiveTipOverlay extends StatelessWidget {
                 child: LiveTipCard(
                   title: tip.title,
                   description: tip.description,
+                  descriptionArgs: shortcut == null
+                      ? const {}
+                      : {
+                          'action': context.settingsText(
+                            tip.shortcutActionLabel!,
+                          ),
+                          'shortcut': ShortcutHelper.formatShortcutForDisplay(
+                            shortcut,
+                          ),
+                        },
                   onDismiss: () => context.read<TourCubit>().dismissLiveTip(),
                   onDismissAll: () =>
                       context.read<TourCubit>().dismissAllLiveTips(),

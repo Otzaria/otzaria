@@ -14,6 +14,7 @@ import 'package:otzaria/tour/widgets/tour_tooltip_card.dart';
 
 import '../../design_system/contracts/contract_harness.dart';
 import '../../helpers/memory_settings_cache.dart';
+import '../../test_helpers/finish_async_cleanup.dart';
 import '../../support/golden_fonts.dart';
 
 void main() {
@@ -111,7 +112,7 @@ void main() {
 
   Future<void> removeTour(WidgetTester tester, TourCubit cubit) async {
     await tester.pumpWidget(const SizedBox.shrink());
-    await cubit.close();
+    await finishAsyncCleanup(tester, cubit.close());
   }
 
   testTourWidgets(

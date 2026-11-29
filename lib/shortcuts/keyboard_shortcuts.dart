@@ -52,12 +52,16 @@ class KeyboardShortcuts extends StatefulWidget {
   /// בוחר את לשונית ההגדרות שתוצג במעבר למסך ההגדרות.
   final SettingsScreenController? settingsController;
 
+  /// נמסר רק לאחר טיפול בקיצור ניווט, בחלון שבו הוא הופעל.
+  final ValueChanged<String>? onNavigationShortcutInvoked;
+
   const KeyboardShortcuts({
     super.key,
     required this.child,
     required this.onFindRefRequested,
     this.onNewSearchRequested,
     this.settingsController,
+    this.onNavigationShortcutInvoked,
   });
 
   /// מפעיל קיצור מוגדר לפני ברירת מחדל של הקורא.
@@ -437,6 +441,9 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
       context.read<FocusRepository>().requestLibrarySearchFocus(
         selectAll: true,
       );
+      widget.onNavigationShortcutInvoked?.call(
+        'key-shortcut-open-library-browser',
+      );
       return KeyEventResult.handled;
     }
 
@@ -458,6 +465,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     // איתור
     if (ShortcutHelper.matchesShortcut(event, findRefShortcut)) {
       widget.onFindRefRequested();
+      widget.onNavigationShortcutInvoked?.call('key-shortcut-open-find-ref');
       return KeyEventResult.handled;
     }
 
@@ -521,6 +529,9 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
       context.read<NavigationBloc>().add(
         const NavigateToScreen(Screen.reading),
       );
+      widget.onNavigationShortcutInvoked?.call(
+        'key-shortcut-open-reading-screen',
+      );
       return KeyEventResult.handled;
     }
 
@@ -536,6 +547,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
           builder: (context) => const SearchDialog(existingTab: null),
         );
       }
+      widget.onNavigationShortcutInvoked?.call('key-shortcut-open-new-search');
       return KeyEventResult.handled;
     }
 
@@ -572,6 +584,9 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
       context.read<NavigationBloc>().add(
         const NavigateToScreen(Screen.settings),
       );
+      if (!opensShortcutsList) {
+        widget.onNavigationShortcutInvoked?.call('key-shortcut-open-settings');
+      }
       return KeyEventResult.handled;
     }
 
@@ -579,6 +594,7 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     if (ShortcutHelper.matchesShortcut(event, moreShortcut)) {
       if (!closeOverlayRoutes()) return KeyEventResult.handled;
       ToolsLauncherController.instance.open();
+      widget.onNavigationShortcutInvoked?.call('key-shortcut-open-more');
       return KeyEventResult.handled;
     }
 

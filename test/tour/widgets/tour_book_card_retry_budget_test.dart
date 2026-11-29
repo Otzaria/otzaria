@@ -6,6 +6,7 @@ import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/tour/view/tour_overlay_screen.dart';
 
 import '../../helpers/memory_settings_cache.dart';
+import '../../test_helpers/finish_async_cleanup.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -70,6 +71,6 @@ void main() {
     );
     expect(callsAfterBudget, lessThan(300));
 
-    await cubit.close();
+    await finishAsyncCleanup(tester, cubit.close());
   });
 }

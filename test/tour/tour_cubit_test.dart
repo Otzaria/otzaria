@@ -15,6 +15,7 @@ import 'package:otzaria/tour/view/tour_overlay_screen.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 
 import '../helpers/memory_settings_cache.dart';
+import '../test_helpers/finish_async_cleanup.dart';
 
 /// לוחות זמנים עם הספים האמיתיים אך השהיה קצרה — לבדיקות מהירות.
 const List<DelayedTipSchedule> _fastSchedules = [
@@ -613,7 +614,7 @@ void main() {
             LiveTipId.offlineReportsHint,
           ]),
         );
-        await nextSession.close();
+        await finishAsyncCleanup(tester, nextSession.close());
       }
     });
   }
@@ -631,7 +632,7 @@ void main() {
     final thirdSession = TourCubit()..registerSession();
     await tester.pump(const Duration(minutes: 3));
     expect(thirdSession.state.activeLiveTipId, isNull);
-    await thirdSession.close();
+    await finishAsyncCleanup(tester, thirdSession.close());
 
     final fourthSession = TourCubit()..registerSession();
     addTearDown(fourthSession.close);
@@ -1184,7 +1185,7 @@ void main() {
     expect(resolveCalls, greaterThan(1));
     expect(resolvedLeftValues.last, 84);
 
-    await cubit.close();
+    await finishAsyncCleanup(tester, cubit.close());
   });
 
   testWidgets('כרטיס הסיור מוצג באנגלית, כולל הקיצור שבתוך הגוף', (
@@ -1232,7 +1233,7 @@ void main() {
     expect(find.text('Next'), findsOneWidget);
     expect(find.textContaining('{shortcut}'), findsNothing);
 
-    await cubit.close();
+    await finishAsyncCleanup(tester, cubit.close());
   });
 
   group('Enter בסיור', () {
@@ -1296,7 +1297,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(cubit.state.isActive, isFalse);
 
-      await cubit.close();
+      await finishAsyncCleanup(tester, cubit.close());
     });
 
     testWidgets('לא גונב פוקוס ולא מעביר את Enter לשדה הממוקד', (
@@ -1313,7 +1314,7 @@ void main() {
       expect(fieldFocus.hasFocus, isTrue);
       expect(submitted, isEmpty);
 
-      await cubit.close();
+      await finishAsyncCleanup(tester, cubit.close());
     });
 
     testWidgets('כפתור ממוקד בכרטיס מפעיל את עצמו', (tester) async {
@@ -1335,7 +1336,7 @@ void main() {
         TourSteps.skipped,
       );
 
-      await cubit.close();
+      await finishAsyncCleanup(tester, cubit.close());
     });
   });
 

@@ -14,6 +14,12 @@ enum LiveTipId {
   backupHint,
   linkHighlightHint,
   offlineReportsHint,
+  libraryShortcutHint,
+  findRefShortcutHint,
+  readingShortcutHint,
+  searchShortcutHint,
+  toolsShortcutHint,
+  settingsShortcutHint,
 }
 
 class LiveTipStorage {
@@ -111,6 +117,8 @@ class LiveTipSpec extends Equatable {
   final String title;
   final String description;
   final LiveTipAudience audience;
+  final String? shortcutSettingKey;
+  final String? shortcutActionLabel;
 
   const LiveTipSpec({
     required this.id,
@@ -118,13 +126,63 @@ class LiveTipSpec extends Equatable {
     required this.title,
     required this.description,
     this.audience = LiveTipAudience.all,
-  });
+  }) : shortcutSettingKey = null,
+       shortcutActionLabel = null;
+
+  const LiveTipSpec.shortcut({
+    required this.id,
+    required String this.shortcutSettingKey,
+    required String this.shortcutActionLabel,
+  }) : area = TourSpotlightArea.navigation,
+       title = 'קיצור מקשים לפעולה הזאת',
+       description =
+           'לפעולה ״{action}״ מוגדר הקיצור {shortcut}. אפשר לשנות אותו '
+           'בהגדרות ← קיצורי מקלדת.',
+       audience = LiveTipAudience.desktopOnly;
 
   @override
-  List<Object?> get props => [id, area, title, description, audience];
+  List<Object?> get props => [
+    id,
+    area,
+    title,
+    description,
+    audience,
+    shortcutSettingKey,
+    shortcutActionLabel,
+  ];
 }
 
 const List<LiveTipSpec> liveTipSpecs = [
+  LiveTipSpec.shortcut(
+    id: LiveTipId.libraryShortcutHint,
+    shortcutSettingKey: 'key-shortcut-open-library-browser',
+    shortcutActionLabel: 'ספרייה',
+  ),
+  LiveTipSpec.shortcut(
+    id: LiveTipId.findRefShortcutHint,
+    shortcutSettingKey: 'key-shortcut-open-find-ref',
+    shortcutActionLabel: 'איתור',
+  ),
+  LiveTipSpec.shortcut(
+    id: LiveTipId.readingShortcutHint,
+    shortcutSettingKey: 'key-shortcut-open-reading-screen',
+    shortcutActionLabel: 'עיון',
+  ),
+  LiveTipSpec.shortcut(
+    id: LiveTipId.searchShortcutHint,
+    shortcutSettingKey: 'key-shortcut-open-new-search',
+    shortcutActionLabel: 'חיפוש',
+  ),
+  LiveTipSpec.shortcut(
+    id: LiveTipId.toolsShortcutHint,
+    shortcutSettingKey: 'key-shortcut-open-more',
+    shortcutActionLabel: 'כלים',
+  ),
+  LiveTipSpec.shortcut(
+    id: LiveTipId.settingsShortcutHint,
+    shortcutSettingKey: 'key-shortcut-open-settings',
+    shortcutActionLabel: 'הגדרות',
+  ),
   LiveTipSpec(
     id: LiveTipId.sideBySideSuggestion,
     area: TourSpotlightArea.tabs,
@@ -211,4 +269,11 @@ const List<LiveTipSpec> liveTipSpecs = [
 
 LiveTipSpec liveTipSpecById(LiveTipId id) {
   return liveTipSpecs.firstWhere((tip) => tip.id == id);
+}
+
+LiveTipSpec? liveTipSpecForShortcut(String settingKey) {
+  for (final tip in liveTipSpecs) {
+    if (tip.shortcutSettingKey == settingKey) return tip;
+  }
+  return null;
 }
