@@ -1,0 +1,539 @@
+name: Signing Native Smoke
+
+# Real signing on real runners with throw-away TEST keys generated on the fly
+# (tool/signing/scripts/*): the exact scripts the release workflow uses sign small
+# fixtures, then the verifiers must accept them AND reject deliberately broken
+# ones. No repository secret is used, so it runs for pull requests from forks too.
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+      - 'feat/signing-*'
+    paths:
+      - 'tool/signing/**'
+      - '.github/workflows/build-and-announce.yml'
+      - 'installer/*.iss'
+      - '.github/workflows/signing_native_smoke.yml'
+  push:
+    branches:
+      - 'feat/signing-*'
+    paths:
+      - 'tool/signing/**'
+      - '.github/workflows/signing_native_smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-native-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    uses: ./.github/workflows/ci_gate.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  windows:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: Windows (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Create a TEST certificate
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'keys'
+          & ./tool/signing/scripts/new_windows_certificate.ps1 -OutDir $out -Test
+          $sha = (Select-String -Path "$out\fingerprints.txt" -Pattern '^sha256').Line.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)[-1]
+          $b64 = Get-Content "$out\WINDOWS_SIGNING_PFX_BASE64.txt" -Raw
+          $pw = Get-Content "$out\test.password" -Raw
+          Write-Host "::add-mask::$b64"
+          Write-Host "::add-mask::$pw"
+          "TEST_SHA256=$sha" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "TEST_CER=$out\otzaria-windows-signing.cer" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "WINDOWS_SIGNING_PFX_BASE64=$b64" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "WINDOWS_SIGNING_PFX_PASSWORD=$pw" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: The release workflow's Python entry point works on this runner
+        shell: pwsh
+        run: |
+          python tool/signing/cli.py authorized --purpose android --require
+          if ($LASTEXITCODE -ne 0) { throw 'python tool/signing/cli.py failed' }
+
+      - name: A certificate that is not authorized is refused (and leaves nothing behind)
+        shell: pwsh
+        run: |
+          $failed = $false
+          try { & ./tool/signing/windows/import_certificate.ps1 -ExpectedSha256 ('00' * 32) } catch { $failed = $true; Write-Host "refused: $($_.Exception.Message)" }
+          if (-not $failed) { throw 'an unauthorized certificate was imported' }
+          if (Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -like '*otzaria.org*') { throw 'refused certificate was left in the store' }
+          $failed = $false
+          try { & ./tool/signing/windows/import_certificate.ps1 -ExpectedSha256 @() } catch { $failed = $true }
+          if (-not $failed) { throw 'import without any authorized fingerprint must fail' }
+
+      - name: Import the authorized certificate
+        shell: pwsh
+        run: ./tool/signing/windows/import_certificate.ps1 -ExpectedSha256 $env:TEST_SHA256
+
+      - name: Build unsigned fixtures
+        shell: pwsh
+        run: |
+          $bin = Join-Path $PWD '.signing-smoke\bin'
+          New-Item -ItemType Directory -Force -Path $bin | Out-Null
+          $csc = Get-ChildItem "$env:WINDIR\Microsoft.NET\Framework*\v4.0.30319\csc.exe" | Select-Object -First 1
+          Set-Content "$env:RUNNER_TEMP\a.cs" 'class P { static void Main() { System.Console.WriteLine("otzaria"); } }'
+          Set-Content "$env:RUNNER_TEMP\b.cs" 'public class B { public static int X() { return 1; } }'
+          & $csc.FullName /nologo /out:"$bin\otzaria.exe" "$env:RUNNER_TEMP\a.cs"
+          & $csc.FullName /nologo /target:library /out:"$bin\plugin.dll" "$env:RUNNER_TEMP\b.cs"
+          & $csc.FullName /nologo /target:library /out:"$bin\flutter_windows.dll" "$env:RUNNER_TEMP\b.cs"
+          Copy-Item "$env:WINDIR\System32\whoami.exe" "$bin\vendor.exe"
+          Get-ChildItem $bin | Select-Object Name, Length
+
+      - name: Sign the tree (vendor signature kept, patched engine excluded)
+        shell: pwsh
+        run: |
+          $before = (Get-AuthenticodeSignature .signing-smoke\bin\vendor.exe).SignerCertificate.Thumbprint
+          ./tool/signing/windows/sign_tree.ps1 -Root .signing-smoke\bin -Exclude flutter_windows.dll
+          if ((Get-AuthenticodeSignature .signing-smoke\bin\vendor.exe).SignerCertificate.Thumbprint -ne $before) { throw 'a vendor signature was overridden' }
+          if ((Get-AuthenticodeSignature .signing-smoke\bin\flutter_windows.dll).Status -ne 'NotSigned') { throw 'the excluded engine DLL was signed' }
+
+      - name: Verify (positive, with temporary trust on this isolated runner)
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\bin -ExpectedSha256 $env:TEST_SHA256 `
+            -AllowUnsigned flutter_windows.dll -AllowVendorSignatures -TrustCertificate $env:TEST_CER
+          if ($LASTEXITCODE -ne 0) { throw 'verification of correctly signed files failed' }
+          if (Test-Path "Cert:\LocalMachine\Root\$((Get-PfxCertificate $env:TEST_CER).Thumbprint)") { throw 'the temporary trust was not removed' }
+          # without trust, the self-signed chain's only problem is the untrusted root: still accepted
+          ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\bin -ExpectedSha256 $env:TEST_SHA256 `
+            -AllowUnsigned flutter_windows.dll -AllowVendorSignatures
+          if ($LASTEXITCODE -ne 0) { throw 'self-signed identity without trust must be accepted by fingerprint' }
+
+      - name: Verify (negative cases must all FAIL)
+        shell: pwsh
+        run: |
+          function Expect-Failure([string]$name, [scriptblock]$run) {
+            & $run
+            if ($LASTEXITCODE -eq 0) { throw "NOT REJECTED: $name" }
+            Write-Host "rejected as required: $name"
+          }
+          $args0 = @{ ExpectedSha256 = $env:TEST_SHA256; AllowUnsigned = 'flutter_windows.dll'; AllowVendorSignatures = $true }
+          # 1. one byte changed after signing
+          Copy-Item .signing-smoke\bin .signing-smoke\tampered -Recurse
+          $f = '.signing-smoke\tampered\otzaria.exe'
+          $bytes = [IO.File]::ReadAllBytes((Resolve-Path $f)); $bytes[1536] = $bytes[1536] -bxor 0xFF
+          [IO.File]::WriteAllBytes((Resolve-Path $f), $bytes)
+          Expect-Failure 'modified after signing' { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\tampered @args0 }
+          # 2. a file that had to be signed is unsigned
+          Copy-Item .signing-smoke\bin .signing-smoke\unsigned -Recurse
+          Copy-Item .signing-smoke\bin\flutter_windows.dll .signing-smoke\unsigned\plugin.dll -Force
+          Expect-Failure 'required file unsigned' { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\unsigned @args0 }
+          # 3. signed by a key that is not the expected one
+          Expect-Failure 'unexpected signing key' { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\bin -ExpectedSha256 ('AB' * 32) -AllowUnsigned flutter_windows.dll -AllowVendorSignatures }
+          # 4. vendor signatures are not accepted unless allowed
+          Expect-Failure 'vendor signature not allowed' { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\bin -ExpectedSha256 $env:TEST_SHA256 -AllowUnsigned flutter_windows.dll }
+          # 5. no expected fingerprint at all
+          $threw = $false; try { ./tool/signing/windows/verify_signatures.ps1 -Root .signing-smoke\bin -ExpectedSha256 @() } catch { $threw = $true }
+          if (-not $threw) { throw 'verification without an expected key must fail' }
+          Set-Content .signing-smoke\not-an-installer.txt 'Not an executable'
+          Expect-Failure 'unsupported explicit artifact' { ./tool/signing/windows/verify_signatures.ps1 -Path .signing-smoke\not-an-installer.txt -ExpectedSha256 $env:TEST_SHA256 }
+          $global:LASTEXITCODE = 0   # the last expected failure must not become this step's exit code
+
+      - name: Inno Setup - sign the installer and the uninstaller
+        shell: pwsh
+        run: |
+          .\installer\install_inno_setup.ps1
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup 6\ISCC.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $iscc) { throw 'ISCC.exe not found' }
+          $out = Join-Path $PWD '.signing-smoke\out'
+          $signArgs = @(& ./tool/signing/windows/inno_args.ps1 -Required)
+          & $iscc @signArgs "/DSmokeBin=$PWD\.signing-smoke\bin" "/DSmokeOut=$out" tool\signing\tests\fixtures\smoke.iss
+          if ($LASTEXITCODE -ne 0) { throw 'ISCC failed' }
+          ./tool/signing/windows/verify_signatures.ps1 -Path "$out\smoke-setup.exe" -ExpectedSha256 $env:TEST_SHA256 -TrustCertificate $env:TEST_CER
+          if ($LASTEXITCODE -ne 0) { throw 'the installer is not signed correctly' }
+          $dir = Join-Path $env:RUNNER_TEMP 'smoke-install'
+          Start-Process -FilePath "$out\smoke-setup.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$dir" -Wait
+          if (-not (Test-Path "$dir\unins000.exe")) { throw 'uninstaller was not written' }
+          ./tool/signing/windows/verify_signatures.ps1 -Path "$dir\unins000.exe" -ExpectedSha256 $env:TEST_SHA256 -TrustCertificate $env:TEST_CER
+          if ($LASTEXITCODE -ne 0) { throw 'the uninstaller is not signed' }
+          ./tool/signing/windows/verify_signatures.ps1 -Path "$dir\otzaria.exe" -ExpectedSha256 $env:TEST_SHA256 -TrustCertificate $env:TEST_CER
+          Start-Process -FilePath "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+
+      - name: The REAL installer scripts (otzaria.iss, download_assistant.iss) compile with the signing flags
+        shell: pwsh
+        env:
+          APP_ARCH: ${{ matrix.os == 'windows-11-arm' && 'arm64' || 'x64' }}
+        run: |
+          # inputs the real scripts expect: the pinned UI art and a Release folder (our signed fixtures)
+          ./tool/release/fetch_assistant_art.ps1
+          $release = "build\windows\$env:APP_ARCH\runner\Release"
+          New-Item -ItemType Directory -Force -Path $release | Out-Null
+          Copy-Item .signing-smoke\bin\*.exe, .signing-smoke\bin\*.dll $release
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup 6\ISCC.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          $signArgs = @(& ./tool/signing/windows/inno_args.ps1 -Required)
+          $archArgs = @()
+          if ($env:APP_ARCH -eq 'arm64') { $archArgs += '/DAppArch=arm64' }   # a bare string would be splatted character by character
+          & $iscc @signArgs @archArgs installer\otzaria.iss | Select-Object -Last 6
+          if ($LASTEXITCODE -ne 0) { throw 'otzaria.iss did not compile with the signing flags' }
+          $env:OTZARIA_ASSISTANT_RELEASE_TAG = '0.9.98+1'   # the release workflow sets this before ISCC
+          # Control: does the assistant script compile at all in this environment, without any signing?
+          & $iscc installer\download_assistant.iss *> $null
+          $assistantCompiles = ($LASTEXITCODE -eq 0)
+          if ($assistantCompiles) {
+            Remove-Item installer\Otzaria-Download-Assistant-windows.exe -Force
+            & $iscc @signArgs installer\download_assistant.iss | Select-Object -Last 4
+            if ($LASTEXITCODE -ne 0) { throw 'download_assistant.iss compiles unsigned but not with the signing flags' }
+          } else {
+            Write-Host "::warning::download_assistant.iss does not compile in this environment even WITHOUT signing (pre-existing, unrelated); its signing is covered by the generic Inno test"
+          }
+          $installer = Get-ChildItem installer\otzaria-*-windows*.exe | Where-Object Name -notlike '*full*' | Select-Object -First 1
+          $toVerify = @($installer.FullName)
+          if ($assistantCompiles) { $toVerify += 'installer\Otzaria-Download-Assistant-windows.exe' }
+          ./tool/signing/windows/verify_signatures.ps1 -Path $toVerify `
+            -ExpectedSha256 $env:TEST_SHA256 -TrustCertificate $env:TEST_CER
+          if ($LASTEXITCODE -ne 0) { throw 'the real installers are not signed correctly' }
+
+      - name: Remove the certificate
+        if: always()
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/remove_certificate.ps1
+          if (Get-ChildItem Cert:\CurrentUser\My | Where-Object Subject -like '*otzaria.org*') { throw 'the signing certificate is still in the store' }
+
+      - name: Inno Setup with signing NOT configured builds exactly as before (unsigned)
+        shell: pwsh
+        run: |
+          $env:WINDOWS_SIGNING_THUMBPRINT = ''
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup 6\ISCC.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          $signArgs = @(& ./tool/signing/windows/inno_args.ps1)
+          if ($signArgs.Count -ne 0) { throw 'inno_args.ps1 must print nothing without a certificate' }
+          $failed = $false; try { & ./tool/signing/windows/inno_args.ps1 -Required } catch { $failed = $true }
+          if (-not $failed) { throw '-Required without a certificate must fail' }
+          $out = Join-Path $PWD '.signing-smoke\out-unsigned'
+          & $iscc @signArgs "/DSmokeBin=$PWD\.signing-smoke\bin" "/DSmokeOut=$out" tool\signing\tests\fixtures\smoke.iss | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'unsigned ISCC build failed' }
+          if ((Get-AuthenticodeSignature "$out\smoke-setup.exe").Status -ne 'NotSigned') { throw 'the unsigned build came out signed' }
+          $global:LASTEXITCODE = 0
+
+  macos:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: macOS
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Create a TEST identity
+        run: |
+          set -euo pipefail
+          bash tool/signing/scripts/new_macos_identity.sh --test --out "$RUNNER_TEMP/keys"
+          sha=$(awk '/^sha256/{print $2}' "$RUNNER_TEMP/keys/fingerprints.txt")
+          {
+            echo "TEST_SHA256=$sha"
+            echo "MACOS_SIGNING_P12_BASE64=$(cat "$RUNNER_TEMP/keys/MACOS_SIGNING_P12_BASE64.txt")"
+            echo "MACOS_SIGNING_P12_PASSWORD=$(cat "$RUNNER_TEMP/keys/test.password")"
+          } >>"$GITHUB_ENV"
+          echo "::add-mask::$(cat "$RUNNER_TEMP/keys/test.password")"
+          echo "::add-mask::$(cat "$RUNNER_TEMP/keys/MACOS_SIGNING_P12_BASE64.txt")"
+
+      - name: Build a fixture .app (universal, ad-hoc signed like Xcode leaves it)
+        run: |
+          set -euo pipefail
+          app=.signing-smoke/Otzaria.app
+          mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks/Foo.framework/Versions/A/Resources" "$app/Contents/Resources"
+          cd .signing-smoke
+          echo 'int main(void){return 0;}' >main.c
+          echo 'int foo(void){return 1;}' >lib.c
+          clang -arch arm64 -arch x86_64 main.c -o Otzaria.app/Contents/MacOS/Otzaria
+          clang -arch arm64 -arch x86_64 -dynamiclib lib.c -o Otzaria.app/Contents/Frameworks/libx.dylib
+          clang -arch arm64 -arch x86_64 -dynamiclib lib.c -o Otzaria.app/Contents/Frameworks/Foo.framework/Versions/A/Foo
+          cp Otzaria.app/Contents/MacOS/Otzaria Otzaria.app/Contents/MacOS/zstd
+          cp Otzaria.app/Contents/MacOS/Otzaria Otzaria.app/Contents/MacOS/otzaria-atomic-swap
+          cat >Otzaria.app/Contents/Frameworks/Foo.framework/Versions/A/Resources/Info.plist <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>org.otzaria.foo</string>
+          <key>CFBundleExecutable</key><string>Foo</string><key>CFBundlePackageType</key><string>FMWK</string>
+          <key>CFBundleName</key><string>Foo</string><key>CFBundleVersion</key><string>1</string></dict></plist>
+          EOF
+          ln -s A Otzaria.app/Contents/Frameworks/Foo.framework/Versions/Current
+          ln -s Versions/Current/Foo Otzaria.app/Contents/Frameworks/Foo.framework/Foo
+          ln -s Versions/Current/Resources Otzaria.app/Contents/Frameworks/Foo.framework/Resources
+          cat >Otzaria.app/Contents/Info.plist <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict><key>CFBundleIdentifier</key><string>org.otzaria.otzaria</string>
+          <key>CFBundleExecutable</key><string>Otzaria</string><key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleName</key><string>Otzaria</string><key>CFBundleVersion</key><string>1</string></dict></plist>
+          EOF
+          cd ..
+          codesign --force --sign - "$app/Contents/Frameworks/libx.dylib" "$app/Contents/Frameworks/Foo.framework" "$app/Contents/MacOS/zstd" "$app/Contents/MacOS/otzaria-atomic-swap"
+          codesign --force --sign - "$app"
+          codesign --verify --deep --strict "$app"
+
+      - name: Import the TEST identity (its variables reach the next steps)
+        run: bash tool/signing/macos/import_identity.sh "$TEST_SHA256"
+
+      - name: An import failure removes the private keychain immediately
+        run: |
+          set -euo pipefail
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          cat >"$scratch/security" <<'EOF'
+          #!/bin/bash
+          [ "$1" != set-key-partition-list ] || exit 42
+          exec /usr/bin/security "$@"
+          EOF
+          chmod +x "$scratch/security"
+          if PATH="$scratch:$PATH" RUNNER_TEMP="$scratch" GITHUB_ENV="$scratch/env" \
+              bash tool/signing/macos/import_identity.sh "$TEST_SHA256"; then
+            echo "::error::the import unexpectedly succeeded"
+            exit 1
+          fi
+          grep -q '^MACOS_SIGNING_KEYCHAIN=' "$scratch/env"
+          [ -z "$(find "$scratch" -name 'otzaria-sign.*')" ]
+          if security list-keychains -d user | grep -F "$scratch"; then exit 1; fi
+
+      - name: Self-signed identity - sign inside-out, then verify
+        run: |
+          set -euo pipefail
+          app=.signing-smoke/Otzaria.app
+          bash tool/signing/macos/sign_app.sh "$app" "$MACOS_SIGNING_IDENTITY" macos/Runner/Release.entitlements
+          VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements bash tool/signing/macos/verify_app.sh "$app" "$TEST_SHA256"
+          echo "--- designated requirement and Gatekeeper view (informational)"
+          codesign -d -r- "$app" 2>&1 | tail -2
+          codesign -dvv "$app" 2>&1 | grep -E 'Authority|Signature|TeamIdentifier|Identifier=' || true
+          perl -e 'alarm 60; exec @ARGV' spctl --assess --type execute -vv "$app" 2>&1 || true
+          echo "--- the signed app still runs"
+          .signing-smoke/Otzaria.app/Contents/MacOS/Otzaria && echo "launch ok"
+          echo "--- quarantine attribute does not break verification"
+          xattr -w com.apple.quarantine "0081;00000000;Safari;" "$app" || true
+          codesign --verify --deep --strict "$app"
+
+      - name: Negative cases must all FAIL
+        run: |
+          set -uo pipefail
+          app=.signing-smoke/Otzaria.app
+          expect_failure() { local name=$1; shift; if "$@" >/dev/null 2>&1; then echo "NOT REJECTED: $name"; exit 1; else echo "rejected as required: $name"; fi; }
+          # wrong expected identity
+          expect_failure "unexpected signing identity" bash tool/signing/macos/verify_app.sh "$app" "$(printf 'AB%.0s' $(seq 32))"
+          # no authorized identity given to the importer
+          expect_failure "import without authorized fingerprint" bash tool/signing/macos/import_identity.sh
+          # a certificate that is not authorized is refused before touching the keychain
+          expect_failure "import of an unauthorized certificate" bash tool/signing/macos/import_identity.sh "$(printf 'CD%.0s' $(seq 32))"
+          # one byte changed in a nested library
+          cp -R "$app" .signing-smoke/Tampered.app
+          printf '\x41' | dd of=.signing-smoke/Tampered.app/Contents/Frameworks/libx.dylib bs=1 seek=4200 conv=notrunc 2>/dev/null
+          expect_failure "nested library modified after signing" bash tool/signing/macos/verify_app.sh .signing-smoke/Tampered.app "$TEST_SHA256"
+          # a file added to the bundle after signing
+          cp -R "$app" .signing-smoke/Added.app
+          echo extra >.signing-smoke/Added.app/Contents/Resources/extra.txt
+          expect_failure "file added to the bundle after signing" bash tool/signing/macos/verify_app.sh .signing-smoke/Added.app "$TEST_SHA256"
+          # a nested binary signed ad-hoc (not by our identity)
+          cp -R "$app" .signing-smoke/Mixed.app
+          codesign --force --sign - .signing-smoke/Mixed.app/Contents/MacOS/zstd
+          expect_failure "nested binary with another identity" bash tool/signing/macos/verify_app.sh .signing-smoke/Mixed.app "$TEST_SHA256"
+
+      - name: Ad-hoc fallback (no identity configured) still produces a valid bundle
+        run: |
+          set -euo pipefail
+          rm -rf .signing-smoke/Adhoc.app && cp -R .signing-smoke/Otzaria.app .signing-smoke/Adhoc.app
+          MACOS_SIGNING_KEYCHAIN= bash tool/signing/macos/sign_app.sh .signing-smoke/Adhoc.app - macos/Runner/Release.entitlements
+          VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements bash tool/signing/macos/verify_app.sh .signing-smoke/Adhoc.app
+          if bash tool/signing/macos/verify_app.sh .signing-smoke/Adhoc.app "$TEST_SHA256" >/dev/null 2>&1; then echo "ad-hoc passed an identity check"; exit 1; fi
+          changed=.signing-smoke/different-entitlements.plist
+          sed 's/<true\/>/<false\/>/g' macos/Runner/Release.entitlements >"$changed"
+          if VERIFY_ENTITLEMENTS_FILE="$changed" bash tool/signing/macos/verify_app.sh .signing-smoke/Adhoc.app; then
+            echo "::error::changed entitlement values were accepted"
+            exit 1
+          fi
+
+      - name: DMG signing
+        run: |
+          set -euo pipefail
+          hdiutil create -volname Otzaria -srcfolder .signing-smoke/Otzaria.app -ov -format UDZO .signing-smoke/test.dmg
+          codesign --force --sign "$MACOS_SIGNING_IDENTITY" --keychain "$MACOS_SIGNING_KEYCHAIN" --timestamp=none .signing-smoke/test.dmg
+          bash tool/signing/macos/verify_app.sh .signing-smoke/test.dmg "$TEST_SHA256"
+
+      - name: Remove the identity
+        if: always()
+        run: |
+          bash tool/signing/macos/remove_identity.sh
+          if [ -n "${MACOS_SIGNING_KEYCHAIN:-}" ] && [ -e "$MACOS_SIGNING_KEYCHAIN" ]; then echo "keychain still exists"; exit 1; fi
+          if security list-keychains -d user | grep -q otzaria-signing; then echo "keychain still in the search list"; exit 1; fi
+
+  linux:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: Linux RPM (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    container: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'bookworm x64 (as the release build)', runner: ubuntu-latest, container: 'debian:bookworm-slim' }
+          - { name: 'bookworm arm64 (as the release build)', runner: ubuntu-24.04-arm, container: 'debian:bookworm-slim' }
+          - { name: 'ubuntu host', runner: ubuntu-latest, container: '' }
+    steps:
+      - name: Tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          SUDO=""; [ "$(id -u)" = 0 ] || SUDO="sudo"
+          $SUDO apt-get update -qq
+          $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends rpm gnupg git ca-certificates python3 >/dev/null
+          rpm --version; gpg --version | head -1
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Create a TEST RPM signing key and a package
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tool/signing/scripts/new_openpgp_keys.sh --test --out "$RUNNER_TEMP/keys"
+          primary=$(awk '/^primary key/{print $3}' "$RUNNER_TEMP/keys/fingerprints.txt")
+          echo "TEST_PRIMARY=$primary" >>"$GITHUB_ENV"
+          # every line of the multi-line key is masked, as GitHub does for real secrets
+          while IFS= read -r line; do [ -z "$line" ] || echo "::add-mask::$line"; done <"$RUNNER_TEMP/keys/release-signing-subkey.secret.asc"
+          # multi-line secret through the environment file
+          {
+            echo "LINUX_RPM_SIGNING_KEY<<__KEY_EOF__"
+            cat "$RUNNER_TEMP/keys/release-signing-subkey.secret.asc"
+            echo "__KEY_EOF__"
+            echo "LINUX_RPM_SIGNING_PASSPHRASE="
+          } >>"$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/rpm/SPECS" && cd "$RUNNER_TEMP/rpm"
+          cat >SPECS/otz.spec <<'EOF'
+          Name: otzaria-smoke
+          Version: 1.0
+          Release: 1
+          Summary: signing smoke
+          License: MIT
+          BuildArch: noarch
+          %description
+          smoke
+          %install
+          mkdir -p %{buildroot}/usr/share/otzaria-smoke
+          echo hi > %{buildroot}/usr/share/otzaria-smoke/hi.txt
+          %files
+          /usr/share/otzaria-smoke/hi.txt
+          EOF
+          rpmbuild --define "_topdir $PWD" -bb SPECS/otz.spec >/dev/null
+          ls RPMS/noarch
+      - name: Sign and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP"/rpm/RPMS/noarch/*.rpm "$RUNNER_TEMP/signed.rpm"
+          env -u LINUX_RPM_SIGNING_PASSPHRASE bash tool/signing/linux/sign_rpm.sh --authorized "$TEST_PRIMARY" "$RUNNER_TEMP/signed.rpm"
+      - name: Negative cases must all FAIL
+        shell: bash
+        run: |
+          set -uo pipefail
+          expect_failure() { local name=$1; shift; if "$@" >/dev/null 2>&1; then echo "NOT REJECTED: $name"; exit 1; else echo "rejected as required: $name"; fi; }
+          # the key is not authorized
+          cp "$RUNNER_TEMP"/rpm/RPMS/noarch/*.rpm "$RUNNER_TEMP/other.rpm"
+          expect_failure "unauthorized signing key" bash tool/signing/linux/sign_rpm.sh --authorized "$(printf 'AB%.0s' $(seq 20))" "$RUNNER_TEMP/other.rpm"
+          # no authorized fingerprint at all
+          expect_failure "no authorized fingerprint" bash tool/signing/linux/sign_rpm.sh "$RUNNER_TEMP/other.rpm"
+          # missing key secret
+          expect_failure "missing key" env -u LINUX_RPM_SIGNING_KEY bash tool/signing/linux/sign_rpm.sh --authorized "$TEST_PRIMARY" "$RUNNER_TEMP/other.rpm"
+          # a signed package changed after signing: rpm itself must reject it
+          cp "$RUNNER_TEMP/signed.rpm" "$RUNNER_TEMP/tampered.rpm"
+          size=$(stat -c %s "$RUNNER_TEMP/tampered.rpm")
+          printf '\x41' | dd of="$RUNNER_TEMP/tampered.rpm" bs=1 seek=$((size - 40)) conv=notrunc 2>/dev/null
+          db=$(mktemp -d); rpmkeys --dbpath "$db" --import "$RUNNER_TEMP/keys/otzaria-release-signing-key.asc"
+          rpmkeys --dbpath "$db" --checksig "$RUNNER_TEMP/signed.rpm" | grep -qi ' OK' || { echo "signed package does not verify"; exit 1; }
+          out=$(rpmkeys --dbpath "$db" --checksig "$RUNNER_TEMP/tampered.rpm" 2>&1 || true); echo "$out"
+          echo "$out" | grep -Eqi 'NOT OK|BAD|MISSING' || { echo "tampered RPM was not flagged"; exit 1; }
+          # an unsigned package checked against our key only: no signature to trust
+          out=$(rpmkeys --dbpath "$db" --checksig "$RUNNER_TEMP/other.rpm" 2>&1 || true); echo "$out"
+          echo "$out" | grep -Eq 'Signature, key ID' && { echo "unsigned package shows a signature"; exit 1; }
+          echo "negative cases done"
+
+  android:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Create a TEST keystore and sign a fixture APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apksigner=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/apksigner | sort -V | tail -1)
+          echo "APKSIGNER=$apksigner" >>"$GITHUB_ENV"
+          mkdir -p .signing-smoke && cd .signing-smoke
+          keytool -genkeypair -keystore test.jks -storepass testpass1 -keypass testpass1 -alias t \
+            -dname "CN=Otzaria Test" -keyalg RSA -keysize 3072 -validity 365 >/dev/null 2>&1
+          keytool -genkeypair -keystore other.jks -storepass testpass1 -keypass testpass1 -alias o \
+            -dname "CN=Someone Else" -keyalg RSA -keysize 3072 -validity 365 >/dev/null 2>&1
+          # apksigner insists on a binary AndroidManifest.xml: let aapt2 make one.
+          aapt2=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/*/aapt2 | sort -V | tail -1)
+          jar=$(ls -d "$ANDROID_SDK_ROOT"/platforms/android-*/android.jar | sort -V | tail -1)
+          printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.otzaria.smoke"><application/></manifest>' >AndroidManifest.xml
+          "$aapt2" link -o unsigned.apk --manifest AndroidManifest.xml -I "$jar" --min-sdk-version 24 --target-sdk-version 34
+          printf 'dex' >classes.dex && zip -q unsigned.apk classes.dex
+          "$apksigner" sign --ks test.jks --ks-pass pass:testpass1 --min-sdk-version 24 --in unsigned.apk --out good.apk
+          "$apksigner" sign --ks other.jks --ks-pass pass:testpass1 --min-sdk-version 24 --in unsigned.apk --out other.apk
+          "$apksigner" sign --ks test.jks --ks-pass pass:testpass1 --min-sdk-version 24 \
+            --v2-signing-enabled false --v3-signing-enabled false --in unsigned.apk --out v1only.apk
+          fp=$(keytool -list -keystore test.jks -storepass testpass1 2>/dev/null | awk '/Certificate fingerprint/{print $NF}' | tr -d ':')
+          echo "TEST_FP=$fp" >>"$GITHUB_ENV"
+      - name: Authorized signer is accepted
+        shell: bash
+        env:
+          SIGNING_ENVIRONMENT: test
+        run: |
+          set -euo pipefail
+          export SIGNING_TEST_FINGERPRINTS_ANDROID="$TEST_FP"
+          python3 tool/signing/cli.py verify-android --apk .signing-smoke/good.apk
+      - name: Negative cases must all FAIL
+        shell: bash
+        run: |
+          set -uo pipefail
+          expect_failure() { local name=$1; shift; if "$@" >/dev/null 2>&1; then echo "NOT REJECTED: $name"; exit 1; else echo "rejected as required: $name"; fi; }
+          export SIGNING_ENVIRONMENT=test SIGNING_TEST_FINGERPRINTS_ANDROID="$TEST_FP"
+          expect_failure "APK signed by another key" python3 tool/signing/cli.py verify-android --apk .signing-smoke/other.apk
+          expect_failure "unsigned APK" python3 tool/signing/cli.py verify-android --apk .signing-smoke/unsigned.apk
+          expect_failure "v1-only APK" python3 tool/signing/cli.py verify-android --apk .signing-smoke/v1only.apk
+          cp .signing-smoke/good.apk .signing-smoke/tampered.apk
+          python3 - <<'EOF'
+          import zipfile, shutil
+          src = zipfile.ZipFile('.signing-smoke/good.apk'); dst = zipfile.ZipFile('.signing-smoke/tampered.apk', 'w')
+          for i in src.infolist(): dst.writestr(i, b'DEX' if i.filename == 'classes.dex' else src.read(i.filename))
+          dst.close()
+          EOF
+          expect_failure "APK content modified after signing" python3 tool/signing/cli.py verify-android --apk .signing-smoke/tampered.apk
+          # the production keyring does not accept a test key
+          expect_failure "test key in a production run" env -u SIGNING_ENVIRONMENT python3 tool/signing/cli.py verify-android --apk .signing-smoke/good.apk
+          # the FULL bundle must hold exactly the verified APK
+          sha=$(sha256sum .signing-smoke/good.apk | cut -d' ' -f1)
+          mkdir -p .signing-smoke/full/otzaria-android-full && cp .signing-smoke/good.apk .signing-smoke/full/otzaria-android-full/otzaria-android.apk
+          (cd .signing-smoke/full && zip -q -0 -r ../full.zip otzaria-android-full)
+          python3 tool/signing/cli.py verify-android-zip --zip .signing-smoke/full.zip --apk-sha256 "$sha" || { echo "good FULL bundle rejected"; exit 1; }
+          expect_failure "FULL bundle with a different APK" python3 tool/signing/cli.py verify-android-zip --zip .signing-smoke/full.zip --apk-sha256 "$(printf '0%.0s' $(seq 64))"
+          cp .signing-smoke/other.apk .signing-smoke/full/otzaria-android-full/otzaria-android.apk
+          (cd .signing-smoke/full && rm -f ../full2.zip && zip -q -0 -r ../full2.zip otzaria-android-full)
+          expect_failure "FULL bundle with an APK of another signer" python3 tool/signing/cli.py verify-android-zip --zip .signing-smoke/full2.zip --apk-sha256 "$(sha256sum .signing-smoke/other.apk | cut -d' ' -f1)"

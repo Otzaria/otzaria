@@ -24,6 +24,7 @@ import 'package:seforim_library_updater/seforim_library_updater.dart'
     hide StreamingPatchDownloader;
 
 import '../services/library_access_gate.dart';
+import '../services/library_db_locks.dart';
 import '../services/library_runtime_refresh_service.dart';
 import '../services/streaming_patch_downloader.dart';
 import '../services/update_sqlite_setup.dart';
@@ -106,6 +107,30 @@ class LibraryUpdateReadOnlyException implements Exception {
       'אין לתוכנה הרשאת כתיבה לתיקיית הספרייה, ולכן אי אפשר לעדכן אותה.'
       '\n\nהתיקייה: $dir\n\nהעבר את הספרייה למיקום שניתן לכתוב אליו, '
       'או בטל את סימון "קריאה בלבד" של התיקייה ושל קובצי הספרייה.';
+}
+
+/// מסד הספרייה נעול על ידי חיבור אחר, והצעד לא נכתב אליו. קובץ ה-patch שהורד
+/// נשמר לניסיון הבא.
+class LibraryUpdateDatabaseBusyException implements Exception {
+  /// `write-lock` — לא הושגה נעילת כתיבה לפני ההחלה; `apply` — נכשלה בתוכה.
+  final String stage;
+  final int? primaryCode;
+  final int? extendedCode;
+
+  /// החריגה המקורית של SQLite.
+  final Object? cause;
+
+  const LibraryUpdateDatabaseBusyException({
+    required this.stage,
+    this.primaryCode,
+    this.extendedCode,
+    this.cause,
+  });
+
+  @override
+  String toString() =>
+      'LibraryUpdateDatabaseBusyException(stage: $stage, '
+      'code: $primaryCode/$extendedCode, cause: $cause)';
 }
 
 /// תוצאת מסלול דלתא ברמת האפליקציה.
@@ -216,6 +241,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   final Future<void> Function() sqliteTempDirectoryInitializer;
   final Future<int?> Function(ReleaseAsset) fullDbSizeProbe;
   final bool isAndroid;
+  final LibraryUpdateLockPolicy lockPolicy;
 
   LibraryUpdateRepository({
     required this.discovery,
@@ -237,6 +263,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     Future<void> Function()? sqliteTempDirectoryInitializer,
     Future<int?> Function(ReleaseAsset)? fullDbSizeProbe,
     bool? isAndroid,
+    this.lockPolicy = const LibraryUpdateLockPolicy(),
   }) : isAndroid = isAndroid ?? Platform.isAndroid,
        fullDbSizeProbe = fullDbSizeProbe ?? _probeReleaseDbSize,
        dbPathProvider = dbPathProvider ?? DatabaseConstants.getDatabasePath,
@@ -386,6 +413,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     DeltaManifest? lastAppliedManifest;
 
     var result = const LibraryDeltaApplyResult();
+    final runId = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
     final steps = plan.deltaSteps;
     // לפני בדיקת המקום: patch של תוכנית אחרת שנשאר בקאש תופס גיגה-בייטים
     // שבלעדיהם הבדיקה תיכשל, והניקוי שבסוף לא היה מגיע לעולם.
@@ -467,6 +495,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
                   report(LibraryUpdatePhase.downloading, waitingForWifi: true),
             );
 
+        var keepPatch = false;
         try {
           // ביטול בדיוק אחרי החילוץ ולפני ההחלה — עוצרים לפני שנוגעים ב-DB.
           _throwIfCancelled(isCancelled);
@@ -484,6 +513,10 @@ class LibraryUpdateRepository implements LibraryUpdateService {
             dbPath: dbPath,
             patchPath: patchPath,
             step: step,
+            runId: runId,
+            stepIndex: i,
+            totalSteps: steps.length,
+            isCancelled: isCancelled,
             verifyTotalBytesHint: verifyTotalHint,
             verifyTableBytesHint: verifyTableBytes,
             onStage: (stage) {
@@ -524,10 +557,13 @@ class LibraryUpdateRepository implements LibraryUpdateService {
             verifyTotalHint = lastVerifyDone;
             await _writeIntQuietly(hintFile, lastVerifyDone);
           }
+        } on LibraryUpdateDatabaseBusyException {
+          // ה-patch אומת, והנעילה זמנית; הניסיון הבא משתמש בו בלי הורדה מחדש.
+          keepPatch = true;
+          rethrow;
         } finally {
-          await _deleteQuietlyAsync(
-            patchPath,
-          ); // מנקה גם בכשל apply, לא רק בהצלחה.
+          // מנקה גם בכשל apply, לא רק בהצלחה.
+          if (!keepPatch) await _deleteQuietlyAsync(patchPath);
         }
       }
     } catch (error, stackTrace) {
@@ -1175,6 +1211,10 @@ class LibraryUpdateRepository implements LibraryUpdateService {
     required String dbPath,
     required String patchPath,
     required PatchEdge step,
+    required String runId,
+    required int stepIndex,
+    required int totalSteps,
+    bool Function()? isCancelled,
     int? verifyTotalBytesHint,
     Map<String, int>? verifyTableBytesHint,
     void Function(String stage)? onStage,
@@ -1183,19 +1223,44 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   }) {
     return DatabaseLibraryProvider.operationQueue.enqueue(() async {
       await initializeSqliteTempDirectory();
+      _throwIfCancelled(isCancelled);
+      final report = LibraryUpdateLockReport(
+        runId: runId,
+        fromVersion: step.fromVersion,
+        toVersion: step.toVersion,
+        stepIndex: stepIndex,
+        totalSteps: totalSteps,
+        dbPath: dbPath,
+      );
+      final journalTimeout = lockPolicy.journalModeBusyTimeout;
       // WAL מאפשר לקוראים להמשיך לקרוא את ה-snapshot שלפני העדכון בזמן
       // שהאיזולייט כותב — בלי לסגור את חיבור ה-RO (שחסם פתיחת ספרים לדקות).
       // קריאה ארוכה חוסמת את ההמרה, ולכן סוגרים את הקוראים רק לרגע ההמרה.
-      var walFailure = await _trySetJournalMode(dbPath, 'WAL');
-      final readersClosed = walFailure != null;
+      var walAttempt = await LibraryDbLocks.setJournalMode(
+        dbPath,
+        'WAL',
+        journalTimeout,
+      );
+      report.walAttempts.add(walAttempt);
+      final readersClosed = walAttempt.failure != null;
       if (readersClosed) {
         await SqliteDataProvider.instance.closeForExternalWrite();
-        walFailure = await _trySetJournalMode(dbPath, 'WAL');
+        walAttempt = await LibraryDbLocks.setJournalMode(
+          dbPath,
+          'WAL',
+          journalTimeout,
+        );
+        report.walAttempts.add(walAttempt);
       }
+      final walFailure = walAttempt.failure;
       final concurrentReads = walFailure == null;
-      if (!concurrentReads) {
+      if (walFailure != null) {
         // הקוראים נשארים סגורים למשך הכתיבה (המסלול הישן).
-        _logJournalModeFailure('WAL', walFailure);
+        _logJournalModeFailure(
+          'WAL',
+          walFailure,
+          details: report.toDetails(applyStarted: false),
+        );
       }
       SqliteDataProvider.instance.keepWalJournal = concurrentReads;
       if (concurrentReads && readersClosed) {
@@ -1206,9 +1271,20 @@ class LibraryUpdateRepository implements LibraryUpdateService {
           rethrow;
         }
       }
+      Object? failure;
+      LibraryUpdateDatabaseBusyException? busyFailure;
+      var applyStarted = false;
+      final applyTimer = Stopwatch()..start();
       try {
+        // PatchApplier פותח transaction רגיל, שתופס נעילת כתיבה רק בכתיבה
+        // הראשונה; לכן במסלול ללא WAL מוודאים מראש שאפשר לתפוס אותה.
+        if (!concurrentReads) {
+          await _requireWriteLock(dbPath, report, isCancelled);
+        }
+        _throwIfCancelled(isCancelled);
         // ללא גיבוי מלא: ה-apply עטוף ב-transaction יחיד של SQLite, אז קריסה
         // באמצע מתגלגלת אחורה אוטומטית — ה-DB תמיד נשאר תקין (מקור או יעד).
+        applyStarted = true;
         await recovery.beginApply(
           dbPath: dbPath,
           fromVersion: step.fromVersion,
@@ -1223,21 +1299,44 @@ class LibraryUpdateRepository implements LibraryUpdateService {
           manifest: step.manifest,
           verifyTotalBytesHint: verifyTotalBytesHint,
           verifyTableBytesHint: verifyTableBytesHint,
-          onStage: onStage,
+          onStage: (stage) {
+            report.lastStage = stage;
+            onStage?.call(stage);
+          },
           onVerifyProgress: onVerifyProgress,
           onApplyProgress: onApplyProgress,
         );
         DbReadWorker.clearBookCacheIfRunning();
         recovery.finishSuccess(dbPath);
         return booksTouched;
-      } catch (error) {
-        await recovery.rollback(dbPath);
+      } catch (error, stackTrace) {
+        failure = error;
+        report.applyElapsedMs = applyTimer.elapsedMilliseconds;
+        if (applyStarted) {
+          report.rollbackResult = await _rollbackQuietly(dbPath);
+        }
         if (error is sqlite3.SqliteException && error.resultCode == 8) {
           throw LibraryUpdateReadOnlyException(p.dirname(dbPath));
         }
-        rethrow;
+        final sqliteError = sqliteBusyCause(error);
+        busyFailure = switch (error) {
+          LibraryUpdateDatabaseBusyException() => error,
+          _ when sqliteError != null => LibraryUpdateDatabaseBusyException(
+            stage: 'apply',
+            primaryCode: sqliteError.resultCode,
+            extendedCode: sqliteError.extendedResultCode,
+            cause: sqliteError,
+          ),
+          _ => null,
+        };
+        final busy = busyFailure;
+        if (busy == null) rethrow;
+        await _collectBusyDiagnostics(dbPath, patchPath, busy, report);
+        Error.throwWithStackTrace(busy, stackTrace);
       } finally {
         SqliteDataProvider.instance.keepWalJournal = false;
+        Object? cleanupError;
+        StackTrace? cleanupStack;
         try {
           if (concurrentReads) {
             // היציאה מ-WAL דורשת שאין חיבורים אחרים — סוגרים לרגע את ה-RO,
@@ -1252,59 +1351,158 @@ class LibraryUpdateRepository implements LibraryUpdateService {
               // העדכון כבר נשמר; worker תקוע רק מונע את החזרה ל-DELETE.
               _logJournalModeFailure('DELETE', error.message);
             }
-            final revertFailure = await _trySetJournalMode(
+            final revert = await LibraryDbLocks.setJournalMode(
               dbPath,
               'DELETE',
+              journalTimeout,
             );
-            if (revertFailure != null) {
-              _logJournalModeFailure('DELETE', revertFailure);
+            if (revert.failure != null) {
+              _logJournalModeFailure('DELETE', revert.failure!);
             }
           }
-        } finally {
+        } catch (error, stackTrace) {
+          cleanupError = error;
+          cleanupStack = stackTrace;
+        }
+        try {
           await SqliteDataProvider.instance.reopenAfterExternalWrite();
+          report.reopenResult = 'ok';
+        } catch (error, stackTrace) {
+          report.reopenResult = 'failed: ${error.runtimeType}';
+          cleanupError ??= error;
+          cleanupStack ??= stackTrace;
+        }
+        final busy = busyFailure;
+        if (busy != null) _logBusyFailure(busy, report);
+        if (cleanupError != null) {
+          // כשל ההחלה המקורי הוא הסיבה שהמשתמש צריך לראות; ניקוי שנכשל אחריו
+          // נרשם בלבד.
+          if (failure == null) {
+            Error.throwWithStackTrace(cleanupError, cleanupStack!);
+          }
+          _logUpdateCleanupFailure(cleanupError);
         }
       }
     });
   }
 
-  // ב-release אין debugPrint, ורק errors.txt יכול להסביר למה פתיחת ספרים
-  // נחסמה בזמן העדכון (נסיגה לסגירת חיבור ה-RO).
-  void _logJournalModeFailure(String mode, String reason) {
+  /// מוודא שאף חיבור אחר לא מחזיק את המסד, בניסיונות חוזרים מוגבלים. נכשל
+  /// רק על SQLITE_BUSY: שגיאה אחרת (הרשאות, קובץ פגום) מתגלה ב-apply עצמו.
+  Future<void> _requireWriteLock(
+    String dbPath,
+    LibraryUpdateLockReport report,
+    bool Function()? isCancelled,
+  ) async {
+    final policy = lockPolicy;
+    for (var attempt = 1; ; attempt++) {
+      // עדיין לפני כל שינוי במסד, ולכן ביטול כאן בטוח.
+      _throwIfCancelled(isCancelled);
+      final timer = Stopwatch()..start();
+      try {
+        await LibraryDbLocks.acquireExclusiveWriteLock(
+          dbPath,
+          policy.writeLockBusyTimeout,
+        );
+        report.writeLockAttempts.add((
+          acquired: true,
+          code: null,
+          extendedCode: null,
+          elapsedMs: timer.elapsedMilliseconds,
+        ));
+        return;
+      } on sqlite3.SqliteException catch (error, stackTrace) {
+        _throwIfCancelled(isCancelled);
+        report.writeLockAttempts.add((
+          acquired: false,
+          code: error.resultCode,
+          extendedCode: error.extendedResultCode,
+          elapsedMs: timer.elapsedMilliseconds,
+        ));
+        if (error.resultCode != sqliteBusyCode) return;
+        if (attempt >= policy.writeLockAttempts) {
+          Error.throwWithStackTrace(
+            LibraryUpdateDatabaseBusyException(
+              stage: 'write-lock',
+              primaryCode: error.resultCode,
+              extendedCode: error.extendedResultCode,
+              cause: error,
+            ),
+            stackTrace,
+          );
+        }
+      }
+      await Future<void>.delayed(policy.writeLockRetryDelay);
+    }
+  }
+
+  /// rollback שנכשל אינו מחליף את הכשל המקורי של ההחלה.
+  Future<String> _rollbackQuietly(String dbPath) async {
+    try {
+      await recovery.rollback(dbPath);
+      return 'ok';
+    } catch (error) {
+      _logUpdateCleanupFailure(error);
+      return 'failed: ${error.runtimeType}';
+    }
+  }
+
+  Future<void> _collectBusyDiagnostics(
+    String dbPath,
+    String patchPath,
+    LibraryUpdateDatabaseBusyException busy,
+    LibraryUpdateLockReport report,
+  ) async {
+    report.failureStage = busy.stage;
+    try {
+      report.afterFailureProbe = await LibraryDbLocks.probeAfterFailure(
+        dbPath: dbPath,
+        patchPath: patchPath,
+      );
+      report.dbVersionAfter = (await _readLocalVersion(
+        versionReader,
+        dbPath,
+      )).dbVersion;
+    } catch (_) {
+      // האבחון הוא best-effort ואינו מחליף את שגיאת הנעילה.
+    }
+  }
+
+  void _logBusyFailure(
+    LibraryUpdateDatabaseBusyException busy,
+    LibraryUpdateLockReport report,
+  ) {
     try {
       ErrorLogFile.appendInBackground(
-        title: 'Library Update: journal_mode=$mode failed',
-        error: reason,
+        title: 'Library Update: database busy',
+        error: describeSqliteError(busy.cause ?? busy),
+        details: report.toDetails(),
       );
     } catch (_) {}
   }
 
-  /// ממיר את מצב היומן של [dbPath]; מחזיר null בהצלחה, אחרת את סיבת הכשל.
-  /// רץ ב-isolate: פתיחת הכתיבה וה-busy_timeout לא יחסמו את ה-UI.
-  static Future<String?> _trySetJournalMode(String dbPath, String mode) =>
-      Isolate.run(() => _setJournalMode(dbPath, mode));
-
-  /// ההמרה דורשת נעילה בלעדית קצרה — busy_timeout מכסה קריאות קצרות שבאמצע.
-  static String? _setJournalMode(String dbPath, String mode) {
+  void _logUpdateCleanupFailure(Object error) {
     try {
-      final db = sqlite3.sqlite3.open(dbPath);
-      try {
-        db.execute('PRAGMA busy_timeout = 5000');
-        if (mode == 'DELETE') {
-          db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
-        }
-        final result = db.select('PRAGMA journal_mode=$mode');
-        final actual = result.isEmpty
-            ? null
-            : result.first.values.first?.toString().toLowerCase();
-        return actual == mode.toLowerCase()
-            ? null
-            : 'journal_mode stayed ${actual ?? 'unknown'}';
-      } finally {
-        db.close();
-      }
-    } catch (e) {
-      return e.toString();
-    }
+      ErrorLogFile.appendInBackground(
+        title: 'Library Update: cleanup after failed apply',
+        error: error,
+      );
+    } catch (_) {}
+  }
+
+  // ב-release אין debugPrint, ורק errors.txt יכול להסביר למה פתיחת ספרים
+  // נחסמה בזמן העדכון (נסיגה לסגירת חיבור ה-RO).
+  void _logJournalModeFailure(
+    String mode,
+    String reason, {
+    Map<String, String?> details = const {},
+  }) {
+    try {
+      ErrorLogFile.appendInBackground(
+        title: 'Library Update: journal_mode=$mode failed',
+        error: reason,
+        details: details,
+      );
+    } catch (_) {}
   }
 
   // מאזין לתת-שלבי ה-apply דרך ReceivePort ומעביר ל-onStage (רץ ב-main isolate).

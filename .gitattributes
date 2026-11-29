@@ -28,3 +28,8 @@ tool/release/assemble_split_asset.ps1 text eol=lf
 
 # ui_lint baseline - the CLI writes LF and ui_lint_test compares it byte-for-byte.
 tool/ui_lint/baseline.json text eol=lf
+
+# Signed / signature fixtures and published key material must stay byte-exact: a CRLF checkout
+# (core.autocrlf on Windows runners) changes the signed bytes and breaks every signature check.
+test/update/signature/fixtures/** -text
+tool/signing/keys/** -text

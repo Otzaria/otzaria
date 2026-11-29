@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ffi' show Abi;
 import 'dart:io';
+
 import 'package:otzaria/android_update/view/android_update_host.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -16,9 +17,13 @@ import 'package:otzaria/plugins/services/windows_arch_info.dart';
 import 'package:otzaria/utils/file/archive_extractor.dart';
 import 'package:otzaria/tour/bloc/tour_cubit.dart';
 import 'package:otzaria/tour/bloc/tour_state.dart';
+
 import 'updat_compat.dart';
+
 import 'package:http/http.dart' as http;
+
 import 'dart:convert';
+
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:otzaria/core/windowing/app_window_controller.dart';
@@ -26,6 +31,7 @@ import 'package:otzaria/core/windowing/app_window_scope.dart';
 import 'package:otzaria/core/windowing/app_quit.dart';
 import 'package:otzaria/app_scope/process_duties.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
+
 import 'app_release_version.dart';
 import 'latest_release_redirect.dart';
 import 'differential/differential_update_service.dart';
@@ -38,8 +44,10 @@ import 'differential/zstd_runner.dart';
 import 'hebrew_update_widgets.dart';
 import 'linux_installer.dart';
 import 'macos_installer.dart';
+import 'signature/release_verification.dart';
 import 'tree_swap.dart';
 import 'windows_installer.dart';
+
 import 'package:url_launcher/url_launcher.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 
@@ -1088,11 +1096,20 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
 
     try {
       final url = await _getBinaryUrl(_latestVersion!).timeout(_kGithubTimeout);
+      final verifier = await _releaseVerifier();
+      await verifier.verifyRelease();
       final installerFile = await prepareUpdateInstallerFile(
         version: _latestVersion!,
         extension: url.split('.').last,
       );
-      await downloadReleaseFile(installerFile, url, 'otzaria');
+      // החתימה נבדקת על הקובץ שהורד לפני שהוא משנה שם או נפרס: קובץ שאינו תואם
+      // לרשימה החתומה של הגרסה לא מגיע לדיסק כמתקין (signature/release_verification.dart).
+      await downloadReleaseFile(
+        installerFile,
+        url,
+        'otzaria',
+        verify: verifier.downloadVerifierFor(url),
+      );
 
       if (!mounted) return;
       setState(() {
@@ -1100,10 +1117,29 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
         _installerIsSilent = isSilentWindowsInstallerUrl(url);
         _status = UpdatStatus.readyToInstall;
       });
+    } on ReleaseVerificationException catch (e, st) {
+      debugPrint('[Update] release verification failed: $e\n$st');
+      if (!mounted) return;
+      _showUpdateError(
+        Localizations.localeOf(context).languageCode == 'he'
+            ? e.userMessageHe
+            : e.userMessageEn,
+      );
     } catch (e, st) {
       debugPrint('[Update] download failed: $e\n$st');
       _showUpdateError(LibraryMessages.updateDownloadError);
     }
+  }
+
+  /// בונה מאמת לפי המטא־דאטה השמור של הגרסה שנבחרה.
+  Future<ReleaseVerifier> _releaseVerifier() async {
+    final release = await _fetchRelease(_latestVersion!)
+        .timeout(_kGithubTimeout);
+    return ReleaseVerifier(
+      releaseTag: release['tag_name'] as String,
+      releaseAssets: (release['assets'] as List).cast<Map<String, dynamic>>(),
+      fetch: fetchSmallFile,
+    );
   }
 
   /// האם זו התקנת Linux ניידת — `portable.marker`, או עותק מחבילת ה-FULL
@@ -1189,6 +1225,11 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       _latestVersion!,
     ).timeout(_kGithubTimeout);
     final toReleaseTag = release['tag_name'] as String;
+    final verifier = ReleaseVerifier(
+      releaseTag: toReleaseTag,
+      releaseAssets: (release['assets'] as List).cast<Map<String, dynamic>>(),
+      fetch: fetchSmallFile,
+    );
 
     final work = differentialWorkDirectory();
     if (work.existsSync()) work.deleteSync(recursive: true);
@@ -1202,11 +1243,13 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       preparedRoot: preparedTreeDirectoryFor(installRoot),
       allowUnmanagedFiles: Platform.isLinux,
       download: (url, target, {int? expectedSize}) async {
+        await verifier.verifyRelease();
         await downloadReleaseFile(
           target,
           url,
           'otzaria-small-update',
           expectedSize: expectedSize,
+          verify: verifier.downloadVerifierFor(url),
         );
         return target;
       },
@@ -1249,6 +1292,11 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       _kGithubTimeout,
     );
     final toReleaseTag = release['tag_name'] as String;
+    final verifier = ReleaseVerifier(
+      releaseTag: toReleaseTag,
+      releaseAssets: (release['assets'] as List).cast<Map<String, dynamic>>(),
+      fetch: fetchSmallFile,
+    );
 
     final work = differentialWorkDirectory();
     if (work.existsSync()) work.deleteSync(recursive: true);
@@ -1259,11 +1307,13 @@ class _ManagedUpdateHostState extends State<ManagedUpdateHost> {
       architecture: architecture,
       installedReleaseTag: installedReleaseTag,
       download: (url, target, {int? expectedSize}) async {
+        await verifier.verifyRelease();
         await downloadReleaseFile(
           target,
           url,
           'otzaria-small-update',
           expectedSize: expectedSize,
+          verify: verifier.downloadVerifierFor(url),
         );
         return target;
       },
@@ -1563,6 +1613,7 @@ Future<File> downloadReleaseFile(
   Duration connectTimeout = _kDownloadConnectTimeout,
   Duration stallTimeout = _kDownloadStallTimeout,
   int? expectedSize,
+  Future<void> Function(File downloaded)? verify,
 }) async {
   final client = http.Client();
   final partial = File('${file.path}.part');
@@ -1592,6 +1643,9 @@ Future<File> downloadReleaseFile(
         'Download is $downloaded bytes but $expectedSize were expected',
       );
     }
+    // החתימה נבדקת על הקובץ החלקי, לפני שהוא מקבל את שמו הסופי או נפרס: כשל כאן
+    // זורק, וה-finally מוחק את השארית. אין נתיב שמדלג על הבדיקה כשיש verify.
+    if (verify != null) await verify(partial);
     if (await file.exists()) await file.delete();
     await partial.rename(file.path);
 

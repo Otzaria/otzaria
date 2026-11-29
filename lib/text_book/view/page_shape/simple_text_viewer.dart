@@ -1996,6 +1996,31 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       commentatorItems = _buildCommentatorSwitchMenu(state);
     }
 
+    final sourceController = widget.isMainText ? _siblingController : null;
+    final sourceLink = sourceController?.sourceLinkForLine(
+      state.linksByLine,
+      index + 1,
+      queriedLinks: _paragraphCommentatorsCache.referenceLinks(
+        state.book,
+        index,
+      ),
+    );
+    Link? displayedSourceLink;
+    final sourceEntry = sourceController?.buildSourceEntry(
+      sourceLink: sourceLink,
+      pendingLinks: sourceLink == null
+          ? _paragraphCommentatorsCache.pendingReferenceLinks(
+              state.book,
+              index,
+            )
+          : null,
+      displayProfile: state.commentaryDisplayProfile,
+      maxFontSize: widget.fontSize,
+      onNavigate: (link) =>
+          openLinkTarget(link, (tab) => widget.openBookCallback(tab)),
+      onSourceResolved: (link) => displayedSourceLink = link,
+    );
+
     List<Link> currentLineLinks() => paragraphReferenceLinks(
       linksByLine: state.linksByLine,
       paragraphIndex: index,
@@ -2007,6 +2032,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     List<AppContextMenuEntry> buildLinksItems() =>
         buildParagraphLinksMenuChildren(
           links: currentLineLinks(),
+          displayedSourceLink: displayedSourceLink,
           isLoading: _paragraphCommentatorsCache.isLoading(state.book, index),
           removeNikud: state.commentaryRemoveNikud,
           removePunctuation: state.commentaryRemovePunctuation,
@@ -2171,33 +2197,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       entries.addAll(_buildTargetLineEntries(state, index));
     }
 
-    if (widget.isMainText && _siblingController != null) {
-      final sourceLink = _siblingController!.sourceLinkForLine(
-        state.linksByLine,
-        index + 1,
-        queriedLinks: _paragraphCommentatorsCache.referenceLinks(
-          state.book,
-          index,
-        ),
-      );
-      final siblingEntry = _siblingController!.buildEntry(
+    if (sourceController != null) {
+      final siblingEntry = sourceController.buildEntry(
         lineIndex: index,
         sourceLink: sourceLink,
         removeNikud: state.commentaryRemoveNikud,
         removePunctuation: state.commentaryRemovePunctuation,
-        maxFontSize: widget.fontSize,
-        onNavigate: (link) =>
-            openLinkTarget(link, (tab) => widget.openBookCallback(tab)),
-      );
-      final sourceEntry = _siblingController!.buildSourceEntry(
-        sourceLink: sourceLink,
-        pendingLinks: sourceLink == null
-            ? _paragraphCommentatorsCache.pendingReferenceLinks(
-                state.book,
-                index,
-              )
-            : null,
-        displayProfile: state.commentaryDisplayProfile,
         maxFontSize: widget.fontSize,
         onNavigate: (link) =>
             openLinkTarget(link, (tab) => widget.openBookCallback(tab)),

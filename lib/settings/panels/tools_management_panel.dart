@@ -24,6 +24,7 @@ import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/search/settings_search_models.dart';
 import 'package:otzaria/settings/search/settings_search_registry.dart';
 import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
+import 'package:otzaria/settings/widgets/plugin_reorder_draggable.dart';
 import 'package:otzaria/settings/view/settings_screen.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
@@ -1058,9 +1059,8 @@ class _DraggableSettingsPluginRow extends StatelessWidget {
         // כפתורי הפעולה שבתוך הכרטיס תופסים לחיצה קצרה משלהם דרך ה-gesture arena.
         final draggableRow = row.isSelectionMode
             ? row
-            : Draggable<String>(
+            : PluginReorderDraggable(
                 data: plugin.pluginId,
-                dragAnchorStrategy: pointerDragAnchorStrategy,
                 feedback: _SettingsDragFeedback(plugin: plugin),
                 child: row,
               );

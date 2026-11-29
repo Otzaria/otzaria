@@ -2090,6 +2090,104 @@ void main() {
       );
     }
 
+    for (final (label, error) in <(String, Object)>[
+      (
+        'חריגה ייעודית',
+        const LibraryUpdateDatabaseBusyException(
+          stage: 'apply',
+          primaryCode: 5,
+        ),
+      ),
+      (
+        'SQLITE_BUSY גולמי',
+        SqliteException(extendedResultCode: 5, message: 'database is locked'),
+      ),
+      (
+        'SQLITE_BUSY עטוף',
+        PatchApplyException(
+          'Patch apply failed',
+          cause: SqliteException(
+            extendedResultCode: 5,
+            message: 'database is locked',
+          ),
+        ),
+      ),
+      (
+        'צעד מאוחר',
+        const PartiallyAppliedLibraryDeltaException(
+          cause: LibraryUpdateDatabaseBusyException(
+            stage: 'write-lock',
+            primaryCode: 5,
+          ),
+          appliedResult: LibraryDeltaApplyResult(appliedSteps: 1),
+        ),
+      ),
+    ]) {
+      blocTest<LibraryUpdateBloc, LibraryUpdateState>(
+        'נעילת מסד בהחלת דלתא ($label) → הודעה ייעודית, בלי טקסט גולמי '
+        'ובלי הצעת הורדה מלאה (issue #5955)',
+        build: () =>
+            _bloc(_FakeService(deltaWithFallbackPlan, applyError: error)),
+        act: (b) => b.add(const StartLibraryUpdate()),
+        skip: 1,
+        expect: () => [
+          isA<LibraryUpdateState>()
+              .having((s) => s.status, 'status', LibraryUpdateStatus.error)
+              .having(
+                (s) => s.message,
+                'message',
+                LibraryMessages.updateDatabaseBusy,
+              )
+              .having(
+                (s) => s.errorMessage,
+                'detail',
+                LibraryMessages.updateDatabaseBusyDetail,
+              )
+              .having(
+                _visibleText,
+                'visible text',
+                '${LibraryMessages.updateDatabaseBusy}\n'
+                    '${LibraryMessages.updateDatabaseBusyDetail}',
+              ),
+        ],
+      );
+    }
+
+    final refreshBusy = SqliteException(
+      extendedResultCode: 5,
+      message: 'database is locked',
+    );
+    blocTest<LibraryUpdateBloc, LibraryUpdateState>(
+      'ריענון שנכשל ב-SQLITE_BUSY אחרי הצלחת ההחלה → ההודעה אומרת שהעדכון '
+      'הוחל, בלי לטעון שקובץ העדכון נשמר (issue #5955)',
+      build: () => _bloc(
+        _FakeService(
+          deltaWithFallbackPlan,
+          applyError: PartiallyAppliedLibraryDeltaException(
+            cause: refreshBusy,
+            refreshError: refreshBusy,
+            appliedResult: const LibraryDeltaApplyResult(appliedSteps: 1),
+          ),
+        ),
+      ),
+      act: (b) => b.add(const StartLibraryUpdate()),
+      skip: 1,
+      expect: () => [
+        isA<LibraryUpdateState>()
+            .having((s) => s.status, 'status', LibraryUpdateStatus.error)
+            .having(
+              (s) => s.message,
+              'message',
+              LibraryMessages.updateSavedRefreshFailed,
+            )
+            .having(
+              (s) => s.errorMessage,
+              'detail',
+              LibraryMessages.refreshDatabaseBusyDetail,
+            ),
+      ],
+    );
+
     blocTest<LibraryUpdateBloc, LibraryUpdateState>(
       'קוד חוסר מקום ממערכת הפעלה אחרת אינו מוצג כחוסר מקום',
       build: () => _bloc(
