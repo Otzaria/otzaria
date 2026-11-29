@@ -92,6 +92,7 @@ import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart'
 import 'package:otzaria/book_common/utils/commentary_plugin_menu_entries.dart';
 import 'package:otzaria/plugins/utils/plugin_context_menu_entries.dart';
 import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
+import 'package:otzaria/text_book/utils/toc_section_range.dart';
 import 'package:otzaria/text_book/utils/note_inline_render.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
     as inline_notes;
@@ -1989,7 +1990,17 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     TextRange? lineRange,
   }) {
     // גם לקישורים: linksByLine מכסה רק את חלון הטעינה סביב האזור הנראה.
-    if (widget.isMainText) _prefetchParagraphCommentators(state, index);
+    final section = widget.isMainText
+        ? headingSectionRange(
+            tableOfContents: state.tableOfContents,
+            content: widget.content,
+            index: index,
+          )
+        : null;
+    if (widget.isMainText) {
+      _prefetchParagraphCommentators(state, index, endIndex: section?.end);
+      if (section != null) _prefetchParagraphCommentators(state, index);
+    }
     List<AppContextMenuEntry> commentatorItems = [];
     if (!widget.isMainText && widget.bookTitle != null) {
       commentatorItems = _buildCommentatorSwitchMenu(state);
@@ -1998,15 +2009,21 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     List<Link> currentLineLinks() => paragraphReferenceLinks(
       linksByLine: state.linksByLine,
       paragraphIndex: index,
+      endIndex: section?.end,
       queriedLinks: _paragraphCommentatorsCache.referenceLinks(
         state.book,
         index,
+        endIndex: section?.end,
       ),
     );
     List<AppContextMenuEntry> buildLinksItems() =>
         buildParagraphLinksMenuChildren(
           links: currentLineLinks(),
-          isLoading: _paragraphCommentatorsCache.isLoading(state.book, index),
+          isLoading: _paragraphCommentatorsCache.isLoading(
+            state.book,
+            index,
+            endIndex: section?.end,
+          ),
           removeNikud: state.commentaryRemoveNikud,
           removePunctuation: state.commentaryRemovePunctuation,
           maxFontSize: widget.fontSize,
@@ -2017,7 +2034,10 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                     isLinksTabActive: widget.isLinksTabActive,
                   )
               ? buildOpenLinksPaneEntry(
-                  onTap: () => widget.onOpenSidebarTab!(kLinksTabIndex),
+                  onTap: () {
+                    if (section != null) _selectParagraphForContextMenu(index);
+                    widget.onOpenSidebarTab!(kLinksTabIndex);
+                  },
                 )
               : null,
           onOpenLink: (link) =>
@@ -2026,7 +2046,11 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
     final hasLinkItems =
         currentLineLinks().isNotEmpty ||
-        _paragraphCommentatorsCache.isLoading(state.book, index);
+        _paragraphCommentatorsCache.isLoading(
+          state.book,
+          index,
+          endIndex: section?.end,
+        );
 
     final entries = <AppContextMenuEntry>[];
     final source = SourceSelection.resolve(
@@ -2137,7 +2161,9 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     if (widget.isMainText) {
       entries.add(
         AppContextMenuEntry(
-          label: kParagraphCommentatorsMenuLabel,
+          label: section == null
+              ? kParagraphCommentatorsMenuLabel
+              : kSectionCommentatorsMenuLabel,
           icon: OtzariaIcons.book_24_regular,
           enabled: state.availableCommentators.isNotEmpty,
           childrenBuilder: () => _buildCommentatorsMenuItems(state, index),
@@ -2411,7 +2437,16 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     TextBookLoaded state,
     int index,
   ) {
-    final isLoading = _paragraphCommentatorsCache.isLoading(state.book, index);
+    final section = headingSectionRange(
+      tableOfContents: state.tableOfContents,
+      content: widget.content,
+      index: index,
+    );
+    final isLoading = _paragraphCommentatorsCache.isLoading(
+      state.book,
+      index,
+      endIndex: section?.end,
+    );
     final showOpenPane = shouldShowOpenCommentatorsPaneEntry(
       hasSelectedCommentators: state.activeCommentators.isNotEmpty,
       showCommentaryAsExpansionTiles: false,
@@ -2423,13 +2458,6 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       isCommentatorsTabActive: widget.isCommentatorsTabActive,
     );
 
-    // חלונית המפרשים נגזרת מ-selectedIndex; בלי הסנכרון הזה לחיצה ימנית על
-    // שורה רחוקה הייתה מציגה את המפרשים של השורה שנבחרה קודם בלחיצה שמאלית.
-    void selectClickedLine() {
-      if (!mounted || state.selectedIndex == index) return;
-      context.read<TextBookBloc>().add(UpdateSelectedIndex(index));
-    }
-
     return buildCommentatorsContextMenuChildren(
       getActiveCommentators: () => state.activeCommentators,
       availableCommentators: paragraphCommentators(
@@ -2437,27 +2465,35 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         content: widget.content,
         bookNotes: widget.isMainText ? state.bookNotes : null,
         paragraphIndex: index,
+        endIndex: section?.end,
         linksByLine: state.linksByLine,
         queriedCommentators: isLoading
             ? const <String>[]
-            : _paragraphCommentatorsCache.value(state.book, index),
+            : _paragraphCommentatorsCache.value(
+                state.book,
+                index,
+                endIndex: section?.end,
+              ),
       ),
       commentatorGroups: state.commentatorGroups,
       linksLoading: state.linksLoading || isLoading,
+      showAllLabel: section == null
+          ? 'הצג את כל המפרשים על פסקה זו'
+          : 'הצג את כל המפרשים על קטע זה',
       onOpenPane: showOpenPane && widget.onOpenCommentatorsPane != null
           ? () {
-              selectClickedLine();
+              _selectParagraphForContextMenu(index);
               widget.onOpenCommentatorsPane!();
             }
           : null,
       onSelectMultiple: showSelect
           ? () {
-              selectClickedLine();
+              _selectParagraphForContextMenu(index);
               widget.onOpenCommentatorsPaneWithFilter!();
             }
           : null,
       onCommentatorsChanged: (commentators, {required isAdding}) {
-        selectClickedLine();
+        _selectParagraphForContextMenu(index);
         context.read<TextBookBloc>().add(UpdateCommentators(commentators));
         if (isAdding) widget.onOpenCommentatorsPane?.call();
       },
@@ -2467,13 +2503,35 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     );
   }
 
-  void _prefetchParagraphCommentators(TextBookLoaded state, int index) {
+  void _selectParagraphForContextMenu(int index) {
+    if (!mounted) return;
+    final bloc = context.read<TextBookBloc>();
+    final state = bloc.state;
+    if (state is! TextBookLoaded) return;
+    final section = headingSectionRange(
+      tableOfContents: state.tableOfContents,
+      content: state.content,
+      index: index,
+    );
+    if (section != null) {
+      bloc.add(SelectHeadingSection(index));
+    } else if (state.selectedIndex != index) {
+      bloc.add(UpdateSelectedIndex(index));
+    }
+  }
+
+  void _prefetchParagraphCommentators(
+    TextBookLoaded state,
+    int index, {
+    int? endIndex,
+  }) {
     unawaited(
       _paragraphCommentatorsCache
           .prefetch(
             repository: context.read<TextBookBloc>().repository,
             book: state.book,
             paragraphIndex: index,
+            endIndex: endIndex,
           )
           .onError((error, stackTrace) {
             debugPrint('שגיאה בטעינת מפרשי הפסקה: $error\n$stackTrace');
@@ -3433,11 +3491,13 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                   _selectionLineEnd = null;
                   _selectionStartColumn = null;
                 });
-                context.read<TextBookBloc>().add(
-                  UpdateSelectedIndex(
-                    state.selectedIndices.contains(line) ? null : line,
-                  ),
-                );
+                if (state.selectedIndices.contains(line)) {
+                  context.read<TextBookBloc>().add(
+                    const UpdateSelectedIndex(null),
+                  );
+                } else {
+                  _selectParagraphForContextMenu(line);
+                }
               }
             : null,
         onCtrlClick: widget.isMainText

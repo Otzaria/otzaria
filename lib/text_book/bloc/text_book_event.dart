@@ -216,6 +216,11 @@ class UpdateSelectedIndex extends TextBookSelectionEvent {
   List<Object?> get props => [index, additive];
 }
 
+/// בוחר את כל טווח הכותרת לצורך מפרשים וקישורים, בלי לשנות את עוגני המקור.
+class SelectHeadingSection extends UpdateSelectedIndex {
+  const SelectHeadingSection(int index) : super(index);
+}
+
 /// בחירה מפורשת בתוצאת חיפוש; גם בחירה חוזרת באותה שורה היא ניווט חדש.
 class SelectSearchResult extends UpdateSelectedIndex {
   const SelectSearchResult(super.index) : assert(index != null);

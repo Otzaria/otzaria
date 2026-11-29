@@ -88,6 +88,7 @@ import 'package:otzaria/plugins/view/plugin_correction_paragraph.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_reveal_service.dart';
 import 'package:otzaria/plugins/models/plugin_book_identity.dart';
 import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
+import 'package:otzaria/text_book/utils/toc_section_range.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
     as inline_notes;
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
@@ -180,10 +181,12 @@ List<String> activatePreviewCommentator({
 List<Link> buildCombinedViewContextMenuLinksForParagraph({
   required Map<int, List<Link>> linksByLine,
   required int paragraphIndex,
+  int? endIndex,
   List<Link>? queriedLinks,
 }) => paragraphReferenceLinks(
   linksByLine: linksByLine,
   paragraphIndex: paragraphIndex,
+  endIndex: endIndex,
   queriedLinks: queriedLinks,
 );
 
@@ -1400,20 +1403,38 @@ class _CombinedViewState extends State<CombinedView> {
     }
 
     // גם לקישורים: linksByLine מכסה רק את חלון הטעינה סביב האזור הנראה.
-    _prefetchParagraphCommentators(state, paragraphIndex);
+    final section = headingSectionRange(
+      tableOfContents: state.tableOfContents,
+      content: state.content,
+      index: paragraphIndex,
+    );
+    _prefetchParagraphCommentators(
+      state,
+      paragraphIndex,
+      endIndex: section?.end,
+    );
+    if (section != null) {
+      _prefetchParagraphCommentators(state, paragraphIndex);
+    }
 
     List<Link> currentParagraphLinks() =>
         buildCombinedViewContextMenuLinksForParagraph(
           linksByLine: state.linksByLine,
           paragraphIndex: paragraphIndex,
+          endIndex: section?.end,
           queriedLinks: _paragraphCommentatorsCache.referenceLinks(
             state.book,
             paragraphIndex,
+            endIndex: section?.end,
           ),
         );
     final hasParagraphLinks =
         currentParagraphLinks().isNotEmpty ||
-        _paragraphCommentatorsCache.isLoading(state.book, paragraphIndex);
+        _paragraphCommentatorsCache.isLoading(
+          state.book,
+          paragraphIndex,
+          endIndex: section?.end,
+        );
     final isCommentatorsTabActive =
         widget.isCommentatorsTabActive?.call() ?? false;
     final shouldShowOpenPaneEntry = shouldShowOpenCommentatorsPaneEntry(
@@ -1431,6 +1452,7 @@ class _CombinedViewState extends State<CombinedView> {
       final isLoading = _paragraphCommentatorsCache.isLoading(
         state.book,
         paragraphIndex,
+        endIndex: section?.end,
       );
       return buildCommentatorsContextMenuChildren(
         getActiveCommentators: () => state.activeCommentators,
@@ -1439,13 +1461,21 @@ class _CombinedViewState extends State<CombinedView> {
           content: state.content,
           bookNotes: state.bookNotes,
           paragraphIndex: paragraphIndex,
+          endIndex: section?.end,
           linksByLine: state.linksByLine,
           queriedCommentators: isLoading
               ? const <String>[]
-              : _paragraphCommentatorsCache.value(state.book, paragraphIndex),
+              : _paragraphCommentatorsCache.value(
+                  state.book,
+                  paragraphIndex,
+                  endIndex: section?.end,
+                ),
         ),
         commentatorGroups: state.commentatorGroups,
         linksLoading: state.linksLoading || isLoading,
+        showAllLabel: section == null
+            ? 'הצג את כל המפרשים על פסקה זו'
+            : 'הצג את כל המפרשים על קטע זה',
         onOpenPane: shouldShowOpenPaneEntry
             ? () {
                 _selectParagraphForContextMenu(paragraphIndex);
@@ -1483,13 +1513,19 @@ class _CombinedViewState extends State<CombinedView> {
         isLoading: _paragraphCommentatorsCache.isLoading(
           state.book,
           paragraphIndex,
+          endIndex: section?.end,
         ),
         removeNikud: state.commentaryRemoveNikud,
         removePunctuation: state.commentaryRemovePunctuation,
         maxFontSize: widget.textSize,
         openPaneEntry: showOpenLinksPaneEntry
             ? buildOpenLinksPaneEntry(
-                onTap: () => widget.onOpenLinksPane?.call(),
+                onTap: () {
+                  if (section != null) {
+                    _selectParagraphForContextMenu(paragraphIndex);
+                  }
+                  widget.onOpenLinksPane?.call();
+                },
               )
             : null,
         onOpenLink: (link) => openLinkTarget(link, _openTab),
@@ -1537,7 +1573,9 @@ class _CombinedViewState extends State<CombinedView> {
             : () => widget.openLeftPaneTab(1),
       ),
       AppContextMenuEntry(
-        label: kParagraphCommentatorsMenuLabel,
+        label: section == null
+            ? kParagraphCommentatorsMenuLabel
+            : kSectionCommentatorsMenuLabel,
         icon: OtzariaIcons.book_24_regular,
         enabled: state.availableCommentators.isNotEmpty,
         childrenBuilder: buildCommentatorChildren,
@@ -1642,14 +1680,16 @@ class _CombinedViewState extends State<CombinedView> {
 
   void _prefetchParagraphCommentators(
     TextBookLoaded state,
-    int paragraphIndex,
-  ) {
+    int paragraphIndex, {
+    int? endIndex,
+  }) {
     unawaited(
       _paragraphCommentatorsCache
           .prefetch(
             repository: context.read<TextBookBloc>().repository,
             book: state.book,
             paragraphIndex: paragraphIndex,
+            endIndex: endIndex,
           )
           .onError((error, stackTrace) {
             debugPrint('שגיאה בטעינת מפרשי הפסקה: $error\n$stackTrace');
@@ -1658,10 +1698,18 @@ class _CombinedViewState extends State<CombinedView> {
   }
 
   void _selectParagraphForContextMenu(int paragraphIndex) {
+    if (!mounted) return;
     _currentSelectedIndex.value = paragraphIndex;
-
     final state = _textBookBloc.state;
-    if (state is TextBookLoaded && state.selectedIndex != paragraphIndex) {
+    if (state is! TextBookLoaded) return;
+    final section = headingSectionRange(
+      tableOfContents: state.tableOfContents,
+      content: state.content,
+      index: paragraphIndex,
+    );
+    if (section != null) {
+      _addTextBookEventIfOpen(SelectHeadingSection(paragraphIndex));
+    } else if (state.selectedIndex != paragraphIndex) {
       _addTextBookEventIfOpen(UpdateSelectedIndex(paragraphIndex));
     }
   }
@@ -2905,7 +2953,7 @@ class _CombinedViewState extends State<CombinedView> {
                     _addTextBookEventIfOpen(const UpdateSelectedIndex(null));
                     return;
                   }
-                  _addTextBookEventIfOpen(UpdateSelectedIndex(line));
+                  _selectParagraphForContextMenu(line);
                   if (widget.showCommentaryAsExpansionTiles &&
                       _hasCommentaries(state, line)) {
                     _revealCommentaryCardBelow(line);
