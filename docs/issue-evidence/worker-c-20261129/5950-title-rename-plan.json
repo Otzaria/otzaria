@@ -1,17 +1,23 @@
 {
   "issue": 5950,
   "assigned_at": "2026-11-29T21:26:10Z",
-  "status": "wip_app_production_source_rename_contract_under_review",
-  "app_head": "444cc666ce71b5323a0975a258aaf6c1ce503842",
+  "status": "app Draft published; data candidate under peer review",
+  "app_head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
   "app_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
   "app_branch": "codex/5950-responsa-title-compat-wip",
   "source_path": "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/אחרונים/מהרם לובלין.txt",
   "source_blob": "826fddc249a17e0d1e82f081929acdf5a490c44e",
   "target_title": "שו״ת מהר״ם לובלין",
   "book_id": 6292,
-  "tests": "not yet written or run",
+  "tests": {
+    "written": 20,
+    "executed": false,
+    "files": 3,
+    "peer_review": "pending",
+    "support_parent": "f4bdfd8e353acaed169c5227c33b07343750d637"
+  },
   "data_published": false,
-  "updated_at": "2026-11-29 22:03:20 UTC",
+  "updated_at": "2026-11-29 22:36:40 UTC",
   "source_display_title": "מהר״ם לובלין",
   "proposed_source_filename": "שות מהרם לובלין.txt",
   "source_findings": {
@@ -32,5 +38,38 @@
   },
   "app_files": 4,
   "app_review_requested": "worker_b; deferred behind6348",
-  "app_tests": "not yet written or run"
+  "app_tests": "not yet written or run",
+  "peer_review": {
+    "reviewer": "worker_b",
+    "commit": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+    "scope": "4 production files and 20 new regression cases",
+    "result": "clean static review; not executed"
+  },
+  "data_head": "2edfc9e826927b399b97d37cf06cefc9ff7a4c4e",
+  "data_branch": "codex/5950-maharam-lublin-responsa",
+  "data_base": "6d8bb7fbe5ed0de1672a6352acaf41a6d3c43bd7",
+  "data_status": "WIP: peer review pending, canonical/link follow plan to verify through existing CI",
+  "identity_event": {
+    "id": 6657,
+    "kind": "rename",
+    "old": {
+      "bookName": "מהר״ם לובלין",
+      "authorName": ""
+    },
+    "new": {
+      "bookName": "שו״ת מהר״ם לובלין",
+      "authorName": ""
+    },
+    "commit": "5424a67fbfa5b83331b4031dc3a3d8ea2263b71e"
+  },
+  "app_pr": 6361,
+  "data_static_proof": {
+    "files": 6,
+    "renamed_source_changes": 0,
+    "book_info_cells": 1,
+    "description_cells": 1,
+    "metadata_titles": 1,
+    "lock_keys": 2,
+    "app_tests": 20
+  }
 }

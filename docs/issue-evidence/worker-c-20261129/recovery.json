@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29 22:03:20 UTC",
+  "updated_at": "2026-11-29 22:36:40 UTC",
   "queue": [
     6194,
     6174,
@@ -61,7 +61,10 @@
   ],
   "executor": {
     "status": "unavailable",
-    "note": "Do not claim pending local validation completed. GitHub API remains available."
+    "note": "Do not claim pending local validation completed. GitHub API remains available.",
+    "latest_probe_result": "After environment/tool update: exec-server rejected request (-32603): No such file or directory (os error 2)",
+    "recorded_at": "2026-11-29 22:36:40 UTC",
+    "no_bootstrap": true
   },
   "publication_policy": "No new PR without complete fixing scope, meaningful validation, peer review and full final-head CI; no merging or issue closure.",
   "outcomes": {
@@ -1363,8 +1366,8 @@
     "5950": {
       "issue": 5950,
       "assigned_at": "2026-11-29T21:26:10Z",
-      "status": "wip_app_production_source_rename_contract_under_review",
-      "app_head": "444cc666ce71b5323a0975a258aaf6c1ce503842",
+      "status": "app_draft_ci_data_review",
+      "app_head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
       "app_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
       "app_branch": "codex/5950-responsa-title-compat-wip",
       "source_path": "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/אחרונים/מהרם לובלין.txt",
@@ -1394,7 +1397,10 @@
       },
       "app_files": 4,
       "app_review_requested": "worker_b; deferred behind6348",
-      "app_tests": "not yet written or run"
+      "app_tests": "not yet written or run",
+      "app_pr": 6361,
+      "data_head": "2edfc9e826927b399b97d37cf06cefc9ff7a4c4e",
+      "plan": "5950-title-rename-plan.json"
     },
     "5984": {
       "issue": 5984,
@@ -2562,7 +2568,7 @@
     },
     "6308": {
       "issue": 6308,
-      "status": "draft_fixture_delta_under_peer_review_manual_windows_word_gate",
+      "status": "Draft: Flutter complete; final auxiliary workflow and native Windows-to-Word acceptance pending",
       "assignee": "yom-chadash",
       "assignmentEventUtc": "2026-11-29T19:55:26Z",
       "issueUrl": "https://github.com/Otzaria/otzaria/issues/6308",
@@ -2979,7 +2985,7 @@
         "treeEquality": true
       },
       "updated_at": "2026-11-29 22:03:20 UTC",
-      "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+      "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
       "unpublished_fixture_fix": "e55c1fb1d12a45686540de99efb5406472674153",
       "ci": {
         "flutter": 46313532318,
@@ -2999,7 +3005,8 @@
         "required": "Windows native drag into Word before Ready",
         "evidence": "not supplied",
         "ci_is_not_hardware_evidence": true
-      }
+      },
+      "plan": "6308-selection-drag-plan.json"
     }
   },
   "completed_pr": {
@@ -3597,6 +3604,19 @@
         "localExecution": false,
         "externalClaimsAttribution": "External author's Linux local tests and overlap integration are preserved in PR body and not represented as C local runs."
       }
+    },
+    "latest_worker_c_update": {
+      "at": "2026-11-29 22:36:40 UTC",
+      "pr6361": {
+        "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+        "status": "Draft; CI queued"
+      },
+      "pr6348": {
+        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+        "flutter": "success",
+        "gate": "Native Windows→Word not supplied"
+      },
+      "next_issue": 6029
     }
   },
   "secondary_queue": {
@@ -10120,7 +10140,7 @@
     "5950": {
       "issue": 5950,
       "assigned_at": "2026-11-29T21:26:10Z",
-      "status": "wip_app_production_source_rename_contract_under_review",
+      "status": "in_progress",
       "app_head": "444cc666ce71b5323a0975a258aaf6c1ce503842",
       "app_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
       "app_branch": "codex/5950-responsa-title-compat-wip",
@@ -10151,7 +10171,9 @@
       },
       "app_files": 4,
       "app_review_requested": "worker_b; deferred behind6348",
-      "app_tests": "not yet written or run"
+      "app_tests": "not yet written or run",
+      "app_pr": 6361,
+      "data_head": "2edfc9e826927b399b97d37cf06cefc9ff7a4c4e"
     },
     "6288": {
       "issue": 6288,

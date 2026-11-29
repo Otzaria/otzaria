@@ -1,6 +1,6 @@
 {
   "issue": 6308,
-  "status": "draft_fixture_delta_under_peer_review_manual_windows_word_gate",
+  "status": "Draft: Flutter complete; final auxiliary workflow and native Windows-to-Word acceptance pending",
   "assignee": "yom-chadash",
   "assignmentEventUtc": "2026-11-29T19:55:26Z",
   "issueUrl": "https://github.com/Otzaria/otzaria/issues/6308",
@@ -410,32 +410,133 @@
     "provided": false
   },
   "externalDelta": {
-    "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
-    "parent": "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
-    "scope": "nine exact CI formatter outputs plus one redundant import removal",
-    "identicalToPreparedUnpublishedCommit": "8d426d494ac82bb18dd2c8b9f5f0b501b48946fd",
-    "treeEquality": true
+    "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+    "parent": "e55c1fb1d12a45686540de99efb5406472674153",
+    "scope": "One protection fixture, 40/41/50 lines in both readers; no production change",
+    "local_test_claim": "External author reports 71 tests and pre-commit; not our execution"
   },
-  "updated_at": "2026-11-29 22:03:20 UTC",
-  "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+  "updated_at": "2026-11-29 22:36:40 UTC",
+  "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
   "unpublished_fixture_fix": "e55c1fb1d12a45686540de99efb5406472674153",
   "ci": {
-    "flutter": 46313532318,
-    "qa": 46313532445,
-    "qa_result": "success",
-    "flutter_result": "failure",
-    "failed_jobs": [
-      141505139859,
-      141505139931
+    "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+    "flutter_run": 46316168913,
+    "flutter_result": "success",
+    "drag_cases": 33,
+    "printing_cases": 11,
+    "alt_arrow_regression": "passed",
+    "jobs": [
+      {
+        "id": 141513518385,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "id": 141513518634,
+        "name": "Analyze",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "id": 141513573709,
+        "name": "Test (Windows)",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "id": 141513573750,
+        "name": "Detect native changes",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "id": 141513573751,
+        "name": "Build (Windows)",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "id": 141513573771,
+        "name": "Build (Linux)",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "id": 141513573776,
+        "name": "Goldens (Windows)",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "id": 141513573836,
+        "name": "Test (shard 4/5)",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "id": 141513573858,
+        "name": "Test (shard 3/5)",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "id": 141513573861,
+        "name": "Test (shard 2/5)",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "id": 141513573895,
+        "name": "Test (shard 1/5)",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "id": 141513573918,
+        "name": "Test (shard 0/5)",
+        "status": "completed",
+        "result": "success"
+      },
+      {
+        "id": 141514691584,
+        "name": "Native updater and download assistant (macOS)",
+        "status": "completed",
+        "result": "skipped"
+      },
+      {
+        "id": 141514692346,
+        "name": "Native updater and download assistant (Linux)",
+        "status": "completed",
+        "result": "skipped"
+      },
+      {
+        "id": 141520021964,
+        "name": "CI result",
+        "status": "completed",
+        "result": "success"
+      }
     ],
-    "failed_assertions": 3,
-    "diagnosis": "SelectionArea exact-type ancestor misses subclass; two copy guard fixtures expected live selection loss, which this feature deliberately prevents. Candidate changes tests only and adds copy-limit notice plus actual range equality.",
-    "reviewer": "worker_b"
+    "built_in_retries": [
+      {
+        "job": 141513573836,
+        "file": "test/data_providers/books_cache_catalog_seed_test.dart",
+        "initial_failure": "Future already completed at countReads:135",
+        "retry_passed": 8
+      },
+      {
+        "job": 141513573858,
+        "file": "test/semantic_search/semantic_compact_pardes_test.dart",
+        "initial_failure": "semantic-data-model-choice missing at line220",
+        "retry_passed": 7
+      }
+    ]
   },
   "manual_acceptance_gate": {
     "comment": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038",
     "required": "Windows native drag into Word before Ready",
     "evidence": "not supplied",
     "ci_is_not_hardware_evidence": true
-  }
+  },
+  "peer_review": "worker_b read delta plus ensureCopyAllowed/threshold, clean; no execution"
 }
