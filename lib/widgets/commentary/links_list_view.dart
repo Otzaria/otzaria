@@ -1,6 +1,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -403,11 +404,13 @@ class _LinksListViewState extends State<LinksListView> {
     String chipLabel(String key) =>
         CommentaryService.chipKeyLabel(key, openBookTitle: openBookTitle);
     final linksList = _buildLinksList(links, effectiveTypes, openBookTitle);
+    final density = AppDensity.of(context);
+    final isCompact = density.isCompact;
     return Column(
       children: [
         // שדה חיפוש
         Padding(
-          padding: const EdgeInsets.all(8.0),
+          padding: EdgeInsets.all(density.spacing(AppTokens.spaceSM)),
           child: Column(
             children: [
               Row(
@@ -430,7 +433,9 @@ class _LinksListViewState extends State<LinksListView> {
               ),
               if (_searchQuery.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: 8.0),
+                  padding: EdgeInsets.only(
+                    top: density.spacing(AppTokens.spaceSM),
+                  ),
                   child: Row(
                     children: [
                       Checkbox(
@@ -490,7 +495,15 @@ class _LinksListViewState extends State<LinksListView> {
           const SizedBox(height: AppTokens.spaceSM),
         ],
         // תוכן הקישורים
-        Expanded(child: linksList),
+        Expanded(
+          child: ListTileTheme.merge(
+            // מצומצם: הריווח האנכי של כותרת הפריט (ברירת המחדל של M3 היא 8),
+            // וגובה מינימלי לפי יעד הלחיצה של הפלטפורמה (ברירת המחדל 72).
+            minVerticalPadding: isCompact ? AppTokens.space2XS : null,
+            minTileHeight: isCompact ? AppDensity.minTapTarget(context) : null,
+            child: linksList,
+          ),
+        ),
       ],
     );
   }
@@ -874,6 +887,7 @@ class _LinksListViewState extends State<LinksListView> {
             )?.readState(context, identifier: instanceKey)
             as bool?;
     final isExpanded = _expanded[instanceKey] ?? restoredExpanded ?? false;
+    final density = AppDensity.of(context);
     return ExpansionTile(
       // אין צורך לשמור ב-PageStorage מצב נפרד לכל פתיחה כפויה.
       key: _forcedOpen.containsKey(instanceKey)
@@ -998,9 +1012,9 @@ class _LinksListViewState extends State<LinksListView> {
       children: [
         if (isExpanded)
           Padding(
-            padding: const EdgeInsets.symmetric(
+            padding: EdgeInsets.symmetric(
               horizontal: 16.0,
-              vertical: 8.0,
+              vertical: density.spacing(AppTokens.spaceSM),
             ),
             child: AppFutureBuilder<String>(
               future: _contentCache[contentKey],
