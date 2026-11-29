@@ -1,0 +1,75 @@
+"""Loads and validates tool/signing/policy.json.
+
+Validation is strict on purpose: a typo in the policy must fail the build, not
+quietly weaken it. stdlib only, so it runs on every runner without setup.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from .provider import SigningError
+
+POLICY_PATH = Path(__file__).resolve().parent.parent / "policy.json"
+
+PLATFORMS = ("windows", "macos", "linux", "android", "release_manifest")
+# Providers the pipeline knows today, per platform. A future provider is added
+# here together with its implementation (docs/security/certificate-migration.md).
+KNOWN_PROVIDERS = {
+    "windows": {"self_signed", "trusted_cloud", "trusted_local"},
+    "macos": {"self_signed", "apple_developer_id"},
+    "linux": {"openpgp"},
+    "android": {"existing_keystore"},
+    "release_manifest": {"openpgp"},
+}
+ENFORCEMENT_MODES = ("report", "enforce")
+
+
+def load_policy(path: Path = POLICY_PATH) -> dict[str, Any]:
+    with open(path, "r", encoding="utf-8") as handle:
+        policy = json.load(handle)
+    validate_policy(policy)
+    return policy
+
+
+def validate_policy(policy: dict[str, Any]) -> None:
+    problems: list[str] = []
+    if policy.get("schemaVersion") != 1:
+        problems.append("schemaVersion must be 1")
+
+    publisher = policy.get("publisher", {})
+    for field in ("commonName", "organization", "country", "website", "contact"):
+        if not publisher.get(field):
+            problems.append(f"publisher.{field} is missing")
+
+    signing = policy.get("signing", {})
+    for platform in PLATFORMS:
+        entry = signing.get(platform)
+        if not isinstance(entry, dict):
+            problems.append(f"signing.{platform} is missing")
+            continue
+        provider = entry.get("provider")
+        if provider not in KNOWN_PROVIDERS[platform]:
+            problems.append(
+                f"signing.{platform}.provider {provider!r} is not one of {sorted(KNOWN_PROVIDERS[platform])}"
+            )
+        # Windows and macOS identities are named; Android keeps its existing key.
+        if platform in ("windows", "macos") and not entry.get("identity"):
+            problems.append(f"signing.{platform}.identity is missing")
+    extra = set(signing) - set(PLATFORMS)
+    if extra:
+        problems.append(f"signing has unknown entries: {sorted(extra)}")
+
+    enforcement = policy.get("enforcement", {})
+    if enforcement.get("mode") not in ENFORCEMENT_MODES:
+        problems.append(f"enforcement.mode must be one of {ENFORCEMENT_MODES}")
+    if enforcement.get("allowFallbackToWeakerProvider") is not False:
+        problems.append("enforcement.allowFallbackToWeakerProvider must be false")
+
+    days = policy.get("expiryWarningDays")
+    if not (isinstance(days, list) and days and all(isinstance(d, int) and d > 0 for d in days)):
+        problems.append("expiryWarningDays must be a non-empty list of positive integers")
+
+    if problems:
+        raise SigningError("invalid signing policy:\n  - " + "\n  - ".join(problems))
