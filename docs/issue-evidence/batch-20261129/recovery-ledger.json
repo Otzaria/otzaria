@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 22:42:10 UTC",
+  "as_of_utc": "2026-11-29 22:46:20 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -9219,6 +9219,18 @@
         },
         "attempt": 1,
         "status": "Draft, actual current-head CI pending; Windows→Word manual gate remains"
+      },
+      "ci_complete_ready_blocked": {
+        "as_of": "2026-11-29 22:45:38 UTC",
+        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+        "checks": {
+          "success": 39,
+          "skipped": 3
+        },
+        "total": 42,
+        "source": "Root fresh metadata/checks and worker_c full9workflow audit",
+        "reason": "Explicit Windows→Word actual manual acceptance remains missing",
+        "source_url": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038"
       }
     },
     {
@@ -9313,6 +9325,16 @@
         "head": "6c27d1482128ddf408f54bbd05103adcfdccea76",
         "observation": "Workflows nowattempt2 without head change; not initiated by our agents/root",
         "cause": "Not inferred"
+      },
+      "latest_ci_observation": {
+        "as_of": "2026-11-29 22:46:20 UTC",
+        "head": "6c27d1482128ddf408f54bbd05103adcfdccea76",
+        "source": "worker_b actual QA logs",
+        "status": "QA846pass+1skip;17new UI cases failed in setUp before execution",
+        "failure": "UNIQUE constraint tocText.text: identical two headings reinserted for three books",
+        "repair_plan": "Share two tocText rows and retain distinct per-book tocEntry rows; preserve all references/ranges/assertions",
+        "formatter": "Three exact formatter files to combine after review",
+        "ui_cases_executed_successfully": 0
       }
     },
     {
@@ -9386,6 +9408,46 @@
           }
         ],
         "overlaps": []
+      }
+    },
+    {
+      "repo": "Otzaria/otzaria-library",
+      "number": 1821,
+      "title": "ספר התשובות: שינוי השם לשו״ת מהר״ם לובלין ושימור הזהות",
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1821",
+      "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
+      "branch": "codex/5950-maharam-lublin-responsa",
+      "base": "main",
+      "baseSha": "408615fd71142365700f785f20d05b16fdc09552",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_c",
+      "related_issues": [
+        5950
+      ],
+      "scope": "Rename Dicta Maharam Lublin source with identical blob; focused canonical metadata/identity/lock updates preserve bookID6292",
+      "files": 6,
+      "feature_files": 6,
+      "review": "Worker A reviewed6files clean; current main integrated with all6feature blobs preserved",
+      "source_blob": "826fddc249a17e0d1e82f081929acdf5a490c44e",
+      "validation": {
+        "status": "Actual CI and canonical rename plan verification pending; no source-content or local runtime claim"
+      },
+      "pending": true,
+      "coordination": {
+        "app_pr": 6361,
+        "requirement": "Compatible consumers must be available before new catalog publication",
+        "cross_linked": true
+      },
+      "created_observation": {
+        "as_of": "2026-11-29 22:45:38 UTC",
+        "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
+        "draft": true,
+        "labels": [
+          "run-ci"
+        ]
       }
     }
   ],
@@ -16337,10 +16399,10 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 22:34:51 UTC",
-    "managed_total": 69,
+    "as_of": "2026-11-29 22:45:38 UTC",
+    "managed_total": 70,
     "open_ready": 43,
-    "open_draft": 7,
+    "open_draft": 8,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
@@ -16378,6 +16440,11 @@
         "repo": "Otzaria/otzaria",
         "number": 6361,
         "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5"
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "number": 1821,
+        "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a"
       }
     ],
     "no_configured_checks": [
@@ -16396,18 +16463,54 @@
         "repo": "Otzaria/otzaria",
         "number": 6334,
         "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
-        "reason": "Explicit project QA requires Windows11 touch hardware, base alignment and relevant overlap resolution",
-        "source_url": "https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951"
+        "reason": {
+          "type": "explicit_project_QA_before_Ready",
+          "source_url": "https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951",
+          "author": "dudua99",
+          "author_association": "MEMBER",
+          "created_at": "2026-11-29T20:05:00Z",
+          "verified_by_root_at": "2026-11-29 20:49:01 UTC",
+          "requirements": [
+            "Current-head complete CI and clean formatting",
+            "Clean base alignment after6290",
+            "Resolve relevant6309/5740 overlaps",
+            "Windows11 hardware touch verification with protected text"
+          ],
+          "available_evidence": "External contributor reports local combined tests and merge-tree analysis; preserve attribution and exact scope, no own local/hardware claim",
+          "unavailable_evidence": "Windows11 physical touch verification",
+          "decision": "Finish authorized implementation and CI, retain Draft until explicit acceptance requirements met; continue remaining issue campaign. No merge or base-change bypass authorized."
+        }
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6348,
+        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+        "reason": {
+          "type": "explicit_project_QA_before_Ready",
+          "source_url": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038",
+          "author": "dudua99",
+          "author_association": "MEMBER",
+          "created_at": "2026-11-29T21:37:14Z",
+          "verified_by_root_at": "2026-11-29 21:45:01 UTC",
+          "requirements": [
+            "Full current-head Flutter3.47.9 CI",
+            "Actual Windows-to-Word native drag verification"
+          ],
+          "unavailable_evidence": "Real Windows/Word interaction not performed in available environment",
+          "decision": "Complete implementation and available CI; keep manual acceptance requirement explicit, continue other work; no own attribution of external local checks"
+        }
       }
     ],
     "active_ci_repair": [
       6341,
-      6358
+      6358,
+      6359
     ],
     "new_pr_ci_pending": [
       6358,
       6359,
-      6361
+      6361,
+      1821
     ]
   },
   "outside_queue_outcomes": {
@@ -16949,7 +17052,7 @@
       "assignment_event": 37635620548,
       "preflight": "Fresh open/unassigned/no open PR",
       "scope": "Maharam Lublin data rename and multi-stage official-title alias compatibility, preserving ID6292 against old/new database versions",
-      "status": "App Draft6361 published; data2edfc under A review before separate PR",
+      "status": "App6361 and data1821 Drafts published; coordinated CI validation pending",
       "head_prefix": "444cc666",
       "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
       "new_cases_prepared": 20,
@@ -16972,7 +17075,9 @@
         "status": "Peer review/actual CI pending"
       },
       "pr": 6361,
-      "pr_head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5"
+      "pr_head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+      "data_pr": 1821,
+      "data_head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a"
     },
     "worker_a_6328": {
       "issue": 6328,
@@ -17012,8 +17117,9 @@
       "owner": "worker_b",
       "claimed_at": "2026-11-29T22:27:53Z",
       "assignee": "yom-chadash",
-      "status": "Claimed after fresh open/unassigned/no covering PR check; scoped implementation starts",
-      "scope": "Explicit action into general settings through existing protected navigation; preserve existing local hide behavior"
+      "status": "Production and translation WIP backed up; tests being prepared; no PR",
+      "scope": "Explicit action into general settings through existing protected navigation; preserve existing local hide behavior",
+      "head_prefix": "8d36b98d"
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
@@ -26017,6 +26123,16 @@
           ]
         }
       }
+    },
+    "windows_crash_visibility_candidate": {
+      "commit": "8bc0f1c5c7529a9cb1553c42079771219dc222d7",
+      "base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "files": 2,
+      "language": "PowerShell",
+      "new_assertions_prepared": 24,
+      "review": "worker_c pending",
+      "execution": "Not yet executed",
+      "scope": "Failure-only bounded diagnostics summary and cdb/error tails; no runner/workflow/exit-code/timeout/collection change; observability, not proven crash fix"
     }
   },
   "website_pr_file_coverage": {
