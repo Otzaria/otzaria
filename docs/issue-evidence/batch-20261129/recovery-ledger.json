@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 09:49:23 UTC",
+  "as_of_utc": "2026-11-29 10:09:10 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
   "managed_prs": [
@@ -15,7 +15,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 25,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -28,7 +31,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 25,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -41,7 +47,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 39,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -54,7 +63,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 24,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -67,7 +79,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 32,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -80,7 +95,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 39,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -93,7 +111,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 23,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -106,7 +127,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 24,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -119,7 +143,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 25,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -132,7 +159,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 25,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -145,7 +175,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 24,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -158,7 +191,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 39,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -171,7 +207,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 24,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -184,7 +223,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 24,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -197,7 +239,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 24,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -210,7 +255,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 25,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -223,7 +271,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 24,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -236,7 +287,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 24,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -249,7 +303,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 25,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -262,7 +319,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 24,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -275,7 +335,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 23,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -288,7 +351,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 23,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -301,7 +367,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 54,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -314,7 +383,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 23,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -327,7 +399,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 23,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -340,7 +415,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 2,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/flutter-quill",
@@ -353,7 +431,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 0,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -366,7 +447,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 24,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -379,7 +463,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 24,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/SeforimLibrary",
@@ -392,7 +479,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 6,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -405,7 +495,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 23,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -418,7 +511,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 25,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -431,7 +527,10 @@
       "state": "open",
       "draft": false,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": 24,
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -442,9 +541,32 @@
       "branch": "codex/fix-6129-index-storage-explanation-20261129",
       "base": "dev",
       "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true,
+      "checks": 24,
+      "pending": [],
+      "bad": []
+    },
+    {
+      "repo": "Otzaria/SeforimLibrary",
+      "number": 164,
+      "title": "fix(announce): השמעת ספרים חדשים לפני ספרים שהשתנו",
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/164",
+      "head": "6758ee7d113fad081174c78b731640ff75480d3c",
+      "branch": "codex/fix-5323-yemot-playback-order-20261129",
+      "base": "otzaria",
+      "state": "open",
       "draft": true,
       "merged": false,
-      "mergeable": true
+      "mergeable": true,
+      "checks": null,
+      "pending": [
+        "CI - Tests 46250656047"
+      ],
+      "bad": [],
+      "issue": 5323,
+      "scope": "Subitem 2: TTS playback order and legacy resume compatibility"
     }
   ],
   "initial_issue_snapshot": [
@@ -4835,62 +4957,1428 @@
   },
   "queue_outcomes": {
     "worker_a": {
+      "5323": {
+        "status": "research_concrete_yemot_group_order_fix",
+        "issue": "https://github.com/Otzaria/otzaria/issues/5323",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/5323#issuecomment-7244681589",
+        "finding": "Playback uses descending numeric names; groups currently allocated ascending desired group order, causing changed before new. Section2 can be fixed in upload_plan with resume-plan compatibility. Section1 needs actual software-extension configuration;3/4 explicitly excluded.",
+        "next": "Read current SeforimLibrary instructions/tests/workflows/openPRs; candidate isolated Python fix validated by existing CI if executor remains unavailable."
+      },
+      "5593": {
+        "status": "excluded_assigned",
+        "issue": "https://github.com/Otzaria/otzaria/issues/5593",
+        "assignees": [
+          "Y-PLONI"
+        ],
+        "finding": "Live assigned issue is outside user's unassigned-issues scope; no implementation taken."
+      },
+      "5750": {
+        "status": "resume_covered_by_existing_pr_install_claim_unproven",
+        "issue": "https://github.com/Otzaria/otzaria/issues/5750",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5750#issuecomment-7141653177",
+          "https://github.com/Otzaria/otzaria/pull/4790"
+        ],
+        "existing_pr_head": "d95a4c740343785dd02af26d7d98a5830b3c64ac",
+        "finding": "Live4790 remains open Ready, mergeable=false, explicitly schedules deferred startup resume with consent/pause/offline gates. Existing work owns resume fix. Reporter has not answered first-install vs previous installation/results question; installed-status symptom not proven.",
+        "next": "No duplicate resume PR. Existing author needs integration/rebase; retest status with precise installation state."
+      },
+      "5799": {
+        "status": "research_bold_only_search_contract",
+        "issue": "https://github.com/Otzaria/otzaria/issues/5799",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/5799",
+        "finding": "Specific feature request to restrict search to bold DH/headings, no research comments. Requires determining indexed formatting/line_dh capabilities and preserving matching/pagination, not hiding nonbold cards after paginated search.",
+        "next": "Read current engine/app contracts and define query/index scope; not skipped for size or lack of existing audit."
+      },
+      "5882": {
+        "status": "blocked_ambiguous_missing_taamim",
+        "issue": "https://github.com/Otzaria/otzaria/issues/5882",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/5882#issuecomment-7100862243",
+        "finding": "Only request says cantillation 'like at beginning of Chumash'; no book/passage or whether verse marks vs cantillation reference table. Maintainer asked what/where, no response.",
+        "next": "Identify requested source/display/example; no guess that removeTaamim profile is faulty."
+      },
+      "5902": {
+        "status": "blocked_missing_books_and_scroll_transition",
+        "issue": "https://github.com/Otzaria/otzaria/issues/5902",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5902#issuecomment-7108926301",
+          "https://github.com/Otzaria/otzaria/issues/5902#issuecomment-7242649602"
+        ],
+        "finding": "Upper and bottom panes share sync path; differing commentator link density/selected source could explain but not prove symptom. Maintainer requested exact books; still no names or two source locations.",
+        "next": "Reproduce same commentator upper/bottom with real links for supplied transition; preserve manual-scroll guard. Do not change timing speculatively."
+      },
+      "5908": {
+        "status": "blocked_ambiguous_view_action",
+        "issue": "https://github.com/Otzaria/otzaria/issues/5908",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/5908#issuecomment-7242649143",
+        "finding": "Research validates distinct MishnahBerurah/BiurHalakhah identities and first-paragraph source data, and no misleading public PDF pairing. Report lacks action/button/location distinguishing text page-shape from switching PDF edition.",
+        "next": "Need before/after action and siman/seif; if PDF exact edition/path. No speculative change to base-book relation or PDF mapping."
+      },
+      "5922": {
+        "status": "blocked_pdf_and_failing_link_identity",
+        "issue": "https://github.com/Otzaria/otzaria/issues/5922",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/5922#issuecomment-7242665329",
+        "finding": "Pinned-source research proves27/27 Rashi Berakhot3b texts and consumer reads are present. Historical screenshot numbering differs from current schema. Missing exact PDF/edition, mapping, library version and failing link source/path2/index2 prevent choosing mapping vs provider fix.",
+        "next": "Compare exact failing card on actual selected database and its text-source counterpart; do not guess PDF or delete links."
+      },
+      "5938": {
+        "status": "viable_download_error_visibility_fix",
+        "issue": "https://github.com/Otzaria/otzaria/issues/5938",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/5938#issuecomment-7242664994",
+        "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+        "finding": "Live dialog still places EmptyLibraryError after target/storage components inside a scrollable body. Confirm already dispatches DownloadLibraryRequested and loading disables duplicate confirm. Visible-error regression can be constructed in a short dialog without knowing original network failure.",
+        "next": "Keep error/status visible on short dialog, test immediate/delayed failure and Enter/retry, preserve target/partials. Refs only unless actual private download failure is identified. Await UI runtime/screenshots."
+      },
+      "5969": {
+        "status": "related_fix_merged_but_report_coverage_unproven",
+        "issue": "https://github.com/Otzaria/otzaria/issues/5969",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5969#issuecomment-7135577894",
+          "https://github.com/Otzaria/otzaria/pull/5833"
+        ],
+        "finding": "Live PR5833 is merged since2026-11-24T19:40:25Z, head d18e7db772097c426582d08f111a7fe75e97d02c. It changes matchFractionInLine to prefer complete phrase over partial first hit; no exact personal file/query/result from5969 proves same root cause. Old audit's active-PR status is stale.",
+        "next": "Retest exact sample on build containing5833; separately inspect loss of per-occurrence offset for repeated full matches. Do not declare issue fixed from related merge alone."
+      },
+      "5999": {
+        "status": "blocked_private_event_report_and_windows_reproduction",
+        "issue": "https://github.com/Otzaria/otzaria/issues/5999",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/5999#issuecomment-7242593560",
+        "finding": "Screenshot symptom is known; actual windows.open/windows.events/slot record is in administrator report unavailable through public GitHub. Code already instruments firstFrame/reveal/timeout. Cannot select bootstrap, reveal or repaint fix from white surface alone; Groupy remains hypothesis.",
+        "next": "Read already-submitted diagnostic report with authorized access and reproduce Windows timing/DPI; no duplicate report request or speculative early show."
+      },
+      "6005": {
+        "status": "blocked_missing_verified_source_transcription",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6005",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/6005#issuecomment-7242597488",
+        "finding": "Research traced pinned export to II/EvenHaEzer=[] and generator legitimately drops empty node. Completing a heading alone cannot restore absent responsa. Need verified edition transcription plus siman/paragraph mapping and persistent generator input; preserve existing IDs and links.",
+        "next": "Check authoritative current source for completed text; source acquisition/editing required, not a renderer change."
+      },
+      "6009": {
+        "status": "existing_navigation_with_missing_input_reproduction",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6009",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/6009#issuecomment-7186962745",
+        "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+        "finding": "Current text and PDF commentator tabs provide previous/next major and minor callbacks and shortcuts, with chapter-boundary tests for text. Maintainer asked exact input (PageDown/wheel/arrows/toolbar) and version; no answer. Cannot infer whether absent wheel auto-advance or broken explicit button is intended.",
+        "next": "Reproduce specified input/book/view when available; no speculative auto-advance policy."
+      },
+      "6014": {
+        "status": "mixed_request_reproduction_and_sync_contract_research",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6014",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6014#issuecomment-7200915389",
+          "https://github.com/Otzaria/otzaria/issues/6014#issuecomment-7242371660"
+        ],
+        "finding": "Original search-position symptom has no file/query and reporter says no recent recurrence. Maintainer explicitly says handle requests here. Do not skip sync-all merely because prior audit excluded large features; updater/download/report contracts still need inspection. Telephone response delivery needs destination/provider scope that report does not specify.",
+        "next": "Inspect existing updater orchestration and queued-report transport before deciding a focused sync action; retain missing-repro status separately for original bug."
+      },
+      "6020": {
+        "status": "viable_conditional_history_label_repair",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6020",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/6020#issuecomment-7242597008",
+        "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+        "finding": "Current code still stores ref verbatim and reads persisted labels without re-resolution. Official new captures reject synthetic bookTitle+index+1 heRef; attached sources do not. Published DB research proves TOC exists. Original history/source not available, so neither historical-record nor attached-source mechanism is proven for reporter.",
+        "next": "Assess lazy display-only refresh of recognizable synthetic official refs by exact book/source/index and catalog generation, preserve bookmark/navigation fields; regression old vs new and same-title sources. Requires recovered runtime/data before claiming fix."
+      },
+      "6043": {
+        "status": "existing_requested_full_width_behavior",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6043",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/6043#issuecomment-7242560270",
+        "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+        "finding": "Current page-shape has separate applyTextMaxWidth switch default false. _buildPage ignores body textMaxWidth when false and uses pageConstraints.maxWidth. Exact requested narrow regular/full page behavior exists; no reproduced failure/current setting. Independent numeric widths would extend scope."
+      },
+      "6049": {
+        "status": "blocked_editorial_source_verification",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6049",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/6049#issuecomment-7242525835",
+        "prior_research": "Pinned v41 export paragraph934HTMLchars equalsDB andreaderquery; additional opening found only in another quotation, edition not verified.",
+        "observed_now": [
+          "Wikisource retrieved opening matches current short opening",
+          "HebrewBooks14105/14135/49160 return403 through web tool; NLI edition record inaccessible"
+        ],
+        "required": "Identified primary printed edition and approved exact insertion boundaries; preserve existing text/note/IDs. Do not patch renderer or merge an unverified quotation from another edition."
+      },
       "6075": {
-        "status": "covered_by_open_source_pr",
-        "repo": "Otzaria/SeforimLibrary",
-        "pr": 159,
-        "head": "cf7cc0b1"
+        "status": "covered_by_existing_ready_pr",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6075",
+        "pr": "https://github.com/Otzaria/SeforimLibrary/pull/159",
+        "head": "cf7cc0b164e4936bc7bb473f5e09be3543105899",
+        "evidence": [
+          "https://github.com/Otzaria/SeforimLibrary/actions/runs/46207992753",
+          "https://github.com/Otzaria/SeforimLibrary/actions/runs/46207992768"
+        ],
+        "finding": "Reviewed deterministic source-section/siman+marker-seif target, exact identity gates, generated marker masking/rejection and type-owned cleanup plus Phase2 regeneration. CM76→SA76:1 regression included; both workflows green on exact head. Needs merge/fresh library release; no duplicate PR and issue remains open."
       },
       "6079": {
-        "status": "needs_reporter_reproducer",
-        "detail": "Exactword/form/option not supplied"
+        "status": "blocked_missing_reproduction",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6079",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/6079#issuecomment-7198937112",
+        "finding": "Issue body only 'לא עובד'. Existing maintainer request asks searched word, expected inflection, exact option (grammatical/general prefix/suffix), observed output; no answer as of live fetch. No reproducible input/output pair; no speculative matching change."
       },
       "6112": {
-        "status": "implementation_candidate",
-        "scope": "TARGUM vowel override inpage-shape withinheritance"
+        "status": "viable_next_ui_feature",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6112",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/6112#issuecomment-7242493929",
+        "scope": "page-shape TARGUM-only nikud override, default inherits commentary profile; preserve source, other commentaries, main text and copy profile. Existing TextDisplayPatch layer; choose smallest preference representation after code read, no name heuristics.",
+        "remaining": "remote code review now; implementation/validation after executor recovery and current6027 completion"
       },
       "6161": {
-        "status": "snap_already_merged_needs_reproduction",
-        "pr": 5224
+        "status": "blocked_needs_windows11_reproduction",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6161",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/6161#issuecomment-7242333828",
+        "existing_pr": 5224,
+        "merged_at": "2026-11-16T18:55:50Z",
+        "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+        "finding": "SnapLayoutsMaximizeButton still sends rect via setMaximizeButton; native RootProc returns HTMAXBUTTON and view returns HTTRANSPARENT. Existing implementation merged; no measured failure/build SHA or Windows11 shell environment. Retry hypothesis not reproduced; no speculative production change."
       },
       "6170": {
-        "status": "partial_existing_classification_links_need_source_mapping",
-        "detail": "128BavaMetzia links require source mapping while preserving736IDs"
+        "status": "research_mapping_needed",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6170",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/6170#issuecomment-7246308646",
+        "finding": "Existing commentary classification fixed in SeforimLibrary153, but BavaMetzia128 source links need explicit target reconciliation,96 invalid old addresses and some32 valid addresses point wrong content. Preserve736paragraph IDs; no constant offset. Need source dataset and full mapping validation, not rename/physical merge."
       },
       "6192": {
-        "status": "needs_visual_reproduction"
+        "status": "awaiting_visual_reproduction_and_scope",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/6192#issuecomment-7246454787",
+        "finding": "grid_items.dart uses min-height centered folder text versus max-height start-aligned book column. Comment identifies folder/book difference, maintainer asks what change is intended. Report images inaccessible; do not invent unified alignment."
       },
       "6196": {
-        "status": "needs_visual_reproduction"
+        "status": "awaiting_visual_reproduction",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/6196#issuecomment-7247928421",
+        "finding": "LinkHoverPreviewContent currently clips measured four-line height and adds ellipsis iff full height exceeds it. Issue asks >=one more line, maintainer asks reasoning; report image inaccessible via web tool. Need actual rendered boundary before choosing threshold, no production change yet."
       }
     },
     "worker_b": {
+      "4250": {
+        "number": 4250,
+        "status": "candidate-user-link-proposal-existing-report-flow",
+        "reason": "User asks for a way to submit proposed links for maintainer validation; there are no follow-up research comments. A manual proposal draft can reuse the bounded source/target context work in4614 without a voting system or automatic library mutation. No matching open PR was found.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4250",
+          "https://github.com/Otzaria/otzaria/issues/4614#issuecomment-7247181495"
+        ],
+        "next": "Assess one coherent4614/4250 implementation: refine existing link versus propose new link from selected text, with explicit source identity/range and editable target, existing report submission/consent. Public incorporation remains maintainer validation. Do not introduce incentive/account infrastructure without a specified contract."
+      },
+      "4327": {
+        "number": 4327,
+        "status": "covered-by-open-pr",
+        "pr": 3442,
+        "head": "107fed4c6c53706284265019945f875ae820fb3f",
+        "reason": "Live PR3442 explicitly fixes4327 and retains the same head tested in the research. It replaces ambiguous prefix matching with exact normalized collective commentator identity across category save/restore. Real Berakhot data distinguishes regular Tosafot from Tosafot HaRosh; no separate B fix is needed.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4327#issuecomment-7245609801",
+          "https://github.com/Otzaria/otzaria/pull/3442"
+        ],
+        "next": "Track existing PR and generator105/library545 metadata companions for non-Sefaria books. Preserve deliberately selected HaRosh and old/missing collective metadata behavior."
+      },
+      "4383": {
+        "number": 4383,
+        "status": "candidate-catalog-alias-transparency-partial",
+        "reason": "Research verified two distinct source schemas/text segmentations (634 versus950 paragraphs) and existing qualified attribution metadata, so deleting/merging one edition would break identity without a scholarly collation. A source-maintained alias connecting Ritva and Shita Berakhot can improve discoverability while preserving both editions.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4383#issuecomment-7245609484"
+        ],
+        "next": "Inspect current Acronymizer and metadata source; add a clear alternate-edition alias and description if still absent. Refs only, keep both result labels/book IDs/links/bookmarks distinct. Full editorial selection/merger requires verified paragraph correspondence and attribution evidence; do not infer duplicate records from similar text."
+      },
+      "4451": {
+        "number": 4451,
+        "status": "candidate-opt-in-selection-actions-scope-review",
+        "reason": "Maintainer did not endorse automatically opening the full context menu, but suggested a smaller set of controls. Existing readers deliberately suppress Flutter selection toolbar and already have a quick-action row. A default-off opt-in for that row is a plausible bounded implementation; the toolbar behavior remains to be chosen explicitly rather than assumed to be full-menu auto-open.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4451#issuecomment-6711763140",
+          "https://github.com/Otzaria/otzaria/issues/4451#issuecomment-7247239974"
+        ],
+        "next": "Evaluate reusing quick actions only after mouse selection completes; freeze source/range, preserve focus, close on selection/scroll/tab changes, avoid blocking drag. Test double-click, cross-paragraph/source-commentary, keyboard selection, Escape/Ctrl+C/right click. Treat text readers as scope; PDF/plugins need separate contracts. Do not dismiss solely because maintainer said 'maybe'; resolve bounded opt-in scope with manager before implementation."
+      },
+      "4465": {
+        "number": 4465,
+        "status": "blocked-missing-plugin-and-symptom",
+        "reason": "Issue says only plugins do not open, 'copied', and 'on computer'. Maintainer already asked plugin name, actual failure state and whether copied manually; no answer or public log exists. It cannot be distinguished between invalid installation, missing dependency, WebView startup, permissions or plugin error.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4465#issuecomment-7003786238"
+        ],
+        "next": "Needs a named plugin/version, copy/install procedure and actual error/log for a faithful reproduction. No speculative broad plugin startup change and no repeat contact."
+      },
+      "4560": {
+        "number": 4560,
+        "status": "candidate-per-tab-commentary-pane-snapshot",
+        "reason": "Merged5461 preserves explicit commentator selections including an empty list. The remaining side-commentary pane open state is local _paneOpen and is absent from TextBookTab snapshot; showLeftPane is navigation and isPinned is the whole tab. General auto-open and PR6220's per-book default do not preserve different pane states across tabs of the same book.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4560#issuecomment-7245448119",
+          "https://github.com/Otzaria/otzaria/pull/5461",
+          "https://github.com/Otzaria/otzaria/pull/6220"
+        ],
+        "next": "Add nullable explicit pane-open snapshot state to text tab/duplication/workspaces; restored true/false outranks auto-open, absent preserves current global/per-book defaults. Cover three same-book tabs, delayed commentators, empty selection, manual close and modes without side pane. Review layering with6220 instead of copying its per-book preference."
+      },
+      "4614": {
+        "number": 4614,
+        "status": "candidate-link-target-report-draft",
+        "reason": "Existing report action reports target book text, but lacks origin link identity and proposed more precise destination. Research provides a bounded extension of the existing report draft, requiring no new server or automatic rewrite. No matching open PR was found in current snapshot.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4614#issuecomment-7247181495"
+        ],
+        "next": "Pass source book/location, exact anchor identity/text, current target/range, and editable proposed target into existing report flow; preserve draft and explicit submission. Validate duplicate anchors, attached versus official identity, source≠target and cancellation/lifecycle. Coordinate existing report seed work6251 and pending note popup reporting5891. Do not auto-narrow valid chapter links."
+      },
+      "4888": {
+        "number": 4888,
+        "status": "assigned-existing-pr",
+        "assignee": "Y-PLONI",
+        "pr": 6242,
+        "reason": "Live issue is explicitly assigned to Y-PLONI. Existing PR6242 is already associated with the Android plugin saving gap; no new B work should duplicate the assigned implementation.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4888",
+          "https://github.com/Otzaria/otzaria/pull/6242"
+        ],
+        "next": "Track the assigned PR. The older all-files permission explanation is not the complete problem; preserve the research's Android URI/host-confirmed save contract."
+      },
+      "4901": {
+        "number": 4901,
+        "status": "candidate-upstream-linker-attribution-fix",
+        "repository": "Otzaria/LinkerToOtzaria",
+        "reason": "Research proves three missing references in Arukh LaNer Yevamot line352 are absent in exact v41 linker output, although pinned NER recognizes all4. Acronym guard rejects א״כ/לענ״ד, and Dicta fallback loses source-work identity; removing the guard alone misroutes self-reference to Bavli. OpenPR17 changes nearby relative-reference recovery but does not cover this paragraph/Dicta self-attribution contract.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4901#issuecomment-7245538363",
+          "https://github.com/Otzaria/LinkerToOtzaria/pull/17",
+          "https://github.com/Otzaria/LinkerToOtzaria/blob/main/src/link_books.py"
+        ],
+        "next": "Coordinate with PR17; preserve Dicta work identity plus daf map, distinguish connective acronyms from named works, and run the full real resolver on all4references with negative ownership controls. Regenerate/import output; do not patch app anchors or source wording. Repository push:false, so any contribution needs a legitimate writable personal fork, not an ACL workaround.",
+        "currentSource": "Current main already has a discourse-abbreviation set containing א״כ and explicit self-writing recognition; however process_batch still sets relative_source=None for non-Sefaria/Dicta input. Therefore replay current source before assuming every historical filter behavior persists. PR17 is by Y-PLONI and concerns other recovery cases, so coordination is required."
+      },
+      "4932": {
+        "number": 4932,
+        "status": "candidate-mechanism-already-fixed-retest-needed",
+        "pr": 5309,
+        "mergeCommit": "5d52de23739df80f61dbf88f6c022ea74df11a94",
+        "reason": "Merged5309 separates DNS SocketException/timeout/empty replies from actual AttachedUpdateHostRejected. Current dev policy preserves that distinction and rejects nonpublic redirects. Screenshot error is compatible with historical misclassification, but no failing URL/DNS/log proves that cause in the reported installation.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4932#issuecomment-7245147327",
+          "https://github.com/Otzaria/otzaria/pull/5309",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/attached_libraries/repository/update/attached_update_host_policy.dart"
+        ],
+        "next": "No duplicate fix or blanket GitHub exemption. Current failing URL/redirect and precise rejection/network log are needed; preserve private IP/HTTP/explicit IP negative tests."
+      },
+      "4986": {
+        "number": 4986,
+        "status": "conditional-coverage-merged-pr-retest-needed",
+        "pr": 5967,
+        "mergeCommit": "226bcabae39cabc43ff739e1f9b06272272c3716",
+        "reason": "Merged5967 fixes the exact divergence for attached books with embedded rows and a missing/different sidecar file. Current provider still prefers stored rows for attached commentary. Research verified the four real Rashi Genesis lines and links in v41. Reporter source identity/installed library/build are unknown, so official versus attached-file case cannot be inferred from screenshots.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4986#issuecomment-7245076047",
+          "https://github.com/Otzaria/otzaria/pull/5967",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/data/data_providers/database_library_provider.dart"
+        ],
+        "next": "No duplicate reader fix until current repro identifies source/book/fileType/filePath/stored rows/link.targetSource in both openings. Preserve embedded-versus-file fallback and sparse/missing-range tests."
+      },
+      "5038": {
+        "number": 5038,
+        "status": "blocked-missing-original-index-open-error",
+        "reason": "The intentional temporary-index pause is downstream of failure to open the disk index, not a pause-state bug. Merged4783 records Search Index Open Failure with original error, stack and path; that logger remains in current dev. No error/stack or local/external/synced path identity was supplied after the diagnosis.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5038#issuecomment-6927093911",
+          "https://github.com/Otzaria/otzaria/pull/4783",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/data/data_providers/tantivy_data_provider.dart"
+        ],
+        "next": "Use an authorized diagnostic log to distinguish permissions, lock, corrupt index or missing path; repair the actual failure and verify restart. Do not index into temporary storage or remove the protective pause. Similar library-update permissions report5043 is not proven identical."
+      },
+      "5216": {
+        "number": 5216,
+        "status": "candidate-scoped-android-build-backoff",
+        "reason": "Research diagnosed two Android PDF export jobs as Maven HTTP429 during APK dependency resolution before PDF tests. Current dev workflow still invokes flutter build apk and instrumentation Gradle directly; it lacks the bounded classified backoff already present in Android startup tooling. No current open application PR body covers this gap. This issue is an ongoing flake ledger, so the fix can only Refs it.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5216#issuecomment-7242419305",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/.github/workflows/pdf_mobile_export_android.yml"
+        ],
+        "next": "Implement shared/reused 429-only build wrapper with bounded60/120s backoff, complete per-attempt log artifact, fake-process tests429→success/persistent429/404/compiler error; run actual PDF workflow. Inspect newer iOS/plugin lifecycle log entries separately and do not treat all ledger reports as the same cause. Do not loosen assertions or add blind reruns."
+      },
+      "5322": {
+        "number": 5322,
+        "status": "blocked-source-and-permission",
+        "reason": "Request is to add Shvut Yitzchak. Maintainer explicitly asked whether author consent exists and for the source archive. The only reply says the archive is offline and assumes it came from HebrewBooks; neither permission nor a source file/link was supplied. This is not an application-code issue.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5322#issuecomment-7024447011",
+          "https://github.com/Otzaria/otzaria/issues/5322#issuecomment-7098030388"
+        ],
+        "next": "Requires an authorized complete source and the requested author consent before a content contribution. Do not contact the author/reporter without authorization or infer permission from archive availability."
+      },
+      "5525": {
+        "number": 5525,
+        "status": "candidate-current-semantic-retrieval-evaluation",
+        "reason": "Public issue has no research diagnosis beyond a maintainer mention. The concrete query is אוצר שביעית and desired corpus is Tosefta Sheviit where לאוצר occurs; omission may be model ranking/context rather than lexical search. Open4790 replaces the old semantic model, so current-model evaluation must precede a new retrieval change.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5525",
+          "https://github.com/Otzaria/otzaria/pull/4790"
+        ],
+        "next": "Locate the exact public passage, record current model/vector identity and scoped/global ranks, then compare passage-only versus existing title/section context in an evaluation. Do not claim all semantic relevance can be fixed by forced lexical title matching or duplicate4790. Environment currently blocks the runtime experiment."
+      },
+      "5698": {
+        "number": 5698,
+        "status": "candidate-mechanism-already-fixed-retest-needed",
+        "pr": 5099,
+        "mergeCommit": "4a9d08d748ceeb888cb1cfb06d0b98e2fc92ac32",
+        "reason": "Reporter clarified main book selection and both copy paths failed once; restart recovered. Merged5099 fixes a proven priming-flag leak and live dev retains both finally guards. The reported incident lacks the Shift+arrow sequence or a build/stack trace tying it to that mechanism, so it is not established as resolved and no duplicate fix is justified.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5698#issuecomment-7244235714",
+          "https://github.com/Otzaria/otzaria/pull/5099",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/widgets/text/rtl_selection_shortcuts.dart"
+        ],
+        "next": "If an authorized original log or a current reproducible sequence becomes available, check build and priming state. Preserve both finally regressions and test copy shortcut/menu on any new failure."
+      },
+      "5781": {
+        "number": 5781,
+        "status": "implemented-mouse-autoscroll-discoverability-candidate",
+        "reason": "Existing appwide middle-click autoscroll locks afterrelease, speed bypointeroffset, Escape/click stops; text andPDF tests exist. RequestisWindowsmouse continuousreading, already supported. Additionaltouch/numericspeed UI isseparateoptionalfeature, notenginebug.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5781#issuecomment-7247156814"
+        ],
+        "next": "Checkcurrenthelp discoverability. Ifaddingfocused help, useRefs; no duplicate scrollengine. Preserve backgroundstop,link/tabexceptions andframe-independent speed."
+      },
+      "5863": {
+        "number": 5863,
+        "status": "covered-by-merged-pr",
+        "pr": 5249,
+        "mergeCommit": "76c753d9ffb689317bfc751e7a00aaa924686030",
+        "reason": "Live merged5249 replaces official-only scope filtering with knownvector coverage identity. Research reproduces personaluid and attacheddb facets; reportedversion predates merge. Unknown/failed coverage fallback stillrequires exact coverage data ifcurrentreport persists.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/pull/5249",
+          "https://github.com/Otzaria/otzaria/issues/5863#issuecomment-7243895247"
+        ],
+        "next": "Confirm currentcoveredOnly wiring; do not silently widen explicitscope or duplicatefix."
+      },
+      "5891": {
+        "number": 5891,
+        "status": "candidate-popup-note-reporting-partial",
+        "reason": "Historical report-to-Git tag preservation already has website loose matching; private report payloads unavailable. Separate concrete missingfeature: InlineBookNotePreviewContent has no report action or note identity, while sidebar already routes note separately from base text.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5891#issuecomment-7243867412"
+        ],
+        "next": "Pass book/line/note identity and existing report callback to popup; test selected/allnote and two notes. Refs5891, explicitly leave private historical diff issue unresolved; never submit merged note text as base Git line."
+      },
+      "5907": {
+        "number": 5907,
+        "status": "reported-examples-explained-by-source-wording",
+        "reason": "Audited v41 plus locked engine7.5.3 found0 actual source occurrences for both typed variants, but3 Esther occurrences for 'לאסתר' and1 Shabbat occurrence for 'תרנגולת'. Exact/default/expanded engine controls agree. This explains these examples, not arbitrary claims about local index health.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5907#issuecomment-7242662900"
+        ],
+        "next": "No engine normalization change or full reindex. A fresh failing query copied from source with scope/index metadata would be a new actionable case."
+      },
+      "5919": {
+        "number": 5919,
+        "status": "needs-exact-query-and-target",
+        "reason": "Live thread still has no search expression or targetverse/page after priorrequest. Cannot distinguishfilter/mode/index/source mismatch or create faithful regression. Audit confirms request forwarding includes theseparameters; no reason toforceindexrebuild.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5919#issuecomment-7124714164",
+          "https://github.com/Otzaria/otzaria/issues/5919#issuecomment-7242648676"
+        ],
+        "next": "Record blocked until exact query,target and activefilter/mode exist; no newcontact authorized."
+      },
+      "5927": {
+        "number": 5927,
+        "status": "covered-by-open-generator-pr",
+        "repo": "Otzaria/SeforimLibrary",
+        "pr": 159,
+        "head": "cf7cc0b164e4936bc7bb473f5e09be3543105899",
+        "reason": "Open generator PR159 addresses the same synthetic Tur seif problem as5927. Source inspection confirms turSeifTargets reads canonical Tur section+siman and each marker's seif, constructs the exact Shulchan Arukh reference, and deliberately forbids nearby-siman fallback. Regeneration removes bad anchors and generates missing labels independently of NER.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5927#issuecomment-7242648254",
+          "https://github.com/Otzaria/SeforimLibrary/pull/159",
+          "https://github.com/Otzaria/SeforimLibrary/blob/cf7cc0b164e4936bc7bb473f5e09be3543105899/generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTurSeifLinks.kt"
+        ],
+        "next": "No duplicate PR. Fresh Phase1 library regeneration is needed; old untagged Phase1 payload cannot restore all marker links."
+      },
+      "5951": {
+        "number": 5951,
+        "status": "covered-by-merged-pr",
+        "pr": 5720,
+        "mergeCommit": "6ab71460061c736996e89dd17afdad857c61711e",
+        "reason": "Live PR5720 is merged2026-11-22; it fixes exactly Word-footnote-only commentary search counts/snippets/navigation, with before/after tests. Reporter version predates fix; live thread already identifies duplicate5715. Current dev also contains the notes-only/mixed/within-note navigation regression file.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/pull/5720",
+          "https://github.com/Otzaria/otzaria/issues/5951#issuecomment-7141792542"
+        ],
+        "next": "No duplicate PR; require minimal current-build Word/query only if still reproducible."
+      },
+      "5987": {
+        "number": 5987,
+        "status": "consistent-source-numbering",
+        "reason": "Reported Jeremiah31 firstverse matches the audited Sefaria export and all corresponding v41 text/TOC/references; another edition uses a different chapter boundary. Moving one row would corrupt reference/commentary alignment. No application mapping defect demonstrated.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5987#issuecomment-7242662281"
+        ],
+        "next": "Alternate canonical numbering would require explicit corpus policy and compatibility mapping; do not patch row/TOC alone."
+      },
+      "6002": {
+        "number": 6002,
+        "status": "candidate-chronological-sort-substantial",
+        "reason": "Notblockedmerelyforfeature size. Authorclarifieddeath date preferred; currentgroups/baseposition nothistoricalorder. Needsharedauthor-bookchronologykey+stableunknownfallback andexplicitchoice forcommentary/library. ExistingseparatorsdontjustifycosmeticPRalone.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6002#issuecomment-7242593210",
+          "https://github.com/Otzaria/otzaria/issues/6002#issuecomment-7242947426"
+        ],
+        "next": "Auditbiographydatecoverage/multipleauthors, preservebasecommentarypriority ordocumentmode, designsharedresolverwithunknownperiodfallback;coordinateC6162generationnavigation ifsharedmetadata."
+      },
+      "6007": {
+        "number": 6007,
+        "status": "missing-authoritative-source-content",
+        "reason": "Auditbytecomparedall501linesbetweenpublicbookandv41DB; missingsectionsalreadyupstreaminput. Mustfindcompleteauthorizedsourcebeforecontentgeneration; addingUIorskeletonheadingsnotfix. Liveopen/unassigned,nodataPRreferencein14library/6generatoropenPRs.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6007#issuecomment-7242592766"
+        ],
+        "next": "VerifycurrentpublicsourceandRambam siteaccess; ifsourceavailable implementconversion/completeness+correctlinks. Keepthree synchronizedsectionsfeatureseparate, notauto-skip bysize.",
+        "sourceAccess": "2026-11-29: direct web open of https://rambam.genizah.org/ unavailable via the tool; no complete source was retrieved. This is an access limitation, not proof the content is absent."
+      },
+      "6013": {
+        "number": 6013,
+        "status": "candidate-targeted-reproduction",
+        "reason": "ExactphysicalT/HebrewAlef shortcut casecanbeexpressedwidgettest; existingguardshouldignoreplaincharacterswithinTextInputClient. Researchdoesnotprovefailure; donotbanletters orduplicateguard beforetrace.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6013#issuecomment-7242561793"
+        ],
+        "next": "Actualcommentarysearchwidget+globalshortcutmanager, HebrewcharacterphysicalT inside/outsideinput, repeat/Ctrl/F3/TextField/Quill. Ifpassrecordcovered,iffailfixspecificbypass."
+      },
+      "6019": {
+        "number": 6019,
+        "status": "implemented-current-code",
+        "reason": "Live dev code confirms delayed mouse-only hover expansion with overlay and unchanged reserved width; pinning remains a separate preference. Current hover tests cover RTL/LTR, heading/close clicks, re-entry, drag and context menu. No new implementation warranted; reporter build remains unknown.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6019#issuecomment-7242592111",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/navigation/view/reading_tabs_side_panel.dart"
+        ],
+        "next": "When runtime returns, run existing hover suite if needed; do not claim reporter-specific resolution."
+      },
+      "6033": {
+        "number": 6033,
+        "status": "existing-scope-contract-optional-global-action",
+        "reason": "Current toolbar explicitly localtab orperbook; footerstates scope and ApplyDisplayPatch neverchangesglobal policy. Userdescribesdifferentbook, notreopen same. No demonstratedpersistencebug. A separateexplicit allbooksaction could exposeglobalpolicy withoutalteringlocalcontract.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6033#issuecomment-7242596480",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/text_display/view/text_display_bar_button.dart"
+        ],
+        "next": "Consider focused navigation/action toglobaldisplaysettings if useful, Refs scope. Do notsilentlyturnlocalhide global; verify same-tab/reopen separately."
+      },
+      "6046": {
+        "number": 6046,
+        "status": "candidate-verified-legacy-migration",
+        "reason": "Current code cleans only app-owned legacy model directories; unmarked known historical bundles remain. Bounded migration can verify known asset identity/manifest before ownership+deletion after newmodelsuccess. Need historical artifact evidence, not deletion by foldername. PR4790 migratesPardes+ownedcleanup but doesnotcoverunmarkedbundles;6094isvectors.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6046#issuecomment-7242495550",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/semantic_search/repository/semantic_data_ownership.dart",
+          "https://github.com/Otzaria/otzaria/pull/4790"
+        ],
+        "next": "Audit released model manifests/hash catalog, identify onlyfullyknownlegacyassets, preserve foreign/failed/cancelled installs, add migration/lockedfiletests."
+      },
+      "6069": {
+        "number": 6069,
+        "status": "candidate-anchor-labels-for-overlapping-notes",
+        "reason": "Current per-range note IDs already filter disjoint anchors. PersonalNotesListView still renders only content plus dividers; overlapping notes lack anchor context. The reporter explicitly accepted showing each note's short anchor text as an alternative. A bounded UI addition can address this remaining ambiguity without changing source matching.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6069#issuecomment-7214279807",
+          "https://github.com/Otzaria/otzaria/issues/6069#issuecomment-7242559417",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/personal_notes/widgets/personal_note_content_view.dart"
+        ],
+        "next": "Add anchor context for multiple previewed notes, preserve actual per-ID filtering and unanchored compatibility; test both readers, disjoint and overlapping ranges, whole-line note, legacy and special IDs. Use Refs if original loss of IDs cannot be reproduced."
+      },
+      "6078": {
+        "number": 6078,
+        "status": "needs-runtime-reproducer",
+        "reason": "Live open/unassigned; audit verifies realMA/Taz source links and separate sync indexes. Current code checks attached/content/link and resets state when pane reloads; no definite staticfault found. Missing siman/seif and short sequence including manual scrolling/selection prevents matching actualtarget/lastSyncedIndex failure; re-add recovery alone does not isolate rootcause.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6078#issuecomment-7242516212",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/text_book/view/page_shape/page_shape_screen.dart"
+        ],
+        "next": "When runtimeavailable try bounded sync/selection sequence and capture mainline/target/lastSyncedIndex/isAttached; do not change dataset or initialload as guessedfix."
+      },
+      "6102": {
+        "number": 6102,
+        "status": "active-developer-undertaking",
+        "reason": "YMP112 identified max_custom fallback, offered to fix engine+highlight, palmoni5 explicitly accepted. Live issue remainsopen/unassigned; app+engine openPR lists contain no6102PR, but undertaking is explicit and recent. Current refactor still has max_custom fallback and regression missing_custom_spacing_entry_gets_max_custom_value, so do not call fixed.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6102#issuecomment-7200889114",
+          "https://github.com/Otzaria/otzaria/issues/6102#issuecomment-7200940956",
+          "https://github.com/Otzaria/otzaria_search_engine/blob/refactor/rust/src/hebrew_query.rs"
+        ],
+        "next": "Respect explicit undertaking; no duplicate PR. Reassess only if handoff/no longer active is evident."
+      },
+      "6152": {
+        "number": 6152,
+        "status": "implemented-current-code-needs-reproducer-for-reported-absence",
+        "reason": "Live open/unassigned. dev f8e84f contains CommentarySearchPane counter, empty-state and edge buttons; both text/PDF tabs connect same total/current/controller notifiers to search body and pane. Existing tests explicitly cover1/3,2/3,new3 count,Enter andreset. No duplicate counter warranted; reported screen/build/query unspecified.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6152#issuecomment-7242370852",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/book_common/view/commentary_search_pane.dart",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/test/book_common/view/commentary_search_pane_test.dart"
+        ],
+        "validation": "Read code, wiring, tests; no runtime due environment unavailable. Not claiming reporter-specific resolution."
+      },
       "6169": {
-        "status": "partial_existing_pr_needs_source_files",
-        "pr": 6230
+        "number": 6169,
+        "status": "concrete-part-covered-rest-needs-reproducer",
+        "pr": 6230,
+        "head": "78102d81fb29157f7cee14b6ee7a1d2eb79ed72d",
+        "reason": "PR6230 fixes closed heading label with same-line body in TocParser. Word conversion claim lacks originalDOCX/TXT/version; PR correctlyRefs only.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/pull/6230",
+          "https://github.com/Otzaria/otzaria/issues/6169#issuecomment-7246322170"
+        ]
       },
       "6185": {
-        "status": "covered_by_open_pr",
-        "pr": 6231
+        "number": 6185,
+        "status": "covered-by-open-pr",
+        "pr": 6231,
+        "head": "104b038d88b7d96b7f66d0f145709a09e643e470",
+        "reason": "Open maintainer PR matches accepted bounded420 preview with internal scroll/fixedheader; issue stillopen/unassigned at lastcheck.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/pull/6231",
+          "https://github.com/Otzaria/otzaria/issues/6185#issuecomment-7247346846"
+        ]
       },
       "6195": {
-        "status": "pending_width_investigation",
-        "scope": "Width only; copy format explicitly declined"
+        "number": 6195,
+        "status": "pending-width-investigation",
+        "reason": "Copy-format persistence explicitly rejected by maintainer; width separately permitted for engineering assessment by parent. Existing nullable per-book reading metrics can carry width with inheritance and existing rendering only.",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6195#issuecomment-7247934137"
+        ],
+        "next": "After6011: test nullable width, per-book callback, JSON/migration/reset, global fallback; Refs only."
       }
     },
     "worker_c": {
+      "1478": {
+        "issue": 1478,
+        "title": "כמות לא נורמלית של הגדרות מיותרות לגמרי!!!",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/1478",
+        "comments": 8,
+        "outcome": "existing_simplification_further_scope_unspecified",
+        "checked_at": "2026-11-29T09:58:30.837Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/1478#issuecomment-6603994541",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/settings/tabs/text_display_settings_section.dart"
+        ],
+        "details": "Advanced text-display settings already collapsed under named groups, unlike old screenshot. Maintainers disagree on removal and no particular capability/default chosen. Current dev verified _advancedOpen=false, _pickerOpen=false and named subsections. can improve concrete discoverability/layout without deleting arbitrary settings, but blanket 'remove settings' lacks defined replacement."
+      },
+      "1620": {
+        "issue": 1620,
+        "title": "הצעת ייעול | הוספת סימן זעיר לפיסקה שיש בה קישורים",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/1620",
+        "comments": 5,
+        "outcome": "implementation_pending_executor",
+        "checked_at": "2026-11-29T09:58:30.873Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/1620#issuecomment-5936424950",
+          "https://github.com/Otzaria/otzaria/issues/1620#issuecomment-6604165928"
+        ],
+        "details": "Maintainer ultimately leaves priority to contributor, no blanket prohibition. Add small paragraph reference indicator using same links-pane filter and original line identities, updating async links and opening selectedline links tab. Coordinate2788/6250/6011; excludecommentary-only and inline-link-only cases; handle mergedparagraphs."
+      },
+      "2083": {
+        "issue": 2083,
+        "title": "SDK לתוספים: פריסת zstd (fs.extractZstd), התקדמות וביטול להורדה, קישור לכרטיס מסדים בהגדרות",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/2083",
+        "comments": 3,
+        "outcome": "sdk_feature_research_pending",
+        "checked_at": "2026-11-29T09:58:30.798Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/2083#issuecomment-6604442692"
+        ],
+        "details": "Four bounded APIs: streamingZstd with approved-path/size/hash/atomic-target; per-plugin download progress/cancel preservingresume; constrained settings-card navigation; read-onlyattachedmetadata without network. Existing app.openUrl blocks otzaria scheme, so adding route alone insufficient. Need live currentSDK overlap/source review and security/lifecycle tests before implementation."
+      },
+      "2365": {
+        "issue": 2365,
+        "title": "[דיווח מהתוכנה] שינוי סימן בקלות",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/2365",
+        "comments": 2,
+        "outcome": "implementation_pending_executor",
+        "checked_at": "2026-11-29T09:58:21.872Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/2365#issuecomment-7247384200"
+        ],
+        "details": "Location-title chooser missing; reuseTOC identities/search/current selection, preserve titlecopy. Existing closePaneAfterNavigation already crossplatform and waits scroll; callback must close chooser, not sidepane. Needs duplicateheading,nestedTOC,sidepaneopen/closed and cancellation controls."
+      },
+      "2445": {
+        "issue": 2445,
+        "title": "[דיווח מהתוכנה] אפשרות סינון תוצאות",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/2445",
+        "comments": 2,
+        "outcome": "implementation_pending_engine_contract_review",
+        "checked_at": "2026-11-29T09:58:21.909Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/2445#issuecomment-6604952776"
+        ],
+        "details": "Shared fulltext/semantic filters end at book. Add TOC-range constraint before paging/counting, not postfilter results; semantic era order separately with undated policy. Related4457 range contract should be reused; needs engine-capability inspection and correctness across pages."
+      },
+      "2509": {
+        "issue": 2509,
+        "title": "[דיווח מהתוכנה] חיפוש חכם [שתי באגים]",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/2509",
+        "comments": 5,
+        "outcome": "blocked_missing_phase_timings",
+        "checked_at": "2026-11-29T09:58:21.871Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/2509#issuecomment-7007581812",
+          "https://github.com/Otzaria/otzaria/issues/2509#issuecomment-7246974502"
+        ],
+        "details": "Query/allbooks/8GB/one-minute are supplied; reporter no longer confirms regular-search blocking. Real7.5.3small-corpus concurrent fixture found no global wait but is not fullWindowsbenchmark. Need existing Slow smart search record/CPU/modelversions/cold-warm to choose specific optimization, not arbitrary threads/cache."
+      },
+      "2737": {
+        "issue": 2737,
+        "title": "[דיווח מהתוכנה] בזכור ושמור במשניות אין חלוקה לכל משנה בפני עצמה",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/2737",
+        "comments": 4,
+        "outcome": "implementation_pending_executor",
+        "checked_at": "2026-11-29T09:58:21.918Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/2737#issuecomment-7246560608"
+        ],
+        "details": "338Mishnayot verified in fourbook sources/DB but tool leaves use chapters. Opt-in per-Mishnah units under collapsed chapter groups addresses clutter concern. Must share boot/lazy builder and add stable unit IDs/versioned explicit migration preserving legacy absoluteIndex progress and dates. No silent reassignment of chapter progress to Mishnah."
+      },
+      "2830": {
+        "issue": 2830,
+        "title": "[דיווח מהתוכנה] שמירת בחירות קבוצות ספרים לחיפוש בעתיד",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/2830",
+        "comments": 3,
+        "outcome": "existing_feature_current_code_verified",
+        "checked_at": "2026-11-29T09:58:13.222Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/2830#issuecomment-6605932713",
+          "https://github.com/Otzaria/otzaria/pull/1383",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/search/search_scope_preferences.dart"
+        ],
+        "details": "Multiple named saved scopes already supported; only same-name save overwrites. Save is hidden for allbooks and while filtering/nested menu. Current addSavedScope on live dev appends new names and replaces only matching names; no duplicate persistence subsystem."
+      },
+      "2856": {
+        "issue": 2856,
+        "title": "[דיווח מהתוכנה] סינון בספריה לפי מחבר או קטגוריה",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/2856",
+        "comments": 2,
+        "outcome": "implementation_pending_executor",
+        "checked_at": "2026-11-29T09:58:12.685Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/2856#issuecomment-7247326333"
+        ],
+        "details": "Current ShowAuthorBooks clears query, so not requested narrowing. Add author/category constraints preserving original query/result frame with removable chips in grid/list; use authors array and full category identity, define descendant inclusion; keep other context actions."
+      },
+      "2892": {
+        "issue": 2892,
+        "title": "קישור כל הקישורים השייכים לעמוד - גם אל השורה של הכותרת",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/2892",
+        "comments": 1,
+        "outcome": "implementation_pending_executor",
+        "checked_at": "2026-11-29T09:58:12.828Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/2892#issuecomment-6606257336"
+        ],
+        "details": "Click page heading may select its source-line range through next same/higher TOC level, load all links in range including beyond current window, deduplicate for commentary/links UI while preserving original line anchors. Coordinate heading click with6011 source-link interaction; need range-boundary tests."
+      },
+      "2996": {
+        "issue": 2996,
+        "title": "שיפור תגובתיות החיפוש בזמן אינדוקס ותקצוב זיכרון ההכנה",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/2996",
+        "comments": 3,
+        "outcome": "implementation_covered_performance_evidence_pending",
+        "checked_at": "2026-11-29T09:58:12.717Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/2996#issuecomment-7033425456"
+        ],
+        "details": "All listed architecture/snapshot/cancellation gaps already merged3005/3093/4220/engine62. Remaining task is repeated actual-corpus Windows Release latency/memory measurements and tradeoff report, not another code patch. Executor unavailable and no verified Windows corpus run; do not fabricate benchmarks."
+      },
+      "3327": {
+        "issue": 3327,
+        "title": "[דיווח מהתוכנה] עדכונים במייל",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/3327",
+        "comments": 3,
+        "outcome": "server_feature_scope_access_review_pending",
+        "checked_at": "2026-11-29T09:57:52.359Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/3327#issuecomment-6462713215",
+          "https://github.com/Otzaria/otzaria/issues/3327#issuecomment-6607659058"
+        ],
+        "details": "Existing website mailing list concerns editing uploads, not release summaries. Bounded extension needs topic subscriptions, verified opt-in/unsubscribe by email, release body content and duplicate suppression. Code PR may be prepared after repo/access/contract review; tests must mock email and no live messages sent."
+      },
+      "3454": {
+        "issue": 3454,
+        "title": "[דיווח מהתוכנה] בעיה באינדקס",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/3454",
+        "comments": 1,
+        "outcome": "blocked_missing_indexing_log",
+        "checked_at": "2026-11-29T09:57:52.421Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/3454#issuecomment-6608686023"
+        ],
+        "details": "Referenced log only in access-controlled report, no public Kind/Book/Error/Stack. Existing warning can mean partial PDF/book omissions rather than whole index corruption. Cannot choose targeted fix without relevant error block; no credential workaround or index deletion."
+      },
+      "3577": {
+        "issue": 3577,
+        "title": "[דיווח מהתוכנה] קמץ בגופן אחר מעורב תוך הפסוק",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/3577",
+        "comments": 3,
+        "outcome": "optional_copy_compatibility_candidate",
+        "checked_at": "2026-11-29T09:57:52.331Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/3577#issuecomment-7246697393"
+        ],
+        "details": "U+05C7 preserved from Leviticus14:2 source through plain+HTML; Word/font fallback remains unverified. Feasible default-off explicit copy preference U+05C7→U+05B8 in both text formats, preserving original option/source. No unconditional normalization or false claim of reproducing FontbitDavid/Word failure."
+      },
+      "3723": {
+        "issue": 3723,
+        "title": "[דיווח מהתוכנה] חיפוש שם ה' בחיפוש חכם.",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/3723",
+        "comments": 7,
+        "outcome": "partial_ui_clarification_candidate_ranking_blocked",
+        "checked_at": "2026-11-29T09:57:52.339Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/3723#issuecomment-7246413743",
+          "https://github.com/Otzaria/otzaria/issues/3259"
+        ],
+        "details": "Divine-name normalization already handled3259. Can clarify vote as relevance affecting unseen results; source-preference must not map to negative relevance. Ranking calibration itself lacks exact expected/source-result pair/model/options; adding reason field would require compatible feedback contract. Keep Refs for any bounded clarification."
+      },
+      "3949": {
+        "issue": 3949,
+        "title": "[דיווח מהתוכנה] חזרה לעמוד קודם על ידי הוזזת העמוד הקיים עם שני אצבעות",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/3949",
+        "comments": 1,
+        "outcome": "implementation_pending_trackpad_validation",
+        "checked_at": "2026-11-29T09:57:41.833Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/3949#issuecomment-6611173460"
+        ],
+        "details": "Backspace library-up already exists. Add one-action-per-horizontal two-finger gesture to same existing up action, with vertical/pinch rejection, RTL direction, search/root/grid/list controls. Windows trackpad event behavior must be validated; no generic screen-history promise."
+      },
+      "4032": {
+        "issue": 4032,
+        "title": "[דיווח מהתוכנה] הספרים לא נפתחים",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/4032",
+        "comments": 3,
+        "outcome": "blocked_missing_open_stage_and_book",
+        "checked_at": "2026-11-29T09:57:42.208Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4032#issuecomment-6611807963",
+          "https://github.com/Otzaria/otzaria/issues/4032#issuecomment-6936230552"
+        ],
+        "details": "No book/type/source/open-entry or UI stage; existing developer review found no relevant error in private attachments. Two follow-ups unanswered. Need concrete failing book and whether tab creation/loading/error before selecting app/data fix."
+      },
+      "4131": {
+        "issue": 4131,
+        "title": "[דיווח מהתוכנה] לא מצליח לפתוח תצוגת PDF",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/4131",
+        "comments": 5,
+        "outcome": "covered_by_merged_fixes_local_state_unknown",
+        "checked_at": "2026-11-29T09:57:41.958Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/pull/5975",
+          "https://github.com/Otzaria/otzaria/pull/5530",
+          "https://github.com/Otzaria/otzaria/issues/4131#issuecomment-7246459612"
+        ],
+        "details": "Current fixes reject marker-only/empty companion directory, try fallback and log failures. Reported historical0PDF/39missing asset case requires updated local catalog/files to prove recovery; current guard only checks at leastonePDF, not all39. Do not duplicate merged5975/5530 or claim historical installation validated."
+      },
+      "4207": {
+        "issue": 4207,
+        "title": "[דיווח מהתוכנה] כרטיסיות בצד - התיאור הקופץ נבלע",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/4207",
+        "comments": 2,
+        "outcome": "tooltip_geometry_reproduction_pending",
+        "checked_at": "2026-11-29T09:57:42.005Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4207",
+          "https://github.com/Otzaria/otzaria/issues/4207#issuecomment-7003794215"
+        ],
+        "details": "Two unanswered bot follow-ups, but screenshot may still permit bounded vertical-tab tooltip geometry repro. Need inspect current tooltip/overlay route and screenshot before declaring no information. Related to6162hover surface; preserve separate requirement and avoid duplicate conflicting wrappers."
+      },
+      "4278": {
+        "issue": 4278,
+        "title": "כמה באגים",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/4278",
+        "comments": 3,
+        "outcome": "split_outcomes_missing_jitter_reproducers",
+        "checked_at": "2026-11-29T09:57:21.378Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4278#issuecomment-7200844645",
+          "https://github.com/Otzaria/otzaria/issues/4278#issuecomment-7246373821"
+        ],
+        "details": "Ctrl+9 last-tab behavior explicitly accepted; Ctrl+Tab and tabsearch cover beyond8. Settings slow-scroll jitter and PDF zoom displacement need separate build/input/action reproducers. Existing old edge-physics fix predates report, so no claim it resolved current issue; do not globally replace scroll physics."
+      },
+      "4363": {
+        "issue": 4363,
+        "title": "עיצוב פתיחות ומבואות בגוף הספרים",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/4363",
+        "comments": 1,
+        "outcome": "exact_source_scope_research_pending",
+        "checked_at": "2026-11-29T09:57:21.386Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4363#issuecomment-7200829797"
+        ],
+        "details": "Request explicitly identifies IbnBalam editorial historical introduction but not exact source path/range. Prefer scoped source markup preserving full text and anchors rather than heuristic global intro shrinking or moving data. Inspect screenshot/source and distinguish author preface from editorial introduction before choosing bounded implementation."
+      },
+      "4450": {
+        "issue": 4450,
+        "title": "[דיווח מהתוכנה] הוספת תגיות להערות האישיות",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/4450",
+        "comments": 1,
+        "outcome": "implementation_pending_executor",
+        "checked_at": "2026-11-29T09:57:21.512Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4450#issuecomment-7247195615"
+        ],
+        "details": "Flat personal-note tags with empty default, normalization, additiveSQLite migration, copyWith/equality/JSON, editor cancellation and combined filtering; preserve tags through import/export/duplicate. No tag text in Quill or anchor changes. Needs real migration/persistence tests."
+      },
+      "4457": {
+        "issue": 4457,
+        "title": "[דיווח מהתוכנה] חיפוש מוגבל לכותרות",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/4457",
+        "comments": 1,
+        "outcome": "implementation_pending_executor",
+        "checked_at": "2026-11-29T09:57:21.395Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4457#issuecomment-7247195300"
+        ],
+        "details": "Add source-line [start,end) TOC range selectors in in-book search, include end-of-book and duplicate-title identities. Existing exact/regex accept range; advanced currently postfilters capped results and must be made complete/paged before claiming range support. Test late in-range matches, cancellation and stale book."
+      },
+      "4529": {
+        "issue": 4529,
+        "title": "[דיווח מהתוכנה] חסר ברמב\"ן חולין nדף ק עד סוף המסכת",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/4529",
+        "comments": 1,
+        "outcome": "blocked_missing_verified_continuation_source",
+        "checked_at": "2026-11-29T09:56:57.776Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4529#issuecomment-7245735733"
+        ],
+        "details": "All331 RambanChullin paragraphs faithfully imported; selected1928–29 edition digital source ends99b and Wikisource also lacks chapter8. Needs verified100a+ continuation with edition and mapping, not enlarging schema/TOC or altering331existing paragraphs. Public source search remains possible; no fabricated completion."
+      },
+      "4610": {
+        "issue": 4610,
+        "title": "[דיווח מהתוכנה] תקלה בתוספים - לא נפתחים בתוכנה.",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/4610",
+        "comments": 1,
+        "outcome": "blocked_missing_denied_resource_evidence",
+        "checked_at": "2026-11-29T09:56:57.842Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4610#issuecomment-7245447627"
+        ],
+        "details": "Screenshot proves WebView2 composition and HWND fallback both fail AccessDenied before plugin content loads. Current code already records runtime/UDF/process diagnostics. Need actual denied resource/process/ACL from failing host; repeating fallback/reinstalling allplugins or assuming GPU/Defender unsupported."
+      },
+      "4859": {
+        "issue": 4859,
+        "title": "[דיווח מהתוכנה] הצגת מפרשים בעמוד שגוי",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/4859",
+        "comments": 1,
+        "outcome": "viewport_policy_reproduction_pending",
+        "checked_at": "2026-11-29T09:56:58.041Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4859#issuecomment-6794813055"
+        ],
+        "details": "Screenshot remains selected on Ketubot8b while9a becomes visible. Need inspect current selected/visible-anchor contract and recreate boundary before choosing a threshold or changing selection. Maintainer asks when page should advance; no identified source-link corruption. Can implement a justified bounded viewport rule after reproducible test, not treat ordinary threshold design as final blocker."
+      },
+      "4900": {
+        "issue": 4900,
+        "title": "[דיווח מהתוכנה] ציטוט עם המילה 'לעיל' שלא מסומן",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/4900",
+        "comments": 3,
+        "outcome": "covered_by_open_pr",
+        "checked_at": "2026-11-29T09:56:57.902Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4900#issuecomment-7245171328",
+          "https://github.com/Otzaria/LinkerToOtzaria/pull/17"
+        ],
+        "details": "Live PR17 explicitly recovers narrowly governed sage abbreviations in Tosafot relative references including Yevamot8b. Existing owner supplies real-resolver/replay evidence and output fingerprint. Avoid duplicate source fix; final production still requires relink/library import.",
+        "covering_pr": {
+          "repository": "Otzaria/LinkerToOtzaria",
+          "number": 17,
+          "head": "8f8a7b1d1e83e7fe63b7839ba2d1649cb30d524a",
+          "author": "Y-PLONI"
+        }
+      },
+      "4928": {
+        "issue": 4928,
+        "title": "[דיווח מהתוכנה] מסמך של קישורים לספרים, מתעדכן.",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/4928",
+        "comments": 4,
+        "outcome": "implementation_pending_executor",
+        "checked_at": "2026-11-29T09:56:45.740Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4928#issuecomment-7244855108"
+        ],
+        "details": "Bounded official-library catalog export from final readonly seforim.db: stable book_id/title/full category path/official URI/library version, BOM CSV or JSON. Must stage before provenance and update release asset contract; no post-release upload or personal/attached books. Source/generator tests and explicit publication workflow-scope coordination required; current executor unavailable."
+      },
+      "4948": {
+        "issue": 4948,
+        "title": "[דיווח מהתוכנה] חיפוש חכם לא מתעדכן",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/4948",
+        "comments": 7,
+        "outcome": "reported_recovered_root_cause_unavailable",
+        "checked_at": "2026-11-29T09:56:45.813Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4948#issuecomment-7191490239",
+          "https://github.com/Otzaria/otzaria/issues/4948#issuecomment-7245064554"
+        ],
+        "details": "Reporter says index reset fixed it. Later screenshot was offline retry, not corruption proof. Historical offline manifest/first error unavailable.4916 diagnostic logging merged; do not repeat destructive reset or equate generic corrupt-file wording with specific model/download failure."
+      },
+      "4996": {
+        "issue": 4996,
+        "title": "[דיווח מהתוכנה] נוסחאות",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/4996",
+        "comments": 2,
+        "outcome": "blocked_missing_version_opening_reproducer",
+        "checked_at": "2026-11-29T09:56:45.780Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4996#issuecomment-7244963199"
+        ],
+        "details": "Research checked all12604 Sanhedrin/AvodahZarah official-version rows, version IDs/book scoping and exact SQL consumer. No cross-tractate record found. Still unknown whether opening official versions menu or personal book, selected version and pre-existing tabs; need first identity transition before changing source data."
+      },
+      "5133": {
+        "issue": 5133,
+        "title": "[דיווח מהתוכנה] מסך שחור אחר הדבקת תמונה שהומרה לטקסט",
+        "state": "open",
+        "assignees": [],
+        "url": "https://github.com/Otzaria/otzaria/issues/5133",
+        "comments": 1,
+        "outcome": "blocked_missing_clipboard_reproducer",
+        "checked_at": "2026-11-29T09:56:45.725Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5133#issuecomment-7244844155"
+        ],
+        "details": "OCR plain text already uses normal paste; image paste requires a different clipboard format and has no onImagePaste. Existing50k growth limit and post-dispose paste guard cover identified risks. Need minimal OCR text, format/source/length and whether whole window or editor becomes black; no basis for a speculative image/GPU patch."
+      },
+      "5303": {
+        "issue": 5303,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] העתקת גרשיים",
+        "url": "https://github.com/Otzaria/otzaria/issues/5303",
+        "comments": 3,
+        "outcome": "blocked_missing_copy_profile_or_selection_evidence",
+        "checked_at": "2026-11-29T09:55:24.489Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5303#issuecomment-7009936523",
+          "https://github.com/Otzaria/otzaria/issues/5303#issuecomment-7244771437"
+        ],
+        "details": "Exact Berakhot2a quote chars exist source/DB and survive plain/HTML production transforms when punctuation shown (14 controls). Regular copy inherits display profile unless overridden. Need selected range + display/copy punctuation profile + destination app/current build to isolate selection vs transform vs clipboard. No data edit or unconditional removal of punctuation filtering."
+      },
+      "5518": {
+        "issue": 5518,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] סימניה בתוך הספר - כמו באוצר החכמה",
+        "url": "https://github.com/Otzaria/otzaria/issues/5518",
+        "comments": 1,
+        "outcome": "implementation_pending_executor",
+        "checked_at": "2026-11-29T09:55:24.462Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5518#issuecomment-7247181142"
+        ],
+        "details": "Per-tab back/forward anchor history exists/persists up to50. Feasible addition: menu to jump to an existing history anchor using TOC labels while preserving forward history and intra-paragraph offsets. No need auto-create permanent bookmarks on every scroll. Needs per-tab/reopen/50-limit regressions and live overlap check."
+      },
+      "5595": {
+        "issue": 5595,
+        "state": "open",
+        "assignees": [],
+        "title": "כלים סמנטיים בתוספים: התמונה הכוללת",
+        "url": "https://github.com/Otzaria/otzaria/issues/5595",
+        "comments": 1,
+        "outcome": "active_contributor_work",
+        "checked_at": "2026-11-29T09:55:24.500Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5595#issuecomment-7081991535"
+        ],
+        "details": "Issue author ledaat explicitly implementing staged semantic plugin APIs; upstream stageA merged, author ownsB/C follow-ups. Semantic permission/privacy/scheduler/server contracts under their coordination. No open engine PR in current snapshot is not evidence they abandoned it; avoid independent duplicate implementation."
+      },
+      "5760": {
+        "issue": 5760,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] שמות של נשים באודות הספרים",
+        "url": "https://github.com/Otzaria/otzaria/issues/5760",
+        "comments": 5,
+        "outcome": "credit_source_review_pending",
+        "checked_at": "2026-11-29T09:55:24.500Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5760#issuecomment-7106485391",
+          "https://github.com/Otzaria/otzaria/issues/5760#issuecomment-7243957009"
+        ],
+        "details": "Exact source is book_banners.csv banner112 for book8502. Maintainer permits a PR for order change but requires author coordination before name removal. Need inspect exact credit before deciding any approved partial change; do not add global name filtering or edit heDesc."
+      },
+      "5804": {
+        "issue": 5804,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] ברוב המסכתות של גמ' חברותא לא מופיע הביאור של החברותא בצד.",
+        "url": "https://github.com/Otzaria/otzaria/issues/5804",
+        "comments": 2,
+        "outcome": "current_data_verified_ui_reproduction_pending",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5804#issuecomment-7243956614",
+          "https://github.com/Otzaria/otzaria/issues/5804#issuecomment-7201919755"
+        ],
+        "details": "Exact Pesachim105b notes6–8 and all1958 source notes match v41; notes exist for all38Havrouta books. Current virtual הערות commentator is conditionally selected, respects manual choices. Need final real panel check with current version/selection; do not duplicate note records or override intentionally hidden notes."
+      },
+      "5887": {
+        "issue": 5887,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] גלילת עכבר מהירה מדאי",
+        "url": "https://github.com/Otzaria/otzaria/issues/5887",
+        "comments": 1,
+        "outcome": "blocked_missing_scroll_surface_reproducer",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5887#issuecomment-7243826542"
+        ],
+        "details": "SmoothWheelScroll24 controls preserve total deltas; Windows engine scaling is distinct from animation duration. Need actual surface (reader/PDF/library/search), Windows lines-per-notch setting and device to decide whether extra movement or intended calibration. No blanket multiplier change supported."
+      },
+      "5903": {
+        "issue": 5903,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] חיפוש לא מוצא כלום",
+        "url": "https://github.com/Otzaria/otzaria/issues/5903",
+        "comments": 1,
+        "outcome": "shared_engine_fix_owned_by_other",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5903#issuecomment-7242666065",
+          "https://github.com/Otzaria/otzaria/issues/5759"
+        ],
+        "details": "Exact-query fixture proves scope-external terms consume expansion budget, same native mechanism as5759. Parent verified5759 open and assigned to dudua99; do not duplicate engine implementation. Five-minute historical delay remains unproven and needs actual options/index plus phase timing separately."
+      },
+      "5917": {
+        "issue": 5917,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] התוספים לא נפתחים",
+        "url": "https://github.com/Otzaria/otzaria/issues/5917",
+        "comments": 1,
+        "outcome": "blocked_missing_plugin_identity",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5917#issuecomment-7124712101"
+        ],
+        "details": "Blank plugin screen described only as Word; bot already requested exact plugin and whether all plugins fail, with no reply. Need manifest/plugin identity and initialization error to distinguish missing WebView runtime, plugin failure or host failure. Do not send duplicate request."
+      },
+      "5926": {
+        "issue": 5926,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] שגיאה באינדקס",
+        "url": "https://github.com/Otzaria/otzaria/issues/5926",
+        "comments": 1,
+        "outcome": "external_dns_failure_existing_handling",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5926#issuecomment-7242662665"
+        ],
+        "details": "Supplied stack is checkForUpdate DNS lookup failure for api.github.com, not Tantivy/index corruption or TLS/clock issue. Existing disconnected mapping and server-blocked tests cover the application response. Rebuilding index would not fix supplied failure; a separate index claim requires its own log."
+      },
+      "5950": {
+        "issue": 5950,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] שו\"ת מהר\"ם לובלין",
+        "url": "https://github.com/Otzaria/otzaria/issues/5950",
+        "comments": 2,
+        "outcome": "canonical_source_verification_pending",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5950#issuecomment-7242664640"
+        ],
+        "details": "Book6292 already renamed to מהר״ם לובלין; request asks שו״ת/תשובות prefix. Confirm actual source edition/canonical title, then change source metadata plus aliases/official rename migration with ID preserved. No UI-only rename; no arbitrary new book."
+      },
+      "5984": {
+        "issue": 5984,
+        "state": "open",
+        "assignees": [],
+        "title": "[קריסה] 0xc0000409 ucrtbase.dll+0xa527e",
+        "url": "https://github.com/Otzaria/otzaria/issues/5984",
+        "comments": 4,
+        "outcome": "blocked_missing_native_crash_evidence",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/5984#issuecomment-7242663853",
+          "https://github.com/Otzaria/otzaria/issues/5984#issuecomment-7243333735"
+        ],
+        "details": "Fail-fast edge signature has no stack/minidump/subcode; cannot equate it to3939 ANGLE/OOM. Maintainer explicitly removed milestone for insufficient information. Existing WER pipeline should be examined only for a proven capture gap; no Dart catch or speculative graphics workaround."
+      },
+      "6001": {
+        "issue": 6001,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] סמן ההקלדה לא נמצא בתוך התיבה",
+        "url": "https://github.com/Otzaria/otzaria/issues/6001",
+        "comments": 3,
+        "outcome": "windows_reproduction_pending",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6001#issuecomment-7190379095",
+          "https://github.com/Otzaria/otzaria/issues/6001#issuecomment-7242604657"
+        ],
+        "details": "Reporter confirmed active plugin typing followed by Ctrl+G or manual host UI. Existing WebView2→Flutter focus return covers shortcut path; need distinguish manual dispatch, missing FLUTTERVIEW HWND, or delayed plugin focus request. Flutter requestFocus alone is insufficient. Current Windows reproduction unavailable; source-level route review still possible."
+      },
+      "6006": {
+        "issue": 6006,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] חסר בספר שיטה מקובצת על כתובות",
+        "url": "https://github.com/Otzaria/otzaria/issues/6006",
+        "comments": 1,
+        "outcome": "source_completion_research_pending",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6006#issuecomment-7242604074",
+          "https://he.wikisource.org/w/index.php?oldid=1055143",
+          "https://he.wikisource.org/w/index.php?oldid=1055144"
+        ],
+        "details": "Missing text exists in selected Sefaria source itself; database export preserved it. Wikisource has fuller fixed revisions; verify edition/page alignment and preserve existing paragraph/link identities before source completion. Do not just remove the missing-text marker.",
+        "checked_at": "2026-11-29T09:54:13.908Z"
+      },
+      "6010": {
+        "issue": 6010,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] Still cant downlaod library",
+        "url": "https://github.com/Otzaria/otzaria/issues/6010",
+        "comments": 1,
+        "outcome": "blocked_missing_reproduction_data",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6010#issuecomment-7242603606"
+        ],
+        "details": "Only 'same error' is supplied; no prior issue identifier, error text or failing phase. Need actual LibraryDownloadError/RedownloadError block, first-install versus redownload and path/stage before a targeted fix is possible.",
+        "checked_at": "2026-11-29T09:54:13.908Z"
+      },
+      "6016": {
+        "issue": 6016,
+        "state": "open",
+        "assignees": [],
+        "title": "הצעת ייעול | גיוס המונים אוצריא",
+        "url": "https://github.com/Otzaria/otzaria/issues/6016",
+        "comments": 2,
+        "outcome": "official_source_research_pending",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6016#issuecomment-7242393378"
+        ],
+        "details": "Always-visible donation details are feasible; requested telephone number is not supplied in code or issue. Fund number must not be interpreted as a phone. Check official project/donation sources before choosing any number.",
+        "checked_at": "2026-11-29T09:54:13.908Z"
+      },
+      "6030": {
+        "issue": 6030,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] קישור מהבית יוסף - לשלחן ערוך",
+        "url": "https://github.com/Otzaria/otzaria/issues/6030",
+        "comments": 3,
+        "outcome": "implementation_pending_executor",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6030#issuecomment-7242560755"
+        ],
+        "details": "Implement BeitYosef–ShulchanArukh parallel part+siman RELATED links in generator, retaining existing point links. v41 mapping proved1701 unique simanim across four parts. Full chapter coverage, cross-part isolation and source/target anchor identities require generator tests and PR-overlap verification.",
+        "checked_at": "2026-11-29T09:54:13.908Z"
+      },
+      "6045": {
+        "issue": 6045,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] Leftover Files",
+        "url": "https://github.com/Otzaria/otzaria/issues/6045",
+        "comments": 1,
+        "outcome": "intended_lock_files_no_payload_leak_proven",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6045#issuecomment-7242591043",
+          "https://github.com/Otzaria/otzaria_library_updater/blob/e873c68795b7fb99a3367f2aa040017ec50ea953/lib/src/services/patch_downloader.dart"
+        ],
+        "details": "Screenshot contains only empty patch lock files and verification timing records. Persistent lock inode is required for mutual exclusion; current updater cleans actual payloads. Historical folder owner/version and any large unseen files need evidence; deleting entire directory in finally would create race. No PR warranted for those shown files."
+      },
+      "6050": {
+        "issue": 6050,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] למה בפאנל המפרשים יש כותרת לפני כל קטע?",
+        "url": "https://github.com/Otzaria/otzaria/issues/6050",
+        "comments": 3,
+        "outcome": "covered_by_merged_pr",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6050#issuecomment-7242495189",
+          "https://github.com/Otzaria/otzaria/pull/5098",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/text_book/view/commentary_list_items.dart"
+        ],
+        "details": "PR 5098 merged 2026-11-15. Current production retains previousLink-based repeated-title suppression; issue maintainer identified the same feature. Existing title-visibility tests cover it. No new patch justified absent a distinct reproducer.",
+        "checked_at": "2026-11-29T09:54:13.908Z"
+      },
+      "6077": {
+        "issue": 6077,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] המפרשים לא מוצגים בחלונית הצד",
+        "url": "https://github.com/Otzaria/otzaria/issues/6077",
+        "comments": 2,
+        "outcome": "blocked_missing_instance_evidence",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6077#issuecomment-7242525160"
+        ],
+        "details": "Research verified all 35 Havrouta Shabbat114b/115a links and exact source text in v41, including consumer35/35. Reporter's August/offline local database failure lacks a specific failed link/provider/version/error. A generator rewrite is unsupported; need one failing local link and database/provider evidence.",
+        "checked_at": "2026-11-29T09:54:13.908Z"
+      },
+      "6080": {
+        "issue": 6080,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] לא עובד תומאה מקדימה",
+        "url": "https://github.com/Otzaria/otzaria/issues/6080",
+        "comments": 1,
+        "outcome": "implementation_pending_executor",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6080#issuecomment-7242515712",
+          "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/search/view/search_results_layout.dart"
+        ],
+        "details": "Current dev forces narrow layout below 800 logical pixels and passes resultsBuilder(false). Need preserve preview preference with a narrow preview surface/back action rather than opening the book implicitly. Boundary, resize and explicit-open regressions required; open-PR overlap review pending.",
+        "checked_at": "2026-11-29T09:54:13.908Z"
+      },
+      "6118": {
+        "issue": 6118,
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] רווח גדול בחלון",
+        "outcome": "existing_fix_verification_pending",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6118#issuecomment-7242514360",
+          "https://github.com/Otzaria/otzaria/pull/5098"
+        ],
+        "details": "Current dev still applies _inlineHeadingLines to both preview callers. Exact actual transition remains to be verified in full SmartTextWidget fixture with Flutter3.47.9; executor currently unavailable. No source-data alteration warranted."
+      },
       "6162": {
-        "status": "partial_pr_ready_remaining_work",
+        "issue": 6162,
+        "state": "open",
+        "assignees": [],
+        "outcome": "partial_ready_more_in_progress",
         "pr": 6251,
-        "scope": "3/7 ready;8localunverified;2/9queued;other subitems remain as recorded"
+        "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+        "ready": true,
+        "remaining": [
+          1,
+          2,
+          4,
+          5,
+          6,
+          8,
+          9,
+          10
+        ],
+        "local_wip_blocker": "executor unavailable; section8 after-validation pending",
+        "subitems": {
+          "1": {
+            "status": "behavior_reproduction_needed",
+            "details": "Arrow keys select paragraphs/results in some surfaces and progressively scroll others. Identify intended surface and preserve keyboard navigation; no measured performance regression yet."
+          },
+          "2": {
+            "status": "implementation_pending_executor",
+            "details": "Use existing per-tab RepaintBoundary capture with bounded ownership/cache and hover timing; separate title tooltip/geometry from active-tab snapshots."
+          },
+          "3": {
+            "status": "ready",
+            "pr": 6251
+          },
+          "4": {
+            "status": "partly_existing_cross_user_contract_missing",
+            "details": "Local personalization exists; same-query preference separately6156. Shared cross-user learning lacks consent/data/server contract, so no telemetry added implicitly."
+          },
+          "5": {
+            "status": "implementation_remaining",
+            "details": "Define retained result-set identities and a narrowing action for prior fulltext/semantic searches. No automatic large-feature skip."
+          },
+          "6": {
+            "status": "plugin_inventory_and_license_review_needed",
+            "details": "Need exact tabular-search/biography plugin IDs, versions, source/license and capability scope before moving code into app. Can inventory public plugin catalog; no unknown plugin code copied."
+          },
+          "7": {
+            "status": "ready",
+            "pr": 6251
+          },
+          "8": {
+            "status": "local_uncommitted_wip_after_validation_interrupted",
+            "evidence_file": "6162-section8-wip.json"
+          },
+          "9": {
+            "status": "implementation_pending_executor",
+            "details": "Separate default-off absolute one-unit square-bracket style across both renderers preserving font-independent cache and source/copy. DOM/source-highlight parity required."
+          },
+          "10": {
+            "status": "decompose_remaining_controls",
+            "details": "8/9 cover specific controls. Remaining bounded history count, toolbar commands, wheel/arrow speed and commentary spacing should be reviewed against existing settings; no arbitrary removal/expansion."
+          }
+        }
       },
       "6174": {
-        "status": "existing_policy_maintainer_prefers",
-        "comment": "7248049564"
+        "issue": 6174,
+        "outcome": "maintainer_decision_existing_behavior",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6174#issuecomment-7248049564"
+        ],
+        "details": "Maintainer explicitly prefers current PDF zoom/pan behavior; do not reverse that decision through a speculative fix.",
+        "checked_at": "2026-11-29T10:01:10.067Z",
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] כאשר הש\"ס PDF מוגדל א\"א לגרור עם האצבעות לכרטיסייה הסמוכה",
+        "url": "https://github.com/Otzaria/otzaria/issues/6174"
       },
       "6194": {
-        "status": "active_contributor_product_decision",
-        "comment": "7252482676"
+        "issue": 6194,
+        "outcome": "blocked_active_design_coordination",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6194#issuecomment-7252482676"
+        ],
+        "details": "Active contributor coordination on icon choice recorded in the previous verified queue; do not duplicate their work.",
+        "checked_at": "2026-11-29T10:01:10.185Z",
+        "state": "open",
+        "assignees": [],
+        "title": "[דיווח מהתוכנה] אייקון קצת לא ראוי",
+        "url": "https://github.com/Otzaria/otzaria/issues/6194"
       }
     }
   },
@@ -4909,7 +6397,8 @@
       "affected_pr": 6244,
       "affected_head": "78e6722bf1f21c33c2b31431ae6b5b9a81cd3032",
       "proof": "9tests explicitly verified in bothCI runs; controlled before/after reproduced and resolved pending initialization across test FakeAsync zones."
-    }
+    },
+    "remote_implementation": "When local runtime is unavailable, focused source and test changes may be published via GitHub API after peer review, then validated by unchanged existing repository CI. Draft until current-head checks and relevant test logs are verified. Disclose unavailable local validation; no real upload/service side effects."
   },
   "pending_local": {
     "worker_a": {
@@ -5027,5 +6516,53 @@
     "native_engine_sha256": "1dd0c6e68a35fb466e58d68ad5dfea10a7ffda8d3ea696db76a9a80ccc89dec0",
     "local_test_guidance": "Locked dependency graph and required native engine; oneentrypoint per originaltestfile with originaltestExecutable. Do not combine unrelated main functions into oneisolate. Original repositoryCI remains unmodified.",
     "first_step": "Recover unpushed localchanges andtests if oldworkspace becomes accessible, before further test runs."
+  },
+  "agent_evidence": {
+    "worker_b": {
+      "triage": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/batch-20261129/worker-b-triage.json",
+      "commit": "f2e74ded03fc6585afeb26ae4544e55d07a2fdd4",
+      "branch": "codex/evidence-6011-recovery",
+      "path": "docs/issue-evidence/batch-20261129/worker-b-triage.json",
+      "blob": "f865ca6a7a1b48cc25dd4f79025f62c9d5de32ab",
+      "fetched_at": "2026-11-29 10:09:10 UTC"
+    },
+    "worker_a": {
+      "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-a-recovery-20261129-095232/docs/issue-evidence/batch-20261129",
+      "commit": "9307800606b07104e378c996d58f69f362d344f2",
+      "branch": "codex/evidence-worker-a-recovery-20261129-095232",
+      "path": "docs/issue-evidence/batch-20261129/worker-a-remaining-triage.json",
+      "blob": "c3a2612b8cce61516c1ad37b3a7c16d7c213f213",
+      "fetched_at": "2026-11-29 10:09:10 UTC"
+    },
+    "worker_c": {
+      "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
+      "commit": "de733b77703b40dbb40e459f59a9b1f6b8765eac",
+      "branch": "codex/evidence-worker-c-recovery-20261129",
+      "path": "docs/issue-evidence/worker-c-20261129/recovery.json",
+      "blob": "0c155a4d759b75c8e788126e1dc04a1b9b40df02",
+      "fetched_at": "2026-11-29 10:09:10 UTC"
+    }
+  },
+  "ci_summary": {
+    "as_of_ready_audit": "2026-11-29 09:59:33 UTC",
+    "managed_count": 35,
+    "ready_count": 34,
+    "draft_count": 1,
+    "prior_34_all_configured_checks_complete_without_failures": true,
+    "new_prs_pending": [
+      {
+        "repo": "Otzaria/SeforimLibrary",
+        "number": 164,
+        "head": "6758ee7d113fad081174c78b731640ff75480d3c",
+        "run_id": 46250656047
+      }
+    ],
+    "no_configured_checks": [
+      {
+        "repo": "Otzaria/flutter-quill",
+        "number": 1,
+        "validation": "144+35 local tests and dependent application PR6201 full CI verified; repository has no configured workflow."
+      }
+    ]
   }
 }
