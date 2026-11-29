@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-29T10:02:52.794Z",
+  "updated_at": "2026-11-29T11:38:16.344Z",
   "issue": 6162,
   "subitem": 8,
-  "status": "local_uncommitted_wip_executor_unavailable",
+  "status": "remote_reconstruction_unvalidated",
   "local_checkout": "/workspace/scratch/dae21e8d5432/worker-c-6162-nav",
   "local_branch": "codex/fix-6162-commentators-navigation",
   "base_commit": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
@@ -162,5 +162,34 @@
       "scope": "Shared hover wrapper for horizontal and vertical tab titles, including collapsed icon mode; delay capture until real hover threshold, no startup capture/no eager rendering of unopened tabs.",
       "risks": "Bound GPU image ownership/disposal, leave/drag/close races, stale tab replacement, Offstage debugNeedsPaint, no screenshot of currently active tab substituted for a different one, accessibility/close-button tooltip semantics."
     }
+  },
+  "original_status": "local_uncommitted_wip_executor_unavailable",
+  "reconstruction": {
+    "name": "codex/6162-commentators-navigation-reconstruction",
+    "head": "0b450f58e5158c655a5a9a1dfa47c648804e4ea4",
+    "tree": "ca7e75a39e2e8442c85810c9fbeb4a6553030282",
+    "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+    "status": "WIP not validated, no PR",
+    "files": [
+      "lib/book_common/utils/commentator_group_builder.dart",
+      "lib/book_common/view/commentators_tab_top_bar.dart",
+      "lib/widgets/navigation/responsive_action_bar.dart",
+      "lib/text_book/view/commentators_tab_screen.dart",
+      "lib/pdf_book/view/pdf_commentators_tab_screen.dart",
+      "lib/settings/l10n/settings_en.arb",
+      "lib/settings/l10n/settings_catalogs.g.dart",
+      "test/book_common/utils/commentators_selection_order_test.dart",
+      "test/book_common/view/commentators_quick_actions_test.dart",
+      "test/text_book/view/commentators_tab_quick_navigation_test.dart",
+      "test/pdf_book/pdf_commentators_tab_screen_test.dart"
+    ],
+    "planned_new_test_cases": 25,
+    "validation": {
+      "local": "not_run_executor_unavailable",
+      "ci": "not_started_no_pr",
+      "review": "requested_worker_a"
+    },
+    "scope": "Go-to in text/PDF commentary tabs; explicit sort of selected text commentators by existing era-group order. Does not implement birth/death chronology (#6002).",
+    "not_byte_identical_recovery": true
   }
 }

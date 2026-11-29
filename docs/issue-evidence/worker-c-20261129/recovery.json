@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29T11:18:09.479Z",
+  "updated_at": "2026-11-29T11:38:16.344Z",
   "queue": [
     6194,
     6174,
@@ -203,21 +203,21 @@
       "assignees": [],
       "url": "https://github.com/Otzaria/otzaria/issues/2892",
       "comments": 1,
-      "outcome": "remote_wip_peer_reviewed_pending_ci",
-      "checked_at": "2026-11-29T11:18:09.479Z",
+      "outcome": "draft_pr_ci_pending",
+      "checked_at": "2026-11-29T11:38:16.344Z",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/2892#issuecomment-6606257336"
       ],
-      "details": "Complete production change and four regression files saved remotely; peer A code review clean. Ten changed files. No local formatter/analyzer/test execution (executor unavailable); no CI or screenshots yet. Holding Draft publication during6201CI review; maintainer subsequently merged6201. Full selected heading range uses original indices; source/sibling line caches remain separate. Manual overlap hunk review complete; direct tap-handler overlap with5688 documented, no merge-tree execution.",
-      "base": "3c77b04860cd401c062a45e60db44e59bfce69a5",
+      "details": "Draft6268 with run-ci. Maintainer-merged6201/6250 included from currentdev07b578ac. Ten-file change; independent peer review clean. Exact-context integration validated bidirectionally, no local execution. Await all original CI before Ready.",
+      "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
       "wip_evidence_path": "docs/issue-evidence/worker-c-20261129/2892-wip.json",
       "branch": "codex/2892-heading-section-links",
-      "head": "aa1979de9fc3e3e9159b5e36c776b3021663f293",
-      "tree": "c4c73f0f8eec3c4ca6056dbf31dd7eefb667f46b",
+      "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
+      "tree": "2d4f05bea38487ff3112acc24fe913354058ce28",
       "tests": {
         "newFiles": 4,
         "plannedCases": 39,
-        "executed": false
+        "executed": "awaiting_current_head_CI_results"
       },
       "peer_review": {
         "head": "aa1979de9fc3e3e9159b5e36c776b3021663f293",
@@ -227,8 +227,23 @@
       },
       "validation": {
         "local": "not_run_executor_unavailable",
-        "ci": "not_started_no_pr",
+        "ci": "running_on_e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
+        "runs": [
+          46257822878,
+          46257822895
+        ],
         "screenshots": "not_captured_executor_and_browser_unavailable"
+      },
+      "pr": "https://github.com/Otzaria/otzaria/pull/6268",
+      "name": "codex/2892-heading-section-links",
+      "previousHead": "673cd624bdad806c8d85c614b689cc9d4eaad001",
+      "status": "draft_ci_rerunning_after_diagnostics",
+      "ciFix": {
+        "from": "673cd624",
+        "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
+        "analyzeJob": 141327401032,
+        "formatJob": 141327569206,
+        "assertionsUnchanged": true
       }
     },
     "2996": {
@@ -899,7 +914,7 @@
         9,
         10
       ],
-      "local_wip_blocker": "executor unavailable; section8 after-validation pending",
+      "local_wip_blocker": "Original local WIP was lost when executor became unavailable. Item 8 has now been reconstructed in a remote branch with new tests; execution and new peer review are pending. Other unfinished subitems remain in the queue.",
       "subitems": {
         "1": {
           "status": "behavior_reproduction_needed",
@@ -930,8 +945,18 @@
           "pr": 6251
         },
         "8": {
-          "status": "local_uncommitted_wip_after_validation_interrupted",
-          "evidence_file": "6162-section8-wip.json"
+          "status": "remote_reconstructed_unvalidated",
+          "evidence_file": "6162-section8-wip.json",
+          "branch": "codex/6162-commentators-navigation-reconstruction",
+          "head": "0b450f58e5158c655a5a9a1dfa47c648804e4ea4",
+          "tree": "ca7e75a39e2e8442c85810c9fbeb4a6553030282",
+          "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+          "pr": null,
+          "local_validation": "not_run_executor_unavailable",
+          "ci": "not_started_no_pr",
+          "peer_review": "requested_worker_a",
+          "planned_new_test_cases": 25,
+          "not_byte_identical_recovery": true
         },
         "9": {
           "status": "implementation_pending_executor",
@@ -1093,6 +1118,15 @@
       "cancelledIosRun": 46253185431,
       "cancelledIosJob": 141318203327,
       "iosArtifact": 15307873690
+    },
+    "latestHeadChecks": {
+      "head": "a977a0cf4a094e98d61b509420f36afe198f11a1",
+      "analyze": "success",
+      "heavyTests": "skipped_after_merge_label_removal",
+      "merge": "7a37a993791eb9148d8358a45c883df658119aac",
+      "mergeFlutterRun": 46256042447,
+      "mergeFlutterStatus": "queued_at_last_read",
+      "noRerun": true
     }
   }
 }

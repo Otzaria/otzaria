@@ -1,9 +1,9 @@
 {
   "issue": 2892,
   "name": "codex/2892-heading-section-links",
-  "head": "aa1979de9fc3e3e9159b5e36c776b3021663f293",
-  "tree": "c4c73f0f8eec3c4ca6056dbf31dd7eefb667f46b",
-  "base": "3c77b04860cd401c062a45e60db44e59bfce69a5",
+  "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
+  "tree": "2d4f05bea38487ff3112acc24fe913354058ce28",
+  "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
   "files": [
     "lib/text_book/utils/toc_section_range.dart",
     "lib/text_book/bloc/text_book_event.dart",
@@ -16,41 +16,7 @@
     "test/text_book/bloc/heading_section_selection_test.dart",
     "test/text_book/view/heading_section_context_menu_test.dart"
   ],
-  "status": {
-    "issue": 2892,
-    "title": "קישור כל הקישורים השייכים לעמוד - גם אל השורה של הכותרת",
-    "state": "open",
-    "assignees": [],
-    "url": "https://github.com/Otzaria/otzaria/issues/2892",
-    "comments": 1,
-    "outcome": "remote_wip_peer_reviewed_pending_ci",
-    "checked_at": "2026-11-29T11:18:09.479Z",
-    "evidence": [
-      "https://github.com/Otzaria/otzaria/issues/2892#issuecomment-6606257336"
-    ],
-    "details": "Complete production change and four regression files saved remotely; peer A code review clean. Ten changed files. No local formatter/analyzer/test execution (executor unavailable); no CI or screenshots yet. Holding Draft publication during6201CI review; maintainer subsequently merged6201. Full selected heading range uses original indices; source/sibling line caches remain separate. Manual overlap hunk review complete; direct tap-handler overlap with5688 documented, no merge-tree execution.",
-    "base": "3c77b04860cd401c062a45e60db44e59bfce69a5",
-    "wip_evidence_path": "docs/issue-evidence/worker-c-20261129/2892-wip.json",
-    "branch": "codex/2892-heading-section-links",
-    "head": "aa1979de9fc3e3e9159b5e36c776b3021663f293",
-    "tree": "c4c73f0f8eec3c4ca6056dbf31dd7eefb667f46b",
-    "tests": {
-      "newFiles": 4,
-      "plannedCases": 39,
-      "executed": false
-    },
-    "peer_review": {
-      "head": "aa1979de9fc3e3e9159b5e36c776b3021663f293",
-      "reviewer": "worker_a",
-      "result": "No blocker in code review; no execution",
-      "scope": "TOC range, original source indices, separate source-line cache, complete-target retention, selection during async processing, ordinary and Ctrl clicks"
-    },
-    "validation": {
-      "local": "not_run_executor_unavailable",
-      "ci": "not_started_no_pr",
-      "screenshots": "not_captured_executor_and_browser_unavailable"
-    }
-  },
+  "status": "draft_pr_ci_pending",
   "overlaps": {
     "manualHunkReview": true,
     "mergeTreeExecuted": false,
@@ -75,5 +41,22 @@
       3036,
       5740
     ]
+  },
+  "pr": "https://github.com/Otzaria/otzaria/pull/6268",
+  "validation": {
+    "local": "not_run_executor_unavailable",
+    "ci": "running_on_e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
+    "runs": [
+      46257822878,
+      46257822895
+    ],
+    "screenshots": "not_captured_executor_and_browser_unavailable"
+  },
+  "ciFix": {
+    "from": "673cd624",
+    "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
+    "analyzeJob": 141327401032,
+    "formatJob": 141327569206,
+    "assertionsUnchanged": true
   }
 }
