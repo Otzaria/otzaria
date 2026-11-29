@@ -53,7 +53,7 @@ def parse_apksigner_output(output: str) -> list[SignerIdentity]:
         for index, fp in enumerate(_DIGEST.findall(output))
     ]
     if not signers:
-        raise SigningError("apksigner printed no signer certificate")
+        raise SigningError("apksigner printed no signer certificate; output was: " + output.strip()[-600:])
     return signers
 
 
