@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 19:52:44 UTC",
+  "recorded_at": "2026-11-29T20:19:00Z",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -343,17 +343,25 @@
       "finding": "Maintainer explicitly says not to implement now; research repeats deferral. No change to hover-preview policy or new PR."
     },
     "3200": {
-      "status": "claimed_investigation",
+      "status": "claimed_design_paused_for_6333_ci",
       "issue": "https://github.com/Otzaria/otzaria/issues/3200",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/3200#issuecomment-6606991680",
         "https://github.com/Otzaria/otzaria/issues/3200#issuecomment-6985670552"
       ],
       "finding": "Existing password protects both printing save and OS picker. Requested USBexport can use explicitadmin-enabled approved destinations and internal/direct writer while preserving default protection/bookexport restrictions.",
-      "next": "Inspect current Saferpolicy/authorizedroots/removable-drive API and overlap. Design optinadminpolicy + canonicalpath/symlink/disconnect/cancel tests; never remove password check globally. Printbasket remains separate. Not skipped for size.",
+      "next": "Implement and test opt-in admin-approved PDF destinations after current CI fix; preserve default password, ordinary file picker, cancellation, and book export restrictions.",
       "owner": "yom-chadash",
       "claimed_at": "2026-11-29 19:52:44 UTC",
-      "coverage": "Fresh 88 open app PR title/body scan had no explicit #3200 reference; source investigation ongoing"
+      "coverage": "Fresh 88 open app PR title/body scan had no explicit #3200 reference; source investigation ongoing",
+      "productionWritten": false,
+      "supportBase": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+      "securityReview": [
+        "Plugin settings exposes read only and blocks key-protected-mode prefix already.",
+        "Add approved folder key to allKeys but exclude backup normal/fallback and explicitly ignore it in restore.",
+        "Policy checks must use the same canonical staging/publication directory; recheck before staging and rename; reject cleans staging without replacing targets.",
+        "Application checks alone are not a handle-based OS filesystem sandbox."
+      ]
     },
     "3435": {
       "status": "blocked_word_focus_plugin_keyboard_reproduction",
@@ -1089,11 +1097,13 @@
       "next": "No duplicate resume PR. Existing author needs integration/rebase; retest status with precise installation state."
     },
     "5799": {
-      "status": "research_bold_only_search_contract",
+      "status": "externally_assigned",
       "issue": "https://github.com/Otzaria/otzaria/issues/5799",
       "evidence": "https://github.com/Otzaria/otzaria/issues/5799",
       "finding": "Specific feature request to restrict search to bold DH/headings, no research comments. Requires determining indexed formatting/line_dh capabilities and preserving matching/pagination, not hiding nonbold cards after paginated search.",
-      "next": "Read current engine/app contracts and define query/index scope; not skipped for size or lack of existing audit."
+      "next": "Preserve research; do not implement competing work while externally owned.",
+      "owner": "Y-PLONI",
+      "checked_at": "2026-11-29T19:58:00Z"
     },
     "5882": {
       "status": "blocked_ambiguous_missing_taamim",
@@ -2340,6 +2350,15 @@
       },
       "next": "Read existing authorized report for windows.events/slot/firstFrame/reveal and renderer errors, then reproduce the recorded route/timing. Issue5999 is related context only; no duplicate or shared cause asserted.",
       "codeChange": false
+    },
+    "6328": {
+      "status": "design_candidate_after_3200",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6328",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6328#issuecomment-7261011081"
+      ],
+      "finding": "Request to print exactly selected text rather than only whole paragraphs/headings. Maintainer asks whether/how to implement; this is open planning, not a rejection.",
+      "next": "After3200 inspect live selection-to-print contract and define the smallest faithful contract. Keep separate from approved export destinations; claim only after scope/coverage fits."
     }
   },
   "additional_queue": [
@@ -3659,7 +3678,7 @@
       "tree": "7c57b682a0207fd086edc95ee07da8f17f477d5f",
       "branch": "codex/6237-geonim-era",
       "base": "e464da68852c41ddd78efb40a78596de821b0427",
-      "status": "draft_ci_running",
+      "status": "draft_ci_repair_prepared",
       "newTests": 23,
       "productionPaths": [
         "lib/services/commentary_service.dart",
@@ -3669,7 +3688,8 @@
         "lib/text_book/view/page_shape/simple_text_viewer.dart",
         "lib/user_content_import/models/user_import_models.dart",
         "lib/find_ref/repository/reference_books_cache.dart",
-        "lib/find_ref/repository/find_ref_repository.dart"
+        "lib/find_ref/repository/find_ref_repository.dart",
+        "lib/library/view/library_browser.dart"
       ],
       "testPaths": [
         "test/utils/split_by_era_test.dart",
@@ -3681,9 +3701,10 @@
         "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
         "test/find_ref/find_ref_repository_test.dart",
         "test/data/cache/generation_cache_warm_up_test.dart",
-        "test/indexing/utils/book_facet_metadata_cache_test.dart"
+        "test/indexing/utils/book_facet_metadata_cache_test.dart",
+        "test/library/view/library_topics_chips_test.dart"
       ],
-      "review": "B production and C fixture reviews requested",
+      "review": "B production/chip and C fixtures completed clean before publication; current repair reviewed B/C.",
       "entries": [
         {
           "path": "lib/services/commentary_service.dart",
@@ -3814,7 +3835,353 @@
         "fixtures": "C clean 10 original fixture files on 8e3df0bd; B chip fixture clean d0a6038c",
         "newTests": 23,
         "localExecution": false
+      },
+      "ciRecovery": {
+        "status": "candidate_prepared_waiting_remaining_flutter_jobs",
+        "pr": 6333,
+        "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
+        "flutterRun": 46302986501,
+        "attempt": 2,
+        "rootCause": "The isolated printing support e464 is based directly on dev678, not on shared support 93e. The app branch therefore lacked the 20 existing shared CI support blobs. Plugin spec drift is the pre-existing blocked key attached-libraries-portable-migration, not an era contract.",
+        "proofs": {
+          "analyzeJob": 141473220128,
+          "qaJob": 141474014819,
+          "windowsJob": 141474004396,
+          "shard1Job": 141474004460,
+          "shard3Job": 141474004447
+        },
+        "knownFailures": [
+          "Analyze generated spec missing attached-libraries-portable-migration.",
+          "Windows only main_window_attached_book_reveal_test tearDownAll errno32; existing shared support addresses the actual owner cleanup.",
+          "Shard1 installer/release/allKeys contract failures covered by the exact shared support.",
+          "Shard3 Android signing fixture CLI and release draft contract failures covered by shared support.",
+          "Reporting QA 846 pass+1 skip and subsequent 4+5 tests passed, then six feature files require exact formatter output.",
+          "Saved scope update fixture counted a lazy offscreen second row after Geonim added an era. The same count2->1 assertions are retained after scrollUntilVisible."
+        ],
+        "additionalRetry": "Shard3 personal-books timeout case failed initially and passed the built-in retry; no manual rerun or speculative code change.",
+        "supportMerge": {
+          "head": "6270fa714b83b11d437c0d05ec2090a953bf9ee6",
+          "parent": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+          "exact20Blobs": true,
+          "feature20BlobsUnchanged": true,
+          "commitsReviewed": 13,
+          "noKnownRootsFeature": true
+        },
+        "format": {
+          "head": "d4704e8d416c3aa11919364d1e9b55ed165978fc",
+          "entries": [
+            {
+              "path": "lib/find_ref/repository/reference_books_cache.dart",
+              "mode": "100644",
+              "type": "blob",
+              "sha": "e2c1d1ddf57b9155cf0c2105cc78ebcbfd3a83e7"
+            },
+            {
+              "path": "lib/services/commentary_service.dart",
+              "mode": "100644",
+              "type": "blob",
+              "sha": "c1a2cfa0825da3dfce61bb17811b6f8c886f18c0"
+            },
+            {
+              "path": "test/book_common/utils/commentator_group_builder_test.dart",
+              "mode": "100644",
+              "type": "blob",
+              "sha": "a06e4fc02ef7a27b51cc17468177d461fbd399ff"
+            },
+            {
+              "path": "test/find_ref/find_ref_repository_test.dart",
+              "mode": "100644",
+              "type": "blob",
+              "sha": "6917ee3d437b6fbb258225f77f9e977863effc38"
+            },
+            {
+              "path": "test/find_ref/reference_books_cache_era_test.dart",
+              "mode": "100644",
+              "type": "blob",
+              "sha": "7745041d4eb51bfd62a4d84e4ad64c6b4dda13f1"
+            },
+            {
+              "path": "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
+              "mode": "100644",
+              "type": "blob",
+              "sha": "bd26e6f77e82a1efd8091dc27be7f8b9fa9f0907"
+            }
+          ],
+          "allPrefixesMatchQa": true,
+          "peerReview": "B clean, read only"
+        },
+        "candidate": {
+          "head": "1e64b4a7910c250840a53d29fdc6458b7ca11595",
+          "tree": "9a34418ef71ac06aa0f65adb4f9d03510e4d82ea",
+          "branch": "codex/wip-6333-ci-repair-20261129",
+          "fixture": "test/search/search_scope_menu_saved_scopes_test.dart",
+          "peerReview": "C clean, read only",
+          "localExecution": false
+        }
       }
     }
-  }
+  },
+  "geonim_ci_recovery": {
+    "status": "candidate_prepared_waiting_remaining_flutter_jobs",
+    "pr": 6333,
+    "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
+    "flutterRun": 46302986501,
+    "attempt": 2,
+    "rootCause": "The isolated printing support e464 is based directly on dev678, not on shared support 93e. The app branch therefore lacked the 20 existing shared CI support blobs. Plugin spec drift is the pre-existing blocked key attached-libraries-portable-migration, not an era contract.",
+    "proofs": {
+      "analyzeJob": 141473220128,
+      "qaJob": 141474014819,
+      "windowsJob": 141474004396,
+      "shard1Job": 141474004460,
+      "shard3Job": 141474004447
+    },
+    "knownFailures": [
+      "Analyze generated spec missing attached-libraries-portable-migration.",
+      "Windows only main_window_attached_book_reveal_test tearDownAll errno32; existing shared support addresses the actual owner cleanup.",
+      "Shard1 installer/release/allKeys contract failures covered by the exact shared support.",
+      "Shard3 Android signing fixture CLI and release draft contract failures covered by shared support.",
+      "Reporting QA 846 pass+1 skip and subsequent 4+5 tests passed, then six feature files require exact formatter output.",
+      "Saved scope update fixture counted a lazy offscreen second row after Geonim added an era. The same count2->1 assertions are retained after scrollUntilVisible."
+    ],
+    "additionalRetry": "Shard3 personal-books timeout case failed initially and passed the built-in retry; no manual rerun or speculative code change.",
+    "supportMerge": {
+      "head": "6270fa714b83b11d437c0d05ec2090a953bf9ee6",
+      "parent": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "exact20Blobs": true,
+      "feature20BlobsUnchanged": true,
+      "commitsReviewed": 13,
+      "noKnownRootsFeature": true
+    },
+    "format": {
+      "head": "d4704e8d416c3aa11919364d1e9b55ed165978fc",
+      "entries": [
+        {
+          "path": "lib/find_ref/repository/reference_books_cache.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e2c1d1ddf57b9155cf0c2105cc78ebcbfd3a83e7"
+        },
+        {
+          "path": "lib/services/commentary_service.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "c1a2cfa0825da3dfce61bb17811b6f8c886f18c0"
+        },
+        {
+          "path": "test/book_common/utils/commentator_group_builder_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "a06e4fc02ef7a27b51cc17468177d461fbd399ff"
+        },
+        {
+          "path": "test/find_ref/find_ref_repository_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "6917ee3d437b6fbb258225f77f9e977863effc38"
+        },
+        {
+          "path": "test/find_ref/reference_books_cache_era_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7745041d4eb51bfd62a4d84e4ad64c6b4dda13f1"
+        },
+        {
+          "path": "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bd26e6f77e82a1efd8091dc27be7f8b9fa9f0907"
+        }
+      ],
+      "allPrefixesMatchQa": true,
+      "peerReview": "B clean, read only"
+    },
+    "candidate": {
+      "head": "1e64b4a7910c250840a53d29fdc6458b7ca11595",
+      "tree": "9a34418ef71ac06aa0f65adb4f9d03510e4d82ea",
+      "branch": "codex/wip-6333-ci-repair-20261129",
+      "fixture": "test/search/search_scope_menu_saved_scopes_test.dart",
+      "peerReview": "C clean, read only",
+      "localExecution": false
+    }
+  },
+  "new_branch_support_template": {
+    "head": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+    "tree": "40ae9e53b164dd754f75889298e36dceeebbc3af",
+    "entries": [
+      {
+        "path": "docs/plugin-sdk/spec.json",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "97c8d5d28ebc919340d93a945f97326e7eb75cd7"
+      },
+      {
+        "path": "lib/app_scope/external_activation_service.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "1c95fea60cee4c8b87836b621c4b2e57bc61708e"
+      },
+      {
+        "path": "lib/settings/engine/settings_repository.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "25aa4cb78c0999f37cf7ca48b76ec945b450f12e"
+      },
+      {
+        "path": "test/app_scope/external_activation_service_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "f218d65ba0bc3cfe5adccd5673cdcb6e89b3f7d2"
+      },
+      {
+        "path": "test/find_ref/find_ref_personal_books_refresh_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "460e6346d018b0da4cb0e18c05891353facec729"
+      },
+      {
+        "path": "test/installer/download_assistant_linux_workflow_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "87ab14916e3071c1a33687e5c4e17a12551888b4"
+      },
+      {
+        "path": "test/installer/download_assistant_macos_workflow_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "f1dd4279b4c7e7d9132846c6b866f71a6a6751cd"
+      },
+      {
+        "path": "test/installer/installer_scripts_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "fe62460861a8133e0ccd2272686e4b395884a402"
+      },
+      {
+        "path": "test/installer/release_packaging_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "ed9c7c5f76a41a617b1876631fa1c973144bd05a"
+      },
+      {
+        "path": "test/navigation/main_window_attached_book_reveal_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "92b700cc2c7d6e586c96cf67c956b630e52f3f25"
+      },
+      {
+        "path": "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "d8b652c800cce401c70e427051e8fb6e8c933490"
+      },
+      {
+        "path": "test/release/android_release_workflow_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "7c7c0bcf5388511cea8468f38770197639bd5e10"
+      },
+      {
+        "path": "test/release/release_draft_workflow_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "ec34d2093e0fa682f16579177c1ca70306c309d6"
+      },
+      {
+        "path": "test/release/update_packages_workflow_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "e73453e7fa73357346d04670b3bdbe5b7d2192c4"
+      },
+      {
+        "path": "test/settings/engine/settings_repository_all_keys_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "8d0989e09a641f32b58c2766e1467af1fc165687"
+      },
+      {
+        "path": "tool/signing/providers/openpgp.py",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "6cb5cc8764f9246bdf044a3919fae75d4c5cffe1"
+      },
+      {
+        "path": "tool/signing/scripts/new_macos_identity.sh",
+        "mode": "100755",
+        "type": "blob",
+        "sha": "faa730409f697974baf8d242a91ac0cd0932c11a"
+      },
+      {
+        "path": "tool/signing/tests/test_openpgp_paths.py",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "307bc4c296d6bf4a08d09f9779c92edf5978a3cc"
+      },
+      {
+        "path": "tool/signing/tests/test_release_signing.py",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "871802a8060f80414267b406bd83a33e91d57b8d"
+      },
+      {
+        "path": "tool/signing/tests/test_workflow_wiring.py",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "eb3407b91745f019cbd9148d051db28aca9133fd"
+      },
+      {
+        "path": "test/printing/printing_screen_export_profile_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec"
+      },
+      {
+        "path": "tool/signing/linux/sign_rpm.sh",
+        "mode": "100755",
+        "type": "blob",
+        "sha": "4592b56b3e44d90f67d8c71d6e66d2f55e7be564"
+      },
+      {
+        "path": "tool/signing/tests/test_rpm_verification_status.py",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "a615597a2f8100a49bd3734841b13ffea9f7dc01"
+      }
+    ],
+    "parents": [
+      "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "e464da68852c41ddd78efb40a78596de821b0427",
+      "f571a5e93806ed4715e2df907a43a04f400abed2"
+    ],
+    "branch": "codex/ci-shared-complete-20261129",
+    "verifiedAgainstDev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "exactBlobs": 23,
+    "proof": "GitHub compare shows exactly the union of 20 shared CI blobs, one printing fixture, two RPM files; no feature or workflow change.",
+    "nextBranchProcedure": [
+      "Check live dev and issue ownership/coverage.",
+      "Use this support aggregate or merge the three exact support parents before adding feature edits.",
+      "Verify tree deltas and preserve later dev changes; do not assume one isolated support commit contains the others.",
+      "Revalidate current-head CI for each published feature branch."
+    ],
+    "standaloneCI": false
+  },
+  "next_three_after_3200_6328": [
+    {
+      "number": 2877,
+      "status": "fresh_open_unassigned_candidate",
+      "checked_at": "2026-11-29T19:58:00Z",
+      "contract": "Locate approved full-author-name dataset referenced in comment7247020873 and map stable author identities without changing short display labels or biographies implicitly."
+    },
+    {
+      "number": 4346,
+      "status": "fresh_open_unassigned_candidate",
+      "checked_at": "2026-11-29T19:58:00Z",
+      "contract": "Inspect the real HebrewBooks provider/plugin query and permission contract; implement full catalogue PDF discovery if the source is usable, without treating a generic provider as coverage."
+    },
+    {
+      "number": 2846,
+      "status": "fresh_open_unassigned_candidate",
+      "checked_at": "2026-11-29T19:58:00Z",
+      "contract": "Inspect explicit plugin extension handlers and cold/hot OS DOCX routing; preserve user-selected handler and avoid exposing arbitrary paths."
+    }
+  ]
 }
