@@ -1,6 +1,7 @@
 // גודל גופן המפרשים ומרווח השורות נשמרים לכל ספר בנפרד כש"שמירת התאמות לכל
 // ספר בנפרד" מופעלת (issue #2306). קודם המחוונים בחלונית שמעל הספר שינו תמיד
 // את ההגדרה הכללית — כלומר את כל הספרים.
+// גם רוחב הטקסט שייך לאותה מדיניות שמירה לספר (issue #6195).
 
 import 'dart:async';
 import 'dart:io';
@@ -60,11 +61,37 @@ void main() {
     final json = TextBookPerBookSettings(
       commentatorsFontSize: 30,
       lineHeight: 2.2,
+      textMaxWidth: 520,
     ).toJson();
     final restored = TextBookPerBookSettings.fromJson(json);
     expect(restored.commentatorsFontSize, 30);
     expect(restored.lineHeight, 2.2);
+    expect(restored.textMaxWidth, 520);
+    expect(TextBookPerBookSettings.fromJson(const {}).textMaxWidth, isNull);
     expect(TextBookPerBookSettings.fromJson(const {}).lineHeight, isNull);
+  });
+
+  for (final width in [0.0, -2.0, 520.0]) {
+    test('רוחב ספר $width נשמר בדיוק, גם מלא ופורמט ישן', () {
+      final settings = TextBookPerBookSettings(textMaxWidth: width);
+      final restored = TextBookPerBookSettings.fromJson(settings.toJson());
+      expect(restored.textMaxWidth, width);
+      expect(restored.copyWith(lineHeight: 2).textMaxWidth, width);
+    });
+  }
+
+  test('רוחב חסר יורש, וכיבוי השמירה משעה גם רוחב מלא מפורש', () {
+    final enabled = SettingsState.initial().copyWith(
+      enablePerBookSettings: true,
+      textMaxWidth: 700,
+    );
+    expect(enabled.textMaxWidthForBook(null), 700);
+    expect(enabled.textMaxWidthForBook(0), 0);
+    expect(enabled.textMaxWidthForBook(520), 520);
+    final disabled = enabled.copyWith(enablePerBookSettings: false);
+    expect(disabled.textMaxWidthForBook(0), 700);
+    expect(disabled.textMaxWidthForBook(520), 700);
+    expect(enabled.textMaxWidthForBook(520), 520);
   });
 
   Future<TextBookLoaded> load(TextBook book) async {
@@ -98,8 +125,11 @@ void main() {
         final bookB = TextBook(title: 'ספר ב');
         await TextBookPerBookSettings.mutate(
           bookA,
-          (_) =>
-              TextBookPerBookSettings(commentatorsFontSize: 30, lineHeight: 2),
+          (_) => TextBookPerBookSettings(
+            commentatorsFontSize: 30,
+            lineHeight: 2,
+            textMaxWidth: 520,
+          ),
         );
 
         final a = await load(bookA);
@@ -107,8 +137,10 @@ void main() {
 
         expect(a.commentatorsFontSize, enabled ? 30 : null);
         expect(a.lineHeight, enabled ? 2 : null);
+        expect(a.textMaxWidth, enabled ? 520 : null);
         expect(b.commentatorsFontSize, isNull);
         expect(b.lineHeight, isNull);
+        expect(b.textMaxWidth, isNull);
       },
     );
   }
@@ -182,11 +214,44 @@ void main() {
     final lineHeightSlider = find.byWidgetPredicate(
       (w) => w is Slider && w.min == 1 && w.max == 3,
     );
+    final textWidthSlider = find.byWidgetPredicate(
+      (w) => w is Slider && w.min == 10 && w.max == 41,
+    );
+    const pxPerCm = 96 / 2.54;
+
+    Future<void> finishWrites(WidgetTester tester) async {
+      var settled = false;
+      Object? failure;
+      StackTrace? failureStack;
+      unawaited(
+        PerBookSettings.settle().then<void>(
+          (_) {
+            settled = true;
+          },
+          onError: (Object error, StackTrace stack) {
+            failure = error;
+            failureStack = stack;
+            settled = true;
+          },
+        ),
+      );
+      final elapsed = Stopwatch()..start();
+      while (!settled && elapsed.elapsed < const Duration(seconds: 5)) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(Duration.zero);
+      }
+      expect(settled, isTrue, reason: 'כתיבות הספר הסתיימו לפני ניקוי הקבצים');
+      if (failure != null) Error.throwWithStackTrace(failure!, failureStack!);
+    }
 
     Future<(TextBookBloc, TextBookBloc)> pumpTab(
       WidgetTester tester, {
       required bool perBook,
       Stream<SettingsState> settingsChanges = const Stream.empty(),
+      double globalTextMaxWidth = 0,
+      double? bookTextMaxWidth,
     }) async {
       settingsBloc = _MockSettingsBloc();
       whenListen(
@@ -194,6 +259,7 @@ void main() {
         settingsChanges,
         initialState: SettingsState.initial().copyWith(
           enablePerBookSettings: perBook,
+          textMaxWidth: globalTextMaxWidth,
         ),
       );
       TextBookBloc bloc(String title) {
@@ -205,7 +271,11 @@ void main() {
             false,
             const [],
           ),
-        )..emit(loaded(TextBook(title: title)));
+        )..emit(
+            loaded(TextBook(title: title)).copyWith(
+              textMaxWidth: title == 'ספר א' ? bookTextMaxWidth : null,
+            ),
+          );
         addTearDown(b.close);
         return b;
       }
@@ -231,6 +301,7 @@ void main() {
         ),
       );
       await tester.pump();
+      addTearDown(() => finishWrites(tester));
       return (bookA, bookB);
     }
 
@@ -247,22 +318,27 @@ void main() {
 
       await tapRight(tester, commentarySlider);
       await tapRight(tester, lineHeightSlider);
+      tester.widget<Slider>(textWidthSlider).onChanged!(15);
+      await tester.pump();
 
       verifyNever(
         () => settingsBloc.add(any(that: isA<UpdateCommentatorsFontSize>())),
       );
       verifyNever(() => settingsBloc.add(any(that: isA<UpdateLineHeight>())));
+      verifyNever(() => settingsBloc.add(any(that: isA<UpdateTextMaxWidth>())));
       final a = bookA.state as TextBookLoaded;
       expect(a.commentatorsFontSize, greaterThan(global.commentatorsFontSize));
       expect(a.lineHeight, greaterThan(global.lineHeight));
+      expect(a.textMaxWidth, 15 * pxPerCm);
       final b = bookB.state as TextBookLoaded;
       expect(b.commentatorsFontSize, isNull);
       expect(b.lineHeight, isNull);
+      expect(b.textMaxWidth, isNull);
 
       // ונשמר לקובץ של ספר א, כך שייטען בפתיחה הבאה.
       Map<String, dynamic>? saved;
       // הכתיבה האמיתית לקובץ מתקדמת רק בזמן אמת, וההמשכים שלה רק ב-pump.
-      for (var i = 0; i < 60 && (i < 10 || saved?['lineHeight'] == null); i++) {
+      for (var i = 0; i < 60 && (i < 10 || saved?['textMaxWidth'] == null); i++) {
         saved = await tester.runAsync<Map<String, dynamic>?>(() async {
           await Future<void>.delayed(const Duration(milliseconds: 20));
           return PerBookSettings.loadSettings(PerBookSettings.bookKey(a.book));
@@ -271,6 +347,8 @@ void main() {
       }
       expect(saved?['commentatorsFontSize'], a.commentatorsFontSize);
       expect(saved?['lineHeight'], a.lineHeight);
+      expect(saved?['textMaxWidth'], a.textMaxWidth);
+      await finishWrites(tester);
     });
 
     testWidgets('חזרה לערך הכללי מחזירה את הספר הפתוח לרשת את הכללי', (
@@ -290,23 +368,62 @@ void main() {
       await tapRight(tester, commentarySlider);
       await tapRight(tester, lineHeightSlider);
       expect((bookA.state as TextBookLoaded).lineHeight, isNotNull);
+      tester.widget<Slider>(textWidthSlider).onChanged!(15);
+      await tester.pump();
+      expect((bookA.state as TextBookLoaded).textMaxWidth, 15 * pxPerCm);
 
       tester.widget<Slider>(commentarySlider).onChanged!(
         global.commentatorsFontSize,
       );
       tester.widget<Slider>(lineHeightSlider).onChanged!(global.lineHeight);
+      tester.widget<Slider>(textWidthSlider).onChanged!(41);
       await tester.pump();
 
       // null = הספר יורש, כך ששינוי כללי מאוחר חל עליו בלי טעינה מחדש.
       final a = bookA.state as TextBookLoaded;
       expect(a.commentatorsFontSize, isNull);
       expect(a.lineHeight, isNull);
+      expect(a.textMaxWidth, isNull);
 
       // שינוי כללי בזמן שהספר פתוח חל עליו מיד.
-      changes.add(global.copyWith(commentatorsFontSize: 30, lineHeight: 1.8));
+      changes.add(
+        global.copyWith(
+          commentatorsFontSize: 30,
+          lineHeight: 1.8,
+          textMaxWidth: 20 * pxPerCm,
+        ),
+      );
       await tester.pump();
       expect(tester.widget<Slider>(commentarySlider).value, 30);
       expect(tester.widget<Slider>(lineHeightSlider).value, 1.8);
+      expect(tester.widget<Slider>(textWidthSlider).value, 20);
+      await finishWrites(tester);
+    });
+
+    testWidgets('רוחב ששוחזר מוצג במחוון של הספר בלבד', (tester) async {
+      final (bookA, bookB) = await pumpTab(
+        tester,
+        perBook: true,
+        globalTextMaxWidth: 20 * pxPerCm,
+        bookTextMaxWidth: 25 * pxPerCm,
+      );
+      expect(tester.widget<Slider>(textWidthSlider).value, 25);
+      expect((bookA.state as TextBookLoaded).textMaxWidth, 25 * pxPerCm);
+      expect((bookB.state as TextBookLoaded).textMaxWidth, isNull);
+      verifyNever(() => settingsBloc.add(any(that: isA<UpdateTextMaxWidth>())));
+    });
+
+    testWidgets('רוחב מלא בספר גובר על רוחב כללי מוגבל', (tester) async {
+      final (bookA, bookB) = await pumpTab(
+        tester,
+        perBook: true,
+        globalTextMaxWidth: 20 * pxPerCm,
+        bookTextMaxWidth: 0,
+      );
+      expect(tester.widget<Slider>(textWidthSlider).value, 41);
+      expect((bookA.state as TextBookLoaded).textMaxWidth, 0);
+      expect((bookB.state as TextBookLoaded).textMaxWidth, isNull);
+      verifyNever(() => settingsBloc.add(any(that: isA<UpdateTextMaxWidth>())));
     });
 
     testWidgets('כשהשמירה לספר כבויה — משנים את ההגדרה הכללית', (tester) async {
@@ -314,6 +431,8 @@ void main() {
 
       await tapRight(tester, commentarySlider);
       await tapRight(tester, lineHeightSlider);
+      tester.widget<Slider>(textWidthSlider).onChanged!(15);
+      await tester.pump();
 
       verify(
         () => settingsBloc.add(any(that: isA<UpdateCommentatorsFontSize>())),
@@ -321,7 +440,11 @@ void main() {
       verify(
         () => settingsBloc.add(any(that: isA<UpdateLineHeight>())),
       ).called(1);
+      verify(
+        () => settingsBloc.add(const UpdateTextMaxWidth(15 * pxPerCm)),
+      ).called(1);
       expect((bookA.state as TextBookLoaded).commentatorsFontSize, isNull);
+      expect((bookA.state as TextBookLoaded).textMaxWidth, isNull);
     });
   });
 }

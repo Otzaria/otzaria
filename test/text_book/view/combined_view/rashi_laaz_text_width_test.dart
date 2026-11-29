@@ -32,77 +32,128 @@ void main() {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
 
-  testWidgets('לעז רש"י בספר הראשי נשאר ברוחב עמודת הטקסט (issue #1627)', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1200, 700);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+  for (final scenario in [
+    (
+      name: 'רוחב כללי — בקרת issue #1627',
+      width: null,
+      enabled: false,
+      preview: false,
+      expectedWidth: 540.0,
+    ),
+    (
+      name: 'רוחב שנשמר לספר',
+      width: 360.0,
+      enabled: true,
+      preview: false,
+      expectedWidth: 360.0,
+    ),
+    (
+      name: 'שמירה כבויה משעה את רוחב הספר',
+      width: 360.0,
+      enabled: false,
+      preview: false,
+      expectedWidth: 540.0,
+    ),
+    (
+      name: 'רוחב מלא מפורש לספר',
+      width: 0.0,
+      enabled: true,
+      preview: false,
+      expectedWidth: null,
+    ),
+    (
+      name: 'תצוגה מקדימה נשארת ברוחב מלא',
+      width: 360.0,
+      enabled: true,
+      preview: true,
+      expectedWidth: null,
+    ),
+  ]) {
+    testWidgets('לעז רש"י ועמודת הטקסט: ${scenario.name}', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 700);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    final book = TextBook(title: _rashiTitle);
-    final textBookBloc = StubTextBookBloc(
-      TextBookLoaded(
-        book: book,
-        showLeftPane: false,
-        content: _content,
-        fontSize: 18,
-        showSplitView: false,
-        showPageShapeView: false,
-        activeCommentators: const [],
-        commentatorGroups: const [],
-        availableCommentators: const [],
-        links: const [],
-        visibleLinks: const [],
-        linksByLine: const {},
-        tableOfContents: const [],
-        removeNikud: false,
-        visibleIndices: const [0],
-        selectedIndex: null,
-        searchText: '',
-      ),
-    );
-    final personalNotesBloc = StubPersonalNotesBloc(
-      const PersonalNotesState.initial(),
-    );
-    final settingsBloc = StubSettingsBloc(
-      SettingsState.initial().copyWith(textMaxWidth: 540),
-    );
-    final tab = TextBookTab(book: book, index: 0);
-    addTearDown(textBookBloc.close);
-    addTearDown(personalNotesBloc.close);
-    addTearDown(settingsBloc.close);
-    addTearDown(tab.dispose);
+      final book = TextBook(title: _rashiTitle);
+      final textBookBloc = StubTextBookBloc(
+        TextBookLoaded(
+          book: book,
+          showLeftPane: false,
+          content: _content,
+          fontSize: 18,
+          textMaxWidth: scenario.width,
+          showSplitView: false,
+          showPageShapeView: false,
+          activeCommentators: const [],
+          commentatorGroups: const [],
+          availableCommentators: const [],
+          links: const [],
+          visibleLinks: const [],
+          linksByLine: const {},
+          tableOfContents: const [],
+          removeNikud: false,
+          visibleIndices: const [0],
+          selectedIndex: null,
+          searchText: '',
+        ),
+      );
+      final personalNotesBloc = StubPersonalNotesBloc(
+        const PersonalNotesState.initial(),
+      );
+      final settingsBloc = StubSettingsBloc(
+        SettingsState.initial().copyWith(
+          textMaxWidth: 540,
+          enablePerBookSettings: scenario.enabled,
+        ),
+      );
+      final tab = TextBookTab(book: book, index: 0);
+      addTearDown(textBookBloc.close);
+      addTearDown(personalNotesBloc.close);
+      addTearDown(settingsBloc.close);
+      addTearDown(tab.dispose);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('he', 'IL'),
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        supportedLocales: const [Locale('he', 'IL')],
-        home: MultiBlocProvider(
-          providers: [
-            BlocProvider<TextBookBloc>.value(value: textBookBloc),
-            BlocProvider<PersonalNotesBloc>.value(value: personalNotesBloc),
-            BlocProvider<SettingsBloc>.value(value: settingsBloc),
-          ],
-          child: Scaffold(
-            body: CombinedView(
-              data: _content,
-              openBookCallback: (_) {},
-              openLeftPaneTab: (_, {searchText}) {},
-              textSize: 18,
-              showCommentaryAsExpansionTiles: false,
-              tab: tab,
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('he', 'IL'),
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          supportedLocales: const [Locale('he', 'IL')],
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<TextBookBloc>.value(value: textBookBloc),
+              BlocProvider<PersonalNotesBloc>.value(value: personalNotesBloc),
+              BlocProvider<SettingsBloc>.value(value: settingsBloc),
+            ],
+            child: Scaffold(
+              body: CombinedView(
+                data: _content,
+                isPreviewMode: scenario.preview,
+                openBookCallback: (_) {},
+                openLeftPaneTab: (_, {searchText}) {},
+                textSize: 18,
+                showCommentaryAsExpansionTiles: false,
+                tab: tab,
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
 
-    final line = tester.getRect(find.byType(SmartTextWidget).at(1));
-    final laaz = tester.getRect(find.byType(LaazCommentarySubBlock).at(1));
-    expect(laaz.left, greaterThanOrEqualTo(line.left - 0.5));
-    expect(laaz.right, lessThanOrEqualTo(line.right + 0.5));
-  });
+      final line = tester.getRect(find.byType(SmartTextWidget).at(1));
+      final laaz = tester.getRect(find.byType(LaazCommentarySubBlock).at(1));
+      expect(laaz.left, greaterThanOrEqualTo(line.left - 0.5));
+      expect(laaz.right, lessThanOrEqualTo(line.right + 0.5));
+      if (scenario.expectedWidth == null) {
+        expect(line.width, greaterThan(1000));
+        expect(laaz.width, greaterThan(1000));
+      } else {
+        expect(line.width, closeTo(scenario.expectedWidth!, 1));
+        expect(laaz.width, closeTo(scenario.expectedWidth!, 1));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
