@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -11,21 +13,27 @@ import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_event.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_state.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
+import 'package:otzaria/plugins/models/plugin_group.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
+import 'package:otzaria/tools/tool_sort_mode.dart';
 import 'package:otzaria/tools/view/tools_launcher_panel.dart';
 import 'package:otzaria/widgets/feedback/app_info_banner.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
 import 'package:otzaria/widgets/layout/context_overlay_panel.dart';
+import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 
+import '../helpers/memory_settings_cache.dart';
 import '../test_helpers/stub_settings_bloc.dart';
 
 class _MockSettingsBloc extends MockBloc<SettingsEvent, SettingsState>
@@ -37,6 +45,19 @@ class _MockPluginSystemBloc
 
 class _MockTabsBloc extends MockBloc<TabsEvent, TabsState>
     implements TabsBloc {}
+
+class _NotifyingSettingsCache extends MemorySettingsCache {
+  final notifications = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get changes => notifications.stream;
+
+  @override
+  Future<void> setObject<T>(String key, T? value) async {
+    await super.setObject(key, value);
+    notifications.add(key);
+  }
+}
 
 ToolCatalogEntry _entry(
   String toolId,
@@ -55,6 +76,7 @@ ToolCatalogEntry _pluginEntry(
   String pluginId,
   String label, {
   String? name,
+  String description = 'test',
   String sourceType = 'packaged',
   bool networkEnabled = false,
 }) => ToolCatalogEntry(
@@ -80,7 +102,7 @@ ToolCatalogEntry _pluginEntry(
       id: pluginId,
       name: name ?? label,
       version: '1.0.0',
-      description: 'test',
+      description: description,
       author: 'tester',
       homepage: '',
       entrypoint: 'index.html',
@@ -101,17 +123,18 @@ ToolCatalogEntry _pluginEntry(
 
 /// עוטף קובייה בודדת בקופסה מרובעת, כדי שהבדיקות ימדדו את אותן אילוצים
 /// שהרשת נותנת (childAspectRatio: 1.0).
-Widget _tileHost(ToolTile tile, {double size = 100}) => MaterialApp(
-  theme: ThemeData(colorSchemeSeed: Colors.blue),
-  home: Directionality(
-    textDirection: TextDirection.rtl,
-    child: Scaffold(
-      body: Center(
-        child: SizedBox(width: size, height: size, child: tile),
+Widget _tileHost(ToolTile tile, {double size = 100, ThemeData? theme}) =>
+    MaterialApp(
+      theme: theme ?? ThemeData(colorSchemeSeed: Colors.blue),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: Center(
+            child: SizedBox(width: size, height: size, child: tile),
+          ),
+        ),
       ),
-    ),
-  ),
-);
+    );
 
 /// רוחב התוכן בפאנל שבברירת מחדל: `ContextOverlayPanel` ברוחב 440, פחות
 /// `contentPadding` של 16 מכל צד.
@@ -189,6 +212,8 @@ bool _menuItemEnabled(WidgetTester tester, String label) => tester
     .enabled;
 
 void main() {
+  setUp(() => Settings.init(cacheProvider: MemorySettingsCache()));
+
   testWidgets('פתיחת משגר הכלים בתוך overlay אינה זורקת ParentDataWidget', (
     tester,
   ) async {
@@ -802,17 +827,147 @@ void main() {
       expect(find.text('DEV'), findsOneWidget);
     });
 
-    // התווית כתובה בקובייה — טולטיפ ריחוף עליה היה כפילות מציקה.
-    testWidgets('אין טולטיפ ריחוף על הקובייה', (tester) async {
+    testWidgets('כלי מובנה או תוסף ללא תיאור אינם מקבלים tooltip נוסף', (
+      tester,
+    ) async {
       await tester.pumpWidget(_tileHost(buildTile()));
       expect(find.byType(Tooltip), findsNothing);
 
       await tester.pumpWidget(
         _tileHost(
-          buildTile(entry: _pluginEntry('com.example.x', 'מפה', name: 'Atlas')),
+          buildTile(
+            entry: _pluginEntry('com.example.x', 'מפה', description: '  '),
+          ),
         ),
       );
       expect(find.byType(Tooltip), findsNothing);
+    });
+
+    testWidgets('תיאור תוסף מופיע רק לאחר ריחוף מתמשך ונעלם ביציאה', (
+      tester,
+    ) async {
+      const description = 'מציג מפה של מקומות המוזכרים בספרים';
+      await tester.pumpWidget(
+        _tileHost(
+          buildTile(
+            entry: _pluginEntry('map', 'מפה', description: '  $description  '),
+          ),
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(ToolTile)));
+      await tester.pump(AppTokens.hoverPreviewDelay ~/ 2);
+      expect(find.text(description), findsNothing);
+      await mouse.moveTo(Offset.zero);
+      await tester.pump(AppTokens.hoverPreviewDelay);
+      expect(find.text(description), findsNothing);
+
+      await mouse.moveTo(tester.getCenter(find.byType(ToolTile)));
+      await tester.pump(AppTokens.hoverPreviewDelay);
+      await tester.pumpAndSettle();
+      expect(find.text(description), findsOneWidget);
+
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(find.text(description), findsNothing);
+    });
+
+    testWidgets('תיאור ארוך יורש את מגבלת הרוחב והכיווניות של הממשק', (
+      tester,
+    ) async {
+      final description = List.filled(
+        20,
+        'תיאור ארוך של יכולות התוסף',
+      ).join(' ');
+      final theme = AppThemeData.light(
+        AppThemeData.createColorScheme(Colors.blue, Brightness.light),
+        compactMenuMode: false,
+      );
+      await tester.pumpWidget(
+        _tileHost(
+          buildTile(
+            entry: _pluginEntry('long', 'תוסף', description: description),
+          ),
+          theme: theme,
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(ToolTile)));
+      await tester.pump(AppTokens.hoverPreviewDelay);
+      await tester.pumpAndSettle();
+
+      final text = find.text(description);
+      expect(text, findsOneWidget);
+      expect(
+        tester.getSize(text).width,
+        lessThanOrEqualTo(theme.tooltipTheme.constraints!.maxWidth),
+      );
+      expect(Directionality.of(tester.element(text)), TextDirection.rtl);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('תיאור מרחף משאיר את פתיחת הכלי ותפריט הפעולות זמינים', (
+      tester,
+    ) async {
+      var opened = 0;
+      var actionInvoked = false;
+      const description = 'תיאור הכלי';
+      await tester.pumpWidget(
+        _tileHost(
+          buildTile(
+            entry: _pluginEntry('map', 'מפה', description: description),
+            onTap: () => opened++,
+            actions: [
+              ToolTileAction(
+                icon: FluentIcons.eye_off_24_regular,
+                label: 'הסתר מהממשק',
+                onTap: () => actionInvoked = true,
+              ),
+            ],
+          ),
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.text('מפה')));
+      await tester.pump(AppTokens.hoverPreviewDelay);
+      await tester.pumpAndSettle();
+      expect(find.text(description), findsOneWidget);
+      await tester.tap(find.text('מפה'));
+      await tester.pumpAndSettle();
+      expect(opened, 1);
+
+      await mouse.moveTo(Offset.zero);
+      await mouse.moveTo(tester.getCenter(find.text('מפה')));
+      await tester.pump(AppTokens.hoverPreviewDelay);
+      await tester.pumpAndSettle();
+      await tester.tap(_menuButtonOf('מפה'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('הסתר מהממשק'));
+      await tester.pumpAndSettle();
+      expect(actionInvoked, isTrue);
+    });
+
+    testWidgets('לחיצה ארוכה במגע אינה נלכדת להצגת התיאור', (tester) async {
+      const description = 'תיאור הכלי';
+      await tester.pumpWidget(
+        _tileHost(
+          buildTile(
+            entry: _pluginEntry('map', 'מפה', description: description),
+          ),
+        ),
+      );
+      final tooltip = tester.widget<Tooltip>(find.byType(Tooltip));
+      expect(tooltip.triggerMode, TooltipTriggerMode.manual);
+      expect(tooltip.ignorePointer, isTrue);
+      await tester.longPress(find.byType(ToolTile));
+      await tester.pumpAndSettle();
+      expect(find.text(description), findsNothing);
     });
 
     // הטולטיפ היחיד שנשאר בקובייה הוא של כפתור הפעולות, כמו בספרייה.
@@ -1070,6 +1225,7 @@ void main() {
       double width = 520,
       double height = 600,
       bool showDevTools = false,
+      SettingsLanguage language = SettingsLanguage.hebrew,
     }) async {
       settingsBloc = _RecordingSettingsBloc(
         settings ?? SettingsState.initial(),
@@ -1086,14 +1242,17 @@ void main() {
       });
 
       await tester.pumpWidget(
-        _launcherHost(
-          settingsBloc: settingsBloc,
-          pluginSystemBloc: pluginSystemBloc,
-          tabsBloc: tabsBloc,
-          onToolSelected: selected.add,
-          width: width,
-          height: height,
-          showDevTools: showDevTools,
+        SettingsTextScope(
+          language: language,
+          child: _launcherHost(
+            settingsBloc: settingsBloc,
+            pluginSystemBloc: pluginSystemBloc,
+            tabsBloc: tabsBloc,
+            onToolSelected: selected.add,
+            width: width,
+            height: height,
+            showDevTools: showDevTools,
+          ),
         ),
       );
       await tester.pump();
@@ -1115,6 +1274,250 @@ void main() {
       await tester.tap(find.text('הזזה'));
       await tester.pumpAndSettle();
     }
+
+    Future<void> selectSort(WidgetTester tester, String label) async {
+      await tester.tap(find.byTooltip('סדר הכלים'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    List<String> displayedIds(WidgetTester tester) => tester
+        .widgetList<ToolTile>(find.byType(ToolTile))
+        .map((tile) => tile.entry.toolId)
+        .toList();
+
+    SettingsState pluginsOnlySettings() => SettingsState.initial().copyWith(
+      hiddenBuiltInToolIds: kBuiltInToolsCatalog
+          .map((tool) => tool.toolId)
+          .toSet(),
+    );
+
+    testWidgets('מיון באנגלית משתמש בשמות הכלים כפי שהם מוצגים', (
+      tester,
+    ) async {
+      await saveToolSortMode(ToolSortMode.alphabetical);
+      await pumpPanel(
+        tester,
+        language: SettingsLanguage.english,
+        pluginState: PluginSystemLoaded(const []),
+      );
+
+      expect(
+        displayedIds(tester).take(2),
+        ['builtin.acronyms_dictionary', 'builtin.aramaic_dictionary'],
+      );
+      expect(find.text('Acronyms'), findsOneWidget);
+    });
+
+    testWidgets('שינוי מצב מחלון אחר מבטל הזזה שהמתינה לסוף הפריים', (
+      tester,
+    ) async {
+      final cache = _NotifyingSettingsCache();
+      addTearDown(cache.notifications.close);
+      await Settings.init(cacheProvider: cache);
+      await pumpPanel(tester, settings: pluginsOnlySettings());
+      final tile = tester.widgetList<ToolTile>(find.byType(ToolTile)).first;
+      final moveLater = tile.actions.first.children!.firstWhere(
+        (action) => action.label == 'הזז קדימה',
+      );
+
+      moveLater.onTap!();
+      await saveToolSortMode(ToolSortMode.alphabetical);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<AppPopupMenuButton<ToolSortMode>>(
+              find.byType(AppPopupMenuButton<ToolSortMode>),
+            )
+            .initialValue,
+        ToolSortMode.alphabetical,
+      );
+      expect(
+        pluginSystemBloc.recorded.whereType<ReorderPluginsRequested>(),
+        isEmpty,
+      );
+    });
+
+    testWidgets('מיון א–ב שומר סדר אישי גם אחרי סגירה ופתיחה מחדש', (
+      tester,
+    ) async {
+      final customSettings = SettingsState.initial().copyWith(
+        builtInToolsOrder: ['builtin.biographies', 'builtin.calendar'],
+      );
+      final customPlugins = PluginSystemLoaded([
+        _pluginEntry('last', 'תוסף ת').plugin!,
+        _pluginEntry('first', 'תוסף א').plugin!,
+      ]);
+      await pumpPanel(
+        tester,
+        settings: customSettings,
+        pluginState: customPlugins,
+      );
+      final personal = displayedIds(tester);
+
+      await selectSort(tester, 'א–ב');
+      expect(displayedIds(tester).where((id) => !id.startsWith('builtin.')), [
+        'first',
+        'last',
+      ]);
+      expect(
+        settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),
+        isEmpty,
+      );
+      expect(
+        pluginSystemBloc.recorded.whereType<ReorderPluginsRequested>(),
+        isEmpty,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpPanel(
+        tester,
+        settings: customSettings,
+        pluginState: customPlugins,
+      );
+      expect(
+        tester
+            .widget<AppPopupMenuButton<ToolSortMode>>(
+              find.byType(AppPopupMenuButton<ToolSortMode>),
+            )
+            .initialValue,
+        ToolSortMode.alphabetical,
+      );
+      expect(displayedIds(tester).where((id) => !id.startsWith('builtin.')), [
+        'first',
+        'last',
+      ]);
+      await selectSort(tester, 'סדר אישי');
+      expect(displayedIds(tester), personal);
+      expect(
+        settingsBloc.recorded.whereType<UpdateBuiltInToolsOrder>(),
+        isEmpty,
+      );
+      expect(
+        pluginSystemBloc.recorded.whereType<ReorderPluginsRequested>(),
+        isEmpty,
+      );
+    });
+
+    testWidgets('חיפוש ו-Enter מפעילים את התוצאה הראשונה לפי המיון הנבחר', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(
+          tester,
+          settings: pluginsOnlySettings(),
+          pluginState: PluginSystemLoaded([
+            _pluginEntry('last', 'תוסף ת').plugin!,
+            _pluginEntry('first', 'תוסף א').plugin!,
+          ]),
+        );
+        await selectSort(tester, 'א–ב');
+        await tester.enterText(find.byType(TextField), 'תוסף');
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(selected.single.toolId, 'first');
+
+        await selectSort(tester, 'סדר אישי');
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(selected.last.toolId, 'last');
+      });
+    });
+
+    testWidgets('מיון א–ב מתעדכן לאחר התקנה והסרה בלי לשכתב את הסדר', (
+      tester,
+    ) async {
+      final last = _pluginEntry('last', 'תשרי').plugin!;
+      final first = _pluginEntry('first', 'אב').plugin!;
+      final middle = _pluginEntry('middle', 'סיון').plugin!;
+      await pumpPanel(
+        tester,
+        settings: pluginsOnlySettings(),
+        pluginState: PluginSystemLoaded([last, first]),
+      );
+      await selectSort(tester, 'א–ב');
+      pluginSystemBloc.pushState(PluginSystemLoaded([last, first, middle]));
+      await tester.pumpAndSettle();
+      expect(displayedIds(tester), ['first', 'middle', 'last']);
+
+      pluginSystemBloc.pushState(PluginSystemLoaded([last, middle]));
+      await tester.pumpAndSettle();
+      expect(displayedIds(tester), ['middle', 'last']);
+      await selectSort(tester, 'סדר אישי');
+      expect(displayedIds(tester), ['last', 'middle']);
+      expect(
+        pluginSystemBloc.recorded.whereType<ReorderPluginsRequested>(),
+        isEmpty,
+      );
+    });
+
+    testWidgets('במיון א–ב גרירה והזזה מושבתות וחוזרות בסדר אישי', (
+      tester,
+    ) async {
+      await _asDesktop(() async {
+        await pumpPanel(tester, settings: pluginsOnlySettings());
+        await selectSort(tester, 'א–ב');
+        await openMenu(tester, 'תוסף א');
+        expect(_menuItemEnabled(tester, 'הזזה'), isFalse);
+        expect(_menuItemEnabled(tester, 'ניהול הרשאות'), isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('תוסף א')),
+          kind: PointerDeviceKind.mouse,
+        );
+        await gesture.moveTo(tester.getCenter(find.text('תוסף ב')));
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(
+          pluginSystemBloc.recorded.whereType<ReorderPluginsRequested>(),
+          isEmpty,
+        );
+        expect(selected, isEmpty);
+
+        await selectSort(tester, 'סדר אישי');
+        await openMoveSubmenu(tester, 'תוסף א');
+        expect(_menuItemEnabled(tester, 'הזז קדימה'), isTrue);
+      });
+    });
+
+    testWidgets('מיון א–ב מכבד תיקיות וסדר אישי בתוך תיקייה', (tester) async {
+      final folder = PluginGroup(
+        id: 'folder',
+        name: 'קבוצה',
+        pluginIds: ['last', 'first'],
+      );
+      await pumpPanel(
+        tester,
+        settings: pluginsOnlySettings(),
+        pluginState: PluginSystemLoaded(
+          [
+            _pluginEntry('last', 'תשרי').plugin!,
+            _pluginEntry('outside', 'בית').plugin!,
+            _pluginEntry('first', 'אב').plugin!,
+          ],
+          groups: [folder],
+          groupsLoaded: true,
+        ),
+      );
+      await selectSort(tester, 'א–ב');
+      expect(displayedIds(tester), ['outside', 'plugin-group:folder']);
+      await tester.tap(find.text('קבוצה'));
+      await tester.pumpAndSettle();
+      expect(displayedIds(tester), ['first', 'last']);
+
+      await selectSort(tester, 'סדר אישי');
+      expect(displayedIds(tester), ['last', 'first']);
+      await tester.tap(find.byTooltip('חזרה לכל הכלים'));
+      await tester.pumpAndSettle();
+      expect(displayedIds(tester), ['plugin-group:folder', 'outside']);
+      expect(folder.pluginIds, ['last', 'first']);
+      expect(
+        pluginSystemBloc.recorded.whereType<ReorderPluginsRequested>(),
+        isEmpty,
+      );
+    });
 
     // ── מצבי ביניים של רישום התוספים ───────────────────────────────────────
 

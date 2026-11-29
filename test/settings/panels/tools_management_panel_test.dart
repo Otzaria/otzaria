@@ -17,6 +17,7 @@ import 'package:otzaria/settings/panels/tools_management_panel.dart';
 import 'package:otzaria/settings/search/settings_search_index.dart';
 import 'package:otzaria/settings/search/settings_search_registry.dart';
 import 'package:otzaria/settings/widgets/settings_tab_scroll_view.dart';
+import 'package:otzaria/settings/widgets/plugin_reorder_draggable.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -1064,11 +1065,13 @@ void main() {
       final srcCenter = tester.getCenter(srcFinder);
       final dstCenter = tester.getCenter(dstFinder);
 
-      await tester.timedDrag(
-        srcFinder,
-        Offset(0, dstCenter.dy - srcCenter.dy),
-        const Duration(milliseconds: 200),
+      final gesture = await tester.startGesture(
+        srcCenter,
+        kind: PointerDeviceKind.mouse,
       );
+      await gesture.moveTo(dstCenter);
+      await tester.pump();
+      await gesture.up();
       await tester.pumpAndSettle();
 
       final events = pluginBloc.dispatched
@@ -1079,6 +1082,68 @@ void main() {
       expect(events.single.orderedPluginIds, orderedEquals(['p2', 'p1']));
     },
   );
+
+  testWidgets('touch scrolling on Windows does not reorder plugin rows', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final pluginBloc = _FakePluginSystemBloc([
+      for (var index = 0; index < 25; index++)
+        _plugin(id: 'p$index', name: 'תוסף-$index'),
+    ]);
+    await tester.pumpWidget(
+      _wrap(settingsBloc: _FakeSettingsBloc(), pluginBloc: pluginBloc),
+    );
+    await tester.pumpAndSettle();
+    final scrollable = tester.state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byType(SettingsTabScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    final initialOffset = scrollable.position.pixels;
+
+    await tester.timedDrag(
+      find.text('תוסף-4'),
+      const Offset(0, -180),
+      const Duration(milliseconds: 200),
+    );
+    await tester.pumpAndSettle();
+
+    expect(scrollable.position.pixels, greaterThan(initialOffset));
+    expect(pluginBloc.dispatched.whereType<ReorderPluginsRequested>(), isEmpty);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('touch reorders a plugin row on Windows after a long press', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final pluginBloc = _FakePluginSystemBloc([
+      _plugin(id: 'p1', name: 'תוסף-A'),
+      _plugin(id: 'p2', name: 'תוסף-B'),
+    ]);
+    await tester.pumpWidget(
+      _wrap(settingsBloc: _FakeSettingsBloc(), pluginBloc: pluginBloc),
+    );
+    await tester.pumpAndSettle();
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('תוסף-A')),
+      kind: PointerDeviceKind.touch,
+    );
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 1));
+    await gesture.moveTo(tester.getCenter(find.text('תוסף-B')));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    final events = pluginBloc.dispatched.whereType<ReorderPluginsRequested>();
+    expect(events, hasLength(1));
+    expect(events.single.orderedPluginIds, ['p2', 'p1']);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets(
     'hovering a plugin row shows the drag-reorder icon instead of the plugin icon',
@@ -1140,7 +1205,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(Draggable<String>), findsNWidgets(2));
+      expect(find.byType(PluginReorderDraggable), findsNWidgets(2));
 
       final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(() => gesture.removePointer());
@@ -1155,11 +1220,10 @@ void main() {
 
       final srcCenter = tester.getCenter(find.text('תוסף-A'));
       final dstCenter = tester.getCenter(find.text('תוסף-B'));
-      await tester.timedDrag(
-        find.text('תוסף-A'),
-        Offset(0, dstCenter.dy - srcCenter.dy),
-        const Duration(milliseconds: 200),
-      );
+      await gesture.down(srcCenter);
+      await gesture.moveTo(dstCenter);
+      await tester.pump();
+      await gesture.up();
       await tester.pumpAndSettle();
 
       final events = pluginBloc.dispatched

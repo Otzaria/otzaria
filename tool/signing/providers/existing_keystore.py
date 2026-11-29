@@ -20,8 +20,13 @@ from ..common.provider import (
     register_provider,
 )
 
-_DIGEST = re.compile(r"^Signer #(\d+) certificate SHA-256 digest:\s*([0-9A-Fa-f: ]+?)\s*$", re.M)
-_DN = re.compile(r"^Signer #(\d+) certificate DN:\s*(.+?)\s*$", re.M)
+# apksigner words the signer lines differently across versions and schemes:
+#   "Signer #1 certificate SHA-256 digest: ..."
+#   "Signer (minSdkVersion=24, maxSdkVersion=2147483647) certificate SHA-256 digest: ..."
+#   "V3.0 Signer: certificate SHA-256 digest: ..."          (apksigner 37)
+# The same certificate is printed once per signature scheme: fingerprints are de-duplicated.
+_DIGEST = re.compile(r"^[^\n]*Signer[^\n]*? certificate SHA-256 digest:\s*([0-9A-Fa-f: ]+?)\s*$", re.M)
+_DN = re.compile(r"^[^\n]*Signer[^\n]*? certificate DN:\s*(.+?)\s*$", re.M)
 _VERIFIED = re.compile(r"^Verifies\s*$", re.M)
 # The whole file is protected only by v2 or newer; a v1-only APK can be altered
 # outside META-INF without breaking its signature.
@@ -40,17 +45,19 @@ def parse_apksigner_output(output: str) -> list[SignerIdentity]:
         raise SigningError("apksigner did not report 'Verifies'")
     if not _SCHEME_V2_PLUS.search(output):
         raise SigningError("APK is not signed with signature scheme v2 or newer")
-    names = {int(n): dn for n, dn in _DN.findall(output)}
-    signers = [
-        SignerIdentity(
-            name=names.get(int(n), ""),
-            fingerprint=normalize_fingerprint(fp),
-            algorithm="SHA-256",
-        )
-        for n, fp in _DIGEST.findall(output)
-    ]
+    names = _DN.findall(output)
+    seen: dict[str, SignerIdentity] = {}
+    for index, raw in enumerate(_DIGEST.findall(output)):
+        fingerprint = normalize_fingerprint(raw)
+        if fingerprint not in seen:
+            seen[fingerprint] = SignerIdentity(
+                name=names[index] if index < len(names) else "",
+                fingerprint=fingerprint,
+                algorithm="SHA-256",
+            )
+    signers = list(seen.values())
     if not signers:
-        raise SigningError("apksigner printed no signer certificate")
+        raise SigningError("apksigner printed no signer certificate; output was: " + output.strip()[-600:])
     return signers
 
 

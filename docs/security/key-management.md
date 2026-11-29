@@ -23,6 +23,8 @@
 ```bash
 # OpenPGP: מפתח ראשי certify-only + תת-מפתח חתימה, תעודת ביטול, טביעות אצבע
 bash tool/signing/scripts/new_openpgp_keys.sh --production --passphrase-file ~/pp.txt --out /secure/otzaria-pgp
+# מפתח נפרד לחבילות RPM
+bash tool/signing/scripts/new_openpgp_keys.sh --production --purpose linux-rpm --passphrase-file ~/pp2.txt --out /secure/otzaria-rpm
 # Windows
 pwsh tool/signing/scripts/new_windows_certificate.ps1 -Production -PasswordFile C:\secure\pw.txt -OutDir D:\secure\otzaria-win
 # macOS (זהות מקומית; כל מחשב עם OpenSSL)

@@ -39,6 +39,7 @@ try {
   git rev-parse --is-inside-work-tree 2>$null | Out-Null
   if ($LASTEXITCODE -eq 0) { throw "Refusing: $OutDir is inside a git work tree. Choose a directory outside any repository." }
 } finally { Pop-Location }
+$global:LASTEXITCODE = 0   # git rev-parse fails outside a repo; do not leak that as this script's exit code
 if ($Production) {
   if (-not $PasswordFile -or -not (Test-Path -LiteralPath $PasswordFile)) { throw '-Production needs -PasswordFile.' }
   $plain = (Get-Content -LiteralPath $PasswordFile -TotalCount 1)
