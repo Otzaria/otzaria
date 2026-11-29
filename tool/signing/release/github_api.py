@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Sequence
 
 from ..common.provider import SigningError
+from .attestation import bundles_from_api_response, parse_paginated
 
 
 class GitHub:
@@ -28,6 +29,12 @@ class GitHub:
         except (OSError, subprocess.TimeoutExpired) as error:
             raise SigningError(f"gh {' '.join(args[:2])} failed: {error}") from error
 
+    def release(self) -> dict:
+        result = self._gh(["api", f"repos/{self.repository}/releases/{self.release_id}"])
+        if result.returncode != 0:
+            raise SigningError("cannot read the release: " + result.stderr.decode("utf-8", "replace").strip())
+        return json.loads(result.stdout.decode("utf-8"))
+
     def list_assets(self) -> list[dict]:
         result = self._gh(["api", "--paginate", f"repos/{self.repository}/releases/{self.release_id}/assets?per_page=100", "--jq", ".[]"])
         if result.returncode != 0:
@@ -46,6 +53,7 @@ class GitHub:
             raise SigningError(f"cannot download {asset['name']}: " + result.stderr.decode("utf-8", "replace").strip())
         destination.write_bytes(result.stdout)
 
+<<<<<<< upstream/dev
     def verify_attestations(self, record: Path, *, workflow: str, source_digest: str, source_ref: str,
                             predicate_type: str) -> list[dict]:
         """Return only bundles verified by GitHub CLI against this artifact and signer policy."""
@@ -66,5 +74,32 @@ class GitHub:
             reason = detail[-1] if detail else f"gh exited {result.returncode}"
             if self._retry_left < self._retry_delay or "no attestations found" not in reason.lower():
                 raise SigningError(reason)
+=======
+    def _attestation_pages(self, sha256: str) -> tuple[list[dict], bool]:
+        """(bundles over every page, call succeeded). `gh api --paginate` follows the Link header, so
+        more than one page of attestations for a digest (several workflows attesting the same file) is
+        not silently cut off."""
+        result = self._gh(["api", "--paginate", f"repos/{self.repository}/attestations/sha256:{sha256}?per_page=100"])
+        if result.returncode != 0:
+            return [], False
+        try:
+            pages = parse_paginated(result.stdout.decode("utf-8", "replace"))
+        except ValueError:
+            return [], False
+        bundles: list[dict] = []
+        for page in pages:
+            bundles += bundles_from_api_response(page)  # type: ignore[arg-type]
+        return bundles, True
+
+    def attestations(self, sha256: str) -> list[dict]:
+        """Sigstore bundles for a digest, retrying only while the shared budget lasts (a bundle that
+        is not listed yet, or a transient API error). A 404 for a missing attestation costs one try."""
+        while True:
+            bundles, ok = self._attestation_pages(sha256)
+            if bundles:
+                return bundles
+            if self._retry_left < self._retry_delay:
+                return []
+>>>>>>> f259ec1fc
             self._retry_left -= self._retry_delay
             self._sleep(self._retry_delay)

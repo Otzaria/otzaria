@@ -17,8 +17,13 @@ PLATFORMS = ("windows", "macos", "linux", "android", "release_manifest")
 # Providers the pipeline knows today, per platform. A future provider is added
 # here together with its implementation (docs/security/certificate-migration.md).
 KNOWN_PROVIDERS = {
+<<<<<<< upstream/dev
     "windows": {"self_signed"},
     "macos": {"self_signed"},
+=======
+    "windows": {"self_signed", "trusted_cloud", "trusted_local"},
+    "macos": {"self_signed", "ad_hoc", "apple_developer_id"},
+>>>>>>> f259ec1fc
     "linux": {"openpgp"},
     "android": {"existing_keystore"},
     "release_manifest": {"openpgp"},
@@ -26,14 +31,38 @@ KNOWN_PROVIDERS = {
 ENFORCEMENT_MODES = ("report", "enforce")
 
 
-def load_policy(path: Path = POLICY_PATH) -> dict[str, Any]:
+def load_policy(path: Path = POLICY_PATH, require_implemented: bool = True) -> dict[str, Any]:
+    """Read and validate the policy. With `require_implemented` (the default) every provider it selects
+    must also EXIST in this checkout: a name from the planned list (a commercial provider, Apple Developer ID
+    before it is built) is refused with a clear message instead of failing in the middle of a release."""
     try:
         with open(path, "r", encoding="utf-8") as handle:
             policy = json.load(handle)
     except (OSError, ValueError) as error:
         raise SigningError(f"cannot read signing policy {path}: {error}") from error
     validate_policy(policy)
+    if require_implemented:
+        validate_implemented(policy)
     return policy
+
+
+def validate_implemented(policy: dict[str, Any]) -> None:
+    from .. import providers  # importing registers every provider module
+
+    providers.load_all()
+    from .provider import registered_providers
+
+    problems = []
+    for platform in PLATFORMS:
+        name = policy["signing"][platform]["provider"]
+        if name not in registered_providers(platform):
+            problems.append(
+                f"signing.{platform}.provider {name!r} is planned but not implemented here "
+                f"(implemented for {platform}: {', '.join(registered_providers(platform)) or 'none'}); "
+                "refusing to fall back to another provider"
+            )
+    if problems:
+        raise SigningError("signing policy selects a provider that does not exist:\n  - " + "\n  - ".join(problems))
 
 
 def _section(policy: dict[str, Any], name: str, problems: list[str]) -> dict[str, Any]:

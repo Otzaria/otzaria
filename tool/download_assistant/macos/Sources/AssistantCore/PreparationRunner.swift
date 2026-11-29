@@ -5,6 +5,7 @@ public enum PreparationPhase: Equatable {
     case downloading
     case assembling
     case verifyingAssembly
+    case verifyingSignature
     case copying
 }
 
@@ -42,6 +43,7 @@ public struct PreparationStatus: Equatable {
     public static let copyingTitle = "מעתיק לתיקייה שנבחרה"
     public static let assemblingTitle = "מחבר את הקבצים"
     public static let verifyingAssemblyTitle = "בודק את הקובץ המאוחד"
+    public static let verifyingSignatureTitle = "בודק חתימה דיגיטלית"
 
     public static let englishTitles: [String: String] = [
         checkingCacheTitle: "Checking files that were already downloaded",
@@ -50,6 +52,7 @@ public struct PreparationStatus: Equatable {
         copyingTitle: "Copying to the chosen folder",
         assemblingTitle: "Joining the files",
         verifyingAssemblyTitle: "Checking the joined file",
+        verifyingSignatureTitle: "Checking the digital signature",
     ]
 
     public func title(english: Bool) -> String {
@@ -81,11 +84,25 @@ public struct PreparationResult: Equatable {
     }
 }
 
-/// הכנת ההתקנה מקצה לקצה: מטמון ← הורדה ← הרכבה/העתקה לתיקיית היעד.
-public final class PreparationRunner {
+/// מה שהמודל צריך מהרצה: הפרדה לפרוטוקול מאפשרת לבדיקות להחליף אותה.
+public protocol PreparationRunning: AnyObject {
+    func start(
+        update: @escaping (PreparationStatus) -> Void,
+        completion: @escaping (Result<PreparationResult, Error>) -> Void
+    )
+    func cancel()
+    func setEstimatorPaused(_ paused: Bool)
+}
+
+/// הכנת ההתקנה מקצה לקצה: מטמון ← הורדה ← (אימות חתימה) ← הרכבה/העתקה לתיקיית היעד.
+public final class PreparationRunner: PreparationRunning {
     private let plan: PreparationPlan
     private let outputBase: URL
     private let cache: CacheStore
+    /// nil — אין אכיפה: אותה הרצה בדיוק כמו קודם, בלי מאמת.
+    private let verification: ReleaseVerification?
+    /// חלקים שנבלעו בהרכבה שנקטעה: אינם במטמון ואינם נבדקים בחתימה (ה-sha256 של הקובץ המורכב בודק אותם).
+    private var assembledEarlier = Set<String>()
     private let work = DispatchQueue(label: "org.otzaria.assistant.prepare", qos: .userInitiated)
     private var engine: DownloadEngine?
     private let cancelLock = NSLock()
@@ -104,8 +121,10 @@ public final class PreparationRunner {
 
     public init(
         plan: PreparationPlan, outputBase: URL, cache: CacheStore = CacheStore(directory: CacheStore.defaultDirectory()),
+        verification: ReleaseVerification? = nil,
         clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     ) {
+        self.verification = verification
         self.plan = plan
         self.outputBase = outputBase
         self.cache = cache
@@ -172,6 +191,7 @@ public final class PreparationRunner {
             throw AssistantError(AssistantError.copyFailed, technical: "\(error)")
         }
         let (skipped, joined) = alreadyAssembledParts()
+        assembledEarlier = skipped
         let planned = EtaPhase.phases(
             for: plan.actions, placeIsInstant: sameVolume(cache.directory, outputDirectory), alreadyJoined: joined
         )
@@ -260,6 +280,8 @@ public final class PreparationRunner {
                 self.withEta { eta, _ in eta.finishDownload() }
                 self.work.async {
                     do {
+                        // לפני שמשהו נכתב ליעד: חלקי ההרכבה נמחקים תוך כדי ההרכבה, ולכן הבדיקה כאן.
+                        try self.verifyDownloadedFiles()
                         finish(.success(try self.produceOutput()))
                     } catch {
                         finish(.failure(error))
@@ -339,6 +361,35 @@ public final class PreparationRunner {
         runFinished = true
         refreshTimer?.cancel()
         refreshTimer = nil
+    }
+
+    // MARK: - אימות חתימה
+
+    /// כל קובץ שירד (גם כזה שכבר היה במטמון) של Otzaria/otzaria בתג של הריצה, מול SHA256SUMS והמניפסט החתום.
+    /// קבצי מאגרים אחרים (הספרייה, מחברי זמננו) מאומתים רק דרך המניפסט, ולכן אינם נשלחים למאמת.
+    /// חוסם עד סיום; חוזר מיד כשאין אכיפה.
+    private func verifyDownloadedFiles() throws {
+        guard let verification = verification else { return }
+        let items = plan.downloads.filter { item in
+            !assembledEarlier.contains(item.name)
+                && item.url == Endpoints.assetURL(
+                    repository: Endpoints.releaseRepository, tag: verification.bundle.tag, name: item.name
+                )
+        }
+        guard !items.isEmpty else { return }
+        post(PreparationStatus(
+            phase: .verifyingSignature, title: PreparationStatus.verifyingSignatureTitle,
+            detail: "", doneBytes: 0, totalBytes: 0
+        ))
+        do {
+            try verification.verifier.verifyFiles(
+                items.map { cache.fileURL($0.name) }, bundle: verification.bundle, isCancelled: { self.isCancelled }
+            )
+        } catch let error as AssistantError where error.message == AssistantError.verifyMismatch {
+            // קובץ שאינו תואם לרשימה החתומה אינו נשאר במטמון: "נסה שוב" מוריד אותו מחדש.
+            items.forEach { cache.remove(name: $0.name) }
+            throw error
+        }
     }
 
     // MARK: - תיקיית היעד

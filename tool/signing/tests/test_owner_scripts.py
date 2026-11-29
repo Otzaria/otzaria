@@ -38,7 +38,7 @@ class AddKeyringEntryTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
         self.keyring = self.dir / "keyring.json"
-        self.keyring.write_text(json.dumps({"schemaVersion": 1, "keys": []}))
+        self.keyring.write_text(json.dumps({"schemaVersion": 1, "keyringVersion": 1, "keys": []}))
         self.entry = self.dir / "entry.json"
         self.entry.write_text(json.dumps(ENTRY))
 
@@ -91,7 +91,7 @@ class PinReleaseKeyTest(unittest.TestCase):
         self.keyring = self.dir / "keyring.json"
 
     def write_keyring(self, *keys):
-        self.keyring.write_text(json.dumps({"schemaVersion": 1, "keys": list(keys)}))
+        self.keyring.write_text(json.dumps({"schemaVersion": 1, "keyringVersion": 1, "keys": list(keys)}))
 
     def run_script(self, *extra):
         return pin.main(["--keyring", str(self.keyring), "--dart", str(self.dart), *extra])

@@ -15,6 +15,7 @@ Rules (each a finding that fails the check):
   continue         a signing / verification step is never continue-on-error
   trace            no shell tracing or echo of secret variables in signing steps
   key-artifact     no artifact or cache path that can hold key material
+  pin              every external action of a release-critical workflow is pinned to a full commit SHA
 """
 from __future__ import annotations
 
@@ -36,6 +37,17 @@ SECRET_FILES = {"build-and-announce.yml"}
 # Existing, reviewed pull_request_target workflows: they never check out PR code and hold no signing secrets.
 PR_TARGET_ALLOWLIST = {"automerge.yml", "pr_labels.yml", "cleanup_pr_caches.yml"}
 KEY_PATH = re.compile(r"(\.pfx|\.p12|\.jks|\.keystore|\.gnupg|gnupg|keychain|secret\.asc|signing-key|/keys/)", re.I)
+# Workflows that exist to exercise signing with throw-away TEST keys generated inside the run (never secrets).
+TEST_KEY_WORKFLOW_WORDS = ("smoke", "e2e", "install", "validation", "verify")
+EXTERNAL_USES = re.compile(r"^\s*(?:-\s+)?uses:\s+(?P<action>[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@(?P<ref>[A-Za-z0-9_.\-/]+)\s*(?:#.*)?$")
+FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _release_critical(name: str) -> bool:
+    """Workflows that build, sign, publish or deploy (and the signing workflows themselves)."""
+    return name == "build-and-announce.yml" or name.startswith("deploy-") or name.startswith("signing_")
+
+
 TRACE = re.compile(r"(set\s+-[a-z]*x|-o\s+xtrace|Set-PSDebug\s+-Trace|ACTIONS_STEP_DEBUG)")
 SECRET_ECHO = re.compile(r"(echo|printf|Write-Host|Write-Output)[^\n]*(PFX|P12|PASSPHRASE|PASSWORD|SUBKEY|SIGNING_KEY)", re.I)
 # Expressions with restricted values are safe to interpolate into a script.
@@ -81,6 +93,13 @@ def lint_text(name: str, text: str) -> list[Finding]:
     on_pr = re.search(r"^  pull_request:", text, re.M) or re.search(r"^  pull_request_target:", text, re.M)
     on_run = re.search(r"^  workflow_run:", text, re.M)
 
+    if _release_critical(name):
+        # an action pinned to a tag or a branch can be changed by its owner under a run that holds the keys
+        for number, line in enumerate(text.splitlines(), 1):
+            m = EXTERNAL_USES.match(line)
+            if m and not FULL_SHA.match(m.group("ref")):
+                findings.append(Finding("pin", name, f"line {number}: {m.group('action')}@{m.group('ref')} is not pinned to a commit SHA (tool/signing/scripts/pin_actions.py)"))
+
     if uses_secret and name not in SECRET_FILES:
         findings.append(Finding("secret-scope", name, "uses a signing secret but is not an approved release workflow"))
     if uses_secret and (on_pr or on_run):
@@ -110,7 +129,7 @@ def lint_text(name: str, text: str) -> list[Finding]:
             if re.search(r"continue-on-error:\s*true", header) and not re.search(r"^        id:", header, re.M):
                 findings.append(Finding("continue", name, f"{label} is continue-on-error"))
             traced = [l for l in run.splitlines() if "::add-mask::" not in l]
-            smoke = name.startswith("signing_") and name.endswith("smoke.yml")  # throw-away TEST keys only
+            smoke = name.startswith("signing_") and any(k in name for k in TEST_KEY_WORKFLOW_WORDS)  # throw-away TEST keys only
             if TRACE.search(run) or (not smoke and SECRET_ECHO.search(chr(10).join(traced))):
                 findings.append(Finding("trace", name, f"{label} traces the shell or echoes a secret variable"))
         if re.search(r"(upload-artifact|actions/cache)", body):
