@@ -256,6 +256,15 @@ class UpdateDefaultCommentaryOpen extends SettingsEvent {
   List<Object?> get props => [defaultCommentaryOpen];
 }
 
+class UpdateOpenCommentaryOnDoubleTap extends SettingsEvent {
+  final bool enabled;
+
+  const UpdateOpenCommentaryOnDoubleTap(this.enabled);
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
 class UpdateSidebarWidth extends SettingsEvent {
   final double sidebarWidth;
 

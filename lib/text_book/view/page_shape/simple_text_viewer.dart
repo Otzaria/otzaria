@@ -3454,7 +3454,10 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         onDoubleTap:
             !widget.isMainText &&
                 !widget.isBookNotesColumn &&
-                widget.bookTitle != null
+                widget.bookTitle != null &&
+                itemContext.select<SettingsBloc, bool>(
+                  (bloc) => bloc.state.openCommentaryOnDoubleTap,
+                )
             ? () {
                 // לחיצה כפולה במפרש - פתיחה בטאב נפרד
                 widget.openBookCallback(

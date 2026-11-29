@@ -161,6 +161,14 @@ class DesignSettingsTab extends StatelessWidget {
       ],
     ),
     SettingsSearchEntry(
+      id: 'design.layout.commentary_double_tap',
+      title: 'פתיחת מפרש בכרטיסייה בלחיצה כפולה',
+      subtitle: 'פתיחת מפרש בכרטיסייה נפרדת מחלונית המפרשים ומצורת הדף',
+      tab: SettingsTab.design,
+      cardId: 'design.layout',
+      keywords: ['מפרשים', 'לחיצה כפולה', 'כרטיסייה', 'טאב', 'צורת הדף'],
+    ),
+    SettingsSearchEntry(
       id: 'design.layout.notes_collapsed',
       title: 'פתיחת הערות אישיות במצב סגור',
       subtitle: 'תצוגת רשימות הערות בפתיחה',
@@ -503,6 +511,19 @@ class DesignSettingsTab extends StatelessWidget {
                           UpdateDefaultCommentaryOpen(value),
                         );
                       },
+                    ),
+                    SettingsSwitchTile(
+                      key: const ValueKey('open-commentary-on-double-tap'),
+                      title: context.settingsText(
+                        'פתיחת מפרש בכרטיסייה בלחיצה כפולה',
+                      ),
+                      subtitle: context.settingsText(
+                        'אפשר לפתוח מפרש בכרטיסייה גם דרך התפריט',
+                      ),
+                      value: state.openCommentaryOnDoubleTap,
+                      onChanged: (value) => context.read<SettingsBloc>().add(
+                        UpdateOpenCommentaryOnDoubleTap(value),
+                      ),
                     ),
                     SettingsSwitchTile(
                       title: context.settingsText(

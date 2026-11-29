@@ -73,6 +73,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     );
     on<UpdateDefaultSidebarOpen>(_onUpdateDefaultSidebarOpen);
     on<UpdateDefaultCommentaryOpen>(_onUpdateDefaultCommentaryOpen);
+    on<UpdateOpenCommentaryOnDoubleTap>(_onUpdateOpenCommentaryOnDoubleTap);
     on<UpdateSidebarWidth>(_onUpdateSidebarWidth);
     on<UpdateFacetFilteringWidth>(_onUpdateFacetFilteringWidth);
     on<UpdateExternalResultsFirst>(_onUpdateExternalResultsFirst);
@@ -212,6 +213,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
           settings['defaultContinuousReadingMode'] ?? false,
       defaultSidebarOpen: settings['defaultSidebarOpen'],
       defaultCommentaryOpen: settings['defaultCommentaryOpen'],
+      openCommentaryOnDoubleTap: settings['openCommentaryOnDoubleTap'] ?? true,
       sidebarWidth: settings['sidebarWidth'],
       facetFilteringWidth: settings['facetFilteringWidth'],
       externalResultsFirst: settings['externalResultsFirst'] ?? false,
@@ -773,6 +775,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateDefaultCommentaryOpen(event.defaultCommentaryOpen);
     emit(state.copyWith(defaultCommentaryOpen: event.defaultCommentaryOpen));
+  }
+
+  Future<void> _onUpdateOpenCommentaryOnDoubleTap(
+    UpdateOpenCommentaryOnDoubleTap event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateOpenCommentaryOnDoubleTap(event.enabled);
+    emit(state.copyWith(openCommentaryOnDoubleTap: event.enabled));
   }
 
   Future<void> _onUpdateSidebarWidth(

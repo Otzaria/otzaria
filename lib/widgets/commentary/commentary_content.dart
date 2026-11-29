@@ -182,21 +182,27 @@ class _CommentaryContentState extends State<CommentaryContent>
 
   Widget _buildContent(BuildContext context) {
     return GestureDetector(
-      onDoubleTap: () {
-        widget.openBookCallback(
-          TextBookTab(
-            book: TextBook(
-              title: utils.getTitleFromPath(widget.link.path2),
-              source: widget.link.targetSource,
-              categoryId: widget.link.targetCategoryId,
-              fileType: widget.link.targetFileType,
-            ),
-            index: widget.link.index2 - 1,
-            openLeftPane:
-                (Settings.getValue<bool>('key-default-sidebar-open') ?? false),
-          ),
-        );
-      },
+      onDoubleTap:
+          context.select<SettingsBloc, bool>(
+            (bloc) => bloc.state.openCommentaryOnDoubleTap,
+          )
+          ? () {
+              widget.openBookCallback(
+                TextBookTab(
+                  book: TextBook(
+                    title: utils.getTitleFromPath(widget.link.path2),
+                    source: widget.link.targetSource,
+                    categoryId: widget.link.targetCategoryId,
+                    fileType: widget.link.targetFileType,
+                  ),
+                  index: widget.link.index2 - 1,
+                  openLeftPane:
+                      (Settings.getValue<bool>('key-default-sidebar-open') ??
+                      false),
+                ),
+              );
+            }
+          : null,
       child: AppFutureBuilder<String>(
         future: content,
         // פריט שנבנה מחדש בגלילה למעלה: שלד טעינה היה מקצר אותו לפריים אחד,

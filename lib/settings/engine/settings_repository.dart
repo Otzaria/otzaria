@@ -9,6 +9,7 @@ import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' show HolyNameStyle;
 import 'package:crypto/crypto.dart';
+
 import 'dart:convert';
 
 class SettingsRepository {
@@ -55,6 +56,8 @@ class SettingsRepository {
   static const String keyContinuousReadingMode = 'key-continuous-reading-mode';
   static const String keyDefaultSidebarOpen = 'key-default-sidebar-open';
   static const String keyDefaultCommentaryOpen = 'key-default-commentary-open';
+  static const String keyOpenCommentaryOnDoubleTap =
+      'key-open-commentary-on-double-tap';
 
   /// CSV של סוגי הקישורים המוצגים בפאנל הקישורים. ריק = הכל מוצג, כדי שסוג
   /// חדש שיתווסף ל-DB יופיע מאליו ולא ייחשב כמסונן.
@@ -337,6 +340,7 @@ class SettingsRepository {
     keyContinuousReadingMode,
     keyDefaultSidebarOpen,
     keyDefaultCommentaryOpen,
+    keyOpenCommentaryOnDoubleTap,
     keySelectedLinkTypes,
     keySidebarWidth,
     keyFacetFilteringWidth,
@@ -559,6 +563,10 @@ class SettingsRepository {
       'defaultCommentaryOpen': _settings.getValue<bool>(
         keyDefaultCommentaryOpen,
         defaultValue: false,
+      ),
+      'openCommentaryOnDoubleTap': _settings.getValue<bool>(
+        keyOpenCommentaryOnDoubleTap,
+        defaultValue: true,
       ),
       'sidebarWidth': _settings.getValue<double>(
         keySidebarWidth,
@@ -956,6 +964,10 @@ class SettingsRepository {
 
   Future<void> updateDefaultCommentaryOpen(bool value) async {
     await _settings.setValue(keyDefaultCommentaryOpen, value);
+  }
+
+  Future<void> updateOpenCommentaryOnDoubleTap(bool value) async {
+    await _settings.setValue(keyOpenCommentaryOnDoubleTap, value);
   }
 
   Future<void> updateSidebarWidth(double value) async {
@@ -1475,6 +1487,7 @@ class SettingsRepository {
     await _settings.setValue(keyContinuousReadingMode, false);
     await _settings.setValue(keyDefaultSidebarOpen, false);
     await _settings.setValue(keyDefaultCommentaryOpen, false);
+    await _settings.setValue(keyOpenCommentaryOnDoubleTap, true);
     await _settings.setValue(keySidebarWidth, 300.0);
     await _settings.setValue(keyFacetFilteringWidth, 235.0);
     await _settings.setValue(keyExternalResultsFirst, false);
