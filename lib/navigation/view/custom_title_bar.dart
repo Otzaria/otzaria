@@ -83,11 +83,13 @@ bool titleBarUsesReaderStyle(
 class CustomTitleBar extends StatefulWidget {
   final VoidCallback? onReadingSettingsPressed;
   final bool isReadingSettingsPanelOpen;
+  final Widget? topNavigation;
 
   const CustomTitleBar({
     super.key,
     this.onReadingSettingsPressed,
     this.isReadingSettingsPanelOpen = false,
+    this.topNavigation,
   });
 
   @override
@@ -332,7 +334,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
 
                         // תוכן הכותרת (טאבים או כותרת רגילה)
                         Expanded(
-                          child: _buildContent(
+                          child: _buildContentWithNavigation(
                             context,
                             navState,
                             settingsState,
@@ -411,6 +413,26 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
       },
     );
   }
+
+  Widget _buildContentWithNavigation(
+    BuildContext context,
+    NavigationState navState,
+    SettingsState settingsState,
+  ) => LayoutBuilder(
+    builder: (context, constraints) => Row(
+      children: [
+        ConstrainedBox(
+          // Leave at least half the remaining title area to its caption,
+          // reading tabs and drag region; overflow stays in the nav menu.
+          constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
+          child: widget.topNavigation ?? const SizedBox.shrink(),
+        ),
+        Expanded(
+          child: _buildContent(context, navState, settingsState),
+        ),
+      ],
+    ),
+  );
 
   /// ברירת המחדל תלויה בפלטפורמה, ולכן נלקחת מ-[ShortcutValidator] ולא
   /// משוכפלת כאן.
@@ -505,11 +527,18 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
   ) {
     if (_isReadingScreen(navState)) {
       final stacked = _useStackedTabs(context, navState);
+      if (stacked &&
+          widget.topNavigation != null &&
+          context.select((TabsBloc bloc) => bloc.state.hasOpenTabs)) {
+        // In a narrow desktop window the reading actions share the existing
+        // second row with the tabs, leaving a real drag region beside navigation.
+        return const AppDragToMoveArea(child: SizedBox.expand());
+      }
       if (stacked || _useSideTabs(context, navState, settingsState)) {
         return Row(
           children: [
             // במצב "בצד" כפתור חיפוש הכרטיסיות יושב בראש העמודה עצמה.
-            if (stacked)
+            if (stacked && widget.topNavigation == null)
               const TabSearchButton(
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
@@ -998,7 +1027,13 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
           height: _topBarHeight,
           child: Row(
             children: [
+              if (widget.topNavigation != null)
+                const TabSearchButton(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
               Expanded(child: _buildScrollableTabsArea(state)),
+              if (widget.topNavigation != null)
+                _buildReadingSettingsButton(context),
             ],
           ),
         );

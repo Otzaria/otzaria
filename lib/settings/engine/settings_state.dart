@@ -133,6 +133,9 @@ class SettingsState extends Equatable {
 
   /// מיקום כרטיסיות העיון: `top` ברצועת הכותרת, `side` בעמודה אנכית.
   final String readingTabsPlacement;
+
+  /// ניווט ראשי בשורת הכותרת במחשב, במקום הסרגל הצדדי או התחתון.
+  final bool desktopNavigationOnTop;
   final double readingTabsColumnWidth;
   final bool readingTabsColumnCollapsed;
 
@@ -212,6 +215,7 @@ class SettingsState extends Equatable {
     this.libraryPath = '',
     this.hebrewBooksPath = '',
     this.readingTabsPlacement = SettingsRepository.readingTabsPlacementTop,
+    this.desktopNavigationOnTop = false,
     this.readingTabsColumnWidth =
         SettingsRepository.defaultReadingTabsColumnWidth,
     this.readingTabsColumnCollapsed = false,
@@ -339,6 +343,7 @@ class SettingsState extends Equatable {
     String? libraryPath,
     String? hebrewBooksPath,
     String? readingTabsPlacement,
+    bool? desktopNavigationOnTop,
     double? readingTabsColumnWidth,
     bool? readingTabsColumnCollapsed,
     bool? mergeUserBooksIntoLibrary,
@@ -440,6 +445,8 @@ class SettingsState extends Equatable {
       libraryPath: libraryPath ?? this.libraryPath,
       hebrewBooksPath: hebrewBooksPath ?? this.hebrewBooksPath,
       readingTabsPlacement: readingTabsPlacement ?? this.readingTabsPlacement,
+      desktopNavigationOnTop:
+          desktopNavigationOnTop ?? this.desktopNavigationOnTop,
       readingTabsColumnWidth:
           readingTabsColumnWidth ?? this.readingTabsColumnWidth,
       readingTabsColumnCollapsed:
@@ -538,6 +545,7 @@ class SettingsState extends Equatable {
     libraryPath,
     hebrewBooksPath,
     readingTabsPlacement,
+    desktopNavigationOnTop,
     readingTabsColumnWidth,
     readingTabsColumnCollapsed,
     mergeUserBooksIntoLibrary,

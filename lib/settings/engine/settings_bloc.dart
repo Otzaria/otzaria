@@ -111,6 +111,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateSplitedView>(_onUpdateSplitedView);
     on<ExternalSettingChanged>(_onExternalSettingChanged);
     on<UpdateReadingTabsPlacement>(_onUpdateReadingTabsPlacement);
+    on<UpdateDesktopNavigationOnTop>(_onUpdateDesktopNavigationOnTop);
     on<UpdateReadingTabsColumnWidth>(_onUpdateReadingTabsColumnWidth);
     on<UpdateReadingTabsColumnCollapsed>(_onUpdateReadingTabsColumnCollapsed);
     on<UpdateMergeUserBooksIntoLibrary>(_onUpdateMergeUserBooksIntoLibrary);
@@ -250,6 +251,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       splitedView: settings['splitedView'] ?? true,
       libraryPath: settings['libraryPath'] ?? '',
       hebrewBooksPath: settings['hebrewBooksPath'] ?? '',
+      desktopNavigationOnTop: settings['desktopNavigationOnTop'] ?? false,
       readingTabsPlacement:
           settings['readingTabsPlacement'] ??
           SettingsRepository.readingTabsPlacementTop,
@@ -453,6 +455,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateFullscreenAutoHideToolbar(event.autoHide);
     emit(state.copyWith(fullscreenAutoHideToolbar: event.autoHide));
+  }
+
+  Future<void> _onUpdateDesktopNavigationOnTop(
+    UpdateDesktopNavigationOnTop event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateDesktopNavigationOnTop(event.enabled);
+    emit(state.copyWith(desktopNavigationOnTop: event.enabled));
   }
 
   Future<void> _onUpdateReadingTabsPlacement(

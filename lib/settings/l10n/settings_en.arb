@@ -1911,5 +1911,8 @@
   "נבחרו {count} תוספים": "{count} plugins selected",
   "אין תוספים לבחירה": "No plugins to choose from",
   "בקבוצה: {name}": "In group: {name}",
-  "מוסתר מלוח הכלים": "Hidden from the tools panel"
+  "מוסתר מלוח הכלים": "Hidden from the tools panel",
+  "ניווט בשורת הכותרת": "Navigation in the title bar",
+  "הצגת הספרייה, העיון והכלים למעלה, לפינוי רוחב לתוכן": "Show the library, reading and tools at the top to leave more width for content",
+  "יעדי ניווט נוספים": "More navigation destinations"
 }

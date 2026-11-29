@@ -217,6 +217,8 @@ class SettingsRepository {
 
   /// מיקום רצועת כרטיסיות העיון: `top` בשורת הכותרת, `side` בעמודה אנכית.
   static const String keyReadingTabsPlacement = 'key-reading-tabs-placement';
+  static const String keyDesktopNavigationOnTop =
+      'key-desktop-navigation-on-top';
   static const String keyReadingTabsColumnWidth =
       'key-reading-tabs-column-width';
   static const String keyReadingTabsColumnCollapsed =
@@ -418,6 +420,7 @@ class SettingsRepository {
     keyFullscreenAutoHideToolbar,
     keyFullscreenToolbarHintShown,
     keyReadingTabsPlacement,
+    keyDesktopNavigationOnTop,
     keyReadingTabsColumnWidth,
     keyReadingTabsColumnCollapsed,
     keyHiddenBuiltInToolIds,
@@ -706,6 +709,10 @@ class SettingsRepository {
         for (final key in backupSectionKeys)
           key: _settings.getValue<bool>(key, defaultValue: true),
       },
+      'desktopNavigationOnTop': _settings.getValue<bool>(
+        keyDesktopNavigationOnTop,
+        defaultValue: false,
+      ),
       'readingTabsPlacement': _settings.getValue<String>(
         keyReadingTabsPlacement,
         defaultValue: readingTabsPlacementTop,
@@ -1106,6 +1113,10 @@ class SettingsRepository {
 
   Future<void> updateFullscreenAutoHideToolbar(bool value) async {
     await _settings.setValue(keyFullscreenAutoHideToolbar, value);
+  }
+
+  Future<void> updateDesktopNavigationOnTop(bool value) async {
+    await _settings.setValue(keyDesktopNavigationOnTop, value);
   }
 
   Future<void> updateReadingTabsPlacement(String value) async {

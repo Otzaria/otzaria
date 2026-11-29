@@ -534,6 +534,15 @@ class UpdateFullscreenAutoHideToolbar extends SettingsEvent {
   List<Object?> get props => [autoHide];
 }
 
+class UpdateDesktopNavigationOnTop extends SettingsEvent {
+  final bool enabled;
+
+  const UpdateDesktopNavigationOnTop(this.enabled);
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
 class UpdateReadingTabsPlacement extends SettingsEvent {
   final String placement;
 
