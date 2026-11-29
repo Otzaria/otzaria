@@ -719,8 +719,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "88f594ee8378f403bf308ce57ca83920d2677f8f"
-      resolved-ref: "88f594ee8378f403bf308ce57ca83920d2677f8f"
+      ref: b6642877fec85ad7674fa4212648fee945353554
+      resolved-ref: b6642877fec85ad7674fa4212648fee945353554
       url: "https://github.com/Otzaria/flutter-quill"
     source: git
     version: "11.6.0"
