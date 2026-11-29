@@ -734,9 +734,9 @@ void main() {
       );
 
       final sessions = PluginSearchFieldSessionService.instance;
-      final binding =
-          tester.state(find.byType(PluginSearchFieldActions))
-              as PluginSearchFieldBinding;
+      final binding = tester.state(
+        find.byType(PluginSearchFieldActions),
+      ) as PluginSearchFieldBinding;
       final session = sessions.sessionFor(binding, 'voice', 'dictate')!;
       sessions.setFieldText('voice', session.id, 'שמות פרק ב');
       await tester.pump(_pastDebounce);
@@ -2004,6 +2004,48 @@ void main() {
       expect(panel.height, lessThanOrEqualTo(360 - 220));
       expect(find.byType(TextField), findsOneWidget);
     });
+  });
+  for (final results in [
+    <DbReferenceResult>[],
+    [_ref('בראשית א'), _ref('בראשית ב')],
+  ]) {
+    testWidgets('6162: דיווח זמין כשיש ${results.length} תוצאות', (
+      tester,
+    ) async {
+      await _pumpDialog(tester, results: results);
+      await tester.enterText(find.byType(TextField), 'בראשית');
+      await tester.pump(_pastDebounce);
+      await tester.pumpAndSettle();
+      final report = find.byKey(const ValueKey('find-ref-report'));
+      expect(report, findsOneWidget);
+      final button = tester.widget<IconButton>(
+        find.descendant(of: report, matching: find.byType(IconButton)),
+      );
+      expect(button.onPressed, isNotNull);
+      expect(button.tooltip, 'דווח על תוצאות האיתור');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('6162: דיווח מושבת ללא שאילתה גם לאחר ניקוי השדה', (
+    tester,
+  ) async {
+    await _pumpDialog(tester);
+    IconButton report() => tester.widget<IconButton>(
+      find.descendant(
+        of: find.byKey(const ValueKey('find-ref-report')),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(report().onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'שמות');
+    await tester.pump();
+    expect(report().onPressed, isNotNull);
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump();
+    expect(report().onPressed, isNull);
+    // גם הבקשה שבוטלה ממתינה לטיימר שלה לפני שסגירת ה-Bloc מסתיימת.
+    await tester.pump(_pastDebounce);
   });
 }
 

@@ -23,6 +23,7 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
     AppReportRedactor? redactor,
     this.initialType = AppReportType.bug,
     this.initialTitle = '',
+    this.initialDescription = '',
     String? initialEmail,
     this.signature,
     this.minidumpFile,
@@ -83,6 +84,7 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
   final DateTime Function() _clock;
   final AppReportType initialType;
   final String initialTitle;
+  final String initialDescription;
   final String _initialEmail;
 
   /// גם דיווח קריסה ניתן להשהות: החתימה והצרופות נשמרות באותה טיוטה.
@@ -119,7 +121,7 @@ class AppReportBloc extends Bloc<AppReportEvent, AppReportState> {
       AppReportEditing(
         type: draft?.type ?? initialType,
         title: draft?.title ?? initialTitle,
-        description: draft?.description ?? '',
+        description: draft?.description ?? initialDescription,
         steps: draft?.steps ?? '',
         email: draft?.email ?? _initialEmail,
         diagnostics: draft != null

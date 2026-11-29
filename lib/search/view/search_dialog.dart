@@ -50,6 +50,8 @@ import 'package:otzaria/search/view/advanced_search_controls.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
 import 'package:otzaria/search/view/full_text_settings_widgets.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/search/view/search_pattern_help_dialog.dart';
+import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/combined_tab.dart';
@@ -78,8 +80,10 @@ import 'package:otzaria/semantic_search/repository/semantic_search_repository.da
 import 'package:otzaria/semantic_search/view/semantic_mode_panel.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 
-typedef PluginSearchSubmitLauncher =
-    void Function(String pluginId, Map<String, dynamic> payload);
+typedef PluginSearchSubmitLauncher = void Function(
+  String pluginId,
+  Map<String, dynamic> payload,
+);
 
 /// פותח את דף התוסף עם האירוע `search.requested`.
 void launchPluginSearch(
@@ -2175,6 +2179,12 @@ class _SearchDialogState extends State<SearchDialog> {
         surfaceKey: TourTargetKeys.of(context).searchDialog,
         icon: FluentIcons.search_24_regular,
         title: _title(),
+        trailing: AppIconButton(
+          key: const ValueKey('search-pattern-help'),
+          icon: const Icon(FluentIcons.question_circle_24_regular),
+          tooltip: context.settingsText('עזרה בחיפוש עם תווים מיוחדים'),
+          onPressed: () => showSearchPatternHelpDialog(context),
+        ),
         // בחיפוש בתוך ספר אין תפריט היקף, ולכן אין להבטיח אותו בכותרת.
         subtitle: context.settingsText(
           widget.bookTitle == null
