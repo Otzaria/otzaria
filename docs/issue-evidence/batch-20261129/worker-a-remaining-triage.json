@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 11:18:02 UTC",
+  "recorded_at": "2026-11-29 11:26:30 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -61,9 +61,27 @@
   ],
   "outcomes": {
     "1172": {
-      "status": "partially_covered_narrow_followup_candidate",
+      "status": "investigating_remaining_below_mode_followup",
       "evidence": "https://github.com/Otzaria/otzaria/issues/1172#issuecomment-7247392295",
-      "finding": "4860 merged context-menu navigation for side commentary and page shape. Remaining explicit research gap is commentary below: callback null, need route to exact source-line card after build without changing selection, with same-commentator/two-paragraph regression. Optional separate jump action in filter list is different UI scope. Check overlap with 6223 before implementing."
+      "finding": "4860 merged context-menu navigation for side commentary and page shape. Remaining explicit research gap is commentary below: callback null, need route to exact source-line card after build without changing selection, with same-commentator/two-paragraph regression. Optional separate jump action in filter list is different UI scope. Check overlap with 6223 before implementing.",
+      "investigation": {
+        "issue": 1172,
+        "phase": "investigating_existing_below_card_scroll_route",
+        "base": "3c77b04860cd401c062a45e60db44e59bfce69a5",
+        "rootCause": "onCommentatorPicked explicitly null in below-commentary mode; shared menu preserves active commentator but no target is sent to the existing exact-source card scroll notifier.",
+        "scope": "Context menu below mode only; filter checkboxes stay unchanged. Reuse CommentaryListBase.scrollToCommentator, source-line guard and pending loading behavior.",
+        "requiredCases": [
+          "already active final commentator",
+          "collapsed group",
+          "late content and late card creation",
+          "two source paragraphs with same commentator",
+          "absent target does not jump",
+          "group/show-all does not select one target",
+          "cancellation after navigating or unmounting"
+        ],
+        "designUnderReview": "Retain an exact-source target until the card exists, clear when delivered or user navigation/book change supersedes it; do not lose target after one frame. No production edits yet.",
+        "history": "20 commits touching combined_book_screen read via REST; latest reader-item caching changes retained."
+      }
     },
     "1618": {
       "status": "maintainer_product_decision_pending",
@@ -161,7 +179,7 @@
       "issue": "https://github.com/Otzaria/otzaria/issues/4023",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4023#issuecomment-7245849064",
       "finding": "Pinned source links4.csv row82157 incorrectly maps RambanShabbat141b:2 toShabbat141b:16. Exact intended target141b:28–142a:1 and two actuallineindices3624/3626 verified in research. App already reads link_coverage.",
-      "next": "Peer review; publish only after #6259 and #4172 are Ready; require existing allTests/contract workflows on final head.",
+      "next": "Publish only after #1705 is Ready; peer B review complete, existing allTests/contract workflows must validate12 new tests and full suite.",
       "branch": "codex/fix-4023-ramban-shabbat-link-20261129",
       "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
       "files": [
@@ -187,11 +205,11 @@
       "next": "Need actual input/device/location/book/view and priorversion before choosing handler; do not change scroll distance globally."
     },
     "4172": {
-      "status": "prepared_reviewed_branch_awaiting_prior_pr_ci",
+      "status": "published_draft_ci_running",
       "issue": "https://github.com/Otzaria/otzaria/issues/4172",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4172#issuecomment-6798038883",
       "finding": "The authoritative row in ForDB/sefaria_category_changes.csv has been verified. Exactly heShortDescNew and heDescNew change to the editor-approved text: דרשות ודרושים על סדר המקרא. Runtime parser confirmed; all other 1,249 data rows/fields unchanged.",
-      "next": "Wait for #6259 final-head CI and Ready, refresh live ownership and overlaps, then publish the reviewed WIP branch as Draft and require all existing ForDB/runtime checks.",
+      "next": "Verify both Python and ForDB runtime workflows on06e87e36; mark Ready only after complete green CI.",
       "branch": "codex/fix-4172-category-description-20261129",
       "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
       "files": [
@@ -222,7 +240,8 @@
         "ciPending": true,
         "localPythonNotRun": true
       },
-      "peer": "worker_c clean, independent full CSV parsing and approved editor wording"
+      "peer": "worker_c clean, independent full CSV parsing and approved editor wording",
+      "pr": "https://github.com/Otzaria/otzaria-library/pull/1705"
     },
     "4262": {
       "status": "blocked_missing_shift_target_and_keyboard_input",

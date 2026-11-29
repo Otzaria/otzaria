@@ -1,6 +1,6 @@
 {
-  "recorded_at": "2026-11-29 11:18:02 UTC",
-  "status": "remote_reconstruction_published_ci_fixes_verified_pending_full_ci",
+  "recorded_at": "2026-11-29 11:26:30 UTC",
+  "status": "6027_ready_next_source_fix_in_ci",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
   "paths": [
@@ -26,7 +26,7 @@
     "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
     "tree": "132d3abc1ce7ec401bc9d8b02005fad21d0d4d33",
     "base": "adc66516073e2e2c85b8cb9cf78a07feb8bed2fa",
-    "status": "draft",
+    "status": "ready_for_review",
     "ci": {
       "previous_run": 46252853294,
       "previous_attempt": 2,
@@ -47,7 +47,7 @@
       "fix_commit": "fd8ce3b1092c5899fc0113e9ea38a61e7a4c9b54",
       "fix_review": "worker_b clean",
       "run": 46254573429,
-      "status": "in_progress",
+      "status": "success",
       "local_execution": false,
       "verified_at": "2026-11-29 11:18:02 UTC",
       "completed_success": [
@@ -59,12 +59,102 @@
         "Test (shard 2/5)",
         "Windows personal-book scan I/O regression"
       ],
-      "remaining": [
-        "Test (shard 0/5)",
-        "Test (shard 1/5)",
-        "Test (shard 3/5)",
-        "Test (shard 4/5)"
-      ]
+      "remaining": [],
+      "full_gate": {
+        "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
+        "checks": 23,
+        "workflows": 6,
+        "run": 46254573429,
+        "newTests": 55,
+        "ready": true
+      },
+      "test_proof": {
+        "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
+        "run": 46254573429,
+        "attempt": 1,
+        "totalNewTests": 55,
+        "existingPersonalControls": 11,
+        "groups": [
+          {
+            "file": "test/data_providers/database_library_provider_search_parasha_test.dart",
+            "job": 141321393706,
+            "count": 13
+          },
+          {
+            "file": "test/search/search_result_parasha_resolver_test.dart",
+            "job": 141321393706,
+            "count": 18
+          },
+          {
+            "file": "test/search/tantivy_search_results_parasha_test.dart",
+            "job": 141321393695,
+            "count": 16
+          },
+          {
+            "file": "test/user_content_import/user_alt_toc_repository_test.dart",
+            "job": 141321393695,
+            "newCount": 8,
+            "totalPassed": 19
+          }
+        ],
+        "lines": [
+          "2026-11-29T11:06:57.0223135Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_search_parasha_test.dart: ו:ח וו:ט באותו פרק מקבלים פרשות שונות, ולא את שם העלייה",
+          "2026-11-29T11:06:57.0408753Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_search_parasha_test.dart: כולל תחילת וסוף הספר, בלי לנחש שורה שאינה קיימת",
+          "2026-11-29T11:06:57.0592571Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_search_parasha_test.dart: מזהה וכותרת חייבים להתאים גם כשיש ספר אחר באותו שם",
+          "2026-11-29T11:06:57.0910379Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_search_parasha_test.dart: אותו מזהה וכותרת במסד מצורף אינם משתמשים במסד הרשמי",
+          "2026-11-29T11:06:57.1155487Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_search_parasha_test.dart: עולה כמה רמות ונשאר באותו מבנה גם כשהורה שגוי קיים במסד",
+          "2026-11-29T11:06:57.1352613Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_search_parasha_test.dart: שיוך ממבנה אחר ותווית שאינה פרשה אינם מוצגים",
+          "2026-11-29T11:06:57.1536699Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_search_parasha_test.dart: מעגל והורה חסר מסתיימים ללא כותרת משוערת",
+          "2026-11-29T11:06:57.1701060Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_search_parasha_test.dart: מבנה הפרשות הראשון נבחר בלי לערבב שתי חלוקות",
+          "2026-11-29T11:06:57.1980397Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_search_parasha_test.dart: מסד ישן בלי שיוך חלופי ובלי מבני פרשות מחזיר מפה ריקה",
+          "2026-11-29T11:06:57.2163956Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_search_parasha_test.dart: אינו תלוי בעמודת התוכן הישנה או בטבלת התוכן המפוצלת",
+          "2026-11-29T11:06:57.2859816Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_search_parasha_test.dart: בקשה גדולה מחולקת לקבוצות מתחת למגבלת פרמטרי SQLite",
+          "2026-11-29T11:06:57.3042592Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_search_parasha_test.dart: מסלול ה-worker מחזיר את אותם גבולות ושומר את החיבור פתוח",
+          "2026-11-29T11:06:57.3259989Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_search_parasha_test.dart: ספר ללא מזהה ושורות שליליות אינם פותחים מסד",
+          "2026-11-29T11:12:34.9773456Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: מקטע שחוצה את גבול הפרשה נושא את פרשת שורת הפתיחה",
+          "2026-11-29T11:12:34.9798062Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: תוצאות ואחיות מאוחדות נטענות פעם אחת לכל ספר ומיקום",
+          "2026-11-29T11:12:34.9816047Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: זהויות רשמית אישית ומצורפת באותו שם נשארות מופרדות",
+          "2026-11-29T11:12:34.9835591Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: בנייה חוזרת אינה קוראת שוב מסד או זהות",
+          "2026-11-29T11:12:34.9851752Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: טעינת המשך קוראת רק את השורות החדשות",
+          "2026-11-29T11:12:34.9865852Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: אין שאילתות עבור PDF שורות שליליות או רשימה ריקה",
+          "2026-11-29T11:12:34.9880537Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: מיקום ללא פרשה נשמר כתשובה שלילית בלי לשנות מראה מקום",
+          "2026-11-29T11:12:34.9895991Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: ספר שנעלם או תוצאת אינדקס מיושנת אינם נפתרים לפי הכותרת",
+          "2026-11-29T11:12:34.9910177Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: שינוי הכותרת באותו מפתח אינו משתמש במטמון הספר הקודם",
+          "2026-11-29T11:12:34.9925951Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: דור חדש מסתיר תווית ישנה בלי לבטל את הצורך ברענון",
+          "2026-11-29T11:12:34.9945316Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: החלפת קטלוג בזמן פתרון זהות מונעת קריאה עם ספר ישן",
+          "2026-11-29T11:12:34.9957303Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: החלפת קטלוג בזמן קריאת פרשות אינה מפרסמת תוצאה ישנה",
+          "2026-11-29T11:12:34.9976950Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: בקשה חדשה גוברת על קריאה ישנה שמסתיימת מאוחר",
+          "2026-11-29T11:12:35.0014280Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: ביטול מפורש וסגירה מטפלים גם בשגיאה שמגיעה באיחור",
+          "2026-11-29T11:12:35.0057878Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: עומס ושגיאות אינם נשמרים כחוסר פרשות",
+          "2026-11-29T11:12:35.0074069Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: רשימה חדשה משחררת מטמון מיקומים וספרים שכבר אינם מוצגים",
+          "2026-11-29T11:12:35.0099887Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: מסמך אישי מומר שומר מזהה מקור ונתיב בזמן פתרון הפרשה",
+          "2026-11-29T11:12:35.0114268Z ✅ /home/runner/work/otzaria/otzaria/test/search/search_result_parasha_resolver_test.dart: ללא מראה מקום מציג רק פרשה, ו-PDF נשאר ללא העשרה",
+          "2026-11-29T11:12:48.0265713Z ✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: מציג מראה מקום מיד ומעשיר את כל הקבוצה לאחר הקריאה",
+          "2026-11-29T11:12:48.1833402Z ✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: בנייה וטעינת המשך שומרות מטמון ומבקשות רק שורות חסרות",
+          "2026-11-29T11:12:48.3073890Z ✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: החלפת קטלוג עם אותו results טוענת תווית מעודכנת",
+          "2026-11-29T11:12:48.3813911Z ✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: דור שהתחלף בזמן הקריאה נטען מחדש גם בלי פליטת state",
+          "2026-11-29T11:12:48.4884247Z ✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: בזמן קריאה ממתינה התור שומר רק את התוצאות האחרונות",
+          "2026-11-29T11:12:48.5941870Z ✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: סגירה בזמן קריאה אינה מפרסמת תווית או שגיאת setState",
+          "2026-11-29T11:12:48.9224081Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: העתקה שומרת את מראה המקום המקורי ללא תווית הפרשה",
+          "2026-11-29T11:12:49.0089833Z ✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: לחיצה על תוצאה חוצת גבול שומרת מיקום ושורות הדגשה",
+          "2026-11-29T11:12:49.1466971Z ✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: אחות מאוחדת מציגה את הפרשה שלה ופותחת את מיקומה המקורי",
+          "2026-11-29T11:12:49.2274526Z ✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: תוצאת PDF נשארת ללא פרשה וללא קריאת מסד",
+          "2026-11-29T11:12:49.3502972Z ✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: תווית הפרשה נפרשת ב־RTL, light, רוחב 360.0, טקסט1.3",
+          "2026-11-29T11:12:49.4005226Z ✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: תווית הפרשה נפרשת ב־RTL, light, רוחב 1000.0, טקסט1.3",
+          "2026-11-29T11:12:49.4968763Z ✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: תווית הפרשה נפרשת ב־RTL, dark, רוחב 360.0, טקסט1.3",
+          "2026-11-29T11:12:49.5944126Z ✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: תווית הפרשה נפרשת ב־RTL, dark, רוחב 1000.0, טקסט1.3",
+          "2026-11-29T11:12:49.7184564Z ✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: תווית הפרשה נפרשת ב־RTL, white, רוחב 360.0, טקסט1.3",
+          "2026-11-29T11:12:49.8014012Z ✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_parasha_test.dart: תווית הפרשה נפרשת ב־RTL, white, רוחב 1000.0, טקסט1.3",
+          "2026-11-29T11:17:20.8861107Z ✅ /home/runner/work/otzaria/otzaria/test/user_content_import/user_alt_toc_repository_test.dart: מזהה מפורש מאמת כותרת ולא נופל לנתיב או לספר אחר באותו שם",
+          "2026-11-29T11:17:20.9077579Z ✅ /home/runner/work/otzaria/otzaria/test/user_content_import/user_alt_toc_repository_test.dart: ספר ללא מבנה פרשות אינו מקבל שם של סימן או נושא",
+          "2026-11-29T11:17:20.9333115Z ✅ /home/runner/work/otzaria/otzaria/test/user_content_import/user_alt_toc_repository_test.dart: פרשה נלקחת מהשורש גם כשהעלה הוא עלייה באותו פרק",
+          "2026-11-29T11:17:20.9513741Z ✅ /home/runner/work/otzaria/otzaria/test/user_content_import/user_alt_toc_repository_test.dart: שורש ברמה אפס בלי שורה יורש צאצא ונשמר מפתח הפרשות הישן",
+          "2026-11-29T11:17:20.9711244Z ✅ /home/runner/work/otzaria/otzaria/test/user_content_import/user_alt_toc_repository_test.dart: שורש שאינו פרשה אינו יורש את הפרשה שלפניו",
+          "2026-11-29T11:17:20.9902825Z ✅ /home/runner/work/otzaria/otzaria/test/user_content_import/user_alt_toc_repository_test.dart: מעגל והורה חסר אינם מנחשים פרשה או נתקעים",
+          "2026-11-29T11:17:21.0116998Z ✅ /home/runner/work/otzaria/otzaria/test/user_content_import/user_alt_toc_repository_test.dart: הורה במבנה אחר אינו משמש פרשה של המבנה הנוכחי",
+          "2026-11-29T11:17:21.0460317Z ✅ /home/runner/work/otzaria/otzaria/test/user_content_import/user_alt_toc_repository_test.dart: בקשה גדולה וכפולה אינה משנה את גבולות הפרשות"
+        ]
+      }
     }
   },
   "completed_ci_repairs": [
@@ -462,17 +552,6 @@
   },
   "prepared_next": [
     {
-      "issue": 4172,
-      "repo": "Otzaria/otzaria-library",
-      "branch": "codex/fix-4172-category-description-20261129",
-      "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
-      "tree": "6cff4903d45d98c3fbcfebbd7e9979319d09b262",
-      "status": "reviewed_wip_no_pr",
-      "peer": "worker_c clean",
-      "scope": "Two category description CSV cells matching editor comment6798038883 exactly",
-      "local_execution": false
-    },
-    {
       "issue": 4023,
       "repo": "Otzaria/SeforimLibrary",
       "branch": "codex/fix-4023-ramban-shabbat-link-20261129",
@@ -483,5 +562,35 @@
       "scope": "Exact Ramban141b:2 -> Shabbat141b:28-142a:1 source-link correction, two CSV passes,12 authored tests",
       "local_execution": false
     }
-  ]
+  ],
+  "active_next_pr": {
+    "issue": 4172,
+    "pr": "https://github.com/Otzaria/otzaria-library/pull/1705",
+    "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
+    "status": "draft_ci_running",
+    "runs": [
+      46257213585,
+      46257214187
+    ],
+    "peer": "worker_c clean",
+    "local_execution": false
+  },
+  "next_investigation": {
+    "issue": 1172,
+    "phase": "investigating_existing_below_card_scroll_route",
+    "base": "3c77b04860cd401c062a45e60db44e59bfce69a5",
+    "rootCause": "onCommentatorPicked explicitly null in below-commentary mode; shared menu preserves active commentator but no target is sent to the existing exact-source card scroll notifier.",
+    "scope": "Context menu below mode only; filter checkboxes stay unchanged. Reuse CommentaryListBase.scrollToCommentator, source-line guard and pending loading behavior.",
+    "requiredCases": [
+      "already active final commentator",
+      "collapsed group",
+      "late content and late card creation",
+      "two source paragraphs with same commentator",
+      "absent target does not jump",
+      "group/show-all does not select one target",
+      "cancellation after navigating or unmounting"
+    ],
+    "designUnderReview": "Retain an exact-source target until the card exists, clear when delivered or user navigation/book change supersedes it; do not lose target after one frame. No production edits yet.",
+    "history": "20 commits touching combined_book_screen read via REST; latest reader-item caching changes retained."
+  }
 }
