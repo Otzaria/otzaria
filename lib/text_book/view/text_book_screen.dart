@@ -12,6 +12,7 @@ import 'package:otzaria/core/windowing/window_fullscreen_top_bar.dart';
 import 'package:otzaria/book_protection/utils/copy_guard.dart';
 import 'package:otzaria/bookmarks/view/book_bookmarks_action.dart';
 import 'package:otzaria/book_common/view/parallel_editions_action.dart';
+import 'package:otzaria/book_common/view/personal_book_source_action.dart';
 import 'package:otzaria/plugins/utils/reader_plugin_toolbar_actions.dart';
 
 import 'dart:math';
@@ -1658,6 +1659,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             onPressed: () => exportWholeBook(state),
           ),
         ),
+
+      if (buildPersonalBookSourceAction(context, state.book) case final action?)
+        (55, action),
 
       // 6) הדפסה - לא בתצוגה משולבת
       if (!widget.isInCombinedView)

@@ -33,6 +33,7 @@ import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/book_common/view/personal_book_source_action.dart';
 import 'package:otzaria/pdf_book/utils/centered_text_search_session.dart';
 import 'package:otzaria/pdf_book/utils/pdf_chapter_outline.dart';
 import 'package:otzaria/pdf_book/utils/pdf_color_filter.dart';
@@ -5721,6 +5722,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             compact: isCompact,
           ),
         ),
+      if (buildPersonalBookSourceAction(context, widget.tab.book)
+          case final action?)
+        (55, action),
       if (!widget.isInCombinedView)
         (
           60,

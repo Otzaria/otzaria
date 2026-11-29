@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,6 +13,11 @@ import 'package:otzaria/library/models/library_navigation_history.dart';
 import 'package:otzaria/library/view/library_browser.dart';
 import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/book_source.dart';
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/link.dart';
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -54,7 +61,10 @@ class _StubCalendarCubit extends Cubit<CalendarState> implements CalendarCubit {
 }
 
 /// פריטי תוספים בתפריט ההקשר של ספר בעץ הספרייה — ההקשר `library-book`.
-({Library library, List<Book> books}) _library() {
+({Library library, List<Book> books}) _library({
+  BookSource source = BookSource.official,
+  String? originalPath,
+}) {
   final halacha = Category(
     title: 'הלכה',
     description: '',
@@ -65,12 +75,19 @@ class _StubCalendarCubit extends Cubit<CalendarState> implements CalendarCubit {
     parent: null,
   );
   final books = <Book>[
-    TextBook(title: 'שולחן ערוך', id: 11, category: halacha),
+    TextBook(
+      title: 'שולחן ערוך',
+      id: 11,
+      category: halacha,
+      source: source,
+      filePath: originalPath,
+    ),
     PdfBook(
       title: 'משנה ברורה',
       id: 12,
-      path: 'משנה ברורה.pdf',
+      path: originalPath ?? 'משנה ברורה.pdf',
       category: halacha,
+      source: source,
     ),
   ];
   halacha.books.addAll(books);
@@ -81,9 +98,14 @@ class _StubCalendarCubit extends Cubit<CalendarState> implements CalendarCubit {
 
 Future<void> _pump(
   WidgetTester tester,
-  PluginMenuClickRecorder recorder,
-) async {
-  final (:library, :books) = _library();
+  PluginMenuClickRecorder recorder, {
+  BookSource source = BookSource.official,
+  String? originalPath,
+}) async {
+  final (:library, :books) = _library(
+    source: source,
+    originalPath: originalPath,
+  );
   final libraryBloc = _MockLibraryBloc();
   final settingsBloc = _MockSettingsBloc();
   final navigationBloc = _MockNavigationBloc();
@@ -169,6 +191,56 @@ void main() {
     await Settings.init(cacheProvider: MemoryCacheProvider());
   });
 
+  group('פתיחת מקור אישי מהספרייה (issue #3826)', () {
+    for (final title in ['שולחן ערוך', 'משנה ברורה']) {
+      testWidgets('תפריט $title מפעיל את קובץ המקור', (tester) async {
+        final directory = Directory.systemTemp.createTempSync(
+          'library-source-',
+        );
+        final file = File('${directory.path}/ספר #1.docx')
+          ..writeAsStringSync('x');
+        final originalLauncher = UrlLauncherPlatform.instance;
+        final launcher = _SourceLauncher();
+        UrlLauncherPlatform.instance = launcher;
+        addTearDown(() {
+          UrlLauncherPlatform.instance = originalLauncher;
+          directory.deleteSync(recursive: true);
+        });
+        await _pump(
+          tester,
+          PluginMenuClickRecorder('source.test'),
+          source: BookSource.user,
+          originalPath: file.path,
+        );
+        final entry = _menuOf(tester, title).singleWhere(
+          (entry) => entry.label == 'פתח ביישום ברירת המחדל',
+        );
+        await tester.runAsync(() async {
+          entry.onTap!();
+          for (var i = 0; i < 100 && launcher.launched.isEmpty; i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 2));
+          }
+        });
+        expect(launcher.launched, hasLength(1));
+        expect(Uri.parse(launcher.launched.single).toFilePath(), file.path);
+      });
+    }
+
+    testWidgets('מקור של ספר רשמי אינו מוצע לפתיחה חיצונית', (tester) async {
+      await _pump(
+        tester,
+        PluginMenuClickRecorder('source.test'),
+        originalPath: '/official/book.txt',
+      );
+      for (final title in ['שולחן ערוך', 'משנה ברורה']) {
+        expect(
+          describeContextMenu(_menuOf(tester, title)),
+          isNot(contains('פתח ביישום ברירת המחדל')),
+        );
+      }
+    });
+  });
+
   group('plugin items in the library book menu (issue #4466)', () {
     late PluginMenuClickRecorder recorder;
 
@@ -242,4 +314,17 @@ void main() {
       ]);
     });
   });
+}
+
+class _SourceLauncher extends UrlLauncherPlatform {
+  final launched = <String>[];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launched.add(url);
+    return true;
+  }
 }

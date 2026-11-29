@@ -22,6 +22,10 @@ import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/core/windowing/window_fullscreen_top_bar.dart';
 import 'package:otzaria/shortcuts/keyboard_shortcuts.dart';
 import 'package:window_manager/window_manager.dart' show TitleBarStyle;
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/link.dart';
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/plugins/services/context_menu_registry.dart';
@@ -123,6 +127,94 @@ void main() {
     await personalNotesBloc.close();
     await tourCubit.close();
     focusRepository.resetForTesting();
+  });
+
+  group('פתיחת מקור אישי מהקורא (issue #3826)', () {
+    for (final (personal, width, seed, brightness) in [
+      for (final width in [360.0, 1200.0])
+        for (final (seed, brightness) in [
+          (AppSeedColors.defaultLight, Brightness.light),
+          (AppSeedColors.defaultLight, Brightness.dark),
+          (AppSeedColors.white, Brightness.light),
+        ])
+          (true, width, seed, brightness),
+      (false, 1200.0, AppSeedColors.defaultLight, Brightness.light),
+    ]) {
+      testWidgets(
+        'התפריט מתאים לזהות הספר: אישי=$personal רוחב=$width צבע=$seed/$brightness',
+        (tester) async {
+          final directory = Directory.systemTemp.createTempSync(
+            'reader-source-',
+          );
+          final file = File('${directory.path}/ספר אישי #1.docx')
+            ..writeAsStringSync('x');
+          final originalLauncher = UrlLauncherPlatform.instance;
+          final launcher = _SourceLauncher();
+          UrlLauncherPlatform.instance = launcher;
+          addTearDown(() {
+            UrlLauncherPlatform.instance = originalLauncher;
+            directory.deleteSync(recursive: true);
+          });
+          final book = DocxBook(
+            title: 'ספר אישי',
+            path: file.path,
+            source: personal ? BookSource.user : BookSource.official,
+          ).toTextBook();
+          final bloc = _TestTextBookBloc(_loadedState(book));
+          final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
+          final tabsBloc = _TestTabsBloc(
+            TabsState(tabs: [tab], currentTabIndex: 0),
+          );
+          final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+          addTearDown(() async {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await bloc.close();
+            await tabsBloc.close();
+            await settingsBloc.close();
+            tab.dispose();
+          });
+          await _setSurfaceSize(tester, Size(width, 900));
+          await _pumpTextBookScreen(
+            tester,
+            tab: tab,
+            textBookBloc: bloc,
+            tabsBloc: tabsBloc,
+            settingsBloc: settingsBloc,
+            focusRepository: focusRepository,
+            shamorZachorDataProvider: shamorZachorDataProvider,
+            shamorZachorProgressProvider: shamorZachorProgressProvider,
+            bookmarkBloc: bookmarkBloc,
+            personalNotesBloc: personalNotesBloc,
+            tourCubit: tourCubit,
+            isInCombinedView: false,
+            textDirection: TextDirection.rtl,
+            textScaler: const TextScaler.linear(1.3),
+            theme: AppThemeData.light(
+              AppThemeData.createColorScheme(seed, brightness),
+              compactMenuMode: false,
+              variant: AppThemeVariant.ofSeed(seed),
+            ),
+          );
+          await tester.tap(find.byTooltip('עוד פעולות'));
+          await tester.pumpAndSettle();
+          final action = find.text('פתח ביישום ברירת המחדל');
+          expect(action, personal ? findsOneWidget : findsNothing);
+          if (personal) {
+            await tester.tap(action);
+            await tester.pumpAndSettle();
+            for (var i = 0; i < 50 && launcher.launched.isEmpty; i++) {
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 10)),
+              );
+              await tester.pump();
+            }
+            expect(launcher.launched, hasLength(1));
+            expect(Uri.parse(launcher.launched.single).toFilePath(), file.path);
+          }
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
   });
 
   for (final (size, seed, brightness) in [
@@ -3549,4 +3641,17 @@ class _PluginSystemBloc extends Fake implements PluginSystemBloc {
   get toolbarRegistry => null;
   @override
   get declarativeHost => null;
+}
+
+class _SourceLauncher extends UrlLauncherPlatform {
+  final launched = <String>[];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launched.add(url);
+    return true;
+  }
 }

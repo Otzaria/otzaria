@@ -26,6 +26,7 @@ import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/book_common/view/personal_book_source_action.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart' show bookIdentity;
 import 'package:otzaria/library/models/library.dart';
@@ -3176,6 +3177,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
             onTap: () => _openBookInReader(book, index, forcePdf: true),
           ),
         ],
+        ?buildPersonalBookSourceMenuEntry(menuContext, book),
         // ספר מספק חיצוני אינו מקבל פריטי תוספים (#4466).
         if (book is! ExternalLibraryBook)
           ...buildPluginContextMenuSection(

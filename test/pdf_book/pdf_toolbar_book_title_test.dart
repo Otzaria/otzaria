@@ -7,6 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/book_source.dart';
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/link.dart';
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_state.dart';
 import 'package:otzaria/pdf_book/view/pdf_book_screen.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -58,36 +63,56 @@ void main() {
 
   // headings[i] = כותרת תוכן העניינים שמצביעה לעמוד i+1 (null = אין).
   final cases =
-      <({String name, List<String?> headings, bool combined, String title})>[
+      <
+        ({
+          String name,
+          List<String?> headings,
+          bool combined,
+          String title,
+          bool personal,
+        })
+      >[
         (
           name: 'PDF בלי תוכן עניינים',
           headings: [null, null],
           combined: false,
           title: _bookTitle,
+          personal: false,
         ),
         (
           name: 'PDF בלי תוכן עניינים, בתצוגה משולבת',
           headings: [null, null],
           combined: true,
           title: _bookTitle,
+          personal: false,
         ),
         (
           name: 'עמוד שקודם לכותרת הראשונה',
           headings: [null, 'פרק א'],
           combined: false,
           title: _bookTitle,
+          personal: false,
         ),
         (
           name: 'כותרת יחידה הזהה לשם הספר',
           headings: [_bookTitle, null],
           combined: false,
           title: _bookTitle,
+          personal: false,
         ),
         (
           name: 'כותרת מיקום רגילה',
           headings: ['פרק א', null],
           combined: false,
           title: '$_bookTitle, פרק א',
+          personal: false,
+        ),
+        (
+          name: 'פתיחת מקור אישי מהקורא (issue #3826)',
+          headings: [null, null],
+          combined: false,
+          title: _bookTitle,
+          personal: true,
         ),
       ];
 
@@ -116,8 +141,16 @@ void main() {
         }
         await file.writeAsBytes(await pdf.save());
       });
+      final originalLauncher = UrlLauncherPlatform.instance;
+      final launcher = _SourceLauncher();
+      UrlLauncherPlatform.instance = launcher;
+      addTearDown(() => UrlLauncherPlatform.instance = originalLauncher);
       final tab = PdfBookTab(
-        book: PdfBook(title: _bookTitle, path: file.path),
+        book: PdfBook(
+          title: _bookTitle,
+          path: file.path,
+          source: c.personal ? BookSource.user : BookSource.official,
+        ),
         pageNumber: 1,
       );
       final tabsBloc = TabsBloc(repository: _TabsRepository());
@@ -180,6 +213,22 @@ void main() {
           )
           .evaluate()
           .length;
+      await tester.tap(find.byTooltip('עוד פעולות'));
+      await tester.pumpAndSettle();
+      final openSource = find.text('פתח ביישום ברירת המחדל');
+      expect(openSource, c.personal ? findsOneWidget : findsNothing);
+      if (c.personal) {
+        await tester.tap(openSource);
+        await tester.pumpAndSettle();
+        for (var i = 0; i < 50 && launcher.launched.isEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump();
+        }
+        expect(launcher.launched, hasLength(1));
+        expect(Uri.parse(launcher.launched.single).toFilePath(), file.path);
+      }
       await tester.pumpWidget(const SizedBox.shrink());
       await disposePdfDocument(tester, document);
 
@@ -199,5 +248,18 @@ class _TabsRepository implements TabsRepository {
     if (invocation.memberName == #loadTabs) return [];
     if (invocation.memberName == #loadCurrentTabIndex) return 0;
     return Future<void>.value();
+  }
+}
+
+class _SourceLauncher extends UrlLauncherPlatform {
+  final launched = <String>[];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launched.add(url);
+    return true;
   }
 }

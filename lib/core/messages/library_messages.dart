@@ -2,6 +2,11 @@ import 'package:otzaria/indexing/models/indexing_run_result.dart';
 
 /// ריכוז הודעות המערכת (UiSnack) של הספרייה, החיפוש, הניווט והעדכונים.
 abstract class LibraryMessages {
+  static const String personalBookSourceMissing =
+      'קובץ המקור של הספר לא נמצא. ייתכן שהוא הועבר או נמחק.';
+  static const String personalBookSourceOpenFailed =
+      'לא ניתן לפתוח את קובץ המקור. בדקו שהוגדר יישום לפתיחת קבצים מסוג זה.';
+
   // ===== ספרייה =====
   static const String cannotOpenLinkInBrowser =
       'לא ניתן לפתוח את הקישור בדפדפן';
