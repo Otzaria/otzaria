@@ -18,6 +18,13 @@ import '../../tool/release/download_assistant_selection.dart'
 /// היחידה עליהם היא קריאת הטקסט ואימות האינוריאנטות שמקשרות ביניהם לבין
 /// [AppPaths] — שם האפליקציה קוראת את אותם מסמנים ומפתחות.
 
+const _innoSigningArgs =
+    r"@(& ./tool/signing/windows/inno_args.ps1 "
+    r"-Required:($env:SIGN_WINDOWS -eq 'true'))";
+
+String _signedInnoCommand(String arguments) =>
+    r'& "$env:ISCC" ' '$_innoSigningArgs $arguments';
+
 const _regular = 'otzaria.iss';
 const _full = 'otzaria_full.iss';
 const _scripts = [_regular, _full];
@@ -1078,11 +1085,11 @@ void main() {
       );
       expect(
         _workflowStep('Build regular installer'),
-        contains(r'& "$env:ISCC" installer\otzaria.iss'),
+        contains(_signedInnoCommand(r'installer\otzaria.iss')),
       );
       expect(
         _workflowStep('Build regular installer (ARM64)'),
-        contains(r'& "$env:ISCC" /DAppArch=arm64 installer\otzaria.iss'),
+        contains(_signedInnoCommand(r'/DAppArch=arm64 installer\otzaria.iss')),
       );
       expect(
         workflow.split(r'/DAppArch=arm64 installer\otzaria.iss').length - 1,
@@ -1822,7 +1829,9 @@ void main() {
       expect(step, contains(r'.\installer\download_full_installer_assets.ps1'));
       expect(
         step,
-        contains(r'& "$env:ISCC" /DAppArch=arm64 installer\otzaria_full.iss'),
+        contains(
+          _signedInnoCommand(r'/DAppArch=arm64 installer\otzaria_full.iss'),
+        ),
       );
       expect(
         step,
@@ -2158,15 +2167,35 @@ void main() {
       }
 
       final step = _workflowStep('Re-sign and verify the app bundle');
-      expect(step, contains('codesign --force --sign -'));
+      const sign =
+          r'bash tool/signing/macos/sign_app.sh "$APP_PATH" '
+          r'"${MACOS_SIGNING_IDENTITY:--}" macos/Runner/Release.entitlements';
+      const verify =
+          r'bash tool/signing/macos/verify_app.sh "$APP_PATH" '
+          r'${MACOS_SIGNING_SHA256:+"$MACOS_SIGNING_SHA256"}';
+      expect(step, contains(sign));
+      expect(step, contains(verify));
+      expect(step.indexOf(verify), greaterThan(step.indexOf(sign)));
       expect(
         step,
-        contains('--entitlements macos/Runner/Release.entitlements'),
+        contains('VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements'),
+        reason: 'האימות משווה להרשאות המקוריות אחרי החתימה מחדש',
+      );
+      final signer = File('tool/signing/macos/sign_app.sh').readAsStringSync();
+      expect(
+        signer,
+        contains(r'sign_args=(--force --sign "$identity" --timestamp=none)'),
+      );
+      expect(
+        signer,
+        contains(
+          r'codesign "${sign_args[@]}" --entitlements "$entitlements" "$app"',
+        ),
         reason: 'חתימה מחדש בלי ההרשאות מוחקת אותן מהבינארי',
       );
       expect(
-        step,
-        contains('codesign --verify --deep --strict'),
+        File('tool/signing/macos/verify_app.sh').readAsStringSync(),
+        contains(r'codesign --verify --deep --strict --verbose=2 "$target"'),
         reason: 'בלי שער האימות bundle פגום עובר בשקט אל המשתמשים',
       );
 
@@ -4635,14 +4664,17 @@ void main() {
         'Build Download Assistant (non-fatal helper tool)',
       );
       expect(step, contains(r'$env:OTZARIA_ASSISTANT_RELEASE_TAG = $tag'));
-      expect(step, contains(r'& "$env:ISCC" installer\download_assistant.iss'));
+      expect(
+        step,
+        contains(_signedInnoCommand(r'installer\download_assistant.iss')),
+      );
       expect(step, isNot(contains('/DAssistantReleaseTag=')));
       // אותו כלל תג שבו prepare_release משתמש.
       expect(
         step,
         contains(
-          r"$tag = & ./tool/version/release_tag.ps1 $version "
-          r"'${{ github.ref }}' '${{ github.run_number }}'",
+          r'$tag = & ./tool/version/release_tag.ps1 $version '
+          r'$env:GITHUB_REF $env:GITHUB_RUN_NUMBER',
         ),
       );
     });
@@ -5589,13 +5621,13 @@ void main() {
         final text = File(path).readAsStringSync();
         final fetch = text.indexOf('& ./tool/release/fetch_assistant_art.ps1');
         expect(fetch, greaterThanOrEqualTo(0), reason: path);
-        expect(
-          fetch,
-          lessThan(
-            text.indexOf(r'& "$env:ISCC" installer\download_assistant.iss'),
-          ),
-          reason: path,
-        );
+        final compilations = RegExp(
+          r'& "\$env:ISCC"[^\r\n]* installer\\download_assistant\.iss(?=\s|$)',
+        ).allMatches(text).toList();
+        expect(compilations, isNotEmpty, reason: path);
+        for (final compilation in compilations) {
+          expect(fetch, lessThan(compilation.start), reason: path);
+        }
       }
       expect(
         _workflowStep('Build Download Assistant (non-fatal helper tool)'),
