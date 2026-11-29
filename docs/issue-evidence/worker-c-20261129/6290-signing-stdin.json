@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "updated_at": "2026-11-29T13:43:48.604Z",
+  "pr": "https://github.com/Otzaria/otzaria/pull/6290",
+  "head": "cb0cc5a38daa976f9a26193b30dddd8307fe605d",
+  "base": "4fcdcf90bf24924629bdc79cd6cc9f1e5364357e",
+  "tree": "9d920078e3aa1094c311d90f4930c6275282740c",
+  "status": "draft_ci_pending",
+  "cause": "Git Bash POSIX path embedded in file: password argument reaches native Windows OpenSSL untranslated.",
+  "change": "Use -passout stdin with input redirect from the same protected temporary password file.",
+  "evidence": "https://github.com/Otzaria/otzaria/actions/runs/46267855896/job/141361966443",
+  "review": "worker_a clean static review, existing real end-to-end regression; no local execution.",
+  "overlap": "6248/6253/6255/6256 keep older env-based script before27e4 hardening. Preserve hardening and stdin when restacking.",
+  "primary_source": "https://docs.openssl.org/3.5/man1/openssl-passphrase-options/",
+  "source_file": "tool/signing/scripts/new_macos_identity.sh",
+  "source_blob": "a8a6d40bcf0f5f97f5a6eac86c37cdef6468279f",
+  "candidate_blob": "faa730409f697974baf8d242a91ac0cd0932c11a",
+  "original_mode": "100755"
+}

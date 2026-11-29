@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29T13:20:11.968Z",
+  "updated_at": "2026-11-29T13:43:16.156Z",
   "queue": [
     6194,
     6174,
@@ -1168,13 +1168,40 @@
       "title": "[דיווח מהתוכנה] שמות של נשים באודות הספרים",
       "url": "https://github.com/Otzaria/otzaria/issues/5760",
       "comments": 5,
-      "outcome": "credit_source_review_pending",
+      "outcome": "partial_pr_open_ci_pending",
       "checked_at": "2026-11-29T09:55:24.500Z",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/5760#issuecomment-7106485391",
-        "https://github.com/Otzaria/otzaria/issues/5760#issuecomment-7243957009"
+        "https://github.com/Otzaria/otzaria/issues/5760#issuecomment-7243957009",
+        "https://github.com/Otzaria/otzaria-library/commit/4285952891425a561c02e55710205e860bd786a2"
       ],
-      "details": "Exact source is book_banners.csv banner112 for book8502. Maintainer permits a PR for order change but requires author coordination before name removal. Need inspect exact credit before deciding any approved partial change; do not add global name filtering or edit heDesc."
+      "details": "Exact source is book_banners.csv banner112 for book8502. Maintainer permits a PR for order change but requires author coordination before name removal. Need inspect exact credit before deciding any approved partial change; do not add global name filtering or edit heDesc.",
+      "pr": "https://github.com/Otzaria/otzaria-library/pull/1722",
+      "head": "4285952891425a561c02e55710205e860bd786a2",
+      "scope": "Approved credit order only: אהובה ודני→דני ואהובה. No names removed. Refs, not issue closure.",
+      "verification": {
+        "dataRows": 431,
+        "changes": [
+          {
+            "row": 402,
+            "id": "112",
+            "column": "text",
+            "before": "מועתק מחדש ומוהדר על ידי נין המחבר, דניאל בן דוד מאיר ז\"ל אלקלעי, ירושלים תשפ\"ד.\nהקלדה ועריכה: אהובה ודני אלקלעי. ייעוץ: הרב דניאל אלקלעי. הגהה: הרב דביר אלקלעי.",
+            "after": "מועתק מחדש ומוהדר על ידי נין המחבר, דניאל בן דוד מאיר ז\"ל אלקלעי, ירושלים תשפ\"ד.\nהקלדה ועריכה: דני ואהובה אלקלעי. ייעוץ: הרב דניאל אלקלעי. הגהה: הרב דביר אלקלעי."
+          }
+        ],
+        "lines": 944,
+        "idsUnchanged": true,
+        "sourceBookKeysUnchanged": true,
+        "protectionUnchanged": true
+      },
+      "peer_review": {
+        "reviewer": "worker_a",
+        "head": "4285952891425a561c02e55710205e860bd786a2",
+        "result": "clean",
+        "scope": "Independent source/CSV parsing:431rows,944lines,1cell112; permission comment; no overlap1708-1715. No runtime."
+      },
+      "runtime": "Pending existing ForDB CI; no local executor/renderer."
     },
     "5804": {
       "issue": 5804,
@@ -1250,11 +1277,13 @@
       "title": "[דיווח מהתוכנה] שו\"ת מהר\"ם לובלין",
       "url": "https://github.com/Otzaria/otzaria/issues/5950",
       "comments": 2,
-      "outcome": "canonical_source_verification_pending",
+      "outcome": "combined_source_and_app_compatibility_work_remaining",
       "evidence": [
-        "https://github.com/Otzaria/otzaria/issues/5950#issuecomment-7242664640"
+        "https://github.com/Otzaria/otzaria/issues/5950#issuecomment-7242664640",
+        "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/data/official_book_title_renames.dart"
       ],
-      "details": "Book6292 already renamed to מהר״ם לובלין; request asks שו״ת/תשובות prefix. Confirm actual source edition/canonical title, then change source metadata plus aliases/official rename migration with ID preserved. No UI-only rename; no arbitrary new book."
+      "details": "Current metadata title מהר״ם לובלין and app alias מהרם לובלין→ID6292 confirmed. Prefix rename requires both canonical source and app compatibility for prior titles; not an independent one-file data change. Remains implementation candidate after current app CI, no partial PR.",
+      "checked_at": "2026-11-29T13:43:16.156Z"
     },
     "5984": {
       "issue": 5984,
@@ -2416,6 +2445,103 @@
       "candidate": "f9ef58c1dc54796e65eeb28619a1010d10889d4a",
       "review": "Static clean: preserve card GlobalKeys until selection pruning, fix exact CommentaryContent finder and actual Scrollable viewport for notes; no execution claimed.",
       "ciFailure": "Two child2 heading reveals plus two fixture finder mismatches. New code awaits original CI."
+    },
+    "current6268": {
+      "pr": 6268,
+      "head": "8d30c18f58599f95c750d7d1ff5b6af120e5e84a",
+      "tree": "d1bb9b0d9958af378b3f73201718ad62681074e9",
+      "status": "draft_ci_running_signing_guard_base_failure",
+      "prior_head_proof": {
+        "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
+        "flutterRun": 46266265974,
+        "jobEvidence": [
+          {
+            "id": 141356832444,
+            "summary": [
+              "2026-11-29T13:28:50.5542044Z 🎉 3748 tests passed, 7 skipped.\r",
+              "2026-11-29T13:29:08.2177735Z 🎉 5 tests passed.\r"
+            ],
+            "url": "https://github.com/Otzaria/otzaria/actions/runs/46266265974/job/141356832444"
+          },
+          {
+            "id": 141356832555,
+            "summary": [
+              "2026-11-29T13:14:57.4916434Z \u001b[36;1m  echo \"כל הטסטים עברו בהצלחה בריצה השנייה (retry)\"\u001b[0m",
+              "2026-11-29T13:27:48.5722709Z 🎉 6003 tests passed, 42 skipped."
+            ],
+            "url": "https://github.com/Otzaria/otzaria/actions/runs/46266265974/job/141356832555"
+          },
+          {
+            "id": 141356832553,
+            "summary": [
+              "2026-11-29T13:14:40.8788626Z \u001b[36;1m  echo \"כל הטסטים עברו בהצלחה בריצה השנייה (retry)\"\u001b[0m",
+              "2026-11-29T13:27:08.7130296Z 🎉 6869 tests passed, 7 skipped."
+            ],
+            "url": "https://github.com/Otzaria/otzaria/actions/runs/46266265974/job/141356832553"
+          },
+          {
+            "id": 141356832536,
+            "summary": [
+              "2026-11-29T13:15:02.3308754Z \u001b[36;1m  echo \"כל הטסטים עברו בהצלחה בריצה השנייה (retry)\"\u001b[0m",
+              "2026-11-29T13:27:02.7897093Z 🎉 6570 tests passed, 27 skipped."
+            ],
+            "url": "https://github.com/Otzaria/otzaria/actions/runs/46266265974/job/141356832536"
+          },
+          {
+            "id": 141356832504,
+            "summary": [
+              "2026-11-29T13:14:39.9081234Z \u001b[36;1m  echo \"כל הטסטים עברו בהצלחה בריצה השנייה (retry)\"\u001b[0m",
+              "2026-11-29T13:28:20.5307214Z ##[error]6339 tests passed, 1 failed, 35 skipped.",
+              "2026-11-29T13:28:29.9716250Z 🎉 7 tests passed.",
+              "2026-11-29T13:28:30.1308608Z כל הטסטים עברו בהצלחה בריצה השנייה (retry)"
+            ],
+            "url": "https://github.com/Otzaria/otzaria/actions/runs/46266265974/job/141356832504"
+          },
+          {
+            "id": 141356832571,
+            "summary": [
+              "2026-11-29T13:15:01.1214832Z \u001b[36;1m  echo \"כל הטסטים עברו בהצלחה בריצה השנייה (retry)\"\u001b[0m",
+              "2026-11-29T13:27:45.1038738Z 🎉 5843 tests passed, 27 skipped."
+            ],
+            "url": "https://github.com/Otzaria/otzaria/actions/runs/46266265974/job/141356832571"
+          }
+        ],
+        "featureCounts": {
+          "heading_section_range_test.dart": 13,
+          "heading_section_links_test.dart": 6,
+          "heading_section_selection_test.dart": 8,
+          "heading_section_context_menu_test.dart": 12
+        },
+        "semantic": 19,
+        "externalActivation": 17,
+        "windowsReveal": 3,
+        "reportingQA": {
+          "run": 46266265981,
+          "job": 141356845617,
+          "passed": 846,
+          "skipped": 1,
+          "failure": "only the two exact formatter hunks in shared support files",
+          "correctedBy": "dca4cd1925d70b2916a6046373d7be50bb09dd65"
+        },
+        "retry": {
+          "file": "test/semantic_search/semantic_compact_pardes_test.dart",
+          "firstRun": "6339 passed, 1 failed, 35 skipped",
+          "secondRun": "7 passed, existing workflow retry",
+          "job": 141356832504
+        }
+      }
+    },
+    "signing_support6290": {
+      "pr": "https://github.com/Otzaria/otzaria/pull/6290",
+      "head": "cb0cc5a38daa976f9a26193b30dddd8307fe605d",
+      "base": "4fcdcf90bf24924629bdc79cd6cc9f1e5364357e",
+      "tree": "9d920078e3aa1094c311d90f4930c6275282740c",
+      "status": "draft_ci_pending",
+      "cause": "Git Bash POSIX path embedded in file: password argument reaches native Windows OpenSSL untranslated.",
+      "change": "Use -passout stdin with input redirect from the same protected temporary password file.",
+      "evidence": "https://github.com/Otzaria/otzaria/actions/runs/46267855896/job/141361966443",
+      "review": "worker_a clean static review, existing real end-to-end regression; no local execution.",
+      "overlap": "6248/6253/6255/6256 keep older env-based script before27e4 hardening. Preserve hardening and stdin when restacking."
     }
   },
   "secondary_queue": {
@@ -2627,9 +2753,13 @@
       "review": "Research and live coverage must be verified"
     },
     "6029": {
-      "scope": "Citation direction/wording beyond group headings in PR6214",
-      "status": "pending_after_current_priorities",
-      "review": "Research and live coverage must be verified"
+      "status": "open_source_semantics_work_remaining",
+      "superseded_pr": "https://github.com/Otzaria/otzaria/pull/6214",
+      "closure_reason": "SOURCE is not a reliable base-book classification; reversed quoted commentary can occupy the base group. Maintainer rejected grouping on real DB example Beit Yosef CM14:2:1 ->Maharik14:1.",
+      "evidence": "https://github.com/Otzaria/otzaria/pull/6214#issuecomment-7256338867",
+      "issue_state": "open",
+      "assignees": [],
+      "remaining": "Reliable base-versus-quotation provenance/direction; do not revive rejected SOURCE grouping or infer direction from RELATED/OTHER."
     }
   }
 }

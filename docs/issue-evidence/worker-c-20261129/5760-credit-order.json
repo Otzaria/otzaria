@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "updated_at": "2026-11-29T13:43:48.604Z",
+  "issue": 5760,
+  "pr": 1722,
+  "head": "4285952891425a561c02e55710205e860bd786a2",
+  "tree": "c60c885a4719ce0b7acd5e1bca120eb31e2eedbf",
+  "base": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
+  "file": "ForDB/book_banners.csv",
+  "blob": "2dc878312bd83c0e264a91808b1f2d67cbfb92e2",
+  "status": "draft_ci_pending",
+  "scope": "Credit order only, all names retained, Refs",
+  "proof": {
+    "dataRows": 431,
+    "changes": [
+      {
+        "row": 402,
+        "id": "112",
+        "column": "text",
+        "before": "מועתק מחדש ומוהדר על ידי נין המחבר, דניאל בן דוד מאיר ז\"ל אלקלעי, ירושלים תשפ\"ד.\nהקלדה ועריכה: אהובה ודני אלקלעי. ייעוץ: הרב דניאל אלקלעי. הגהה: הרב דביר אלקלעי.",
+        "after": "מועתק מחדש ומוהדר על ידי נין המחבר, דניאל בן דוד מאיר ז\"ל אלקלעי, ירושלים תשפ\"ד.\nהקלדה ועריכה: דני ואהובה אלקלעי. ייעוץ: הרב דניאל אלקלעי. הגהה: הרב דביר אלקלעי."
+      }
+    ],
+    "lines": 944,
+    "idsUnchanged": true,
+    "sourceBookKeysUnchanged": true,
+    "protectionUnchanged": true
+  },
+  "review": {
+    "reviewer": "worker_a",
+    "head": "4285952891425a561c02e55710205e860bd786a2",
+    "result": "clean",
+    "scope": "Independent source/CSV parsing:431rows,944lines,1cell112; permission comment; no overlap1708-1715. No runtime."
+  },
+  "ci_contract": "Existing Validate ForDB book names invokes real Kotlin applyBookNotices on copied released DB. Not yet run locally; final-head CI pending."
+}
