@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:irondash_message_channel/irondash_message_channel.dart';
 import 'package:super_native_extensions/src/native/context.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
+import 'package:otzaria/core/messages/text_book_messages.dart';
+import 'package:otzaria/core/ui_snack.dart' as ui_snack;
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 
 import 'package:flutter/gestures.dart';
@@ -144,6 +146,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        navigatorKey: ui_snack.navigatorKey,
         locale: const Locale('he', 'IL'),
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: const [Locale('he', 'IL')],
@@ -218,6 +221,7 @@ void main() {
             )
             .selectedText()!;
         final paragraph = paragraphFor(tester, 2);
+        final originalRanges = List<TextSelection>.of(paragraph.selections);
         final box = paragraph
             .getBoxesForSelection(
               const TextSelection(baseOffset: 6, extentOffset: 7),
@@ -229,31 +233,49 @@ void main() {
           point,
           kind: PointerDeviceKind.mouse,
         );
-        await tester.pump(const Duration(milliseconds: 200));
-        await gesture.moveBy(const Offset(-12, 0));
-        await tester.pump();
-        final live = tester
-            .widget<SelectedTextDragRegion>(
-              find.byType(SelectedTextDragRegion).first,
-            )
-            .selectedText();
-        await gesture.moveBy(const Offset(-20, 0));
-        await tester.pump();
-        await gesture.up();
-        await tester.pump();
-        debugDefaultTargetPlatformOverride = null;
-        expect(original.split('\n').length, greaterThan(40));
-        expect(
-          live,
-          isNot(original),
-          reason:
-              'Flutter changed its live selection before the drag threshold',
-        );
-        expect(
-          messages,
-          isEmpty,
-          reason: 'publisher forbids exporting more than 40 source segments',
-        );
+        try {
+          await tester.pump(const Duration(milliseconds: 200));
+          await gesture.moveBy(const Offset(-12, 0));
+          await tester.pump();
+          final live = tester
+              .widget<SelectedTextDragRegion>(
+                find.byType(SelectedTextDragRegion).first,
+              )
+              .selectedText();
+          expect(live, original);
+          expect(paragraph.selections, originalRanges);
+          await gesture.moveBy(const Offset(-20, 0));
+          await tester.pump();
+          await gesture.up();
+          await tester.pump();
+          expect(original.split('\n').length, greaterThan(40));
+          expect(
+            find.text(TextBookMessages.copyLimitedByPublisher(40)),
+            findsOneWidget,
+            reason: 'the drag reached the publisher copy guard',
+          );
+          expect(
+            tester
+                .widget<SelectedTextDragRegion>(
+                  find.byType(SelectedTextDragRegion).first,
+                )
+                .selectedText(),
+            original,
+          );
+          expect(paragraph.selections, originalRanges);
+          expect(
+            messages,
+            isEmpty,
+            reason: 'publisher forbids exporting more than 40 source segments',
+          );
+        } finally {
+          try {
+            await gesture.removePointer();
+          } finally {
+            ui_snack.UiSnack.hide();
+            debugDefaultTargetPlatformOverride = null;
+          }
+        }
       },
     );
     testWidgets(
