@@ -455,6 +455,11 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   /// so the list builds only what is on screen (#844).
   List<CommentaryFlatItem> _flatItems = const [];
   Map<String, int> _linkFlatIndex = const {};
+  Map<String, int> _groupHeaderFlatIndex = const {};
+  final ValueNotifier<String?> _nextCommentator = ValueNotifier(null);
+  String? _navigatedCommentator;
+  bool _nextCommentatorUpdateScheduled = false;
+  bool _groupsReady = false;
   ({
     List<CommentaryGroup> groups,
     Map<String, bool> expansion,
@@ -562,6 +567,9 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   void initState() {
     super.initState();
     _searchSubscription = _searchBloc.stream.listen(_applySearchState);
+    _itemPositionsListener.itemPositions.addListener(
+      _scheduleNextCommentatorUpdate,
+    );
     _tabController = TabController(
       length: 3, // מפרשים, קישורים, הערות
       vsync: this,
@@ -800,6 +808,10 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     _cancelSearchScroll();
     _cancelHeaderAnchor();
     _listController.dispose();
+    _itemPositionsListener.itemPositions.removeListener(
+      _scheduleNextCommentatorUpdate,
+    );
+    _nextCommentator.dispose();
     _commentarySelectionDelegate.dispose();
     _hiddenSelectionSubscription?.cancel();
 
@@ -1288,16 +1300,22 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   }
 
   Widget _buildButtonsRow() {
-    return CommentaryPanelToolbar(
-      onOpenFilter: () => setState(() => _showFilterTab = true),
-      allExpanded: _allExpanded,
-      onToggleAllExpanded: widget.tab.activeCommentators.isNotEmpty
-          ? toggleAllExpanded
-          : null,
-      onOpenInNewTab: () => context.read<TabsBloc>().add(
-        AddTab(PdfCommentatorsTab.of(widget.tab), insertAdjacent: true),
+    return ValueListenableBuilder<String?>(
+      valueListenable: _nextCommentator,
+      builder: (context, next, _) => CommentaryPanelToolbar(
+        onOpenFilter: () => setState(() => _showFilterTab = true),
+        allExpanded: _allExpanded,
+        onToggleAllExpanded: widget.tab.activeCommentators.isNotEmpty
+            ? toggleAllExpanded
+            : null,
+        onOpenInNewTab: () => context.read<TabsBloc>().add(
+          AddTab(PdfCommentatorsTab.of(widget.tab), insertAdjacent: true),
+        ),
+        onOpenSearch: _openInlineSearch,
+        onNextCommentator: next == null
+            ? null
+            : () => _scrollToCommentator(next),
       ),
-      onOpenSearch: _openInlineSearch,
     );
   }
 
@@ -1487,6 +1505,8 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   }
 
   Widget _buildCommentariesListContent() {
+    _groupsReady = false;
+    _scheduleNextCommentatorUpdate();
     final visibleContent = _getVisibleContent();
     if (visibleContent == null) {
       _invalidateFullSelection();
@@ -1574,6 +1594,8 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
             snapshot.connectionState == ConnectionState.done && snapshot.hasData
             ? snapshot.data
             : null;
+        _groupsReady = currentGroups != null;
+        _scheduleNextCommentatorUpdate();
         if (currentGroups == null) {
           _invalidateFullSelection();
           _cancelSearchScroll();
@@ -1673,15 +1695,18 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
         )) {
       return snapshot.items;
     }
+    if (!identical(snapshot?.groups, groups)) _navigatedCommentator = null;
+    final headerFlatIndex = <String, int>{};
     final linkFlatIndex = <String, int>{};
     final items = buildCommentaryFlatItems(
       groups: groups,
       isGroupExpanded: (title) => _expansionStates[title] ?? _allExpanded,
       linkKey: _getLinkKey,
-      headerIndexOut: <String, int>{},
+      headerIndexOut: headerFlatIndex,
       linkIndexOut: linkFlatIndex,
     );
     _linkFlatIndex = linkFlatIndex;
+    _groupHeaderFlatIndex = headerFlatIndex;
     _flatIndexByKey = {
       for (var index = 0; index < items.length; index++)
         _flatItemKey(items[index]): index,
@@ -1714,6 +1739,7 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   }
 
   Future<void> _scrollToSearchResult() async {
+    _navigatedCommentator = null;
     _cancelSearchScroll();
     final generation = _searchScrollGeneration;
     if (_totalSearchResults == 0 || _orderedLinks.isEmpty) return;
@@ -1770,6 +1796,50 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
     }
   }
 
+  void _scheduleNextCommentatorUpdate() {
+    if (_nextCommentatorUpdateScheduled) return;
+    _nextCommentatorUpdateScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _nextCommentatorUpdateScheduled = false;
+      if (!mounted) return;
+      int? firstVisible;
+      for (final position in _itemPositionsListener.itemPositions.value) {
+        if (position.itemTrailingEdge <= 0 || position.itemLeadingEdge >= 1) {
+          continue;
+        }
+        if (firstVisible == null || position.index < firstVisible) {
+          firstVisible = position.index;
+        }
+      }
+      final current =
+          _groupHeaderFlatIndex[_navigatedCommentator] ?? firstVisible;
+      _nextCommentator.value = _groupsReady && current != null
+          ? nextCommentaryGroupTitle(_groupHeaderFlatIndex, current)
+          : null;
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _scrollToCommentator(String title) async {
+    if (!_groupsReady || !_groupHeaderFlatIndex.containsKey(title)) return;
+    _cancelPendingNavigation();
+    final generation = _searchScrollGeneration;
+    _navigatedCommentator = title;
+    if (!(_expansionStates[title] ?? _allExpanded)) {
+      setState(() => _expansionStates[title] = true);
+    }
+    WidgetsBinding.instance.ensureVisualUpdate();
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || generation != _searchScrollGeneration || !_groupsReady) {
+      return;
+    }
+    final index = _groupHeaderFlatIndex[title];
+    if (index == null || !_itemScrollController.isAttached) return;
+    await _itemScrollController.jumpToAsync(index: index);
+    if (!mounted || generation != _searchScrollGeneration) return;
+    _scheduleNextCommentatorUpdate();
+  }
+
   void _cancelSearchScroll() {
     _searchScrollGeneration++;
     _listController.cancelPositioning();
@@ -1811,6 +1881,8 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   }
 
   void _cancelPendingNavigation() {
+    _navigatedCommentator = null;
+    _scheduleNextCommentatorUpdate();
     _cancelHeaderAnchor();
     _cancelSearchScroll();
   }

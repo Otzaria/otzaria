@@ -23,6 +23,16 @@ void main() {
     links: [_link('רמב"ן', 7)],
   );
 
+  test('המפרש הבא משתמש במיקום המוצג ולא במיון שמות (#6183)', () {
+    const indexes = {'תוספות': 4, 'רש"י': 0, 'רמב"ן': 9};
+    expect(nextCommentaryGroupTitle(indexes, 0), 'תוספות');
+    expect(nextCommentaryGroupTitle(indexes, 3), 'תוספות');
+    expect(nextCommentaryGroupTitle(indexes, 4), 'רמב"ן');
+    expect(nextCommentaryGroupTitle(indexes, 12), isNull);
+    expect(nextCommentaryGroupTitle({}, 0), isNull);
+    expect(nextCommentaryGroupTitle({'יחיד': 0}, 0), isNull);
+  });
+
   group('buildCommentaryFlatItems', () {
     test('קבוצות מורחבות — כותרת + פריט לכל קטע, מפריד רק על האחרון', () {
       final headerIdx = <String, int>{};
