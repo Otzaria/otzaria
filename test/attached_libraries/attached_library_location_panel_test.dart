@@ -190,7 +190,7 @@ Future<void> _withPanel(
   final previousRepository = AttachedLibrariesRepository.instance;
   final previousPicker = FilePickerPlatform.instance;
   final previousWindow = AppWindowKeys.current;
-  final previousCatalog = OfficialAttachedLibraries.catalogForTesting;
+  final previousCatalog = OfficialAttachedLibraries.catalog;
   final repository = _Repository(library ?? _library());
   final updates = _QuietUpdates(repository);
   final bloc = AttachedLibrariesBloc(
