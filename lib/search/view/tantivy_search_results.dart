@@ -253,7 +253,11 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
         final results = _pendingParashaResults!;
         _pendingParashaResults = null;
         final changed = await _parashaResolver.load(results);
-        if (mounted && changed) setState(() {});
+        if (!mounted) return;
+        if (!_parashaResolver.isCatalogCurrent) {
+          _pendingParashaResults ??= context.read<SearchBloc>().state.results;
+        }
+        if (changed) setState(() {});
       }
     } finally {
       _loadingParashaLabels = false;

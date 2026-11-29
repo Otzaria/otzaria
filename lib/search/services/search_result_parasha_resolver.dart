@@ -64,8 +64,7 @@ class SearchResultParashaResolver {
     required String reference,
     bool isPdf = false,
   }) {
-    if (_disposed || isPdf) return reference;
-    _syncGeneration();
+    if (_disposed || isPdf || !isCatalogCurrent) return reference;
     final label = _labels[(path: path, title: title, segment: segment)];
     if (label == null || label.isEmpty) return reference;
     return reference.isEmpty ? label : '$reference · $label';
