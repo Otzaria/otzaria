@@ -1,7 +1,7 @@
 {
   "task": "replacement-for-6158-after-closed-6200",
   "status": "draft-ci-running",
-  "updatedAt": "2026-11-29T11:24:00Z",
+  "updatedAt": "2026-11-29 11:44:58 UTC",
   "issue": "https://github.com/Otzaria/otzaria/issues/6158",
   "priorPR": "https://github.com/Otzaria/otzaria/pull/6200",
   "blockingReview": "https://github.com/Otzaria/otzaria/pull/6200#issuecomment-7254293010",
@@ -46,7 +46,39 @@
     "written": "Fault injection before/after paired settings writes and cleanup; reveal/probe ordering; real SQLite catalog; strengthened native splash close test; Windows real filesystem/SQLite relocation-rescan-open in test/core/attached_library_portable_drive_test.dart.",
     "executed": "Full Analyze and Linux build passed on first headf6a9d0b7; finalhead066689c7 fullCI pending. Formatter/precommit hook NOT run; no browser context or dispatch API is available; no workflow change to force a trigger.",
     "flutterRun": 46256755373,
-    "note": "Identify checks by workflow/suite/event and exact head, never by check-name alone; verify Windows test appears in executed job logs."
+    "note": "Identify checks by workflow/suite/event and exact head, never by check-name alone; verify Windows test appears in executed job logs.",
+    "progress": {
+      "head": "066689c7a17d08ec5457d52c04ca9278bffb6bc9",
+      "flutterRun": 46256755373,
+      "attempt": 2,
+      "passed": [
+        "Analyze",
+        "Windows build",
+        "Linux build",
+        "Windows Goldens",
+        "shards1,2,3,4",
+        "nativePDFpipeline",
+        "WindowsWebView2",
+        "AndroidpluginlifecyclePDF",
+        "AndroidWebViewstartup",
+        "WindowspersonalscanIO"
+      ],
+      "pending": [
+        "Windows tests",
+        "shard0"
+      ],
+      "actualLogs": {
+        "portability": {
+          "job": 141327449817,
+          "tests": 28,
+          "result": "passed including allthree alias-selection regressions"
+        },
+        "catalog": {
+          "job": 141327449852,
+          "result": "realSQLitecatalog-defer/scan regression passed"
+        }
+      }
+    }
   },
   "next": [
     "Read CI failures and format diff, publish focused fixes; no blind reruns.",

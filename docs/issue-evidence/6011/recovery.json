@@ -1,7 +1,7 @@
 {
   "issue": 6011,
   "repository": "Otzaria/otzaria",
-  "status": "production-backed-up-no-PR",
+  "status": "restored-production-and-tests-awaiting-ci",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
   "productionCommit": "6aab962bc2364a0710fe6d268d4854c4f638d4ee",
   "productionTree": "7903900f32d6e1751e23d50a3c9c43feb263e8df",
@@ -79,12 +79,10 @@
     "isolatedFinal": "11 entrypoints separately preserve original CI isolation. Session72060 queued/running when environment disconnected; result UNKNOWN."
   },
   "requiredNext": [
-    "Restore2 test files from returned environment or recreate based on cases; do not claim old source equality without checking.",
-    "Run11 individual entrypoints: new units/new UI/inline_section_markers/sibling_commentaries_menu/note_inline_render/combined_book_screen/simple_text_viewer/both full menu snapshots/continuous_line_interaction/visible_indices_rebuild_gate.",
-    "Do not modify source tests or production just to support combined-main fixture; parent required original isolation.",
-    "Merge support commit1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba (PR6249), retain ancestry; run9 support tests.",
-    "Official precommit hook; final merge-tree overlap inspection; re-generate/upload4 before-after PNGs if lost.",
-    "Open Draft with run-ci; all exact-head relevant CI green then Ready before next PR."
+    "Review live overlap hunks, includingC6268; no overlap withC6162/8WIP.",
+    "Verify restored tree exactly, openDraft+run-ci only after6265Ready.",
+    "Address CI failures and formatter diff from originalReportingQA; run full originalCI beforeReady.",
+    "Preserve original separate test-file isolates; interrupted old11-entrypoint run remainsUNKNOWN."
   ],
   "overlapHeads": [
     {
@@ -249,5 +247,36 @@
   "nextIssue": {
     "issue": 6195,
     "scope": "Investigate per-book text width extension. Copy-format preference was explicitly rejected in maintainer comment7247934137 and must remain unchanged. Parent authorized routine engineering judgment; width is NOT finally blocked just because comment said maybe. If width only fixed, Refs6195 with partial scope."
+  },
+  "restoredAttempt": {
+    "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+    "head": "5e47dd8d841eaf949d768f7f0b11b66aa0b53482",
+    "tree": "50109cdd826dbf4e7c1ffffc9cecd56bee976f4c",
+    "branch": "codex/6011-section-source-links",
+    "updatedAt": "2026-11-29 11:44:58 UTC",
+    "paths": [
+      "lib/text_book/utils/inline_section_markers.dart",
+      "lib/text_book/utils/section_source_links.dart",
+      "lib/text_book/view/combined_view/combined_book_screen.dart",
+      "lib/text_book/view/page_shape/simple_text_viewer.dart",
+      "lib/text_book/view/sibling_commentaries_menu.dart",
+      "test/text_book/utils/section_source_links_test.dart",
+      "test/text_book/view/section_source_link_test.dart"
+    ],
+    "testFiles": [
+      {
+        "path": "test/text_book/utils/section_source_links_test.dart",
+        "tests": 17
+      },
+      {
+        "path": "test/text_book/view/section_source_link_test.dart",
+        "tests": 28
+      }
+    ],
+    "validation": "Not run locally: executor unavailable. Original CI will validate each test file in its normal isolate after PR6265 is Ready. Old interrupted session is not evidence of success.",
+    "peerReview": "Worker C read production and restored tests at4f9a6c18: no production/identity issue; recommended mount-failure cleanup, implemented in27800ebc. Pointer fixture expanded in5e47dd8d to both readers x three themes x widths360/720 x text scale1.3.",
+    "support": "PR6249 and6173/6250 are merged into current base, no duplicate support commit added.",
+    "screenshots": "Old PNGs lost with executor. No new screenshots or local formatter/pre-commit execution claimed.",
+    "publicationGate": "PR6265 must finish full exact-head CI and become Ready before opening this PR."
   }
 }
