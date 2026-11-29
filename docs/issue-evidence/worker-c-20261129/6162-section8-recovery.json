@@ -3,7 +3,7 @@
   "updated_at": "2026-11-29T16:11:48.637Z",
   "issue": 6162,
   "subitem": 8,
-  "status": "draft_ci_running",
+  "status": "ready_for_review",
   "local_checkout": "/workspace/scratch/dae21e8d5432/worker-c-6162-nav",
   "local_branch": "codex/fix-6162-commentators-navigation",
   "base_commit": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
@@ -540,5 +540,149 @@
     "reviewer": "worker_a",
     "regressionCount": 28,
     "localExecution": false
+  },
+  "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+  "tree": "c608933bdc56af725306733936991fd4efe346c7",
+  "external_head_review": {
+    "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+    "parent": "4304ce05b69890bbf1eb8a166b447c95f2a57a38",
+    "tree": "c608933bdc56af725306733936991fd4efe346c7",
+    "author": "yom-chadash",
+    "changedByThisAgent": false,
+    "files": 1,
+    "review": "Test expectation now matches production setter _selectedHeadingIdx assigning heading.key to sourceTab.currentTitle; focus, navigation, close/reopen assertions retained. No production change.",
+    "priorRun": {
+      "id": 46284824414,
+      "conclusion": "cancelled_after_head_update",
+      "textCasesPassed": 10,
+      "textJob": 141414995245,
+      "pdfJob": 141414995242,
+      "pdfCasesFailed": 2,
+      "pdfFailure": "Expected פרק א, Actual פרק ב at line183, after initial focus assertion succeeded; later reopen assertions not reached"
+    },
+    "currentRun": 46286188411,
+    "status": "draft_ci_running",
+    "reviewedAt": "2026-11-29T16:55:00Z"
+  },
+  "final_ci": {
+    "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+    "workflow": 46286188411,
+    "attempt": 1,
+    "firstPass": true,
+    "newFeatureCases": 28,
+    "allCasesInFeatureFiles": 47,
+    "counts": {
+      "textNavigation": 10,
+      "pdfNavigation": 2,
+      "pdfExisting": 19,
+      "sortHelper": 8,
+      "toolbar": 8
+    },
+    "support": {
+      "findRef": 18,
+      "semantic": 19
+    },
+    "shards": {
+      "0": 6083,
+      "1": 6590,
+      "2": 6397,
+      "3": 6636,
+      "4": 6091
+    },
+    "windows": {
+      "main": 3763,
+      "extra": 5
+    },
+    "source": "Exact-name success lines in all6 jobs; no test retry occurred.",
+    "workflows": [
+      {
+        "id": 46286188491,
+        "name": "Goldens Guard",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46286188436,
+        "name": "Installed plugin Android lifecycle and PDF runtime",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46286188444,
+        "name": "UI Baseline Guard",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46286188407,
+        "name": "Lockfile Guard",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46286188464,
+        "name": "Signing Real Artifacts Smoke",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46286188476,
+        "name": "Signing Native Smoke",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46286188558,
+        "name": "Signing Guard",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46286188411,
+        "name": "Flutter Tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46286188450,
+        "name": "Reporting QA",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46286188508,
+        "name": "Installed plugin resource scenario (Linux WPE)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46286188490,
+        "name": "Installed plugin resource scenario",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46286188472,
+        "name": "Apple native smoke (WebView and installed PDF)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46286186679,
+        "name": "PR labels",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "checks": {
+      "total": 55,
+      "success": 52,
+      "expectedSkipped": 3
+    },
+    "readyConfirmed": {
+      "open": true,
+      "merged": false,
+      "draft": false
+    }
   }
 }

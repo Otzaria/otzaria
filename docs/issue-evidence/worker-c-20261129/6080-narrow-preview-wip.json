@@ -1,6 +1,6 @@
 {
   "issue": 6080,
-  "status": "reviewed_wip_waiting_for_6304_ready",
+  "status": "draft_ci_pending",
   "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
   "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
   "change": "Reuse existing AdaptiveSidePane overlay; preview availability follows preference across all widths; remove duplicate semantic800px gates; retain explicit component opt-out.",
@@ -84,5 +84,18 @@
         "finding": "Search hit background color/import only; no preview behavior."
       }
     ]
+  },
+  "pr": {
+    "number": 6314,
+    "url": "https://github.com/Otzaria/otzaria/pull/6314",
+    "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
+    "tree": "10967205a56db50cfaf8d3568cb88fd27e73ccc3",
+    "draft": true
+  },
+  "overlap6307": {
+    "head": "ab266feee65636d2033e63be64d9baf561b8b256",
+    "file": "lib/search/view/search_results_layout.dart",
+    "review": "Menu collapse threshold and query label measurement do not touch preview admission or eye action; preserve both changes when integrating",
+    "method": "Remote hunk comparison; no local merge-tree"
   }
 }

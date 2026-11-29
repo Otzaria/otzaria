@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29T16:52:00Z",
+  "updated_at": "2026-11-29T17:26:00Z",
   "queue": [
     6194,
     6174,
@@ -1107,16 +1107,21 @@
     "5518": {
       "issue": 5518,
       "state": "open",
-      "assignees": [],
+      "assignees": [
+        "yom-chadash"
+      ],
       "title": "[דיווח מהתוכנה] סימניה בתוך הספר - כמו באוצר החכמה",
       "url": "https://github.com/Otzaria/otzaria/issues/5518",
       "comments": 1,
-      "outcome": "implementation_pending_executor",
+      "outcome": "reviewed_wip_waiting_for_6314_ready",
       "checked_at": "2026-11-29T09:55:24.462Z",
       "evidence": [
-        "https://github.com/Otzaria/otzaria/issues/5518#issuecomment-7247181142"
+        "https://github.com/Otzaria/otzaria/issues/5518#issuecomment-7247181142",
+        "https://github.com/Otzaria/otzaria/tree/codex/5518-reader-history-menu-wip-20261129"
       ],
-      "details": "Per-tab back/forward anchor history exists/persists up to50. Feasible addition: menu to jump to an existing history anchor using TOC labels while preserving forward history and intra-paragraph offsets. No need auto-create permanent bookmarks on every scroll. Needs per-tab/reopen/50-limit regressions and live overlap check."
+      "details": "History menu with immutable owner/revision snapshot and exact occurrence index, main Back unchanged, forward history/anchors/persistence unchanged. 27 new cases; B production/A fixtures reviewed clean, interpolation lint fixed. No PR/no runtime result.",
+      "status": "reviewed_wip",
+      "head": "1e19f0f224b0f9bbc856d2b95f863a4c4672301b"
     },
     "5595": {
       "issue": 5595,
@@ -1364,7 +1369,18 @@
         "https://github.com/Otzaria/otzaria/issues/6016#issuecomment-7242393378"
       ],
       "details": "Always-visible donation details are feasible; requested telephone number is not supplied in code or issue. Fund number must not be interpreted as a phone. Check official project/donation sources before choosing any number.",
-      "checked_at": "2026-11-29T09:54:13.908Z"
+      "checked_at": "2026-11-29T09:54:13.908Z",
+      "official_research": {
+        "checkedAt": "2026-11-29T16:56:00Z",
+        "repoBase": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "finding": "The public project forum does publish an Otzaria IVR number, but the accessible maintainer post identifies its role as publisher-permission contact/outbound calling; it does not establish donation or donor-message instructions. The current donation page URL could not be retrieved through web tooling. No fund ID or outbound caller ID will be relabeled as a donation number.",
+        "sources": [
+          "https://otzaria.org/forum/topic/2165/עדכון-נוצר-מספר-טלפון-לאוצריא-לשיחות-יוצאות",
+          "https://github.com/Otzaria/otzaria/issues/6016#issuecomment-7162068913",
+          "https://github.com/Otzaria/otzaria/blob/678ac7f834a16e253b24b07b9bdfdb9c443aaaaf/lib/settings/dialogs/offline_donation_dialog.dart"
+        ],
+        "availableWork": "Always-visible existing donation details can be implemented independently as a partial improvement; telephone donation/message channel requires official role/instructions."
+      }
     },
     "6030": {
       "issue": 6030,
@@ -1535,14 +1551,12 @@
       "title": "[דיווח מהתוכנה] לא עובד תומאה מקדימה",
       "url": "https://github.com/Otzaria/otzaria/issues/6080",
       "comments": 1,
-      "outcome": "reviewed_wip_waiting_for_6304_ready",
+      "outcome": "draft_pr_ci_pending",
       "evidence": [
-        "https://github.com/Otzaria/otzaria/issues/6080#issuecomment-7242515712",
-        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/search/view/search_results_layout.dart",
-        "https://github.com/Otzaria/otzaria/blob/678ac7f834a16e253b24b07b9bdfdb9c443aaaaf/lib/widgets/layout/adaptive_side_pane.dart",
-        "https://github.com/Otzaria/otzaria/commit/6d6733e8c09da71ca20c0957d8be6e64ca393a8c"
+        "https://github.com/Otzaria/otzaria/pull/6314",
+        "https://github.com/Otzaria/otzaria/issues/6080#issuecomment-7242515712"
       ],
-      "details": "Existing AdaptiveSidePane overlay reused on narrow search results, respecting preview preference. Three production files and two fixture files saved remotely.20 new cases written; no local runtime. B review clean after correcting local function order and one blank line. No PR until6304Ready.",
+      "details": "Three production files and 20 new cases; narrow preview uses existing AdaptiveSidePane, pref preserved. B reviewed clean. Local executor unavailable; actual CI pending.",
       "checked_at": "2026-11-29T16:52:00Z",
       "branch": "codex/6080-narrow-search-preview-wip-20261129",
       "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
@@ -1610,7 +1624,9 @@
         "ownership": "our_verified_connected_account",
         "verifiedBy": "root",
         "verifiedAt": "2026-11-29T16:44:01Z"
-      }
+      },
+      "status": "draft_ci_pending",
+      "pr": 6314
     },
     "6106": {
       "issue": 6106,
@@ -2132,35 +2148,51 @@
         }
       },
       "section8_current": {
-        "head": "4304ce05b69890bbf1eb8a166b447c95f2a57a38",
-        "tree": "08ad96bd9ace41cec125c310b527a6dc966be187",
-        "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-        "branch": "codex/6162-commentators-quick-navigation-20261129",
-        "pr": 6304,
-        "status": "draft_ci_running",
-        "featureFiles": 11,
-        "testCases": 28,
-        "noLocalExecution": true,
-        "flutterRun": 46284824414,
-        "reviewedBy": "worker_a",
-        "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
-        "testOnlySupports": [
-          "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
-          "93e312c68c386da2f86a5bab786fd6fd0b85c7f1"
-        ],
-        "ciFix": {
-          "initialHead": "8e8f6bb8f5a5ed6cb0afd40f6833048624b76743",
-          "run": 46282450022,
-          "failures": 4,
-          "cause": "The first post-frame focus request can precede registration of a distant TabBarView search field; use animateTo and its completion listener to deliver an explicit request.",
-          "productionCommit": "4304ce05b69890bbf1eb8a166b447c95f2a57a38",
-          "formatterCommit": "4999b3ec2c292989daabfe00ed2addae6874d23c",
-          "reviewer": "worker_a",
-          "regressionCount": 28,
-          "localExecution": false
-        }
+        "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+        "tree": "c608933bdc56af725306733936991fd4efe346c7",
+        "workflowCount": 13,
+        "checks": {
+          "total": 55,
+          "success": 52,
+          "skipped": 3
+        },
+        "feature": {
+          "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+          "workflow": 46286188411,
+          "attempt": 1,
+          "firstPass": true,
+          "newFeatureCases": 28,
+          "allCasesInFeatureFiles": 47,
+          "counts": {
+            "textNavigation": 10,
+            "pdfNavigation": 2,
+            "pdfExisting": 19,
+            "sortHelper": 8,
+            "toolbar": 8
+          },
+          "support": {
+            "findRef": 18,
+            "semantic": 19
+          },
+          "shards": {
+            "0": 6083,
+            "1": 6590,
+            "2": 6397,
+            "3": 6636,
+            "4": 6091
+          },
+          "windows": {
+            "main": 3763,
+            "extra": 5
+          },
+          "source": "Exact-name success lines in all6 jobs; no test retry occurred."
+        },
+        "state": "open",
+        "draft": false,
+        "merged": false,
+        "checkedAt": "2026-11-29T17:23:00Z"
       },
-      "section8_status": "draft_ci_running"
+      "section8_status": "ready_partial_item8"
     },
     "6174": {
       "issue": 6174,
@@ -2312,7 +2344,7 @@
     }
   },
   "active_ci_review": {
-    "updated_at": "2026-11-29T16:52:00Z",
+    "updated_at": "2026-11-29T17:26:00Z",
     "prs": [
       {
         "number": 6290,
@@ -2359,13 +2391,55 @@
       },
       {
         "number": 6304,
-        "status": "draft_ci_running",
-        "head": "4304ce05b69890bbf1eb8a166b447c95f2a57a38",
-        "issue": 6162,
-        "scope": "item8 only",
-        "flutterRun": 46284824414,
-        "previousRunFailures": 4,
-        "fixReviewedBy": "worker_a"
+        "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+        "tree": "c608933bdc56af725306733936991fd4efe346c7",
+        "workflowCount": 13,
+        "checks": {
+          "total": 55,
+          "success": 52,
+          "skipped": 3
+        },
+        "feature": {
+          "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+          "workflow": 46286188411,
+          "attempt": 1,
+          "firstPass": true,
+          "newFeatureCases": 28,
+          "allCasesInFeatureFiles": 47,
+          "counts": {
+            "textNavigation": 10,
+            "pdfNavigation": 2,
+            "pdfExisting": 19,
+            "sortHelper": 8,
+            "toolbar": 8
+          },
+          "support": {
+            "findRef": 18,
+            "semantic": 19
+          },
+          "shards": {
+            "0": 6083,
+            "1": 6590,
+            "2": 6397,
+            "3": 6636,
+            "4": 6091
+          },
+          "windows": {
+            "main": 3763,
+            "extra": 5
+          },
+          "source": "Exact-name success lines in all6 jobs; no test retry occurred."
+        },
+        "state": "open",
+        "draft": false,
+        "merged": false,
+        "checkedAt": "2026-11-29T17:23:00Z"
+      },
+      {
+        "number": 6314,
+        "head": "6d6733e8c09da71ca20c0957d8be6e64ca393a8c",
+        "status": "draft_ci_pending",
+        "flutter": 46289462285
       }
     ],
     "semantic_fixture_reuse": "Known timing fix d8b652c8 is test-only and passed19 cases on9365; B authorized byroot to reuse exactblob in6296 without feature2892.",

@@ -1,0 +1,69 @@
+{
+  "issue": 5518,
+  "status": "reviewed_wip_waiting_for_6314_ready",
+  "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+  "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+  "scope": "Selectable back-history locations inside text-book reader; preserve existing one-step back, forward history and serialization",
+  "change": [
+    "Use existing BarSplitButton with primary back action and a localized list menu using existing describe/TOC callback",
+    "Preserve exact anchor fraction/alignment and existing 50-memory/20-persisted limits; no changes to TextBookTab schema",
+    "Immutable back-history snapshot records internal owner and revision; menu entries retain exact occurrence indices, including duplicate anchors",
+    "goBackTo(snapshot, index) validates owner/revision/bounds before transferring current and skipped anchors exactly like sequential Back, but navigating once"
+  ],
+  "risks": [
+    "Stale menu after controller history changes must no-op if selected anchor absent",
+    "Callback after disposal/controller replacement must not change another tab or notify disposed listeners",
+    "Popup width and RTL/keyboard/accessibility remain shared component behavior",
+    "Repeated identical anchors should not duplicate menu choices; stack semantics remain intact"
+  ],
+  "tests": [
+    "Exact multi-step back/forward route and prior forward tail",
+    "Tall paragraph fractional anchor",
+    "Stale target and disposed controller",
+    "Two tabs with same book remain independent",
+    "Roundtrip existing TextBookTab JSON and20/50limits",
+    "Light/dark/white ×360/1000 ×1.3; keyboard menu activation; original primary action",
+    "Repeated anchor occurrences stay distinct",
+    "Stale snapshot rejected even if a later stack contains identical values",
+    "Snapshot from another controller rejected"
+  ],
+  "overlap": {
+    "checkedAt": "2026-11-29T16:44:01Z",
+    "readerBackButton": [],
+    "lineController": [],
+    "textTab": [
+      6289,
+      5658
+    ],
+    "textTabChangesPlanned": false
+  },
+  "localValidation": "unavailable; all execution must be verified through original CI before Ready",
+  "publication": {
+    "branch": "codex/5518-reader-history-menu-wip-20261129",
+    "head": "1e19f0f224b0f9bbc856d2b95f863a4c4672301b",
+    "tree": "1ed6943ff8c790d61deee829391b175533b8f147",
+    "pr": null
+  },
+  "assignment": {
+    "assignee": "yom-chadash",
+    "ownership": "our_verified_connected_account",
+    "verifiedAt": "2026-11-29T16:59:47Z",
+    "assignedBy": "root"
+  },
+  "peer_design": {
+    "reviewer": "worker_b",
+    "finding": "Equal anchors can occur multiple times, and an open menu can become stale",
+    "resolution": "Use occurrence index plus owner/revision in snapshot, no dedup; add duplicate and stale generation controls"
+  },
+  "newTests": {
+    "unit": 14,
+    "widget": 13,
+    "total": 27,
+    "executed": false
+  },
+  "peer_review": {
+    "production": "worker_b: clean",
+    "fixtures": "worker_a: clean; one string interpolation lint fixed",
+    "execution": "None locally; 27 new cases and related existing suites pending CI"
+  }
+}
