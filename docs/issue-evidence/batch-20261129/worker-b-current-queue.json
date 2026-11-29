@@ -1,94 +1,62 @@
-{
-  "worker": "B",
-  "updatedAt": "2026-11-29 11:53:29 UTC",
-  "current": [
-    {
-      "issue": 6265,
-      "kind": "pr_ci",
-      "head": "fce106fceac7682ecd4ddf074e7f33979a078b1b",
-      "status": "draft_ci_running",
-      "priority": 1
-    },
-    {
-      "issue": 6011,
-      "kind": "issue",
-      "head": "5e47dd8d841eaf949d768f7f0b11b66aa0b53482",
-      "branch": "codex/6011-section-source-links",
-      "status": "restored_reviewed_unrun_waiting6265",
-      "priority": 2
-    },
-    {
-      "issue": 6158,
-      "kind": "follow_up",
-      "scope": "Explicit select-new-location action preserving attached-library identity and preferences when portable root does not move",
-      "research": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357",
-      "status": "authorized_preflight_after6011",
-      "priority": 3
-    },
-    {
-      "issue": 6195,
-      "kind": "partial_issue",
-      "scope": "Per-book text width only; copy-format persistence explicitly rejected",
-      "status": "open_unassigned_checked_no_implementation",
-      "priority": 4
-    }
-  ],
-  "remainingQueue": [
-    6195,
-    6185,
-    6169,
-    6152,
-    6102,
-    6078,
-    6069,
-    6046,
-    6033,
-    6019,
-    6013,
-    6007,
-    6002,
-    5987,
-    5951,
-    5927,
-    5919,
-    5907,
-    5891,
-    5863,
-    5781,
-    5698,
-    5525,
-    5322,
-    5216,
-    5038,
-    4986,
-    4932,
-    4901,
-    4888,
-    4614,
-    4560,
-    4465,
-    4451,
-    4383,
-    4327,
-    4250,
-    4165,
-    4035,
-    4003,
-    3775,
-    3580,
-    3472,
-    3433,
-    3195,
-    2962,
-    2858,
-    2832,
-    2786,
-    2542,
-    2467,
-    2366,
-    2167,
-    1636,
-    1617,
-    593
-  ]
-}
+[
+  {
+    "issue": 6265,
+    "kind": "pr_ci",
+    "head": "fce106fceac7682ecd4ddf074e7f33979a078b1b",
+    "status": "draft_ci_running",
+    "priority": 1
+  },
+  {
+    "issue": 6011,
+    "kind": "issue",
+    "head": "5e47dd8d841eaf949d768f7f0b11b66aa0b53482",
+    "branch": "codex/6011-section-source-links",
+    "status": "restored_reviewed_unrun_waiting6265",
+    "priority": 2
+  },
+  {
+    "issue": 6158,
+    "kind": "follow_up",
+    "scope": "Explicit select-new-location action preserving attached-library identity and preferences when portable root does not move",
+    "research": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357",
+    "status": "authorized_preflight_after6011",
+    "priority": 3
+  },
+  {
+    "issue": 6195,
+    "kind": "partial_issue",
+    "scope": "Per-book text width only; copy-format persistence explicitly rejected",
+    "status": "open_unassigned_checked_no_implementation",
+    "priority": 4
+  },
+  {
+    "issue": 6260,
+    "kind": "new_issue_preflight",
+    "status": "queued_live_research_required",
+    "priority": 5
+  },
+  {
+    "issue": 6261,
+    "kind": "new_issue_preflight",
+    "status": "queued_live_research_required",
+    "priority": 5
+  },
+  {
+    "issue": 6262,
+    "kind": "new_issue_preflight",
+    "status": "queued_live_research_required",
+    "priority": 5
+  },
+  {
+    "issue": 6263,
+    "kind": "new_issue_preflight",
+    "status": "queued_live_research_required",
+    "priority": 5
+  },
+  {
+    "issue": 6264,
+    "kind": "new_issue_preflight",
+    "status": "queued_live_research_required",
+    "priority": 5
+  }
+]

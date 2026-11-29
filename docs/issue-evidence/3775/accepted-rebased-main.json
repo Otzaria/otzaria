@@ -1,0 +1,28 @@
+{
+  "main": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
+  "merge": "564730fb9b52592ccfea4976c4fb089c6b23e28f",
+  "originalHead": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+  "files": [
+    {
+      "path": ".github/workflows/python-tests.yml",
+      "originalBlob": "d11298a4fd35caab16c70225ed0df09234303414",
+      "identicalContent": true,
+      "length": 7087
+    },
+    {
+      "path": "MoreBooks/ספרים/אוצריא/ספרי מוסר/אחרונים/הערות על מאמר דבר תורה.txt",
+      "originalBlob": "b1d583414c8c4cee7a92d356fc518d5689ca1d10",
+      "identicalContent": true,
+      "length": 11809
+    },
+    {
+      "path": "test_maamar_dvar_torah_notes.py",
+      "originalBlob": "d7afe49ef80b28f09527838477c185b4c805d7d2",
+      "identicalContent": true,
+      "length": 5329
+    }
+  ],
+  "comment": "https://github.com/Otzaria/otzaria-library/pull/1704#issuecomment-7255454087",
+  "remaining": "After next library rebuild, verify notes 10,11,12 marker interaction in GUI. No duplicate PR or source patch needed.",
+  "method": "Exact UTF-8 decoded contents comparison between published final head and current main; no local importer/GUI run"
+}

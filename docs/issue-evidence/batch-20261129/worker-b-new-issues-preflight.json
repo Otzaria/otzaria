@@ -1,0 +1,64 @@
+{
+  "worker": "worker_b",
+  "asOf": "2026-11-29 12:02:17 UTC",
+  "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+  "scope": "Read-only preflight of newly assigned issues; no implementation or PR",
+  "issues": [
+    {
+      "issue": 6260,
+      "state": "open",
+      "assignees": [],
+      "outcome": "product_decision_and_existing_overlap",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6260#issuecomment-7255440331",
+        "https://github.com/Otzaria/otzaria/pull/5667"
+      ],
+      "note": "Maintainer explicitly says decision required. Existing open5667 adds background to ordinary search hits across cards/readers, choosing pink rather than requested yellow. Do not duplicate or select a color unilaterally."
+    },
+    {
+      "issue": 6261,
+      "state": "open",
+      "assignees": [],
+      "outcome": "needs_current_profile_and_code_diagnosis",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6261"
+      ],
+      "note": "No research comments. Reporter Windows custom build, page-shape Genesis 15–20s with five books. Need exact bottleneck evidence/current-path investigation before performance change; no final blocked verdict yet."
+    },
+    {
+      "issue": 6262,
+      "state": "open",
+      "assignees": [],
+      "outcome": "needs_current_ui_comparison",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6262"
+      ],
+      "note": "No research comments. Report dialog actions on right instead of left in custom build. Screenshot supplied; current dialog and binding RTL action placement still need comparison."
+    },
+    {
+      "issue": 6263,
+      "state": "open",
+      "assignees": [],
+      "outcome": "concrete_api_payload_candidate",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6263"
+      ],
+      "note": "No research comments. Toolbar payload currentId=null. Traced buildReaderPluginActions→resolveReaderLocation→_snapshotFor which reads tab.book.id without re-resolving metadata. Need trace creation/loaded-book identity and existing PR coverage before implementation; do not substitute a title for numeric ID.",
+      "files": [
+        "lib/plugins/utils/reader_plugin_toolbar_actions.dart",
+        "lib/plugins/utils/reader_location_resolver.dart",
+        "lib/plugins/models/plugin_book_identity.dart"
+      ]
+    },
+    {
+      "issue": 6264,
+      "state": "open",
+      "assignees": [],
+      "outcome": "needs_draft_lifecycle_diagnosis",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6264"
+      ],
+      "note": "No research comments. Reporter objects to draft rows moving in background during editing and asks explicit save. Need inspect activity publication/autosave separation and current behavior; no change to draft retention yet."
+    }
+  ]
+}

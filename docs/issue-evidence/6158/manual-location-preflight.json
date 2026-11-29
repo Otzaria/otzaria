@@ -1,0 +1,20 @@
+{
+  "issue": 6158,
+  "kind": "explicit_location_follow_up",
+  "asOf": "2026-11-29 12:02:17 UTC",
+  "status": "read_only_preflight_after6011",
+  "research": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357",
+  "findings": [
+    "Explicit reselect is absent from current library/folder menus; they offer copy path, release, hide/order/remove.",
+    "AttachedLibrary row identity is path, book identity is slug; preserve addedAt, hidden, priority, placement and pinned update source.",
+    "Folder children retain folderPath in copyWith. Relocating a single folder child without updating its folder provenance risks removal by later scan.",
+    "mode.copy conveys owned files; merely repointing such a record to a user-selected external file could later delete that external file.",
+    "Existing portable journal is only for automatic root relocation; do not reuse its drive-letter heuristic for arbitrary manual choices.",
+    "Plan explicit bounded library/folder mapping, serialize and probe identity before commit; read current row inside queue and reuse recovery/publication ordering where appropriate."
+  ],
+  "notDone": [
+    "No implementation",
+    "No physical USB test",
+    "No complete identity-validation or mode transition design yet"
+  ]
+}
