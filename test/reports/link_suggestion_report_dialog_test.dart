@@ -73,6 +73,14 @@ Finder _action(String label) => find.byWidgetPredicate(
   (widget) => widget is ActionButton && widget.text == label,
 );
 
+Finder _footerButtons() => find.descendant(
+  of: find.ancestor(
+    of: find.byKey(const ValueKey('book-report-save-draft')),
+    matching: find.byType(Wrap),
+  ).first,
+  matching: find.byType(ActionButton),
+);
+
 class _Harness {
   _Harness(
     this.tester, {
@@ -385,10 +393,7 @@ void main() {
               : 'Suggested link target (required)',
         );
         final buttons = tester.widgetList<ActionButton>(
-          find.descendant(
-            of: find.byType(RegularReportTab),
-            matching: find.byType(ActionButton),
-          ),
+          _footerButtons(),
         ).toList();
         expect(buttons, hasLength(4));
         expect(buttons[1].onPressed, isNotNull);
@@ -638,10 +643,7 @@ void main() {
 
           final form = find.byType(RegularReportTab);
           final bounds = tester.getRect(form);
-          final buttons = find.descendant(
-            of: form,
-            matching: find.byType(ActionButton),
-          );
+          final buttons = _footerButtons();
           expect(buttons, findsNWidgets(4));
           for (var i = 0; i < 4; i++) {
             final button = buttons.at(i);
