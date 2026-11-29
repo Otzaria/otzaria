@@ -61,7 +61,22 @@ class BookmarkView extends StatefulWidget {
   /// אם מסופק, מסונן לרשימה רק סימניות שזהות הספר שלהן זהה לזו של [bookFilter].
   final Book? bookFilter;
 
-  const BookmarkView({super.key, this.bookFilter});
+  /// הטמעה בחלונית אינה סוגרת את ה-route שמארח את הקורא.
+  final bool closeOnOpen;
+
+  /// צומת חיצוני נשאר בבעלות המארח, גם כשהרשימה או הספר מתחלפים.
+  final FocusNode? searchFocusNode;
+
+  /// בחלונית הקורא המארח קובע מתי מותר למקד את שדה החיפוש.
+  final bool autofocusSearch;
+
+  const BookmarkView({
+    super.key,
+    this.bookFilter,
+    this.closeOnOpen = true,
+    this.searchFocusNode,
+    this.autofocusSearch = true,
+  });
 
   @override
   State<BookmarkView> createState() => _BookmarkViewState();
@@ -69,7 +84,9 @@ class BookmarkView extends StatefulWidget {
 
 class _BookmarkViewState extends State<BookmarkView> {
   late BookmarkSortMode _sortMode;
-  final FocusNode _searchFocusNode = FocusNode();
+  final FocusNode _internalSearchFocusNode = FocusNode();
+  FocusNode get _searchFocusNode =>
+      widget.searchFocusNode ?? _internalSearchFocusNode;
 
   /// קאש לספירת הסימניות לפי ספר — נמנע מחישוב בכל קריאה ל-build
   /// כשרשימת הסימניות לא משתנה.
@@ -86,7 +103,7 @@ class _BookmarkViewState extends State<BookmarkView> {
 
   @override
   void dispose() {
-    _searchFocusNode.dispose();
+    _internalSearchFocusNode.dispose();
     super.dispose();
   }
 
@@ -151,7 +168,7 @@ class _BookmarkViewState extends State<BookmarkView> {
     );
     context.read<NavigationBloc>().add(const NavigateToScreen(Screen.reading));
     // Close the dialog if this view is displayed inside one
-    if (Navigator.of(context).canPop()) {
+    if (widget.closeOnOpen && Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }
   }
@@ -192,7 +209,7 @@ class _BookmarkViewState extends State<BookmarkView> {
       );
     }
     context.read<NavigationBloc>().add(const NavigateToScreen(Screen.reading));
-    if (Navigator.of(context).canPop()) {
+    if (widget.closeOnOpen && Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }
   }
@@ -420,7 +437,9 @@ class _BookmarkViewState extends State<BookmarkView> {
         final byDate = _sortMode == BookmarkSortMode.dateAdded;
 
         final listView = ItemsListView(
+          key: ValueKey(filterIdentity),
           searchFocusNode: _searchFocusNode,
+          autofocusSearch: widget.autofocusSearch,
           items: state.bookmarks,
           searchFieldTrailing: _buildSearchTrailing(context),
           searchAliasesBuilder: bookmarkSearchAliases,

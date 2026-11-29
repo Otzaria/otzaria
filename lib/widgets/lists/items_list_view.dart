@@ -74,6 +74,9 @@ class ItemsListView extends StatefulWidget {
   /// [requestFocus] לאחר פעולה (סינון, מיון) ולהחזיר את הפוקוס לחיפוש.
   final FocusNode? searchFocusNode;
 
+  /// false כשהמארח מנהל מיקוד, למשל רשימה בתוך חלונית הקורא.
+  final bool autofocusSearch;
+
   /// כשמסופק, מחזיר את הכותרת הראשית של הפריט. ברירת מחדל — `item.book.title`.
   /// תן callback כדי לתמוך בפריטים שאינם בנויים סביב `book`.
   final String Function(dynamic item)? titleBuilder;
@@ -116,6 +119,7 @@ class ItemsListView extends StatefulWidget {
     this.groupWhileSearching = true,
     this.searchFieldTrailing,
     this.searchFocusNode,
+    this.autofocusSearch = true,
     this.groupKeyBuilder,
     this.groupTitleBuilder,
     this.itemSortComparator,
@@ -422,7 +426,9 @@ class _ItemsListViewState extends State<ItemsListView> {
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _searchFocusNode.requestFocus();
+      if (mounted && widget.autofocusSearch) {
+        _searchFocusNode.requestFocus();
+      }
     });
   }
 

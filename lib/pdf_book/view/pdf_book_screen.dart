@@ -5,6 +5,7 @@ import 'package:otzaria/core/messages/common_messages.dart';
 import 'dart:io';
 
 import 'package:otzaria/bookmarks/view/book_bookmarks_action.dart';
+import 'package:otzaria/bookmarks/view/bookmark_screen.dart' show BookmarkView;
 import 'package:otzaria/book_common/view/parallel_editions_action.dart';
 import 'package:otzaria/plugins/utils/reader_plugin_toolbar_actions.dart';
 import 'package:otzaria/book_common/utils/commentators_menu.dart';
@@ -238,6 +239,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   bool _didResolveDependencies = false;
   final FocusNode _searchFieldFocusNode = FocusNode();
   final FocusNode _navigationFieldFocusNode = FocusNode();
+  final FocusNode _bookmarksSearchFocusNode = FocusNode();
   final FocusNode _pdfViewFocusNode = FocusNode();
   late final _pdfTextSelectionActions = PdfTextSelectionActions(
     widget.tab.pdfViewerController,
@@ -709,7 +711,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     }
 
     _leftPaneTabController = TabController(
-      length: 3, // חזרה ל-3: ניווט, חיפוש, דפים (ללא מפרשים)
+      length: 4, // ניווט, חיפוש, דפים וסימניות
       vsync: this,
       initialIndex: _currentLeftPaneTabIndex,
       animationDuration: AppMotion.tabSwitch,
@@ -834,6 +836,22 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       _navigationFieldFocusNode.requestFocus();
     } else if (_leftPaneTabController!.index == 1) {
       _searchFieldFocusNode.requestFocus();
+    } else if (_leftPaneTabController!.index == 3 &&
+        NavPanelSearch.isWide(context)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            _leftPaneTabController!.index != 3 ||
+            !widget.tab.showLeftPane.value ||
+            !NavPanelSearch.isWide(context) ||
+            !TickerMode.valuesOf(context).enabled ||
+            !_isActivePane(context.read<TabsBloc>().state) ||
+            ModalRoute.of(context)?.isCurrent == false) {
+          return;
+        }
+        if (_bookmarksSearchFocusNode.context != null) {
+          _bookmarksSearchFocusNode.requestFocus();
+        }
+      });
     }
   }
 
@@ -1563,10 +1581,10 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             controller.isReady &&
             identical(controller.document, document);
         _personalNoteViewerReady = false;
-        // Only grab focus if neither of the pane text-fields is focused.
-        // Unconditional requestFocus() here stole focus from open search/nav fields.
+        // Preserve focus in any of the pane text fields when the PDF is ready.
         if (!_searchFieldFocusNode.hasFocus &&
-            !_navigationFieldFocusNode.hasFocus) {
+            !_navigationFieldFocusNode.hasFocus &&
+            !_bookmarksSearchFocusNode.hasFocus) {
           _pdfViewFocusNode.requestFocus();
         }
         // onViewerReady עשוי לירות שוב (טעינה מחדש/retry) — משחררים את
@@ -4013,6 +4031,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     _verticalCacheExtent.dispose();
     _searchFieldFocusNode.dispose();
     _navigationFieldFocusNode.dispose();
+    _bookmarksSearchFocusNode.dispose();
     _pdfViewFocusNode.dispose();
     _settingsSub.cancel();
     _libraryReloadSub?.cancel();
@@ -4861,6 +4880,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                 iconFilled: FluentIcons.document_multiple_24_filled,
                 label: 'דפים',
               ),
+              (
+                icon: FluentIcons.bookmark_multiple_24_regular,
+                iconFilled: FluentIcons.bookmark_multiple_24_filled,
+                label: 'סימניות',
+              ),
             ],
           ),
           Expanded(
@@ -4944,6 +4968,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                           _currentLeftPaneTabIndex == 2,
                     ),
                   ),
+                ),
+                BookmarkView(
+                  bookFilter: widget.tab.book,
+                  closeOnOpen: false,
+                  searchFocusNode: _bookmarksSearchFocusNode,
+                  autofocusSearch: false,
                 ),
               ],
             ),
