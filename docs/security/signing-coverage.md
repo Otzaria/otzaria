@@ -11,7 +11,7 @@
 
 | תוצר / מערכת | חתימה מקומית | כיסוי במניפסט חתום | Attestation | אימות בבנייה | אימות בתוכנה | נבדק בפועל |
 |---|---|---|---|---|---|---|
-| Windows: `otzaria.exe`, DLL של אוצריא, `otzaria_updater.exe` | ✅ `sign_tree.ps1` (לא דורס ספק; `flutter_windows.dll` מוחרג) | ✅ | ✅ (דרך הארכיון/מתקין) | ✅ `verify_signatures.ps1` | ✅ | ✅ עץ אמיתי 0.9.98.3 |
+| Windows: `otzaria.exe`, DLL של אוצריא, `otzaria_updater.exe` | ✅ `sign_tree.ps1` לפי `components.json` (לא דורס ספק; המנוע המותאם ו-`zstd.exe` מקובעים בגיבוב ולא נחתמים) | ✅ | ✅ (דרך הארכיון/מתקין) | ✅ `verify_signatures.ps1` לפי מחלקה | ✅ | ✅ עץ אמיתי 0.9.98.3 |
 | Windows: מתקינים (FULL/רגיל, x64/ARM64), מסייע הורדה, uninstaller | ✅ Inno `SignTool` + `SignedUninstaller` (`#ifdef SignInstaller`) | ✅ | ✅ | ✅ | ✅ | ✅ Inno אמיתי + uninstaller |
 | Windows: ZIP נייד | ✅ הבינאריים לפני הארכוב | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Windows: MSIX | ⬜ לא שונה (חתימת החנות) | — | — | — | — | — |
@@ -22,7 +22,7 @@
 | Linux: DEB, tar.zst (FULL), מסייע | חתימה חיצונית דרך `SHA256SUMS.asc` | ✅ | ✅ | ✅ | ✅ | ✅ (מניפסט) |
 | Android: APK | המפתח הקיים (Gradle) — **לא שונה** | ✅ | ✅ | ✅ apksigner + קריאה עצמאית | — | ✅ APK אמיתי מול ה-keyring |
 | Android: FULL | ה-APK שבפנים מאומת וזהה | ✅ | ✅ | ✅ `verify-android-zip` | — | ✅ |
-| Android: AAB (Play) | ⬜ מסלול חנות, לא שונה | — | — | — | — | — |
+| Android: AAB (Play) | המפתח הקיים (מפתח העלאה) — **לא שונה**; Google מחתימה מחדש | — (תוצר חנות, לא נכס Release) | ✅ (`deploy-google-play.yml`) | ✅ `verify-android-aab` לפני ההעלאה | — | ✅ AAB בדיקה (`signing_android_verify.yml`) |
 | חלקי ספרייה/אינדקס, חלקי FULL מפוצלים, חבילות עדכון, סמלים | — | ✅ (`SHA256SUMS` + מניפסט נכסים) | ✅ (על החלק הסופי) | ✅ `check-draft` | ✅ (עדכונים) | ✅ (רכיבים) |
 | `otzaria-release-manifest.json` | — (נשאר כפי שהיה) | `.asc` | ✅ | ✅ | ✅ | ✅ |
 | `SHA256SUMS`, `*.asc`, מפתח, `VERIFY.md`, מניפסט נכסים | OpenPGP | (SHA256SUMS עצמו מוחרג) | ✅ | ✅ שער | ✅ | ✅ |
@@ -131,6 +131,14 @@
 | `otzaria-release-manifest.json` | `create_release` | `.asc` על הבתים המדויקים | חובה | **קיים** — ראו ממצא 1 |
 | `SHA256SUMS`, `*.asc`, מפתח ציבורי, `VERIFY.md`, `otzaria-attestations.zip` | חדש (PR 3) | — | `SHA256SUMS` חובה | ההגדרה המדויקת של הקבצים המוחרגים מהמניפסט ב-`release-verification.md` |
 
+## תוצרי CI זמניים מול תוצרי שחרור רשמיים
+
+* **נכסי Release רשמיים** (מועלים לטיוטה ב-`upload_release_assets.sh`, מכוסים ב-`SHA256SUMS`, במניפסט החתום וב-Attestation): מתקיני Windows (רגיל/FULL, x64/ARM64), ZIP נייד, מסייע ההורדה של Windows/Linux/macOS,
+  DMG ו-ZIP של macOS, FULL של macOS/Linux/Android, `*.deb`, `*.rpm`, APK, מניפסטי קובצי ההתקנה, חבילות עדכון דיפרנציאלי, חלקי ספרייה ואינדקס, סמלים, מניפסט הנכסים ו-`SHA256SUMS`.
+* **תוצרי חנות** (נבנים ב-workflows נפרדים, מחוץ לנכסי ה-Release): `app-play-release.aab` (`deploy-google-play.yml`; עותק לביקורת: `otzaria-play-aab`), MSIX (`deploy-microsoft-store.yml`), iOS (`deploy-app-store.yml`). החנות חותמת בעצמה; ה-AAB מאומת ומקבל Attestation.
+* **ארטיפקטים זמניים של Actions** (אינם מופצים, אין לסמוך עליהם): `otzaria-linux-raw*` (מצבי קבצים וקישורים סימבוליים אינם שורדים את `upload-artifact`; נמדד ב-`signing_install_linux.yml`), `otzaria-engine-pin-*`,
+  `otzaria-windows-zip`/`-installer-tools` (קלט ל-job הבא), `otzaria-release-record-*` (רשומות העלאה), `otzaria-verify-macos`, דוחות ה-CI (`rpm-report-*`, `deb-report-*`). ארטיפקט כזה אינו נכס Release גם כשהוא נושא קובץ בעל שם דומה.
+
 ## זיהוי ה-commit של כל תוצר
 
 `bump_version` מעדכן את גרסת ה-pubspec לפני הבנייה, ו-`prepare_release` יוצר את טיוטת
@@ -148,16 +156,18 @@
 `installer/*.iss` (קיום `SignTool`/`SignedUninstaller`: לא נמצא אף אחד), ו-
 `otzaria-marker-plugin` וריפואים אחרים בארגון. אלה נדרשים לפני PR 2 ו-PR 4.
 
-## מצב מיושם אחרי סבב ההקשחה (Windows ו-macOS)
+## מצב מיושם אחרי סבב ההקשחה ואיחוד PR 6 (Windows, macOS, Linux, Android)
 
-מה הוכח בהרצות אמיתיות (ריפו האימות הזמני, מפתחות בדיקה בלבד; פרטים ב-`code-signing.md`):
+מה הוכח בהרצות אמיתיות (ריפו האימות הזמני, מפתחות בדיקה בלבד). ההתאמה מול `upstream/dev`, הריצות והקישורים: [`reconciliation/native.md`](reconciliation/native.md).
 
 | נושא | הוכחה |
 |---|---|
-| סדר החתימה ב-Windows (x64 ו-ARM64) | כל שינוי בעץ לפני החתימה; בדיקה סטטית (`test_windows_components.py`, `WorkflowOrderTest`) נכשלה על הקוד הישן |
-| מדיניות רכיבים | העץ האמיתי של 0.9.98.3 (39 PE בכל ארכיטקטורה) נחתם ואומת; 25 קבצים בחתימת אוצריא, 12 בחתימת Microsoft, `zstd.exe` מקובע, המנוע מקובע |
+| סדר החתימה ב-Windows (x64 ו-ARM64) | כל שינוי בעץ (כולל zstd מקובע) לפני החתימה; בדיקה סטטית (`test_windows_components.py`, `WorkflowOrderTest`) נכשלת על סדר ישן או על שלב קיבוע שניתן לדילוג |
+| מדיניות רכיבים | העץ האמיתי של 0.9.98.3 (39 PE בכל ארכיטקטורה): לפני החתימה 25 בעיות, אחריה `25 signed by Otzaria, 12 vendor-signed, 1 hash-pinned, 1 pinned engine; 0 problems`; חתימת ספק על רכיב אוצריא, קובץ PE לא מוכר, DLL פגום, ומנוע שונה נדחים |
 | מתקינים אמיתיים | `otzaria.iss`, `otzaria_full.iss`, `download_assistant.iss` מתקמפלים בחתימה; התקנה שקטה (רגיל, FULL, נייד), אימות הקבצים שעל הדיסק, uninstaller חתום שמסיר את התיקייה: `windows-latest` ו-`windows-11-arm` |
-| macOS | אימות כל עותק (DMG, zip, FULL, מסייע, חבילת עדכון מוחלת) על `macos-latest` (arm64) ו-`macos-15-intel` |
+| macOS | אימות כל עותק (DMG, zip, FULL, מסייע, חבילת עדכון מוחלת) על `macos-latest` (arm64) ו-`macos-15-intel`; מטריצת Gatekeeper מדודה (ad-hoc, זהות עצמית, בלי חתימה) והחלטה: זהות עצמית אינה גרועה מ-ad-hoc, ואין טענה שהיא מוכרת ל-Gatekeeper |
+| Linux (RPM, DEB; x86_64 ו-aarch64) | התקנה אמיתית בקונטיינרים נקיים של Fedora, Ubuntu ו-Debian; חתימת RPM מאומתת עם המפתח הציבורי בלבד ב-rpmdb ריק; FULL והחלפה אטומית; מסייע ההורדה |
+| Android | AAB (מפתח העלאה מול מפתח החתימה של Google Play), חבילת FULL רב-כרכית, עדכון על אמולטור (אותו מפתח שומר נתונים, מפתח אחר נדחה), וה-APK הרשמי שפורסם; Attestation ל-AAB שמועלה ל-Play |
 
-מה **לא** הוכח: ספרייה אמיתית במתקין ה-FULL (רק תוכן ממלא-מקום, הסקריפט אמיתי), אשף התקנה עם ממשק, הרצת Otzaria המותקנת, הודעת
-Gatekeeper בפועל למשתמש, הנחיות TCC/Keychain בפועל, ונתיב Developer ID מול Apple (מומש בלבד).
+מה **לא** הוכח: ספרייה אמיתית במתקין ה-FULL (רק תוכן ממלא-מקום, הסקריפט אמיתי), אשף התקנה עם ממשק, הרצת Otzaria המותקנת ב-Windows, הודעת
+Gatekeeper בפועל למשתמש, הנחיות TCC/Keychain בפועל, נתיב Developer ID מול Apple (מומש בלבד), ועדכון Android במפתח הייצור (בדיקת מפתח test אינה הוכחה לכך).
