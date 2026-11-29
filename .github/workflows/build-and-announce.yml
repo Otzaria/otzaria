@@ -216,6 +216,10 @@ jobs:
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release'"
     needs: [bump_version, prepare_release]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Clone repository
         uses: actions/checkout@v7.0.1
@@ -338,6 +342,14 @@ jobs:
           RELEASE_ID: ${{ needs.prepare_release.outputs.release_id }}
         run: bash tool/release/upload_release_assets.sh "$RELEASE_ID" release-record library-release-parts/*
 
+      # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
+      # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
+      - name: Attest the uploaded release assets
+        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        uses: ./.github/actions/attest-release-record
+        with:
+          records: release-record
+
       - name: Upload release record
         if: needs.prepare_release.outputs.release_id != ''
         uses: actions/upload-artifact@v7.0.2
@@ -351,6 +363,10 @@ jobs:
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_windows)"
     needs: [bump_version, prepare_release]
     runs-on: windows-2025
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     env:
       # VC++ Redistributable מקובע ב-URL ישיר של מיקרוסופט (לא aka.ms שזז),
       # עם אימות SHA-256 אחרי ההורדה. VC_REDIST_MIN_VERSION הוא *רף תחתון*:
@@ -863,6 +879,14 @@ jobs:
             installer/otzaria-*-windows-full.exe otzaria-windows.zip --optional "${optional[@]}" \
             --best-effort build/dart-symbols/otzaria-native-symbols-x64.zip
 
+      # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
+      # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
+      - name: Attest the uploaded release assets
+        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        uses: ./.github/actions/attest-release-record
+        with:
+          records: release-record
+
       - name: Upload release record
         if: needs.prepare_release.outputs.release_id != ''
         uses: actions/upload-artifact@v7.0.2
@@ -880,6 +904,10 @@ jobs:
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_windows_arm64)"
     needs: [bump_version, prepare_release]
     runs-on: windows-11-arm
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     env:
       SIGN_WINDOWS: ${{ github.event_name == 'workflow_dispatch' && secrets.WINDOWS_SIGNING_PFX_BASE64 != '' }}
     steps:
@@ -1224,6 +1252,14 @@ jobs:
             otzaria-windows_arm64.zip --optional "${optional[@]}" \
             --best-effort build/dart-symbols/otzaria-native-symbols-arm64.zip
 
+      # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
+      # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
+      - name: Attest the uploaded release assets
+        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        uses: ./.github/actions/attest-release-record
+        with:
+          records: release-record
+
       - name: Upload release record
         if: needs.prepare_release.outputs.release_id != ''
         uses: actions/upload-artifact@v7.0.2
@@ -1248,6 +1284,10 @@ jobs:
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && (github.event_name != 'workflow_dispatch' || inputs.build_linux)"
     needs: [bump_version, prepare_release]
     runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     container:
       image: debian:bookworm-slim
     env:
@@ -2129,6 +2169,14 @@ jobs:
           bash tool/release/upload_release_assets.sh "$RELEASE_ID" release-record \
             ${files[@]+"${files[@]}"} --optional ${optional[@]+"${optional[@]}"}
 
+      # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
+      # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
+      - name: Attest the uploaded release assets
+        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        uses: ./.github/actions/attest-release-record
+        with:
+          records: release-record
+
       - name: Upload release record
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -2141,6 +2189,10 @@ jobs:
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_android)"
     needs: [bump_version, prepare_release]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     env:
       RUSTUP_HOME: ${{ github.workspace }}/.rustup
       CARGO_HOME: ${{ github.workspace }}/.cargo
@@ -2374,6 +2426,14 @@ jobs:
           bash tool/release/upload_release_assets.sh "$RELEASE_ID" release-record
           build/android-release/otzaria-android.apk build/android-release/otzaria-android.json
 
+      # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
+      # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
+      - name: Attest the uploaded release assets
+        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        uses: ./.github/actions/attest-release-record
+        with:
+          records: release-record
+
       - name: Upload release record
         if: needs.prepare_release.outputs.release_id != ''
         uses: actions/upload-artifact@v7.0.2
@@ -2397,6 +2457,10 @@ jobs:
     if: "!cancelled() && needs.build_android.result == 'success' && needs.build_library_assets.result == 'success'"
     needs: [bump_version, prepare_release, build_android, build_library_assets]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Clone repository
         uses: actions/checkout@v7.0.1
@@ -2485,6 +2549,14 @@ jobs:
           RELEASE_ID: ${{ needs.prepare_release.outputs.release_id }}
         run: bash tool/release/upload_release_assets.sh "$RELEASE_ID" release-record otzaria-android-full*.zip
 
+      # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
+      # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
+      - name: Attest the uploaded release assets
+        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        uses: ./.github/actions/attest-release-record
+        with:
+          records: release-record
+
       - name: Upload release record
         if: needs.prepare_release.outputs.release_id != ''
         uses: actions/upload-artifact@v7.0.2
@@ -2498,6 +2570,10 @@ jobs:
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_macos)"
     needs: [bump_version, prepare_release]
     runs-on: macos-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     env:
       SIGN_MACOS: ${{ github.event_name == 'workflow_dispatch' && secrets.MACOS_SIGNING_P12_BASE64 != '' }}
       # אחסון יציב בתוך ה-workspace כדי למנוע תקלות rename של rustup
@@ -2921,6 +2997,14 @@ jobs:
           bash tool/release/upload_release_assets.sh "$RELEASE_ID" release-record \
             otzaria-macos.dmg otzaria-macos.zip otzaria-macos-full.tar.zst --optional ${optional[@]+"${optional[@]}"}
 
+      # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
+      # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
+      - name: Attest the uploaded release assets
+        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        uses: ./.github/actions/attest-release-record
+        with:
+          records: release-record
+
       - name: Upload release record
         if: needs.prepare_release.outputs.release_id != ''
         uses: actions/upload-artifact@v7.0.2
@@ -2940,6 +3024,10 @@ jobs:
       needs.build_windows.result == 'success'
     needs: [bump_version, prepare_release, build_windows, build_windows_arm64, build_library_assets]
     runs-on: windows-2025
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     env:
       SIGN_WINDOWS: ${{ github.event_name == 'workflow_dispatch' && secrets.WINDOWS_SIGNING_PFX_BASE64 != '' }}
 
@@ -3103,6 +3191,14 @@ jobs:
           [ "$ARM64_RESULT" != success ] || installers+=(installer/otzaria-*-windows_arm64.exe)
           bash tool/release/upload_release_assets.sh "$RELEASE_ID" release-record "${installers[@]}"
 
+      # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
+      # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
+      - name: Attest the uploaded release assets
+        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        uses: ./.github/actions/attest-release-record
+        with:
+          records: release-record
+
       - name: Upload release record
         if: needs.prepare_release.outputs.release_id != ''
         uses: actions/upload-artifact@v7.0.2
@@ -3119,6 +3215,10 @@ jobs:
     if: "!cancelled() && needs.prepare_release.outputs.release_id != '' && needs.build_windows.result == 'success'"
     needs: [bump_version, prepare_release, build_windows, build_windows_arm64]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Clone repository
         uses: actions/checkout@v7.0.1
@@ -3171,6 +3271,14 @@ jobs:
           fi
           bash tool/release/upload_release_assets.sh "$RELEASE_ID" release-record update-packages/*
 
+      # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
+      # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
+      - name: Attest the uploaded release assets
+        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        uses: ./.github/actions/attest-release-record
+        with:
+          records: release-record
+
       - name: Upload release record
         if: always()
         uses: actions/upload-artifact@v7.0.2
@@ -3186,6 +3294,10 @@ jobs:
     if: "!cancelled() && needs.prepare_release.outputs.release_id != '' && needs.build_linux.result == 'success'"
     needs: [bump_version, prepare_release, build_linux]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Clone repository
         uses: actions/checkout@v7.0.1
@@ -3238,6 +3350,14 @@ jobs:
           fi
           bash tool/release/upload_release_assets.sh "$RELEASE_ID" release-record tree-update-packages/*
 
+      # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
+      # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
+      - name: Attest the uploaded release assets
+        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        uses: ./.github/actions/attest-release-record
+        with:
+          records: release-record
+
       - name: Upload release record
         if: always()
         uses: actions/upload-artifact@v7.0.2
@@ -3251,6 +3371,10 @@ jobs:
     if: "!cancelled() && needs.prepare_release.outputs.release_id != '' && needs.build_macos.result == 'success'"
     needs: [bump_version, prepare_release, build_macos]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Clone repository
         uses: actions/checkout@v7.0.1
@@ -3300,6 +3424,14 @@ jobs:
           fi
           bash tool/release/upload_release_assets.sh "$RELEASE_ID" release-record tree-update-packages/*
 
+      # הוכחת מקור הבנייה לקבצים הסופיים שהועלו (כולל חלקי פיצול): מתוך הרשומה, בלי
+      # הורדה חוזרת. כשל כאן חוסם את השחרור. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.
+      - name: Attest the uploaded release assets
+        if: needs.prepare_release.outputs.release_id != '' && vars.ATTESTATIONS != 'off'
+        uses: ./.github/actions/attest-release-record
+        with:
+          records: release-record
+
       - name: Upload release record
         if: always()
         uses: actions/upload-artifact@v7.0.2
@@ -3335,6 +3467,12 @@ jobs:
       url: https://github.com/${{ github.repository }}/releases/tag/${{ needs.prepare_release.outputs.tag }}
     needs: [bump_version, prepare_release, build_windows, build_windows_arm64, build_linux, build_library_assets, build_android, build_android_full, build_macos, build_windows_installer, update_packages_windows, update_packages_linux, update_packages_macos]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      SIGN_RELEASE: ${{ github.event_name == 'workflow_dispatch' && secrets.RELEASE_GPG_PRIVATE_SUBKEY != '' }}
 
     steps:
       - name: Clone repository
@@ -3433,6 +3571,75 @@ jobs:
         run: |
           bash tool/release/upload_release_assets.sh "$RELEASE_ID" "$RUNNER_TEMP/manifest-record" \
             release-files/otzaria-release-manifest.json
+
+      # חתימת ההפצה העצמאית של otzaria.org (docs/security/release-verification.md):
+      # מניפסט נכסים מפורט, חתימות OpenPGP למניפסטים, SHA256SUMS חתום, מפתח ציבורי ו-VERIFY.md.
+      # הכול מרשומות ה-jobs (שם, גודל, sha256) — בלי להוריד את הנכסים. המניפסט הקיים
+      # otzaria-release-manifest.json נשאר כמות שהוא (צרכן: מסייע ההורדה) ומקבל רק .asc.
+      - name: Sign the release manifests and publish the verification files
+        if: env.SIGN_RELEASE == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_GPG_PRIVATE_SUBKEY: ${{ secrets.RELEASE_GPG_PRIVATE_SUBKEY }}
+          RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
+          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
+          SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST: ${{ vars.SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST }}
+          RELEASE_ID: ${{ needs.prepare_release.outputs.release_id }}
+          RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
+          SOURCE_COMMIT: ${{ needs.bump_version.outputs.sha }}
+          TRIGGER_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/release-signing"
+          mkdir -p "$out"
+          cli=(python3 tool/signing/release/cli.py)
+          common=(--repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" --source-commit "$SOURCE_COMMIT"
+                  --trigger-commit "$TRIGGER_COMMIT" --run-id "$GITHUB_RUN_ID" --workflow-ref "$GITHUB_WORKFLOW_REF")
+          records=(release-records "$RUNNER_TEMP/manifest-record")
+          [ -s tool/signing/keys/otzaria-release-signing-key.asc ] \
+            || { echo "::error::tool/signing/keys/otzaria-release-signing-key.asc (the public release key) is missing"; exit 1; }
+
+          # 1. detailed assets manifest, then detached signatures for both manifests
+          "${cli[@]}" build --only manifest --records "${records[@]}" --out "$out" "${common[@]}"
+          to_sign=("$out/otzaria-release-assets.json")
+          if [ -f release-files/otzaria-release-manifest.json ]; then
+            cp release-files/otzaria-release-manifest.json "$out/"
+            to_sign+=("$out/otzaria-release-manifest.json")
+          fi
+          "${cli[@]}" sign "${to_sign[@]}"
+
+          # 2. public key and VERIFY.md; upload the new files and record them
+          cp tool/signing/keys/otzaria-release-signing-key.asc "$out/"
+          "${cli[@]}" verify-doc --repository "$GITHUB_REPOSITORY" --tag "$RELEASE_TAG" --out "$out/VERIFY.md"
+          uploads=("$out/otzaria-release-assets.json" "$out/otzaria-release-assets.json.asc"
+                   "$out/otzaria-release-signing-key.asc" "$out/VERIFY.md")
+          [ ! -f "$out/otzaria-release-manifest.json.asc" ] || uploads+=("$out/otzaria-release-manifest.json.asc")
+          bash tool/release/upload_release_assets.sh "$RELEASE_ID" "$RUNNER_TEMP/signing-record-1" "${uploads[@]}"
+
+          # 3. SHA256SUMS over everything uploaded so far, signed, uploaded
+          records+=("$RUNNER_TEMP/signing-record-1")
+          "${cli[@]}" build --only sums --records "${records[@]}" --out "$out" "${common[@]}"
+          "${cli[@]}" sign "$out/SHA256SUMS"
+          bash tool/release/upload_release_assets.sh "$RELEASE_ID" "$RUNNER_TEMP/signing-record-2" \
+            "$out/SHA256SUMS" "$out/SHA256SUMS.asc"
+          records+=("$RUNNER_TEMP/signing-record-2")
+
+          # 4. what a user will do: verify the signed files against the pinned key
+          "${cli[@]}" verify --dir "$out"
+
+          # 5. every asset in the draft must match the records, as GitHub itself computed it
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" --jq '.[]' | jq -s . > "$RUNNER_TEMP/draft-assets.json"
+          "${cli[@]}" check-draft --records "${records[@]}" --github-assets "$RUNNER_TEMP/draft-assets.json"
+
+      - name: Attest the signed manifests and verification files
+        if: env.SIGN_RELEASE == 'true' && vars.ATTESTATIONS != 'off'
+        uses: ./.github/actions/attest-release-record
+        with:
+          records: |
+            ${{ runner.temp }}/manifest-record
+            ${{ runner.temp }}/signing-record-1
+            ${{ runner.temp }}/signing-record-2
 
       - name: Generate release notes
         env:
