@@ -855,6 +855,32 @@
         "metadata.json"
       ],
       "checked_at": "2026-11-29 22:45:38 UTC"
+    },
+    {
+      "number": 1823,
+      "title": "הוספת שמות מלאים ושנות חיים מאומתים למחברי הקטלוג",
+      "head": "3b73569ca0283fcd64c5e76ca35ebe3fb4d880eb",
+      "baseSha": "408615fd71142365700f785f20d05b16fdc09552",
+      "files": [
+        ".github/data/author_display_details_source.json",
+        ".github/scripts/test_author_display_details.py",
+        ".github/scripts/validate_author_biographies.py",
+        ".github/scripts/validate_author_display_details.py",
+        ".github/workflows/validate-author-biographies.yml",
+        "ForDB/README.md",
+        "author_biographies.json"
+      ],
+      "checked_at": "2026-11-29 23:50 UTC"
+    },
+    {
+      "number": 1822,
+      "title": "תיקון: תולדות תנאים ואמוראים — תולדות תנאים ואמוראים, י, ר' יוחנן",
+      "head": "5bf07dbac07d402d2cd8acfc9c9d7bea72294456",
+      "baseSha": "408615fd71142365700f785f20d05b16fdc09552",
+      "files": [
+        "wikisourceToOtzaria/ספרים/אוצריא/ספרות עזר/תולדות עם ישראל/תולדות תנאים ואמוראים.txt"
+      ],
+      "checked_at": "2026-11-29 23:50 UTC"
     }
   ],
   "errors": []
