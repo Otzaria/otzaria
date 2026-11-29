@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 18:22:46 UTC",
+  "as_of_utc": "2026-11-29 18:33:23 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -5738,7 +5738,7 @@
       "number": 6310,
       "title": "היסטוריה: רענון כותרות לרשומות ישנות עם מספר שורה",
       "url": "https://github.com/Otzaria/otzaria/pull/6310",
-      "head": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
+      "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
       "branch": "codex/6020-resolve-history-location-labels",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -5753,8 +5753,9 @@
       "scope": "Refs6020: display-onlyrefresh ofverifiedofficialbooknumeric historylabels frombreadcrumb; preservesnavigationtarget/anchor andpersonallabels; excludespersonal/attached/explicitversion. Fivefeaturefiles aboveisolated93e support.",
       "review": "WorkerB production andWorkerC fixture reviews clean.",
       "validation": {
-        "head": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
-        "result": "New CI after integrating isolated printing test synchronization commit19e00; C reviewed clean. Historical32featurepasses on ca3 retained separately; current head not yet declared passed.",
+        "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+        "main_run": 46295333927,
+        "result": "External printing regression-control and format delta preserved; C review and actual new-head CI pending.",
         "tests_prepared": 32,
         "printing_cases_to_validate": 11,
         "local_execution_claimed": false
@@ -5764,34 +5765,16 @@
       ],
       "workflows": [
         {
-          "id": 46294530745,
-          "workflow_id": 434462650,
-          "name": "Signing Native Smoke",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46294530742,
-          "workflow_id": 434478326,
-          "name": "Signing Real Artifacts Smoke",
+          "id": 46295334127,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
           "event": "pull_request",
           "status": "completed",
           "conclusion": "success",
           "attempt": 1
         },
         {
-          "id": 46294530719,
-          "workflow_id": 434454107,
-          "name": "Signing Guard",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46294530691,
+          "id": 46295334020,
           "workflow_id": 373160337,
           "name": "Lockfile Guard",
           "event": "pull_request",
@@ -5800,16 +5783,16 @@
           "attempt": 1
         },
         {
-          "id": 46294530672,
-          "workflow_id": 408208406,
-          "name": "Goldens Guard",
+          "id": 46295333983,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
           "event": "pull_request",
           "status": "completed",
           "conclusion": "success",
           "attempt": 1
         },
         {
-          "id": 46294530671,
+          "id": 46295333927,
           "workflow_id": 273936694,
           "name": "Flutter Tests",
           "event": "pull_request",
@@ -5818,7 +5801,25 @@
           "attempt": 1
         },
         {
-          "id": 46294530609,
+          "id": 46295333915,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46295333912,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46295333894,
           "workflow_id": 408208404,
           "name": "UI Baseline Guard",
           "event": "pull_request",
@@ -5827,7 +5828,7 @@
           "attempt": 1
         },
         {
-          "id": 46294528476,
+          "id": 46295330464,
           "workflow_id": 420045994,
           "name": "PR labels",
           "event": "pull_request_target",
@@ -5840,25 +5841,7 @@
       "bad": [],
       "pending": [
         {
-          "id": 46294530745,
-          "workflow_id": 434462650,
-          "name": "Signing Native Smoke",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46294530719,
-          "workflow_id": 434454107,
-          "name": "Signing Guard",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46294530671,
+          "id": 46295333927,
           "workflow_id": 273936694,
           "name": "Flutter Tests",
           "event": "pull_request",
@@ -5881,6 +5864,11 @@
         {
           "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
           "recorded_at": "2026-11-29 18:21:28 UTC"
+        },
+        {
+          "head": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
+          "recorded_at": "2026-11-29 18:30:02 UTC",
+          "status": "CI in progress when externally superseded; Analyze/Linux/signing passed, full current-head success not claimed."
         }
       ],
       "validation_history": [
@@ -5907,6 +5895,13 @@
             "ui_job": 141432351696,
             "resolver_job": 141432351681
           }
+        },
+        {
+          "head": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
+          "result": "New CI after integrating isolated printing test synchronization commit19e00; C reviewed clean. Historical32featurepasses on ca3 retained separately; current head not yet declared passed.",
+          "tests_prepared": 32,
+          "printing_cases_to_validate": 11,
+          "local_execution_claimed": false
         }
       ],
       "current_feature_validation": {
@@ -5929,7 +5924,7 @@
         "scope": "One test-only printing export synchronization and cleanup commit; no production, timeout, workflow or existing assertion change.",
         "peer_review": "Worker C clean"
       },
-      "workflow_inventory_as_of": "2026-11-29 18:21:28 UTC",
+      "workflow_inventory_as_of": "2026-11-29 18:32:50 UTC",
       "external_local_validation_report": {
         "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
         "source": "Externally appended PR body paragraph; preserved by worker A",
@@ -5977,7 +5972,14 @@
             }
           }
         }
-      ]
+      ],
+      "external_delta": {
+        "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+        "scope": "Printing test file only: controlled delayed I/O reply via scheduleMicrotask in widget Zone plus formatting; assertions and _settlePrinting fix preserved;19e00 remains ancestry.",
+        "review": "Worker C requested",
+        "author_attribution": "External actor",
+        "isolated_followup": "A will isolate reviewed delta above19e00 for future consumers without6310 feature ancestry"
+      }
     },
     {
       "repo": "Otzaria/otzaria",
@@ -6541,7 +6543,7 @@
       "number": 6314,
       "title": "חיפוש: תצוגה מקדימה גם כשהחלונית צרה",
       "url": "https://github.com/Otzaria/otzaria/pull/6314",
-      "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
+      "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
       "branch": "codex/6080-narrow-search-preview-wip-20261129",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -6556,9 +6558,9 @@
       "scope": "Preview atnarrowavailablewidth insteadofsilentlyopeningbook; preserveexistingpreviewpreference/actions.20newcases.",
       "review": "WorkerB clean; existingoverlap5740reviewed; new6307menu threshold/querylabelhunk disjointfrompreview/resultsBuilder.",
       "validation": {
-        "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
-        "tests_prepared": 29,
-        "result": "Combined production layout and fixture correction reviewed by B; actual new-head CI in progress.",
+        "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+        "tests_prepared": 31,
+        "result": "External responsive SemanticResultCard delta reviewed; new current-head CI in progress.",
         "local_execution_claimed": false
       },
       "dependencies": [
@@ -6566,16 +6568,7 @@
       ],
       "workflows": [
         {
-          "id": 46292934290,
-          "workflow_id": 373160337,
-          "name": "Lockfile Guard",
-          "event": "pull_request",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46292934268,
+          "id": 46294852601,
           "workflow_id": 434478326,
           "name": "Signing Real Artifacts Smoke",
           "event": "pull_request",
@@ -6584,16 +6577,7 @@
           "attempt": 1
         },
         {
-          "id": 46292934264,
-          "workflow_id": 434462650,
-          "name": "Signing Native Smoke",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46292934251,
+          "id": 46294852597,
           "workflow_id": 273936694,
           "name": "Flutter Tests",
           "event": "pull_request",
@@ -6602,7 +6586,16 @@
           "attempt": 1
         },
         {
-          "id": 46292934221,
+          "id": 46294852590,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46294852586,
           "workflow_id": 408208404,
           "name": "UI Baseline Guard",
           "event": "pull_request",
@@ -6611,7 +6604,16 @@
           "attempt": 1
         },
         {
-          "id": 46292934218,
+          "id": 46294852560,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46294852542,
           "workflow_id": 408208406,
           "name": "Goldens Guard",
           "event": "pull_request",
@@ -6620,7 +6622,7 @@
           "attempt": 1
         },
         {
-          "id": 46292934214,
+          "id": 46294852534,
           "workflow_id": 434454107,
           "name": "Signing Guard",
           "event": "pull_request",
@@ -6629,7 +6631,7 @@
           "attempt": 1
         },
         {
-          "id": 46292931281,
+          "id": 46294851284,
           "workflow_id": 420045994,
           "name": "PR labels",
           "event": "pull_request_target",
@@ -6641,16 +6643,7 @@
       "checks": null,
       "pending": [
         {
-          "id": 46292934264,
-          "workflow_id": 434462650,
-          "name": "Signing Native Smoke",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46292934251,
+          "id": 46294852597,
           "workflow_id": 273936694,
           "name": "Flutter Tests",
           "event": "pull_request",
@@ -6659,7 +6652,16 @@
           "attempt": 1
         },
         {
-          "id": 46292934214,
+          "id": 46294852560,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46294852534,
           "workflow_id": 434454107,
           "name": "Signing Guard",
           "event": "pull_request",
@@ -6694,6 +6696,15 @@
         {
           "head": "168932c789fecf48602257d5812077ac0fc5c379",
           "recorded_at": "2026-11-29 18:04:18 UTC"
+        },
+        {
+          "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
+          "recorded_at": "2026-11-29 18:24:46 UTC",
+          "status": "All applicable CI passed; Ready before external update",
+          "feature_tests_passed": 29,
+          "related_tests_reported": 87,
+          "source": "Worker C actual CI log review",
+          "local_execution_claimed": false
         }
       ],
       "validation_history": [
@@ -6709,9 +6720,17 @@
           "result": "Reviewedimport-onlyfixpublished;actualnewheadCIpending. No localexecutionclaim.",
           "tests_prepared": 20,
           "local_execution_claimed": false
+        },
+        {
+          "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
+          "tests_prepared": 29,
+          "result": "Passed applicable CI and moved Ready; then externally changed.",
+          "local_execution_claimed": false,
+          "new_feature_tests_passed": 29,
+          "related_tests_reported": 87
         }
       ],
-      "workflow_inventory_as_of": "2026-11-29 18:04:18 UTC",
+      "workflow_inventory_as_of": "2026-11-29 18:24:46 UTC",
       "ci_failure_history": [
         {
           "head": "168932c789fecf48602257d5812077ac0fc5c379",
@@ -6753,6 +6772,19 @@
         "production_fix": true,
         "fixture_fixes": true,
         "manual_rerun": false
+      },
+      "external_delta": {
+        "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+        "updated_at": "2026-11-29T18:22:34Z",
+        "scope": "SemanticResultCard changes reference/source-tag Row to Wrap with tooltip;320px added to2preview tests and explicit slide completion barrier;2component screenshots. Existing toolbar and assertions preserved.",
+        "review": "Worker C",
+        "author_attribution": "External actor"
+      },
+      "external_local_validation_report": {
+        "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+        "scope": "256local tests and6307 integration reported in externally rewritten PR body",
+        "our_local_execution_claimed": false,
+        "actual_our_validation": "Wait for applicable current-head GitHubCI"
       }
     },
     {
@@ -6760,7 +6792,7 @@
       "number": 6319,
       "title": "קורא: שמירת רוחב הטקסט לכל ספר (#6195)",
       "url": "https://github.com/Otzaria/otzaria/pull/6319",
-      "head": "d256b3f2515ccd7067669546e521734c315020f8",
+      "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
       "branch": "codex/6195-per-book-text-width-wip",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -6775,51 +6807,51 @@
       "scope": "Refs6195: per-book text width only; other per-book settings outside this change.",
       "review": "Worker C reviewed9production files and4fixtures; owner inspected45overlapping files across18open heads, including6294 slot interaction.",
       "validation": {
-        "head": "d256b3f2515ccd7067669546e521734c315020f8",
-        "result": "First actual CI in progress; no local execution claimed.",
-        "local_execution_claimed": false,
+        "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
+        "result": "Exact5file formatter correction reviewed by C; current-head CI in progress. Prior34feature-file tests and fullFlutter passed on d256.",
         "tests_prepared": 19,
         "net_new_tests": 18,
-        "preserved_existing_control": 1,
-        "groups": {
-          "persistence_policy_slider": 6,
-          "preferences_preserved": 4,
-          "combined_foreign_preview": 5,
-          "page_shape": 4
-        },
-        "feature_blobs": 13,
-        "feature_blobs_match_reviewed": true
+        "local_execution_claimed": false
       },
       "workflows": [
         {
-          "id": 46293718321,
-          "workflow_id": 420045994,
-          "name": "PR labels",
-          "event": "pull_request_target",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46293718237,
-          "workflow_id": 420045982,
-          "name": "Automerge",
-          "event": "pull_request_target",
-          "status": "completed",
-          "conclusion": "skipped",
-          "attempt": 1
-        },
-        {
-          "id": 46293717967,
-          "workflow_id": 373160337,
-          "name": "Lockfile Guard",
+          "id": 46295749842,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
           "event": "pull_request",
-          "status": "completed",
-          "conclusion": "success",
+          "status": "queued",
+          "conclusion": null,
           "attempt": 1
         },
         {
-          "id": 46293717850,
+          "id": 46295749791,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46295749747,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46295749733,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46295749732,
           "workflow_id": 408208404,
           "name": "UI Baseline Guard",
           "event": "pull_request",
@@ -6828,7 +6860,16 @@
           "attempt": 1
         },
         {
-          "id": 46293717840,
+          "id": 46295749715,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46295749708,
           "workflow_id": 408208406,
           "name": "Goldens Guard",
           "event": "pull_request",
@@ -6837,96 +6878,69 @@
           "attempt": 1
         },
         {
-          "id": 46293687972,
-          "workflow_id": 434454107,
-          "name": "Signing Guard",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46293687931,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46293687906,
-          "workflow_id": 408657591,
-          "name": "Reporting QA",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46293687873,
+          "id": 46295749705,
           "workflow_id": 434478326,
           "name": "Signing Real Artifacts Smoke",
           "event": "pull_request",
-          "status": "in_progress",
+          "status": "queued",
           "conclusion": null,
-          "attempt": 2
+          "attempt": 1
         },
         {
-          "id": 46293687859,
-          "workflow_id": 434462650,
-          "name": "Signing Native Smoke",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
+          "id": 46295747274,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
         }
       ],
       "pending": [
         {
-          "id": 46293687972,
+          "id": 46295749842,
           "workflow_id": 434454107,
           "name": "Signing Guard",
           "event": "pull_request",
-          "status": "in_progress",
+          "status": "queued",
           "conclusion": null,
-          "attempt": 2
+          "attempt": 1
         },
         {
-          "id": 46293687931,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46293687906,
+          "id": 46295749791,
           "workflow_id": 408657591,
           "name": "Reporting QA",
           "event": "pull_request",
-          "status": "in_progress",
+          "status": "queued",
           "conclusion": null,
-          "attempt": 2
+          "attempt": 1
         },
         {
-          "id": 46293687873,
-          "workflow_id": 434478326,
-          "name": "Signing Real Artifacts Smoke",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46293687859,
+          "id": 46295749747,
           "workflow_id": 434462650,
           "name": "Signing Native Smoke",
           "event": "pull_request",
-          "status": "in_progress",
+          "status": "queued",
           "conclusion": null,
-          "attempt": 2
+          "attempt": 1
+        },
+        {
+          "id": 46295749733,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46295749705,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
         }
       ],
       "bad": [],
@@ -6979,14 +6993,71 @@
         "review_by": "Worker B",
         "finding": "All9 per-book-width hunks retain exact context against external Bloc/Event/Combined changes; no current-head change required. No actual merge claimed."
       },
-      "actual_job_failure": {
+      "current_feature_validation": {
         "head": "d256b3f2515ccd7067669546e521734c315020f8",
-        "run": 46293687906,
-        "job": 141442990394,
-        "scope": "Reporting QA formatter failure in5files after846reporting tests completed.",
-        "fix_plan": "Apply exact formatter diff from CI log, including existing base subtitle line known from6204. No behavior/assertion change. Peer-review whitespace patch; collect remaining Flutter results before head update.",
-        "status": "Owner preparing exact patch"
-      }
+        "feature_file_tests_passed": 34,
+        "width_scenarios_passed": 19,
+        "net_new_cases": 18,
+        "existing_printing_cases_passed": 10,
+        "source": "Worker B actual completed GitHubCI logs",
+        "local_execution_claimed": false
+      },
+      "previous_heads": [
+        {
+          "head": "d256b3f2515ccd7067669546e521734c315020f8",
+          "recorded_at": "2026-11-29 18:32:50 UTC",
+          "feature_proof": {
+            "head": "d256b3f2515ccd7067669546e521734c315020f8",
+            "feature_file_tests_passed": 34,
+            "width_scenarios_passed": 19,
+            "net_new_cases": 18,
+            "existing_printing_cases_passed": 10,
+            "source": "Worker B actual completed GitHubCI logs",
+            "local_execution_claimed": false
+          }
+        }
+      ],
+      "validation_history": [
+        {
+          "head": "d256b3f2515ccd7067669546e521734c315020f8",
+          "result": "First actual CI in progress; no local execution claimed.",
+          "local_execution_claimed": false,
+          "tests_prepared": 19,
+          "net_new_tests": 18,
+          "preserved_existing_control": 1,
+          "groups": {
+            "persistence_policy_slider": 6,
+            "preferences_preserved": 4,
+            "combined_foreign_preview": 5,
+            "page_shape": 4
+          },
+          "feature_blobs": 13,
+          "feature_blobs_match_reviewed": true
+        }
+      ],
+      "ci_failure_history": [
+        {
+          "head": "d256b3f2515ccd7067669546e521734c315020f8",
+          "run": 46293687906,
+          "job": 141442990394,
+          "scope": "Reporting QA formatter failure in5files after846reporting tests completed.",
+          "fix_plan": "Apply exact formatter diff from CI log, including existing base subtitle line known from6204. No behavior/assertion change. Peer-review whitespace patch; collect remaining Flutter results before head update.",
+          "status": "Owner preparing exact patch",
+          "reviewed_fix": {
+            "commit": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
+            "review_by": "Worker C",
+            "review_status": "clean",
+            "scope": "Five exact formatter output blobs; no behavior or assertion change",
+            "status": "Publishing after complete Flutter success"
+          }
+        }
+      ],
+      "repair_update": {
+        "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
+        "scope": "Exact CI formatter changes only in5files, no behavioral/assertion change",
+        "peer_review": "Worker C clean"
+      },
+      "workflow_inventory_as_of": "2026-11-29 18:32:50 UTC"
     }
   ],
   "initial_issue_snapshot": [
@@ -13972,8 +14043,8 @@
       "url": "https://github.com/Otzaria/otzaria/commit/3b367843cbaaef5c52fd99338b0efb3deabb5267",
       "note": "Evidence formatting repaired; no source-code mutation.",
       "contents_note": "6273/6210 Ready with final evidence;6298ff8076;6112 unpub WIP due external ownership;4453 WIP2784e149, tests in progress, noPR.",
-      "latest_commit": "938ade946006f65f245f8390aaadfbd5c59a0468",
-      "latest_url": "https://github.com/Otzaria/otzaria/commit/938ade946006f65f245f8390aaadfbd5c59a0468"
+      "latest_commit": "b117445b5e8287823e351323dfb65ad6e527d113",
+      "latest_url": "https://github.com/Otzaria/otzaria/commit/b117445b5e8287823e351323dfb65ad6e527d113"
     },
     "worker_c": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
@@ -14003,7 +14074,7 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 18:22:46 UTC",
+    "as_of": "2026-11-29 18:33:23 UTC",
     "managed_total": 56,
     "open_ready": 34,
     "open_draft": 3,
@@ -14013,17 +14084,17 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6310,
-        "head": "01f96b1c37d0c01538ef9a4010db4d4294943f64"
+        "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6314,
-        "head": "0e606e48b4cd25fc440a4beed26b59c525017c33"
+        "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6319,
-        "head": "d256b3f2515ccd7067669546e521734c315020f8"
+        "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f"
       }
     ],
     "no_configured_checks": [
@@ -14324,16 +14395,19 @@
       "status": "Updated WIP backed up, publication follows6310 CI repair",
       "review": "Production and54testcases reviewed clean statically; cleanup correction included; no execution claim.",
       "local_execution_claimed": false,
-      "latest_head_prefix": "81eab",
       "tests_prepared": 54,
       "tests_executed_claimed": false,
       "overlap6319": "SharedallKeys support identical; textMaxWidthForBook separate from navigation preferences."
     },
     "worker_b_4614": {
-      "head": "f9223e923a4f032dca57957bf83ac53f1e2e967a",
+      "head": "8e025d78ba66847a188245bfd26d0951f8c046c8",
       "status": "WIP backed up after C review; no PR; after6311 and6195.",
       "scope": "Link-target report draft with captured PDF source/list and shared neutral DTO.",
-      "external_6320_check": "Only catalog overlap; all6 new report keys absent from external ARB. Note regeneration at integration, no actual merge claimed."
+      "external_6320_check": "Only catalog overlap; all6 new report keys absent from external ARB. Note regeneration at integration, no actual merge claimed.",
+      "printing_support": "19e00a16531e7121cfbf146af42b7857e974dff3",
+      "printing_blob_prefix": "676b4863",
+      "scope_preserved": "31report tests and production unchanged, no6310feature ancestry",
+      "local_execution_claimed": false
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
@@ -16494,16 +16568,15 @@
     },
     "late_discovered": 3,
     "late_triage_completed": 3,
-    "total_preflight_completed": 235,
+    "total_preflight_completed": 236,
     "late_pending": [],
     "continuing_pending": [
-      2835,
-      4394,
-      6293,
-      6303,
-      6308,
       6317,
-      6318
+      6293,
+      6318,
+      6308,
+      6303,
+      2835
     ]
   },
   "seforim_pr_file_coverage": {
@@ -20910,9 +20983,9 @@
     "method": "Latest workflow per workflow_id+event after created_at descending then id descending; metadata audit of previously validated unchanged Ready heads. No workflow reruns."
   },
   "latest_file_coverage": {
-    "as_of": "2026-11-29 18:21:28 UTC",
-    "full_inventory_as_of": "2026-11-29 18:17:05 UTC",
-    "count": 79,
+    "as_of": "2026-11-29 18:32:50 UTC",
+    "full_inventory_as_of": "2026-11-29 18:27:52 UTC",
+    "count": 80,
     "repo": "Otzaria/otzaria",
     "evidence_path": "docs/issue-evidence/batch-20261129/pr-file-coverage-live.json",
     "evidence_branch": "codex/evidence-recovery-20261129-094923",
@@ -20946,6 +21019,14 @@
       "status": "scope_check_pending_worker_c",
       "discovered_at": "2026-11-29 18:18:23 UTC",
       "note": "C to inspect own6288 reader overlap; B to inspect relevant6195/4614 overlap. No change to tested heads merely for overlap."
+    },
+    "2830": {
+      "repo": "Otzaria/otzaria",
+      "pr": 6322,
+      "head": "7376103f798b8f50b87b3099fdeea45d8748c38e",
+      "title": "שמירת קבוצות זמינה גם בסינון ובתיקיות",
+      "status": "scope_check_pending_worker_c",
+      "discovered_at": "2026-11-29 18:30:02 UTC"
     },
     "3671": {
       "pr": 6307,
@@ -20989,8 +21070,13 @@
       "url": "https://github.com/Otzaria/otzaria/issues/4394",
       "comments": 2,
       "owner": "worker_b",
-      "status": "preflight_pending_after_active_ci",
-      "discovered_at": "2026-11-29 17:57:46 UTC"
+      "status": "maintainer_product_decision_pending",
+      "discovered_at": "2026-11-29 17:57:46 UTC",
+      "finding": "Prior5691 closed without merge. Uniform commentator marker style explicitly rejected; distinct per-commentator styling needs decision. Do not restore rejected uniform option.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/pull/5691#issuecomment-7256439741"
+      ],
+      "preflight_complete": true
     },
     "6293": {
       "number": 6293,
@@ -21036,8 +21122,10 @@
       "url": "https://github.com/Otzaria/otzaria/issues/6318",
       "comments": 0,
       "owner": "worker_b",
-      "status": "preflight_pending_after_active_ci",
-      "discovered_at": "2026-11-29 17:57:46 UTC"
+      "status": "scoped_candidate_reproduction_pending",
+      "discovered_at": "2026-11-29 17:57:46 UTC",
+      "finding": "Per-tab commentator font size, distinct from6195 per-book text width and6033 marker visibility. Open/unassigned; only7260378571 uncertain comment, no research.",
+      "preflight_complete": false
     }
   },
   "live_issue_refresh": {
@@ -21061,7 +21149,7 @@
       "branch": "codex/ci-printing-export-profile-wait-20261129",
       "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "peer_review": "Worker C clean",
-      "status": "CI in progress on6310/01f; no success claim yet",
+      "status": "Exact external delayed-I/O regression blob isolated without6310feature; current6310CI still running. No current success claim.",
       "purpose": "Fix demonstrated shared export-test deadlock; test-only synchronization and cleanup",
       "cases_to_validate": 11,
       "planned_consumers": [
@@ -21069,7 +21157,11 @@
         5518,
         4614
       ],
-      "ready_heads_unchanged": true
+      "ready_heads_unchanged": true,
+      "latest_commit": "e464da68852c41ddd78efb40a78596de821b0427",
+      "parent": "19e00a16531e7121cfbf146af42b7857e974dff3",
+      "blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
+      "external_source": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f"
     }
   }
 }
