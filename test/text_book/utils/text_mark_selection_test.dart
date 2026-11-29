@@ -220,6 +220,20 @@ void main() {
     expect(_markedText(_renderLine(state, 40)), isEmpty);
   });
 
+  test('הגבלת העתקה חלה על מקטעים שמחוברים ברווח בקריאה רציפה', () {
+    final content = [for (var i = 0; i < 42; i++) 'פסקה $i סיום'];
+    final selected = _selection(
+      content,
+      content.join(' '),
+      last: 41,
+      protection: const BookProtection(level: 2),
+      column: 0,
+    );
+    expect(selected.text, content.take(40).join(' '));
+    expect(selected.range?.endLine, 39);
+    expect(selected.range?.endOffset, content[39].characters.length);
+  });
+
   for (final source in [
     BookSource.official,
     BookSource.user,
