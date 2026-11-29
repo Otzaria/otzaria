@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 22:13:31 UTC",
+  "as_of_utc": "2026-11-29 22:16:41 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -25475,6 +25475,223 @@
           }
         ]
       }
+    },
+    "plugin_groups_handler_drain": {
+      "commit": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "branch": "codex/ci-plugin-groups-handler-drain-20261129",
+      "path": "test/plugins/storage/plugin_system_database_groups_test.dart",
+      "blob": "3cb56ba37a82a7c379397164e64c37629cb4a82d",
+      "actual_tests": {
+        "count": 26,
+        "first_attempt": true,
+        "job": 141505228988,
+        "run": 46313532358,
+        "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d",
+        "started_at": "2026-11-29T21:49:22Z",
+        "finished_at": "2026-11-29T21:49:23Z",
+        "source": "worker_b complete job logs; root job metadata and exact delta check"
+      },
+      "scope": "One isolated fixture file above27support; component evidence only, not a full-head CI pass claim",
+      "root_proof": {
+        "as_of": "2026-11-29 22:15:40 UTC",
+        "delta": {
+          "total_commits": 1,
+          "files": [
+            {
+              "path": "test/plugins/storage/plugin_system_database_groups_test.dart",
+              "sha": "3cb56ba37a82a7c379397164e64c37629cb4a82d",
+              "status": "modified"
+            }
+          ]
+        },
+        "cumulative": {
+          "files": [
+            {
+              "path": "docs/plugin-sdk/spec.json",
+              "sha": "97c8d5d28ebc919340d93a945f97326e7eb75cd7"
+            },
+            {
+              "path": "lib/app_scope/external_activation_service.dart",
+              "sha": "1c95fea60cee4c8b87836b621c4b2e57bc61708e"
+            },
+            {
+              "path": "lib/settings/engine/settings_repository.dart",
+              "sha": "25aa4cb78c0999f37cf7ca48b76ec945b450f12e"
+            },
+            {
+              "path": "test/app_scope/external_activation_service_test.dart",
+              "sha": "f218d65ba0bc3cfe5adccd5673cdcb6e89b3f7d2"
+            },
+            {
+              "path": "test/find_ref/find_ref_personal_books_refresh_test.dart",
+              "sha": "460e6346d018b0da4cb0e18c05891353facec729"
+            },
+            {
+              "path": "test/installer/download_assistant_linux_workflow_test.dart",
+              "sha": "87ab14916e3071c1a33687e5c4e17a12551888b4"
+            },
+            {
+              "path": "test/installer/download_assistant_macos_workflow_test.dart",
+              "sha": "f1dd4279b4c7e7d9132846c6b866f71a6a6751cd"
+            },
+            {
+              "path": "test/installer/installer_scripts_test.dart",
+              "sha": "fe62460861a8133e0ccd2272686e4b395884a402"
+            },
+            {
+              "path": "test/installer/release_packaging_test.dart",
+              "sha": "ed9c7c5f76a41a617b1876631fa1c973144bd05a"
+            },
+            {
+              "path": "test/navigation/main_window_attached_book_reveal_test.dart",
+              "sha": "92b700cc2c7d6e586c96cf67c956b630e52f3f25"
+            },
+            {
+              "path": "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+              "sha": "d8b652c800cce401c70e427051e8fb6e8c933490"
+            },
+            {
+              "path": "test/plugins/storage/plugin_system_database_groups_test.dart",
+              "sha": "3cb56ba37a82a7c379397164e64c37629cb4a82d"
+            },
+            {
+              "path": "test/printing/printing_screen_export_profile_test.dart",
+              "sha": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec"
+            },
+            {
+              "path": "test/release/android_release_workflow_test.dart",
+              "sha": "7c7c0bcf5388511cea8468f38770197639bd5e10"
+            },
+            {
+              "path": "test/release/release_draft_workflow_test.dart",
+              "sha": "ec34d2093e0fa682f16579177c1ca70306c309d6"
+            },
+            {
+              "path": "test/release/update_packages_workflow_test.dart",
+              "sha": "e73453e7fa73357346d04670b3bdbe5b7d2192c4"
+            },
+            {
+              "path": "test/settings/engine/settings_repository_all_keys_test.dart",
+              "sha": "8d0989e09a641f32b58c2766e1467af1fc165687"
+            },
+            {
+              "path": "tool/perf_probe/run_installed_pdf_ios.py",
+              "sha": "bf13f731548da74480f64f463f5df85efc6183c8"
+            },
+            {
+              "path": "tool/perf_probe/run_installed_plugin_android.py",
+              "sha": "457a32f3ebd71b56fe92c3114cdb2e360ae5ad31"
+            },
+            {
+              "path": "tool/perf_probe/test_installed_pdf_ios.py",
+              "sha": "115b2405089641372d03725edb0d1ef73203077e"
+            },
+            {
+              "path": "tool/perf_probe/test_installed_plugin_android.py",
+              "sha": "a4ec1fc72141f57717a6bbc362824b9f17607754"
+            },
+            {
+              "path": "tool/signing/linux/sign_rpm.sh",
+              "sha": "4592b56b3e44d90f67d8c71d6e66d2f55e7be564"
+            },
+            {
+              "path": "tool/signing/providers/openpgp.py",
+              "sha": "6cb5cc8764f9246bdf044a3919fae75d4c5cffe1"
+            },
+            {
+              "path": "tool/signing/scripts/new_macos_identity.sh",
+              "sha": "faa730409f697974baf8d242a91ac0cd0932c11a"
+            },
+            {
+              "path": "tool/signing/tests/test_openpgp_paths.py",
+              "sha": "307bc4c296d6bf4a08d09f9779c92edf5978a3cc"
+            },
+            {
+              "path": "tool/signing/tests/test_release_signing.py",
+              "sha": "871802a8060f80414267b406bd83a33e91d57b8d"
+            },
+            {
+              "path": "tool/signing/tests/test_rpm_verification_status.py",
+              "sha": "a615597a2f8100a49bd3734841b13ffea9f7dc01"
+            },
+            {
+              "path": "tool/signing/tests/test_workflow_wiring.py",
+              "sha": "eb3407b91745f019cbd9148d051db28aca9133fd"
+            }
+          ],
+          "count": 28
+        },
+        "job": {
+          "id": 141505228988,
+          "name": "Test (shard 2/5)",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-11-29T21:41:58Z",
+          "completed_at": "2026-11-29T21:56:37Z",
+          "steps": [
+            {
+              "name": "Set up job",
+              "conclusion": "success"
+            },
+            {
+              "name": "Checkout code",
+              "conclusion": "success"
+            },
+            {
+              "name": "Setup Flutter",
+              "conclusion": "success"
+            },
+            {
+              "name": "Install dependencies",
+              "conclusion": "success"
+            },
+            {
+              "name": "Cache native build hook output",
+              "conclusion": "success"
+            },
+            {
+              "name": "Generate settings search index",
+              "conclusion": "success"
+            },
+            {
+              "name": "Generate settings translation catalog",
+              "conclusion": "success"
+            },
+            {
+              "name": "Fetch the SeforimLibrary line dictionary (pinned)",
+              "conclusion": "success"
+            },
+            {
+              "name": "Run tests (with retry on failure)",
+              "conclusion": "success"
+            },
+            {
+              "name": "Report zstd codec tests",
+              "conclusion": "success"
+            },
+            {
+              "name": "Upload test timings",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Cache native build hook output",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Setup Flutter",
+              "conclusion": "success"
+            },
+            {
+              "name": "Post Checkout code",
+              "conclusion": "success"
+            },
+            {
+              "name": "Complete job",
+              "conclusion": "success"
+            }
+          ]
+        }
+      }
     }
   },
   "website_pr_file_coverage": {
@@ -25629,10 +25846,10 @@
     "consolidated_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46"
   },
   "managed_metadata_audit_latest": {
-    "as_of": "2026-11-29 21:59:41 UTC",
+    "as_of": "2026-11-29 22:14:42 UTC",
     "managed_total": 66,
     "open_counts": {
-      "Otzaria/otzaria": 99,
+      "Otzaria/otzaria": 100,
       "Otzaria/otzaria-library": 84,
       "Otzaria/Otzaria_Website": 18,
       "Otzaria/SeforimLibrary": 3,
@@ -25640,6 +25857,6 @@
       "Otzaria/LinkerToOtzaria": 0
     },
     "drift": [],
-    "method": "Fresh open PR inventory compared with all managed open rows; no unexpected head/Draft changes"
+    "method": "Full paginated fresh open PR metadata; no unexpected managed head/Draft transitions"
   }
 }
