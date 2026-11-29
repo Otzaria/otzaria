@@ -54,6 +54,17 @@ def parse_record(document: object, source: str) -> list[Asset]:
     return assets
 
 
+def record_files(record_dirs: Iterable[Path]) -> list[Path]:
+    return [path for directory in record_dirs for path in sorted(Path(directory).rglob(RECORD_FILE))]
+
+
+def read_record(path: Path) -> list[Asset]:
+    try:
+        return parse_record(json.loads(path.read_text(encoding="utf-8")), str(path))
+    except (OSError, ValueError) as error:
+        raise SigningError(f"{path}: cannot read release record ({error})") from error
+
+
 def load_records(record_dirs: Iterable[Path]) -> list[Asset]:
     """All assets of every record under the given directories (recursively), de-duplicated.
 
@@ -61,24 +72,18 @@ def load_records(record_dirs: Iterable[Path]) -> list[Asset]:
     FULL package's parts may be re-reported on a re-run): identical entries merge; the
     same name with a different digest or size is an error."""
     merged: dict[str, Asset] = {}
-    found = 0
-    for directory in record_dirs:
-        for path in sorted(Path(directory).rglob(RECORD_FILE)):
-            found += 1
-            try:
-                document = json.loads(path.read_text(encoding="utf-8"))
-            except ValueError as error:
-                raise SigningError(f"{path}: not valid JSON ({error})") from error
-            for asset in parse_record(document, str(path)):
-                previous = merged.get(asset.name)
-                if previous and previous != asset:
-                    raise SigningError(
-                        f"{asset.name} is reported with two different contents "
-                        f"({previous.sha256[:12]} vs {asset.sha256[:12]}): refusing to sign an ambiguous release"
-                    )
-                merged[asset.name] = asset
-    if found == 0:
+    paths = record_files(record_dirs)
+    if not paths:
         raise SigningError("no release record (uploaded-assets.json) found")
+    for path in paths:
+        for asset in read_record(path):
+            previous = merged.get(asset.name)
+            if previous and previous != asset:
+                raise SigningError(
+                    f"{asset.name} is reported with two different contents "
+                    f"({previous.sha256[:12]} vs {asset.sha256[:12]}): refusing to sign an ambiguous release"
+                )
+            merged[asset.name] = asset
     return sorted(merged.values(), key=lambda a: a.name)
 
 

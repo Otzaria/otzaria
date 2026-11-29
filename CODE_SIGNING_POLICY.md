@@ -38,5 +38,6 @@ Windows ו-macOS הן **עצמאיות**: הן מזהות את המפרסם מו
 [`docs/security/key-management.md`](docs/security/key-management.md) ·
 [`docs/security/release-verification.md`](docs/security/release-verification.md).
 
-> **Status:** infrastructure stage. Production keys have not been created yet and
-> releases are not yet signed by this scheme.
+> **Status:** the signing infrastructure, verification gate and in-app update verification are implemented.
+> Production keys have not been created yet, so releases are **not yet signed by this scheme**; the pipeline
+> runs in report-only mode until then (`docs/security/OWNER-ACTIONS.md`).

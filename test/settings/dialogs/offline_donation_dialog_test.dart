@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/connectivity_status_service.dart';
 import 'package:otzaria/settings/tabs/about_settings_tab.dart';
@@ -28,7 +29,7 @@ class _RecordingUrlLauncher extends UrlLauncherPlatform
 }
 
 void main() {
-  const donationUrl = 'https://nedar.im/ezOd';
+  const donationUrl = 'https://nedar.im/7019807';
   final originalService = ConnectivityStatusService.instance;
   late _RecordingUrlLauncher launcher;
 
@@ -71,12 +72,45 @@ void main() {
 
       expect(find.text('תרומה בנדרים+'), findsOneWidget);
       expect(find.text('ניתן לתרום מכל מכשיר בנדרים+'), findsOneWidget);
-      expect(find.text('קרן צרכי הרבים - קרנות'), findsOneWidget);
-      expect(find.text('7001976'), findsOneWidget);
-      expect(find.text('אוצריא - מאגר תורני חינמי (146)'), findsOneWidget);
+      expect(find.text('אוצריא - סעיף 46'), findsOneWidget);
+      expect(find.text('7019807'), findsOneWidget);
+      expect(find.text('קטגוריה:'), findsNothing);
+      expect(find.text('7001976'), findsNothing);
+      expect(find.text('קרן צרכי הרבים - קרנות'), findsNothing);
+      expect(find.text('אוצריא - מאגר תורני חינמי (146)'), findsNothing);
       expect(find.text(donationUrl), findsOneWidget);
       expect(find.text('העתק פרטים'), findsOneWidget);
       expect(launcher.launched, isEmpty);
+    });
+
+    testWidgets('העתקת פרטים כוללת רק את פרטי הקופה החדשה', (tester) async {
+      String? copiedText;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiedText = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+      useConnectivity(offlineMode: false, hasNetwork: false);
+
+      await tapDonate(tester);
+      final copyButton = find.text('העתק פרטים');
+      await tester.ensureVisible(copyButton);
+      await tester.pumpAndSettle();
+      await tester.tap(copyButton);
+      await tester.pumpAndSettle();
+
+      expect(copiedText, isNotNull);
+      expect(copiedText, contains('אוצריא - סעיף 46'));
+      expect(copiedText, contains('7019807'));
+      expect(copiedText, contains(donationUrl));
+      expect(copiedText, isNot(contains('7001976')));
+      expect(copiedText, isNot(contains('קטגוריה:')));
+      expect(copiedText, isNot(contains('קרן צרכי הרבים')));
     });
 
     testWidgets('לחיצה על הקישור בחלונית פותחת את דף התרומה', (tester) async {
@@ -97,7 +131,7 @@ void main() {
       await tapDonate(tester);
 
       expect(find.text('תרומה בנדרים+'), findsOneWidget);
-      expect(find.text('7001976'), findsOneWidget);
+      expect(find.text('7019807'), findsOneWidget);
     });
 
     testWidgets('עם חיבור לאינטרנט — נפתח דף התרומה בלי חלונית', (

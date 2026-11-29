@@ -5,7 +5,29 @@
 `tool/release/*`, `installer/*.iss` ו-workflows ההפצה לחנויות. הוא מתעד את
 **המצב לפני החתימה** ואת היעד; עמודת "סטטוס" תתעדכן בכל PR.
 
-> מקרא סטטוס: ⬜ טרם בוצע · 🟦 מוכן בתשתית (PR 1) · ✅ מיושם ונבדק
+> מקרא סטטוס: ⬜ לא בוצע / מחוץ להיקף · ⚠️ חלקי · ✅ מיושם (ראה עמודת "נבדק בפועל")
+
+## סטטוס מימוש (אחרי PR 5)
+
+| תוצר / מערכת | חתימה מקומית | כיסוי במניפסט חתום | Attestation | אימות בבנייה | אימות בתוכנה | נבדק בפועל |
+|---|---|---|---|---|---|---|
+| Windows: `otzaria.exe`, DLL של אוצריא, `otzaria_updater.exe` | ✅ `sign_tree.ps1` (לא דורס ספק; `flutter_windows.dll` מוחרג) | ✅ | ✅ (דרך הארכיון/מתקין) | ✅ `verify_signatures.ps1` | ✅ | ✅ עץ אמיתי 0.9.98.3 |
+| Windows: מתקינים (FULL/רגיל, x64/ARM64), מסייע הורדה, uninstaller | ✅ Inno `SignTool` + `SignedUninstaller` (`#ifdef SignInstaller`) | ✅ | ✅ | ✅ | ✅ | ✅ Inno אמיתי + uninstaller |
+| Windows: ZIP נייד | ✅ הבינאריים לפני הארכוב | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Windows: MSIX | ⬜ לא שונה (חתימת החנות) | — | — | — | — | — |
+| macOS: `.app` (+ frameworks, `zstd`, atomic-swap, ONNX) | ✅ `sign_app.sh` מבפנים החוצה; ad-hoc כברירת מחדל | ✅ | ✅ | ✅ `verify_app.sh` | ✅ | ✅ app אמיתי |
+| macOS: DMG, ZIP עדכון, FULL, מסייע | ✅ DMG ומסייע נחתמים; ZIP/FULL מכוסים במניפסט | ✅ | ✅ | ✅ | ✅ | ⚠️ ZIP round-trip ✅; DMG בדיקה סינתטית |
+| macOS: Developer ID / Notarization | ⬜ מוכן לעתיד (ממשק ספק) | — | — | — | — | — |
+| Linux: RPM | ✅ `sign_rpm.sh` (תת-מפתח) | ✅ | ✅ | ✅ `rpmkeys` | ✅ | ✅ ×3 + RPM אמיתי |
+| Linux: DEB, tar.zst (FULL), מסייע | חתימה חיצונית דרך `SHA256SUMS.asc` | ✅ | ✅ | ✅ | ✅ | ✅ (מניפסט) |
+| Android: APK | המפתח הקיים (Gradle) — **לא שונה** | ✅ | ✅ | ✅ apksigner + קריאה עצמאית | — | ✅ APK אמיתי מול ה-keyring |
+| Android: FULL | ה-APK שבפנים מאומת וזהה | ✅ | ✅ | ✅ `verify-android-zip` | — | ✅ |
+| Android: AAB (Play) | ⬜ מסלול חנות, לא שונה | — | — | — | — | — |
+| חלקי ספרייה/אינדקס, חלקי FULL מפוצלים, חבילות עדכון, סמלים | — | ✅ (`SHA256SUMS` + מניפסט נכסים) | ✅ (על החלק הסופי) | ✅ `check-draft` | ✅ (עדכונים) | ✅ (רכיבים) |
+| `otzaria-release-manifest.json` | — (נשאר כפי שהיה) | `.asc` | ✅ | ✅ | ✅ | ✅ |
+| `SHA256SUMS`, `*.asc`, מפתח, `VERIFY.md`, מניפסט נכסים | OpenPGP | (SHA256SUMS עצמו מוחרג) | ✅ | ✅ שער | ✅ | ✅ |
+
+"נבדק בפועל" = רכיב הורץ על runner/תוצר אמיתי (ראה `signing-test-report.md`); שחרור שלם אחד מקצה לקצה טרם הורץ.
 
 ## ממצאים מבניים שמשפיעים על התכנון
 
