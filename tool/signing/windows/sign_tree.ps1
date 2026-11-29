@@ -32,20 +32,6 @@ $signFile = Join-Path $PSScriptRoot 'sign_file.ps1'
 $policy = Read-ComponentPolicy -Path $PolicyFile
 $ours = $env:WINDOWS_SIGNING_THUMBPRINT
 
-<<<<<<< upstream/dev
-$files = @(Get-ChildItem -LiteralPath $Root -Recurse -File | Where-Object { $Extensions -contains $_.Extension.ToLowerInvariant() })
-$toSign = @(); $already = @(); $excluded = @()
-foreach ($f in $files) {
-  if ($Exclude -contains $f.Name.ToLowerInvariant()) { $excluded += $f; continue }
-  $sig = Get-AuthenticodeSignature -LiteralPath $f.FullName
-  if ($sig.Status -eq 'NotSigned') { $toSign += $f }
-  elseif ($sig.Status -eq 'NotSupportedFileFormat') { throw "$($f.FullName) does not have a verifiable PE format." }
-  else { $already += $f }
-}
-Write-Host "Windows signing in ${Root}: $($files.Count) PE files, $($toSign.Count) to sign, $($already.Count) already signed, $($excluded.Count) excluded"
-foreach ($f in $excluded) { Write-Host "  excluded: $($f.FullName.Substring($Root.Length + 1))" }
-foreach ($f in $already) { Write-Host "  kept vendor signature: $($f.FullName.Substring($Root.Length + 1))" }
-=======
 $toSign = @(); $kept = @(); $left = @(); $problems = @()
 foreach ($c in @(Get-TreeCandidates -Root $Root -Policy $policy)) {
   if (-not $c.IsPe) {
@@ -64,7 +50,6 @@ if ($problems.Count -gt 0) {
   $problems | ForEach-Object { Write-Host "::error::$_" }
   throw "Windows signing aborted: $($problems.Count) file(s) violate components.json, nothing was signed."
 }
->>>>>>> f259ec1fc
 
 Write-Host "Windows signing in ${Root}: $($toSign.Count) to sign, $($kept.Count) already signed by Otzaria, $($left.Count) third-party/engine left alone"
 foreach ($c in $left) { Write-Host "  left alone ($($policy.Index[$c.Rel].Class)): $($c.Rel)" }

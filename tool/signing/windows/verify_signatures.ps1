@@ -65,55 +65,23 @@ function Get-OtzariaSignatureProblem {
   return $null
 }
 
-<<<<<<< upstream/dev
-function Get-Sha256([Security.Cryptography.X509Certificates.X509Certificate2]$c) {
-  [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($c.RawData)).Replace('-', '')
-}
-
-$files = @()
-if ($Root) { $files += Get-ChildItem -LiteralPath $Root -Recurse -File | Where-Object { $Extensions -contains $_.Extension.ToLowerInvariant() } }
-foreach ($p in $Path) { $files += Get-Item -Path $p }
-if ($files.Count -eq 0) { throw 'Nothing to verify.' }
-
-$failures = @(); $ours = 0; $vendor = 0
-$trustPath = $null
-try {
-  if ($TrustCertificate) {
-    if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Temporary machine-wide trust is only supported on a CI runner.' }
-    $publicCert = Get-PfxCertificate -FilePath $TrustCertificate
-    if ($expected -notcontains (Get-Sha256 $publicCert)) { throw 'The temporary trust certificate is not authorized.' }
-    $path = "Cert:\LocalMachine\Root\$($publicCert.Thumbprint)"
-    if (-not (Test-Path -LiteralPath $path)) {
-      $trustPath = $path
-      Import-Certificate -FilePath $TrustCertificate -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-    }
-  }
-  foreach ($f in $files) {
-    $sig = Get-AuthenticodeSignature -LiteralPath $f.FullName
-    $name = $f.Name
-    if ($sig.Status -eq 'NotSigned') {
-      if ($AllowUnsigned -contains $name.ToLowerInvariant()) { continue }
-      $failures += "$name is not signed"; continue
-    }
-    if ($sig.Status -eq 'NotSupportedFileFormat') {
-      $failures += "$name does not have a verifiable PE format"; continue
-    }
-    $signer = $sig.SignerCertificate
-    $isOurs = $signer -and ($expected -contains (Get-Sha256 $signer))
-    if (-not $isOurs) {
-      if ($sig.Status -eq 'HashMismatch') { $failures += "$name was modified after signing" }
-      elseif ($AllowVendorSignatures -and $sig.Status -eq 'Valid') { $vendor++ }
-      else { $failures += "$name is signed by an unexpected key ($($signer.Subject)), status $($sig.Status)" }
-      continue
-=======
-$trusted = $null
-if ($TrustCertificate) {
-  $trusted = Import-Certificate -FilePath $TrustCertificate -CertStoreLocation Cert:\LocalMachine\Root
-}
 
 $failures = New-Object System.Collections.Generic.List[string]
 $counts = @{ otzaria = 0; vendor = 0; pinned = 0; engine = 0; files = 0 }
+$trustPath = $null
 try {
+  if ($TrustCertificate) {
+    # Temporary machine-wide trust: CI runner only, only for a certificate whose fingerprint is
+    # authorized, and removed again only if this run added it.
+    if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Temporary machine-wide trust is only supported on a CI runner.' }
+    $publicCert = Get-PfxCertificate -FilePath $TrustCertificate
+    if ($expected -notcontains (Get-SignerSha256 $publicCert)) { throw 'The temporary trust certificate is not authorized.' }
+    $rootCertPath = "Cert:\LocalMachine\Root\$($publicCert.Thumbprint)"
+    if (-not (Test-Path -LiteralPath $rootCertPath)) {
+      $trustPath = $rootCertPath
+      Import-Certificate -FilePath $TrustCertificate -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+    }
+  }
   if ($Root) {
     $rootFull = (Resolve-Path -LiteralPath $Root).Path
     $policy = Read-ComponentPolicy -Path $PolicyFile
@@ -168,7 +136,6 @@ try {
       if ($e.Entry.PSObject.Properties['required'] -and $e.Entry.required -and -not $seen.ContainsKey($e.Path)) {
         $failures.Add("$($e.Path) is a required component but is missing from the tree")
       }
->>>>>>> f259ec1fc
     }
     if ($counts.files -eq 0) { $failures.Add('the tree contains no PE file at all') }
   }
