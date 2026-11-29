@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,6 +9,7 @@ import 'package:otzaria/settings/dialogs/safer_mode_password_dialog.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/services/safer_pdf_export_repository.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/app_dialog_frame.dart';
 import 'package:otzaria/widgets/dialogs/dialog_teardown.dart';
@@ -87,8 +87,13 @@ class _FoldersBodyState extends State<_FoldersBody> {
     try {
       final path = widget.pickFolder != null
           ? await widget.pickFolder!()
-          : await FilePicker.platform.getDirectoryPath(
-              dialogTitle: context.settingsText('אישור תיקייה לייצוא PDF'),
+          : await withFilePickerOwner(
+              context,
+              (picker) => picker.getDirectoryPath(
+                dialogTitle: context.settingsText('אישור תיקייה לייצוא PDF'),
+                windowsOptions: modalWindowsOptions(context),
+                linuxOptions: kModalLinuxOptions,
+              ),
             );
       if (mounted && path != null) bloc.add(AddSaferPdfExportFolder(path));
     } catch (error, stack) {
