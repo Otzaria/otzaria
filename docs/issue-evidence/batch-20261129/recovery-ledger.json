@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 20:08:15 UTC",
+  "as_of_utc": "2026-11-29 20:10:00 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -4853,18 +4853,8 @@
         "local_execution_claimed": false
       },
       "checks": null,
-      "pending": [
-        {
-          "id": 46301516697,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        }
-      ],
-      "bad": [],
+      "pending": false,
+      "bad": false,
       "title": "תיקוני CI משותפים: נתיבי חתימה ב־Windows, חוזי שחרור וניקוי משאבים",
       "url": "https://github.com/Otzaria/otzaria/pull/6290",
       "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
@@ -4872,7 +4862,7 @@
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "workflows": [
         {
@@ -5003,9 +4993,28 @@
       "mergeable_state": "unstable",
       "workflow_inventory_as_of": "2026-11-29 19:29:24 UTC",
       "ready_observation": {
-        "as_of": "2026-11-29 15:15:53 UTC",
-        "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
-        "result": "Fresh root API verifies open, draft:false, merged:false and mergeable:true. No duplicate state mutation."
+        "as_of": "2026-11-29 20:08:53 UTC",
+        "number": 6290,
+        "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
+        "state": "open",
+        "draft": false,
+        "merged": false,
+        "mergeable": true,
+        "checks": {
+          "total": 42,
+          "success": 37,
+          "skipped": 5,
+          "pending": [],
+          "bad": []
+        },
+        "transition": "Observed already Ready externally; no duplicate transition performed",
+        "source": "worker_c actual jobs/logs plus root current PR/check metadata",
+        "workflow_count": 8,
+        "actual_evidence": {
+          "rpm_status_cases": 16,
+          "printing_cases": 11,
+          "native_and_real_artifacts": "Executed successfully"
+        }
       },
       "validation_history": [
         {
@@ -7306,7 +7315,7 @@
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "owner": "worker_c",
@@ -7412,27 +7421,8 @@
           "attempt": 1
         }
       ],
-      "pending": [
-        {
-          "id": 46299727513,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46299727493,
-          "workflow_id": 408657591,
-          "name": "Reporting QA",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        }
-      ],
-      "bad": [],
+      "pending": false,
+      "bad": false,
       "files": [
         "docs/plugin-sdk/spec.json",
         "lib/app_scope/external_activation_service.dart",
@@ -7529,6 +7519,36 @@
         "as_of": "2026-11-29 20:07:06 UTC",
         "source": "worker_c actual job inventory",
         "status": "All applicable Flutter jobs and CI result success; no evidence of workflow rerun; collecting exact feature/support evidence before Ready"
+      },
+      "ready_observation": {
+        "as_of": "2026-11-29 20:08:53 UTC",
+        "number": 6324,
+        "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
+        "state": "open",
+        "draft": false,
+        "merged": false,
+        "mergeable": true,
+        "checks": {
+          "total": 44,
+          "success": 39,
+          "skipped": 5,
+          "pending": [],
+          "bad": []
+        },
+        "transition": "Observed already Ready externally; no duplicate transition performed",
+        "source": "worker_c actual jobs/logs plus root current PR/check metadata",
+        "workflow_count": 9,
+        "actual_evidence": {
+          "rpm_status_cases": 8,
+          "printing_cases": 11,
+          "windows_responsive_cases": 6,
+          "widths": [
+            360,
+            675,
+            700
+          ],
+          "native_and_real_artifacts": "Executed successfully"
+        }
       }
     },
     {
@@ -15331,30 +15351,12 @@
   },
   "agent_evidence": {
     "worker_b": {
-      "triage": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/batch-20261129/worker-b-triage.json",
-      "commit": "db7139260664330e78fc49440780a5d8a294e70a",
+      "commit_prefix": "8b28fa9c",
+      "repository": "Otzaria/otzaria",
       "branch": "codex/evidence-6011-recovery",
-      "path": "docs/issue-evidence/batch-20261129/worker-b-triage.json",
-      "blob": "70fb6e55f8e043e3120a3053218102b4d59dadb3",
-      "fetched_at": "2026-11-29 10:09:10 UTC",
-      "additional_triage": {
-        "commit": "ce07d3761512c1b793f5e821a7888148a549eacf",
-        "path": "docs/issue-evidence/batch-20261129/worker-b-new-issues-preflight.json",
-        "covers": [
-          6260,
-          6261,
-          6262,
-          6263,
-          6264
-        ],
-        "status": "Preflight5/5; not final blocked classification."
-      },
-      "last_reported_commit": "00a204df",
-      "latest_checkpoint": "653c1ceb4f46f4380753554637c25c4b4748c197",
-      "contents_note": "6278Ready;6296 active+preparedformat;isolatedsemantic support;6158 WIP16repository+17UI tests unrun.",
-      "url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/batch-20261129/worker-b-checkpoint-1731.json",
-      "latest_commit": "e3cdf3f7bcede57f5803b5ef37b1fc6fce7a3859",
-      "latest_url": "https://github.com/Otzaria/otzaria/blob/e3cdf3f7bcede57f5803b5ef37b1fc6fce7a3859/docs/issue-evidence/batch-20261129/worker-b-checkpoint-1936.json"
+      "path": "docs/issue-evidence/batch-20261129/worker-b-checkpoint-2006.json",
+      "url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2006.json",
+      "blob_sha": "3a1c6751ebd8e93712f458b1771440d15d9e4fcc"
     },
     "worker_a": {
       "commit": "14d86fc781de968240b073900ca1c3b5f01fca4d",
@@ -15388,23 +15390,13 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 20:02:25 UTC",
+    "as_of": "2026-11-29 20:08:53 UTC",
     "managed_total": 63,
-    "open_ready": 39,
-    "open_draft": 5,
+    "open_ready": 41,
+    "open_draft": 3,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
-      {
-        "repo": "Otzaria/otzaria",
-        "number": 6290,
-        "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95"
-      },
-      {
-        "repo": "Otzaria/otzaria",
-        "number": 6324,
-        "head": "c838674bd2979fc029f8099df9ec172e19e4ded7"
-      },
       {
         "repo": "Otzaria/otzaria",
         "number": 6326,
@@ -15839,6 +15831,27 @@
         }
       ],
       "preflight": "Worker A verified all3open/unassigned; full final duplicate checks remain"
+    },
+    "worker_b_next_candidates": {
+      "after": [
+        6318
+      ],
+      "as_of": "2026-11-29 20:05 UTC",
+      "candidates": [
+        {
+          "issue": 4250,
+          "scope": "Explicit link proposal via existing reporting route"
+        },
+        {
+          "issue": 6033,
+          "scope": "Explicit global-setting action while preserving per-tab local setting"
+        },
+        {
+          "issue": 6046,
+          "scope": "Verified legacy model asset cleanup after manifest/hash evidence"
+        }
+      ],
+      "preflight": "All3 open/unassigned/no open PR reference at20:05;6046 still needs exact asset evidence"
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
