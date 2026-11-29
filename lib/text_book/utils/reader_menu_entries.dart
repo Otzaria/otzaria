@@ -241,21 +241,21 @@ List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
   AppContextMenuEntry? openPaneEntry,
   Link? displayedSourceLink,
 }) {
+  if (links.isEmpty) {
+    return isLoading
+        ? const [AppContextMenuEntry(label: 'טוען קישורים…', enabled: false)]
+        : const <AppContextMenuEntry>[];
+  }
   final sourceIdentity = displayedSourceLink?.contentIdentityKey;
   final visibleLinks = sourceIdentity == null
       ? links
       : links
             .where((link) => link.contentIdentityKey != sourceIdentity)
             .toList();
-  if (visibleLinks.isEmpty) {
-    return isLoading
-        ? const [AppContextMenuEntry(label: 'טוען קישורים…', enabled: false)]
-        : const <AppContextMenuEntry>[];
-  }
   return [
     if (openPaneEntry != null) ...[
       openPaneEntry,
-      const AppContextMenuEntry.divider(),
+      if (visibleLinks.isNotEmpty) const AppContextMenuEntry.divider(),
     ],
     for (final link in visibleLinks)
       buildLinkContextMenuEntry(
