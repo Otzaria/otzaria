@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 20:38:19 UTC",
+  "as_of_utc": "2026-11-29 20:41:17 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8681,6 +8681,24 @@
         "signing_guard": 46306081305,
         "signing_native": 46306081354,
         "signing_artifacts": 46306081310
+      },
+      "latest_ci_observation": {
+        "as_of": "2026-11-29 20:41:17 UTC",
+        "head": "c7e10a3acb70e486c16015833710327406b7c0b5",
+        "source": "worker_a",
+        "passed": [
+          "Analyze",
+          "Windows",
+          "Signing and native smoke"
+        ],
+        "qa": {
+          "tests": "846passed+1skip and4+5additional cases",
+          "failure": "One missing blank line between imports in saved-scopes fixture",
+          "candidate_prefix": "93c0964d",
+          "expected_blob_prefix": "d934c6f0",
+          "review": "worker_b narrow formatter review"
+        },
+        "status": "Draft; collecting remaining Flutter outcomes before publishing combined repair"
       }
     },
     {
@@ -8819,7 +8837,61 @@
             "event": "pull_request_target"
           }
         ]
+      },
+      "latest_ci_observation": {
+        "as_of": "2026-11-29 20:41:17 UTC",
+        "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af",
+        "source": "worker_c",
+        "failure": "Analyze's package-test phase has4failures among164cases; static analysis itself clean",
+        "diagnosis": [
+          "3negative fixtures expect null where collapsed selection yields empty string",
+          "1scroll fixture sends only threshold-crossing touch move, no subsequent scrolling motion"
+        ],
+        "positive_controls": "Actual selection, extension and context menu on existing selection passed",
+        "repair_contract": "Fixture-only adjustment requiring empty range and real positive scroll offset; preserve behavior assertions",
+        "status": "Draft; remaining Flutter active"
       }
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6341,
+      "title": "קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6341",
+      "head": "3c2db82e9d21d58936eeb09e7b19411aea162c74",
+      "branch": "codex/6318-tab-commentary-font-sizes-wip",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_b",
+      "related_issues": [
+        6318
+      ],
+      "scope": "Tab-local commentator font sizes across model, settings panels, zoom and page-shape consumers; retain independent default settings.",
+      "review": "Worker C reviewed all production consumers; fixtures peer reviewed",
+      "files": 49,
+      "feature_files": 24,
+      "support_files": 25,
+      "support_commits": [
+        "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "e464da68852c41ddd78efb40a78596de821b0427",
+        "f571a5e93806ed4715e2df907a43a04f400abed2",
+        "aa5ad894296557574e5f8a92bb90ddc40b5f80a6"
+      ],
+      "validation": {
+        "new_cases_prepared": 31,
+        "breakdown": {
+          "model": 19,
+          "panel": 10,
+          "page_shape": 2
+        },
+        "existing_zoom_cases_extended": true,
+        "diagnostic_subprocess_controls_prepared": 4,
+        "status": "Actual current-head CI pending; no local runtime claim"
+      },
+      "pending": true
     }
   ],
   "initial_issue_snapshot": [
@@ -15757,12 +15829,10 @@
   },
   "agent_evidence": {
     "worker_b": {
-      "commit_prefix": "8b28fa9c",
-      "repository": "Otzaria/otzaria",
+      "commit_prefix": "10ce7e39",
       "branch": "codex/evidence-6011-recovery",
-      "path": "docs/issue-evidence/batch-20261129/worker-b-checkpoint-2006.json",
-      "url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2006.json",
-      "blob_sha": "3a1c6751ebd8e93712f458b1771440d15d9e4fcc"
+      "path": "docs/issue-evidence/batch-20261129/worker-b-checkpoint-2038.json",
+      "url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2038.json"
     },
     "worker_a": {
       "commit": "56306b8a194e5ec10a99efdd29c094817dfe9ce4",
@@ -15774,10 +15844,10 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 20:26:12 UTC",
-    "managed_total": 63,
+    "as_of": "2026-11-29 20:42:53 UTC",
+    "managed_total": 64,
     "open_ready": 41,
-    "open_draft": 3,
+    "open_draft": 4,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
@@ -15795,6 +15865,11 @@
         "repo": "Otzaria/otzaria",
         "number": 6334,
         "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6341,
+        "head": "3c2db82e9d21d58936eeb09e7b19411aea162c74"
       }
     ],
     "no_configured_checks": [
@@ -16170,7 +16245,7 @@
     },
     "worker_b_6318": {
       "head": "3c2db82e9d21d58936eeb09e7b19411aea162c74",
-      "status": "Draft publication next; no managerial dependency on6326 Ready",
+      "status": "Draft published; CI pending",
       "tests_prepared": 19,
       "scope": "Separate per-tab sizes with independent clone/JSON/transfer; handle slider, zoom buttons and shortcuts; width6195 separate",
       "review": "All fixtures reviewed; completing production consumer review and fresh publication preflight",
@@ -16190,7 +16265,8 @@
       "existing_zoom_cases_extended": true,
       "external_overlap": "6289 pane snapshot and6294 TARGUM remain distinct; preserve both snapshot fields andisTargum kwargs during eventual integration; source delta review only, no combined merge/runtime claim",
       "support_blobs": 25,
-      "support_status": "Exact shared23 plus reviewed aa5 diagnostic2; diagnostic controls not yet executed"
+      "support_status": "Exact shared23 plus reviewed aa5 diagnostic2; diagnostic controls not yet executed",
+      "pr": 6341
     },
     "worker_a_3200": {
       "issue": 3200,
@@ -16206,9 +16282,10 @@
       "owner": "worker_c",
       "claimed_at": "2026-11-29 19:55:26 UTC",
       "assignee": "yom-chadash",
-      "status": "Implementation planning after fresh open/unassigned/no duplicate PR check",
+      "status": "Planning; no implementation published",
       "scope": "Preserve actual selection through drag gesture decision; retain normal click, Shift and repeated clicks",
-      "overlap_pr": 5740
+      "overlap_pr": 5740,
+      "design_candidate": "Selectable proxy at public SelectableRegionState add/remove boundary to preserve selection range and original recognizer"
     },
     "worker_a_next_candidates": {
       "after": [
@@ -16251,6 +16328,31 @@
         }
       ],
       "preflight": "All3 open/unassigned/no open PR reference at20:05;6046 still needs exact asset evidence"
+    },
+    "worker_c_next_candidates": {
+      "after": [
+        6308
+      ],
+      "as_of": "2026-11-29 20:41:17 UTC",
+      "candidates": [
+        {
+          "issue": 5950,
+          "scope": "Maharam Lublin name correction with backward-compatible application alias",
+          "ownership": "Open/unassigned at worker C fresh check"
+        },
+        {
+          "issue": 6029,
+          "scope": "Verified directional provenance for references, preserving rejection of6214 title heuristic",
+          "ownership": "Open/assigned to us; no open numeric PR reference"
+        },
+        {
+          "issue": 6162,
+          "subscope": 2,
+          "scope": "Tab hover preview with image ownership and bounded cache",
+          "ownership": "Open/assigned to us;6251 covers3/7 and6304 covers8"
+        }
+      ],
+      "preflight_limit": "Fresh numeric-reference and ownership checks complement prior research; final semantic/file overlap preflight remains"
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
