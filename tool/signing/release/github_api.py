@@ -8,14 +8,16 @@ from pathlib import Path
 from typing import Sequence
 
 from ..common.provider import SigningError
-from .attestation import bundles_from_api_response, parse_paginated
+from .sums import sha256_file
 
 
 class GitHub:
     def __init__(self, repository: str, release_id: str, retry_budget: float = 120.0, retry_delay: float = 10.0,
-                 sleep=time.sleep):
+                 sleep=time.sleep, bundle_dir: Path | None = None, trusted_root: Path | None = None):
         self.repository = repository
         self.release_id = release_id
+        self.bundle_dir = bundle_dir
+        self.trusted_root = trusted_root
         # One shared budget for ALL attestation lookups of a release: a freshly created attestation can
         # take a moment to be listed, but a missing one (or a repository without the feature) must not
         # cost minutes per asset.
@@ -33,7 +35,13 @@ class GitHub:
         result = self._gh(["api", f"repos/{self.repository}/releases/{self.release_id}"])
         if result.returncode != 0:
             raise SigningError("cannot read the release: " + result.stderr.decode("utf-8", "replace").strip())
-        return json.loads(result.stdout.decode("utf-8"))
+        try:
+            release = json.loads(result.stdout.decode("utf-8"))
+        except ValueError as error:
+            raise SigningError(f"invalid release response: {error}") from error
+        if not isinstance(release, dict):
+            raise SigningError("invalid release response: expected an object")
+        return release
 
     def list_assets(self) -> list[dict]:
         result = self._gh(["api", "--paginate", f"repos/{self.repository}/releases/{self.release_id}/assets?per_page=100", "--jq", ".[]"])
@@ -53,13 +61,24 @@ class GitHub:
             raise SigningError(f"cannot download {asset['name']}: " + result.stderr.decode("utf-8", "replace").strip())
         destination.write_bytes(result.stdout)
 
-<<<<<<< upstream/dev
     def verify_attestations(self, record: Path, *, workflow: str, source_digest: str, source_ref: str,
                             predicate_type: str) -> list[dict]:
-        """Return only bundles verified by GitHub CLI against this artifact and signer policy."""
+        """Return only bundles verified by GitHub CLI against this artifact and signer policy.
+
+        Online (the default) gh fetches the attestations of the file's digest from GitHub. With `bundle_dir`
+        it verifies the `gh attestation download` bundle stored there (offline audit), and with `trusted_root`
+        against that Sigstore trusted root instead of the TUF one."""
         args = ["attestation", "verify", str(record.resolve()), "--repo", self.repository,
                 "--signer-workflow", f"{self.repository}/{workflow}", "--source-digest", source_digest,
-                "--source-ref", source_ref, "--predicate-type", predicate_type, "--format", "json"]
+                "--source-ref", source_ref, "--predicate-type", predicate_type, "--limit", "100", "--format", "json"]
+        if self.bundle_dir is not None:
+            bundle = self.bundle_dir / bundle_file_name(sha256_file(record))
+            if not bundle.is_file() or bundle.stat().st_size == 0:
+                # refused here with a clear message (gh itself also fails on an empty bundle, but never falls back to the network)
+                raise SigningError(f"no downloaded attestation bundle for {record.name}: {bundle.name} is missing or empty in {self.bundle_dir}")
+            args += ["--bundle", str(bundle.resolve())]
+        if self.trusted_root is not None:
+            args += ["--custom-trusted-root", str(self.trusted_root.resolve())]
         while True:
             result = self._gh(args)
             if result.returncode == 0:
@@ -72,34 +91,41 @@ class GitHub:
                 return verified
             detail = result.stderr.decode("utf-8", "replace").strip().splitlines()
             reason = detail[-1] if detail else f"gh exited {result.returncode}"
-            if self._retry_left < self._retry_delay or "no attestations found" not in reason.lower():
+            if self._retry_left < self._retry_delay or not is_retryable(reason):
                 raise SigningError(reason)
-=======
-    def _attestation_pages(self, sha256: str) -> tuple[list[dict], bool]:
-        """(bundles over every page, call succeeded). `gh api --paginate` follows the Link header, so
-        more than one page of attestations for a digest (several workflows attesting the same file) is
-        not silently cut off."""
-        result = self._gh(["api", "--paginate", f"repos/{self.repository}/attestations/sha256:{sha256}?per_page=100"])
-        if result.returncode != 0:
-            return [], False
-        try:
-            pages = parse_paginated(result.stdout.decode("utf-8", "replace"))
-        except ValueError:
-            return [], False
-        bundles: list[dict] = []
-        for page in pages:
-            bundles += bundles_from_api_response(page)  # type: ignore[arg-type]
-        return bundles, True
-
-    def attestations(self, sha256: str) -> list[dict]:
-        """Sigstore bundles for a digest, retrying only while the shared budget lasts (a bundle that
-        is not listed yet, or a transient API error). A 404 for a missing attestation costs one try."""
-        while True:
-            bundles, ok = self._attestation_pages(sha256)
-            if bundles:
-                return bundles
-            if self._retry_left < self._retry_delay:
-                return []
->>>>>>> f259ec1fc
             self._retry_left -= self._retry_delay
             self._sleep(self._retry_delay)
+
+    def export_attestations(self, record: Path, destination: Path) -> Path:
+        """`gh attestation download`: the signed bundles of a file, saved for offline verification
+        (`verify_attestations` with `bundle_dir`). Returns the file written."""
+        destination.mkdir(parents=True, exist_ok=True)
+        try:
+            result = subprocess.run(
+                ["gh", "attestation", "download", str(record.resolve()), "--repo", self.repository],
+                capture_output=True, check=False, timeout=60, cwd=destination,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise SigningError(f"gh attestation download failed: {error}") from error
+        target = destination / bundle_file_name(sha256_file(record))
+        if result.returncode != 0 or not target.is_file():
+            raise SigningError("cannot download the attestations of " + record.name + ": "
+                               + result.stderr.decode("utf-8", "replace").strip())
+        return target
+
+
+def bundle_file_name(sha256: str) -> str:
+    """The file name `gh attestation download` writes for a digest."""
+    return f"sha256-{sha256}.jsonl"
+
+
+# What a lookup failure looks like when it is worth asking again: the attestation is not listed yet, or a
+# transient network / API problem. A signature or identity failure is never retried.
+_RETRYABLE = ("no attestations found", "timed out", "timeout", "connection reset", "connection refused",
+              "temporary failure", "unexpected eof", "tls handshake", "http 500", "http 502", "http 503",
+              "http 504", "rate limit")
+
+
+def is_retryable(reason: str) -> bool:
+    lowered = reason.lower()
+    return any(marker in lowered for marker in _RETRYABLE)

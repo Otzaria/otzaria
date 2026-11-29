@@ -22,7 +22,6 @@ from __future__ import annotations
 import argparse
 import glob
 import os
-import shutil
 import sys
 import tempfile
 import zipfile
@@ -118,14 +117,17 @@ def cmd_authorized(args: argparse.Namespace) -> int:
 
 
 def cmd_provider(args: argparse.Namespace) -> int:
-    """Print the provider configured for a platform in tool/signing/policy.json (the workflow reads this)."""
-    entry = load_policy()["signing"].get(args.purpose.replace("-", "_"))
+    """Print the provider configured for a platform in tool/signing/policy.json (the workflow reads this).
+    A provider the policy names but this checkout does not implement is refused by `load_policy` (never a
+    silent fallback to another provider)."""
+    platform = args.purpose.replace("-", "_")
+    entry = load_policy()["signing"].get(platform)
     if not entry:
         print(f"::error::no signing entry for {args.purpose!r} in tool/signing/policy.json", file=sys.stderr)
         return 1
     provider = entry["provider"]
-    if args.require_registered and provider not in registered_providers() and provider != "self_signed":
-        print(f"::error::provider {provider!r} has no implementation; registered: {registered_providers()}", file=sys.stderr)
+    if args.require_registered and provider not in registered_providers(platform):
+        print(f"::error::provider {provider!r} has no implementation for {platform}; registered: {registered_providers(platform)}", file=sys.stderr)
         return 1
     print(provider)
     return 0
@@ -174,43 +176,25 @@ def cmd_verify_android_zip(args: argparse.Namespace) -> int:
                 if not info.filename.lower().endswith(".apk"):
                     continue
                 found += 1
-<<<<<<< upstream/dev
-                scratch = Path(args.workdir)
-                scratch.mkdir(parents=True, exist_ok=True)
-                with tempfile.TemporaryDirectory(dir=scratch) as temporary:
-                    target = Path(temporary) / Path(info.filename).name
-                    with archive.open(info) as source, target.open("wb") as sink:
-                        shutil.copyfileobj(source, sink)
-                    actual = sha256_file(target)
-                    if actual != expected:
-                        print(f"::error::{volume}: {info.filename} is not the verified APK ({actual} != {expected})")
-                        return 1
-                    try:
-                        verify_apk(target, accepted, apksigner)
-                    except SigningError as error:
-                        print(f"::error::{error}")
-                        return 1
-=======
                 name = Path(info.filename).name
                 if args.apk_name and name != args.apk_name:
                     print(f"::error::{volume}: unexpected APK {info.filename} (only {args.apk_name} belongs in the bundle)")
                     return 1
-                target = scratch / name
                 try:
-                    actual = extract_member(archive, info, target)
-                    if actual != expected:
-                        print(f"::error::{volume}: {info.filename} is not the verified APK ({actual} != {expected})")
-                        return 1
-                    verify_apk(target, accepted, apksigner)
+                    # a private temp directory per member (removed even on failure), streamed once for hash and bytes
+                    with tempfile.TemporaryDirectory(dir=scratch) as temporary:
+                        target = Path(temporary) / name
+                        actual = extract_member(archive, info, target)
+                        if actual != expected:
+                            print(f"::error::{volume}: {info.filename} is not the verified APK ({actual} != {expected})")
+                            return 1
+                        verify_apk(target, accepted, apksigner)
                 except SigningError as error:
                     print(f"::error::{error}")
                     return 1
                 except (OSError, zipfile.BadZipFile) as error:
                     print(f"::error::{volume}: cannot read {info.filename} ({error})")
                     return 1
-                finally:
-                    target.unlink(missing_ok=True)
->>>>>>> f259ec1fc
                 print(f"OK   {volume}: {info.filename} is the verified, authorized-signer APK")
     if found == 0:
         print("::error::no APK found in the Android bundle")
