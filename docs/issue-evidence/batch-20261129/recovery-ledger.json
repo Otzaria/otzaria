@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 11:54:38 UTC",
+  "as_of_utc": "2026-11-29 12:02:02 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
   "managed_prs": [
@@ -2580,7 +2580,7 @@
       "head": "0e8e6404fa553c1169cf81135e6d54e13daea10f",
       "branch": "codex/bava-batra-description-5826",
       "base": "main",
-      "state": "open",
+      "state": "closed",
       "draft": false,
       "merged": false,
       "mergeable": true,
@@ -2613,7 +2613,17 @@
         }
       ],
       "unmapped": [],
-      "baseSha": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089"
+      "baseSha": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089",
+      "merge_commit": "1874c872229ad6ecf3768e40c46fa3245342b9a5",
+      "closed_at": "2026-11-29T11:56:28Z",
+      "integrated_by_maintainer": true,
+      "integration": {
+        "method": "Rebased and applied to main; PR manually closed, GitHub merged flag remains false.",
+        "number": 1690,
+        "comment": "https://github.com/Otzaria/otzaria-library/pull/1690#issuecomment-7255453340",
+        "commit": "f4caaccaa",
+        "verification": "Maintainer confirms acceptance and integration after rebase; worker_a verifying source."
+      }
     },
     {
       "repo": "Otzaria/flutter-quill",
@@ -3252,7 +3262,7 @@
       "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
       "branch": "codex/3775-maamar-note-markers",
       "base": "main",
-      "state": "open",
+      "state": "closed",
       "draft": false,
       "merged": false,
       "mergeable": true,
@@ -3306,22 +3316,34 @@
       ],
       "unmapped": [],
       "validation_status": "All four workflows and six new regression tests actually passed; owner verified logs.",
-      "baseSha": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089"
+      "baseSha": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089",
+      "merge_commit": "ed366234ff68fcdfe8ef34e61fd27123b14df9e6",
+      "closed_at": "2026-11-29T11:56:32Z",
+      "integrated_by_maintainer": true,
+      "integration": {
+        "method": "Rebased and applied to main; PR manually closed, GitHub merged flag remains false.",
+        "number": 1704,
+        "comment": "https://github.com/Otzaria/otzaria-library/pull/1704#issuecomment-7255454087",
+        "commit": "564730fb9",
+        "verification": "Worker B verified all three changed file contents identical to tested76a2821b at main cbed8b2a. Post-library-build application markers10–12 still require runtime verification."
+      }
     },
     {
       "repo": "Otzaria/SeforimLibrary",
       "number": 166,
       "title": "ספריא: קישורים מקבילים בין בית יוסף לשולחן ערוך לפי סימן",
       "url": "https://github.com/Otzaria/SeforimLibrary/pull/166",
-      "head": "8925afcb0a43f66b7b46bc37b2d54f906ef57406",
+      "head": "f69551a4bd9aecffe460a7fc03038d9a9cb433c8",
       "branch": "codex/6030-beit-yosef-parallel-simanim",
       "base": "otzaria",
-      "state": "open",
+      "state": "closed",
       "draft": false,
-      "merged": false,
+      "merged": true,
       "mergeable": true,
-      "checks": 6,
-      "pending": [],
+      "checks": null,
+      "pending": [
+        "Current-head validation pending"
+      ],
       "bad": [],
       "related_issues": [
         6030
@@ -3337,7 +3359,15 @@
         }
       ],
       "validation_status": "Two workflows and six checks passed. allTests 1866 passed, 0 failed, 1 skipped; sefariasqlite:jvmTest actually ran. Fixture-only correction reviewed by A; local execution unavailable.",
-      "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb"
+      "baseSha": "6b5d24c6f6e6faac75d7462ca4253a80aef732a8",
+      "validation_pending_head": "f69551a4bd9aecffe460a7fc03038d9a9cb433c8",
+      "merge_commit": "3db1c8ced76d49b450a211be299271bb2d9a1a65",
+      "closed_at": "2026-11-29T12:00:22Z",
+      "post_merge_validation": {
+        "status": "worker_c verifying feature identity and current CI",
+        "tested_head": "8925afcb0a43f66b7b46bc37b2d54f906ef57406",
+        "merged_head": "f69551a4bd9aecffe460a7fc03038d9a9cb433c8"
+      }
     },
     {
       "repo": "Otzaria/otzaria",
@@ -3470,7 +3500,7 @@
       "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
       "branch": "codex/fix-4172-category-description-20261129",
       "base": "main",
-      "state": "open",
+      "state": "closed",
       "draft": false,
       "merged": false,
       "mergeable": true,
@@ -3480,7 +3510,17 @@
       "related_issues": [
         4172
       ],
-      "baseSha": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089"
+      "baseSha": "2a8ff90b0fdb2e634c3038b4ef273962d4cf9089",
+      "merge_commit": "c5d7c52229ce3be7a4f09e60f0a5d595b70c60c9",
+      "closed_at": "2026-11-29T11:56:24Z",
+      "integrated_by_maintainer": true,
+      "integration": {
+        "method": "Rebased and applied to main; PR manually closed, GitHub merged flag remains false.",
+        "number": 1705,
+        "comment": "https://github.com/Otzaria/otzaria-library/pull/1705#issuecomment-7255452638",
+        "commit": "19b4ba48d0c8d6940a2bed72458c2100e17fd830",
+        "verification": "Worker A independently checked single-row/two-cell delta and exact two values in live main."
+      }
     },
     {
       "repo": "Otzaria/SeforimLibrary",
@@ -3507,7 +3547,7 @@
       "number": 6273,
       "title": "מפרשים מתחת: מעבר למפרש שנבחר בתפריט הפסקה (#1172)",
       "url": "https://github.com/Otzaria/otzaria/pull/6273",
-      "head": "4aa3719501519d832253838142d93badbe842213",
+      "head": "285e1a1e165d40aff9dd31d89dceea7389c0819d",
       "branch": "codex/fix-1172-below-commentary-menu-scroll-20261129",
       "base": "dev",
       "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
@@ -3516,29 +3556,15 @@
       "merged": false,
       "checks": null,
       "pending": [
-        {
-          "id": 46258759823,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "attempt": 2,
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 46258759775,
-          "name": "Reporting QA",
-          "event": "pull_request",
-          "attempt": 2,
-          "status": "in_progress",
-          "conclusion": null
-        }
+        "Current-head validation pending"
       ],
       "bad": [],
       "related_issues": [
         1172
       ],
       "review": "Worker B peer review clean; coordination with6268 heading target in progress.",
-      "validation": "18 new widget scenarios written; no local execution claimed."
+      "validation": "18 new widget scenarios written; no local execution claimed.",
+      "validation_pending_head": "285e1a1e165d40aff9dd31d89dceea7389c0819d"
     }
   ],
   "initial_issue_snapshot": [
@@ -10272,12 +10298,12 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 11:54:38 UTC",
+    "as_of": "2026-11-29 12:02:02 UTC",
     "managed_total": 43,
-    "open_ready": 35,
+    "open_ready": 31,
     "open_draft": 3,
-    "merged": 4,
-    "closed_without_merge": 1,
+    "merged": 5,
+    "closed_without_merge": 4,
     "pending": [
       {
         "repo": "Otzaria/otzaria",
@@ -10292,7 +10318,7 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6273,
-        "head": "4aa3719501519d832253838142d93badbe842213"
+        "head": "285e1a1e165d40aff9dd31d89dceea7389c0819d"
       }
     ],
     "no_configured_checks": [
@@ -10302,7 +10328,9 @@
         "head": "de9bf2658dddd5bea63f895d6cab3691323a0c9f",
         "validation": "No Quill repository workflow. Currentde9 pin matches merged application6201; maintainer reported35Quill+135application tests. Four application feature blobs identical between testedf9 and mergeda977. Oldb664 local tests remain historical."
       }
-    ]
+    ],
+    "integrated_via_rebase_and_manual_close": 3,
+    "closed_without_integration": 1
   },
   "outside_queue_outcomes": {
     "1301": {
@@ -10573,7 +10601,7 @@
   "active_work": {
     "worker_a": {
       "issue": 1172,
-      "status": "6273 dependency integration in progress: merge6268 stable head while retaining base dev, separate selected heading index from target commentary source row, add distant/lazy descendant regression.6112 next preparation."
+      "status": "6273 test compile failure: two missing imports, focused fix under B review. Combined6268 target-routing code/tests prepared separately; base stays dev.6112 preparation secondary."
     },
     "worker_b": {
       "issue": 6158,
@@ -12783,7 +12811,10 @@
     },
     "remaining_queues_complete": true,
     "outside_queue_outcomes": 50,
-    "note": "Preflight complete means an evidence-backed disposition or implementation plan, not that all issues have been fixed."
+    "note": "Preflight complete means an evidence-backed disposition or implementation plan, not that all issues have been fixed.",
+    "additional_discovered": 15,
+    "additional_triage_complete": false,
+    "total_unique_discovered": 232
   },
   "seforim_pr_file_coverage": {
     "repo": "Otzaria/SeforimLibrary",
@@ -12920,5 +12951,139 @@
     "reason": "No executor, no workflow_dispatch tool, no originating browser context. Existing Reporting QA paths do not include this change; Analyze does not run formatter.",
     "repository_instruction": "Testing Strategy → Before Every Commit (MANDATORY): format only modified files; pre-commit runs format/analyze. No separate Ready-for-review formatter gate.",
     "handling": "Disclose format and local hook not run; retain all configured CI validation; no synthetic trigger or workflow edits."
+  },
+  "additional_issue_snapshot": {
+    "as_of": "2026-11-29 11:55:44 UTC",
+    "source": "Newest100 open unassigned issues search;15 not present in initial217. Newly unassigned older issues outside first100 not excluded.",
+    "issues": [
+      {
+        "number": 6275,
+        "title": "[דיווח מהתוכנה] אין הגהות אושר\"י ותפארת שמואל בפרשני הרא\"ש.",
+        "url": "https://github.com/Otzaria/otzaria/issues/6275",
+        "created_at": null,
+        "comments": null
+      },
+      {
+        "number": 6274,
+        "title": "[דיווח מהתוכנה] חוסר ידיעה ציבורית באפשרויות הדיווח.",
+        "url": "https://github.com/Otzaria/otzaria/issues/6274",
+        "created_at": null,
+        "comments": null
+      },
+      {
+        "number": 6272,
+        "title": "[דיווח מהתוכנה] בגלילה על ידי שתי אצבעות בעכבר פתאום מריץ את הגלילה ללא התרעה",
+        "url": "https://github.com/Otzaria/otzaria/issues/6272",
+        "created_at": null,
+        "comments": null
+      },
+      {
+        "number": 6270,
+        "title": "[דיווח מהתוכנה] ספר חברותא על סדר הדף",
+        "url": "https://github.com/Otzaria/otzaria/issues/6270",
+        "created_at": null,
+        "comments": null
+      },
+      {
+        "number": 6266,
+        "title": "[דיווח מהתוכנה] רמבם אישות פכ\"ד טעיות",
+        "url": "https://github.com/Otzaria/otzaria/issues/6266",
+        "created_at": null,
+        "comments": null
+      },
+      {
+        "number": 6264,
+        "title": "[דיווח מהתוכנה] שמירת טיוטה של דיווחים רק אחרי הכתיבה",
+        "url": "https://github.com/Otzaria/otzaria/issues/6264",
+        "created_at": null,
+        "comments": null
+      },
+      {
+        "number": 6263,
+        "title": "[דיווח מהתוכנה] API שמחזיר תשובה חסרה",
+        "url": "https://github.com/Otzaria/otzaria/issues/6263",
+        "created_at": null,
+        "comments": null
+      },
+      {
+        "number": 6262,
+        "title": "[דיווח מהתוכנה] מיקום כפתורים לא נכון",
+        "url": "https://github.com/Otzaria/otzaria/issues/6262",
+        "created_at": null,
+        "comments": null
+      },
+      {
+        "number": 6261,
+        "title": "[דיווח מהתוכנה] פתיחה איטית מאוד של ספרים",
+        "url": "https://github.com/Otzaria/otzaria/issues/6261",
+        "created_at": null,
+        "comments": null
+      },
+      {
+        "number": 6260,
+        "title": "[דיווח מהתוכנה] חיפוש דגש בצהוב",
+        "url": "https://github.com/Otzaria/otzaria/issues/6260",
+        "created_at": null,
+        "comments": null
+      },
+      {
+        "number": 6237,
+        "title": "[דיווח מהתוכנה] סדר בספרים ובתיקיות",
+        "url": "https://github.com/Otzaria/otzaria/issues/6237",
+        "created_at": null,
+        "comments": null
+      },
+      {
+        "number": 6236,
+        "title": "[דיווח מהתוכנה] סדר בספרים ובתיקיות",
+        "url": "https://github.com/Otzaria/otzaria/issues/6236",
+        "created_at": null,
+        "comments": null
+      },
+      {
+        "number": 6235,
+        "title": "[דיווח מהתוכנה] סדר בספרים ובתיקיות",
+        "url": "https://github.com/Otzaria/otzaria/issues/6235",
+        "created_at": null,
+        "comments": null
+      },
+      {
+        "number": 6234,
+        "title": "[דיווח מהתוכנה] הערה בשמות הספרים",
+        "url": "https://github.com/Otzaria/otzaria/issues/6234",
+        "created_at": null,
+        "comments": null
+      },
+      {
+        "number": 6233,
+        "title": "[דיווח מהתוכנה] סדר ספרים ובתיקיות",
+        "url": "https://github.com/Otzaria/otzaria/issues/6233",
+        "created_at": null,
+        "comments": null
+      }
+    ]
+  },
+  "additional_queues": {
+    "worker_a": [
+      6233,
+      6234,
+      6235,
+      6236,
+      6237
+    ],
+    "worker_b": [
+      6260,
+      6261,
+      6262,
+      6263,
+      6264
+    ],
+    "worker_c": [
+      6266,
+      6270,
+      6272,
+      6274,
+      6275
+    ]
   }
 }
