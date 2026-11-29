@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:otzaria/navigation/view/tab_thumbnail_tooltip.dart';
 import 'package:otzaria/plugins/bloc/plugin_system_bloc.dart';
 import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/bloc/search_state.dart';
@@ -440,6 +441,14 @@ class TabTitleTooltip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final thumbnail = TabThumbnailScope.maybeOf(context);
+    if (thumbnail != null) {
+      return TabThumbnailTooltip(
+        source: thumbnail,
+        message: message,
+        child: child,
+      );
+    }
     if (alwaysShow) return _tooltip;
     final available = titleWidth;
     if (available != null) {

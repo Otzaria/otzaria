@@ -5,10 +5,13 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/external_tab_drag.dart';
 import 'package:otzaria/core/windowing/tab_drag_preview.dart';
+import 'package:otzaria/core/windowing/tab_thumbnail_cache.dart';
+import 'package:otzaria/navigation/view/tab_thumbnail_tooltip.dart';
 import 'package:otzaria/navigation/view/tab_visuals.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/view/pane_drop_target.dart';
@@ -153,6 +156,7 @@ class ReadingTabStrip extends StatefulWidget {
 
 class _ReadingTabStripState extends State<ReadingTabStrip> {
   late _TabStripGeometry _geometry;
+  late final _thumbnails = TabThumbnailCache(capture: _captureThumbnail);
 
   /// מיקום ההכנסה הנוכחי בטווח `0..tabs.length`, או `null` כשאין גרירה מעל.
   final ValueNotifier<int?> _insertIndex = ValueNotifier(null);
@@ -175,6 +179,8 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
   void initState() {
     super.initState();
     _geometry = _TabStripGeometry.fromWidths(widget.widths);
+    _thumbnails.retainOnly(widget.tabs);
+    _queueSelectedThumbnail();
     _revealSelected(animate: false);
   }
 
@@ -265,15 +271,61 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
         : null;
   }
 
+  Future<ui.Image?> _captureThumbnail(Object tab) async {
+    final key = TabContentBoundaries.instance.maybeKeyFor(tab);
+    final boundary = key?.currentContext?.findRenderObject();
+    if (key == null ||
+        boundary is! RenderRepaintBoundary ||
+        !boundary.attached ||
+        !boundary.hasSize ||
+        boundary.size.isEmpty ||
+        boundary.debugNeedsPaint) {
+      return null;
+    }
+    final ratio = math.min(
+      kMiniPreviewWidth / boundary.size.width,
+      kMiniPreviewMaxHeight / boundary.size.height,
+    ) * math.min(MediaQuery.devicePixelRatioOf(context), 2);
+    final image = await captureBoundary(key, ratio);
+    if (image == null) return null;
+    if (!mounted ||
+        !widget.tabs.any((current) => identical(current, tab)) ||
+        !identical(TabContentBoundaries.instance.maybeKeyFor(tab), key) ||
+        !identical(key.currentContext?.findRenderObject(), boundary)) {
+      image.dispose();
+      return null;
+    }
+    return image;
+  }
+
+  void _refreshThumbnail(Object tab) {
+    // צילום חסר אינו פוגע בכותרת או בניווט.
+    unawaited(_thumbnails.refresh(tab).catchError((Object _) {}));
+  }
+
+  void _queueSelectedThumbnail() {
+    final tab = _selectedTab(widget);
+    if (tab == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && identical(tab, _selectedTab(widget))) {
+        _refreshThumbnail(tab);
+      }
+    });
+  }
+
   @override
   void didUpdateWidget(covariant ReadingTabStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _thumbnails.retainOnly(widget.tabs);
     if (!listEquals(_geometry.widths, widget.widths)) {
       _geometry = _TabStripGeometry.fromWidths(widget.widths);
     }
     // סגירת הפעילה יכולה להשאיר את האינדקס ולהחליף את הכרטיסיה שבו.
     if (widget.selectedIndex != oldWidget.selectedIndex ||
         _selectedTab(widget) != _selectedTab(oldWidget)) {
+      final previous = _selectedTab(oldWidget);
+      if (previous != null) _refreshThumbnail(previous);
+      _queueSelectedThumbnail();
       _revealSelected(animate: true);
     }
   }
@@ -285,6 +337,7 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
     _autoScrollTimer?.cancel();
     _scrollController.dispose();
     _insertIndex.dispose();
+    _thumbnails.dispose();
     super.dispose();
   }
 
@@ -552,10 +605,14 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
                       if (mounted) _insertIndex.value = null;
                       widget.onDragFinishedAnywhere?.call();
                     },
-                    child: widget.tabBuilder(
-                      widget.tabs[i],
-                      i,
-                      widget.widths[i],
+                    child: TabThumbnailScope(
+                      tab: widget.tabs[i],
+                      cache: _thumbnails,
+                      child: widget.tabBuilder(
+                        widget.tabs[i],
+                        i,
+                        widget.widths[i],
+                      ),
                     ),
                   ),
               ],
