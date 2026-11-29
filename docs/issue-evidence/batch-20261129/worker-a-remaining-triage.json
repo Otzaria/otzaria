@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 12:46:14 UTC",
+  "recorded_at": "2026-11-29T12:59:00Z",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -671,63 +671,109 @@
     },
     "6233": {
       "status": "needs_editorial_structure_rule",
-      "finding": "Request proposes flattening selected author folders, with a conditional fallback for Maharal commentary placement. Live onlycomment is maintainer ping; no chosen hierarchy rule or accepted book list.",
-      "next": "Read current category mappings and overlap with6235/6236 before any change; do not flatten the catalog under an unchosen policy.",
+      "finding": "The proposal contains alternatives (flatten author shelves, or keep shelves and regroup their commentaries), with no accepted option or full book list. Current ForDB explicitly moves four Ramchal titles INTO the author folder. Current app's 'flat rows' are virtualization only and retain expandedPaths/hierarchy, so that code is not existing coverage.",
+      "next": "Needs an editorial decision on the chosen author-shelf policy and concrete affected titles; do not invert existing explicit move rules speculatively. Separate from scoped Sifra/Pirkei-de-Rabbi-Eliezer corrections.",
       "issue": "https://github.com/Otzaria/otzaria/issues/6233",
       "live_state": "open",
       "live_assignees": [],
       "comments": [
-        "https://github.com/Otzaria/otzaria/issues/6233#issuecomment-7252899726"
+        {
+          "id": 7252899726,
+          "url": "https://github.com/Otzaria/otzaria/issues/6233#issuecomment-7252899726",
+          "body": "@Y-PLONI "
+        }
       ],
-      "checked_at": "2026-11-29 12:02:08 UTC"
+      "checked_at": "2026-11-29T12:56:42Z",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6233#issuecomment-7252899726",
+        "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_moves.csv",
+        "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/library/view/library_browser.dart"
+      ]
     },
     "6234": {
       "status": "needs_editorial_title_rule",
-      "finding": "Request asks whether definite article ה should be standardized across traditional work names; no approved replacement names or mechanical typo identified.",
-      "next": "Preserve titles/IDs until an editorial naming rule and exact corrections are specified.",
+      "finding": "Traditional work titles use different forms; the report asks for a naming rule, not an approved exact rename. Only maintainer ping is present. ForDB README defines canonical AUTHOR names, but does not authorize adding/removing the definite article in BOOK titles.",
+      "next": "Keep source/book identity stable until exact title corrections or an editorial naming rule exists; then use the existing book-renames workflow and its coverage checks.",
       "issue": "https://github.com/Otzaria/otzaria/issues/6234",
       "live_state": "open",
       "live_assignees": [],
       "comments": [
-        "https://github.com/Otzaria/otzaria/issues/6234#issuecomment-7252915366"
+        {
+          "id": 7252915366,
+          "url": "https://github.com/Otzaria/otzaria/issues/6234#issuecomment-7252915366",
+          "body": "@Y-PLONI "
+        }
       ],
-      "checked_at": "2026-11-29 12:02:08 UTC"
+      "checked_at": "2026-11-29T12:56:42Z",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6234#issuecomment-7252915366",
+        "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/README.md"
+      ]
     },
     "6235": {
       "status": "viable_category_parent_correction",
-      "finding": "Concrete request moves Raavad-on-Sifra and Chafetz-Chaim-on-Sifra under Sifra, not a global ordering change. Only maintainer ping, no prior code audit.",
-      "next": "Inspect exact ForDB category/book mappings and existing Sifra subtree; consider one scoped metadata PR together with6236 if same mapping defect.",
+      "finding": "Two exact titles verified: ראב\"ד על ספרא (Sefaria metadata path מדרש>הלכה>מפרשים) and חפץ חיים על ספרא (מדרש/הלכה/מפרשים); base ספרא is מדרש>הלכה. Current book_moves.csv has no rule for these titles. This is a concrete parent-category correction, distinct from the global flattening proposal; final imported hierarchy still needs checking before authoring moves.",
+      "next": "Read the category construction/runtime BookMoves consumer to establish the actual Sifra folder and required move(s); implement only these two commentaries with real ForDB dry-run if still uncovered. Do not include6236, now assigned elsewhere.",
       "issue": "https://github.com/Otzaria/otzaria/issues/6235",
       "live_state": "open",
       "live_assignees": [],
       "comments": [
-        "https://github.com/Otzaria/otzaria/issues/6235#issuecomment-7252897656"
+        {
+          "id": 7252897656,
+          "url": "https://github.com/Otzaria/otzaria/issues/6235#issuecomment-7252897656",
+          "body": "@Y-PLONI "
+        }
       ],
-      "checked_at": "2026-11-29 12:02:08 UTC"
+      "checked_at": "2026-11-29T12:56:42Z",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6235",
+        "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/sefaria_metadata_changes.csv",
+        "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_moves.csv"
+      ]
     },
     "6236": {
-      "status": "viable_category_parent_correction_needs_exact_books",
-      "finding": "Concrete request moves the two Pirkei-de-Rabbi-Eliezer commentaries under that work. Exact titles need verification against current category records; no prior code audit.",
-      "next": "Identify two current records and current parent hierarchy before grouping with6235.",
+      "status": "excluded_assigned_to_dudua99",
+      "finding": "Live issue is open but assigned to dudua99, updated2026-11-29T12:08:23Z. Verified titles are ביאור הרד\"ל על פרקי דרבי אליעזר and פר אחד על פרקי דרבי אליעזר. No work will be duplicated.",
+      "next": "Respect active assignee; keep separate from6235. Recheck only if ownership is explicitly transferred.",
       "issue": "https://github.com/Otzaria/otzaria/issues/6236",
       "live_state": "open",
-      "live_assignees": [],
-      "comments": [
-        "https://github.com/Otzaria/otzaria/issues/6236#issuecomment-7252878123"
+      "live_assignees": [
+        "dudua99"
       ],
-      "checked_at": "2026-11-29 12:02:08 UTC"
+      "comments": [
+        {
+          "id": 7252878123,
+          "url": "https://github.com/Otzaria/otzaria/issues/6236#issuecomment-7252878123",
+          "body": "@Y-PLONI "
+        }
+      ],
+      "checked_at": "2026-11-29T12:56:42Z",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6236",
+        "https://api.github.com/repos/Otzaria/otzaria/issues/6236"
+      ]
     },
     "6237": {
-      "status": "needs_split_sort_and_period_investigation",
-      "finding": "Two requests: explain/change ordering in Jewish-thought Rishonim and classify Emunot-ve-Deot under Geonim. No accepted ordering rule or era-category policy.",
-      "next": "Inspect actual current sorting and metadata; distinguish reproducible wrong category from a new grouping preference.",
+      "status": "needs_catalogue_order_and_era_policy",
+      "finding": "Current category browsing intentionally sorts books by Book.order and subcategories by normalized category.order, not alphabet/date. book_info.csv classifies Emunot VeDeot and all other checked Saadia titles as ראשונים; its complete generationName set has no גאונים category at all. Existing thought categories likewise omit Geonim. Therefore a one-cell change is not an established supported data correction.",
+      "next": "Treat the two requests separately: choose whether catalogue order should be replaced or an optional view added; for era classification, inspect generator era taxonomy and choose a supported Geonim/category policy before altering one book. No arbitrary name/year sorting or unsupported CSV generation introduced.",
       "issue": "https://github.com/Otzaria/otzaria/issues/6237",
       "live_state": "open",
       "live_assignees": [],
       "comments": [
-        "https://github.com/Otzaria/otzaria/issues/6237#issuecomment-7252875423"
+        {
+          "id": 7252875423,
+          "url": "https://github.com/Otzaria/otzaria/issues/6237#issuecomment-7252875423",
+          "body": "@Y-PLONI "
+        }
       ],
-      "checked_at": "2026-11-29 12:02:08 UTC"
+      "checked_at": "2026-11-29T12:56:42Z",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6237",
+        "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/library/view/library_browser.dart",
+        "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/search/utils/search_catalogue_order_helper.dart",
+        "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_info.csv"
+      ]
     }
   },
   "additional_queue": [
@@ -790,6 +836,196 @@
       "failing_prior_analyze_job": 141342710442,
       "production_changed_since_review": false,
       "backup_journal_and_windows_cleanup": "6278 c7f08240 via6268 ab4b6caa; own4 blobs unchanged"
+    }
+  },
+  "additional_preflight": {
+    "checked_at": "2026-11-29T12:56:42Z",
+    "issues": [
+      6233,
+      6234,
+      6235,
+      6236,
+      6237
+    ],
+    "dataFilesCurrent": {
+      "book_moves": true,
+      "book_info": true
+    },
+    "coverage": {
+      "checked_at": "2026-11-29T12:56:26Z",
+      "scope": "Parent refreshed open PR titles/bodies across all four repositories; PR comments not scanned",
+      "issueReferences": "none for6233–6237",
+      "fileOverlaps": {
+        "ForDB/book_moves.csv": [],
+        "ForDB/book_info.csv": [
+          {
+            "pr": 1706,
+            "title": "מידע על ספרים מהאתר: חידושי חתם סופר על תלמוד ירושלמי בבא בתרא",
+            "scope": "different book; row-level overlap still required if implementing"
+          }
+        ]
+      }
+    },
+    "outcomes": {
+      "6233": {
+        "status": "needs_editorial_structure_rule",
+        "finding": "The proposal contains alternatives (flatten author shelves, or keep shelves and regroup their commentaries), with no accepted option or full book list. Current ForDB explicitly moves four Ramchal titles INTO the author folder. Current app's 'flat rows' are virtualization only and retain expandedPaths/hierarchy, so that code is not existing coverage.",
+        "next": "Needs an editorial decision on the chosen author-shelf policy and concrete affected titles; do not invert existing explicit move rules speculatively. Separate from scoped Sifra/Pirkei-de-Rabbi-Eliezer corrections.",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6233",
+        "live_state": "open",
+        "live_assignees": [],
+        "comments": [
+          {
+            "id": 7252899726,
+            "url": "https://github.com/Otzaria/otzaria/issues/6233#issuecomment-7252899726",
+            "body": "@Y-PLONI "
+          }
+        ],
+        "checked_at": "2026-11-29T12:56:42Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6233#issuecomment-7252899726",
+          "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_moves.csv",
+          "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/library/view/library_browser.dart"
+        ]
+      },
+      "6234": {
+        "status": "needs_editorial_title_rule",
+        "finding": "Traditional work titles use different forms; the report asks for a naming rule, not an approved exact rename. Only maintainer ping is present. ForDB README defines canonical AUTHOR names, but does not authorize adding/removing the definite article in BOOK titles.",
+        "next": "Keep source/book identity stable until exact title corrections or an editorial naming rule exists; then use the existing book-renames workflow and its coverage checks.",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6234",
+        "live_state": "open",
+        "live_assignees": [],
+        "comments": [
+          {
+            "id": 7252915366,
+            "url": "https://github.com/Otzaria/otzaria/issues/6234#issuecomment-7252915366",
+            "body": "@Y-PLONI "
+          }
+        ],
+        "checked_at": "2026-11-29T12:56:42Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6234#issuecomment-7252915366",
+          "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/README.md"
+        ]
+      },
+      "6235": {
+        "status": "viable_category_parent_correction",
+        "finding": "Two exact titles verified: ראב\"ד על ספרא (Sefaria metadata path מדרש>הלכה>מפרשים) and חפץ חיים על ספרא (מדרש/הלכה/מפרשים); base ספרא is מדרש>הלכה. Current book_moves.csv has no rule for these titles. This is a concrete parent-category correction, distinct from the global flattening proposal; final imported hierarchy still needs checking before authoring moves.",
+        "next": "Read the category construction/runtime BookMoves consumer to establish the actual Sifra folder and required move(s); implement only these two commentaries with real ForDB dry-run if still uncovered. Do not include6236, now assigned elsewhere.",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6235",
+        "live_state": "open",
+        "live_assignees": [],
+        "comments": [
+          {
+            "id": 7252897656,
+            "url": "https://github.com/Otzaria/otzaria/issues/6235#issuecomment-7252897656",
+            "body": "@Y-PLONI "
+          }
+        ],
+        "checked_at": "2026-11-29T12:56:42Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6235",
+          "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/sefaria_metadata_changes.csv",
+          "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_moves.csv"
+        ]
+      },
+      "6236": {
+        "status": "excluded_assigned_to_dudua99",
+        "finding": "Live issue is open but assigned to dudua99, updated2026-11-29T12:08:23Z. Verified titles are ביאור הרד\"ל על פרקי דרבי אליעזר and פר אחד על פרקי דרבי אליעזר. No work will be duplicated.",
+        "next": "Respect active assignee; keep separate from6235. Recheck only if ownership is explicitly transferred.",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6236",
+        "live_state": "open",
+        "live_assignees": [
+          "dudua99"
+        ],
+        "comments": [
+          {
+            "id": 7252878123,
+            "url": "https://github.com/Otzaria/otzaria/issues/6236#issuecomment-7252878123",
+            "body": "@Y-PLONI "
+          }
+        ],
+        "checked_at": "2026-11-29T12:56:42Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6236",
+          "https://api.github.com/repos/Otzaria/otzaria/issues/6236"
+        ]
+      },
+      "6237": {
+        "status": "needs_catalogue_order_and_era_policy",
+        "finding": "Current category browsing intentionally sorts books by Book.order and subcategories by normalized category.order, not alphabet/date. book_info.csv classifies Emunot VeDeot and all other checked Saadia titles as ראשונים; its complete generationName set has no גאונים category at all. Existing thought categories likewise omit Geonim. Therefore a one-cell change is not an established supported data correction.",
+        "next": "Treat the two requests separately: choose whether catalogue order should be replaced or an optional view added; for era classification, inspect generator era taxonomy and choose a supported Geonim/category policy before altering one book. No arbitrary name/year sorting or unsupported CSV generation introduced.",
+        "issue": "https://github.com/Otzaria/otzaria/issues/6237",
+        "live_state": "open",
+        "live_assignees": [],
+        "comments": [
+          {
+            "id": 7252875423,
+            "url": "https://github.com/Otzaria/otzaria/issues/6237#issuecomment-7252875423",
+            "body": "@Y-PLONI "
+          }
+        ],
+        "checked_at": "2026-11-29T12:56:42Z",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/6237",
+          "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/library/view/library_browser.dart",
+          "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/search/utils/search_catalogue_order_helper.dart",
+          "https://github.com/Otzaria/otzaria-library/blob/cbed8b2a056abb6d8694931c6ed018762e30ee2e/ForDB/book_info.csv"
+        ]
+      }
+    }
+  },
+  "prepared_followup": {
+    "pr": 1707,
+    "url": "https://github.com/Otzaria/otzaria-library/pull/1707",
+    "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
+    "tree": "ed6c2e9db6f99bf888d5c80cd511acd1d7fdcfa8",
+    "status": "ready_all_current_head_ci_success",
+    "review": {
+      "reviewer": "worker_c",
+      "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
+      "result": "clean; independent full CSV/lock parse; 8292 rows,169 changes/338cells,170 same-order sources,7 explicit mappings,13 lockupdates+325additions; BavaBatra unchanged",
+      "localPythonRuntime": false
+    },
+    "data_proof": {
+      "base": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
+      "records": 8292,
+      "targets": 170,
+      "changedRows": 169,
+      "changedCells": 338,
+      "unchangedTarget": "בבא בתרא already applied via1690",
+      "locks_updated": 13,
+      "locks_added": 325,
+      "locked_target_values": 340,
+      "before_rejected_target_values": 338,
+      "after_matching_target_values": 340,
+      "idempotent": true,
+      "unchanged_non_target_bytes": true,
+      "validation": "JavaScript data parsing and comparison; no local Python/importer/GUI execution",
+      "runtimeGate": ".github/workflows/validate-fordb-book-names.yml"
+    },
+    "ci": {
+      "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
+      "runs": [
+        46264214608,
+        46264214626
+      ],
+      "jobs": [
+        141350430975,
+        141350431125
+      ],
+      "python": {
+        "testsReported": 317,
+        "skipped": 2
+      },
+      "fordb": {
+        "validatorTests": 216,
+        "downloadTests": 19,
+        "lockedValues": 6948,
+        "runtimeConsumer": "sefariasqlite:validateForDbInputs",
+        "candidateArchiveSHA256": "8cca987f347fc4f5bfc917d953fca2a13e08bd7d0a4b2ccfbdf69adf13586b51",
+        "result": "BUILD SUCCESSFUL"
+      }
     }
   }
 }
