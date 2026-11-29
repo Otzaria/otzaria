@@ -1,86 +1,132 @@
 {
-  "at": "2026-11-29T14:06:00Z",
-  "currentPr": 6290,
-  "currentHead": "cb0cc5a38daa976f9a26193b30dddd8307fe605d",
-  "newCandidate": "e2d403e7fea9eba5e81255fc9906038ff9087232",
-  "wipBranch": "codex/ci-signing-paths-wip",
-  "signingOriginal": {
-    "run": 46268795103,
-    "windowsJob": 141365035803,
-    "tests": 87,
-    "conclusion": "success",
-    "macosAndLinux": "success"
-  },
-  "newBaseFailure": {
-    "jobs": [
-      141366705992,
-      141366491182
-    ],
-    "tests": 155,
-    "failures": 4,
-    "errors": 11,
-    "skipped": 1,
-    "root": "MSYS GnuPG interprets native Windows absolute paths as relative; separate unqualified Bash executable in test",
-    "macosScriptStillPasses": true
-  },
-  "baseFlutterFailures": [
+  "head": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
+  "tree": "aa8e64c9ef84baef0da9f9ec6d0120ea69feec4d",
+  "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+  "files": [
     {
-      "job": 141364867310,
-      "test": "spec generator freshness"
+      "path": "docs/plugin-sdk/spec.json",
+      "sha": "97c8d5d28ebc919340d93a945f97326e7eb75cd7"
     },
-    {
-      "job": 141364894606,
-      "test": "plugin_spec_freshness"
-    },
-    {
-      "job": 141364894639,
-      "test": "settings_repository_all_keys",
-      "actual": "keyAttachedLibraryPortableMigration deliberately excluded"
-    },
-    {
-      "job": 141364894563,
-      "test": "main_window_attached_book_reveal tearDownAll",
-      "error": "Windows open directory handle"
-    }
-  ],
-  "newCandidateTests": {
-    "unitControls": 10,
-    "realUnicodeEndToEnd": 1,
-    "existingAssertions": "unchanged",
-    "localExecution": false
-  },
-  "scope": "pending final A review; B verified six exact CI-support blobs without knownRoots. Awaiting known installer/release test-contract corrections owned by B and shard3 diagnosis owned by A before PR ref update.",
-  "newTree": "ca14d3c40e969eaf4c14c395cfd7aa2f14feb9b7",
-  "sharedCiFiles": [
     {
       "path": "lib/app_scope/external_activation_service.dart",
-      "mode": "100644",
-      "type": "blob",
       "sha": "1c95fea60cee4c8b87836b621c4b2e57bc61708e"
     },
     {
       "path": "lib/settings/engine/settings_repository.dart",
-      "mode": "100644",
-      "type": "blob",
-      "sha": "7ef7e413f396a775ed0d718b8bc0701dea5b3d86"
+      "sha": "25aa4cb78c0999f37cf7ca48b76ec945b450f12e"
     },
     {
       "path": "test/app_scope/external_activation_service_test.dart",
-      "mode": "100644",
-      "type": "blob",
       "sha": "f218d65ba0bc3cfe5adccd5673cdcb6e89b3f7d2"
     },
     {
+      "path": "test/installer/download_assistant_linux_workflow_test.dart",
+      "sha": "87ab14916e3071c1a33687e5c4e17a12551888b4"
+    },
+    {
+      "path": "test/installer/download_assistant_macos_workflow_test.dart",
+      "sha": "f1dd4279b4c7e7d9132846c6b866f71a6a6751cd"
+    },
+    {
+      "path": "test/installer/installer_scripts_test.dart",
+      "sha": "46ce6744bc63954c08ec7a30bdf0702cb6dde629"
+    },
+    {
+      "path": "test/installer/release_packaging_test.dart",
+      "sha": "e0eb09ad7a008b4e04e5f9b3fde02fd2ce8d9562"
+    },
+    {
       "path": "test/navigation/main_window_attached_book_reveal_test.dart",
-      "mode": "100644",
-      "type": "blob",
       "sha": "92b700cc2c7d6e586c96cf67c956b630e52f3f25"
     },
     {
+      "path": "test/release/android_release_workflow_test.dart",
+      "sha": "f22703bdd1d7b019a3f4a694530abc05b5a81f23"
+    },
+    {
+      "path": "test/release/release_draft_workflow_test.dart",
+      "sha": "ec34d2093e0fa682f16579177c1ca70306c309d6"
+    },
+    {
+      "path": "test/release/update_packages_workflow_test.dart",
+      "sha": "e73453e7fa73357346d04670b3bdbe5b7d2192c4"
+    },
+    {
       "path": "test/settings/engine/settings_repository_all_keys_test.dart",
-      "mode": "100644",
-      "type": "blob",
       "sha": "8d0989e09a641f32b58c2766e1467af1fc165687"
+    },
+    {
+      "path": "tool/signing/providers/openpgp.py",
+      "sha": "6cb5cc8764f9246bdf044a3919fae75d4c5cffe1"
+    },
+    {
+      "path": "tool/signing/scripts/new_macos_identity.sh",
+      "sha": "faa730409f697974baf8d242a91ac0cd0932c11a"
+    },
+    {
+      "path": "tool/signing/tests/test_openpgp_paths.py",
+      "sha": "307bc4c296d6bf4a08d09f9779c92edf5978a3cc"
+    },
+    {
+      "path": "tool/signing/tests/test_release_signing.py",
+      "sha": "871802a8060f80414267b406bd83a33e91d57b8d"
+    },
+    {
+      "path": "tool/signing/tests/test_workflow_wiring.py",
+      "sha": "eb3407b91745f019cbd9148d051db28aca9133fd"
     }
-  ]
+  ],
+  "verified": true,
+  "pr": 6290,
+  "status": "draft_ci_running",
+  "parentIntegration": "44ae42446ea2a50c3b558aa6212b1e90048adec7",
+  "releaseContractParents": [
+    "c3f4da7244c41ab30e15c6828606cc8916f82dcf",
+    "a266ea7a0d593397e928d0806e508abcb716c765"
+  ],
+  "baseSupportSources": {
+    "original": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
+    "identicalBlobs": 5,
+    "settingsDocumentationReappliedOverBase": true
+  },
+  "checks": {
+    "pr": "https://github.com/Otzaria/otzaria/pull/6290",
+    "status": "draft_ci_running",
+    "head": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
+    "tree": "aa8e64c9ef84baef0da9f9ec6d0120ea69feec4d",
+    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "scope": "Shared signing paths, exact CI cleanup/spec support, and seven release contract test files; no workflow changes or knownRoots feature.",
+    "fileCount": 18,
+    "reviews": [
+      "A: signing paths, Bash bytes and three final deltas; B: original six support blobs and feature exclusion.",
+      "C and A: seven release contract changes; B: both current-base conflict resolutions.",
+      "Five original support blobs and seven release test blobs verified identical; settings documentation reapplied over keyToolsSortMode, all 21 base wiring test methods retained."
+    ],
+    "runs": [
+      {
+        "id": 46272873955,
+        "name": "Signing Guard",
+        "status": "running; Windows unit step active, other jobs success"
+      },
+      {
+        "id": 46272874145,
+        "name": "Flutter Tests",
+        "status": "running; run-ci gate passed"
+      },
+      {
+        "id": 46272874071,
+        "name": "Signing Native Smoke",
+        "status": "success"
+      },
+      {
+        "id": 46272874049,
+        "name": "Signing Real Artifacts Smoke",
+        "status": "success"
+      }
+    ],
+    "localExecution": "Unavailable; no local formatter/analyzer/test success claimed.",
+    "updated": "2026-11-29T14:29:55.090Z"
+  },
+  "noLocalExecution": true,
+  "at": "2026-11-29T14:29:55.090Z"
 }

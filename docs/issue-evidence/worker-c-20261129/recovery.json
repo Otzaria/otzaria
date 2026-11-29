@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29T14:12:00Z",
+  "updated_at": "2026-11-29T14:29:55.090Z",
   "queue": [
     6194,
     6174,
@@ -2134,143 +2134,59 @@
   },
   "active_ci_review": {
     "6268": {
-      "head": "8b9902800eec9ed4ec04246874d892b9909aa6c1",
+      "pr": "https://github.com/Otzaria/otzaria/pull/6268",
       "status": "draft_ci_running",
-      "previousHeadProof": {
-        "head": "8d30c18f58599f95c750d7d1ff5b6af120e5e84a",
-        "flutterRun": 46267855954,
-        "reportingRun": 46267855857,
-        "reportingJob": 141361858436,
-        "featurePassed": 39,
-        "semanticPassed": 19,
-        "windows": {
-          "job": 141361992437,
-          "passed": 3763,
-          "skipped": 7,
-          "secondSuitePassed": 5
-        },
-        "shards": [
-          {
-            "job": 141361992518,
-            "passed": 5767,
-            "skipped": 43
-          },
-          {
-            "job": 141361992555,
-            "passed": 6779,
-            "skipped": 13
-          },
-          {
-            "job": 141361992565,
-            "passed": 6369,
-            "skipped": 29
-          },
-          {
-            "job": 141361992605,
-            "passed": 6943,
-            "skipped": 34
-          },
-          {
-            "job": 141361992566,
-            "passed": 5850,
-            "skipped": 19
-          }
-        ],
-        "failure": {
-          "workflow": "Signing Guard",
-          "job": 141361966443,
-          "cause": "native Windows OpenSSL cannot resolve file:/tmp path",
-          "fixedBy": "cb0cc5a38daa976f9a26193b30dddd8307fe605d"
-        },
-        "localExecution": false
+      "head": "cadb9b1d46934cf66d32aa17246e5d704d448961",
+      "tree": "1f2484966134061840ca7ae5aaa3c4e97a8dcaf5",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "support": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
+      "featureTreeReviewed": "e31838d51cacce9fb4a7fccc555251ddce1719e2",
+      "review": "B verified both reader merges preserve source-only queries and heading endIndex; displayedSourceLink captured for each menu.",
+      "filesBeyondSupport": 13,
+      "priorRun": {
+        "head": "8b9902800eec9ed4ec04246874d892b9909aa6c1",
+        "id": 46269864594,
+        "failures": "17 assertions in the seven release contract files, corrected by current shared support."
       },
-      "sharedSigningFixCandidate": "e2d403e7fea9eba5e81255fc9906038ff9087232"
+      "updated": "2026-11-29T14:29:55.090Z"
     },
     "6290": {
-      "at": "2026-11-29T14:06:00Z",
-      "currentPr": 6290,
-      "currentHead": "cb0cc5a38daa976f9a26193b30dddd8307fe605d",
-      "newCandidate": "e2d403e7fea9eba5e81255fc9906038ff9087232",
-      "wipBranch": "codex/ci-signing-paths-wip",
-      "signingOriginal": {
-        "run": 46268795103,
-        "windowsJob": 141365035803,
-        "tests": 87,
-        "conclusion": "success",
-        "macosAndLinux": "success"
-      },
-      "newBaseFailure": {
-        "jobs": [
-          141366705992,
-          141366491182
-        ],
-        "tests": 155,
-        "failures": 4,
-        "errors": 11,
-        "skipped": 1,
-        "root": "MSYS GnuPG interprets native Windows absolute paths as relative; separate unqualified Bash executable in test",
-        "macosScriptStillPasses": true
-      },
-      "baseFlutterFailures": [
+      "pr": "https://github.com/Otzaria/otzaria/pull/6290",
+      "status": "draft_ci_running",
+      "head": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
+      "tree": "aa8e64c9ef84baef0da9f9ec6d0120ea69feec4d",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "scope": "Shared signing paths, exact CI cleanup/spec support, and seven release contract test files; no workflow changes or knownRoots feature.",
+      "fileCount": 18,
+      "reviews": [
+        "A: signing paths, Bash bytes and three final deltas; B: original six support blobs and feature exclusion.",
+        "C and A: seven release contract changes; B: both current-base conflict resolutions.",
+        "Five original support blobs and seven release test blobs verified identical; settings documentation reapplied over keyToolsSortMode, all 21 base wiring test methods retained."
+      ],
+      "runs": [
         {
-          "job": 141364867310,
-          "test": "spec generator freshness"
+          "id": 46272873955,
+          "name": "Signing Guard",
+          "status": "running; Windows unit step active, other jobs success"
         },
         {
-          "job": 141364894606,
-          "test": "plugin_spec_freshness"
+          "id": 46272874145,
+          "name": "Flutter Tests",
+          "status": "running; run-ci gate passed"
         },
         {
-          "job": 141364894639,
-          "test": "settings_repository_all_keys",
-          "actual": "keyAttachedLibraryPortableMigration deliberately excluded"
+          "id": 46272874071,
+          "name": "Signing Native Smoke",
+          "status": "success"
         },
         {
-          "job": 141364894563,
-          "test": "main_window_attached_book_reveal tearDownAll",
-          "error": "Windows open directory handle"
+          "id": 46272874049,
+          "name": "Signing Real Artifacts Smoke",
+          "status": "success"
         }
       ],
-      "newCandidateTests": {
-        "unitControls": 10,
-        "realUnicodeEndToEnd": 1,
-        "existingAssertions": "unchanged",
-        "localExecution": false
-      },
-      "scope": "pending final A review; B verified six exact CI-support blobs without knownRoots. Awaiting known installer/release test-contract corrections owned by B and shard3 diagnosis owned by A before PR ref update.",
-      "newTree": "ca14d3c40e969eaf4c14c395cfd7aa2f14feb9b7",
-      "sharedCiFiles": [
-        {
-          "path": "lib/app_scope/external_activation_service.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "1c95fea60cee4c8b87836b621c4b2e57bc61708e"
-        },
-        {
-          "path": "lib/settings/engine/settings_repository.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "7ef7e413f396a775ed0d718b8bc0701dea5b3d86"
-        },
-        {
-          "path": "test/app_scope/external_activation_service_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "f218d65ba0bc3cfe5adccd5673cdcb6e89b3f7d2"
-        },
-        {
-          "path": "test/navigation/main_window_attached_book_reveal_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "92b700cc2c7d6e586c96cf67c956b630e52f3f25"
-        },
-        {
-          "path": "test/settings/engine/settings_repository_all_keys_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "8d0989e09a641f32b58c2766e1467af1fc165687"
-        }
-      ]
+      "localExecution": "Unavailable; no local formatter/analyzer/test success claimed.",
+      "updated": "2026-11-29T14:29:55.090Z"
     },
     "pr": 6201,
     "head": "a977a0cf4a094e98d61b509420f36afe198f11a1",
