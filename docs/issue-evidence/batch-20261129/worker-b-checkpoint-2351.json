@@ -1,0 +1,143 @@
+{
+  "time": "2026-11-29T23:51:19Z",
+  "owner": "worker_b",
+  "environment": {
+    "executor": "unavailable",
+    "functionsStore": "replaced at ~23:40; work recovered from GitHub and conversation",
+    "localExecution": false
+  },
+  "active": {
+    "6341": {
+      "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+      "state": "open-ready-mergeable",
+      "workflows": 15,
+      "checks": {
+        "success": 61,
+        "skipped": 3
+      },
+      "testProof": [
+        {
+          "path": "settings/tab_commentary_font_settings_test.dart",
+          "job": 141525872391,
+          "count": 10,
+          "first": "2026-11-29T23:10:01.0108983Z",
+          "last": "2026-11-29T23:10:07.2936070Z",
+          "bad": []
+        },
+        {
+          "path": "tabs/tab_commentary_font_sizes_test.dart",
+          "job": 141525872383,
+          "count": 19,
+          "first": "2026-11-29T23:12:53.8777829Z",
+          "last": "2026-11-29T23:12:53.9970826Z",
+          "bad": []
+        },
+        {
+          "path": "text_book/view/page_shape/page_shape_tab_commentary_font_test.dart",
+          "job": 141525872391,
+          "count": 2,
+          "first": "2026-11-29T23:11:29.1471968Z",
+          "last": "2026-11-29T23:11:29.9001867Z",
+          "bad": []
+        },
+        {
+          "path": "tabs/bloc/tabs_bloc_test.dart",
+          "job": 141525872383,
+          "count": 141,
+          "first": "2026-11-29T23:12:41.9851447Z",
+          "last": "2026-11-29T23:12:46.5595799Z",
+          "bad": []
+        },
+        {
+          "path": "plugins/storage/plugin_system_database_groups_test.dart",
+          "job": 141525872391,
+          "count": 26,
+          "first": "2026-11-29T23:08:06.9210184Z",
+          "last": "2026-11-29T23:08:08.2258172Z",
+          "bad": []
+        }
+      ],
+      "windows": {
+        "run": 46319624705,
+        "job": 141528075553,
+        "exitAssertions": 384,
+        "newSourceAssertions": 24,
+        "newRuntimeAssertions": 32,
+        "nativeCycles": 50,
+        "priorCrashCause": "unproven"
+      }
+    },
+    "6359": {
+      "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "draft": true,
+      "onlyPendingRun": 46319624846,
+      "featureProof": {
+        "run": 46319624860,
+        "job": 141528425903,
+        "unit": 14,
+        "ui": 17,
+        "attempt": "first"
+      }
+    },
+    "6368": {
+      "head": "582786e17ada72673f6e883b4009f926c100326f",
+      "draft": true,
+      "qa": {
+        "run": 46321379527,
+        "job": 141537333906,
+        "passed": 846,
+        "skipped": 1,
+        "failure": "formatter only: one file"
+      },
+      "reviewedFormatCandidate": "5986543899721e6c09b130d35f96cd17dc644925",
+      "formatterBlob": "3e63f45564a9e0ae90091956c5b61010605774db"
+    }
+  },
+  "wip": {
+    "4165": {
+      "head": "b55241a107e312f779c1d2b2d4b1f01323216623",
+      "branch": "codex/4165-shared-workspace-links-wip",
+      "testsWritten": 45,
+      "testsExecuted": false,
+      "productionReview": "A core, C UI; close delta awaiting A",
+      "testReview": "A capture/import clean except close fixed, C codec pending",
+      "remaining": "widget tests, peer review, live ownership/coverage, Draft CI"
+    }
+  },
+  "support": {
+    "head": "8bc0f1c5c7529a9cb1553c42079771219dc222d7",
+    "parent": "f4bdfd8e353acaed169c5227c33b07343750d637",
+    "files": 30,
+    "featureFree": true,
+    "actualWindowsControlsProof": "6341/86ce/job141528075553"
+  },
+  "peerReviews": {
+    "0": {
+      "issue": 6351,
+      "commit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+      "scope": "planner budget and exact consumer normalization",
+      "status": "clean after two concrete fixes",
+      "execution": false
+    },
+    "1": {
+      "issue": "6162/2",
+      "production": "734298fa714fe02c0196f84d73df2b0e30bf86ed",
+      "scope": "thumbnail cache, capture, image ownership",
+      "status": "clean",
+      "fixtureFix": "b3c9397c8dd288c3ce2a100dc9a7c149fc08171d",
+      "fixtureReview": "clean; cache disposed before late original image guards, clones tracked before assertions",
+      "execution": false
+    },
+    "2": {
+      "issue": 4449,
+      "production": "d5e876a656e5570513349f5a06fcb062596ef927",
+      "scope": "LibrarySettingsPanel +two catalogs",
+      "status": "clean",
+      "pending": "three focused settings test additions on137ae394177366fe1762fecd571263627e8de340",
+      "execution": false
+    },
+    "a4449": "Three settings tests reviewed clean at137ae; whitespace cleanup196f acknowledged",
+    "c6162": "Cache and clone ownership reviewed, cleanup b3c reviewed clean",
+    "a6351": "Planner/budget/normalization review completed on688333 patch; no executable access"
+  }
+}
