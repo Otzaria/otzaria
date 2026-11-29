@@ -891,10 +891,23 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             _injectBodyAnchorMarkers(body, line, state, note: note),
       );
       if (note == null) return;
+      final reportTarget = bookNotePreviewReportTarget(
+        state.content,
+        url,
+        bookNotes: state.bookNotes,
+      );
       LinkPreviewOverlay.showContent(
         context,
         globalPosition: globalPosition,
         hoverMode: hoverMode,
+        additionalSelectionActions: (selectedText) =>
+            ContextMenuUtils.bookNotePreviewReportActions(
+              context: context,
+              book: state.book,
+              target: reportTarget,
+              selectedText: selectedText,
+              fontSize: widget.fontSize,
+            ),
         contentBuilder: (_) => InlineBookNotePreviewContent(
           content: note,
           removeNikud: state.removeNikud,
