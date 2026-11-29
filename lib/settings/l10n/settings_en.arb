@@ -1911,5 +1911,8 @@
   "נבחרו {count} תוספים": "{count} plugins selected",
   "אין תוספים לבחירה": "No plugins to choose from",
   "בקבוצה: {name}": "In group: {name}",
-  "מוסתר מלוח הכלים": "Hidden from the tools panel"
+  "מוסתר מלוח הכלים": "Hidden from the tools panel",
+  "ארון ספרים": "Bookshelf",
+  "הספרים יוצגו כשדרות ספרים עם השם על הכריכה": "Display books as spines with the title on the cover",
+  "תצוגת רשת, רשימה או ארון ספרים לספרי הקטגוריה": "Grid, list or bookshelf view for books in the category"
 }

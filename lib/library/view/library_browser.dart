@@ -1818,7 +1818,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
           return const Center(child: _SearchingIndicator());
         }
         final settingsState = context.read<SettingsBloc>().state;
-        if (settingsState.libraryViewMode == 'grid') {
+        if (settingsState.libraryViewMode == 'grid' ||
+            settingsState.libraryViewMode == 'bookshelf') {
           if (state.searchResults != null) {
             final books = _visibleBooks(state.searchResults!);
             final categories = state.searchCategoryResults ?? const [];
@@ -1899,6 +1900,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
 
     final grid = MyGridView.builder(
       key: PageStorageKey(category),
+      bookshelf:
+          context.read<SettingsBloc>().state.libraryViewMode == 'bookshelf',
       itemCount: categoryCount + filteredBooks.length,
       itemBuilder: (_, index) {
         // הפריט הראשון ברשת מקבל את צומת הפוקוס לכניסה מהחיפוש.
@@ -1922,7 +1925,9 @@ class _LibraryBrowserState extends State<LibraryBrowser>
       },
       // בחלון קטן (AppDensity.isSmallWindow: טלפון, או מחשב צר או נמוך)
       // כרטיסי התיקייה נמוכים מכרטיסי הספר (q12 Q8, ss4).
-      leadingCategoryCount: AppDensity.isSmallWindow(MediaQuery.sizeOf(context))
+      leadingCategoryCount:
+          context.read<SettingsBloc>().state.libraryViewMode == 'bookshelf' ||
+              AppDensity.isSmallWindow(MediaQuery.sizeOf(context))
           ? categoryCount
           : 0,
       onExitTop: () => _refocusSearchBar(selectAll: true),
@@ -1959,6 +1964,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
           key: ObjectKey(book),
           builder: (bind, bindFocus) => BookGridItem(
             book: book,
+            bookshelf:
+                context.read<SettingsBloc>().state.libraryViewMode == 'bookshelf',
             onBookClickCallback: bind(
               (modifiers) => _openExternalBookUnlessSelecting(book, modifiers),
             ),
@@ -2002,6 +2009,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
                         child: BookGridItem(
                           book: book,
                           showTopics: showTopics,
+                          bookshelf:
+                              settingsState.libraryViewMode == 'bookshelf',
                           isSelected: isPreviewed || isChecked,
                           isChecked: isChecked,
                           focusNode: focusNode,
@@ -2120,7 +2129,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
   /// הספרים המוצגים עכשיו, לפי סדר התצוגה — הבסיס לבחירת טווח.
   List<Book> _visibleBookOrder() {
     final state = context.read<LibraryBloc>().state;
-    final isGrid = context.read<SettingsBloc>().state.libraryViewMode == 'grid';
+    final mode = context.read<SettingsBloc>().state.libraryViewMode;
+    final isGrid = mode == 'grid' || mode == 'bookshelf';
     final results = state.searchResults;
     if (results != null) {
       final books = _displayedSearchBooks(state, _visibleBooks(results));
@@ -3553,6 +3563,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     return MyGridView(
       onExitTop: () => _refocusSearchBar(selectAll: true),
       leadingCategoryCount: shelves,
+      bookshelf:
+          context.read<SettingsBloc>().state.libraryViewMode == 'bookshelf',
       compactLeadingCategories: true,
       items: [
         for (final (i, category) in officialCategories.indexed)

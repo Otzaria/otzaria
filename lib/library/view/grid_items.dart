@@ -25,6 +25,7 @@ import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/data/book_locator.dart';
 import 'package:otzaria/library/view/category_details_dialog.dart';
 import 'package:otzaria/library/view/book_versions_dialog.dart';
+import 'package:otzaria/library/view/widgets/book_spine_content.dart';
 import 'package:otzaria/text_book/utils/book_versions_action.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/book_common/view/book_source_dialog.dart';
@@ -421,6 +422,7 @@ TextStyle? _compactTitleStyle(BuildContext context) => LibraryItemTitle.styleOf(
 
 class BookGridItem extends StatelessWidget {
   final bool showTopics;
+  final bool bookshelf;
   final bool isSelected;
 
   /// הספר נבחר לפתיחה מרובה: וי במקום סמל הפורמט.
@@ -436,6 +438,7 @@ class BookGridItem extends StatelessWidget {
     required this.book,
     required this.onBookClickCallback,
     this.showTopics = false,
+    this.bookshelf = false,
     this.isSelected = false,
     this.isChecked = false,
     this.onBookDeleted,
@@ -453,7 +456,21 @@ class BookGridItem extends StatelessWidget {
         if (focused) onFocused?.call();
       },
       selected: isSelected,
-      child: SizedBox.expand(
+      child: bookshelf
+          ? BookSpineContent(
+              book: book,
+              showTopics: showTopics,
+              media: _BookGridMediaColumn(
+                book: book,
+                isChecked: isChecked,
+                isSelected: isSelected,
+              ),
+              actions: _BookGridActionColumn(
+                book: book,
+                onBookDeleted: onBookDeleted,
+              ),
+            )
+          : SizedBox.expand(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
@@ -1267,6 +1284,9 @@ class MyGridView extends StatelessWidget {
   final VoidCallback? onExitTop;
   final double minItemHeight;
 
+  /// הספרים מוצגים כשדרות; תיקיות נשארות כרטיסים בשורות נפרדות.
+  final bool bookshelf;
+
   /// כמה מהפריטים הראשונים הם כרטיסי תיקייה. בתצוגה צרה הם
   /// בשורות נמוכות משלהם ([kNarrowCategoryCardHeight]), והספרים שאחריהם
   /// מתחילים בשורה חדשה בגובה הרגיל.
@@ -1284,6 +1304,7 @@ class MyGridView extends StatelessWidget {
     required this._items,
     this.onExitTop,
     this.minItemHeight = 0,
+    this.bookshelf = false,
     this.leadingCategoryCount = 0,
     this.compactLeadingCategories = false,
     this.scrollable = false,
@@ -1297,6 +1318,7 @@ class MyGridView extends StatelessWidget {
     required this._itemBuilder,
     this.onExitTop,
     this.minItemHeight = 0,
+    this.bookshelf = false,
     this.leadingCategoryCount = 0,
     this.compactLeadingCategories = false,
     this.scrollable = false,
@@ -1354,7 +1376,29 @@ class MyGridView extends StatelessWidget {
                 width < _kGridNarrowBelow && minItemHeight <= 0)
             ? min(leadingCategoryCount, itemCount)
             : 0;
-        final SliverGridDelegate gridDelegate = categoryCount > 0
+        final spineScale = max(1.0, textScale);
+        final spineColumns = max(
+          1,
+          (gridWidth + kLibraryGridSpacing) ~/
+              (AppTokens.spaceXL * 3 * spineScale + kLibraryGridSpacing),
+        );
+        final SliverGridDelegate gridDelegate = bookshelf
+            ? LibraryBandedGridDelegate(
+                crossAxisCount: crossAxisCount,
+                restCrossAxisCount: spineColumns,
+                bandCount: min(leadingCategoryCount, itemCount),
+                bandExtent: compactLeadingHeight != null
+                    ? max(
+                        compactLeadingHeight,
+                        childHeight * _kCompactCategoryCardHeightRatio,
+                      )
+                    : categoryCount > 0
+                    ? narrowCategoryCardHeight(context)
+                    : childHeight,
+                restExtent: AppTokens.spaceXL * 9 * spineScale,
+                spacing: kLibraryGridSpacing,
+              )
+            : categoryCount > 0
             ? LibraryBandedGridDelegate(
                 crossAxisCount: crossAxisCount,
                 bandCount: categoryCount,
@@ -1382,7 +1426,7 @@ class MyGridView extends StatelessWidget {
             : (index ~/ crossAxisCount) * (childHeight + kLibraryGridSpacing);
 
         return LibraryGridKeyNavigator(
-          crossAxisCount: crossAxisCount,
+          crossAxisCount: bookshelf ? spineColumns : crossAxisCount,
           onExitTop: onExitTop,
           revealFocusedItem: scrollable
               ? (focusNode) {
@@ -1436,7 +1480,8 @@ class MyGridView extends StatelessWidget {
 
 /// רשת בשני פסים: [bandCount] הפריטים הראשונים (כרטיסי התיקייה) בשורות בגובה
 /// [bandExtent], ושאר הפריטים (הספרים) בשורות בגובה [restExtent], מהשורה
-/// שאחרי התיקייה האחרונה. אותו מספר עמודות ואותו ריווח בשני הפסים.
+/// שאחרי התיקייה האחרונה. [restCrossAxisCount] מאפשר שדרות ספרים צרות יותר;
+/// כשאינו מוגדר, שני הפסים שומרים את אותו מספר עמודות.
 /// כשמספר התיקיות אינו כפולה של [crossAxisCount] השורה האחרונה שלהן חלקית,
 /// ולכן מעלה/מטה ב-[LibraryGridKeyNavigator] נעים לפי מיקום הכרטיסים בפועל
 /// ולא לפי אינדקס ועוד מספר העמודות.
@@ -1444,13 +1489,17 @@ class MyGridView extends StatelessWidget {
 class LibraryBandedGridDelegate extends SliverGridDelegate {
   const LibraryBandedGridDelegate({
     required this.crossAxisCount,
+    this.restCrossAxisCount,
     required this.bandCount,
     required this.bandExtent,
     required this.restExtent,
     required this.spacing,
-  }) : assert(crossAxisCount > 0 && bandCount >= 0);
+  }) : assert(crossAxisCount > 0 && bandCount >= 0),
+       assert(restCrossAxisCount == null || restCrossAxisCount > 0);
 
   final int crossAxisCount;
+  final int? restCrossAxisCount;
+  int get _restColumns => restCrossAxisCount ?? crossAxisCount;
   final int bandCount;
   final double bandExtent;
   final double restExtent;
@@ -1466,16 +1515,21 @@ class LibraryBandedGridDelegate extends SliverGridDelegate {
   double scrollOffsetOf(int index) => index < bandCount
       ? (index ~/ crossAxisCount) * (bandExtent + spacing)
       : restStart +
-            ((index - bandCount) ~/ crossAxisCount) * (restExtent + spacing);
+            ((index - bandCount) ~/ _restColumns) * (restExtent + spacing);
 
   @override
   SliverGridLayout getLayout(SliverConstraints constraints) {
     final usable = constraints.crossAxisExtent - spacing * (crossAxisCount - 1);
     final childCrossExtent = max(0.0, usable / crossAxisCount);
+    final restUsable =
+        constraints.crossAxisExtent - spacing * (_restColumns - 1);
+    final restCrossExtent = max(0.0, restUsable / _restColumns);
     return _LibraryBandedGridLayout(
       delegate: this,
       childCrossExtent: childCrossExtent,
       crossStride: childCrossExtent + spacing,
+      restCrossExtent: restCrossExtent,
+      restCrossStride: restCrossExtent + spacing,
       reverseCrossAxis: axisDirectionIsReversed(constraints.crossAxisDirection),
     );
   }
@@ -1483,6 +1537,7 @@ class LibraryBandedGridDelegate extends SliverGridDelegate {
   @override
   bool shouldRelayout(LibraryBandedGridDelegate oldDelegate) =>
       oldDelegate.crossAxisCount != crossAxisCount ||
+      oldDelegate.restCrossAxisCount != restCrossAxisCount ||
       oldDelegate.bandCount != bandCount ||
       oldDelegate.bandExtent != bandExtent ||
       oldDelegate.restExtent != restExtent ||
@@ -1494,15 +1549,20 @@ class _LibraryBandedGridLayout extends SliverGridLayout {
     required this.delegate,
     required this.childCrossExtent,
     required this.crossStride,
+    required this.restCrossExtent,
+    required this.restCrossStride,
     required this.reverseCrossAxis,
   });
 
   final LibraryBandedGridDelegate delegate;
   final double childCrossExtent;
   final double crossStride;
+  final double restCrossExtent;
+  final double restCrossStride;
   final bool reverseCrossAxis;
 
   int get _cols => delegate.crossAxisCount;
+  int get _restCols => delegate._restColumns;
   double get _bandStride => delegate.bandExtent + delegate.spacing;
   double get _restStride => delegate.restExtent + delegate.spacing;
 
@@ -1514,7 +1574,7 @@ class _LibraryBandedGridLayout extends SliverGridLayout {
     }
     return delegate.bandCount +
         (_restStride > 0
-            ? _cols * ((scrollOffset - restStart) ~/ _restStride)
+            ? _restCols * ((scrollOffset - restStart) ~/ _restStride)
             : 0);
   }
 
@@ -1528,21 +1588,23 @@ class _LibraryBandedGridLayout extends SliverGridLayout {
     final rows = _restStride > 0
         ? ((scrollOffset - restStart) / _restStride).ceil()
         : 0;
-    return max(0, delegate.bandCount + _cols * rows - 1);
+    return max(0, delegate.bandCount + _restCols * rows - 1);
   }
 
   @override
   SliverGridGeometry getGeometryForChildIndex(int index) {
     final inBand = index < delegate.bandCount;
-    final column = (inBand ? index : index - delegate.bandCount) % _cols;
-    final crossStart = column * crossStride;
+    final columns = inBand ? _cols : _restCols;
+    final stride = inBand ? crossStride : restCrossStride;
+    final column = (inBand ? index : index - delegate.bandCount) % columns;
+    final crossStart = column * stride;
     return SliverGridGeometry(
       scrollOffset: delegate.scrollOffsetOf(index),
       crossAxisOffset: reverseCrossAxis
-          ? _cols * crossStride - crossStart - crossStride
+          ? columns * stride - crossStart - stride
           : crossStart,
       mainAxisExtent: inBand ? delegate.bandExtent : delegate.restExtent,
-      crossAxisExtent: childCrossExtent,
+      crossAxisExtent: inBand ? childCrossExtent : restCrossExtent,
     );
   }
 

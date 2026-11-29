@@ -32,10 +32,10 @@ class LibrarySettingsPanel extends StatefulWidget {
     SettingsSearchEntry(
       id: 'library.display.view_type',
       title: 'סוג תצוגה',
-      subtitle: 'תצוגת רשת או רשימה לספרי הקטגוריה',
+      subtitle: 'תצוגת רשת, רשימה או ארון ספרים לספרי הקטגוריה',
       tab: SettingsTab.library,
       cardId: 'library.display',
-      keywords: ['רשת', 'רשימה', 'תצוגה', 'גריד'],
+      keywords: ['רשת', 'רשימה', 'תצוגה', 'גריד', 'ארון ספרים', 'מדף', 'שדרה'],
     ),
     SettingsSearchEntry(
       id: 'library.display.preview',
@@ -159,6 +159,14 @@ class _LibrarySettingsPanelState extends State<LibrarySettingsPanel> {
                       rtlIcon: OtzariaIcons.list_24_regular,
                       subtitle: context.settingsText(
                         'התיקיות והספרים יוצגו ברשימה נפתחת (עץ מתרחב)',
+                      ),
+                    ),
+                    SegmentOption(
+                      value: 'bookshelf',
+                      label: context.settingsText('ארון ספרים'),
+                      icon: FluentIcons.book_24_regular,
+                      subtitle: context.settingsText(
+                        'הספרים יוצגו כשדרות ספרים עם השם על הכריכה',
                       ),
                     ),
                   ],
