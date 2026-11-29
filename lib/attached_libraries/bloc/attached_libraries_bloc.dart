@@ -360,9 +360,11 @@ class AttachedLibrariesBloc
           ),
         );
       }
-      if (now case AttachedUpdateFailed(
-        error: AttachedUpdateError.integrityMismatch,
-      ) when before != now) {
+      if (now
+          case AttachedUpdateFailed(
+            error: AttachedUpdateError.integrityMismatch,
+          )
+          when before != now) {
         notice = _notice(
           SettingsMessages.officialLibraryIntegrityMismatch(
             library.displayName,
