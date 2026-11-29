@@ -945,12 +945,16 @@ class CommentaryListBaseState extends State<CommentaryListBase>
                         // הכל בקבלת פוקוס הייתה מוחקת את השאילתה בתו הבא.
                         selectAllOnFocus: false,
                         trailingActions: [
-                          if (query.isNotEmpty && total > 1)
+                          // issue #6152: גם 0/1 תוצאות, ומונה לפני ניווט.
+                          if (query.isNotEmpty)
                             SearchResultNavigator(
-                              current: currentIndex >= 0
+                              current: currentIndex >= 0 && total > 0
                                   ? currentIndex + 1
                                   : null,
                               total: total,
+                              label: currentIndex >= 0 && total > 0
+                                  ? null
+                                  : commentarySearchCountText(total, -1),
                               onPrevious: currentIndex > 0
                                   ? () {
                                       _currentSearchIndexNotifier.value =

@@ -1361,10 +1361,16 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
       // all on focus would erase the query on the next key.
       selectAllOnFocus: false,
       trailingActions: [
-        if (_searchQuery.isNotEmpty && _totalSearchResults > 1)
+        // issue #6152: גם 0/1 תוצאות, ומונה לפני ניווט.
+        if (_searchQuery.isNotEmpty)
           SearchResultNavigator(
-            current: _currentSearchIndex >= 0 ? _currentSearchIndex + 1 : null,
+            current: _currentSearchIndex >= 0 && _totalSearchResults > 0
+                ? _currentSearchIndex + 1
+                : null,
             total: _totalSearchResults,
+            label: _currentSearchIndex >= 0 && _totalSearchResults > 0
+                ? null
+                : commentarySearchCountText(_totalSearchResults, -1),
             onPrevious: _currentSearchIndex > 0 ? navigateSearchPrev : null,
             onNext: _currentSearchIndex < _totalSearchResults - 1
                 ? navigateSearchNext
