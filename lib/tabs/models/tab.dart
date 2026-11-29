@@ -11,6 +11,7 @@ import 'package:otzaria/tabs/models/commentators_tab.dart';
 import 'package:otzaria/tabs/models/pdf_commentators_tab.dart';
 import 'package:otzaria/tabs/models/tool_tab.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/text_book/utils/reading_position.dart';
 
 abstract class OpenedTab {
@@ -62,6 +63,7 @@ abstract class OpenedTab {
     ReadingAnchor? initialReadingAnchor,
     String searchText = '',
     String highlightText = '',
+    TextHighlightRange? highlightRange,
     int? permanentHighlightLine,
     List<String>? commentators,
     bool openLeftPane = false,
@@ -100,6 +102,7 @@ abstract class OpenedTab {
       initialReadingAnchor: initialReadingAnchor,
       searchText: searchText,
       highlightText: highlightText,
+      highlightRange: highlightRange,
       permanentHighlightLine: permanentHighlightLine,
       commentators: commentators,
       openLeftPane: openLeftPane,

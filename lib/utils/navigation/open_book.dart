@@ -4,6 +4,7 @@ import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 import "package:flutter_bloc/flutter_bloc.dart";
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
@@ -29,6 +30,7 @@ void openBook(
   String? pinpointHighlight,
   bool markSection = false,
   String? markText,
+  TextHighlightRange? markRange,
   bool selectLine = false,
   bool insertAdjacent = false,
   bool navigateToPositionIfReused = false,
@@ -45,6 +47,7 @@ void openBook(
     pinpointHighlight: pinpointHighlight,
     markSection: markSection,
     markText: markText,
+    markRange: markRange,
     selectLine: selectLine,
     insertAdjacent: insertAdjacent,
     initialCommentators: initialCommentators,

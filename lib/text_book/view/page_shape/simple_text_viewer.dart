@@ -2,6 +2,7 @@ import 'package:otzaria/text_book/view/widgets/selection_gutter_painter.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/text_book/utils/reader_paragraph_copy.dart';
 import 'package:otzaria/text_book/utils/reader_menu_entries.dart';
+import 'package:otzaria/text_book/utils/text_mark_selection.dart';
 import 'package:otzaria/text_book/utils/reader_plugin_menu_entries.dart';
 import 'package:otzaria/book_common/utils/commentators_menu.dart';
 import 'package:otzaria/shortcuts/dynamic/dynamic_shortcut.dart';
@@ -2077,6 +2078,19 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           paragraphIndex: index,
           selectedText: capturedText,
           sourceSelectedText: sourceText,
+          markSelection: buildReaderTextMarkSelection(
+            state: state,
+            lines: widget.content,
+            paragraphIndex: index,
+            selectedText: sourceText,
+            lineStart: _selectionLineStart,
+            lineEnd: _selectionLineEnd,
+            startColumn: source.column,
+            settings: _selectionRenderSettings(
+              state: state,
+              settingsState: menuContext.read<SettingsBloc>().state,
+            ),
+          ),
           protection: state.protection,
           onCopy: () => _copyFormattedText(capturedText),
           onAddNote: () => _createNoteForCurrentLine(index, capturedText),

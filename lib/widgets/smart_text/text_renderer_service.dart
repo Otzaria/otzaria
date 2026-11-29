@@ -48,12 +48,18 @@ class TextRendererService {
     SmartTextRenderStats.processTextMiss(start);
 
     _renderCache[key] = result;
-    _renderCacheChars += rawText.length + result.length;
+    _renderCacheChars +=
+        rawText.length +
+        result.length +
+        (settings.sourceHighlight?.retainedTextLength ?? 0);
     while (_renderCacheChars > _renderCacheMaxChars &&
         _renderCache.length > 1) {
       final oldestKey = _renderCache.keys.first;
       final oldestValue = _renderCache.remove(oldestKey)!;
-      _renderCacheChars -= oldestKey.text.length + oldestValue.length;
+      _renderCacheChars -=
+          oldestKey.text.length +
+          oldestValue.length +
+          (oldestKey.settings.sourceHighlight?.retainedTextLength ?? 0);
     }
 
     return result;
@@ -127,7 +133,7 @@ class TextRendererService {
       processed = utils.formatTextWithParentheses(processed);
     }
 
-    return processed;
+    return settings.sourceHighlight?.apply(processed) ?? processed;
   }
 
   static String _highlight(
@@ -368,6 +374,7 @@ class TextRendererService {
       substituteDivineNames:
           includePostProcessing && settings.substituteDivineNames,
       searchText: search.searchText,
+      sourceHighlight: includePostProcessing ? settings.sourceHighlight : null,
       currentSearchIndex: search.currentSearchIndex,
       searchOptions: search.searchOptions,
       alternativeWords: search.alternativeWords,

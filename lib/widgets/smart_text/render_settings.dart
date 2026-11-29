@@ -3,6 +3,13 @@ import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' show HolyNameStyle;
 
+/// עיבוד ההדגשה מוזרק מהקורא, בלי תלות של הרכיב המשותף במיפוי המקור שלו.
+/// המימוש הוא ערך בלתי משתנה, כי השוויון שלו משמש את מטמון העיבוד.
+abstract interface class TextHighlightTransform {
+  String apply(String processedHtml);
+  int get retainedTextLength;
+}
+
 bool _searchOptionsEquals(
   Map<String, Map<String, bool>> first,
   Map<String, Map<String, bool>> second,
@@ -113,6 +120,9 @@ class RenderSettings {
   /// טקסט לחיפוש והדגשה
   final String searchText;
 
+  /// טווח מקור מדויק של קישור, במקום התאמה לפי ביטוי חיפוש.
+  final TextHighlightTransform? sourceHighlight;
+
   /// אינדקס תוצאת החיפוש הנוכחית (-1 להדגשת הכל)
   final int currentSearchIndex;
 
@@ -182,6 +192,7 @@ class RenderSettings {
     this.holyNameStyle = HolyNameStyle.kufKuf,
     this.substituteDivineNames = false,
     this.searchText = '',
+    this.sourceHighlight,
     this.currentSearchIndex = -1,
     this.searchOptions = const {},
     this.alternativeWords = const {},
@@ -209,6 +220,7 @@ class RenderSettings {
   factory RenderSettings.fromProfile(
     TextDisplayProfile profile, {
     String searchText = '',
+    TextHighlightTransform? sourceHighlight,
     int currentSearchIndex = -1,
     Map<String, Map<String, bool>> searchOptions = const {},
     Map<int, List<String>> alternativeWords = const {},
@@ -238,6 +250,7 @@ class RenderSettings {
       holyNameStyle: profile.holyNameStyle,
       substituteDivineNames: profile.substituteDivineNames,
       searchText: searchText,
+      sourceHighlight: sourceHighlight,
       currentSearchIndex: currentSearchIndex,
       searchOptions: searchOptions,
       alternativeWords: alternativeWords,
@@ -291,6 +304,8 @@ class RenderSettings {
     HolyNameStyle? holyNameStyle,
     bool? substituteDivineNames,
     String? searchText,
+    TextHighlightTransform? sourceHighlight,
+    bool clearSourceHighlight = false,
     int? currentSearchIndex,
     Map<String, Map<String, bool>>? searchOptions,
     Map<int, List<String>>? alternativeWords,
@@ -321,6 +336,9 @@ class RenderSettings {
       substituteDivineNames:
           substituteDivineNames ?? this.substituteDivineNames,
       searchText: searchText ?? this.searchText,
+      sourceHighlight: clearSourceHighlight
+          ? null
+          : (sourceHighlight ?? this.sourceHighlight),
       currentSearchIndex: currentSearchIndex ?? this.currentSearchIndex,
       searchOptions: searchOptions ?? this.searchOptions,
       alternativeWords: alternativeWords ?? this.alternativeWords,
@@ -356,6 +374,7 @@ class RenderSettings {
         holyNameStyle == other.holyNameStyle &&
         substituteDivineNames == other.substituteDivineNames &&
         searchText == other.searchText &&
+        sourceHighlight == other.sourceHighlight &&
         currentSearchIndex == other.currentSearchIndex &&
         _searchOptionsEquals(searchOptions, other.searchOptions) &&
         _alternativeWordsEquals(alternativeWords, other.alternativeWords) &&
@@ -388,6 +407,7 @@ class RenderSettings {
       holyNameStyle,
       substituteDivineNames,
       searchText,
+      sourceHighlight,
       currentSearchIndex,
       _searchOptionsHash(searchOptions),
       _alternativeWordsHash(alternativeWords),

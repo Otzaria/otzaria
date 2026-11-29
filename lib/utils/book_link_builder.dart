@@ -2,6 +2,7 @@
 // קובץ זה אינו תלוי ב-Flutter ולכן ניתן לבדיקה עם dart test רגיל.
 
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/utils/text/text_highlight_range.dart';
 
 /// ערך הפרמטר `source` בקישור: אין לרשמי, `user` לאישי, `db:<slug>` למצורף.
 String? bookLinkSourceParam(BookSource source) => switch (source) {
@@ -79,11 +80,18 @@ String? buildTextMarkLink(
   int index,
   String text, {
   BookSource source = BookSource.official,
+  TextHighlightRange? range,
 }) {
   final trimmed = text.trim();
   if (trimmed.isEmpty) return null;
   final encoded = Uri.encodeComponent(trimmed);
-  return 'otzaria://open/book/$bookId${_queryPrefix(source)}index=${index < 0 ? 0 : index}&m=$encoded';
+  final target = range?.isValid == true ? range : null;
+  final first = target?.startLine ?? (index < 0 ? 0 : index);
+  final bounds = target == null
+      ? ''
+      : '&endIndex=${target.endLine}&startOffset=${target.startOffset}'
+            '&endOffset=${target.endOffset}';
+  return 'otzaria://open/book/$bookId${_queryPrefix(source)}index=$first&m=$encoded$bounds';
 }
 
 /// בניית רשימת פריטי תת-תפריט "העתק קישור ישיר" עבור תפריט הלחיצה הימנית.
@@ -97,6 +105,7 @@ buildDirectLinkSubmenuEntries({
   BookSource source = BookSource.official,
   required int index,
   required String? selectedText,
+  TextMarkSelection? markSelection,
 }) {
   final entries = <({DirectLinkKind kind, String label, String? link})>[
     (
@@ -111,15 +120,17 @@ buildDirectLinkSubmenuEntries({
     ),
   ];
 
-  if (selectedText != null && selectedText.trim().isNotEmpty) {
+  final text = markSelection?.text ?? selectedText;
+  if (text != null && text.trim().isNotEmpty) {
     entries.add((
       kind: DirectLinkKind.textMark,
       label: 'העתק קישור עם הדגשת הטקסט',
       link: buildTextMarkLink(
         bookId,
-        index,
-        selectedText,
+        markSelection?.index ?? index,
+        text,
         source: source,
+        range: markSelection?.range,
       ),
     ));
   }
