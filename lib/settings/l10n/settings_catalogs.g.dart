@@ -397,6 +397,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'הגדר סיסמה להגנה על ההגדרות': 'Set a password to protect the settings',
     'הגדרות': 'Settings',
     'הגדרות גופן ועיצוב': 'Font and Layout',
+    'הגדרות לכל הספרים': 'Settings for all sefarim',
     'הגדרות לפי ספר': 'Individual Sefer Settings',
     'הגדרות ספרייה': 'Library settings',
     'הגדרות קריאה': 'Reading Settings',
