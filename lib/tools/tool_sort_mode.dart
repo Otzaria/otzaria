@@ -14,5 +14,9 @@ ToolSortMode loadToolSortMode() {
   );
 }
 
+Stream<ToolSortMode> watchToolSortMode() => Settings.changes
+    .where((key) => key == SettingsRepository.keyToolsSortMode)
+    .map((_) => loadToolSortMode());
+
 Future<void> saveToolSortMode(ToolSortMode mode) =>
     Settings.setValue<String>(SettingsRepository.keyToolsSortMode, mode.name);

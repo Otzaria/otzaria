@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:collection/collection.dart';
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
@@ -33,6 +34,8 @@ import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/tools/plugin_group_entries.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
 import 'package:otzaria/tools/tool_sort_mode.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart'
+    show removeSearchInvisibles;
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
@@ -70,8 +73,12 @@ String normalizeToolSearchText(String value) {
 List<ToolCatalogEntry> filterToolEntries(
   List<ToolCatalogEntry> entries,
   String query,
+) => _filterToolEntries(entries, normalizeToolSearchText(query));
+
+List<ToolCatalogEntry> _filterToolEntries(
+  List<ToolCatalogEntry> entries,
+  String normalized,
 ) {
-  final normalized = normalizeToolSearchText(query);
   if (normalized.isEmpty) return entries;
   return entries.where((entry) {
     if (normalizeToolSearchText(entry.label).contains(normalized)) return true;
@@ -104,25 +111,38 @@ List<ToolCatalogEntry> orderedToolEntries(List<ToolCatalogEntry> entries) => [
   for (final group in groupToolEntries(entries)) ...group.entries,
 ];
 
-/// ממיין עותק לתצוגה בלבד, אחרי קיפול התיקיות או בחירת תיקייה פתוחה.
+String _toolLabel(ToolCatalogEntry entry, SettingsLanguage language) =>
+    entry is PluginGroupCatalogEntry
+    ? entry.label
+    : resolveSettingsText(entry.label, language: language);
+
+final _finalHebrewLetter = RegExp(r'[ךםןףץ]');
+const _baseHebrewLetters = {'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ'};
+
+/// במצב א–ב ממיין עותק לתצוגה, אחרי קיפול התיקיות או בחירת תיקייה פתוחה.
 /// הסדר האישי וחברי התיקיות נשארים כפי שהתקבלו מהקטלוג.
 @visibleForTesting
 List<ToolCatalogEntry> sortToolEntriesForDisplay(
   List<ToolCatalogEntry> entries,
-  ToolSortMode mode,
-) {
-  final displayed = List<ToolCatalogEntry>.of(entries);
-  if (mode == ToolSortMode.personal) return displayed;
+  ToolSortMode mode, {
+  SettingsLanguage language = SettingsLanguage.source,
+}) {
+  if (mode == ToolSortMode.personal || entries.length < 2) return entries;
   final normalizedLabels = {
     for (final entry in entries)
-      entry.toolId: normalizeToolSearchText(entry.label),
+      entry:
+          normalizeToolSearchText(
+            removeSearchInvisibles(_toolLabel(entry, language)),
+          ).replaceAllMapped(
+            _finalHebrewLetter,
+            (match) => _baseHebrewLetters[match[0]]!,
+          ),
   };
+  final displayed = List<ToolCatalogEntry>.of(entries);
   displayed.sort((a, b) {
     final group = a.sortGroupPriority.compareTo(b.sortGroupPriority);
     if (group != 0) return group;
-    final label = normalizedLabels[a.toolId]!.compareTo(
-      normalizedLabels[b.toolId]!,
-    );
+    final label = normalizedLabels[a]!.compareTo(normalizedLabels[b]!);
     return label != 0 ? label : a.toolId.compareTo(b.toolId);
   });
   return displayed;
@@ -220,8 +240,10 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     onKeyEvent: _handleSearchFieldKey,
   );
   final _panelFocusNode = FocusNode();
-  String _query = '';
+  String _normalizedQuery = '';
   late ToolSortMode _sortMode;
+  late final StreamSubscription<ToolSortMode> _sortModeChanges;
+  int _sortModeRevision = 0;
   String? _activeGroupId;
   Map<String, PluginGroup> _groupsById = const {};
   Map<String, PluginGroup> _groupsByPluginId = const {};
@@ -263,6 +285,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   void initState() {
     super.initState();
     _sortMode = loadToolSortMode();
+    _sortModeChanges = watchToolSortMode().listen(_applySortMode);
     context.read<PluginSystemBloc>().add(const LoadPluginGroups());
     // autofocus אינו עובד כאן: הפאנל נפתח בתוך FocusScope שכבר יש בו
     // focusedChild (מסך הקריאה), ואז בקשת ה-autofocus נזנחת.
@@ -274,6 +297,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
 
   @override
   void dispose() {
+    unawaited(_sortModeChanges.cancel());
     _autoScrollTimer?.cancel();
     _searchController.dispose();
     _gridScrollController.dispose();
@@ -344,7 +368,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     }
     setState(() {
       _activeGroupId = entry.group.id;
-      _query = '';
+      _normalizedQuery = '';
       _searchController.clear();
       _highlightedIndex = -1;
     });
@@ -409,8 +433,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   /// סידור אפשרי רק במצב האישי וברשימה המלאה: בחיפוש או במיון א–ב,
   /// "השכן" על המסך אינו השכן האמיתי בסדר השמור.
   bool get _isReorderEnabled =>
-      _sortMode == ToolSortMode.personal &&
-      normalizeToolSearchText(_query).isEmpty;
+      _sortMode == ToolSortMode.personal && _normalizedQuery.isEmpty;
 
   void _reorder({
     required ToolCatalogEntry source,
@@ -420,14 +443,17 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     if (!_isReorderEnabled || !canReorderBetween(source, target)) return;
     final pluginBloc = context.read<PluginSystemBloc>();
     final settingsBloc = context.read<SettingsBloc>();
-    final withinGroup = _activeGroupId == null
-        ? null
-        : _keyboardEntries.map((entry) => entry.toolId).toList();
-
+    final groupId = _activeGroupId;
+    final sortModeRevision = _sortModeRevision;
     // שיגור מושהה לפריים הבא: הרשת נבנית בתוך LayoutBuilder, ושיגור בזמן
     // הבנייה מפיל את Flutter על הפעלה-מחדש של רכיבי Overlay.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_isReorderEnabled) return;
+      if (!mounted ||
+          !_isReorderEnabled ||
+          groupId != _activeGroupId ||
+          sortModeRevision != _sortModeRevision) {
+        return;
+      }
       if (source.isPlugin) {
         final pluginState = pluginBloc.state;
         if (pluginState is! PluginSystemLoaded) return;
@@ -436,6 +462,9 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
         final base =
             _pendingPluginOrder ??
             pluginState.plugins.map((plugin) => plugin.pluginId).toList();
+        final withinGroup = groupId == null
+            ? null
+            : _keyboardEntries.map((entry) => entry.toolId).toList();
         final ordered = reorderPluginLauncherEntries(
           base,
           source,
@@ -509,6 +538,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
 
   /// מזניק או עוצר את גלילת הקצה לפי מיקום הסמן באזור הרשת.
   void _updateDragAutoScroll(Offset globalPointer) {
+    if (!_isReorderEnabled) return;
     final box = _gridAreaKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return _stopDragAutoScroll();
     final dy = box.globalToLocal(globalPointer).dy;
@@ -720,7 +750,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
 
   void _groupDrop(ToolCatalogEntry source, ToolCatalogEntry target) {
     _onDragEnded();
-    if (!_groupsLoaded || source.plugin == null) return;
+    if (!_isReorderEnabled || !_groupsLoaded || source.plugin == null) return;
     if (target is PluginGroupCatalogEntry) {
       _movePluginToGroup(source.toolId, target.group.id);
     } else if (target.plugin != null) {
@@ -782,6 +812,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
         for (final pluginId in group.pluginIds) pluginId: group,
     };
     if (!_groupsById.containsKey(_activeGroupId)) _activeGroupId = null;
+    final activeGroup = _groupsById[_activeGroupId];
     final allEntries = buildToolCatalog(
       hiddenBuiltInToolIds: settingsState.hiddenBuiltInToolIds,
       isOfflineMode: settingsState.isOfflineMode,
@@ -789,17 +820,18 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       builtInToolsOrder: settingsState.builtInToolsOrder,
     );
     _clearSettledPendingOrders(settingsState, pluginState);
-    final groupedEntries = collapsePluginGroups(allEntries, pluginGroups);
-    final activeGroup = _groupsById[_activeGroupId];
-    final visibleEntries = normalizeToolSearchText(_query).isNotEmpty
+    final visibleEntries = _normalizedQuery.isNotEmpty
         ? orderedToolEntries(
-            filterToolEntries([
+            _filterToolEntries([
               ...allEntries,
-              ...groupedEntries.whereType<PluginGroupCatalogEntry>(),
-            ], _query),
+              ...collapsePluginGroups(
+                allEntries,
+                pluginGroups,
+              ).whereType<PluginGroupCatalogEntry>(),
+            ], _normalizedQuery),
           )
         : activeGroup == null
-        ? groupedEntries
+        ? collapsePluginGroups(allEntries, pluginGroups)
         : allEntries
               .where(
                 (entry) =>
@@ -807,7 +839,11 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
                     _groupsByPluginId[entry.toolId]?.id == activeGroup.id,
               )
               .toList();
-    final entries = sortToolEntriesForDisplay(visibleEntries, _sortMode);
+    final entries = sortToolEntriesForDisplay(
+      visibleEntries,
+      _sortMode,
+      language: SettingsTextScope.languageOf(context),
+    );
     // הרשימה התקצרה (כלי הוסתר) — סימון שיצא מהטווח היה נשאר בלי חיווי, אבל
     // Enter היה פותח כלי אחר.
     if (_highlightedIndex >= entries.length) _highlightedIndex = -1;
@@ -958,7 +994,9 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
           onSelected: _onSortModeChanged,
           onMenuClosed: _isTouchPlatform
               ? null
-              : () => _searchFocusNode.requestFocus(),
+              : () {
+                  if (mounted) _searchFocusNode.requestFocus();
+                },
         ),
         if (widget.showDevTools ?? PluginDevToolsMode.enabled) ...[
           const SizedBox(width: AppTokens.spaceXS),
@@ -973,23 +1011,40 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     );
   }
 
-  void _onSortModeChanged(ToolSortMode mode) {
-    if (mode == _sortMode) return;
+  void _applySortMode(ToolSortMode mode) {
+    if (!mounted || mode == _sortMode) return;
     setState(() {
       _sortMode = mode;
-      _highlightedIndex = normalizeToolSearchText(_query).isEmpty ? -1 : 0;
+      _sortModeRevision++;
+      _highlightedIndex = _normalizedQuery.isEmpty ? -1 : 0;
       _movedToolId = null;
     });
-    unawaited(saveToolSortMode(mode));
+    _onDragEnded();
+  }
+
+  Future<void> _onSortModeChanged(ToolSortMode mode) async {
+    if (!mounted || mode == _sortMode) return;
+    _applySortMode(mode);
     _resetGridFocus();
+    try {
+      await saveToolSortMode(mode);
+    } catch (error, stackTrace) {
+      developer.log(
+        'שמירת מיון הכלים נכשלה',
+        name: 'otzaria.tools',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      _applySortMode(loadToolSortMode());
+    }
   }
 
   void _onQueryChanged(String value) {
     setState(() {
-      _query = value;
-      if (normalizeToolSearchText(value).isNotEmpty) _activeGroupId = null;
+      _normalizedQuery = normalizeToolSearchText(value);
+      if (_normalizedQuery.isNotEmpty) _activeGroupId = null;
       // בחיפוש התוצאה הראשונה מסומנת (Enter יפתח אותה); בלי חיפוש אין סימון.
-      _highlightedIndex = normalizeToolSearchText(value).isEmpty ? -1 : 0;
+      _highlightedIndex = _normalizedQuery.isEmpty ? -1 : 0;
     });
   }
 
@@ -1001,7 +1056,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
         message: context.settingsText('אפשר לערוך את הקבוצה ולהוסיף תוספים'),
       );
     }
-    final hasQuery = _query.trim().isNotEmpty;
+    final hasQuery = _searchController.text.trim().isNotEmpty;
     final message = hasQuery
         ? context.settingsText('לא נמצאו כלים התואמים לחיפוש')
         : (isOfflineMode
@@ -1150,12 +1205,15 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       }
       final groupStartIndex = runningIndex;
       runningIndex += group.entries.length;
-      final reorderable = group.entries
-          .where(
-            (entry) =>
-                entry is! PluginGroupCatalogEntry || entry.members.isNotEmpty,
-          )
-          .toList();
+      final reorderable = _isReorderEnabled
+          ? group.entries
+                .where(
+                  (entry) =>
+                      entry is! PluginGroupCatalogEntry ||
+                      entry.members.isNotEmpty,
+                )
+                .toList()
+          : const <ToolCatalogEntry>[];
       final reorderIndices = {
         for (var index = 0; index < reorderable.length; index++)
           reorderable[index].toolId: index,
@@ -1835,7 +1893,10 @@ class ToolTile extends StatelessWidget {
                         const SizedBox(height: AppTokens.spaceXS),
                         Flexible(
                           child: Text(
-                            folder?.label ?? context.settingsText(entry.label),
+                            _toolLabel(
+                              entry,
+                              SettingsTextScope.languageOf(context),
+                            ),
                             textAlign: TextAlign.center,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
