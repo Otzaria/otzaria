@@ -1,0 +1,2033 @@
+diff --git a/rust/src/advanced_alternatives.rs b/rust/src/advanced_alternatives.rs
+new file mode 100644
+--- /dev/null
++++ b/rust/src/advanced_alternatives.rs
+@@ -0,0 +1,450 @@
++//! Multiword alternatives replace one logical query position. Their tokens
++//! stay adjacent and ordered; only complete units may change order.
++//!
++//! The same bounded plan feeds search and both display-highlight entry points.
++//! The unchanged single-token branch is always retained outside this plan.
++
++use std::collections::HashMap;
++
++use crate::gap_phrase::Proximity;
++use crate::hebrew_query::{normalize_for_index_vocalized, resolve_gaps, split_query_words};
++
++pub(crate) const MAX_PHRASE_VARIANTS: usize = 256;
++const MAX_VARIANT_WORDS: usize = 64;
++
++#[derive(Clone, Debug)]
++pub(crate) struct PhraseReplacement {
++    pub origin: usize,
++    pub words: Vec<String>,
++}
++
++#[derive(Clone, Debug)]
++pub(crate) struct PhraseVariant {
++    pub query: String,
++    /// Original logical position for every expanded token, including repeats.
++    pub origins: Vec<usize>,
++    pub alternative_words: HashMap<u32, Vec<String>>,
++    pub search_options: HashMap<String, HashMap<String, bool>>,
++    pub proximity: Proximity,
++}
++
++pub(crate) struct PhraseAlternativePlan {
++    pub words: Vec<String>,
++    // Option keys follow the original consumer's normalization, independently
++    // of the marked token text retained for phrase alternatives.
++    option_words: Vec<String>,
++    pub base_alternatives: HashMap<u32, Vec<String>>,
++    pub replacements: Vec<PhraseReplacement>,
++    pub variants: Vec<PhraseVariant>,
++    pub truncated: bool,
++    pub units_truncated: bool,
++}
++
++impl PhraseAlternativePlan {
++    pub(crate) fn replacement_variant(
++        &self,
++        replacement: &PhraseReplacement,
++        search_options: &HashMap<String, HashMap<String, bool>>,
++    ) -> PhraseVariant {
++        self.make_variant(
++            &replacement.words,
++            vec![replacement.origin; replacement.words.len()],
++            &vec![true; replacement.words.len()],
++            Proximity::adjacent(replacement.words.len()),
++            search_options,
++        )
++    }
++
++    fn make_variant(
++        &self,
++        words: &[String],
++        origins: Vec<usize>,
++        expanded: &[bool],
++        proximity: Proximity,
++        search_options: &HashMap<String, HashMap<String, bool>>,
++    ) -> PhraseVariant {
++        let mut alternatives = HashMap::new();
++        let mut options = HashMap::new();
++        for (index, ((word, &origin), &is_expanded)) in
++            words.iter().zip(&origins).zip(expanded).enumerate()
++        {
++            if !is_expanded {
++                if let Some(values) = self.base_alternatives.get(&(origin as u32)) {
++                    alternatives.insert(index as u32, values.clone());
++                }
++            }
++            let Some(option_word) = self.option_words.get(origin) else {
++                continue;
++            };
++            let key = format!("{option_word}_{origin}");
++            if let Some(flags) = search_options.get(&key) {
++                options.insert(format!("{word}_{index}"), flags.clone());
++                // The plain builder strips marks before resolving option keys.
++                let plain = crate::hebrew_query::normalize_for_index(word);
++                options.insert(format!("{plain}_{index}"), flags.clone());
++            }
++        }
++        PhraseVariant {
++            query: words.join(" "),
++            origins,
++            alternative_words: alternatives,
++            search_options: options,
++            proximity,
++        }
++    }
++}
++
++pub(crate) fn plan_phrase_alternatives(
++    query: &str,
++    distance: u32,
++    custom_spacing: &HashMap<String, String>,
++    any_order: bool,
++    alternative_words: &HashMap<u32, Vec<String>>,
++    search_options: &HashMap<String, HashMap<String, bool>>,
++    option_words: &[String],
++) -> Option<PhraseAlternativePlan> {
++    let words = split_query_words(&normalize_for_index_vocalized(query));
++    if words.is_empty() {
++        return None;
++    }
++    let mut plan = PhraseAlternativePlan {
++        words,
++        option_words: option_words.to_vec(),
++        base_alternatives: HashMap::new(),
++        replacements: Vec::new(),
++        variants: Vec::new(),
++        truncated: false,
++        units_truncated: false,
++    };
++    // Walk source positions, never HashMap iteration order. Search and
++    // highlighting must retain the same alternatives when a budget is reached.
++    let mut choices: Vec<Vec<Vec<String>>> =
++        plan.words.iter().map(|word| vec![vec![word.clone()]]).collect();
++    for (origin, unit_choices) in choices.iter_mut().enumerate() {
++        for alternative in alternative_words.get(&(origin as u32)).into_iter().flatten() {
++            let parts = split_query_words(&normalize_for_index_vocalized(alternative));
++            if parts.len() <= 1 {
++                plan.base_alternatives
++                    .entry(origin as u32)
++                    .or_default()
++                    .push(alternative.clone());
++                continue;
++            }
++            if unit_choices.contains(&parts) {
++                continue;
++            }
++            if parts.len() > MAX_VARIANT_WORDS
++                || plan.replacements.len() >= MAX_PHRASE_VARIANTS
++            {
++                plan.truncated = true;
++                plan.units_truncated = true;
++                continue;
++            }
++            plan.replacements.push(PhraseReplacement {
++                origin,
++                words: parts.clone(),
++            });
++            unit_choices.push(parts);
++        }
++    }
++    if plan.replacements.is_empty() && !plan.truncated {
++        return None;
++    }
++    if plan.words.len() > MAX_VARIANT_WORDS {
++        plan.truncated = true;
++        return Some(plan);
++    }
++    let gaps = resolve_gaps(custom_spacing, distance, plan.words.len());
++    let unordered = any_order && custom_spacing.is_empty();
++    let mut selected = vec![0; choices.len()];
++    enumerate_choices(
++        &mut plan,
++        &choices,
++        &mut selected,
++        0,
++        0,
++        &gaps,
++        distance,
++        unordered,
++        search_options,
++    );
++    Some(plan)
++}
++
++#[allow(clippy::too_many_arguments)]
++fn enumerate_choices(
++    plan: &mut PhraseAlternativePlan,
++    choices: &[Vec<Vec<String>>],
++    selected: &mut [usize],
++    index: usize,
++    word_count: usize,
++    gaps: &[u32],
++    distance: u32,
++    unordered: bool,
++    options: &HashMap<String, HashMap<String, bool>>,
++) {
++    if plan.variants.len() >= MAX_PHRASE_VARIANTS {
++        plan.truncated = true;
++        return;
++    }
++    if index < choices.len() {
++        for choice in 0..choices[index].len() {
++            let next_word_count = word_count + choices[index][choice].len();
++            // Every remaining logical unit contributes at least its original
++            // one-token choice. Prune before visiting the Cartesian subtree:
++            // rejected leaves must not bypass the variant budget.
++            let minimum_remaining = choices.len() - index - 1;
++            if next_word_count + minimum_remaining > MAX_VARIANT_WORDS {
++                plan.truncated = true;
++                continue;
++            }
++            selected[index] = choice;
++            enumerate_choices(
++                plan,
++                choices,
++                selected,
++                index + 1,
++                next_word_count,
++                gaps,
++                distance,
++                unordered,
++                options,
++            );
++            if plan.variants.len() >= MAX_PHRASE_VARIANTS {
++                plan.truncated = true;
++                return;
++            }
++        }
++        return;
++    }
++    if selected.iter().all(|&choice| choice == 0) {
++        return;
++    }
++    let mut order: Vec<usize> = (0..choices.len()).collect();
++    loop {
++        let mut words = Vec::with_capacity(word_count);
++        let mut origins = Vec::with_capacity(word_count);
++        let mut expanded = Vec::with_capacity(word_count);
++        let mut token_gaps = Vec::with_capacity(word_count.saturating_sub(1));
++        let original_span = u32::try_from(choices.len().saturating_sub(1))
++            .unwrap_or(u32::MAX)
++            .saturating_mul(distance.saturating_add(1));
++        for (unit, &origin) in order.iter().enumerate() {
++            for (part, word) in choices[origin][selected[origin]].iter().enumerate() {
++                if !words.is_empty() {
++                    token_gaps.push(if part > 0 {
++                        0
++                    } else if unordered {
++                        original_span
++                    } else {
++                        gaps[unit - 1]
++                    });
++                }
++                words.push(word.clone());
++                origins.push(origin);
++                expanded.push(selected[origin] != 0);
++            }
++        }
++        let proximity = if unordered {
++            Proximity::OrderedWindow {
++                gaps: token_gaps,
++                max_span: original_span.saturating_add(
++                    u32::try_from(word_count - choices.len()).unwrap_or(u32::MAX),
++                ),
++            }
++        } else {
++            Proximity::Ordered(token_gaps)
++        };
++        plan.variants.push(plan.make_variant(
++            &words, origins, &expanded, proximity, options,
++        ));
++        if !unordered || !next_permutation(&mut order) {
++            break;
++        }
++        if plan.variants.len() >= MAX_PHRASE_VARIANTS {
++            plan.truncated = true;
++            break;
++        }
++    }
++}
++
++/// Lexicographic permutations of logical positions; tokens within a unit
++/// never enter this permutation. Equal token text does not erase its origin.
++fn next_permutation(order: &mut [usize]) -> bool {
++    let Some(pivot) = (0..order.len().saturating_sub(1))
++        .rev()
++        .find(|&index| order[index] < order[index + 1])
++    else {
++        return false;
++    };
++    let next = (pivot + 1..order.len())
++        .rev()
++        .find(|&index| order[pivot] < order[index])
++        .unwrap();
++    order.swap(pivot, next);
++    order[pivot + 1..].reverse();
++    true
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn plan(query: &str, alternatives: HashMap<u32, Vec<String>>, any_order: bool) -> PhraseAlternativePlan {
++        plan_phrase_alternatives(
++            query, 2, &HashMap::new(), any_order, &alternatives, &HashMap::new(),
++            &split_query_words(query),
++        ).unwrap()
++    }
++
++    #[test]
++    fn single_token_alternatives_leave_the_existing_path_untouched() {
++        assert!(plan_phrase_alternatives(
++            "מלך", 2, &HashMap::new(), false,
++            &HashMap::from([(0, vec!["שר".to_string()])]), &HashMap::new(),
++            &split_query_words("מלך"),
++        ).is_none());
++    }
++
++    #[test]
++    fn ordered_variant_keeps_zero_internal_gap_and_both_neighbor_allowances() {
++        let plan = plan_phrase_alternatives(
++            "לפני י\"א אחרי", 9,
++            &HashMap::from([("0-1".to_string(), "1".to_string()), ("1-2".to_string(), "3".to_string())]),
++            true,
++            &HashMap::from([(1, vec!["אחד עשר".to_string(), "אחד־עשר".to_string()])]),
++            &HashMap::new(),
++            &split_query_words("לפני י\"א אחרי"),
++        ).unwrap();
++        assert_eq!(plan.variants.len(), 1);
++        assert_eq!(plan.variants[0].query, "לפני אחד עשר אחרי");
++        assert_eq!(plan.variants[0].origins, [0, 1, 1, 2]);
++        assert_eq!(plan.variants[0].proximity, Proximity::Ordered(vec![1, 0, 3]));
++    }
++
++    #[test]
++    fn any_order_permutations_keep_each_phrase_whole_and_its_window() {
++        let plan = plan("י\"א סוף", HashMap::from([(0, vec!["אחד עשר".to_string()])]), true);
++        assert_eq!(plan.variants.len(), 2);
++        assert_eq!(plan.variants[0].query, "אחד עשר סוף");
++        assert_eq!(plan.variants[1].query, "סוף אחד עשר");
++        assert_eq!(plan.variants[0].proximity, Proximity::OrderedWindow {
++            gaps: vec![0, 3], max_span: 4,
++        });
++        assert_eq!(plan.variants[1].proximity, Proximity::OrderedWindow {
++            gaps: vec![3, 0], max_span: 4,
++        });
++    }
++
++    #[test]
++    fn identical_token_sequences_keep_different_source_boundaries() {
++        let plan = plan("a a", HashMap::from([
++            (0, vec!["a a".to_string()]),
++            (1, vec!["a a".to_string()]),
++        ]), false);
++        let three: Vec<_> = plan.variants.iter().filter(|variant| variant.query == "a a a").collect();
++        assert_eq!(three.len(), 2);
++        assert_ne!(three[0].origins, three[1].origins);
++        assert_ne!(three[0].proximity, three[1].proximity);
++    }
++
++    #[test]
++    fn options_and_single_token_alternatives_follow_their_original_position() {
++        let prefix = HashMap::from([("קידומות".to_string(), true)]);
++        let plan = plan_phrase_alternatives(
++            "לפני י\"א", 0, &HashMap::new(), false,
++            &HashMap::from([(0, vec!["קודם".to_string()]), (1, vec!["אחד עשר".to_string()])]),
++            &HashMap::from([("י\"א_1".to_string(), prefix.clone())]),
++            &split_query_words("לפני י\"א"),
++        ).unwrap();
++        let variant = &plan.variants[0];
++        assert_eq!(variant.alternative_words.get(&0), Some(&vec!["קודם".to_string()]));
++        assert_eq!(variant.search_options.get("אחד_1"), Some(&prefix));
++        assert_eq!(variant.search_options.get("עשר_2"), Some(&prefix));
++        assert!(!variant.search_options.contains_key("לפני_0"));
++    }
++
++    #[test]
++    fn variant_cutoff_is_deterministic_and_separate_from_complete_unit_coverage() {
++        let alternatives = HashMap::from([(6, vec!["אחד עשר".to_string()])]);
++        let first = plan("א ב ג ד ה ו ז", alternatives.clone(), true);
++        let second = plan("א ב ג ד ה ו ז", alternatives, true);
++        assert_eq!(first.variants.len(), MAX_PHRASE_VARIANTS);
++        assert!(first.truncated);
++        assert!(!first.units_truncated);
++        let signature = |plan: &PhraseAlternativePlan| plan.variants.iter().map(|variant| {
++            (variant.query.clone(), variant.origins.clone(), variant.proximity.clone())
++        }).collect::<Vec<_>>();
++        assert_eq!(signature(&first), signature(&second));
++    }
++
++    #[test]
++    fn oversized_alternative_is_reported_without_losing_the_base_word() {
++        let alternatives = HashMap::from([(0, vec!["מילה ".repeat(MAX_VARIANT_WORDS + 1)])]);
++        let plan = plan("מקור", alternatives, false);
++        assert!(plan.truncated);
++        assert!(plan.units_truncated);
++        assert!(plan.variants.is_empty());
++        assert_eq!(plan.words, ["מקור"]);
++    }
++
++    #[test]
++    fn overlength_subtrees_are_pruned_before_cartesian_enumeration() {
++        let query = vec!["word"; MAX_VARIANT_WORDS].join(" ");
++        let alternatives: HashMap<_, _> = (0..MAX_VARIANT_WORDS)
++            .map(|origin| (origin as u32, vec!["one two".to_string()]))
++            .collect();
++        for any_order in [false, true] {
++            let plan = plan(&query, alternatives.clone(), any_order);
++            assert_eq!(plan.words.len(), MAX_VARIANT_WORDS);
++            assert_eq!(plan.replacements.len(), MAX_VARIANT_WORDS);
++            assert!(plan.variants.is_empty());
++            assert!(plan.truncated);
++            assert!(!plan.units_truncated);
++        }
++    }
++
++    #[test]
++    fn pruning_retains_every_single_replacement_at_the_word_limit() {
++        let unit_count = MAX_VARIANT_WORDS - 1;
++        let query = vec!["word"; unit_count].join(" ");
++        let alternatives: HashMap<_, _> = (0..unit_count)
++            .map(|origin| (origin as u32, vec!["one two".to_string()]))
++            .collect();
++        let plan = plan(&query, alternatives, false);
++        assert_eq!(plan.variants.len(), unit_count);
++        assert!(plan.truncated);
++        assert!(!plan.units_truncated);
++        for origin in 0..unit_count {
++            assert_eq!(
++                plan.variants.iter().filter(|variant| {
++                    variant.origins.len() == MAX_VARIANT_WORDS
++                        && variant.origins.iter().filter(|&&value| value == origin).count() == 2
++                }).count(),
++                1,
++            );
++        }
++    }
++
++    #[test]
++    fn option_keys_follow_the_consumer_normalizer_without_cross_mode_fallback() {
++        let query = "מֶלֶך י\"א";
++        let alternatives = HashMap::from([(1, vec!["אחד עשר".to_string()])]);
++        let enabled = HashMap::from([("קידומות".to_string(), true)]);
++        let disabled = HashMap::from([("קידומות".to_string(), false)]);
++        let options = HashMap::from([
++            ("מלך_0".to_string(), enabled.clone()),
++            ("מֶלֶך_0".to_string(), disabled.clone()),
++        ]);
++        for (option_words, expected) in [
++            (split_query_words(&crate::hebrew_query::normalize_for_index(query)), &enabled),
++            (split_query_words(&normalize_for_index_vocalized(query)), &disabled),
++        ] {
++            let plan = plan_phrase_alternatives(
++                query, 0, &HashMap::new(), false, &alternatives, &options, &option_words,
++            ).unwrap();
++            assert_eq!(plan.variants[0].search_options.get("מֶלֶך_0"), Some(expected));
++            assert_eq!(plan.variants[0].search_options.get("מלך_0"), Some(expected));
++        }
++    }
++}
+diff --git a/rust/src/lib.rs b/rust/src/lib.rs
+--- a/rust/src/lib.rs
++++ b/rust/src/lib.rs
+@@ -1,4 +1,5 @@
+ pub mod api;
++mod advanced_alternatives;
+ // מספרי הספרים וסדר הקטלוג/הדורות — מחוץ ל-crate::api כדי ש-FRB לא ינסה לגזור לו bindings.
+ mod book_order;
+ #[cfg(test)]
+diff --git a/rust/src/gap_phrase.rs b/rust/src/gap_phrase.rs
+--- a/rust/src/gap_phrase.rs
++++ b/rust/src/gap_phrase.rs
+@@ -201,7 +201,7 @@
+ 
+ impl TermListPhraseQuery {
+     pub(crate) fn new(field: Field, position_terms: Vec<Vec<Term>>, proximity: Proximity) -> Self {
+-        if let Proximity::Ordered(gaps) = &proximity {
++        if let Proximity::Ordered(gaps) | Proximity::OrderedWindow { gaps, .. } = &proximity {
+             debug_assert_eq!(gaps.len() + 1, position_terms.len());
+         }
+         debug_assert!(position_terms.iter().all(|terms| !terms.is_empty()));
+@@ -494,12 +494,66 @@
+         .map(|&start| start - first)
+ }
+ 
++/// Minimum span of an ordered chain that obeys every gap and the global
++/// window. For each possible end retain the latest reachable start. A
++/// monotone queue answers the predecessor-window maximum in linear time.
++pub(crate) fn ordered_window_span(
++    words: &[Vec<u32>],
++    gaps: &[u32],
++    max_span: u32,
++) -> Option<u32> {
++    let (first, rest) = words.split_first()?;
++    if gaps.len() != rest.len() {
++        return None;
++    }
++    let mut previous: Vec<(u32, u32)> = first.iter().map(|&at| (at, at)).collect();
++    for (positions, &gap) in rest.iter().zip(gaps) {
++        let mut next = Vec::with_capacity(positions.len());
++        let mut queue = std::collections::VecDeque::<usize>::new();
++        let mut cursor = 0;
++        for &at in positions {
++            while cursor < previous.len() && previous[cursor].0 < at {
++                while queue
++                    .back()
++                    .is_some_and(|&index| previous[index].1 <= previous[cursor].1)
++                {
++                    queue.pop_back();
++                }
++                queue.push_back(cursor);
++                cursor += 1;
++            }
++            let lower = (at as u64).saturating_sub(gap as u64 + 1);
++            while queue
++                .front()
++                .is_some_and(|&index| (previous[index].0 as u64) < lower)
++            {
++                queue.pop_front();
++            }
++            if let Some(&index) = queue.front() {
++                next.push((at, previous[index].1));
++            }
++        }
++        if next.is_empty() {
++            return None;
++        }
++        previous = next;
++    }
++    previous
++        .into_iter()
++        .map(|(end, start)| end - start)
++        .filter(|&span| span <= max_span)
++        .min()
++}
++
+ /// How the words of a multi-word query must lie relative to each other.
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ pub(crate) enum Proximity {
+     /// In query order; `gaps[i]` = allowed intermediate words between words
+     /// `i` and `i+1`.
+     Ordered(Vec<u32>),
++    /// One ordering of complete alternative units, with adjacency inside
++    /// each unit and the original any-order window between logical units.
++    OrderedWindow { gaps: Vec<u32>, max_span: u32 },
+     /// In any order, each word at its own position, the last position at most
+     /// `max_span` after the first.
+     AnyOrder { max_span: u32 },
+@@ -521,7 +575,7 @@
+     }
+ 
+     pub(crate) fn is_any_order(&self) -> bool {
+-        matches!(self, Self::AnyOrder { .. })
++        matches!(self, Self::AnyOrder { .. } | Self::OrderedWindow { .. })
+     }
+ }
+ 
+@@ -755,6 +809,7 @@
+     fn verify(&mut self, doc: DocId) -> bool {
+         match self.proximity {
+             Proximity::Ordered(_) => self.verify_ordered(doc),
++            Proximity::OrderedWindow { max_span, .. } => self.verify_ordered_window(doc, max_span),
+             Proximity::AnyOrder { max_span } => self.verify_any_order(doc, max_span),
+         }
+     }
+@@ -779,7 +834,26 @@
+         true
+     }
+ 
+-    /// Distinct positions, one per word, within one `max_span` window.
++    fn verify_ordered_window(&mut self, doc: DocId, max_span: u32) -> bool {
++        let Proximity::OrderedWindow { gaps, .. } = &self.proximity else {
++            return false;
++        };
++        for (word, positions) in self.words.iter_mut().zip(&mut self.word_positions) {
++            word.positions_in(doc, positions);
++            if positions.is_empty() {
++                return false;
++            }
++        }
++        let Some(span) = ordered_window_span(&self.word_positions, gaps, max_span) else {
++            return false;
++        };
++        if self.rank_span {
++            self.span_bonus = 1.0 / (1.0 + span as Score);
++        }
++        true
++    }
++
++    /// Distinct positions, one per word, within one max_span window.
+     fn verify_any_order(&mut self, doc: DocId, max_span: u32) -> bool {
+         for (word, positions) in self.words.iter_mut().zip(&mut self.word_positions) {
+             word.positions_in(doc, positions);
+@@ -1399,5 +1473,63 @@
+         assert_eq!(windows.next_window(0, 98, &mut assignment), None);
+         assert_eq!(windows.next_window(0, 99, &mut assignment), Some(99));
+         assert_eq!(assignment[0], 99);
++    }
++}
++
++#[cfg(test)]
++mod alternative_window_tests {
++    use super::ordered_window_span;
++
++    #[test]
++    fn later_start_can_be_the_only_chain_inside_the_global_window() {
++        assert_eq!(
++            ordered_window_span(&[vec![0, 5], vec![1, 6], vec![7]], &[0, 0], 2),
++            Some(2),
++        );
++    }
++
++    #[test]
++    fn the_window_does_not_relax_internal_adjacency_or_reuse_a_position() {
++        assert_eq!(ordered_window_span(&[vec![0], vec![2]], &[0], 9), None);
++        assert_eq!(ordered_window_span(&[vec![1], vec![1]], &[0], 9), None);
++        assert_eq!(ordered_window_span(&[vec![0], vec![1], vec![5]], &[0, 3], 4), None);
++        assert_eq!(ordered_window_span(&[vec![0], vec![1], vec![5]], &[0, 3], 5), Some(5));
++    }
++
++    #[test]
++    fn bounded_window_sweep_agrees_with_exhaustive_small_position_assignments() {
++        let positions = |mask: u32| (0..4).filter(|at| mask & (1 << at) != 0).collect::<Vec<u32>>();
++        for a in 0..16 {
++            for b in 0..16 {
++                for c in 0..16 {
++                    let words = [positions(a), positions(b), positions(c)];
++                    for first_gap in 0..=1 {
++                        for second_gap in 0..=1 {
++                            for window in 0..=3 {
++                                let mut expected = None;
++                                for &first in &words[0] {
++                                    for &middle in &words[1] {
++                                        for &last in &words[2] {
++                                            if first < middle && middle < last
++                                                && middle - first <= first_gap + 1
++                                                && last - middle <= second_gap + 1
++                                                && last - first <= window
++                                            {
++                                                expected = Some(expected.map_or(last - first, |old: u32| old.min(last - first)));
++                                            }
++                                        }
++                                    }
++                                }
++                                assert_eq!(
++                                    ordered_window_span(&words, &[first_gap, second_gap], window),
++                                    expected,
++                                    "{words:?}, gaps {first_gap}/{second_gap}, window {window}",
++                                );
++                            }
++                        }
++                    }
++                }
++            }
++        }
+     }
+ }
+diff --git a/rust/src/highlight_matcher.rs b/rust/src/highlight_matcher.rs
+--- a/rust/src/highlight_matcher.rs
++++ b/rust/src/highlight_matcher.rs
+@@ -21,6 +21,8 @@
+     boundary_eligible: Vec<bool>,
+     pdf_word_slots: Vec<usize>,
+     groups: Vec<Self>,
++    alternatives: Vec<(Self, Vec<usize>)>,
++    word_alternatives: Vec<(Self, usize)>,
+     cross_line: bool,
+ }
+ 
+@@ -58,6 +60,7 @@
+         // Any order has no outer words: each keeps its own affixes, exactly as
+         // the engine's per-word pattern does, whatever the boundary request.
+         let edges = !proximity.is_any_order();
++        let cross_line = !matches!(proximity, Proximity::OrderedWindow { .. });
+         let mut words = Vec::with_capacity(word_count);
+         let mut independent_words = Vec::with_capacity(word_count);
+         let mut compile = |pattern: String| -> Result<Arc<Regex>, regex::Error> {
+@@ -114,7 +117,9 @@
+             boundary_eligible,
+             pdf_word_slots: (0..word_count).collect(),
+             groups: Vec::new(),
+-            cross_line: true,
++            alternatives: Vec::new(),
++            word_alternatives: Vec::new(),
++            cross_line,
+         })
+     }
+ 
+@@ -130,8 +135,33 @@
+                 .collect(),
+             pdf_word_slots: Vec::new(),
+             groups,
++            alternatives: Vec::new(),
++            word_alternatives: Vec::new(),
+             cross_line,
+         }
++    }
++
++    pub(crate) fn with_alternatives(
++        mut self,
++        alternatives: Vec<(Self, Vec<usize>)>,
++        word_alternatives: Vec<(Self, usize)>,
++    ) -> Self {
++        self.cross_line &= alternatives.iter().all(|(matcher, _)| matcher.allows_cross_line());
++        self.alternatives = alternatives;
++        self.word_alternatives = word_alternatives;
++        self
++    }
++
++    fn alternative_boundaries(&self, origins: &[usize], requested: &[bool]) -> Vec<bool> {
++        origins
++            .iter()
++            .map(|&origin| {
++                requested
++                    .get(origin)
++                    .copied()
++                    .unwrap_or_else(|| self.boundary_eligible[origin])
++            })
++            .collect()
+     }
+ 
+     pub(crate) fn allows_cross_line(&self) -> bool {
+@@ -168,6 +198,10 @@
+             matches.extend(found);
+             offset = end;
+         }
++        Self::merge_matches(matches)
++    }
++
++    fn merge_matches(mut matches: Vec<Match>) -> Vec<Match> {
+         matches.sort_unstable_by_key(|matched| (matched.start, matched.end));
+         let mut merged: Vec<Match> = Vec::new();
+         for matched in matches {
+@@ -198,6 +232,18 @@
+     }
+ 
+     pub(crate) fn find_matches(&self, data: &str, require_boundaries: &[bool]) -> Vec<Match> {
++        let mut matches = self.find_base_matches(data, require_boundaries);
++        if self.alternatives.is_empty() {
++            return matches;
++        }
++        for (alternative, origins) in &self.alternatives {
++            let boundaries = self.alternative_boundaries(origins, require_boundaries);
++            matches.extend(alternative.find_matches(data, &boundaries));
++        }
++        Self::merge_matches(matches)
++    }
++
++    fn find_base_matches(&self, data: &str, require_boundaries: &[bool]) -> Vec<Match> {
+         if !self.groups.is_empty() {
+             return self.find_group_matches(data, require_boundaries, true);
+         }
+@@ -205,7 +251,7 @@
+             return Vec::new();
+         }
+         if self.words.len() == 1 {
+-            return self.find_word_matches(data, require_boundaries);
++            return self.find_base_word_matches(data, require_boundaries);
+         }
+         let text = MappedText::strip_markup(data);
+         let mut tokenizer = HebrewTokenizer {
+@@ -262,6 +308,19 @@
+     }
+ 
+     pub(crate) fn find_word_matches(&self, data: &str, require_boundaries: &[bool]) -> Vec<Match> {
++        let mut matches = self.find_base_word_matches(data, require_boundaries);
++        if self.word_alternatives.is_empty() {
++            return matches;
++        }
++        for (alternative, origin) in &self.word_alternatives {
++            let origins = vec![*origin; alternative.words.len()];
++            let boundaries = self.alternative_boundaries(&origins, require_boundaries);
++            matches.extend(alternative.find_matches(data, &boundaries));
++        }
++        Self::merge_matches(matches)
++    }
++
++    fn find_base_word_matches(&self, data: &str, require_boundaries: &[bool]) -> Vec<Match> {
+         if !self.groups.is_empty() {
+             return self.find_group_matches(data, require_boundaries, false);
+         }
+@@ -300,7 +359,24 @@
+         let mut matching_lines = Vec::new();
+         let mut line = 0;
+         let mut first = 0;
++        let mut ranges = Vec::new();
+         self.visit_word_ranges(&text, require_boundaries, |word, range| {
++            ranges.push((word, range));
++        });
++        for (alternative, origin) in &self.word_alternatives {
++            let origins = vec![*origin; alternative.words.len()];
++            let boundaries = self.alternative_boundaries(&origins, require_boundaries);
++            for matched in alternative.find_matches(data, &boundaries) {
++                ranges.extend(matched.word_ranges.into_iter().map(|range| {
++                    (*origin, Range {
++                        start: matched.start + range.start,
++                        end: matched.start + range.end,
++                    })
++                }));
++            }
++        }
++        ranges.sort_unstable_by_key(|&(word, range)| (range.start, range.end, word));
++        for (word, range) in ranges {
+             if range.start >= line_ends[line] {
+                 if line_words.iter().filter(|&&seen| seen).count() >= required {
+                     matching_lines.extend_from_slice(&page[first..]);
+@@ -313,7 +389,7 @@
+             line_words[slot] = true;
+             page_words[slot] = true;
+             page.push(range);
+-        });
++        }
+         if line_words.iter().filter(|&&seen| seen).count() >= required {
+             matching_lines.extend_from_slice(&page[first..]);
+         }
+@@ -432,7 +508,7 @@
+             return Vec::new();
+         }
+         let gaps = match &self.proximity {
+-            Proximity::Ordered(gaps) => gaps,
++            Proximity::Ordered(gaps) | Proximity::OrderedWindow { gaps, .. } => gaps,
+             &Proximity::AnyOrder { max_span } => {
+                 return Self::resolve_any_order(&candidates, max_span)
+             }
+@@ -476,6 +552,11 @@
+             for i in 0..word_count.saturating_sub(1) {
+                 position = successor[i][position].unwrap();
+                 ranges.push(candidates[i + 1][position].unwrap());
++            }
++            if let Proximity::OrderedWindow { max_span, .. } = self.proximity {
++                if position.saturating_sub(p) > max_span as usize {
++                    continue;
++                }
+             }
+             let end = ranges.last().unwrap().end;
+             previous_end = end;
+diff --git a/rust/src/display_highlight.rs b/rust/src/display_highlight.rs
+--- a/rust/src/display_highlight.rs
++++ b/rust/src/display_highlight.rs
+@@ -22,6 +22,8 @@
+     MAX_SPELLING_BRANCHES, SCRIPT_TAG_NAMES,
+ };
+ use crate::hebrew_tokenizer::continues_token;
++use crate::advanced_alternatives::{plan_phrase_alternatives, PhraseAlternativePlan};
++use crate::gap_phrase::Proximity;
+ 
+ // ── Output type ────────────────────────────────────────────────────────────
+ 
+@@ -430,6 +432,88 @@
+     search_options: &HashMap<String, HashMap<String, bool>>,
+     any_order: bool,
+ ) -> Option<DisplayHighlight> {
++    let plan = plan_phrase_alternatives(
++        query, distance, custom_spacing, any_order, alternative_words, search_options,
++        &split_query_words(query),
++    );
++    let alternatives = plan
++        .as_ref()
++        .map(|plan| &plan.base_alternatives)
++        .unwrap_or(alternative_words);
++    let base = build_display_highlight_single(
++        query, distance, custom_spacing, alternatives, search_options, any_order, None,
++    )?;
++    match plan {
++        Some(plan) => build_fallback_alternatives(base, &plan, search_options),
++        None => Some(base),
++    }
++}
++
++fn build_fallback_alternatives(
++    base: DisplayHighlight,
++    plan: &PhraseAlternativePlan,
++    search_options: &HashMap<String, HashMap<String, bool>>,
++) -> Option<DisplayHighlight> {
++    let mut alternatives = Vec::new();
++    for variant in &plan.variants {
++        let highlight = build_display_highlight_single(
++            &variant.query,
++            0,
++            &HashMap::new(),
++            &variant.alternative_words,
++            &variant.search_options,
++            false,
++            Some(variant.proximity.clone()),
++        )?;
++        alternatives.push((highlight, variant.origins.clone()));
++    }
++    let mut words = Vec::new();
++    for replacement in &plan.replacements {
++        let variant = plan.replacement_variant(replacement, search_options);
++        let highlight = build_display_highlight_single(
++            &variant.query,
++            0,
++            &HashMap::new(),
++            &variant.alternative_words,
++            &variant.search_options,
++            false,
++            Some(variant.proximity),
++        )?;
++        words.push((highlight, replacement.origin));
++    }
++    Some(append_phrase_highlights(base, alternatives, words))
++}
++
++pub(crate) fn append_phrase_highlights(
++    mut base: DisplayHighlight,
++    alternatives: Vec<(DisplayHighlight, Vec<usize>)>,
++    words: Vec<(DisplayHighlight, usize)>,
++) -> DisplayHighlight {
++    // Compatibility regexes cannot encode complete alternatives safely.
++    base.combined_pattern = "(?!)".to_string();
++    base.matcher = base.matcher.with_alternatives(
++        alternatives
++            .into_iter()
++            .map(|(highlight, origins)| (highlight.matcher, origins))
++            .collect(),
++        words
++            .into_iter()
++            .map(|(highlight, origin)| (highlight.matcher, origin))
++            .collect(),
++    );
++    base
++}
++
++#[allow(clippy::too_many_arguments)]
++pub(crate) fn build_display_highlight_single(
++    query: &str,
++    distance: u32,
++    custom_spacing: &HashMap<String, String>,
++    alternative_words: &HashMap<u32, Vec<String>>,
++    search_options: &HashMap<String, HashMap<String, bool>>,
++    any_order: bool,
++    proximity_override: Option<Proximity>,
++) -> Option<DisplayHighlight> {
+     let words = split_query_words(query);
+     if words.is_empty() {
+         return None;
+@@ -473,12 +557,14 @@
+         distance,
+         custom_spacing,
+         any_order,
++        proximity_override,
+     )
+ }
+ 
+ /// Prepares per-word token regexes and the bounded phrase matcher. Single-word
+ /// compatibility patterns are retained; multiword patterns are deliberately a
+ /// safe never-match sentinel because ECMAScript phrase gaps can backtrack.
++#[allow(clippy::too_many_arguments)]
+ fn assemble_display_highlight(
+     word_patterns: Vec<String>,
+     word_boundary_eligible: Vec<bool>,
+@@ -487,17 +573,18 @@
+     distance: u32,
+     custom_spacing: &HashMap<String, String>,
+     any_order: bool,
++    proximity_override: Option<Proximity>,
+ ) -> Option<DisplayHighlight> {
+     if word_patterns.is_empty() {
+         return None;
+     }
+ 
+-    let proximity = crate::hebrew_query::resolve_proximity(
++    let proximity = proximity_override.unwrap_or_else(|| crate::hebrew_query::resolve_proximity(
+         spacing_for_gaps(custom_spacing, distance, word_patterns.len()),
+         distance,
+         custom_spacing,
+         any_order,
+-    );
++    ));
+     let combined_pattern = if word_patterns.len() == 1 {
+         word_patterns[0].clone()
+     } else {
+@@ -611,6 +698,34 @@
+     per_word_terms: &[Vec<String>],
+     any_order: bool,
+ ) -> Option<DisplayHighlight> {
++    let plan = plan_phrase_alternatives(
++        query, distance, custom_spacing, any_order, alternative_words, search_options,
++        &split_query_words(&normalize_for_index(query)),
++    );
++    let alternatives = plan
++        .as_ref()
++        .map(|plan| &plan.base_alternatives)
++        .unwrap_or(alternative_words);
++    let base = build_display_highlight_from_terms_single(
++        query, distance, custom_spacing, alternatives, search_options, per_word_terms, any_order, None,
++    )?;
++    match plan {
++        Some(plan) => build_fallback_alternatives(base, &plan, search_options),
++        None => Some(base),
++    }
++}
++
++#[allow(clippy::too_many_arguments)]
++pub(crate) fn build_display_highlight_from_terms_single(
++    query: &str,
++    distance: u32,
++    custom_spacing: &HashMap<String, String>,
++    alternative_words: &HashMap<u32, Vec<String>>,
++    search_options: &HashMap<String, HashMap<String, bool>>,
++    per_word_terms: &[Vec<String>],
++    any_order: bool,
++    proximity_override: Option<Proximity>,
++) -> Option<DisplayHighlight> {
+     let normalized = normalize_for_index(query);
+     let words = split_query_words(&normalized);
+     if words.is_empty() {
+@@ -690,6 +805,7 @@
+         distance,
+         custom_spacing,
+         any_order,
++        proximity_override,
+     )
+ }
+ 
+diff --git a/rust/src/api/search_engine.rs b/rust/src/api/search_engine.rs
+--- a/rust/src/api/search_engine.rs
++++ b/rust/src/api/search_engine.rs
+@@ -406,7 +406,8 @@
+     /// exact/fuzzy paths never do this. A *grouped* search on any path can
+     /// also set it when the group cap overflows
+     /// ([`GROUP_COLLECTOR_MAX_GROUPS`]) — then `group_count` is a lower
+-    /// bound while `total_count` stays exact.
++    /// bound while `total_count` stays exact. Advanced multiword alternatives
++    /// also report this flag when their bounded unit/variant plan is partial.
+     pub truncated: bool,
+     /// מספר הקבוצות הכולל כשהחיפוש רץ עם `grouping` — זה המספר שדפדוף
+     /// (limit/offset) נספר בו. `None` בחיפוש שטוח. `total_count` נשאר
+@@ -3333,18 +3334,23 @@
+ 
+ /// What [`SearchEngine::build_advanced_query`] returns: the executable query,
+ /// one joined regex pattern per word (for highlight-term materialization), the
+-/// resolved proximity (folds `custom_spacing`/`distance`/any-order in — the
+-/// phrase highlight filter's allowances), and whether single-word
+-/// collection truncated. The fifth element carries the acronym-expansion
+-/// alternatives ("ראשי תיבות") as per-word literal-pattern lists — the
+-/// highlight builders materialize their terms so a document matched through
+-/// an expansion (רמב"ם → "רבי משה בן מיימון") still gets its snippet painted.
++/// resolved proximity, and whether collection or alternative planning
++/// truncated. The fifth element carries complete explicit phrase alternatives
++/// and dictionary acronym expansions with their own proximity. Snippet filters
++/// retain each alternative's unit boundaries.
++struct AdvancedHighlightAlternative {
++    patterns: Vec<String>,
++    proximity: Proximity,
++    /// Explicit multiword alternatives must not fall back to isolated terms.
++    strict: bool,
++}
++
+ type AdvancedQueryBuild = (
+     Box<dyn Query>,
+     Vec<String>,
+     Proximity,
+     bool,
+-    Vec<Vec<String>>,
++    Vec<AdvancedHighlightAlternative>,
+ );
+ 
+ /// Prepared highlighting for displayed book text, including HTML and nikud.
+@@ -15030,6 +15036,19 @@
+             truncated |= word_truncated;
+             word_queries.push(word_query);
+         }
++        self.combine_scoped_queries(
++            word_queries, truncated, scope, facets_query, match_mode,
++        )
++    }
++
++    fn combine_scoped_queries(
++        &self,
++        word_queries: Vec<Box<dyn Query>>,
++        mut truncated: bool,
++        scope: &SearchScope,
++        facets_query: Option<&dyn Query>,
++        match_mode: &WordMatch,
++    ) -> Result<(Box<dyn Query>, bool)> {
+         let min_required = match_mode.min_words(word_queries.len());
+         let all_required = min_required >= word_queries.len();
+ 
+@@ -16528,6 +16547,19 @@
+         let translated =
+             self.translation_alternatives(query, alternative_words, search_options, &voc_mode);
+         let alternative_words = translated.as_ref().unwrap_or(alternative_words);
++        let option_words = hebrew_query::split_query_words(&if voc_mode.any() {
++            hebrew_query::normalize_for_index_vocalized(query)
++        } else {
++            hebrew_query::normalize_for_index(query)
++        });
++        let phrase_plan = crate::advanced_alternatives::plan_phrase_alternatives(
++            query, distance, custom_spacing, any_order, alternative_words, search_options,
++            &option_words,
++        );
++        let alternative_words = phrase_plan
++            .as_ref()
++            .map(|plan| &plan.base_alternatives)
++            .unwrap_or(alternative_words);
+         let mut prepared = if voc_mode.any() {
+             hebrew_query::prepare_advanced_query_vocalized(
+                 query,
+@@ -16621,39 +16653,205 @@
+                 })
+                 .collect()
+         });
+-        let (main_query, main_truncated) = self.build_query_from_patterns(
+-            prepared.regex_terms,
+-            &source_words,
+-            &prepared.typo_tokens,
+-            facets,
+-            &proximity,
+-            prepared.max_expansions,
+-            text_field,
+-            scope,
+-            match_mode,
+-            cross_line,
+-            ranking_roots.as_deref(),
++        let scoped = !matches!((scope, match_mode), (SearchScope::WordDistance, WordMatch::All));
++        let mut phrase_highlights = Vec::new();
++        let (main_query, mut main_truncated) = if scoped {
++            if let Some(plan) = &phrase_plan {
++                self.phrase_alternative_units_query(
++                    &prepared,
++                    plan,
++                    search_options,
++                    facets.clone(),
++                    voc,
++                    &voc_mode,
++                    text_field,
++                    scope,
++                    match_mode,
++                    &mut phrase_highlights,
++                )?
++            } else {
++                self.build_query_from_patterns(
++                    prepared.regex_terms.clone(),
++                    &source_words,
++                    &prepared.typo_tokens,
++                    facets.clone(),
++                    &proximity,
++                    prepared.max_expansions,
++                    text_field,
++                    scope,
++                    match_mode,
++                    cross_line,
++                    ranking_roots.as_deref(),
++                )?
++            }
++        } else {
++            self.build_query_from_patterns(
++                prepared.regex_terms.clone(),
++                &source_words,
++                &prepared.typo_tokens,
++                facets.clone(),
++                &proximity,
++                prepared.max_expansions,
++                text_field,
++                scope,
++                match_mode,
++                cross_line,
++                ranking_roots.as_deref(),
++            )?
++        };
++        let mut clauses = vec![(Occur::Should, main_query)];
++        if let Some(plan) = &phrase_plan {
++            main_truncated |= if scoped { plan.units_truncated } else { plan.truncated };
++            if !scoped {
++                for variant in &plan.variants {
++                    let alternative = self.prepare_phrase_variant(variant, voc, &voc_mode);
++                    let patterns = alternative.regex_terms.iter().map(hebrew_query::WordPattern::joined).collect();
++                    let (branch, truncated) = self.build_query_from_patterns(
++                        alternative.regex_terms,
++                        &alternative.words,
++                        &alternative.typo_tokens,
++                        facets.clone(),
++                        &variant.proximity,
++                        alternative.max_expansions,
++                        text_field,
++                        &SearchScope::WordDistance,
++                        &WordMatch::All,
++                        cross_line && !variant.proximity.is_any_order(),
++                        None,
++                    )?;
++                    clauses.push((Occur::Should, branch));
++                    main_truncated |= truncated;
++                    phrase_highlights.push(AdvancedHighlightAlternative {
++                        patterns,
++                        proximity: variant.proximity.clone(),
++                        strict: true,
++                    });
++                }
++            }
++        }
++        for (branch, truncated, patterns) in acronym_alts {
++            clauses.push((Occur::Should, branch));
++            main_truncated |= truncated;
++            phrase_highlights.push(AdvancedHighlightAlternative {
++                proximity: Proximity::adjacent(patterns.len()),
++                patterns,
++                strict: false,
++            });
++        }
++        let query = if clauses.len() == 1 {
++            clauses.pop().unwrap().1
++        } else {
++            Box::new(BooleanQuery::new(clauses)) as Box<dyn Query>
++        };
++        Ok((query, regex_terms, proximity, main_truncated, phrase_highlights))
++    }
++
++    fn prepare_phrase_variant(
++        &self,
++        variant: &crate::advanced_alternatives::PhraseVariant,
++        voc: &VocalizedFlags,
++        voc_mode: &VocalizedFlags,
++    ) -> hebrew_query::AdvancedQuery {
++        if voc_mode.any() {
++            hebrew_query::prepare_advanced_query_vocalized(
++                &variant.query, 0, &HashMap::new(), &variant.alternative_words,
++                &variant.search_options, voc,
++            )
++        } else {
++            hebrew_query::prepare_advanced_query(
++                &variant.query, 0, &HashMap::new(), &variant.alternative_words,
++                &variant.search_options,
++            )
++        }
++    }
++
++    /// Each source word remains one clause for paragraph/section thresholds.
++    /// A phrase alternative must occur wholly in one indexed line even when
++    /// the other logical words may occur elsewhere in the same section.
++    #[allow(clippy::too_many_arguments)]
++    fn phrase_alternative_units_query(
++        &self,
++        prepared: &hebrew_query::AdvancedQuery,
++        plan: &crate::advanced_alternatives::PhraseAlternativePlan,
++        search_options: &HashMap<String, HashMap<String, bool>>,
++        facets: Vec<String>,
++        voc: &VocalizedFlags,
++        voc_mode: &VocalizedFlags,
++        text_field: Field,
++        scope: &SearchScope,
++        match_mode: &WordMatch,
++        highlights: &mut Vec<AdvancedHighlightAlternative>,
++    ) -> Result<(Box<dyn Query>, bool)> {
++        let mut by_word = HashMap::new();
++        let mut branches: Vec<Vec<String>> = Vec::new();
++        let mut slots = Vec::new();
++        // prepared.words was moved to the return metadata by the caller.
++        // Normalize the plan's source keys exactly like this search field.
++        for (origin, pattern) in prepared.regex_terms.iter().enumerate() {
++            let key = if voc_mode.any() {
++                hebrew_query::normalize_for_index_vocalized(&plan.words[origin])
++            } else {
++                hebrew_query::normalize_for_index(&plan.words[origin])
++            };
++            let next = branches.len();
++            let slot = *by_word.entry(key).or_insert(next);
++            if slot == branches.len() {
++                branches.push(Vec::new());
++            }
++            for branch in pattern.branches() {
++                if !branches[slot].contains(branch) {
++                    branches[slot].push(branch.clone());
++                }
++            }
++            slots.push(slot);
++        }
++        let mut units: Vec<Vec<(Occur, Box<dyn Query>)>> = Vec::new();
++        let mut truncated = plan.units_truncated;
++        for word in branches {
++            let (query, cut) = self.single_regex_term_query(
++                &word, &prepared.typo_tokens, text_field, prepared.max_expansions,
++            )?;
++            units.push(vec![(Occur::Should, query)]);
++            truncated |= cut;
++        }
++        for replacement in &plan.replacements {
++            let variant = plan.replacement_variant(replacement, search_options);
++            let phrase = self.prepare_phrase_variant(&variant, voc, voc_mode);
++            let patterns = phrase.regex_terms.iter().map(hebrew_query::WordPattern::joined).collect();
++            let (query, cut) = self.phrase_query_with_degrade(
++                &phrase.regex_terms, &variant.proximity, text_field,
++                phrase.max_expansions, false, None,
++            )?;
++            units[slots[replacement.origin]].push((Occur::Should, query));
++            truncated |= cut;
++            highlights.push(AdvancedHighlightAlternative {
++                patterns,
++                proximity: variant.proximity,
++                strict: true,
++            });
++        }
++        let word_queries = units.into_iter().map(|mut clauses| {
++            if clauses.len() == 1 {
++                clauses.pop().unwrap().1
++            } else {
++                Box::new(BooleanQuery::new(clauses)) as Box<dyn Query>
++            }
++        }).collect();
++        let filter = if facets.is_empty() {
++            None
++        } else {
++            Some(self.facet_filter_query(&facets)?)
++        };
++        let (query, truncated) = self.combine_scoped_queries(
++            word_queries, truncated, scope, filter.as_deref(), match_mode,
+         )?;
+-        let (query, truncated, acronym_patterns) = if acronym_alts.is_empty() {
+-            (main_query, main_truncated, Vec::new())
+-        } else {
+-            let mut truncated = main_truncated;
+-            let mut clauses: Vec<(Occur, Box<dyn Query>)> =
+-                Vec::with_capacity(acronym_alts.len() + 1);
+-            let mut alt_patterns = Vec::with_capacity(acronym_alts.len());
+-            clauses.push((Occur::Should, main_query));
+-            for (alt_query, alt_truncated, patterns) in acronym_alts {
+-                clauses.push((Occur::Should, alt_query));
+-                truncated |= alt_truncated;
+-                alt_patterns.push(patterns);
+-            }
+-            (
+-                Box::new(BooleanQuery::new(clauses)) as Box<dyn Query>,
+-                truncated,
+-                alt_patterns,
+-            )
++        let query = match filter {
++            Some(filter) => Box::new(BooleanQuery::new(vec![
++                (Occur::Must, query), (Occur::Must, filter),
++            ])) as Box<dyn Query>,
++            None => query,
+         };
+-        Ok((query, regex_terms, proximity, truncated, acronym_patterns))
++        Ok((query, truncated))
+     }
+ 
+     /// בונה תת-שאילתות פענוח ראשי-תיבות (דו-כיווני) שיש ל-OR עם השאילתה
+@@ -16661,8 +16859,8 @@
+     /// על מילה כלשהי. מחזיר וקטור ריק כשאין מילון, אין אפשרות מסומנת, או
+     /// אין התאמה.
+     ///
+-    /// הפענוח **רב-מילי**, ולכן אינו יכול לרכוב על ערוץ `alternative_words`
+-    /// (החד-מילתי) כמו התרגום — כל חלופה נבנית כשאילתה שלמה ומצטרפת כ-OR.
++    /// מסלול המילון הוותיק מוסיף חלופה לשאילתה כולה. חלופות מפורשות
++    /// מרובות-מילים מטופלות בנפרד לפי מיקום המקור שלהן.
+     /// הכיסוי מוגבל ל**שאילתה שהיא יחידה סמנטית אחת**: ר"ת בודד (כיוון
+     /// ר"ת→פענוח) או ביטוי שכולו פענוח ידוע (כיוון פענוח→ר"ת). ר"ת המשובץ
+     /// בתוך שאילתה ארוכה יותר, ומצב מנוקד, אינם נתמכים בשלב זה.
+@@ -17665,6 +17863,60 @@
+         search_options: &HashMap<String, HashMap<String, bool>>,
+         any_order: Option<bool>,
+     ) -> Result<Option<DisplayPattern>> {
++        let plan = crate::advanced_alternatives::plan_phrase_alternatives(
++            query, distance, custom_spacing, any_order.unwrap_or(false),
++            alternative_words, search_options,
++            &hebrew_query::split_query_words(&hebrew_query::normalize_for_index(query)),
++        );
++        let alternatives = plan.as_ref()
++            .map(|plan| &plan.base_alternatives)
++            .unwrap_or(alternative_words);
++        let Some(base) = self.compute_index_highlight_pattern_single(
++            _searcher, query, distance, custom_spacing, alternatives, search_options, any_order, None,
++        )? else {
++            return Ok(None);
++        };
++        let Some(plan) = plan else {
++            return Ok(Some(DisplayPattern::from(base)));
++        };
++        let mut variants = Vec::new();
++        for variant in &plan.variants {
++            if let Some(highlight) = self.compute_index_highlight_pattern_single(
++                _searcher, &variant.query, 0, &HashMap::new(),
++                &variant.alternative_words, &variant.search_options, Some(false),
++                Some(variant.proximity.clone()),
++            )? {
++                variants.push((highlight, variant.origins.clone()));
++            }
++        }
++        let mut words = Vec::new();
++        for replacement in &plan.replacements {
++            let variant = plan.replacement_variant(replacement, search_options);
++            if let Some(highlight) = self.compute_index_highlight_pattern_single(
++                _searcher, &variant.query, 0, &HashMap::new(),
++                &variant.alternative_words, &variant.search_options, Some(false),
++                Some(variant.proximity),
++            )? {
++                words.push((highlight, replacement.origin));
++            }
++        }
++        Ok(Some(DisplayPattern::from(display_highlight::append_phrase_highlights(
++            base, variants, words,
++        ))))
++    }
++
++    #[allow(clippy::too_many_arguments)]
++    fn compute_index_highlight_pattern_single(
++        &self,
++        _searcher: &Searcher,
++        query: &str,
++        distance: u32,
++        custom_spacing: &HashMap<String, String>,
++        alternative_words: &HashMap<u32, Vec<String>>,
++        search_options: &HashMap<String, HashMap<String, bool>>,
++        any_order: Option<bool>,
++        proximity_override: Option<Proximity>,
++    ) -> Result<Option<display_highlight::DisplayHighlight>> {
+         let advanced = hebrew_query::prepare_advanced_query(
+             query,
+             distance,
+@@ -17711,16 +17963,16 @@
+             per_word_terms.push(terms);
+         }
+ 
+-        Ok(display_highlight::build_display_highlight_from_terms(
+-            query,
+-            distance,
+-            custom_spacing,
+-            alternative_words,
+-            search_options,
+-            &per_word_terms,
+-            any_order.unwrap_or(false),
+-        )
+-        .map(DisplayPattern::from))
++        Ok(match proximity_override {
++            Some(proximity) => display_highlight::build_display_highlight_from_terms_single(
++                query, distance, custom_spacing, alternative_words, search_options,
++                &per_word_terms, any_order.unwrap_or(false), Some(proximity),
++            ),
++            None => display_highlight::build_display_highlight_from_terms(
++                query, distance, custom_spacing, alternative_words, search_options,
++                &per_word_terms, any_order.unwrap_or(false),
++            ),
++        })
+     }
+ 
+     /// Fuzzy-mode counterpart of [`Self::generate_index_highlight_pattern`]:
+@@ -17941,7 +18193,7 @@
+         voc: &VocalizedFlags,
+         scope: &SearchScope,
+         match_mode: &WordMatch,
+-        acronym_alts: &[Vec<String>],
++        acronym_alts: &[AdvancedHighlightAlternative],
+     ) -> Result<HighlightPlan> {
+         // בהתאמה חלקית אין דרישת סדר/מרחק — מסנן הביטוי של מסלול המרחק
+         // היה מוחק הדגשות לגיטימיות של מילים בודדות או בסדר הפוך.
+@@ -17951,13 +18203,65 @@
+                 self.advanced_highlight_plan(searcher, regex_terms, proximity, voc, acronym_alts)
+             }
+             _ => {
++                if acronym_alts.iter().any(|alternative| alternative.strict) {
++                    let field = self.search_text_field(voc)?;
++                    let analyzer = if voc.any() {
++                        VOCALIZED_DISPLAY_ANALYZER
++                    } else {
++                        DISPLAY_ANALYZER
++                    };
++                    let mut variants = Vec::new();
++                    let mut all_sets = Vec::new();
++                    for pattern in regex_terms {
++                        let terms = self.phrase_per_word_terms(searcher, std::slice::from_ref(pattern), field)?;
++                        all_sets.extend(terms.iter().cloned());
++                        variants.push(PhraseHighlight {
++                            per_word_terms: terms,
++                            proximity: Proximity::adjacent(1),
++                            analyzer,
++                            cross_line: false,
++                            alternatives: Vec::new(),
++                            allow_term_fallback: false,
++                        });
++                    }
++                    for alternative in acronym_alts {
++                        let terms = self.phrase_per_word_terms(searcher, &alternative.patterns, field)?;
++                        all_sets.extend(terms.iter().cloned());
++                        if alternative.strict {
++                            variants.push(PhraseHighlight {
++                                per_word_terms: terms,
++                                proximity: alternative.proximity.clone(),
++                                analyzer,
++                                cross_line: false,
++                                alternatives: Vec::new(),
++                                allow_term_fallback: false,
++                            });
++                        } else {
++                            // Keep the legacy scoped acronym highlighting flat.
++                            for term in terms {
++                                variants.push(PhraseHighlight {
++                                    per_word_terms: vec![term],
++                                    proximity: Proximity::adjacent(1),
++                                    analyzer,
++                                    cross_line: false,
++                                    alternatives: Vec::new(),
++                                    allow_term_fallback: false,
++                                });
++                            }
++                        }
++                    }
++                    let query = self.terms_query_from_word_sets(&all_sets, field)?;
++                    let mut first = variants.remove(0);
++                    first.alternatives = variants;
++                    return Ok(HighlightPlan { query, phrase: Some(first) });
++                }
+                 if regex_terms.len() < 2 && acronym_alts.is_empty() {
+                     return Ok(HighlightPlan::none());
+                 }
+                 let field = self.search_text_field(voc)?;
+                 let mut word_sets = self.phrase_per_word_terms(searcher, regex_terms, field)?;
+                 for alt in acronym_alts {
+-                    word_sets.extend(self.phrase_per_word_terms(searcher, alt, field)?);
++                    word_sets.extend(self.phrase_per_word_terms(searcher, &alt.patterns, field)?);
+                 }
+                 let query = self.terms_query_from_word_sets(&word_sets, field)?;
+                 Ok(HighlightPlan {
+@@ -17974,7 +18278,7 @@
+         regex_terms: &[String],
+         proximity: &Proximity,
+         voc: &VocalizedFlags,
+-        acronym_alts: &[Vec<String>],
++        acronym_alts: &[AdvancedHighlightAlternative],
+     ) -> Result<HighlightPlan> {
+         if regex_terms.len() < 2 && acronym_alts.is_empty() {
+             return Ok(HighlightPlan::none());
+@@ -17989,15 +18293,15 @@
+         let mut all_word_sets = per_word_terms.clone();
+         let mut alternatives = Vec::with_capacity(acronym_alts.len());
+         for alt in acronym_alts {
+-            let alt_terms = self.phrase_per_word_terms(searcher, alt, field)?;
++            let alt_terms = self.phrase_per_word_terms(searcher, &alt.patterns, field)?;
+             all_word_sets.extend(alt_terms.iter().cloned());
+             alternatives.push(PhraseHighlight {
+-                proximity: Proximity::adjacent(alt_terms.len()),
++                proximity: alt.proximity.clone(),
+                 per_word_terms: alt_terms,
+                 analyzer,
+-                cross_line: !voc.any(),
++                cross_line: !voc.any() && !alt.proximity.is_any_order(),
+                 alternatives: Vec::new(),
+-                allow_term_fallback: true,
++                allow_term_fallback: !alt.strict,
+             });
+         }
+         let query = self.terms_query_from_word_sets(&all_word_sets, field)?;
+@@ -18010,7 +18314,7 @@
+             // As in the query: an any-order match never continues across lines.
+             cross_line: !voc.any() && !proximity.is_any_order(),
+             alternatives,
+-            allow_term_fallback: true,
++            allow_term_fallback: !acronym_alts.iter().any(|alternative| alternative.strict),
+         });
+         Ok(HighlightPlan { query, phrase })
+     }
+@@ -18731,7 +19035,7 @@
+         }
+ 
+         let gaps = match &phrase.proximity {
+-            Proximity::Ordered(gaps) => gaps,
++            Proximity::Ordered(gaps) | Proximity::OrderedWindow { gaps, .. } => gaps,
+             &Proximity::AnyOrder { max_span } => {
+                 // By position, then token: a shared position paints its first token.
+                 let mut cells = Vec::new();
+@@ -18822,12 +19126,21 @@
+                 continue;
+             }
+             let mut entry = start;
++            let mut occurrence = Vec::with_capacity(word_count);
++            let mut last_order = candidates[ci].order;
+             for layer in &layers {
+                 let (ci, next) = layer[entry];
+-                ranges.push((candidates[ci].from, candidates[ci].to));
+-                consumed_through = Some(candidates[ci].order);
++                occurrence.push((candidates[ci].from, candidates[ci].to));
++                last_order = candidates[ci].order;
+                 entry = next;
+             }
++            if let Proximity::OrderedWindow { max_span, .. } = phrase.proximity {
++                if last_order.saturating_sub(candidates[ci].order) > max_span as usize {
++                    continue;
++                }
++            }
++            ranges.extend(occurrence);
++            consumed_through = Some(last_order);
+         }
+         (!ranges.is_empty()).then_some(ranges)
+     }
+diff --git a/rust/src/api/multiword_alternative_tests.rs b/rust/src/api/multiword_alternative_tests.rs
+new file mode 100644
+--- /dev/null
++++ b/rust/src/api/multiword_alternative_tests.rs
+@@ -0,0 +1,441 @@
++use super::*;
++
++struct PhraseCall<'a> {
++    query: &'a str,
++    alternatives: HashMap<u32, Vec<String>>,
++    options: HashMap<String, HashMap<String, bool>>,
++    gaps: HashMap<String, String>,
++    distance: u32,
++    any_order: bool,
++    scope: SearchScope,
++    minimum: Option<u32>,
++    most: bool,
++    nikud: bool,
++}
++
++impl<'a> PhraseCall<'a> {
++    fn new(query: &'a str, alternatives: &[(u32, &[&str])]) -> Self {
++        Self {
++            query,
++            alternatives: alternatives.iter().map(|(at, words)| {
++                (*at, words.iter().map(|word| word.to_string()).collect())
++            }).collect(),
++            options: HashMap::new(),
++            gaps: HashMap::new(),
++            distance: 0,
++            any_order: false,
++            scope: SearchScope::WordDistance,
++            minimum: None,
++            most: false,
++            nikud: false,
++        }
++    }
++
++    fn mode(&self) -> Option<WordMatchMode> {
++        if self.most {
++            Some(WordMatchMode::MostWords)
++        } else {
++            self.minimum.map(|_| WordMatchMode::AtLeast)
++        }
++    }
++
++    fn search(&self, engine: &SearchEngine) -> Vec<SearchResult> {
++        engine.search_advanced(
++            self.query.to_string(),
++            String::new(),
++            vec!["/root".to_string()],
++            100,
++            0,
++            self.distance,
++            0,
++            self.gaps.clone(),
++            HashMap::new(),
++            self.alternatives.clone(),
++            HashMap::new(),
++            self.options.clone(),
++            HashMap::new(),
++            ResultsOrder::Catalogue,
++            self.nikud,
++            false,
++            same_search_scope(&self.scope),
++            SearchScope::WordDistance,
++            None,
++            self.mode(),
++            self.minimum,
++            Some(self.any_order),
++            None,
++        ).unwrap()
++    }
++
++    fn count(&self, engine: &SearchEngine) -> u32 {
++        engine.count_advanced(
++            self.query.to_string(),
++            String::new(),
++            vec!["/root".to_string()],
++            self.distance,
++            0,
++            self.gaps.clone(),
++            HashMap::new(),
++            self.alternatives.clone(),
++            HashMap::new(),
++            self.options.clone(),
++            HashMap::new(),
++            self.nikud,
++            false,
++            same_search_scope(&self.scope),
++            SearchScope::WordDistance,
++            self.mode(),
++            self.minimum,
++            Some(self.any_order),
++            None,
++        ).unwrap()
++    }
++
++    fn page(&self, engine: &SearchEngine) -> SearchPageResult {
++        engine.search_and_count_advanced(
++            self.query.to_string(),
++            String::new(),
++            vec!["/root".to_string()],
++            100,
++            0,
++            self.distance,
++            0,
++            self.gaps.clone(),
++            HashMap::new(),
++            self.alternatives.clone(),
++            HashMap::new(),
++            self.options.clone(),
++            HashMap::new(),
++            ResultsOrder::Catalogue,
++            self.nikud,
++            false,
++            same_search_scope(&self.scope),
++            SearchScope::WordDistance,
++            None,
++            self.mode(),
++            self.minimum,
++            Some(self.any_order),
++            None,
++        ).unwrap()
++    }
++
++    fn lines(&self, engine: &SearchEngine) -> Vec<usize> {
++        self.search(engine).iter().map(|result| result.segment as usize / 2).collect()
++    }
++
++    fn assert_display_parity(&self, engine: &SearchEngine, lines: &[&str]) {
++        let found = self.lines(engine);
++        let indexed = engine.generate_index_highlight_pattern(
++            self.query.to_string(),
++            self.distance,
++            self.gaps.clone(),
++            self.alternatives.clone(),
++            self.options.clone(),
++            Some(self.any_order),
++            None,
++        ).unwrap().unwrap().matcher.unwrap();
++        let fallback = generate_highlight_pattern(
++            self.query.to_string(),
++            self.distance,
++            self.gaps.clone(),
++            self.alternatives.clone(),
++            self.options.clone(),
++            Some(self.any_order),
++        ).unwrap().matcher.unwrap();
++        for (line, text) in lines.iter().enumerate() {
++            for matcher in [&indexed, &fallback] {
++                assert_eq!(
++                    !matcher.find_matches(text.to_string(), Vec::new()).is_empty(),
++                    found.contains(&line),
++                    "query {:?}, line {line}: {text}", self.query,
++                );
++            }
++        }
++        assert_eq!(self.count(engine), found.len() as u32);
++        assert_eq!(self.page(engine).total_count, found.len() as u32);
++    }
++}
++
++#[test]
++fn explicit_multiword_alternative_matches_the_whole_phrase_without_acronym_noise() {
++    let lines = ["י\"א", "אחד עשר", "אחד", "עשר", "עשר אחד", "אחד דבר עשר", "מספר11"];
++    let (engine, _dir) = lines_engine(&lines);
++    let call = PhraseCall::new("י\"א", &[(0, &["אחד עשר"])]);
++    assert_eq!(call.lines(&engine), [0, 1]);
++    call.assert_display_parity(&engine, &lines);
++    let results = call.search(&engine);
++    assert_eq!(painted_words(&results[1].text), ["אחד", "עשר"]);
++}
++
++#[test]
++fn phrase_alternative_preserves_both_neighbor_gaps_and_internal_adjacency() {
++    let lines = [
++        "לפני אחד עשר אחרי",
++        "לפני אחד דבר עשר אחרי",
++        "לפני דבר אחד עשר אחרי",
++        "לפני אחד עשר דבר אחרי",
++        "לפני דבר אחד עשר דבר אחרי",
++        "אחרי אחד עשר לפני",
++    ];
++    let (engine, _dir) = lines_engine(&lines);
++    let mut call = PhraseCall::new("לפני י\"א אחרי", &[(1, &["אחד עשר"])]);
++    call.distance = 7;
++    call.gaps = HashMap::from([
++        ("0-1".to_string(), "1".to_string()),
++        ("1-2".to_string(), "0".to_string()),
++    ]);
++    assert_eq!(call.lines(&engine), [0, 2]);
++    call.assert_display_parity(&engine, &lines);
++    call.any_order = true;
++    assert_eq!(call.lines(&engine), [0, 2], "custom gaps retain query order");
++    call.assert_display_parity(&engine, &lines);
++}
++
++#[test]
++fn any_order_moves_complete_units_and_preserves_the_global_window() {
++    let lines = [
++        "ראש אחד עשר סוף",
++        "סוף אחד עשר ראש",
++        "אחד עשר דבר אחר סוף ראש",
++        "ראש אחד דבר עשר סוף",
++        "ראש עשר אחד סוף",
++        "ראש דבר אחר נוסף אחד עשר סוף",
++    ];
++    let (engine, _dir) = lines_engine(&lines);
++    let mut call = PhraseCall::new("ראש י\"א סוף", &[(1, &["אחד עשר"])]);
++    call.any_order = true;
++    call.distance = 1;
++    assert_eq!(call.lines(&engine), [0, 1, 2]);
++    call.assert_display_parity(&engine, &lines);
++    for result in call.search(&engine) {
++        assert_eq!(painted_words(&result.text).len(), 4);
++    }
++}
++
++#[test]
++fn repeated_phrase_alternatives_cannot_reuse_one_token_occurrence() {
++    let lines = [
++        "אחד עשר",
++        "אחד עשר אחד עשר",
++        "י\"א אחד עשר",
++        "אחד עשר אחד",
++        "י\"א י\"א",
++        "אחד עשר י\"א",
++    ];
++    let (engine, _dir) = lines_engine(&lines);
++    let mut call = PhraseCall::new("י\"א י\"א", &[
++        (0, &["אחד עשר"]), (1, &["אחד עשר"]),
++    ]);
++    for any_order in [false, true] {
++        call.any_order = any_order;
++        assert_eq!(call.lines(&engine), [1, 2, 4, 5]);
++        call.assert_display_parity(&engine, &lines);
++    }
++}
++
++#[test]
++fn every_token_of_the_alternative_keeps_the_original_word_options() {
++    let lines = ["אחד עשר", "ואחד ועשר", "אבגדאחד עשר", "אחד אבגדעשר"];
++    let (engine, _dir) = lines_engine(&lines);
++    let mut call = PhraseCall::new("י\"א", &[(0, &["אחד עשר"])]);
++    call.options.insert(
++        "י\"א_0".to_string(),
++        HashMap::from([("קידומות".to_string(), true)]),
++    );
++    assert_eq!(call.lines(&engine), [0, 1]);
++    call.assert_display_parity(&engine, &lines);
++}
++
++#[test]
++fn vocalized_alternative_requires_the_typed_marks_on_each_phrase_token() {
++    let lines = ["אֶחָד עָשָׂר", "אחד עשר", "אֶחָד עֶשֶׂר", "י\"א"];
++    let (engine, _dir) = lines_engine(&lines);
++    let mut call = PhraseCall::new("י\"א", &[(0, &["אֶחָד עָשָׂר"])]);
++    call.nikud = true;
++    assert_eq!(call.lines(&engine), [0, 3]);
++    assert_eq!(call.count(&engine), 2);
++    assert_eq!(painted_words(&call.search(&engine)[0].text), ["אֶחָד", "עָשָׂר"]);
++}
++
++#[test]
++fn paragraph_scope_and_partial_matching_count_original_units() {
++    let lines = [
++        "אחד עשר",
++        "אחד בלבד עשר",
++        "אחד",
++        "אחד עשר מלך",
++        "מלך",
++        "מלך סוף",
++    ];
++    let (engine, _dir) = lines_engine(&lines);
++    let mut call = PhraseCall::new("י\"א מלך", &[(0, &["אחד עשר"])]);
++    call.scope = SearchScope::SameParagraph;
++    assert_eq!(call.lines(&engine), [3]);
++    call.minimum = Some(1);
++    assert_eq!(call.lines(&engine), [0, 3, 4, 5]);
++    call.minimum = Some(2);
++    assert_eq!(call.lines(&engine), [3], "two phrase tokens are only one unit");
++    assert_eq!(call.count(&engine), 1);
++    call.minimum = None;
++    call.query = "י\"א מלך סוף";
++    call.most = true;
++    assert_eq!(call.lines(&engine), [3, 5]);
++}
++
++#[test]
++fn repeated_source_words_remain_one_scoped_unit() {
++    let lines = ["אחד עשר", "מלך", "אחד עשר מלך", "אחד"];
++    let (engine, _dir) = lines_engine(&lines);
++    let mut call = PhraseCall::new("י\"א י\"א מלך", &[
++        (0, &["אחד עשר"]), (1, &["אחד עשר"]),
++    ]);
++    call.scope = SearchScope::SameParagraph;
++    call.minimum = Some(2);
++    assert_eq!(call.lines(&engine), [2]);
++    assert_eq!(call.count(&engine), 1);
++}
++
++#[test]
++fn section_scope_accepts_complete_units_across_lines_but_not_a_split_alternative() {
++    let (mut engine, _dir) = make_engine();
++    engine.add_text_book_placed(
++        "ספר חלופות".to_string(),
++        "/root".to_string(),
++        "/books/phrase-sections.txt".to_string(),
++        17,
++        0,
++        "<h1>ספר חלופות</h1>\n<h2>ראשון</h2>\nאחד עשר\nמלך\n\
++         <h2>שני</h2>\nאחד\nעשר\nמלך".to_string(),
++        None,
++        TextStorage::InIndex,
++        None,
++    ).unwrap();
++    engine.commit().unwrap();
++    let mut call = PhraseCall::new("י\"א מלך", &[(0, &["אחד עשר"])]);
++    call.scope = SearchScope::SameSection;
++    let results = call.search(&engine);
++    assert_eq!(results.iter().map(|result| result.segment).collect::<Vec<_>>(), [2, 3]);
++    assert_eq!(call.count(&engine), 2);
++    assert_eq!(painted_words(&results[0].text), ["אחד", "עשר"]);
++    assert_eq!(painted_words(&results[1].text), ["מלך"]);
++}
++
++#[test]
++fn partial_snippets_do_not_paint_an_isolated_piece_of_an_alternative() {
++    let lines = ["אחד רחוק מלך", "אחד עשר מלך"];
++    let (engine, _dir) = lines_engine(&lines);
++    let mut call = PhraseCall::new("י\"א מלך", &[(0, &["אחד עשר"])]);
++    call.minimum = Some(1);
++    let results = call.search(&engine);
++    assert_eq!(painted_words(&results[0].text), ["מלך"]);
++    assert_eq!(painted_words(&results[1].text), ["אחד", "עשר", "מלך"]);
++    for pattern in [
++        generate_highlight_pattern(
++            call.query.to_string(), 0, HashMap::new(), call.alternatives.clone(),
++            HashMap::new(), None,
++        ).unwrap(),
++        engine.generate_index_highlight_pattern(
++            call.query.to_string(), 0, HashMap::new(), call.alternatives.clone(),
++            HashMap::new(), None, None,
++        ).unwrap().unwrap(),
++    ] {
++        let matcher = pattern.matcher.unwrap();
++        let found = matcher.find_word_matches(lines[0].to_string(), Vec::new());
++        assert_eq!(found.len(), 1);
++        assert_eq!(found[0].start, "אחד רחוק ".encode_utf16().count() as u32);
++    }
++}
++
++#[test]
++fn bounded_variant_plans_report_truncation_without_losing_the_typed_query() {
++    let query = "ראש שני שלישי רביעי חמישי שישי י\"א";
++    let (engine, _dir) = lines_engine(&[query]);
++    let mut call = PhraseCall::new(query, &[(6, &["אחד עשר"])]);
++    call.any_order = true;
++    let page = call.page(&engine);
++    assert!(page.truncated, "7! unit permutations exceed the explicit plan budget");
++    assert_eq!(page.total_count, 1);
++    assert_eq!(page.results.len(), 1);
++}
++
++#[test]
++fn pdf_partial_threshold_counts_a_whole_alternative_once() {
++    let alternatives = HashMap::from([(0, vec!["אחד עשר".to_string()])]);
++    let matcher = generate_highlight_pattern(
++        "י\"א מלך".to_string(), 0, HashMap::new(), alternatives, HashMap::new(), None,
++    ).unwrap().matcher.unwrap();
++    for text in ["אחד עשר", "אחד רחוק עשר מלך"] {
++        assert!(matcher.find_pdf_word_matches(
++            text.to_string(), Vec::new(), Some(WordMatchMode::AtLeast), Some(2),
++        ).is_empty());
++    }
++    assert_eq!(matcher.find_pdf_word_matches(
++        "אחד עשר\nמלך".to_string(), Vec::new(), Some(WordMatchMode::AtLeast), Some(2),
++    ).len(), 3);
++}
++
++#[test]
++fn negative_alternatives_exclude_only_the_complete_adjacent_phrase() {
++    let (engine, _dir) = lines_engine(&[
++        "מלך אחד עשר", "מלך אחד רחוק עשר", "מלך", "מלך י\"א",
++    ]);
++    let results = engine.search_advanced(
++        "מלך".to_string(),
++        "י\"א".to_string(),
++        vec!["/root".to_string()],
++        100, 0, 0, 0,
++        HashMap::new(),
++        HashMap::new(),
++        HashMap::new(),
++        HashMap::from([(0, vec!["אחד עשר".to_string()])]),
++        HashMap::new(),
++        HashMap::new(),
++        ResultsOrder::Catalogue,
++        false,
++        false,
++        SearchScope::WordDistance,
++        SearchScope::WordDistance,
++        None, None, None, None, None,
++    ).unwrap();
++    assert_eq!(
++        results.iter().map(|result| result.segment / 2).collect::<Vec<_>>(),
++        [1, 2],
++    );
++}
++
++#[test]
++fn plain_phrase_search_keeps_plain_options_from_a_marked_source_query() {
++    let lines = ["ומלך אחד עשר", "מלך אחד עשר", "אבגדמלך אחד עשר"];
++    let (engine, _dir) = lines_engine(&lines);
++    let mut call = PhraseCall::new("מֶלֶך י\"א", &[(1, &["אחד עשר"])]);
++    call.options = HashMap::from([
++        ("מלך_0".to_string(), HashMap::from([("קידומות".to_string(), true)])),
++        ("מֶלֶך_0".to_string(), HashMap::from([("קידומות".to_string(), false)])),
++    ]);
++    assert_eq!(call.lines(&engine), [0, 1]);
++    assert_eq!(call.count(&engine), 2);
++    let matcher = engine.generate_index_highlight_pattern(
++        call.query.to_string(), 0, HashMap::new(), call.alternatives.clone(),
++        call.options.clone(), None, None,
++    ).unwrap().unwrap().matcher.unwrap();
++    for (line, text) in lines.iter().enumerate() {
++        assert_eq!(
++            !matcher.find_matches(text.to_string(), Vec::new()).is_empty(),
++            line < 2,
++        );
++    }
++}
++
++#[test]
++fn vocalized_phrase_search_keeps_marked_options_without_plain_key_override() {
++    let lines = ["ומֶלֶך אחד עשר", "מֶלֶך אחד עשר", "ומלך אחד עשר"];
++    let (engine, _dir) = lines_engine(&lines);
++    let mut call = PhraseCall::new("מֶלֶך י\"א", &[(1, &["אחד עשר"])]);
++    call.nikud = true;
++    call.options = HashMap::from([
++        ("מלך_0".to_string(), HashMap::from([("קידומות".to_string(), false)])),
++        ("מֶלֶך_0".to_string(), HashMap::from([("קידומות".to_string(), true)])),
++    ]);
++    assert_eq!(call.lines(&engine), [0, 1]);
++    assert_eq!(call.count(&engine), 2);
++}
+diff --git a/rust/src/api/search_engine_tests.rs b/rust/src/api/search_engine_tests.rs
+--- a/rust/src/api/search_engine_tests.rs
++++ b/rust/src/api/search_engine_tests.rs
+@@ -15249,2 +15249,5 @@
+     }
+ }
++#[path = "multiword_alternative_tests.rs"]
++mod multiword_alternative_tests;
++
