@@ -445,6 +445,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
   // בלשונית הצדדית שמסך זה בונה בעוד הרשימה מסוננת ברכיב הבן.
   final _typeSelection = CommentaryTypeSelection();
   bool _navPaneOpen = false;
+  bool _navigationFocusRequested = false;
   final _navPeek = NavPanelPeekController();
   // רשימת המפרשים הנבחרים (עצמאית לחלונית זו, מסונכרנת פעם אחת עם מקור הפתיחה)
   List<String>? _selectedCommentatorsOverride;
@@ -480,6 +481,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
     );
     _navTabController.addListener(() {
       _searchHost.activeTab = _navTabController.index;
+      if (_navTabController.index != 0) _navigationFocusRequested = false;
       if (_navTabController.indexIsChanging) return;
       if (_navTabController.index == _searchTabIndex) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -806,8 +808,10 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
                             NavSidePanel(
                               isOpen: _navPaneOpen,
                               peek: _navPeek,
-                              onClose: () =>
-                                  setState(() => _navPaneOpen = false),
+                              onClose: () => setState(() {
+                                _navPaneOpen = false;
+                                _navigationFocusRequested = false;
+                              }),
                               alignment: AlignmentDirectional.centerEnd,
                               paneWidth: _kNavPaneWidth,
                               minMainContentWidth: _kNavMinMainContentWidth,
@@ -977,9 +981,10 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
   void _openNavigationPane() {
     if (!mounted) return;
     setState(() => _navPaneOpen = true);
-    _navTabController.index = 0;
+    _navigationFocusRequested = true;
+    _navTabController.animateTo(0);
     _scrollNavToSelectedChapter();
-    _focusNavigationSearch(allowNarrow: true);
+    _focusNavigationSearch();
   }
 
   void _openSearchPane() {
@@ -991,25 +996,37 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
   }
 
   void _toggleNavPane() {
-    setState(() => _navPaneOpen = !_navPaneOpen);
+    setState(() {
+      _navPaneOpen = !_navPaneOpen;
+      if (!_navPaneOpen) _navigationFocusRequested = false;
+    });
     if (_navPaneOpen && _navTabController.index == 0) {
       _scrollNavToSelectedChapter();
       _focusNavigationSearch();
     }
   }
 
-  void _focusNavigationSearch({bool allowNarrow = false}) {
+  void _focusNavigationSearch() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted ||
-          !_navPaneOpen ||
+      if (!mounted) return;
+      if (!_navPaneOpen ||
           _navTabController.index != 0 ||
           !TickerMode.valuesOf(context).enabled ||
-          ModalRoute.of(context)?.isCurrent == false ||
-          (!allowNarrow && !NavPanelSearch.isWide(context))) {
+          ModalRoute.of(context)?.isCurrent == false) {
+        _navigationFocusRequested = false;
         return;
       }
       final activePane = context.read<TabsBloc?>()?.state.activePane;
-      if (activePane != null && !identical(activePane, widget.tab)) return;
+      if (activePane != null && !identical(activePane, widget.tab)) {
+        _navigationFocusRequested = false;
+        return;
+      }
+      // TabBarView mounts a distant page during its transition. The listener
+      // retries after animateTo completes, when the search opener is registered.
+      if (_navTabController.indexIsChanging) return;
+      final explicitRequest = _navigationFocusRequested;
+      _navigationFocusRequested = false;
+      if (!explicitRequest && !NavPanelSearch.isWide(context)) return;
       _searchHost.openCollapsibleSearch(0);
     });
   }

@@ -237,6 +237,84 @@ void main() {
     });
   }
 
+  for (final interruption in ['close', 'switch', 'route']) {
+    testWidgets('בקשת דלג למקום מתבטלת בזמן המעבר: $interruption', (
+      tester,
+    ) async {
+      await _show(tester, TextBook(title: 'ביטול מיקוד'), width: 360);
+      await _tapAction(tester, 'חיפוש');
+      final controller = tester
+          .widget<NavPanelTabHeader>(find.byType(NavPanelTabHeader))
+          .controller;
+      tester
+          .widget<CommentatorsTabTopBar>(find.byType(CommentatorsTabTopBar))
+          .onGoToLocation!();
+      expect(controller.index, 0);
+      expect(controller.indexIsChanging, isTrue);
+
+      switch (interruption) {
+        case 'close':
+          tester
+              .widget<NavPanelToggleButton>(find.byType(NavPanelToggleButton))
+              .onToggle();
+        case 'switch':
+          controller.animateTo(2);
+        case 'route':
+          unawaited(
+            Navigator.of(tester.element(find.byType(NavPanelTabHeader))).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const Scaffold(
+                  body: TextField(
+                    key: ValueKey('covering-field'),
+                    autofocus: true,
+                  ),
+                ),
+              ),
+            ),
+          );
+      }
+      await tester.pumpAndSettle();
+
+      final navigationFields = find.descendant(
+        of: find.widgetWithText(
+          TextField,
+          'איתור כותרת...',
+          skipOffstage: false,
+        ),
+        matching: find.byType(EditableText, skipOffstage: false),
+      );
+      for (final field in tester.widgetList<EditableText>(navigationFields)) {
+        expect(field.focusNode.hasFocus, isFalse);
+      }
+      if (interruption == 'close') {
+        final toggle = tester.widget<NavPanelToggleButton>(
+          find.byType(NavPanelToggleButton),
+        );
+        expect(toggle.isOpen, isFalse);
+        toggle.onToggle();
+        await tester.pumpAndSettle();
+        final field = find.widgetWithText(TextField, 'איתור כותרת...');
+        final editor = tester.widget<EditableText>(
+          find.descendant(of: field, matching: find.byType(EditableText)),
+        );
+        expect(editor.focusNode.hasFocus, isFalse);
+        await _tapAction(tester, 'דלג למקום');
+        expect(editor.focusNode.hasFocus, isTrue);
+      } else if (interruption == 'switch') {
+        expect(controller.index, 2);
+      } else {
+        final editor = tester.widget<EditableText>(
+          find.descendant(
+            of: find.byKey(const ValueKey('covering-field')),
+            matching: find.byType(EditableText),
+          ),
+        );
+        expect(editor.focusNode.hasFocus, isTrue);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('מיון מפורש שומר חברים, מקור ובחירה אחרי פתיחה מחדש', (
     tester,
   ) async {
