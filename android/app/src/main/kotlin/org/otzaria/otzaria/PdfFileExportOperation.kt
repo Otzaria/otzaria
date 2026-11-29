@@ -90,8 +90,9 @@ internal object PdfFileExportWorker {
         operation: PdfFileExportOperation,
         openSource: () -> PdfFileExportSource,
         store: PdfFileExportStore,
+        createdDocument: String? = null,
     ): PdfFileExportTerminal {
-        var ownedDocument: String? = null
+        var ownedDocument: String? = createdDocument
         var displayName: String? = null
         var phase = "source_open_failed"
         val failure: Exception
@@ -100,7 +101,7 @@ internal object PdfFileExportWorker {
             openSource().use { source ->
                 operation.throwIfCancelled()
                 phase = "create_failed"
-                val created = store.create()
+                val created = ownedDocument ?: store.create()
                 ownedDocument = created
                 displayName = verifiedName(store, created)
                 operation.throwIfCancelled()
