@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 10:55:13 UTC",
+  "recorded_at": "2026-11-29 11:18:02 UTC",
   "status": "remote_reconstruction_published_ci_fixes_verified_pending_full_ci",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -17,7 +17,7 @@
     "full_search": "session29679; last observed +77 ~1, no failures at00:23; transport disconnected; NO final exit result",
     "screenshots": "capture fixture generated but not run"
   },
-  "exact_source_backup": "All eight reconstructed production/test files preserved at 5a30681dea1f77125b89908cb3171b7390c80257 on codex/fix-6027-search-parasha-20261129.",
+  "exact_source_backup": "All eight final production/test files preserved at 5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6 on codex/fix-6027-search-parasha-20261129. Includes fd8ce3b1 CI corrections and dev adc66516.",
   "design": "DB query batches400 requested indices, recursive alt_toc_structure Parasha ancestor root with exact source/bookId/title; personal repository optional exact id and sparse root-parent algorithm; resolver batches/cache(path,title,segment), catalogue generation and stale/disposal guards; UI queue/coalescing, display-only suffix and merged sibling callback, original reference remains for copy/open",
   "regressions": "v41 Genesis6173023/index152->בראשית and6173024/index153->נח; preserve startline152 for crossline match152+153; querywrongbook/source/cycle/missingtables; caches/generation/inflight/disposal;12themeRTLwidthscale cases+merged/noParasha/copy/open/replacement/disposal",
   "current_published_pr": {
@@ -47,8 +47,24 @@
       "fix_commit": "fd8ce3b1092c5899fc0113e9ea38a61e7a4c9b54",
       "fix_review": "worker_b clean",
       "run": 46254573429,
-      "status": "queued",
-      "local_execution": false
+      "status": "in_progress",
+      "local_execution": false,
+      "verified_at": "2026-11-29 11:18:02 UTC",
+      "completed_success": [
+        "Analyze",
+        "Build (Linux)",
+        "Build (Windows)",
+        "Test (Windows)",
+        "Goldens (Windows)",
+        "Test (shard 2/5)",
+        "Windows personal-book scan I/O regression"
+      ],
+      "remaining": [
+        "Test (shard 0/5)",
+        "Test (shard 1/5)",
+        "Test (shard 3/5)",
+        "Test (shard 4/5)"
+      ]
     }
   },
   "completed_ci_repairs": [
@@ -87,16 +103,11 @@
     "tests": "55 new tests authored:13 SQL,8personal,18resolver,16widgets; not executed locally; CI queued with separate file entrypoints",
     "review": "Worker B clean after generation refresh fix on5a30681d",
     "ci": {
+      "status": "superseded_by_current_published_pr",
       "run": 46252853294,
       "attempt": 2,
-      "status": "in_progress",
-      "known_failure": {
-        "job": 141314927929,
-        "kind": "analyze",
-        "diagnostic": "prefer_initializing_formals",
-        "path": "lib/search/services/search_result_parasha_resolver.dart:20",
-        "fix": "Use required this._resolveBook; prepared, not pushed yet"
-      }
+      "result": "failure",
+      "note": "Two concrete findings corrected in fd8ce3b1; see current_published_pr.ci."
     },
     "pr": "https://github.com/Otzaria/otzaria/pull/6259"
   },
@@ -399,13 +410,78 @@
   "external_head_revalidation": {
     "number": 6244,
     "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
-    "status": "draft_while_revalidating",
+    "status": "ready_for_review",
     "reason": "Maintainer commit replaced head; run-ci label absent and heavy jobs skipped; added run-ci and verified full attempt 2 started",
     "runs": [
       46253950617,
       46253950757
     ],
     "maintainer_ui_hold": "https://github.com/Otzaria/otzaria/issues/6244#issuecomment-7254663087",
-    "ui_hold_scope": "Merge held pending button design decision; Ready allowed after full CI; no automerge"
-  }
+    "ui_hold_scope": "Merge held pending button design decision; Ready allowed after full CI; no automerge",
+    "ui_proof": {
+      "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
+      "run": 46253950617,
+      "attempt": 2,
+      "job": 141319435780,
+      "passed": 20,
+      "tests": [
+        "פעולה נגישה ללא גלישה: light, width=360.0, scale=1.0",
+        "פעולה נגישה ללא גלישה: light, width=360.0, scale=1.3",
+        "פעולה נגישה ללא גלישה: light, width=1200.0, scale=1.0",
+        "פעולה נגישה ללא גלישה: light, width=1200.0, scale=1.3",
+        "פעולה נגישה ללא גלישה: dark, width=360.0, scale=1.0",
+        "פעולה נגישה ללא גלישה: dark, width=360.0, scale=1.3",
+        "פעולה נגישה ללא גלישה: dark, width=1200.0, scale=1.0",
+        "פעולה נגישה ללא גלישה: dark, width=1200.0, scale=1.3",
+        "פעולה נגישה ללא גלישה: white, width=360.0, scale=1.0",
+        "פעולה נגישה ללא גלישה: white, width=360.0, scale=1.3",
+        "פעולה נגישה ללא גלישה: white, width=1200.0, scale=1.0",
+        "פעולה נגישה ללא גלישה: white, width=1200.0, scale=1.3",
+        "בחירה מפורשת של 1 ספרים כשהתצוגה המקדימה סגורה",
+        "בחירה מפורשת של 2 ספרים כשהתצוגה המקדימה סגורה",
+        "תוצאה אוטומטית בחלונית סגורה אינה מצורפת לדיווח",
+        "דיווח מחלונית תצוגה פתוחה: תוצאה מיושנת=false",
+        "דיווח מחלונית תצוגה פתוחה: תוצאה מיושנת=true",
+        "הפעולה וה־overflow מתורגמים באנגלית",
+        "Tab מגיע לפעולה ו־Enter פותח טיוטה אחת",
+        "מקלדת פותחת טיוטה מתוך תפריט הפעולות בחלון צר"
+      ],
+      "newRegressionEvidence": [
+        "2026-11-29T10:56:02.1484344Z ✅ /home/runner/work/otzaria/otzaria/test/library/view/library_problem_report_toolbar_test.dart: בחירה מפורשת של 1 ספרים כשהתצוגה המקדימה סגורה",
+        "2026-11-29T10:56:02.6330300Z ✅ /home/runner/work/otzaria/otzaria/test/library/view/library_problem_report_toolbar_test.dart: בחירה מפורשת של 2 ספרים כשהתצוגה המקדימה סגורה",
+        "2026-11-29T10:56:03.1379476Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/library/view/library_problem_report_toolbar_test.dart: תוצאה אוטומטית בחלונית סגורה אינה מצורפת לדיווח",
+        "2026-11-29T10:56:03.6500638Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/library/view/library_problem_report_toolbar_test.dart: דיווח מחלונית תצוגה פתוחה: תוצאה מיושנת=false",
+        "2026-11-29T10:56:04.1098003Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/library/view/library_problem_report_toolbar_test.dart: דיווח מחלונית תצוגה פתוחה: תוצאה מיושנת=true",
+        "2026-11-29T10:56:04.9874677Z ✅ /home/runner/work/otzaria/otzaria/test/library/view/library_problem_report_toolbar_test.dart: מקלדת פותחת טיוטה מתוך תפריט הפעולות בחלון צר"
+      ]
+    },
+    "verified_at": "2026-11-29 11:18:02 UTC",
+    "checks": 31,
+    "workflows": 11,
+    "full_ci": "success"
+  },
+  "prepared_next": [
+    {
+      "issue": 4172,
+      "repo": "Otzaria/otzaria-library",
+      "branch": "codex/fix-4172-category-description-20261129",
+      "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
+      "tree": "6cff4903d45d98c3fbcfebbd7e9979319d09b262",
+      "status": "reviewed_wip_no_pr",
+      "peer": "worker_c clean",
+      "scope": "Two category description CSV cells matching editor comment6798038883 exactly",
+      "local_execution": false
+    },
+    {
+      "issue": 4023,
+      "repo": "Otzaria/SeforimLibrary",
+      "branch": "codex/fix-4023-ramban-shabbat-link-20261129",
+      "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
+      "tree": "95a63788c6ca28f1f88ee555119c96cbc2ebe9fc",
+      "status": "reviewed_wip_no_pr",
+      "peer": "worker_b clean",
+      "scope": "Exact Ramban141b:2 -> Shabbat141b:28-142a:1 source-link correction, two CSV passes,12 authored tests",
+      "local_execution": false
+    }
+  ]
 }

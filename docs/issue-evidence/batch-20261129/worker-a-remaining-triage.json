@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 10:55:13 UTC",
+  "recorded_at": "2026-11-29 11:18:02 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -157,11 +157,24 @@
       "next": "Read current titlebar/mainwindow/design DD and5740 overlap; implement optional setting with zero side-rail width, focus/state and narrow overflow tests if still absent. Not skipped for size."
     },
     "4023": {
-      "status": "viable_exact_source_link_range_correction",
+      "status": "prepared_reviewed_remote_branch_awaiting_prior_prs",
       "issue": "https://github.com/Otzaria/otzaria/issues/4023",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4023#issuecomment-7245849064",
       "finding": "Pinned source links4.csv row82157 incorrectly maps RambanShabbat141b:2 toShabbat141b:16. Exact intended target141b:28–142a:1 and two actuallineindices3624/3626 verified in research. App already reads link_coverage.",
-      "next": "Inspect generator source-correction contract/currentPRs; guard exact source pair/type, replace with range, verify real import endpoints/coverage across heading, inverse lookup and unchanged paragraphIDs. No renderer widening or text move."
+      "next": "Peer review; publish only after #6259 and #4172 are Ready; require existing allTests/contract workflows on final head.",
+      "branch": "codex/fix-4023-ramban-shabbat-link-20261129",
+      "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
+      "files": [
+        "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinksImporter.kt",
+        "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinkSourceCorrections.kt",
+        "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinkSourceCorrectionsTest.kt"
+      ],
+      "tests": {
+        "authored": 12,
+        "scope": "Kotlin unit + real SefariaLinksImporter/SQLite including exported visibility metadata",
+        "executedLocally": false
+      },
+      "peer": "worker_b clean on 6e30e85c, code review only; exact source match, guarded partial inputs, masks, offsets, ranges and dedup"
     },
     "4130": {
       "status": "blocked_missing_scroll_input_reproduction",
