@@ -2697,7 +2697,9 @@ jobs:
           SIGNING_TEST_FINGERPRINTS_MACOS: ${{ vars.SIGNING_TEST_FINGERPRINTS_MACOS }}
         run: |
           set -euo pipefail
-          mapfile -t fingerprints < <(python3 tool/signing/cli.py authorized --purpose macos --require)
+          # bash 3.2 on macOS has no mapfile
+          fingerprints=()
+          while IFS= read -r fingerprint; do fingerprints+=("$fingerprint"); done \n            < <(python3 tool/signing/cli.py authorized --purpose macos --require)
           bash tool/signing/macos/import_identity.sh "${fingerprints[@]}"
 
       # כל שינוי בתוכן ה-bundle מבטל את חותם _CodeSignature, ואז Gatekeeper
