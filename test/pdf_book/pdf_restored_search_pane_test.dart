@@ -8,6 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:material_ui/material_ui.dart' as mui;
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
+import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
+import 'package:otzaria/bookmarks/models/bookmark.dart';
+import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/pdf_book/view/pdf_book_screen.dart';
@@ -126,9 +130,11 @@ void main() {
     tabsBloc.emit(TabsState(tabs: [tab], currentTabIndex: 0));
     final settings = _SettingsBloc();
     final tour = TourCubit();
+    final bookmarks = _BookmarksBloc(tab.book);
     addTearDown(tabsBloc.close);
     addTearDown(settings.close);
     addTearDown(tour.close);
+    addTearDown(bookmarks.close);
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: const [
@@ -139,6 +145,7 @@ void main() {
             BlocProvider<SettingsBloc>.value(value: settings),
             BlocProvider<TabsBloc>.value(value: tabsBloc),
             BlocProvider<TourCubit>.value(value: tour),
+            BlocProvider<BookmarkBloc>.value(value: bookmarks),
           ],
           child:
               wrapScreen?.call(PdfBookScreen(tab: tab)) ??
@@ -322,6 +329,87 @@ void main() {
     }
   }
 
+  TabController leftPaneController(WidgetTester tester) => tester
+      .widget<TabBarView>(find.byType(TabBarView).first)
+      .controller!;
+
+  FocusNode bookmarksFocus(WidgetTester tester) => tester
+      .widget<BookmarkView>(
+        find.byType(BookmarkView, skipOffstage: false),
+      )
+      .searchFocusNode!;
+
+  for (final width in [360.0, 1600.0]) {
+    testWidgets('סימניות PDF: מעבר ראשון מניווט לסימניות ברוחב $width', (
+      tester,
+    ) async {
+      await openRestored(
+        tester,
+        '',
+        width: width,
+        initiallyOpen: true,
+      );
+      final controller = leftPaneController(tester);
+      expect(controller.index, 0);
+      expect(controller.length, 4);
+      controller.animateTo(3);
+      await settle(tester, 12);
+
+      expect(controller.indexIsChanging, isFalse);
+      expect(find.byType(BookmarkView), findsOneWidget);
+      final field = find.descendant(
+        of: find.byType(BookmarkView),
+        matching: find.byType(EditableText),
+      );
+      expect(field, findsOneWidget);
+      expect(bookmarksFocus(tester).hasFocus, width >= 600);
+      if (width < 600) {
+        expect(tester.testTextInput.isVisible, isFalse);
+        await tester.tap(field);
+        await tester.pump();
+        expect(bookmarksFocus(tester).hasFocus, isTrue);
+      }
+    });
+  }
+
+  testWidgets('סגירת חלונית PDF בזמן המעבר לסימניות מונעת מיקוד מאוחר', (
+    tester,
+  ) async {
+    final tab = await openRestored(tester, '', initiallyOpen: true);
+    leftPaneController(tester).animateTo(3);
+    await tester.tap(find.byType(NavPanelToggleButton));
+    await settle(tester, 12);
+
+    expect(tab.showLeftPane.value, isFalse);
+    final views = tester.widgetList<BookmarkView>(
+      find.byType(BookmarkView, skipOffstage: false),
+    );
+    expect(views.every((view) => !view.searchFocusNode!.hasFocus), isTrue);
+  });
+
+  testWidgets('מסלול חדש גובר על סיום המעבר לסימניות PDF', (
+    tester,
+  ) async {
+    final overlayFocus = FocusNode();
+    addTearDown(overlayFocus.dispose);
+    await openRestored(tester, '', initiallyOpen: true);
+    leftPaneController(tester).animateTo(3);
+    Navigator.of(tester.element(find.byType(PdfBookScreen))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          body: TextField(focusNode: overlayFocus, autofocus: true),
+        ),
+      ),
+    );
+    await settle(tester, 12);
+
+    expect(overlayFocus.hasFocus, isTrue);
+    final views = tester.widgetList<BookmarkView>(
+      find.byType(BookmarkView, skipOffstage: false),
+    );
+    expect(views.every((view) => !view.searchFocusNode!.hasFocus), isTrue);
+  });
+
   for (final (query, wholeWord, matches) in [
     ('/page/', true, 2),
     ('page', true, 3),
@@ -468,6 +556,18 @@ class _SettingsBloc extends Bloc<SettingsEvent, SettingsState>
   }
 
   final events = <SettingsEvent>[];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _BookmarksBloc extends Cubit<BookmarkState> implements BookmarkBloc {
+  _BookmarksBloc(PdfBook book)
+    : super(
+        BookmarkState(
+          bookmarks: [Bookmark(ref: 'עמוד אישי', book: book, index: 1)],
+        ),
+      );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

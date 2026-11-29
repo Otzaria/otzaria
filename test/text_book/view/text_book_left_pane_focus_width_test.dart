@@ -3,8 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+// ignore: depend_on_referenced_packages
+import 'package:material_ui/material_ui.dart' as mui;
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
+import 'package:otzaria/bookmarks/models/bookmark.dart';
+import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
@@ -75,8 +79,10 @@ void main() {
     WidgetTester tester, {
     required Size size,
     String searchText = 'חיים ארוכים',
+    bool withBookmarks = false,
   }) async {
     final book = TextBook(title: 'ספר בדיקה');
+    if (withBookmarks) bookmarkBloc.showForBook(book);
     final bloc = _TestTextBookBloc(_loadedState(book));
     final tab = TextBookTab(
       book: book,
@@ -123,6 +129,9 @@ void main() {
           ],
           child: MaterialApp(
             theme: ThemeData(platform: TargetPlatform.iOS),
+            localizationsDelegates: const [
+              mui.DefaultMaterialLocalizations.delegate,
+            ],
             home: TextBookViewerBloc(
               tab: tab,
               isInCombinedView: false,
@@ -236,6 +245,158 @@ void main() {
       reason: 'קיצור החיפוש הוא בקשה מפורשת לחפש',
     );
   });
+  TabController leftPaneController(WidgetTester tester) {
+    final dynamic viewer = tester.state(find.byType(TextBookViewerBloc));
+    return viewer.tabController as TabController;
+  }
+
+  FocusNode bookmarksFocus(WidgetTester tester) => tester
+      .widget<BookmarkView>(
+        find.byType(BookmarkView, skipOffstage: false),
+      )
+      .searchFocusNode!;
+
+  for (final width in [412.0, 1600.0]) {
+    testWidgets('סימניות הספר: מיקוד במעבר ראשון ברוחב $width', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        size: Size(width, 900),
+        searchText: '',
+        withBookmarks: true,
+      );
+      final controller = leftPaneController(tester);
+      expect(controller.index, 0);
+      controller.animateTo(controller.length - 1);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+
+      final view = find.byType(BookmarkView);
+      expect(view, findsOneWidget);
+      final field = find.descendant(
+        of: view,
+        matching: find.byType(EditableText),
+      );
+      expect(field, findsOneWidget);
+      expect(bookmarksFocus(tester).hasFocus, width >= 600);
+      if (width < 600) {
+        expect(tester.testTextInput.isVisible, isFalse);
+        await tester.tap(field);
+        await tester.pump();
+        expect(bookmarksFocus(tester).hasFocus, isTrue);
+      }
+    });
+  }
+
+  testWidgets('סגירת החלונית לפני בניית הסימניות אינה ממקדת אותן', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      size: const Size(1600, 900),
+      searchText: '',
+      withBookmarks: true,
+    );
+    final controller = leftPaneController(tester);
+    controller.animateTo(controller.length - 1);
+    final bloc = tester
+        .element(find.byType(TextBookViewerBloc))
+        .read<TextBookBloc>();
+    bloc.add(const ToggleLeftPane(false));
+    await tester.idle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    expect((bloc.state as TextBookLoaded).showLeftPane, isFalse);
+    final views = tester.widgetList<BookmarkView>(
+      find.byType(BookmarkView, skipOffstage: false),
+    );
+    expect(views.every((view) => !view.searchFocusNode!.hasFocus), isTrue);
+  });
+
+  testWidgets('מעבר מהיר מסימניות לחיפוש מבטל את בקשת המיקוד הישנה', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      size: const Size(1600, 900),
+      searchText: '',
+      withBookmarks: true,
+    );
+    final controller = leftPaneController(tester);
+    controller.index = controller.length - 1;
+    controller.index = controller.length - 2;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    expect(controller.index, controller.length - 2);
+    final views = tester.widgetList<BookmarkView>(
+      find.byType(BookmarkView, skipOffstage: false),
+    );
+    expect(views.every((view) => !view.searchFocusNode!.hasFocus), isTrue);
+    final dynamic viewer = tester.state(find.byType(TextBookViewerBloc));
+    expect((viewer.textSearchFocusNode as FocusNode).hasFocus, isTrue);
+  });
+
+  testWidgets('מסלול חדש גובר על בקשת מיקוד ממתינה לסימניות', (
+    tester,
+  ) async {
+    final overlayFocus = FocusNode();
+    addTearDown(overlayFocus.dispose);
+    await pumpScreen(
+      tester,
+      size: const Size(1600, 900),
+      searchText: '',
+      withBookmarks: true,
+    );
+    final controller = leftPaneController(tester);
+    controller.animateTo(controller.length - 1);
+    final route = MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        body: TextField(focusNode: overlayFocus, autofocus: true),
+      ),
+    );
+    Navigator.of(tester.element(find.byType(TextBookViewerBloc))).push(route);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    expect(overlayFocus.hasFocus, isTrue);
+    final views = tester.widgetList<BookmarkView>(
+      find.byType(BookmarkView, skipOffstage: false),
+    );
+    expect(views.every((view) => !view.searchFocusNode!.hasFocus), isTrue);
+  });
+
+  testWidgets('לשונית סימניות ריקה נפתחת ללא שדה או בקשת מיקוד', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      size: const Size(1600, 900),
+      searchText: '',
+    );
+    final controller = leftPaneController(tester);
+    controller.animateTo(controller.length - 1);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+
+    expect(find.byType(BookmarkView), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BookmarkView),
+        matching: find.byType(EditableText),
+      ),
+      findsNothing,
+    );
+    expect(bookmarksFocus(tester).hasFocus, isFalse);
+  });
+
 }
 
 TextBookLoaded _loadedState(TextBook book) {
@@ -296,6 +457,14 @@ class _TestTabsBloc extends Cubit<TabsState> implements TabsBloc {
 
 class _TestBookmarkBloc extends Cubit<BookmarkState> implements BookmarkBloc {
   _TestBookmarkBloc() : super(BookmarkState.initial());
+
+  void showForBook(Book book) {
+    emit(
+      BookmarkState(
+        bookmarks: [Bookmark(ref: 'מיקום אישי', book: book, index: 1)],
+      ),
+    );
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

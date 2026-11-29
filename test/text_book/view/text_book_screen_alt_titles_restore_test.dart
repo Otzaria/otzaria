@@ -6,6 +6,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_state.dart';
+import 'package:otzaria/bookmarks/view/bookmark_screen.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
@@ -109,9 +110,21 @@ void main() {
     } catch (_) {}
   });
 
-  testWidgets('לשונית כותרות מופיעה כשהתוכן נטען אחרי בניית הטאב', (
-    tester,
-  ) async {
+  Future<TabController> loadScreen(
+    WidgetTester tester, {
+    bool withDibburim = true,
+    int initialIndex = 0,
+  }) async {
+    if (!withDibburim) {
+      final db = sqlite3.sqlite3.open(
+        p.join(tempDir.path, 'library', DatabaseConstants.databaseFileName),
+      );
+      try {
+        db.execute('DELETE FROM line_dh');
+      } finally {
+        db.close();
+      }
+    }
     final book = TextBook(
       title: SeforimFixtureIds.rashiTitle,
       categoryId: SeforimFixtureIds.torahCategoryId,
@@ -182,6 +195,10 @@ void main() {
       ),
     );
     await _settleRealAsync(tester);
+    final dynamic viewer = tester.state(find.byType(TextBookViewerBloc));
+    final initialController = viewer.tabController as TabController;
+    expect(initialController.length, 4);
+    initialController.index = initialIndex;
 
     // מה שטעינת התוכן עושה: ממפה את הספר לספק המסד.
     LibraryProviderManager.instance.seedMappingsForTesting(
@@ -190,11 +207,47 @@ void main() {
     );
     bloc.emitStateForTest(_loadedState(book));
     await _settleRealAsync(tester);
+    if (!withDibburim) {
+      final watch = Stopwatch()..start();
+      while ((viewer.tabController as TabController).length != 3 &&
+          watch.elapsed < const Duration(seconds: 10)) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+    }
     await tester.pumpAndSettle();
+    return viewer.tabController as TabController;
+  }
 
+  testWidgets('לשונית כותרות מופיעה כשהתוכן נטען אחרי בניית הטאב', (
+    tester,
+  ) async {
+    final controller = await loadScreen(tester);
+    expect(controller.length, 4);
     expect(find.text('ניווט'), findsOneWidget);
     expect(find.text('כותרות'), findsOneWidget);
   });
+
+  for (final (initialIndex, role) in [(2, 'חיפוש'), (3, 'סימניות')]) {
+    testWidgets('הסרת כותרות ריקות משמרת את לשונית $role שנבחרה', (
+      tester,
+    ) async {
+      final controller = await loadScreen(
+        tester,
+        withDibburim: false,
+        initialIndex: initialIndex,
+      );
+      expect(find.text('כותרות'), findsNothing);
+      expect(controller.length, 3);
+      expect(controller.index, initialIndex - 1);
+      expect(find.text(role), findsOneWidget);
+      if (role == 'סימניות') {
+        expect(find.byType(BookmarkView), findsOneWidget);
+      }
+    });
+  }
 }
 
 /// שאילתות המסד רצות ב-isolate וזקוקות לזמן אמיתי, בזו אחר זו.
