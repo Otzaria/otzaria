@@ -220,7 +220,7 @@ void main() {
     expect(_savedFolders(), [_newFolder]);
     expect(registry.libraries.single.folderPath, _newFolder);
     expect(registry.libraries.single.official?.verified, isTrue);
-    expect(Settings.containsKey(AttachedLibraryPortability.journalKey), isFalse);
+    expect(portability.hasPending, isFalse);
   });
 
   test('כשל בכתיבה השנייה שומר journal ומשלים גם אחרי הפעלה חוזרת', () async {
@@ -269,7 +269,10 @@ void main() {
   ]) {
     for (final persisted in [false, true]) {
       test('כשל כתיבה ב-$failKey אחרי שמירה=$persisted נשאר עקבי', () async {
-        await save(entries: [_entry(folder: _oldFolder)], folders: [_oldFolder]);
+        await save(
+          entries: [_entry(folder: _oldFolder)],
+          folders: [_oldFolder],
+        );
         expect(registry.libraries.single.path, _oldFile);
         await portability.recordMove(_oldRoot, _newRoot);
         cache.arm(failKey, afterWrite: persisted);
@@ -292,11 +295,14 @@ void main() {
 
   for (final persisted in [false, true]) {
     test('כשל ניקוי journal (persisted=$persisted) נשאר בר התאוששות', () async {
-      await save(entries: [_entry(folder: _oldFolder)], folders: [_oldFolder]);
+      await save(
+        entries: [_entry(folder: _oldFolder)],
+        folders: [_oldFolder],
+      );
       await portability.recordMove(_oldRoot, _newRoot);
       cache.arm(
         AttachedLibraryPortability.journalKey,
-        removing: true,
+        valueMatches: (value) => value is String && value.startsWith('root:'),
         afterWrite: persisted,
       );
 
@@ -319,7 +325,10 @@ void main() {
       portability.recordMove(_oldRoot, _newRoot),
       throwsStateError,
     );
-    expect(Settings.containsKey(AttachedLibraryPortability.journalKey), isFalse);
+    expect(
+      Settings.containsKey(AttachedLibraryPortability.journalKey),
+      isFalse,
+    );
     expect(portability.hasPending, isTrue);
     expect(registry.visibleLibraries, isEmpty);
     expect(registry.librariesIfKnown, isNull);
@@ -329,21 +338,141 @@ void main() {
   });
 
   test('עריכה זרה אחרי כתיבה חלקית אינה נדרסת בשחזור', () async {
-    await save(entries: [_entry(folder: _oldFolder)], folders: [_oldFolder]);
+    await save(
+      entries: [_entry(folder: _oldFolder)],
+      folders: [_oldFolder],
+    );
     await portability.recordMove(_oldRoot, _newRoot);
     cache.arm(_foldersKey);
     await expectLater(repository.preparePortablePaths(), throwsStateError);
-    const foreign = '["G:\\\\Unrelated"]';
-    await Settings.setValue(_foldersKey, foreign);
+    const foreign = r'G:\Unrelated';
+    await Settings.setValue(_foldersKey, jsonEncode([_oldFolder, foreign]));
+
+    await repository.preparePortablePaths();
+    expect(_savedFolders(), [_newFolder, foreign]);
+    expect(registry.librariesIfKnown!.single.path, _newFile);
+    expect(portability.hasPending, isFalse);
+  });
+
+  test('שחזור שומר עריכת רשומה שהועברה, הסרה והוספה גם אם נכשל שוב', () async {
+    final original = _entry(folder: _oldFolder);
+    final removed = {
+      ..._entry(path: r'H:\Deleted\other.db'),
+      'slug': 'removed',
+    };
+    await save(entries: [original, removed], folders: [_oldFolder]);
+    await portability.recordMove(_oldRoot, _newRoot);
+    cache.arm(_foldersKey);
+    await expectLater(repository.preparePortablePaths(), throwsStateError);
+
+    final updatedPin = AttachedLibraryUpdateSource(
+      libraryId: 'extra',
+      manifestUrl: 'https://backup.example.com/manifest.json',
+      publicKey: base64Encode(List.filled(32, 2)),
+    );
+    final edited = {
+      ..._savedLibraries().first as Map<String, dynamic>,
+      'hidden': false,
+      'priority': 13,
+      'updateSource': updatedPin.toJson(),
+    };
+    final added = {..._entry(path: r'H:\Added\other.db'), 'slug': 'new'};
+    await save(entries: [edited, added], folders: [_oldFolder]);
+    probe = (_) async => AttachedLibraryProbeResult(
+      slug: 'extra',
+      fingerprint: _fingerprint,
+      bookCount: 2,
+      capabilities: const {AttachedLibraryCapability.toc},
+      updateSource: updatedPin,
+    );
+    cache.arm(_librariesKey, afterWrite: true);
 
     await expectLater(repository.preparePortablePaths(), throwsStateError);
-    expect(Settings.getValue<String>(_foldersKey), foreign);
     expect(portability.hasPending, isTrue);
-    expect(registry.librariesIfKnown, isNull);
+    portability = newPortability();
+    AttachedLibraryPortability.instance = portability;
+    await repository.preparePortablePaths();
+
+    expect(_savedLibraries(), [edited, added]);
+    expect(_savedFolders(), [_newFolder]);
+    expect(portability.hasPending, isFalse);
+  });
+
+  test('רשומה פגומה באותו הנתיב נשמרת ומשחררת את התור', () async {
+    await save(
+      entries: [_entry(folder: _oldFolder)],
+      folders: [_oldFolder],
+    );
+    await portability.recordMove(_oldRoot, _newRoot);
+    cache.arm(_foldersKey);
+    await expectLater(repository.preparePortablePaths(), throwsStateError);
+    final replacement = {
+      ..._savedLibraries().single as Map<String, dynamic>,
+      'fingerprint': {'size': 4096, 'modifiedMs': 123456, 'dbVersion': 4},
+    };
+    await save(entries: [replacement], folders: [_oldFolder]);
+
+    await repository.preparePortablePaths();
+
+    expect(_savedLibraries(), [replacement]);
+    expect(_savedFolders(), [_oldFolder]);
+    expect(portability.hasPending, isFalse);
+  });
+
+  test('מעבר שהושלם משמש בסיס גם כשסמן השורש נשאר ישן', () async {
+    await save(
+      entries: [_entry(folder: _oldFolder)],
+      folders: [_oldFolder],
+    );
+    await portability.recordMove(_oldRoot, _newRoot);
+    await repository.preparePortablePaths();
+
+    portability = newPortability();
+    AttachedLibraryPortability.instance = portability;
+    existing = {r'G:\Books\extra.db', r'G:\Books'};
+    expect(portability.hasPending, isFalse);
+    await portability.recordMove(_oldRoot, r'G:\Otzaria\otzaria_data');
+    await repository.preparePortablePaths();
+
+    expect(registry.libraries.single.path, r'G:\Books\extra.db');
+    expect(_savedFolders(), [r'G:\Books']);
+  });
+
+  test('נרשם שורש גם כשהמסד מצורף רק לאחר ההעברה', () async {
+    await save(entries: []);
+    await portability.recordMove(_oldRoot, _newRoot);
+    await repository.preparePortablePaths();
+    expect(portability.hasPending, isFalse);
+    await save(entries: [_entry(path: _newFile)]);
+
+    portability = newPortability();
+    AttachedLibraryPortability.instance = portability;
+    existing = {r'G:\Books\extra.db'};
+    await portability.recordMove(_oldRoot, r'G:\Otzaria\otzaria_data');
+    await repository.preparePortablePaths();
+
+    expect(registry.libraries.single.path, r'G:\Books\extra.db');
+  });
+
+  test('שורש מיושב בהפעלה ראשונה ונקרא בלי כתיבה בהפעלה הבאה', () async {
+    await portability.recordMove(null, _newRoot);
+    expect(portability.hasPending, isFalse);
+    expect(portability.knownRoots, [_newRoot]);
+
+    portability = newPortability();
+    AttachedLibraryPortability.instance = portability;
+    cache.arm(AttachedLibraryPortability.journalKey);
+    await portability.recordMove(null, _newRoot);
+
+    expect(portability.hasPending, isFalse);
+    expect(cache.failures, 1);
   });
 
   test('מעברים שלא נבדקו מורכבים ישר לכונן האחרון', () async {
-    await save(entries: [_entry(folder: _oldFolder)], folders: [_oldFolder]);
+    await save(
+      entries: [_entry(folder: _oldFolder)],
+      folders: [_oldFolder],
+    );
     existing = {r'G:\Books\extra.db', r'G:\Books'};
     await portability.recordMove(_oldRoot, _newRoot);
     await portability.recordMove(_newRoot, r'G:\Otzaria\otzaria_data');
@@ -356,7 +485,10 @@ void main() {
   });
 
   test('מעבר נוסף משלים plan שמור לפני בדיקת הכונן האחרון', () async {
-    await save(entries: [_entry(folder: _oldFolder)], folders: [_oldFolder]);
+    await save(
+      entries: [_entry(folder: _oldFolder)],
+      folders: [_oldFolder],
+    );
     await portability.recordMove(_oldRoot, _newRoot);
     cache.arm(_foldersKey);
     await expectLater(repository.preparePortablePaths(), throwsStateError);
@@ -481,7 +613,10 @@ void main() {
   });
 
   test('הסרת תיקייה שנשלחה עם הנתיב הישן פועלת על הנתיב המחודש', () async {
-    await save(entries: [_entry(folder: _oldFolder)], folders: [_oldFolder]);
+    await save(
+      entries: [_entry(folder: _oldFolder)],
+      folders: [_oldFolder],
+    );
     await portability.recordMove(_oldRoot, _newRoot);
     await repository.removeFolder(_oldFolder);
     expect(registry.libraries, isEmpty);
@@ -531,7 +666,10 @@ void main() {
   });
 
   test('נתיבים פנימיים מועברים גם ב-POSIX בלי probe ובגבולות תיקייה', () async {
-    final original = _entry(path: '/old/data/db/extra.db', folder: '/old/data/db');
+    final original = _entry(
+      path: '/old/data/db/extra.db',
+      folder: '/old/data/db',
+    );
     final sibling = _entry(path: '/old/data2/other.db');
     await save(entries: [original, sibling], folders: ['/old/data/db']);
     probe = (_) => throw StateError('internal move must not probe');
@@ -656,7 +794,10 @@ void main() {
         folders: [_oldFolder],
       ),
       (
-        entries: [_entry(), _entry(path: _newFile)],
+        entries: [
+          _entry(),
+          _entry(path: _newFile),
+        ],
         folders: <String>[],
       ),
       (
@@ -709,17 +850,105 @@ void main() {
       await root.delete(recursive: true);
     });
     await save(entries: [_entry(path: p.join(oldRoot, 'extra.db'))]);
+    final libraryPath = p.join(oldRoot, 'library');
+    await Settings.setValue(SettingsRepository.keyLibraryPath, libraryPath);
     cache.arm(AttachedLibraryPortability.journalKey);
 
     await PortablePaths.migrateIfMoved();
     expect(await rootRecord.readAsString(), oldRoot);
     expect(portability.hasPending, isTrue);
     expect(checked, isEmpty);
+    expect(
+      Settings.getValue<String>(SettingsRepository.keyLibraryPath),
+      libraryPath,
+    );
+    final lastRoot = p.join(root.path, 'last-data');
+    await Directory(dataRoot).rename(lastRoot);
+    AppPaths.debugOverrideDataRootPath(lastRoot);
+    portability = newPortability();
+    AttachedLibraryPortability.instance = portability;
     await PortablePaths.migrateIfMoved();
-    expect(await rootRecord.readAsString(), dataRoot);
+    expect(
+      await File(p.join(lastRoot, '.otzaria_portable_root')).readAsString(),
+      lastRoot,
+    );
     expect(registry.libraries.single.path, p.join(oldRoot, 'extra.db'));
     await repository.preparePortablePaths();
-    expect(registry.libraries.single.path, p.join(dataRoot, 'extra.db'));
+    expect(registry.libraries.single.path, p.join(lastRoot, 'extra.db'));
+    expect(
+      Settings.getValue<String>(SettingsRepository.keyLibraryPath),
+      p.join(lastRoot, 'library'),
+    );
+  });
+
+  test('יומן ממתין מתעדכן לכונן האחרון גם בלי סמן שורש', () async {
+    final root = await Directory.systemTemp.createTemp('portable-no-marker');
+    final executable = p.join(root.path, 'otzaria.exe');
+    final previousDataRoot = AppPaths.cachedDataRootPath;
+    await File(p.join(root.path, AppPaths.portableMarkerFileName))
+        .writeAsString('');
+    AppPaths.debugOverrideDataRootPath(null);
+    AppPaths.debugOverrideResolvedExecutable(executable);
+    addTearDown(() async {
+      AppPaths.debugOverrideResolvedExecutable(null);
+      AppPaths.debugOverrideDataRootPath(previousDataRoot);
+      await root.delete(recursive: true);
+    });
+    final previousRoot = p.join(root.path, 'previous');
+    final intermediateRoot = p.join(root.path, 'intermediate');
+    final currentRoot = await AppPaths.getDataRootPath();
+    await save(entries: [_entry(path: p.join(previousRoot, 'extra.db'))]);
+    await portability.recordMove(previousRoot, intermediateRoot);
+    await Settings.setValue(
+      SettingsRepository.keyLibraryPath,
+      p.join(intermediateRoot, 'library'),
+    );
+    await Settings.setValue(
+      SettingsRepository.keyIndexPath,
+      p.join(previousRoot, 'index'),
+    );
+
+    portability = newPortability();
+    AttachedLibraryPortability.instance = portability;
+    cache.failFlush = true;
+    await PortablePaths.migrateIfMoved();
+    expect(
+      Settings.getValue<String>(SettingsRepository.keyLibraryPath),
+      p.join(intermediateRoot, 'library'),
+    );
+    expect(
+      Settings.getValue<String>(SettingsRepository.keyIndexPath),
+      p.join(previousRoot, 'index'),
+    );
+
+    cache.arm(SettingsRepository.keyLibraryPath);
+    await expectLater(
+      PortablePaths.retryFailedStartupMigration(),
+      throwsStateError,
+    );
+    expect(portability.hasPending, isTrue);
+    expect(registry.librariesIfKnown, isNull);
+    expect(
+      Settings.getValue<String>(SettingsRepository.keyLibraryPath),
+      p.join(intermediateRoot, 'library'),
+    );
+
+    final originalGate = AttachedLibrariesRepository.portableMigrationGate;
+    AttachedLibrariesRepository.portableMigrationGate = () async {
+      await originalGate();
+      await PortablePaths.retryFailedStartupMigration();
+    };
+    await repository.preparePortablePaths();
+
+    expect(registry.libraries.single.path, p.join(currentRoot, 'extra.db'));
+    expect(
+      Settings.getValue<String>(SettingsRepository.keyLibraryPath),
+      p.join(currentRoot, 'library'),
+    );
+    expect(
+      Settings.getValue<String>(SettingsRepository.keyIndexPath),
+      p.join(currentRoot, 'index'),
+    );
   });
 
   test('root שכבר עודכן אינו מאבד שחזור של כתיבת תיקיות שנכשלה', () async {
@@ -769,32 +998,47 @@ void main() {
 class _FailingCache extends MemoryCacheProvider {
   String? failKey;
   int failures = 0;
-  bool removing = false;
+  bool failFlush = false;
+
+  bool Function(Object?)? valueMatches;
   bool afterWrite = false;
 
-  void arm(String key, {bool removing = false, bool afterWrite = false}) {
+  void arm(
+    String key, {
+    bool Function(Object?)? valueMatches,
+    bool afterWrite = false,
+  }) {
     failKey = key;
     failures = 1;
-    this.removing = removing;
+    this.valueMatches = valueMatches;
     this.afterWrite = afterWrite;
   }
 
-  bool _fails(String key, bool remove) {
-    if (failures == 0 || failKey != key || removing != remove) return false;
+  bool _fails(String key, Object? value) {
+    if (failures == 0 || failKey != key || valueMatches?.call(value) == false) {
+      return false;
+    }
     failures--;
     return true;
   }
 
   @override
+  Future<void> flush() async {
+    if (!failFlush) return;
+    failFlush = false;
+    throw StateError('injected flush failure');
+  }
+
+  @override
   Future<void> setObject<T>(String key, T? value) async {
-    final fail = _fails(key, false);
+    final fail = _fails(key, value);
     if (!fail || afterWrite) await super.setObject(key, value);
     if (fail) throw StateError('injected failure: $key');
   }
 
   @override
   Future<void> remove(String key) async {
-    final fail = _fails(key, true);
+    final fail = _fails(key, null);
     if (!fail || afterWrite) await super.remove(key);
     if (fail) throw StateError('injected remove failure: $key');
   }
