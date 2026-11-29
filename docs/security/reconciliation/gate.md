@@ -14,7 +14,7 @@
 | רשומה עם הרבה נכסים; כמה רשומות באותו שם; שני נכסים עם אותו sha | לא | חלקי | חלקי | כן | נבדק לפי זוגות (שם, sha256); 1500 נכסים ברשומה אחת | `test_a_record_with_many_assets_and_records_with_one_file_name` |
 | Attestation חלקי / כמה Attestations / rerun | – | "attestation אחד חייב לכסות את כל הנושאים" | ניסיונות 1..N | כן | נשמר כלל ypl (לא איחוד חלקי); ניסיונות 1..N של אותה ריצה | `test_attestation_checks_the_certificate_run_and_all_subjects_in_one_result`, `test_one_good_attestation_among_bad_ones...` |
 | Pagination / רשת | – | `gh` עם תקציב retry משותף | `--paginate` ב-API | `--limit` של gh הוא 30 | `--limit 100`; retry רק לכשל רשת/"לא נמצא עדיין", **לא** לכשל אימות | `AttestationVerificationTest` (ypl + `test_a_network_failure_is_retried_but_a_failed_verification_is_not`) |
-| אימות לא מקוון | – | – | bundle + trusted root ב-`sigstore` | `gh --bundle --custom-trusted-root` | `GitHub(bundle_dir, trusted_root)`, `cli.py export-attestations`, `gate --bundle-dir --trusted-root`; קובץ ריק לא "נופל" לרשת | `test_offline_verification_passes_...`, `test_attestations_can_be_exported...`, e2e (`signing_e2e_validation.yml`: "Offline audit") |
+| אימות לא מקוון | – | – | bundle + trusted root ב-`sigstore` | `gh --bundle --custom-trusted-root` | `GitHub(bundle_dir, trusted_root)`, `cli.py export-attestations`, `gate --bundle-dir --trusted-root`; bundle חסר או ריק נדחה בהודעה ברורה לפני שמריצים את gh | `test_offline_verification_passes_...`, `test_attestations_can_be_exported...`, e2e (`signing_e2e_validation.yml`: "Offline audit") |
 | fixture אמיתי | נפגם בקידוד (`—` הפך לג'יבריש), `gh` דחה אותו | – | – | כן | נוצר מחדש מ-`gh attestation download` (נקי), שורש אמון ב-JSONL, פלט gh שנשמר | `test_attestation_gh.py` |
 
 ## 2. הוכחת commit הבנייה (החלטה 2)

@@ -74,7 +74,7 @@ class GitHub:
         if self.bundle_dir is not None:
             bundle = self.bundle_dir / bundle_file_name(sha256_file(record))
             if not bundle.is_file() or bundle.stat().st_size == 0:
-                # an empty file would make gh fetch from GitHub after all: offline must mean offline
+                # refused here with a clear message (gh itself also fails on an empty bundle, but never falls back to the network)
                 raise SigningError(f"no downloaded attestation bundle for {record.name}: {bundle.name} is missing or empty in {self.bundle_dir}")
             args += ["--bundle", str(bundle.resolve())]
         if self.trusted_root is not None:

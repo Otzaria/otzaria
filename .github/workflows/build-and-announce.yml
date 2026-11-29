@@ -730,10 +730,8 @@ jobs:
       # כל שינוי בתיקיית ההפצה נעשה לפני החתימה: העץ שנחתם ומאומת הוא העץ שנארז, מותקן ומתפרס.
       # zstd.exe הוא קובץ צד שלישי בלי חתימה: הגרסה וה-SHA-256 מקובעים ב-components.json
       # (stage_third_party.ps1, אותו מקור ל-x64, ל-ARM64 ולמתקיני ה-FULL) והמאמת אוכף את הקיבוע.
-      # אופטימיזציה בלבד: בלעדיו העדכון נשאר המתקין המלא.
+      # בלי continue-on-error: הורדה שאינה תואמת את הקיבוע נמחקת והשלב נכשל, כך שנכס מוחלף לא הופך לדילוג שקט.
       - name: Stage pinned third-party tools (x64)
-        id: stage_third_party_x64
-        continue-on-error: true
         shell: pwsh
         run: ./tool/signing/windows/stage_third_party.ps1 -Destination "build\windows\x64\runner\Release" -Tool zstd.exe
 
@@ -1251,12 +1249,10 @@ jobs:
       # כל שינוי בתיקיית ההפצה נעשה לפני החתימה: העץ שנחתם ומאומת הוא העץ שנארז, מותקן ומתפרס.
       # zstd.exe הוא קובץ צד שלישי בלי חתימה: הגרסה וה-SHA-256 מקובעים ב-components.json
       # (stage_third_party.ps1, אותו מקור ל-x64, ל-ARM64 ולמתקיני ה-FULL) והמאמת אוכף את הקיבוע.
-      # אופטימיזציה בלבד: בלעדיו העדכון נשאר המתקין המלא. גם ב-ARM64 זה zstd.exe של x64
+      # בלי continue-on-error (כמו ב-x64). גם ב-ARM64 זה zstd.exe של x64
       # (Windows on ARM מריץ אותו באמולציה, והוא פורס רק כמה מגה-בתים בעדכון): הקיבוע הוא של
       # הבינארי הזה, והוא זהה בייט-לבייט לזה שב-x64 ולזה שבמתקיני ה-FULL.
       - name: Stage pinned third-party tools (ARM64)
-        id: stage_third_party_arm64
-        continue-on-error: true
         shell: pwsh
         run: ./tool/signing/windows/stage_third_party.ps1 -Destination "build\windows\arm64\runner\Release" -Tool zstd.exe
 

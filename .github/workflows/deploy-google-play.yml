@@ -249,10 +249,8 @@ jobs:
       - name: Verify the AAB signature (upload key)
         shell: bash
         env:
-          # בריפו הרשמי משתני מאגר אינם משנים מי מורשה לחתום (תמיד production); רק בפורק אפשר מצב test
-          SIGNING_ENVIRONMENT: ${{ github.repository == 'Otzaria/otzaria' && 'production' || vars.SIGNING_ENVIRONMENT }}
-          SIGNING_TEST_FINGERPRINTS_ANDROID: ${{ github.repository != 'Otzaria/otzaria' && vars.SIGNING_TEST_FINGERPRINTS_ANDROID || '' }}
-          SIGNING_TEST_FINGERPRINTS_ANDROID_AAB: ${{ github.repository != 'Otzaria/otzaria' && vars.SIGNING_TEST_FINGERPRINTS_ANDROID_AAB || '' }}
+          # הפצה ל-Google Play היא תמיד production: משתנה מאגר אינו יכול להחליף את זהות החותם המורשית
+          SIGNING_ENVIRONMENT: production
         run: python3 tool/signing/cli.py verify-android-aab --aab build/app/outputs/bundle/playRelease/app-play-release.aab
 
       # הוכחת מקור הבנייה של הקובץ שמועלה ל-Google Play. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.

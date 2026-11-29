@@ -182,7 +182,54 @@ class NativeSignatureEvidenceWiringTest(unittest.TestCase):
             self.assertEqual(X.condition(step["if"], ctx), expected, target)
 
 
+class UniqueKeyLoader(yaml.SafeLoader):
+    """PyYAML silently keeps the LAST of two equal keys; GitHub rejects the file. A merge once left two `environment:`
+    and two `if:` keys in a job, which this loader (unlike yaml.safe_load) refuses."""
+
+    def construct_mapping(self, node, deep=False):
+        seen = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if key in seen:
+                raise yaml.constructor.ConstructorError(None, None, f"duplicate key {key!r}", key_node.start_mark)
+            seen.add(key)
+        return super().construct_mapping(node, deep)
+
+
+class PolicyCheckRunsWhereItMustTest(unittest.TestCase):
+    @staticmethod
+    def as_env(value):
+        """A job `env:` value reaches the step as the string GitHub renders ("true"/"false")."""
+        return str(value).lower() if isinstance(value, bool) else str(value)
+
+    def test_the_policy_check_runs_for_an_official_release_and_for_a_validation_run_only(self):
+        steps = {s.get("name"): s for s in JOBS["signing_preflight"]["steps"]}
+        for name in ("Clone repository (signing policy)", "Check the signing policy for this run"):
+            condition = steps[name]["if"]
+            ctx = context(validation=False, create_release=True)
+            ctx["env"]["OFFICIAL_RELEASE"] = self.as_env(X.render(JOBS["signing_preflight"]["env"]["OFFICIAL_RELEASE"], ctx))
+            self.assertTrue(X.condition(condition, ctx), f"{name}: an official release must be checked")
+            ctx = context(validation=True, create_release=False)
+            ctx["env"]["OFFICIAL_RELEASE"] = self.as_env(X.render(JOBS["signing_preflight"]["env"]["OFFICIAL_RELEASE"], ctx))
+            self.assertTrue(X.condition(condition, ctx), f"{name}: a validation run must be checked too (it must not create a release or use production)")
+            ctx = context(validation=False, create_release=False)
+            ctx["env"]["OFFICIAL_RELEASE"] = self.as_env(X.render(JOBS["signing_preflight"]["env"]["OFFICIAL_RELEASE"], ctx))
+            self.assertFalse(X.condition(condition, ctx), f"{name}: an ordinary build checks nothing")
+
+    def test_the_signing_decision_is_published_as_a_job_output_for_the_jobs_without_secrets(self):
+        self.assertEqual(JOBS["signing_preflight"]["outputs"], {"sign_release": "${{ steps.route.outputs.sign_release }}"})
+        step = next(st for st in JOBS["signing_preflight"]["steps"] if st.get("id") == "route")
+        self.assertIn('[ "$SIGNING_VALIDATION" = true ] || [ "$HAVE_RELEASE" = true ]', step["run"])
+        self.assertEqual(JOBS["prepare_release"]["needs"], ["signing_preflight", "bump_version"])
+
+
 class WorkflowShapeTest(unittest.TestCase):
+    def test_no_release_critical_workflow_has_a_duplicate_key(self):
+        workflows = ROOT / ".github" / "workflows"
+        for name in ("build-and-announce.yml", "signing_guard.yml", "signing_e2e_validation.yml", "deploy-google-play.yml"):
+            with self.subTest(name):
+                yaml.load((workflows / name).read_text(encoding="utf-8"), Loader=UniqueKeyLoader)
+
     """GitHub rejects what PyYAML accepts: an empty `env:` ("Unexpected value ''") broke the first dispatch."""
 
     def test_no_job_or_step_has_an_empty_mapping_key(self):
@@ -221,12 +268,7 @@ class SigningModeTest(unittest.TestCase):
                     self.assertRegex(line, r"github\.repository [=!]= 'Otzaria/otzaria'", f"{path.name}:{number}: {line.strip()}")
         play = yaml.safe_load((workflows / "deploy-google-play.yml").read_text(encoding="utf-8"))
         step = next(st for st in play["jobs"]["deploy_play"]["steps"] if st.get("name") == "Verify the AAB signature (upload key)")
-        variables = {"SIGNING_ENVIRONMENT": "test", "SIGNING_TEST_FINGERPRINTS_ANDROID": "AA", "SIGNING_TEST_FINGERPRINTS_ANDROID_AAB": "BB"}
-        official = X.render(step["env"]["SIGNING_ENVIRONMENT"], {"github": {"repository": OFFICIAL}, "vars": variables})
-        self.assertEqual(official, "production")
-        for name in ("SIGNING_TEST_FINGERPRINTS_ANDROID", "SIGNING_TEST_FINGERPRINTS_ANDROID_AAB"):
-            self.assertEqual(X.render(step["env"][name], {"github": {"repository": OFFICIAL}, "vars": variables}), "")
-            self.assertEqual(X.render(step["env"][name], {"github": {"repository": "someone/fork"}, "vars": variables}), variables[name])
+        self.assertEqual(step["env"], {"SIGNING_ENVIRONMENT": "production"}, "the Play upload key is checked against production only")
 
     def test_production_environment_only_for_an_official_release(self):
         """The environment holds the production signing secrets: only an official release gets it. A plain manual run
