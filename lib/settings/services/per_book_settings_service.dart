@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -75,6 +76,35 @@ class PerBookSettings {
     String key,
     Future<T> Function() action,
   ) => runLocked(_hashKey(key), action);
+
+  /// null יורש את הגדרת הפתיחה הכללית; false הוא כיבוי מפורש לספר זה.
+  static Future<bool?> loadDefaultCommentaryOpen(Book book) async {
+    final key = bookKey(book);
+    return runLockedForKey(key, () async {
+      await _migrateLegacyFile(key, book.title);
+      return (await loadSettings(key))?['defaultCommentaryOpen'] as bool?;
+    });
+  }
+
+  /// משנה רק את ברירת המחדל לחלונית, תחת אותה נעילה של שאר הגדרות הספר.
+  static Future<void> setDefaultCommentaryOpen(Book book, bool? value) async {
+    final key = bookKey(book);
+    await runLockedForKey(key, () async {
+      await _migrateLegacyFile(key, book.title);
+      final settings = Map<String, dynamic>.of(await loadSettings(key) ?? {})
+        ..remove(resetMarker);
+      if (value == null) {
+        settings.remove('defaultCommentaryOpen');
+      } else {
+        settings['defaultCommentaryOpen'] = value;
+      }
+      if (settings.isEmpty) {
+        await _clearOrTombstone(key, book.title);
+      } else {
+        await saveSettings(key, settings);
+      }
+    });
+  }
 
   /// ממתין לסיום כל פעולות ההגדרות הפר-ספריות שיצאו לדרך.
   ///
@@ -408,6 +438,8 @@ class PerBookSettings {
 
 /// הגדרות פר-ספר לספרי טקסט
 class TextBookPerBookSettings {
+  /// נשמר תמיד, בדומה לבחירת המפרשים; null יורש את ההגדרה הכללית.
+  final bool? defaultCommentaryOpen;
   final double? fontSize;
   final double? commentatorsFontSize;
   final double? lineHeight;
@@ -440,6 +472,7 @@ class TextBookPerBookSettings {
   final double? pageShapeBottomLeftWidth; // רוחב המפרש התחתון-שמאלי
 
   TextBookPerBookSettings({
+    this.defaultCommentaryOpen,
     this.fontSize,
     this.commentatorsFontSize,
     this.lineHeight,
@@ -458,6 +491,8 @@ class TextBookPerBookSettings {
   });
 
   Map<String, dynamic> toJson() => {
+    if (defaultCommentaryOpen != null)
+      'defaultCommentaryOpen': defaultCommentaryOpen,
     if (fontSize != null) 'fontSize': fontSize,
     if (commentatorsFontSize != null)
       'commentatorsFontSize': commentatorsFontSize,
@@ -483,6 +518,7 @@ class TextBookPerBookSettings {
 
   factory TextBookPerBookSettings.fromJson(Map<String, dynamic> json) {
     return TextBookPerBookSettings(
+      defaultCommentaryOpen: json['defaultCommentaryOpen'] as bool?,
       fontSize: json['fontSize'] as double?,
       commentatorsFontSize: (json['commentatorsFontSize'] as num?)?.toDouble(),
       lineHeight: (json['lineHeight'] as num?)?.toDouble(),
@@ -518,6 +554,8 @@ class TextBookPerBookSettings {
       );
 
   TextBookPerBookSettings copyWith({
+    bool? defaultCommentaryOpen,
+    bool clearDefaultCommentaryOpen = false,
     double? fontSize,
     double? commentatorsFontSize,
     double? lineHeight,
@@ -536,6 +574,9 @@ class TextBookPerBookSettings {
     double? pageShapeBottomLeftWidth,
   }) {
     return TextBookPerBookSettings(
+      defaultCommentaryOpen: clearDefaultCommentaryOpen
+          ? null
+          : defaultCommentaryOpen ?? this.defaultCommentaryOpen,
       fontSize: fontSize ?? this.fontSize,
       commentatorsFontSize: commentatorsFontSize ?? this.commentatorsFontSize,
       lineHeight: lineHeight ?? this.lineHeight,
@@ -661,12 +702,14 @@ extension PdfLayoutModeX on PdfLayoutMode {
 
 /// הגדרות פר-ספר לספרי PDF
 class PdfBookPerBookSettings {
+  final bool? defaultCommentaryOpen;
   final double? zoom;
   final List<String>? activeCommentators;
   final List<String>? commentatorsTabSelection;
   final PdfLayoutMode? layoutMode;
 
   PdfBookPerBookSettings({
+    this.defaultCommentaryOpen,
     this.zoom,
     this.activeCommentators,
     this.commentatorsTabSelection,
@@ -674,12 +717,17 @@ class PdfBookPerBookSettings {
   });
 
   PdfBookPerBookSettings copyWith({
+    bool? defaultCommentaryOpen,
+    bool clearDefaultCommentaryOpen = false,
     double? zoom,
     List<String>? activeCommentators,
     List<String>? commentatorsTabSelection,
     PdfLayoutMode? layoutMode,
   }) {
     return PdfBookPerBookSettings(
+      defaultCommentaryOpen: clearDefaultCommentaryOpen
+          ? null
+          : defaultCommentaryOpen ?? this.defaultCommentaryOpen,
       zoom: zoom ?? this.zoom,
       activeCommentators: activeCommentators ?? this.activeCommentators,
       commentatorsTabSelection:
@@ -694,6 +742,8 @@ class PdfBookPerBookSettings {
   static const double _legacyBookViewZoomFactor = 0.5;
 
   Map<String, dynamic> toJson() => {
+    if (defaultCommentaryOpen != null)
+      'defaultCommentaryOpen': defaultCommentaryOpen,
     if (zoom != null) 'zoom': zoom,
     if (zoom != null) 'zoomLayoutVersion': _zoomLayoutVersion,
     if (activeCommentators != null) 'activeCommentators': activeCommentators,
@@ -716,6 +766,7 @@ class PdfBookPerBookSettings {
         (layoutMode?.isBookView ?? false);
 
     return PdfBookPerBookSettings(
+      defaultCommentaryOpen: json['defaultCommentaryOpen'] as bool?,
       zoom: rawZoom != null && needsLayoutMigration
           ? rawZoom * _legacyBookViewZoomFactor
           : rawZoom,
@@ -738,6 +789,7 @@ class PdfBookPerBookSettings {
           : PdfBookPerBookSettings.fromJson(existingJson);
       final settingsToSave =
           existingSettings?.copyWith(
+            defaultCommentaryOpen: defaultCommentaryOpen,
             zoom: zoom,
             activeCommentators: activeCommentators,
             commentatorsTabSelection: commentatorsTabSelection,
@@ -780,6 +832,7 @@ class PdfBookPerBookSettings {
         return;
       }
       final updated = PdfBookPerBookSettings(
+        defaultCommentaryOpen: existing.defaultCommentaryOpen,
         zoom: existing.zoom,
         activeCommentators: tab ? existing.activeCommentators : null,
         commentatorsTabSelection: tab

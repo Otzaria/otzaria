@@ -76,16 +76,7 @@ void main() {
       ),
     );
     addTearDown(bloc.close);
-    bloc.add(
-      const LoadContent(
-        fontSize: 18,
-        showSplitView: false,
-        removeNikud: false,
-        loadCommentators: false,
-      ),
-    );
-    await tester.pump();
-    expect(bloc.state, isA<TextBookLoaded>());
+    await _loadBook(tester, bloc);
 
     // הספר נטען, אבל הקורא עוד לא נפרס: 2.2 שניות בלי מדידה.
     await tester.pump(const Duration(milliseconds: 2200));
@@ -140,16 +131,7 @@ void main() {
       }
     });
     bloc.add(const SetTabVisibility(true, allowBackgroundWarming: false));
-    bloc.add(
-      const LoadContent(
-        fontSize: 18,
-        showSplitView: false,
-        removeNikud: false,
-        loadCommentators: false,
-      ),
-    );
-    await tester.pump();
-    expect(bloc.state, isA<TextBookLoaded>());
+    await _loadBook(tester, bloc);
     await _pumpReader(tester, tab, bloc);
 
     final navigation = tab.lines.scrollToLine(
@@ -194,6 +176,27 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(loaded().highlightedLine, isNull);
   });
+}
+
+Future<void> _loadBook(WidgetTester tester, TextBookBloc bloc) async {
+  bloc.add(
+    const LoadContent(
+      fontSize: 18,
+      showSplitView: false,
+      removeNikud: false,
+      loadCommentators: false,
+    ),
+  );
+  // קריאת הגדרות הספר היא I/O אמיתי; שעון ההדגשה המדומה נשאר ללא שינוי.
+  final waiting = Stopwatch()..start();
+  while (bloc.state is! TextBookLoaded &&
+      waiting.elapsed < const Duration(seconds: 5)) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 5)),
+    );
+    await tester.pump();
+  }
+  expect(bloc.state, isA<TextBookLoaded>());
 }
 
 Future<void> _pumpReader(

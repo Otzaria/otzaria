@@ -25,6 +25,7 @@ import 'package:otzaria/text_book/view/error_report_dialog.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
+import 'package:otzaria/book_common/view/commentary_opening_action.dart';
 import 'package:flutter/rendering.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -1616,7 +1617,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
           ),
         ),
 
-      // 5) איפוס הגדרות פר-ספר (מוצג רק כשההגדרה מופעלת) - לא בתצוגה משולבת
+      (38, buildCommentaryOpeningAction(context, book: state.book)),
+
+      // איפוס הגדרות פר-ספר זמין כשהשמירה מופעלת, מחוץ לתצוגה המשולבת.
       if (!widget.isInCombinedView &&
           context.read<SettingsBloc>().state.enablePerBookSettings)
         (
