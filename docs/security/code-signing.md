@@ -50,12 +50,12 @@ Windows, macOS, חתימת ההפצה (OpenPGP), RPM ו-Android הם מפתחו�
 
 מה קיים כיום: הממשק, מאמת ה-policy, ספק `existing_keystore` (Android, אימות בלבד) וספק `openpgp`
 (חתימת ההפצה); Windows/macOS/RPM ממומשים כסקריפטים ייעודיים ב-`tool/signing/{windows,macos,linux}`
-שהצינור קורא להם לפי ה-policy. תוספת ספק מסחרי: ראו [`certificate-migration.md`](certificate-migration.md).
+שה-workflow מפעיל ישירות. תוספת ספק מסחרי: ראו [`certificate-migration.md`](certificate-migration.md).
 
 ## מצב אכיפה
 
-`policy.json` → `enforcement.mode`: `report` (ברירת מחדל במסירה: הכול נבדק ומודפס כאזהרה, שום דבר לא נחסם) או
-`enforce` (חסימה). מעבר: [`OWNER-ACTIONS.md`](OWNER-ACTIONS.md) שלב 8. הטבלה המלאה של הבדיקות והתגובות:
+`policy.json` → `enforcement.mode`: `report` מדווח על ממצאי השער כאזהרות ו-`enforce` חוסם פרסום בממצא חוסם.
+המעבר מתואר בשלב 8 של [`OWNER-ACTIONS.md`](OWNER-ACTIONS.md). טבלת הבדיקות והתגובות מופיעה ב-
 [`release-verification.md`](release-verification.md).
 
 ## סביבות הרצה

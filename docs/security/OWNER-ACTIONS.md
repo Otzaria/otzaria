@@ -1,19 +1,19 @@
 # פעולות שנדרשות מבעל הארגון (OWNER-ACTIONS)
 
-כל מה שאפשר להכין בקוד הוכן ונבדק עם מפתחות test. מה שנשאר כאן דורש **הרשאות ניהול** או **החלטה
-שלך** ולכן לא בוצע ולא יבוצע בלי אישור מפורש. הסדר חשוב. אפשר לבצע כל סעיף בנפרד; שום דבר מהם
-אינו שובר את הבנייה הקיימת (עד שלב 8 כל המנגנונים עובדים במצב `report` או מושבתים בלי סודות).
+הקמת תשתית החתימה הרשמית דורשת הרשאות ניהול. ברירת המחדל של השער היא `report`. שחרור
+ניסיון נשאר טיוטה כשבוחרים `draft_only`; תהליך בנייה או חתימה שכבר הופעל עדיין חייב להצליח.
 
 > מפתחות production נוצרים **על מחשב אמין, מנותק ככל האפשר, על ידך** — לא בתוך CI, לא בסשן של כלי AI.
 
 ## 0. מיזוג ה-PRs (בסדר הזה, כל אחד אחרי אישור ההקודם)
 
-חמשת ה-PRs מוערמים. מיזג **Squash** של PR n משנה את ה-commits ולכן ה-PR הבא צריך rebase:
+חמשת ה-PRs מוערמים. לכל PR מבצעים rebase על `dev` העדכני ואז ממזגים ב-merge commit.
+ל-PR הבא מעבירים רק את ה-commits שמעל קצה הענף המקורי של ה-PR הקודם:
 
 ```bash
 # אחרי שמוזג PR n לתוך dev (דוגמה אחרי PR 1):
 git fetch upstream
-git rebase --onto upstream/dev <הקומיט האחרון של PR 1 בענף> feat/signing-2-native-signing
+git rebase --onto upstream/dev <קצה-PR-1-לפני-rebase> feat/signing-2-native-signing
 git push --force-with-lease origin feat/signing-2-native-signing
 # ואז לשנות את בסיס ה-PR ל-dev (או GitHub עושה זאת אוטומטית אחרי המיזוג)
 ```
@@ -22,7 +22,7 @@ git push --force-with-lease origin feat/signing-2-native-signing
 
 ## 1. טקס המפתחות (פעם אחת)
 
-על המחשב האמין, בתיקייה **מחוץ** לכל ריפו, עם קובצי סיסמה חזקים (שורה אחת) שתשמור גם בגיבוי מוצפן:
+על המחשב האמין, בתיקיות יעד **חדשות מחוץ לכל ריפו**, עם קובצי סיסמה חזקים (שורה אחת) שתשמור גם בגיבוי מוצפן:
 
 ```bash
 # מפתח ההפצה (OpenPGP): מפתח ראשי certify-only + תת-מפתח חתימה + תעודת ביטול
@@ -44,7 +44,7 @@ pwsh tool/signing/scripts/new_windows_certificate.ps1 -Production -PasswordFile 
 python3 tool/signing/scripts/add_keyring_entry.py ~/otzaria-keys/release/keyring-entry.json \
     --public-file ~/otzaria-keys/release/otzaria-release-signing-key.asc
 python3 tool/signing/scripts/add_keyring_entry.py ~/otzaria-keys/rpm/keyring-entry.json \
-    --public-file ~/otzaria-keys/rpm/otzaria-release-signing-key.asc   # שנה שם קובץ לפני כדי לא לדרוס (למשל otzaria-rpm-signing-key.asc)
+    --public-file ~/otzaria-keys/rpm/otzaria-linux-rpm-signing-key.asc
 python3 tool/signing/scripts/add_keyring_entry.py ~/otzaria-keys/macos/keyring-entry.json \
     --public-file ~/otzaria-keys/macos/otzaria-macos-signing.crt.pem
 python3 tool/signing/scripts/add_keyring_entry.py D:\otzaria-keys\windows\keyring-entry.json \
@@ -66,16 +66,12 @@ bash tool/signing/scripts/set_signing_secrets.sh --windows D:/otzaria-keys/windo
 ```
 (שתי הפקודות תומכות ב-`--dry-run`. הסקריפט מסרב לסט מפתחות שאינו production.)
 
-ה-jobs של החתימה מוכנים לעבוד גם מול Environment: כדי שיעברו אישור מאשרים לפני שימוש במפתחות, מוסיפים
-לכל job שמשתמש בסודות (`build_windows`, `build_windows_arm64`, `build_windows_installer`, `build_macos`, `build_linux`,
-`create_release`) את השורה:
-```yaml
-    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release && 'production-signing' || '' }}
-```
-(נבדק: ביטוי שמחזיר מחרוזת ריקה תקף ב-GitHub Actions והג'וב רץ בלי Environment.) אחרי שהסודות הועברו ל-Environment יש למחוק
-את גרסאות ה-repository-level שלהם.
+לאחר יצירת הסביבה והעלאת הסודות, מגדירים Repository variable בשם
+`SIGNING_USE_PRODUCTION_ENVIRONMENT` עם הערך `true`. ה-workflow ישתמש ב-`production-signing` בהרצת
+שחרור מורשית בריפו הרשמי, לרבות `bump_version` ו-`prepare_release` שקוראים את זמינות הסודות,
+וה-jobs שחותמים בפועל. אחרי אימות הזמינות מהסביבה, מסירים את עותקי הסודות ברמת המאגר אם היו כאלה.
 
-משתני Repository (לא סודיים) — **לא** מגדירים ב-production: `SIGNING_ENVIRONMENT`, `SIGNING_TEST_FINGERPRINTS_*`, `ATTESTATIONS`.
+משתני Repository לבדיקות בפורק הם `SIGNING_ENVIRONMENT`, `SIGNING_TEST_FINGERPRINTS_*` ו-`ATTESTATIONS`.
 
 ## 4. CODEOWNERS (המלצה — לא נוצר כי אין בריפו בעלי תפקידים מוגדרים)
 
@@ -100,13 +96,14 @@ bash tool/signing/scripts/set_signing_secrets.sh --windows D:/otzaria-keys/windo
 
 ## 6. ריצה ראשונה — במצב `report`
 
-`tool/signing/policy.json` → `"enforcement": {"mode": "report"}` (כך נמסר). הרץ שחרור **ניסיון ידני** (`create_release=true`)
-מענף `dev` והסתכל בלוג של שלב `Release verification gate` ושל `Check the signing policy for this run`:
+`tool/signing/policy.json` → `"enforcement": {"mode": "report"}`. הרץ שחרור **ניסיון ידני**
+מענף `dev` עם `create_release=true` ו-`draft_only=true`. בדוק את הלוג של `Release verification gate`
+ושל `Check the signing policy for this run`.
+
 * כל ההערות `::warning::` הן מה שהיה נחסם ב-`enforce`. תקן עד שאין.
-* בדוק במיוחד את בדיקת ה-Attestations (השדות של ה-provenance שנבדקים מופיעים ב-`tool/signing/release/gate.py`,
-  `_statement_problem`) — הם נבדקו מול מבנה SLSA המתועד ולא מול שחרור אמיתי של הריפו, כי הרצת שחרור אמיתית
-  אינה אפשרית בפורק (Actions מושבת בו).
-* אל תפרסם את הטיוטה הניסיונית כגרסה רשמית; מחק אותה.
+* בדוק שבוצע אימות Attestation על הרשומות מכל ה-jobs שהעלו נכסים. השער משתמש ב-`gh attestation verify`
+  ובודק את זהות הריצה מתעודת החתימה. אימות זה עדיין דורש ריצת ניסיון בריפו הרשמי.
+* הטיוטה נשארת ללא פרסום, הכרזה או שליחה לחנויות. מחק אותה אחרי הבדיקה.
 
 ## 7. אימות Android (קריאה בלבד)
 
@@ -131,9 +128,11 @@ keytool -list -v -keystore otzaria-keystore.jks -alias <alias> | grep "SHA256:"
 
 הפעל Actions בפורק (כרגע מושבת: "Actions has been disabled for this repository") ואז:
 ```bash
-bash tool/signing/scripts/setup_fork_test_secrets.sh --repo <שם-המשתמש>/otzaria
+bash tool/signing/scripts/setup_fork_test_secrets.sh --repo <שם-המשתמש>/otzaria \
+  --public-key-out tool/signing/keys/otzaria-release-signing-key.asc
 ```
-הסקריפט מסרב לרוץ על `Otzaria/otzaria`, יוצר מפתחות test, מגדיר סודות ו-`SIGNING_ENVIRONMENT=test`. Attestations בפורק מוכיחים את המנגנון בלבד.
+הסקריפט יוצר מפתחות test, מגדיר סודות ו-`SIGNING_ENVIRONMENT=test` ושומר את המפתח הציבורי ל-commit בענף הפורק.
+הרץ עם `draft_only=true` מהענף `dev` של הפורק. ה-Attestations בפורק מזוהים עם ריפו הפורק.
 
 ## 11. תעודה מוכרת בעתיד
 
@@ -145,7 +144,7 @@ bash tool/signing/scripts/setup_fork_test_secrets.sh --repo <שם-המשתמש>/
 - [ ] 0 מיזוג PRs 1–5 בסדר
 - [ ] 1 טקס מפתחות + גיבוי אופליין של ראשי + ביטול
 - [ ] 2 `add_keyring_entry` + `pin_release_key` + PR
-- [ ] 3 Environment + סודות + שורת `environment:`
+- [ ] 3 Environment + סודות + `SIGNING_USE_PRODUCTION_ENVIRONMENT`
 - [ ] 4 CODEOWNERS
 - [ ] 5 הגנות ענף/תגיות
 - [ ] 6 שחרור ניסיון ב-`report`, קריאת האזהרות

@@ -21,22 +21,26 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
-SIGNING_SECRET = re.compile(r"secrets\.(?:WINDOWS_SIGNING_\w+|MACOS_SIGNING_\w+|LINUX_RPM_SIGNING_\w+|RELEASE_GPG_\w+)")
+SECRET_NAME = r"(?:WINDOWS_SIGNING_\w+|MACOS_SIGNING_\w+|LINUX_RPM_SIGNING_\w+|RELEASE_GPG_\w+)"
+SIGNING_SECRET = re.compile(rf"\bsecrets(?:\s*\.\s*{SECRET_NAME}|\s*\[\s*'{SECRET_NAME}'\s*\])", re.I)
+SECRET_PRESENCE = re.compile(
+    rf"(?: {{6}}| {{10}})(?:SIGN|HAVE)_[A-Z_]+: \$\{{\{{ (?:github\.event_name == 'workflow_dispatch' && )?"
+    rf"secrets\.{SECRET_NAME} != '' \}}\}}"
+)
 SECRET_FILES = {"build-and-announce.yml"}
 # Existing, reviewed pull_request_target workflows: they never check out PR code and hold no signing secrets.
 PR_TARGET_ALLOWLIST = {"automerge.yml", "pr_labels.yml", "cleanup_pr_caches.yml"}
 KEY_PATH = re.compile(r"(\.pfx|\.p12|\.jks|\.keystore|\.gnupg|gnupg|keychain|secret\.asc|signing-key|/keys/)", re.I)
 TRACE = re.compile(r"(set\s+-[a-z]*x|-o\s+xtrace|Set-PSDebug\s+-Trace|ACTIONS_STEP_DEBUG)")
 SECRET_ECHO = re.compile(r"(echo|printf|Write-Host|Write-Output)[^\n]*(PFX|P12|PASSPHRASE|PASSWORD|SUBKEY|SIGNING_KEY)", re.I)
-# Expressions that cannot carry attacker text into a shell: job results, numbers, the commit and
-# repository identity. github.ref is accepted because only users with write access can create a ref,
-# and an official release is refused for any ref outside dev/main/tags (policy-check).
+# Expressions with restricted values are safe to interpolate into a script.
 SAFE_EXPRESSION = re.compile(
-    r"\$\{\{\s*(?:needs\.[A-Za-z0-9_]+\.result|github\.(?:run_number|run_id|sha|repository|ref))\s*\}\}"
+    r"\$\{\{\s*(?:needs\.[A-Za-z0-9_]+\.result|github\.(?:run_number|run_id|sha|repository))\s*\}\}"
 )
 
 
@@ -88,18 +92,15 @@ def lint_text(name: str, text: str) -> list[Finding]:
         if re.search(r"actions/checkout[^\n]*\n(?:[^\n]*\n){0,6}?[^\n]*ref:[^\n]*(head|pull_request)", text):
             findings.append(Finding("pr-target", name, "pull_request_target checks out the pull request's code"))
 
+    allowed_secrets = Counter(line for line in text.splitlines() if SECRET_PRESENCE.fullmatch(line))
     for step_name, body in split_steps(text):
         label = f"step '{step_name}'"
-        for line in body.splitlines():
-            if SIGNING_SECRET.search(line):
-                if re.search(r"^\s+uses:\s*(?!\./)", body, re.M):
-                    findings.append(Finding("secret-use", name, f"{label} maps a signing secret into a third-party action"))
-                if not re.search(r"^        run:", body, re.M):
-                    findings.append(Finding("secret-use", name, f"{label} maps a signing secret but runs no script"))
-                if not re.match(r"^\s+[A-Z][A-Z0-9_]*:\s*\$\{\{", line) and "SIGN_" not in line and "HAVE_" not in line:
-                    findings.append(Finding("secret-use", name, f"{label} uses a signing secret outside an env mapping: {line.strip()[:70]}"))
+        run = _run_section(body)
+        if "tool/signing/" in run:
+            env = re.search(r"^        env:\s*\n((?: {10}[^\n]*\n)*)", body, re.M)
+            if env:
+                allowed_secrets.update(line for line in env[1].splitlines() if SIGNING_SECRET.search(line))
         if _is_signing_step(body):
-            run = _run_section(body)
             for expression in re.findall(r"\$\{\{.*?\}\}", run):
                 if not SAFE_EXPRESSION.fullmatch(expression):
                     findings.append(Finding("injection", name, f"{label} puts {expression} inside its script"))
@@ -116,6 +117,12 @@ def lint_text(name: str, text: str) -> list[Finding]:
             for line in re.findall(r"^\s+path:.*(?:\n\s{12,}.*)*", body, re.M):
                 if (uses_secret or "tool/signing" in text) and KEY_PATH.search(line) and "tool/signing" not in line:
                     findings.append(Finding("key-artifact", name, f"{label} uploads/caches a path that can hold key material: {line.strip()[:70]}"))
+    for line in text.splitlines():
+        if SIGNING_SECRET.search(line):
+            if allowed_secrets[line]:
+                allowed_secrets[line] -= 1
+            else:
+                findings.append(Finding("secret-use", name, f"signing secret outside a signing script's env: {line.strip()[:70]}"))
     return findings
 
 

@@ -65,10 +65,18 @@ class LintRulesTest(unittest.TestCase):
                                        'echo "${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}" | base64 -d')
         self.assertIn("secret-use", rules(wf("build-and-announce.yml", text)))
 
+    def test_job_environment_can_only_check_secret_presence(self):
+        def with_job_env(value):
+            return RELEASE_STEP_OK.replace("    steps:", f"    env:\n      SIGN_WINDOWS: {value}\n    steps:")
+
+        self.assertEqual(wf("build-and-announce.yml", with_job_env("${{ secrets.WINDOWS_SIGNING_PFX_BASE64 != '' }}")), [])
+        for value in ("${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}", "${{ secrets['WINDOWS_SIGNING_PFX_BASE64'] }}"):
+            self.assertIn("secret-use", rules(wf("build-and-announce.yml", with_job_env(value))))
+
     def test_expression_inside_a_signing_script(self):
-        text = RELEASE_STEP_OK.replace("python3 tool/signing/cli.py authorized --purpose windows",
-                                       'python3 tool/signing/cli.py authorized --purpose "${{ github.event.inputs.x }}"')
-        self.assertIn("injection", rules(wf("build-and-announce.yml", text)))
+        for expression in ("github.event.inputs.x", "github.ref"):
+            text = RELEASE_STEP_OK.replace("authorized --purpose windows", f'authorized --purpose "${{{{ {expression} }}}}"')
+            self.assertIn("injection", rules(wf("build-and-announce.yml", text)))
 
     def test_safe_expressions_are_allowed(self):
         text = RELEASE_STEP_OK.replace("python3 tool/signing/cli.py authorized --purpose windows",

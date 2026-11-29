@@ -1,8 +1,8 @@
 name: Attest the uploaded release assets
 description: >-
   Creates GitHub Artifact Attestations (SLSA build provenance) for the FINAL release
-  assets a job uploaded, taken from its upload record (uploaded-assets.json: name and
-  SHA-256 of every uploaded file, split parts included). Nothing is downloaded again.
+  assets a job uploaded and the uploaded-assets.json record that lists their SHA-256
+  digests. The gate verifies the record and checks the remaining subjects in the bundle.
   The calling job needs `id-token: write` and `attestations: write`.
 inputs:
   records:

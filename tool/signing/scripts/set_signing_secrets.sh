@@ -28,9 +28,13 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$win$mac$rpm$rel" ] || { echo "nothing to do: pass at least one of --windows --macos --rpm --release" >&2; exit 2; }
+if [ "$allow_test" = 1 ] && [ "$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')" = "otzaria/otzaria" ]; then
+  echo "refusing: test keys must never be set on the official repository" >&2
+  exit 2
+fi
 
 require_production() { # <dir>
-  grep -q '^mode *production' "$1/fingerprints.txt" 2>/dev/null || grep -q 'production' "$1/fingerprints.txt" 2>/dev/null || {
+  grep -Eq '^mode[[:space:]]+production[[:space:]]*$' "$1/fingerprints.txt" 2>/dev/null || {
     [ "$allow_test" = 1 ] && return 0
     echo "refusing $1: it is not a production key set (no 'production' in fingerprints.txt); use --allow-test only for a test environment" >&2
     exit 2
@@ -43,7 +47,15 @@ put() { # <secret-name> <file>
   fi
 }
 put_pass() { # <secret-name> <file>   (passphrase files may legitimately hold one line)
-  put "$1" "$2"
+  local password
+  if ! password=$(head -n 1 <"$2" | tr -d '\r\n') || [ -z "$password" ]; then
+    echo "missing or empty first line: $2" >&2
+    exit 2
+  fi
+  if [ "$dry" = 1 ]; then echo "+ would set $env_name secret $1 from $(basename "$2")"; else
+    printf '%s' "$password" | gh secret set "$1" --env "$env_name" --repo "$repo" >/dev/null
+    echo "set $1"
+  fi
 }
 
 if [ -n "$win" ]; then

@@ -8,8 +8,6 @@ report mode on the first official release, read its output, then switch policy.j
 """
 from __future__ import annotations
 
-import base64
-import json
 import re
 import subprocess
 from dataclasses import dataclass
@@ -17,6 +15,8 @@ from datetime import date
 from pathlib import Path
 from typing import Callable, Iterable, Mapping, Sequence
 
+from ..common.key_expiry import evaluate
+from ..common.provider import SigningError
 from .assets import (
     ASSETS_MANIFEST,
     EXCLUDED_FROM_SUMS,
@@ -24,9 +24,9 @@ from .assets import (
     SIGNING_KEY_NAME,
     SUMS_NAME,
     SUMS_SIGNATURE,
-    Asset,
+    read_record,
 )
-from .sums import parse_sums
+from .sums import parse_sums, sha256_file
 
 WORKFLOW_PATH = ".github/workflows/build-and-announce.yml"
 PROVENANCE_TYPE = "https://slsa.dev/provenance/v1"
@@ -37,7 +37,6 @@ VERSION_BUMP_FILES = frozenset(
     {
         ".gitignore",
         "pubspec.yaml",
-        "pubspec.lock",
         "tool/version/version.json",
         "lib/main.dart",
         "assets/יומן שינויים.md",
@@ -76,11 +75,6 @@ def check_signature_files(github_assets: Iterable[Mapping[str, object]]) -> list
     return findings
 
 
-def check_required_records(record_names: Iterable[str], required: Iterable[str]) -> list[Finding]:
-    present = set(record_names)
-    return [Finding("missing-file", f"the build job '{r}' reported no assets") for r in required if r not in present]
-
-
 # --- 2. digests ----------------------------------------------------------------------------
 def check_sums_against_github(sums_text: str, github_assets: Sequence[Mapping[str, object]]) -> list[Finding]:
     """SHA256SUMS must describe exactly what is in the draft, byte for byte as GitHub hashed it."""
@@ -111,15 +105,20 @@ def check_manifest(
     trigger_commit: str,
     source_commit: str,
     run_id: str,
+    ref: str,
     sums_text: str,
 ) -> list[Finding]:
+    if not isinstance(manifest, Mapping):
+        return [Finding("manifest-mismatch", "the signed manifest must be an object")]
     findings: list[Finding] = []
     expected = {
+        "schemaVersion": 1,
         "repository": repository,
         "releaseTag": release_tag,
         "triggerCommit": trigger_commit,
         "sourceCommit": source_commit,
         "workflowRunId": run_id,
+        "workflowRef": f"{repository}/{WORKFLOW_PATH}@{ref}",
         "publisher": "otzaria.org",
         "project": "Otzaria",
     }
@@ -127,12 +126,19 @@ def check_manifest(
         if manifest.get(key) != value:
             findings.append(Finding("manifest-mismatch", f"{key} is {manifest.get(key)!r}, expected {value!r}"))
     sums = parse_sums(sums_text)
-    listed = {a["name"]: a for a in manifest.get("assets", []) if isinstance(a, dict)}  # type: ignore[union-attr]
+    rows = manifest.get("assets")
+    if not isinstance(rows, list) or any(not isinstance(a, dict) or not isinstance(a.get("name"), str) for a in rows):
+        return findings + [Finding("manifest-mismatch", "the signed manifest must contain named asset entries")]
+    listed = {a["name"]: a for a in rows}
+    if len(listed) != len(rows):
+        findings.append(Finding("manifest-mismatch", "the signed manifest lists an asset more than once"))
+    for name in sorted(listed.keys() - sums.keys()):
+        findings.append(Finding("manifest-mismatch", f"{name} is in the signed manifest but not in SHA256SUMS"))
     for name, digest in sums.items():
         entry = listed.get(name)
         # The manifest is built before the signature files exist, so those are listed only in SHA256SUMS.
         if entry is None:
-            if name in SIGNATURE_FILES or name == LEGACY_MANIFEST + ".asc" or name == ASSETS_MANIFEST:
+            if name in SIGNATURE_FILES or name == LEGACY_MANIFEST + ".asc":
                 continue
             findings.append(Finding("manifest-mismatch", f"{name} is in SHA256SUMS but not in the signed manifest"))
         elif entry.get("sha256") != digest:
@@ -167,45 +173,12 @@ def _git_changed_files(base: str, head: str) -> list[str]:
     ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", base, head], capture_output=True)
     if ancestor.returncode != 0:
         raise RuntimeError("the triggering commit is not an ancestor of the built commit")
-    out = subprocess.run(["git", "diff", "--name-only", "-z", f"{base}..{head}"], capture_output=True, check=True).stdout
+    out = subprocess.run(["git", "diff", "--no-renames", "--name-only", "-z", f"{base}..{head}"],
+                         capture_output=True, check=True).stdout
     return [p for p in out.decode("utf-8", "surrogateescape").split("\0") if p]
 
 
 # --- 4. attestations ------------------------------------------------------------------------
-def statements_from_api_response(response: Mapping[str, object]) -> list[dict]:
-    """In-toto statements inside the bundles returned by GET /repos/{r}/attestations/{digest}."""
-    statements = []
-    for item in response.get("attestations", []) or []:  # type: ignore[union-attr]
-        try:
-            payload = item["bundle"]["dsseEnvelope"]["payload"]  # type: ignore[index]
-            statements.append(json.loads(base64.b64decode(payload)))
-        except (KeyError, TypeError, ValueError):
-            continue
-    return statements
-
-
-def check_attestation(
-    asset: Asset,
-    statements: Sequence[Mapping[str, object]],
-    *,
-    repository: str,
-    allowed_refs: Sequence[str],
-    trigger_commit: str,
-    run_id: str,
-) -> list[Finding]:
-    """At least one attestation must name this very file, made by this repository's release
-    workflow, on an allowed ref, from the triggering commit, in this run."""
-    if not statements:
-        return [Finding("attestation-missing", f"{asset.name} has no attestation")]
-    problems: list[str] = []
-    for statement in statements:
-        reason = _statement_problem(statement, asset, repository, allowed_refs, trigger_commit, run_id)
-        if reason is None:
-            return []
-        problems.append(reason)
-    return [Finding("attestation-invalid", f"{asset.name}: no acceptable attestation ({'; '.join(sorted(set(problems)))})")]
-
-
 def _get(mapping: object, *path: str):
     for key in path:
         if not isinstance(mapping, Mapping) or key not in mapping:
@@ -214,50 +187,59 @@ def _get(mapping: object, *path: str):
     return mapping
 
 
-def _statement_problem(statement, asset, repository, allowed_refs, trigger_commit, run_id) -> str | None:
-    if statement.get("predicateType") != PROVENANCE_TYPE:
-        return f"predicate type {statement.get('predicateType')}"
-    subjects = statement.get("subject") or []
-    if not any(_get(s, "digest", "sha256") == asset.sha256 for s in subjects):
-        return "subject digest does not match the file"
-    predicate = statement.get("predicate") or {}
-    workflow = _get(predicate, "buildDefinition", "externalParameters", "workflow") or {}
-    if workflow.get("repository") != f"https://github.com/{repository}":
-        return f"built by repository {workflow.get('repository')}"
-    if workflow.get("path") != WORKFLOW_PATH:
-        return f"built by workflow {workflow.get('path')}"
-    if workflow.get("ref") not in allowed_refs:
-        return f"built on ref {workflow.get('ref')}"
-    dependencies = _get(predicate, "buildDefinition", "resolvedDependencies") or []
-    if not any(_get(d, "digest", "gitCommit") == trigger_commit for d in dependencies):
-        return "built from a different commit"
-    invocation = str(_get(predicate, "runDetails", "metadata", "invocationId") or "")
-    if f"/actions/runs/{run_id}/" not in invocation:
-        return "made in a different workflow run"
-    return None
-
-
 def check_attestations(
-    assets: Iterable[Asset],
-    lookup: Callable[[str], Sequence[Mapping[str, object]]],
-    **expected,
+    record_files: Iterable[Path],
+    verify: Callable[..., Sequence[Mapping[str, object]]],
+    *,
+    repository: str,
+    ref: str,
+    trigger_commit: str,
+    run_id: str,
 ) -> list[Finding]:
+    """Each record and its assets must appear together in a verified bundle from this run."""
+    if not allowed_refs_for(ref):
+        return [Finding("attestation-invalid", f"release workflow ran on unauthorized ref {ref}")]
+    run_uri = re.compile(re.escape(f"https://github.com/{repository}/actions/runs/{run_id}/attempts/") + r"[1-9][0-9]*", re.I)
     findings: list[Finding] = []
-    for asset in assets:
-        if asset.name in EXCLUDED_FROM_SUMS:
+    for path in record_files:
+        assets = read_record(path)
+        if not assets:
             continue
-        findings.extend(check_attestation(asset, lookup(asset.sha256), **expected))
+        expected_subjects = {(a.name, a.sha256) for a in assets}
+        expected_subjects.add((path.name, sha256_file(path)))
+        try:
+            results = verify(path, workflow=WORKFLOW_PATH, source_digest=trigger_commit,
+                             source_ref=ref, predicate_type=PROVENANCE_TYPE)
+        except SigningError as error:
+            findings.append(Finding("attestation-invalid", f"{path.parent.name}: {error}"))
+            continue
+        for item in results:
+            result = item.get("verificationResult")
+            invocation = _get(result, "signature", "certificate", "runInvocationURI")
+            if not isinstance(invocation, str) or not run_uri.fullmatch(invocation):
+                continue
+            subjects = _get(result, "statement", "subject")
+            if not isinstance(subjects, list):
+                continue
+            verified_subjects = {
+                (_get(subject, "name"), _get(subject, "digest", "sha256"))
+                for subject in subjects
+                if isinstance(_get(subject, "name"), str) and isinstance(_get(subject, "digest", "sha256"), str)
+            }
+            if expected_subjects <= verified_subjects:
+                break
+        else:
+            findings.append(Finding("attestation-invalid", f"{path.parent.name}: no verified attestation covers all record subjects from this run"))
     return findings
 
 
 # --- 5. key validity ---------------------------------------------------------------------------
 def check_key_validity(keyring: Mapping[str, object], today: date, windows: Sequence[int]) -> list[Finding]:
-    from ..common.key_expiry import evaluate
-
-    messages, failed = evaluate(list(keyring.get("keys", [])), today, list(windows), fail_within=0)  # type: ignore[arg-type]
     findings = []
-    for level, text in messages:
-        findings.append(Finding("key-expiry", text, severity="block" if level == "error" and "expired" in text else "warn"))
+    for key in keyring.get("keys", []):  # type: ignore[union-attr]
+        messages, failed = evaluate([key], today, list(windows), fail_within=0)
+        for _, message in messages:
+            findings.append(Finding("key-expiry", message, severity="block" if failed else "warn"))
     return findings
 
 
@@ -268,7 +250,8 @@ def decide(findings: Iterable[Finding], mode: str) -> tuple[bool, list[str]]:
     blocked = False
     for finding in findings:
         level = "error" if finding.severity == "block" and mode == "enforce" else "warning"
-        lines.append(f"::{level}::{finding}")
+        message = str(finding).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        lines.append(f"::{level}::{message}")
         if finding.severity == "block":
             blocked = True
     return (not blocked or mode != "enforce"), lines
@@ -276,7 +259,7 @@ def decide(findings: Iterable[Finding], mode: str) -> tuple[bool, list[str]]:
 
 def allowed_refs_for(ref: str) -> list[str]:
     """The refs an official release may be built on."""
-    return [ref] if re.match(r"^refs/(heads/(dev|main)|tags/.+)$", ref) else []
+    return [ref] if re.fullmatch(r"refs/(heads/(dev|main)|tags/.+)", ref) else []
 
 
 # --- 6. run policy: which runs may sign / publish ---------------------------------------------
