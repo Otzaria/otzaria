@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/core/portable_path_rewrite.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_portability.dart';
+import 'package:otzaria/plugins/storage/plugin_system_database.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:path/path.dart' as p;
 
@@ -14,7 +16,7 @@ import 'package:path/path.dart' as p;
 /// במצב נייד ([AppPaths.isPortable]) כל הנתונים יושבים בתיקייה ליד
 /// ה-executable, אבל נתיבים אבסולוטיים שנשמרו בהגדרות וב-Hive boxes
 /// (ספרייה, אינדקס, גיבויים, ספרי PDF בטאבים/היסטוריה/סימניות/סביבות
-/// עבודה) נשברים כשאות הכונן משתנה (D: ↔ E:) או כשהתיקייה מועברת.
+/// עבודה, התקנות תוספים) נשברים כשאות הכונן משתנה או כשהתיקייה מועברת.
 ///
 /// המנגנון: קובץ [_rootRecordFileName] בתוך תיקיית הנתונים שומר את נתיב
 /// השורש כפי שהיה בריצה הקודמת. בהפעלה, אם השורש הנוכחי שונה — כל מחרוזת
@@ -177,6 +179,22 @@ class PortablePaths {
       }
     }
     try {
+      // ההגדרות כבר שוכתבו, ולכן המסד נפתח במיקום הנוכחי. בלי מסד קיים
+      // אין צורך ליצור אותו רק לצורך העברת נתיבים.
+      final pluginDatabasePath = await AppPaths.resolvePluginsDbPath();
+      if (await File(pluginDatabasePath).exists()) {
+        await PluginSystemDatabase.instance.relocatePortablePaths(
+          roots,
+          newRoot,
+        );
+      }
+    } catch (error, stackTrace) {
+      saved = false;
+      debugPrint(
+        'PortablePaths: failed rewriting plugin paths: $error\n$stackTrace',
+      );
+    }
+    try {
       await Settings.flush();
     } catch (error, stackTrace) {
       saved = false;
@@ -282,20 +300,9 @@ class PortablePaths {
     return (changed: false, value: value);
   }
 
-  /// בוחר את השורש הארוך ביותר שמתאים לנתיב, כולל השורש הנוכחי.
-  static String _rewritePath(String value, List<String> roots, String newRoot) {
-    // מקור של מסד מצורף נשמר כ-"folder:<נתיב>".
-    final start = value.startsWith('folder:') ? 'folder:'.length : 0;
-    for (final root in roots) {
-      final end = start + root.length;
-      if (value.length < end ||
-          !p.equals(value.substring(start, end), root) ||
-          (value.length > end && value[end] != r'\' && value[end] != '/')) {
-        continue;
-      }
-      if (p.equals(root, newRoot)) return value;
-      return value.substring(0, start) + newRoot + value.substring(end);
-    }
-    return value;
-  }
+  static String _rewritePath(
+    String value,
+    List<String> roots,
+    String newRoot,
+  ) => rewritePortablePath(value, roots, newRoot);
 }
