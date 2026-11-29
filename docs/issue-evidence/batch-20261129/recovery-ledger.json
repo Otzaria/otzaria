@@ -8182,9 +8182,10 @@
         "status": "Draft; targeted repair and peer review in progress"
       },
       "external_delta_latest": {
-        "as_of": "2026-11-29 19:48:59 UTC",
         "head": "892a0cd09e2e4d8ed16f3d62820b9e2d99709fb4",
-        "status": "Fresh metadata drift detected; worker_b notified to inspect and preserve external change. Previous816 QA failure is historical."
+        "source": "worker_b",
+        "change": "External f429 fixes five failing fixtures (stored locale, finishReportDialog, pending PDF requests) and formatter3 files, then merges6290/b4bcd. No additional feature change. Preserved external local validation attribution; peer review and current-head CI pending.",
+        "review_update": "Worker B verified stored Settings locale is actual reportText fallback and route/Future completion; worker C reviewing PDF request draining. External patch preserved."
       }
     },
     {
@@ -8354,6 +8355,37 @@
         "status": "Actual current-head CI pending; no local Flutter execution"
       },
       "files": 23,
+      "pending": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6334,
+      "title": "מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6334",
+      "head": "9cadd9a67cc331ab787291cd4ef1f0eb18025118",
+      "branch": "codex/6288-touch-selection-wip-20261129",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_c",
+      "related_issues": [
+        6288
+      ],
+      "scope": "Opt-in first finger hold reaches actual reader text selection; preserve pen/right-click/existing selection and default non-reader behavior.",
+      "review": "Two clean peer reviews, nine feature blobs unchanged, isolated f571 support added.",
+      "support_commits": [
+        "e464da68852c41ddd78efb40a78596de821b0427",
+        "f571a5e93806ed4715e2df907a43a04f400abed2"
+      ],
+      "validation": {
+        "cases_prepared": 20,
+        "new_cases": 19,
+        "adapted_existing_cases": 1,
+        "status": "Actual CI and package Analyze test evidence pending; no physical Windows device claim"
+      },
       "pending": true
     }
   ],
@@ -15318,32 +15350,8 @@
       "latest_url": "https://github.com/Otzaria/otzaria/blob/e3cdf3f7bcede57f5803b5ef37b1fc6fce7a3859/docs/issue-evidence/batch-20261129/worker-b-checkpoint-1936.json"
     },
     "worker_a": {
-      "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-a-recovery-20261129-095232/docs/issue-evidence/batch-20261129",
-      "branch": "codex/evidence-worker-a-recovery-20261129-095232",
-      "path": "docs/issue-evidence/batch-20261129/worker-a-remaining-triage.json",
-      "blob": "ca7ce1565208a91fb85b7cdb6a52794aaf49ff8e",
-      "fetched_at": "2026-11-29 10:09:10 UTC",
-      "commit": "aadf0c1fc24bf46b72856b6527c7b8333679c608",
-      "last_reported_commit": "c1b2375b111967cf3f05fd3091a6b0315ca37955",
-      "additional_triage": {
-        "ref": "25b17ad5",
-        "path": "docs/issue-evidence/batch-20261129/worker-a-additional-triage.json",
-        "blob": "cedbdd8a3d0dc4767d95ba7588749391f1fd5fe0",
-        "covers": [
-          6233,
-          6234,
-          6235,
-          6236,
-          6237
-        ],
-        "status": "Preflight5/5 complete; disposition is not claim of implementation."
-      },
-      "latest_checkpoint": "4c45ccfd952726dc5781820c4cf28517b1b4cde3",
-      "url": "https://github.com/Otzaria/otzaria/commit/3b367843cbaaef5c52fd99338b0efb3deabb5267",
-      "note": "Evidence formatting repaired; no source-code mutation.",
-      "contents_note": "6273/6210 Ready with final evidence;6298ff8076;6112 unpub WIP due external ownership;4453 WIP2784e149, tests in progress, noPR.",
-      "latest_commit": "3624cdd5e90a966f8076804ae53e2837d62d883c",
-      "latest_url": "https://github.com/Otzaria/otzaria/commit/3624cdd5e90a966f8076804ae53e2837d62d883c"
+      "commit": "14d86fc781de968240b073900ca1c3b5f01fca4d",
+      "url": "https://github.com/Otzaria/otzaria/commit/14d86fc781de968240b073900ca1c3b5f01fca4d"
     },
     "worker_c": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
@@ -15373,10 +15381,10 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 19:52:21 UTC",
-    "managed_total": 62,
+    "as_of": "2026-11-29 19:53:31 UTC",
+    "managed_total": 63,
     "open_ready": 39,
-    "open_draft": 4,
+    "open_draft": 5,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
@@ -15399,6 +15407,11 @@
         "repo": "Otzaria/otzaria",
         "number": 6333,
         "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6334,
+        "head": "9cadd9a67cc331ab787291cd4ef1f0eb18025118"
       }
     ],
     "no_configured_checks": [
@@ -15773,13 +15786,14 @@
       "local_execution_claimed": false
     },
     "worker_b_6318": {
-      "head": "1c6a70d4bf1fa1db97fa2699c21ab768436de05d",
-      "status": "ModelWIP backed up;UI completion andcoverage inprogress;noPR",
+      "head": "44374f19cf67c26999db1ae8ddca7e695dea375b",
+      "status": "WIP: same-book two-tab text/PDF controls added; panel sliders and6289 integration in progress; no PR or local runtime claim",
       "tests_prepared": 19,
       "scope": "Separate per-tab sizes with independent clone/JSON/transfer; handle slider, zoom buttons and shortcuts; width6195 separate",
       "review": "C lifecycle review requested",
       "local_execution_claimed": false,
-      "head_prefix": "af7616b3"
+      "head_prefix": "af7616b3",
+      "files": 22
     },
     "worker_a_3200": {
       "issue": 3200,
@@ -17938,7 +17952,7 @@
     "note": "Preflight complete means an evidence-backed disposition or implementation plan, not that all issues have been fixed.",
     "additional_discovered": 15,
     "additional_triage_complete": true,
-    "total_unique_discovered": 242,
+    "total_unique_discovered": 243,
     "additional_triage_done": {
       "worker_b": 5,
       "worker_a": 5,
@@ -17948,7 +17962,9 @@
     "late_triage_completed": 3,
     "total_preflight_completed": 242,
     "late_pending": [],
-    "continuing_pending": [],
+    "continuing_pending": [
+      6328
+    ],
     "continuing_disposition_note": "All7newlyeligible issues have evidence-backed dispositions or active implementation plans; this does not mean they are fixed."
   },
   "seforim_pr_file_coverage": {
@@ -22651,9 +22667,10 @@
   },
   "latest_file_coverage": {
     "app": {
-      "as_of": "2026-11-29 19:49:34 UTC",
-      "count": 89,
-      "path": "docs/issue-evidence/batch-20261129/pr-file-coverage-live.json"
+      "as_of": "2026-11-29 19:54:24 UTC",
+      "count": 90,
+      "path": "docs/issue-evidence/batch-20261129/pr-file-coverage-live.json",
+      "incremental_pr": 6334
     },
     "website": {
       "as_of": "2026-11-29 19:49:34 UTC",
@@ -22856,10 +22873,20 @@
       "finding": "ReadingSettingsPanel handles TextBookTab only; CommentatorsTab/PdfCommentatorsTab fall back to TextSettingsTab without a book, so commentator slider dispatches global UpdateCommentatorsFontSize. Regular text with save policy off also stays global. Mapping local size vs default; width6195 kept separate.",
       "preflight_complete": true,
       "runtime_reproduction_claimed": false
+    },
+    "6328": {
+      "number": 6328,
+      "title": "[דיווח מהתוכנה] הדפסה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6328",
+      "comments": 1,
+      "owner": "worker_a",
+      "status": "new_research_comment_to_preflight",
+      "discovered_at": "2026-11-29 19:54:24 UTC",
+      "preflight_complete": false
     }
   },
   "live_issue_refresh": {
-    "as_of": "2026-11-29 17:57:46 UTC",
+    "as_of": "2026-11-29 19:54:24 UTC",
     "open_unassigned": 142,
     "pages": 2,
     "newly_discovered": [
@@ -22871,7 +22898,12 @@
       6317,
       6318
     ],
-    "known_issues_not_assumed_fixed": true
+    "known_issues_not_assumed_fixed": true,
+    "unassigned_open_total": 127,
+    "new_unpreflighted": [
+      6328
+    ],
+    "existing_dispositions_preserved": true
   },
   "shared_ci_support_updates": {
     "printing_export": {
