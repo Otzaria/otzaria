@@ -161,6 +161,7 @@ class PluginBridgeHandler {
       method == 'network.download' ||
       method == 'network.fetchFile' ||
       method == 'fs.extractZip' ||
+      method == 'fs.extractZstd' ||
       // כמו extractZip: תיקייה גדולה שנעה בין כרכי דיסק שונים נופלת להעתקה
       // רקורסיבית (ראה PluginFsService.moveEntry), שיכולה לארוך זמן.
       method == 'fs.moveEntry' ||

@@ -778,6 +778,29 @@ export type NetworkFetchStreamChunk =
       body: string;
     };
 
+/** מ-0.9.99: חילוץ zstd בדסקטופ בלבד, תחת הרשאת fs.folder_access. */
+export interface FsExtractZstdParams {
+  srcPath: string;
+  /** תיקיית האב קיימת והנתיב בתוך תיקייה מאושרת. */
+  destPath: string;
+  /** SHA-256 של הפלט הפרוס, 64 תווי hex. */
+  expectedSha256?: string;
+  /** מחיקת המקור רק אחרי פרסום מוצלח; ברירת מחדל false. */
+  deleteSource?: boolean;
+  /** אישור החלפת קובץ רגיל קיים; ברירת מחדל false. */
+  overwrite?: boolean;
+  /** מספר שלם חיובי; ברירת המחדל והתקרה הן 2 GiB. */
+  maxOutputBytes?: number;
+}
+
+export interface FsExtractZstdResult {
+  path: string;
+  size: number;
+  sha256: string;
+  /** false גם כשמחיקת המקור נכשלה או שהוא השתנה; הפלט המוכן נשמר. */
+  sourceDeleted: boolean;
+}
+
 /**
  * הגדרות פתיחת טאב חיפוש (`reader.openSearchTab` → `settings`).
  * תת-קבוצה של פרמטרי `search.query`; הערכים החוקיים מ-`search.getOptions`.
@@ -2919,6 +2942,7 @@ export type OtzariaMethod =
   | 'ui.setTabInfo'
   | 'ui.setFullscreen'
   | 'fs.extractZip'
+  | 'fs.extractZstd'
   | 'fs.deleteFile'
   | 'fs.pickUserFile'
   | 'fs.resolveFileUrl'
@@ -3069,6 +3093,12 @@ export interface OtzariaGlobal {
     method: 'reader.getSectionTextMap',
     payload: GetSectionTextMapArgs
   ): Promise<OtzariaResponse<SectionTextMapResult>>;
+
+  /** חילוץ מאומת ושמירה אטומית ב-Windows/macOS/Linux; מ-0.9.99. */
+  call(
+    method: 'fs.extractZstd',
+    payload: FsExtractZstdParams
+  ): Promise<OtzariaResponse<FsExtractZstdResult>>;
 
   /** בקשת HTTP שמזרימה כותרות ומקטעי גוף עם הגעתם. */
   call(

@@ -7,7 +7,17 @@ import 'package:archive/archive_io.dart';
 import 'package:path/path.dart' as p;
 import 'package:otzaria/plugins/services/plugin_path_safety.dart';
 import 'package:otzaria/plugins/utils/plugin_executable_files.dart';
+import 'package:otzaria/utils/file/atomic_file_publication.dart';
 import 'package:otzaria/utils/file/zip_entry_io.dart';
+import 'package:otzaria/utils/file/zstd_stream_extractor.dart';
+import 'package:seforim_library_updater/seforim_library_updater.dart';
+
+typedef PluginZstdExtractor = Future<FileExtractionResult> Function(
+  String source,
+  String output, {
+  required int maxOutputBytes,
+  bool Function()? isCancelled,
+});
 
 /// רשומה במרחב הפרטי של תוסף — קובץ או תיקייה, עם נתיב **יחסי** לשורש בלבד.
 /// הנתיב המוחלט אינו נחשף לתוסף (הוא מכיל את שם המשתמש במערכת).
@@ -54,6 +64,11 @@ class PluginFsService {
   // משותף לכל המופעים ב-isolate הקורא: כותבים מקבילים עלולים לערבב קובץ.
   static Future<void> _extractionQueue = Future.value();
 
+  static const maxZstdOutputBytes = 2 * 1024 * 1024 * 1024;
+  static bool get supportsZstdExtraction =>
+      Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+  final PluginZstdExtractor _zstdExtractor;
+
   /// תקרת הגודל הכולל (לא דחוס) שמותר לחלץ. חילוץ שחורג ממנה נקטע
   /// ב-`error.too_large` — הגנת zip bomb (ארכיון דחוס קטן שמתרחב לגיגה-בייטים).
   final int maxUncompressedBytes;
@@ -83,7 +98,166 @@ class PluginFsService {
     this.maxTransferBytes = 10 * 1024 * 1024,
     this.maxWorkspaceEntries = 10000,
     this.maxWorkspaceDepth = 32,
-  });
+    PluginZstdExtractor? zstdExtractor,
+  }) : _zstdExtractor =
+           zstdExtractor ?? ZstdStreamExtractor.extractVerifiedToFile;
+
+  /// מחלץ מסגרת zstd רגילה לקובץ זמני ומפרסם רק אחרי אימות הגודל וה-hash.
+  /// אין תמיכה במילון מותאם. הפרסום האטומי הקיים נתמך בדסקטופ בלבד.
+  ///
+  /// הקורא מאשר את שני הנתיבים דרך [checkPath]; [checkAccess] מלווה גם את
+  /// ההמתנה בתור, פענוח הזרם וגבול הפרסום, כדי ש-reload או ביטול הרשאה לא
+  /// ישאירו כתיבה פעילה. פלט זמני נמחק בכשל; יעד קיים אינו נפגע.
+  /// [deleteSource] מופעל רק לאחר פרסום מוצלח. כשל מחיקה או מקור שהשתנה
+  /// בינתיים משאירים את הפלט התקין ומוחזרים בתור sourceDeleted: false.
+  Future<Map<String, dynamic>> extractZstd(
+    String srcPath,
+    String destPath, {
+    String? expectedSha256,
+    bool deleteSource = false,
+    bool overwrite = false,
+    int? maxOutputBytes,
+    void Function()? checkAccess,
+    Future<void> Function(String path)? checkPath,
+  }) async {
+    if (!supportsZstdExtraction) {
+      throw Exception(
+        'error.unsupported: atomic zstd extraction requires desktop',
+      );
+    }
+    final limit = maxOutputBytes ?? maxZstdOutputBytes;
+    if (srcPath.trim().isEmpty ||
+        destPath.trim().isEmpty ||
+        limit <= 0 ||
+        limit > maxZstdOutputBytes ||
+        (expectedSha256 != null &&
+            !RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(expectedSha256))) {
+      throw Exception(
+        'error.invalid_params: invalid zstd extraction arguments',
+      );
+    }
+    final parts = p.split(p.normalize(destPath));
+    for (var i = 0; i < parts.length; i++) {
+      rejectPluginExecutable(parts[i], isDirectory: i < parts.length - 1);
+    }
+    final result = _extractionQueue.then((_) async {
+      checkAccess?.call();
+      await checkPath?.call(srcPath);
+      await checkPath?.call(destPath);
+      checkAccess?.call();
+      final source = File(await File(srcPath).resolveSymbolicLinks());
+      final requested = File(destPath).absolute;
+      final parent = await requested.parent.resolveSymbolicLinks();
+      final destination = File(p.join(parent, p.basename(requested.path)));
+      final sourceStat = await source.stat();
+      final destinationType = await FileSystemEntity.type(
+        destination.path,
+        followLinks: false,
+      );
+      if (sourceStat.type != FileSystemEntityType.file) {
+        throw Exception('error.invalid_params: source must be a regular file');
+      }
+      if (p.equals(source.path, destination.path) ||
+          (destinationType == FileSystemEntityType.file &&
+              await FileSystemEntity.identical(
+                source.path,
+                destination.path,
+              ))) {
+        throw Exception(
+          'error.invalid_params: source and destination must differ',
+        );
+      }
+      if (destinationType != FileSystemEntityType.notFound &&
+          (!overwrite || destinationType != FileSystemEntityType.file)) {
+        throw Exception(
+          'error.invalid_params: target exists or is not a regular file',
+        );
+      }
+      for (final part in p.split(parent)) {
+        rejectPluginExecutable(part, isDirectory: true);
+      }
+      rejectPluginExecutable(destination.path);
+
+      Future<void> verifyPaths() async {
+        checkAccess?.call();
+        await checkPath?.call(source.path);
+        await checkPath?.call(destination.path);
+        checkAccess?.call();
+      }
+
+      bool cancelled() {
+        checkAccess?.call();
+        return false;
+      }
+
+      await verifyPaths();
+      late FileExtractionResult extracted;
+      await publishFileAtomically(
+        target: DesktopSaveTarget(
+          path: destination.path,
+          overwriteApproved: overwrite,
+        ),
+        isCancelled: cancelled,
+        producer: (stagingPath) async {
+          await verifyPaths();
+          try {
+            extracted = await _zstdExtractor(
+              source.path,
+              stagingPath,
+              maxOutputBytes: limit,
+              isCancelled: cancelled,
+            );
+          } on ZstdOutputLimitExceeded {
+            throw Exception('error.too_large: zstd output exceeds limit');
+          } on FormatException {
+            throw Exception('error.invalid_archive: invalid zstd stream');
+          }
+          await verifyPaths();
+          if (expectedSha256 != null &&
+              extracted.sha256 != expectedSha256.toLowerCase()) {
+            throw Exception('error.hash_mismatch: extracted SHA-256 differs');
+          }
+        },
+      );
+
+      var sourceDeleted = false;
+      if (deleteSource) {
+        await verifyPaths();
+        // קוראים מהנתיב הקנוני, אבל מנקים רק את הרשומה שהמשתמש בחר.
+        // File.delete מסיר קישור סמלי עצמו, בלי למחוק את הארכיון המקושר.
+        final selectedSource = File(srcPath).absolute;
+        await checkPath?.call(selectedSource.path);
+        checkAccess?.call();
+        try {
+          final resolved = await selectedSource.resolveSymbolicLinks();
+          final current = await selectedSource.stat();
+          checkAccess?.call();
+          if (p.equals(resolved, source.path) &&
+              current.type == FileSystemEntityType.file &&
+              current.size == sourceStat.size &&
+              current.modified == sourceStat.modified &&
+              current.changed == sourceStat.changed) {
+            await selectedSource.delete();
+            sourceDeleted = true;
+          }
+        } on FileSystemException {
+          // הפרסום כבר הצליח; כשל ניקוי אינו הופך קובץ שלם לפלט חלקי.
+        }
+      }
+      checkAccess?.call();
+      return <String, dynamic>{
+        'path': destination.path,
+        'size': extracted.bytesWritten,
+        'sha256': extracted.sha256,
+        'sourceDeleted': sourceDeleted,
+      };
+    });
+    _extractionQueue = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return result;
+  }
 
   /// מחלצת את ארכיון ה-ZIP שב-[zipPath] אל [destFolder].
   ///
