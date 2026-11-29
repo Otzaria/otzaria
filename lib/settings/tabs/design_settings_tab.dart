@@ -146,8 +146,16 @@ class DesignSettingsTab extends StatelessWidget {
       ],
     ),
     SettingsSearchEntry(
+      id: 'design.layout.pdf_sidebar_mode',
+      title: 'פתיחת חלונית הניווט בקובצי PDF',
+      subtitle: 'ברירת מחדל לפתיחת PDF חדשה; חיפוש ושחזור כרטיסיות נשמרים',
+      tab: SettingsTab.design,
+      cardId: 'design.layout',
+      keywords: ['pdf', 'ניווט', 'כותרות', 'תצוגת ספר', 'סרגל צד'],
+    ),
+    SettingsSearchEntry(
       id: 'design.layout.sidebar_mode',
-      title: 'פתיחת חלונית הניווט בפתיחת ספר',
+      title: 'פתיחת חלונית הניווט בספרי טקסט',
       subtitle: 'חלונית הניווט בין כותרות',
       tab: SettingsTab.design,
       cardId: 'design.layout',
@@ -470,9 +478,10 @@ class DesignSettingsTab extends StatelessWidget {
                   title: context.settingsText('חלוניות עזר'),
                   children: [
                     SettingsSwitchTile(
+                      key: const ValueKey('default-text-sidebar-open'),
                       rtlIcon: FluentIcons.panel_left_24_regular,
                       title: context.settingsText(
-                        'פתיחת חלונית הניווט בפתיחת ספר',
+                        'פתיחת חלונית הניווט בספרי טקסט',
                       ),
                       subtitle: context.settingsText(
                         state.defaultSidebarOpen
@@ -485,6 +494,20 @@ class DesignSettingsTab extends StatelessWidget {
                           UpdateDefaultSidebarOpen(value),
                         );
                       },
+                    ),
+                    SettingsSwitchTile(
+                      key: const ValueKey('default-pdf-sidebar-open'),
+                      rtlIcon: FluentIcons.panel_left_24_regular,
+                      title: context.settingsText(
+                        'פתיחת חלונית הניווט בקובצי PDF',
+                      ),
+                      subtitle: context.settingsText(
+                        'ברירת מחדל לפתיחת PDF חדשה; חיפוש ושחזור כרטיסיות נשמרים',
+                      ),
+                      value: state.defaultPdfSidebarOpen,
+                      onChanged: (value) => context.read<SettingsBloc>().add(
+                        UpdateDefaultPdfSidebarOpen(value),
+                      ),
                     ),
                     SettingsSwitchTile(
                       rtlIcon: FluentIcons.panel_right_24_regular,

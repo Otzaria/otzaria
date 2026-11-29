@@ -198,6 +198,7 @@ class BookOpenCoordinator {
     final shouldOpenLeftPane = shouldAutoOpenReadingLeftPane(
       screenWidth: layoutWidth?.call(),
       hasSearchText: searchQuery.isNotEmpty,
+      isPdf: book is PdfBook,
     );
     final savedViewMode = PageShapeSettingsManager.getViewModePreference(
       book.title,

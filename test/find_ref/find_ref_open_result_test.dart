@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,8 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/core/focus_repository.dart';
+import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/data/data_providers/cache_database_holder.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/find_ref/find_ref_preference_store.dart';
 import 'package:otzaria/find_ref/bloc/find_ref_bloc.dart';
@@ -33,6 +36,8 @@ import 'package:otzaria/tabs/models/resolving_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
+import 'package:otzaria/utils/file/page_converter.dart';
+import 'package:otzaria/utils/file/page_map_builder.dart';
 import 'package:provider/provider.dart';
 
 import '../helpers/memory_settings_cache.dart';
@@ -192,6 +197,20 @@ Library _libraryWith(List<Book> books) {
   library.subCategories.add(category);
   category.books.addAll(books);
   return library;
+}
+
+class _NavigationTractate extends TextBook {
+  _NavigationTractate(Category category)
+    : super(id: 3, title: 'ברכות', category: category, categoryId: 10);
+
+  @override
+  Future<List<TocEntry>> get tableOfContents async {
+    final root = TocEntry(text: 'ברכות', index: 0);
+    root.children = [
+      TocEntry(text: 'דף ב.', index: 3, level: 2, parent: root),
+    ];
+    return [root];
+  }
 }
 
 Future<OpenedTab> _openResult(
@@ -784,6 +803,105 @@ void main() {
     // #5905: גם בטאב הטקסט החלופי היעד נבחר.
     expect(fallback.linkSelectedLine, 0);
   });
+
+  for (final pdfOpen in [false, true]) {
+    testWidgets('איתור שממופה לבבלי PDF משתמש בהעדפת PDF: $pdfOpen', (
+      tester,
+    ) async {
+      final previousSettings = {
+        for (final key in [
+          SettingsRepository.keyTalmudBavliOpenFormat,
+          SettingsRepository.keyDefaultSidebarOpen,
+          SettingsRepository.keyDefaultPdfSidebarOpen,
+        ])
+          key: Settings.getValue<dynamic>(key),
+      };
+      final previousRoot = AppPaths.cachedDataRootPath;
+      final temp = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('find_ref_pdf_navigation'),
+      ))!;
+      AppPaths.debugOverrideDataRootPath(temp.path);
+      addTearDown(() async {
+        pdfAnchorsReaderForTesting = null;
+        await CacheDatabaseHolder.instance.close();
+        AppPaths.debugOverrideDataRootPath(previousRoot);
+        await temp.delete(recursive: true);
+        for (final entry in previousSettings.entries) {
+          await Settings.setValue(entry.key, entry.value);
+        }
+      });
+      await Settings.setValue(
+        SettingsRepository.keyTalmudBavliOpenFormat,
+        'pdf',
+      );
+      await Settings.setValue(
+        SettingsRepository.keyDefaultSidebarOpen,
+        !pdfOpen,
+      );
+      await Settings.setValue(
+        SettingsRepository.keyDefaultPdfSidebarOpen,
+        pdfOpen,
+      );
+      final library = Library(categories: []);
+      final bavli = Category(
+        title: 'תלמוד בבלי',
+        description: '',
+        shortDescription: '',
+        order: 0,
+        subCategories: [],
+        books: [],
+        parent: library,
+      );
+      final seder = Category(
+        title: 'סדר זרעים',
+        description: '',
+        shortDescription: '',
+        order: 0,
+        subCategories: [],
+        books: [],
+        parent: bavli,
+      );
+      library.subCategories.add(bavli);
+      bavli.subCategories.add(seder);
+      seder.books.add(_NavigationTractate(seder));
+      bavli.books.add(
+        PdfBook(
+          title: 'ברכות',
+          path: '/books/תלמוד בבלי/navigation-$pdfOpen.pdf',
+          category: bavli,
+        ),
+      );
+      pdfAnchorsReaderForTesting = (_) async => [
+        (page: 1, ref: normalizeRef('ברכות')),
+        (page: 2, ref: normalizeRef('ברכות/דף ב.')),
+      ];
+      final tab = await _openResult(
+        tester,
+        library: library,
+        result: const DbReferenceResult(
+          title: 'ברכות',
+          reference: 'ברכות דף ב',
+          segment: 3,
+          bookId: 3,
+        ),
+      ) as ResolvingTab;
+      addTearDown(tab.dispose);
+      expect((tab.fallbackTab as TextBookTab).blocState.showLeftPane, !pdfOpen);
+      final pdf =
+          (await tester.runAsync(() async {
+                // המטמון נקרא במיפוי האמיתי, ולכן גם ה-Future נוצר מחוץ ל-FakeAsync.
+                DataRepository.instance.library = Future.value(library);
+                await DataRepository.instance.library;
+                return tab.ensureResolved();
+              }))!
+              as PdfBookTab;
+      addTearDown(pdf.dispose);
+      expect(pdf.pageNumber, 2);
+      expect(pdf.showLeftPane.value, pdfOpen);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+  }
 
   // #2696: Enter שממתין לתוצאות פותח באותו פריים שהרשימה נבנית לראשונה;
   // טעינת מפרשים לדיאלוג שנסגר מתחרה בטעינת הספר.

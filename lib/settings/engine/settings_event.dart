@@ -247,6 +247,15 @@ class UpdateDefaultSidebarOpen extends SettingsEvent {
   List<Object?> get props => [defaultSidebarOpen];
 }
 
+class UpdateDefaultPdfSidebarOpen extends SettingsEvent {
+  final bool defaultPdfSidebarOpen;
+
+  const UpdateDefaultPdfSidebarOpen(this.defaultPdfSidebarOpen);
+
+  @override
+  List<Object?> get props => [defaultPdfSidebarOpen];
+}
+
 class UpdateDefaultCommentaryOpen extends SettingsEvent {
   final bool defaultCommentaryOpen;
 

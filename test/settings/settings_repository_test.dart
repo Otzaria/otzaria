@@ -6,6 +6,7 @@ import 'package:otzaria/shortcuts/shortcut_validator.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+
 import '../unit/mocks/mock_settings_wrapper.mocks.dart';
 
 void main() {
@@ -484,6 +485,14 @@ void main() {
             defaultValue: null,
           ),
         ).thenReturn(20.0);
+
+        // העדפת PDF כבר הופרדה, ולכן גם הגירת הניווט אינה כותבת.
+        when(
+          mockSettingsWrapper.getValue<bool?>(
+            SettingsRepository.keyDefaultPdfSidebarOpen,
+            defaultValue: null,
+          ),
+        ).thenReturn(false);
 
         // Setup mock to return values for loadSettings
         when(

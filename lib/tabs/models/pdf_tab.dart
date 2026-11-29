@@ -233,7 +233,10 @@ class PdfBookTab extends OpenedTab {
 
   /// משחזר כרטיסייה בפורמט הקיים, כולל שמירות ללא נתוני ספר מקוננים.
   factory PdfBookTab.fromJson(Map<String, dynamic> json) {
-    final bool shouldOpenLeftPane = resolveRestoredReadingLeftPaneState(json);
+    final bool shouldOpenLeftPane = resolveRestoredReadingLeftPaneState(
+      json,
+      isPdf: true,
+    );
 
     final PdfBook restoredBook = json['book'] != null
         ? Book.fromJson(Map<String, dynamic>.from(json['book'])) as PdfBook

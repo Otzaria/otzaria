@@ -16,6 +16,7 @@ import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
+
 import '../helpers/memory_settings_cache.dart';
 import '../unit/mocks/mock_settings_repository.mocks.dart';
 
@@ -54,6 +55,7 @@ void main() {
       'indexUpdateMode': IndexUpdateMode.libraryOnly,
       'defaultContinuousReadingMode': true,
       'defaultSidebarOpen': true,
+      'defaultPdfSidebarOpen': false,
       'defaultCommentaryOpen': true,
       'sidebarWidth': 300.0,
       'facetFilteringWidth': 235.0,
@@ -214,6 +216,8 @@ void main() {
             defaultContinuousReadingMode:
                 mockSettings['defaultContinuousReadingMode'] as bool,
             defaultSidebarOpen: mockSettings['defaultSidebarOpen'] as bool,
+            defaultPdfSidebarOpen:
+                mockSettings['defaultPdfSidebarOpen'] as bool,
             defaultCommentaryOpen:
                 mockSettings['defaultCommentaryOpen'] as bool,
             sidebarWidth: mockSettings['sidebarWidth'] as double,

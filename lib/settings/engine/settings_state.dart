@@ -61,6 +61,7 @@ class SettingsState extends Equatable {
   /// ספרים שתומכים בכך בלבד (תנ"ך ותלמוד); בשאר הספרים אין לה השפעה.
   final bool defaultContinuousReadingMode;
   final bool defaultSidebarOpen;
+  final bool defaultPdfSidebarOpen;
   final bool defaultCommentaryOpen;
   final double sidebarWidth;
   final double facetFilteringWidth;
@@ -177,6 +178,7 @@ class SettingsState extends Equatable {
     this.indexPdfBooks = true,
     this.defaultContinuousReadingMode = false,
     required this.defaultSidebarOpen,
+    this.defaultPdfSidebarOpen = false,
     required this.defaultCommentaryOpen,
     required this.sidebarWidth,
     required this.facetFilteringWidth,
@@ -251,6 +253,7 @@ class SettingsState extends Equatable {
       indexUpdateMode: IndexUpdateMode.all,
       defaultContinuousReadingMode: false,
       defaultSidebarOpen: false,
+      defaultPdfSidebarOpen: false,
       defaultCommentaryOpen: false,
       sidebarWidth: 300,
       facetFilteringWidth: 235,
@@ -304,6 +307,7 @@ class SettingsState extends Equatable {
     bool? defaultRemovePunctuation,
     bool? defaultContinuousReadingMode,
     bool? defaultSidebarOpen,
+    bool? defaultPdfSidebarOpen,
     bool? defaultCommentaryOpen,
     double? sidebarWidth,
     double? facetFilteringWidth,
@@ -396,6 +400,8 @@ class SettingsState extends Equatable {
       defaultContinuousReadingMode:
           defaultContinuousReadingMode ?? this.defaultContinuousReadingMode,
       defaultSidebarOpen: defaultSidebarOpen ?? this.defaultSidebarOpen,
+      defaultPdfSidebarOpen:
+          defaultPdfSidebarOpen ?? this.defaultPdfSidebarOpen,
       defaultCommentaryOpen:
           defaultCommentaryOpen ?? this.defaultCommentaryOpen,
       sidebarWidth: sidebarWidth ?? this.sidebarWidth,
@@ -503,6 +509,7 @@ class SettingsState extends Equatable {
     indexPdfBooks,
     defaultContinuousReadingMode,
     defaultSidebarOpen,
+    defaultPdfSidebarOpen,
     defaultCommentaryOpen,
     sidebarWidth,
     facetFilteringWidth,

@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/cache_database_holder.dart';
+import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
@@ -17,6 +19,11 @@ import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/history/bloc/history_state.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/models/links.dart';
+import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/utils/in_book_search_routing.dart';
+import 'package:otzaria/search/utils/index_freshness_warner.dart';
+import 'package:otzaria/search/utils/search_result_opener.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -42,6 +49,12 @@ class _RecordingTabsBloc extends Fake implements TabsBloc {
 
   @override
   void add(TabsEvent event) => added.add(event);
+}
+
+/// בדיקת מדיניות הפתיחה אינה מפעילה בדיקת טריות של אינדקס החיפוש.
+class _IndexingProvider extends Fake implements TantivyDataProvider {
+  @override
+  final isIndexing = ValueNotifier(true);
 }
 
 class _MemoryTabsRepository extends TabsRepository {
@@ -191,6 +204,134 @@ void main() {
   }
 
   group('openLibraryBookPerTalmudBavliFormat', () {
+    for (final pdfOpen in [false, true]) {
+      for (final width in [411.0, 1400.0]) {
+        testWidgets(
+          'בבלי מספרייה, קישור וחיפוש משתמש בהעדפת PDF לאחר מיפוי: $pdfOpen, $width',
+          (tester) async {
+            final provider = _IndexingProvider();
+            IndexFreshnessWarner.instance.providerResolver = () => provider;
+            addTearDown(() {
+              IndexFreshnessWarner.instance.resetForTesting();
+              provider.isIndexing.dispose();
+            });
+            tester.view
+              ..physicalSize = Size(width, 900)
+              ..devicePixelRatio = 1;
+            addTearDown(tester.view.reset);
+            final built = _buildLibrary(suffix: '-navigation-$pdfOpen-$width');
+            // הקשר ה-Bloc נבנה לפני הפעלת המרת PDF.
+            expect(await run(tester, built.text, 0), isFalse);
+
+            // קטלוג, מיפוי וניקוי נוצרו באותו אזור אמיתי: Future שמור
+            // מ-FakeAsync אינו יכול להתקדם בזמן שהבדיקה ממתינה ל-I/O.
+            await tester.runAsync(() async {
+              final opened = <OpenedTab>[];
+              try {
+                await Settings.setValue(
+                  SettingsRepository.keyTalmudBavliOpenFormat,
+                  'pdf',
+                );
+                await Settings.setValue(
+                  SettingsRepository.keyDefaultSidebarOpen,
+                  !pdfOpen,
+                );
+                await Settings.setValue(
+                  SettingsRepository.keyDefaultPdfSidebarOpen,
+                  pdfOpen,
+                );
+                DataRepository.instance.library = Future.value(built.library);
+                await DataRepository.instance.library;
+                pdfAnchorsReaderForTesting = (_) async => [
+                  (page: 1, ref: 'ברכות'),
+                  (page: 2, ref: 'ברכות/דף ב.'),
+                  (page: 3, ref: 'ברכות/דף ב:'),
+                ].map((a) => (page: a.page, ref: normalizeRef(a.ref))).toList();
+
+                expect(
+                  await openLibraryBookPerTalmudBavliFormat(
+                    capturedContext,
+                    built.text,
+                    16,
+                  ),
+                  isTrue,
+                );
+                final libraryTab =
+                    (tabsBloc.added.single as OpenOrFocusTab).tab
+                        as ResolvingTab;
+                opened.add(libraryTab);
+                expect(
+                  (libraryTab.fallbackTab as TextBookTab)
+                      .blocState
+                      .showLeftPane,
+                  width > 600 && !pdfOpen,
+                );
+                final libraryPdf =
+                    await libraryTab.ensureResolved() as PdfBookTab;
+                opened.add(libraryPdf);
+                expect(libraryPdf.pageNumber, 3);
+                expect(libraryPdf.showLeftPane.value, width > 600 && pdfOpen);
+
+                // ללא context רוחב החלון הוא תצוגת התהליך; בודקים קישור במסך רחב.
+                if (width == 1400) {
+                  final linkTab = await buildLinkTargetTab(
+                    Link(
+                      heRef: 'ברכות דף ב:',
+                      index1: 1,
+                      path2: 'ברכות',
+                      index2: 17,
+                      targetCategoryId: 10,
+                      connectionType: 'מקור',
+                    ),
+                  ) as ResolvingTab;
+                  opened.add(linkTab);
+                  final pdf = await linkTab.ensureResolved() as PdfBookTab;
+                  opened.add(pdf);
+                  expect(pdf.pageNumber, 3);
+                  expect(pdf.showLeftPane.value, pdfOpen);
+                }
+
+                final search = await openSearchResultInReader(
+                  capturedContext,
+                  resolvedBook: built.text,
+                  title: 'ברכות',
+                  reference: 'ברכות דף ב:',
+                  segment: 16,
+                  isPdf: false,
+                  filePath: '',
+                  searchText: '',
+                  searchOptions: const {},
+                  alternativeWords: const {},
+                  spacingValues: const {},
+                  inBook: const InBookSearchParameters(
+                    searchMode: SearchMode.exact,
+                    distance: 0,
+                  ),
+                ) as ResolvingTab;
+                opened.add(search);
+                final pdf = await search.ensureResolved() as PdfBookTab;
+                opened.add(pdf);
+                expect(pdf.pageNumber, 3);
+                expect(
+                  pdf.showLeftPane.value,
+                  pdfOpen,
+                  reason: 'סוג היעד לאחר המיפוי קובע, גם כשהתוצאה הייתה טקסט',
+                );
+              } finally {
+                for (final tab in opened.reversed) {
+                  tab.dispose();
+                }
+                pdfAnchorsReaderForTesting = null;
+                await CacheDatabaseHolder.instance.close();
+              }
+            });
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
+      }
+    }
+
     testWidgets('הגדרת PDF: מסכת טקסט בלי מיקום נפתחת כ-PDF בדף 1', (
       tester,
     ) async {

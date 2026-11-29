@@ -9,6 +9,7 @@ import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' show HolyNameStyle;
 import 'package:crypto/crypto.dart';
+
 import 'dart:convert';
 
 class SettingsRepository {
@@ -54,6 +55,7 @@ class SettingsRepository {
   static const String keyTextDisplayPolicy = 'key-text-display-policy';
   static const String keyContinuousReadingMode = 'key-continuous-reading-mode';
   static const String keyDefaultSidebarOpen = 'key-default-sidebar-open';
+  static const String keyDefaultPdfSidebarOpen = 'key-default-pdf-sidebar-open';
   static const String keyDefaultCommentaryOpen = 'key-default-commentary-open';
 
   /// CSV של סוגי הקישורים המוצגים בפאנל הקישורים. ריק = הכל מוצג, כדי שסוג
@@ -336,6 +338,7 @@ class SettingsRepository {
     keyTextDisplayPolicy,
     keyContinuousReadingMode,
     keyDefaultSidebarOpen,
+    keyDefaultPdfSidebarOpen,
     keyDefaultCommentaryOpen,
     keySelectedLinkTypes,
     keySidebarWidth,
@@ -451,6 +454,7 @@ class SettingsRepository {
     await _initializeDefaultsIfNeeded();
     await _migrateSearchResultsFontSize();
     await _migratePinSidebar();
+    await _migratePdfSidebarDefault();
     await removeUnrecognizedShortcuts();
     return readSettings();
   }
@@ -555,6 +559,13 @@ class SettingsRepository {
       'defaultSidebarOpen': _settings.getValue<bool>(
         keyDefaultSidebarOpen,
         defaultValue: false,
+      ),
+      'defaultPdfSidebarOpen': _settings.getValue<bool>(
+        keyDefaultPdfSidebarOpen,
+        defaultValue: _settings.getValue<bool>(
+          keyDefaultSidebarOpen,
+          defaultValue: false,
+        ),
       ),
       'defaultCommentaryOpen': _settings.getValue<bool>(
         keyDefaultCommentaryOpen,
@@ -951,7 +962,13 @@ class SettingsRepository {
   }
 
   Future<void> updateDefaultSidebarOpen(bool value) async {
+    await _migratePinSidebar();
+    await _migratePdfSidebarDefault();
     await _settings.setValue(keyDefaultSidebarOpen, value);
+  }
+
+  Future<void> updateDefaultPdfSidebarOpen(bool value) async {
+    await _settings.setValue(keyDefaultPdfSidebarOpen, value);
   }
 
   Future<void> updateDefaultCommentaryOpen(bool value) async {
@@ -1436,6 +1453,19 @@ class SettingsRepository {
     if (pinned == null) return;
     if (pinned) await _settings.setValue(keyDefaultSidebarOpen, true);
     await _settings.remove(legacyKey);
+  }
+
+  /// PDF יורש את ההעדפה הקיימת פעם אחת, לפני שינוי ההעדפה של ספרי הטקסט.
+  Future<void> _migratePdfSidebarDefault() async {
+    final saved = _settings.getValue<bool?>(
+      keyDefaultPdfSidebarOpen,
+      defaultValue: null,
+    );
+    if (saved != null) return;
+    await _settings.setValue(
+      keyDefaultPdfSidebarOpen,
+      _settings.getValue<bool>(keyDefaultSidebarOpen, defaultValue: false),
+    );
   }
 
   /// Write all default settings to persistent storage

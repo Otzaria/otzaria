@@ -43,15 +43,24 @@ bool isCompactReadingLayout({double? screenWidth}) {
   return effectiveWidth < LayoutBreakpoints.compact;
 }
 
+/// PDF ללא העדפה נפרדת יורש את ההגדרה הישנה עד למיגרציה.
+bool defaultReadingLeftPaneOpen({bool isPdf = false}) {
+  if (isPdf) {
+    final saved = Settings.getValue<bool>('key-default-pdf-sidebar-open');
+    if (saved != null) return saved;
+  }
+  return Settings.getValue<bool>('key-default-sidebar-open') ?? false;
+}
+
 /// [hasSearchText] — טאב חדש שנפתח מחיפוש. אתחול הקורא אינו מחליט זאת שוב:
 /// הוא רץ גם בשחזור טאב, ושם קובע המצב השמור (issue #4126).
 bool shouldAutoOpenReadingLeftPane({
   double? screenWidth,
   bool hasSearchText = false,
+  bool isPdf = false,
 }) {
   final isDefaultOpen =
-      hasSearchText ||
-      (Settings.getValue<bool>('key-default-sidebar-open') ?? false);
+      hasSearchText || defaultReadingLeftPaneOpen(isPdf: isPdf);
   if (!isDefaultOpen) {
     return false;
   }
@@ -62,11 +71,12 @@ bool shouldAutoOpenReadingLeftPane({
 bool resolveRestoredReadingLeftPaneState(
   Map<String, dynamic> json, {
   double? screenWidth,
+  bool isPdf = false,
 }) {
   final savedShowLeftPane = json['showLeftPane'];
   if (savedShowLeftPane is bool) {
     return savedShowLeftPane;
   }
 
-  return shouldAutoOpenReadingLeftPane(screenWidth: screenWidth);
+  return shouldAutoOpenReadingLeftPane(screenWidth: screenWidth, isPdf: isPdf);
 }

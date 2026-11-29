@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/utils/ui/reading_left_pane_policy.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
@@ -183,6 +184,7 @@ Future<OpenedTab> buildLinkTargetTab(Link link) async {
       book: target.pdfBook,
       pageNumber: page,
       dedupeKey: dedupeKey,
+      openLeftPane: shouldAutoOpenReadingLeftPane(isPdf: true),
       requiresStableLayout: true,
     ),
   );
@@ -272,6 +274,10 @@ Future<bool> openLibraryBookPerTalmudBavliFormat(
         book: target.pdfBook,
         pageNumber: page,
         dedupeKey: key,
+        openLeftPane: shouldAutoOpenReadingLeftPane(
+          screenWidth: coordinator.layoutWidth?.call(),
+          isPdf: true,
+        ),
         requiresStableLayout: true,
       ),
     ),

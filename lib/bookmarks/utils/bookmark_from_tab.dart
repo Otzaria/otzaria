@@ -173,7 +173,10 @@ Future<Bookmark?> bookmarkFromReadingTab(
 /// ונגזר ממנו PdfCommentatorsTab/CommentatorsTab; אחרת — טאב הספר עצמו.
 /// [screenWidth] — רוחב החלון הפותח (ראה [readingLayoutWidthOf]).
 OpenedTab tabFromBookmark(Bookmark bookmark, {double? screenWidth}) {
-  final openLeftPane = shouldAutoOpenReadingLeftPane(screenWidth: screenWidth);
+  final openLeftPane = shouldAutoOpenReadingLeftPane(
+    screenWidth: screenWidth,
+    isPdf: bookmark.book is PdfBook,
+  );
   if (bookmark.targetKind == BookmarkTargetKind.commentators) {
     if (bookmark.book is PdfBook) {
       final sourceTab = PdfBookTab(
@@ -185,14 +188,12 @@ OpenedTab tabFromBookmark(Bookmark bookmark, {double? screenWidth}) {
       return PdfCommentatorsTab(sourceTab: sourceTab);
     }
 
-    final sourceTab =
-        OpenedTab.fromBook(
-              bookmark.book,
-              bookmark.index,
-              commentators: bookmark.commentatorsToShow,
-              openLeftPane: openLeftPane,
-            )
-            as TextBookTab;
+    final sourceTab = OpenedTab.fromBook(
+      bookmark.book,
+      bookmark.index,
+      commentators: bookmark.commentatorsToShow,
+      openLeftPane: openLeftPane,
+    ) as TextBookTab;
     return CommentatorsTab(sourceTab: sourceTab)
       ..applyBookSelection = false
       ..selectedCommentators = List.of(bookmark.commentatorsToShow);

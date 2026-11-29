@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/utils/cross_line_result.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -57,11 +56,12 @@ Future<OpenedTab?> openSearchResultInReader(
   bool markResultLine = true,
 }) async {
   final tabsBloc = context.read<TabsBloc>();
-  final openLeftPane =
-      (Settings.getValue<bool>('key-default-sidebar-open') ?? false) ||
+  bool openLeftPane({required bool isPdf}) =>
+      defaultReadingLeftPaneOpen(isPdf: isPdf) ||
       shouldAutoOpenReadingLeftPane(
         screenWidth: readingLayoutWidthOf(context),
         hasSearchText: searchText.isNotEmpty,
+        isPdf: isPdf,
       );
   // filePath הוא מפתח האינדקס היציב — בלעדיו תוצאה מספר אישי הייתה מתמקדת
   // בטאב פתוח של ספר רשמי באותה כותרת.
@@ -80,7 +80,7 @@ Future<OpenedTab?> openSearchResultInReader(
     searchMode: inBook.searchMode,
     searchDistance: inBook.distance,
     matchPolicy: inBook.matchPolicy,
-    openLeftPane: openLeftPane,
+    openLeftPane: openLeftPane(isPdf: true),
     requiresStableLayout: true,
     centerSearchMatchPage: page,
   );
@@ -121,7 +121,7 @@ Future<OpenedTab?> openSearchResultInReader(
           )
         : null,
     showPageShapeView: PageShapeSettingsManager.getViewModePreference(title),
-    openLeftPane: openLeftPane,
+    openLeftPane: openLeftPane(isPdf: false),
   );
 
   // הגדרת "פורמט פתיחת תלמוד בבלי": תוצאת טקסט של מסכת בבלי נפתחת

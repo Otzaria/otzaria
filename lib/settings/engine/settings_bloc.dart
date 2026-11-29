@@ -72,6 +72,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       _onUpdateDefaultContinuousReadingMode,
     );
     on<UpdateDefaultSidebarOpen>(_onUpdateDefaultSidebarOpen);
+    on<UpdateDefaultPdfSidebarOpen>(_onUpdateDefaultPdfSidebarOpen);
     on<UpdateDefaultCommentaryOpen>(_onUpdateDefaultCommentaryOpen);
     on<UpdateSidebarWidth>(_onUpdateSidebarWidth);
     on<UpdateFacetFilteringWidth>(_onUpdateFacetFilteringWidth);
@@ -211,6 +212,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       defaultContinuousReadingMode:
           settings['defaultContinuousReadingMode'] ?? false,
       defaultSidebarOpen: settings['defaultSidebarOpen'],
+      defaultPdfSidebarOpen:
+          settings['defaultPdfSidebarOpen'] ??
+          settings['defaultSidebarOpen'] ??
+          false,
       defaultCommentaryOpen: settings['defaultCommentaryOpen'],
       sidebarWidth: settings['sidebarWidth'],
       facetFilteringWidth: settings['facetFilteringWidth'],
@@ -765,6 +770,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateDefaultSidebarOpen(event.defaultSidebarOpen);
     emit(state.copyWith(defaultSidebarOpen: event.defaultSidebarOpen));
+  }
+
+  Future<void> _onUpdateDefaultPdfSidebarOpen(
+    UpdateDefaultPdfSidebarOpen event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateDefaultPdfSidebarOpen(event.defaultPdfSidebarOpen);
+    emit(state.copyWith(defaultPdfSidebarOpen: event.defaultPdfSidebarOpen));
   }
 
   Future<void> _onUpdateDefaultCommentaryOpen(

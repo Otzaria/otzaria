@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/bookmarks/models/bookmark.dart' show bookIdentity;
@@ -826,6 +827,7 @@ class _FindRefDialogState extends State<FindRefDialog> {
           if (target != null) {
             final openLeftPane = shouldAutoOpenReadingLeftPane(
               screenWidth: coordinator.layoutWidth?.call(),
+              isPdf: true,
             );
             final resolvingTab = buildTalmudBavliResolvingTab(
               target: target,
