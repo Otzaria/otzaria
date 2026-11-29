@@ -19,12 +19,17 @@ class PdfFileExportOperationTest {
         var onCreate: () -> String = { "content://fixture/new-copy" }
         var onOpen: () -> OutputStream = { object : OutputStream() { override fun write(value: Int) {} } }
         var onDelete: () -> Boolean = { true }
+        val deletedDocuments = mutableListOf<String>()
         var onName: () -> String? = { "עותק (2).pdf" }
 
         override fun create(): String { events.add("create"); return onCreate() }
         override fun displayName(document: String): String? = onName()
         override fun openOutput(document: String): OutputStream { events.add("open"); return onOpen() }
-        override fun delete(document: String): Boolean { events.add("delete"); return onDelete() }
+        override fun delete(document: String): Boolean {
+            events.add("delete")
+            deletedDocuments.add(document)
+            return onDelete()
+        }
     }
 
     private fun source(store: Store, bytes: ByteArray = byteArrayOf(1, 2, 3)): PdfFileExportSource =
@@ -81,52 +86,24 @@ class PdfFileExportOperationTest {
         assertNull(result.residualDocument)
     }
 
-    @Test fun cancelledCreateDocumentResultIsDeletedEvenBeforeTheSourceOpens() {
+    @Test fun cancellationAfterCreatingACopyPreservesThePreviouslyExistingDocument() {
         val operation = PdfFileExportOperation(id)
-        operation.cancel()
+        val existing = "content://fixture/document.txt"
+        val copy = "content://fixture/document (1).txt"
+        val documents = mutableSetOf(existing)
         val store = Store()
-        val result = PdfFileExportWorker.export(operation, { error("must not open") }, store,
-            createdDocument = "content://fixture/created-by-picker")
+        store.onCreate = {
+            documents.add(copy)
+            operation.cancel()
+            copy
+        }
+        store.onDelete = { documents.remove(copy) }
+        val result = PdfFileExportWorker.export(operation, { source(store) }, store)
         assertEquals("cancelled", result.status)
         assertEquals("deleted", result.cleanupStatus)
-        assertEquals(listOf("delete"), store.events)
-    }
-
-    @Test fun sourceFailureDeletesTheDocumentAlreadyCreatedByThePicker() {
-        val store = Store()
-        val result = PdfFileExportWorker.export(PdfFileExportOperation(id),
-            { throw IOException("upload was revoked") }, store,
-            createdDocument = "content://fixture/created-by-picker")
-        assertEquals("failed", result.status)
-        assertEquals("deleted", result.cleanupStatus)
-        assertEquals(listOf("delete"), store.events)
-    }
-
-    @Test fun createdDocumentIsWrittenWithoutCreatingASecondDocument() {
-        val store = Store()
-        store.onCreate = { error("must use the picker URI") }
-        val output = java.io.ByteArrayOutputStream()
-        store.onOpen = { output }
-        store.onName = { "חידושים (2).txt" }
-        val bytes = "שלום עולם".toByteArray(Charsets.UTF_8)
-        val result = PdfFileExportWorker.export(PdfFileExportOperation(id), { source(store, bytes) }, store,
-            createdDocument = "content://fixture/created-by-picker")
-        assertEquals("saved", result.status)
-        assertEquals("content://fixture/created-by-picker", result.documentUri)
-        assertEquals("חידושים (2).txt", result.displayName)
-        assertArrayEquals(bytes, output.toByteArray())
-        assertFalse(store.events.contains("create"))
-    }
-
-    @Test fun createdDocumentFailureReportsAResidualWhenProviderRefusesCleanup() {
-        val store = Store()
-        store.onOpen = { throw SecurityException("write permission lost") }
-        store.onDelete = { false }
-        val result = PdfFileExportWorker.export(PdfFileExportOperation(id), { source(store) }, store,
-            createdDocument = "content://fixture/created-by-picker")
-        assertEquals("failed", result.status)
-        assertEquals("failed", result.cleanupStatus)
-        assertEquals("content://fixture/created-by-picker", result.residualDocument)
+        assertEquals(setOf(existing), documents)
+        assertEquals(listOf(copy), store.deletedDocuments)
+        assertEquals(listOf("create", "source-close", "delete"), store.events)
     }
 
     @Test fun cancellationBeforeStartNeverOpensTheSource() {

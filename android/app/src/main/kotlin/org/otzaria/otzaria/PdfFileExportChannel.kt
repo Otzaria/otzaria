@@ -189,10 +189,11 @@ internal class PdfFileExportChannel(
         }
     }
 
-    private class AndroidDocumentStore(
+    internal class AndroidDocumentStore(
         private val resolver: ContentResolver,
         private val tree: Uri,
         private val fileName: String,
+        private val mimeType: String = "application/pdf",
     ) : PdfFileExportStore {
         override fun create(): String {
             if (tree.scheme != "content" || !DocumentsContract.isTreeUri(tree)) {
@@ -200,8 +201,8 @@ internal class PdfFileExportChannel(
             }
             val treeId = DocumentsContract.getTreeDocumentId(tree)
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, treeId)
-            val created = DocumentsContract.createDocument(resolver, parent, "application/pdf", fileName)
-                ?: throw PdfFileExportFailure("create_failed", "The document provider did not create a PDF")
+            val created = DocumentsContract.createDocument(resolver, parent, mimeType, fileName)
+                ?: throw PdfFileExportFailure("create_failed", "The document provider did not create a document")
             val documentId = created.pathSegments.lastOrNull()
             if (documentId == null || documentId == treeId ||
                 created != DocumentsContract.buildDocumentUriUsingTree(tree, documentId)) {
@@ -218,7 +219,7 @@ internal class PdfFileExportChannel(
 
         override fun openOutput(document: String): OutputStream =
             resolver.openOutputStream(Uri.parse(document), "w")
-                ?: throw PdfFileExportFailure("write_failed", "The document provider did not open the new PDF")
+                ?: throw PdfFileExportFailure("write_failed", "The document provider did not open the new document")
 
         override fun delete(document: String): Boolean {
             val uri = Uri.parse(document)

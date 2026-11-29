@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.DocumentsContract
-import android.provider.OpenableColumns
 import android.util.Log
 import android.webkit.MimeTypeMap
 import io.flutter.plugin.common.BinaryMessenger
@@ -19,7 +18,7 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
-internal class PluginFileExportChannel(activity: Activity, messenger: BinaryMessenger) : PluginFileExportResultHandler {
+internal class PluginFileExportChannel(activity: Activity, messenger: BinaryMessenger) {
     private var activity: Activity? = activity
     private val cache = activity.applicationContext.cacheDir
     private val resolver = activity.applicationContext.contentResolver
@@ -28,12 +27,11 @@ internal class PluginFileExportChannel(activity: Activity, messenger: BinaryMess
     private val main = Handler(Looper.getMainLooper())
     private var pending: Pending? = null
 
-    override val isAwaitingResult: Boolean get() = pending?.picking == true
-
     private data class Pending(
         val operation: PdfFileExportOperation,
         val code: Int,
         val path: String,
+        val fileName: String,
         val blockedExtensions: Set<String>,
         val reply: MethodChannel.Result,
         var picking: Boolean = true,
@@ -69,20 +67,16 @@ internal class PluginFileExportChannel(activity: Activity, messenger: BinaryMess
             return
         }
         val code = nextRequestCode.getAndIncrement()
-        if (code > LAST_REQUEST_CODE) {
+        if (code < FIRST_REQUEST_CODE || code > LAST_REQUEST_CODE) {
             reply.success(PdfFileExportTerminal(id, "failed", errorCode = "request_codes_exhausted").toMap())
             return
         }
-        val current = Pending(PdfFileExportOperation(id), code, path, blocked.toSet(), reply)
+        val current = Pending(PdfFileExportOperation(id), code, path, name, blocked.toSet(), reply)
         pending = current
         try {
-            val mimeType = MimeTypeMap.getSingleton()
-                .getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase(Locale.ROOT))
-                ?: "application/octet-stream"
-            activity!!.startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = mimeType
-                putExtra(Intent.EXTRA_TITLE, name)
+            // ACTION_CREATE_DOCUMENT יכול להחזיר קובץ קיים שאסור לנו למחוק.
+            activity!!.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             }, code)
         } catch (error: Exception) {
             complete(current, PdfFileExportTerminal(id, current.operation.finishUnsuccessful(),
@@ -99,36 +93,27 @@ internal class PluginFileExportChannel(activity: Activity, messenger: BinaryMess
         val current = pending?.takeIf { it.operation.id == id }
         val accepted = current?.operation?.cancel() == true
         reply.success(mapOf("operationId" to id, "accepted" to accepted))
-        if (accepted && current.picking) {
-            // מחכים לתוצאת הבורר: ייתכן שנוצר מסמך ממש לפני בקשת הביטול.
-            dismissPicker(current)
-        }
+        if (accepted && current.picking) cancelPicker(current)
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+    fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
         val current = pending ?: return false
         if (requestCode != current.code || !current.picking) return false
         current.picking = false
-        val uri = data?.data
-        if (resultCode == Activity.RESULT_CANCELED && uri == null) {
+        val tree = data?.data
+        if (resultCode == Activity.RESULT_CANCELED) {
             current.operation.cancel()
             complete(current, PdfFileExportTerminal(current.operation.id, current.operation.finishUnsuccessful()))
-        } else if (uri == null || uri.scheme != "content") {
+        } else if (resultCode != Activity.RESULT_OK || tree == null ||
+            tree.scheme != "content" || !DocumentsContract.isTreeUri(tree)) {
             complete(current, PdfFileExportTerminal(current.operation.id, current.operation.finishUnsuccessful(),
-                errorCode = "invalid_document"))
+                errorCode = "invalid_tree"))
         } else {
-            if (resultCode == Activity.RESULT_CANCELED) current.operation.cancel()
             worker.execute {
                 val result = PdfFileExportWorker.export(
                     current.operation,
-                    {
-                        if (resultCode != Activity.RESULT_OK) {
-                            throw PdfFileExportFailure("picker_failed", "The picker returned an unexpected result")
-                        }
-                        openSource(current)
-                    },
-                    DocumentStore(current.blockedExtensions),
-                    createdDocument = uri.toString(),
+                    { openSource(current) },
+                    documentStore(tree, current),
                 )
                 main.post { complete(current, result) }
             }
@@ -147,11 +132,11 @@ internal class PluginFileExportChannel(activity: Activity, messenger: BinaryMess
         catch (error: Exception) { input.close(); throw error }
     }
 
-    override fun dispose() {
+    fun dispose() {
         channel.setMethodCallHandler(null)
         pending?.let { current ->
             current.operation.cancel()
-            if (current.picking) dismissPicker(current)
+            if (current.picking) cancelPicker(current)
         }
         activity = null
         if (pending == null) worker.shutdown()
@@ -166,35 +151,35 @@ internal class PluginFileExportChannel(activity: Activity, messenger: BinaryMess
         }
     }
 
-    private fun dismissPicker(current: Pending) {
+    private fun cancelPicker(current: Pending) {
+        complete(current, PdfFileExportTerminal(current.operation.id, current.operation.finishUnsuccessful()))
         try { activity?.finishActivity(current.code) } catch (error: RuntimeException) {
             Log.w("PluginFileExport", "Could not close the document picker", error)
         }
     }
 
-    private inner class DocumentStore(private val blocked: Set<String>) : PdfFileExportStore {
-        override fun create(): String = error("ACTION_CREATE_DOCUMENT already created the document")
-
-        override fun displayName(document: String): String? = resolver.query(
-            Uri.parse(document), arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null,
-        )?.use { cursor -> if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null }
-
-        override fun openOutput(document: String): OutputStream {
-            val name = displayName(document)?.takeIf { it.isNotBlank() }
-                ?: throw PdfFileExportFailure("invalid_name", "The provider did not return a document name")
-            val extension = name.replace('\\', '/').substringAfterLast('/').trimEnd('.', ' ')
-                .substringAfterLast('.', "").lowercase(Locale.ROOT)
-            if (extension in blocked) throw PdfFileExportFailure("forbidden", "Executable export is blocked")
-            return resolver.openOutputStream(Uri.parse(document), "w")
-                ?: throw PdfFileExportFailure("write_failed", "The provider did not open the document")
+    private fun documentStore(tree: Uri, current: Pending): PdfFileExportStore {
+        val mimeType = MimeTypeMap.getSingleton()
+            .getMimeTypeFromExtension(current.fileName.substringAfterLast('.', "").lowercase(Locale.ROOT))
+            ?: "application/octet-stream"
+        val store = PdfFileExportChannel.AndroidDocumentStore(resolver, tree, current.fileName, mimeType)
+        return object : PdfFileExportStore by store {
+            override fun openOutput(document: String): OutputStream {
+                val name = store.displayName(document)?.takeIf { it.isNotBlank() }
+                    ?: throw PdfFileExportFailure("invalid_name", "The provider did not return a document name")
+                val extension = name.replace('\\', '/').substringAfterLast('/').trimEnd('.', ' ')
+                    .substringAfterLast('.', "").lowercase(Locale.ROOT)
+                if (extension in current.blockedExtensions) {
+                    throw PdfFileExportFailure("forbidden", "Executable export is blocked")
+                }
+                return store.openOutput(document)
+            }
         }
-
-        override fun delete(document: String): Boolean =
-            DocumentsContract.deleteDocument(resolver, Uri.parse(document))
     }
 
     companion object {
+        private const val FIRST_REQUEST_CODE = 0x50450000
         private const val LAST_REQUEST_CODE = 0x5045ffff
-        private val nextRequestCode = AtomicInteger(0x50450000)
+        private val nextRequestCode = AtomicInteger(FIRST_REQUEST_CODE)
     }
 }
