@@ -1,0 +1,135 @@
+{
+  "asOf": "2026-11-29 18:36:16 UTC",
+  "agent": "worker_b",
+  "execution": "GitHub API only; local executor remains unavailable; no local formatter or test claims",
+  "active": {
+    "issue": 6195,
+    "pr": 6319,
+    "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
+    "state": "Draft",
+    "flutterRun": 46295749733,
+    "qaRun": 46295749791,
+    "priorEvidence": {
+      "head": "d256b3f2515ccd7067669546e521734c315020f8",
+      "run": 46293687931,
+      "jobs": {
+        "pageShape": 141442969307,
+        "readingMetrics": 141442969373,
+        "displayAndCombined": 141442969370,
+        "printing": 141442969257
+      },
+      "passedPerFile": {
+        "page_shape_text_width_test": 7,
+        "per_book_reading_metrics_test": 13,
+        "per_book_display_settings_test": 9,
+        "rashi_laaz_text_width_test": 5
+      },
+      "featureWidthScenarios": 19,
+      "netAdditional": 18,
+      "printingExistingCases": 10,
+      "allFlutterJobsSuccess": true,
+      "qaFailure": "formatter-only, 846 passed + 1 skipped",
+      "formatHead": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f"
+    },
+    "formatReview": "worker_c: five files, whitespace only, exact blobs requested by Reporting QA"
+  },
+  "wip": {
+    "issue": 4614,
+    "branch": "codex/4614-link-target-report-wip",
+    "head": "18408cab7c55b7656de2c72ce3a9a0761c59616e",
+    "tree": "e774a657e34e344b43f7ae60784dd72f112ae4d1",
+    "pr": null,
+    "scope": "Explicit link-target reporting with captured source identity and location; existing report drafts and user submission",
+    "tests": {
+      "cases": 31,
+      "executed": false,
+      "review": {
+        "reviewer": "worker_c",
+        "head": "18408cab7c55b7656de2c72ce3a9a0761c59616e",
+        "production": "clean including frozen source/page cache and neutral DTO split",
+        "testCases": 31,
+        "exactTocCommit": "3d3fbe20014d7b7225849db397723bcb9b44064c",
+        "lastDelta": "SQL tocEntry lineId71/72, lineIndex1/2, exact currentRef verified statically",
+        "execution": "not run"
+      }
+    },
+    "printingSupport": {
+      "head": "e464da68852c41ddd78efb40a78596de821b0427",
+      "parent": "19e00a16531e7121cfbf146af42b7857e974dff3",
+      "blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
+      "claims": "reviewed; CI on A's exact tree still pending; 11 cases must be verified in this PR"
+    },
+    "overlaps": {
+      "snapshot": "2026-11-29 18:24:46 UTC",
+      "pairs": 19,
+      "exactContextPairs": 13,
+      "nonExact": [
+        {
+          "pr": 6309,
+          "detail": "adjacent imports; preserve independent footnote report and link-target report"
+        },
+        {
+          "pr": 5740,
+          "detail": "PDF/LinksList imports and callback layout; needs combination preserving source factory"
+        },
+        {
+          "pr": 3036,
+          "detail": "older lazy-load/menu/list hunks require resolution preserving paired PDF source, cached report context, and current feature behavior"
+        }
+      ],
+      "verification": "source-hunk context checked only, not a completed integration build",
+      "catalogsChecked": 32,
+      "duplicateNewKeys": 0
+    }
+  },
+  "ready": [
+    {
+      "pr": 6296,
+      "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+      "checks": "39 success, 5 justified skips",
+      "newFeatureTests": 57,
+      "findRefTests": 18
+    },
+    {
+      "pr": 6311,
+      "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+      "checks": "39 success, 5 justified skips",
+      "uiTests": 17,
+      "repositoryTests": 16
+    }
+  ],
+  "next": {
+    "issue": 6318,
+    "action": "Focused reproduction of commentary font size crossing tabs; check live ownership and PR coverage first; keep separate from 6195 width",
+    "blockedByPublicationGate": "Publish 4614 only after 6319 final-head CI and Ready"
+  },
+  "additionalDispositions": {
+    "as_of": "2026-11-29",
+    "items": [
+      {
+        "issue": 6318,
+        "state": "open",
+        "assignees": [],
+        "disposition": "queued for code reproduction after active tasks",
+        "scope": "commentary font size per tab, including dedicated commentary tabs; separate from6195 width/per-book persistence",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/6318",
+        "comment": "https://github.com/Otzaria/otzaria/issues/6318#issuecomment-7260378571",
+        "notes": "No completed research; one uncertain comment.6033 documents local marker overrides and does not solve font/tab scope. No implementation or assignment yet."
+      },
+      {
+        "issue": 4394,
+        "state": "open",
+        "assignees": [],
+        "disposition": "requires source-specific design; prior uniform-style implementation explicitly rejected",
+        "evidence": "https://github.com/Otzaria/otzaria/pull/5691#issuecomment-7256439741",
+        "relatedPr": {
+          "number": 5691,
+          "state": "closed",
+          "merged": false,
+          "head": "c4efbed0e49fcf365e6387e70933a1936d1a53a7"
+        },
+        "notes": "Do not revive uniform print-style option. Need source-specific marker contract and visual examples; issue left open for decision.6033 is visibility scope, not marker typography."
+      }
+    ]
+  }
+}
