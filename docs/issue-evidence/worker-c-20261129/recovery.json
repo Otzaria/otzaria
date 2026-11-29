@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29T11:58:49.023Z",
+  "updated_at": "2026-11-29T12:20:50.194Z",
   "queue": [
     6194,
     6174,
@@ -203,17 +203,17 @@
       "assignees": [],
       "url": "https://github.com/Otzaria/otzaria/issues/2892",
       "comments": 1,
-      "outcome": "draft_pr_ci_pending",
-      "checked_at": "2026-11-29T11:58:49.023Z",
+      "outcome": "draft_pr_ci_pending_after_wait_fix",
+      "checked_at": "2026-11-29T12:20:50.194Z",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/2892#issuecomment-6606257336"
       ],
-      "details": "Draft6268 with run-ci. Maintainer-merged6201/6250 included from currentdev07b578ac. Ten-file change; independent peer review clean. Exact-context integration validated bidirectionally, no local execution. Await all original CI before Ready.",
-      "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+      "details": "Full CI rerun by actual branch push after deterministic semantic fixture repair and merged support6278. Ten feature files unchanged. Await all final-head checks before Ready.",
+      "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
       "wip_evidence_path": "docs/issue-evidence/worker-c-20261129/2892-wip.json",
       "branch": "codex/2892-heading-section-links",
-      "head": "9a000fc8c4189232f24e3f187d242e047e4ace65",
-      "tree": "c27c12f1a2318a95a47da26aee698c6ccbad7633",
+      "head": "ef29eaaf2d334db1943c28a73df5b1732001914a",
+      "tree": "5a1eb0ddd662ca1421ef0b5b8be43660dc770674",
       "tests": {
         "newFiles": 4,
         "plannedCases": 39,
@@ -227,10 +227,50 @@
       },
       "validation": {
         "local": "not_run_executor_unavailable",
-        "ci": "running_on_9a000fc8",
+        "ci": "running_on_ef29eaaf",
         "runs": [
-          46259449773,
-          46259449815
+          {
+            "id": 46261640856,
+            "name": "Reporting QA",
+            "status": "in_progress",
+            "conclusion": null,
+            "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+          },
+          {
+            "id": 46261640845,
+            "name": "UI Baseline Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+          },
+          {
+            "id": 46261640946,
+            "name": "Goldens Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+          },
+          {
+            "id": 46261640904,
+            "name": "Lockfile Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+          },
+          {
+            "id": 46261640883,
+            "name": "Flutter Tests",
+            "status": "in_progress",
+            "conclusion": null,
+            "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+          },
+          {
+            "id": 46261637568,
+            "name": "PR labels",
+            "status": "completed",
+            "conclusion": "success",
+            "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+          }
         ],
         "screenshots": "not_captured_executor_and_browser_unavailable",
         "analyze": {
@@ -243,7 +283,7 @@
       "pr": "https://github.com/Otzaria/otzaria/pull/6268",
       "name": "codex/2892-heading-section-links",
       "previousHead": "673cd624bdad806c8d85c614b689cc9d4eaad001",
-      "status": "draft_ci_pending_after_fixture_correction",
+      "status": "draft_pr_ci_pending_after_wait_fix",
       "ciFix": {
         "from": "673cd624",
         "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
@@ -264,7 +304,32 @@
           "head": "9a000fc8c4189232f24e3f187d242e047e4ace65",
           "result": "No blocker in code review; no production change or weakened assertions; not executed locally"
         }
-      }
+      },
+      "ciSemanticWaitCorrection": {
+        "failedHead": "9a000fc8c4189232f24e3f187d242e047e4ace65",
+        "failedJob": 141335545971,
+        "failedRun": 46259449773,
+        "cause": "pumpEventQueue returned before asynchronous refresh/catalog setup reached backend.nearest; first assertion prevented gate release and left expectLater pending.",
+        "commit": "6b8c237408f4ec89e67493175efc5ac2343eed2f",
+        "solution": "Observe backend nearest entry after input registration; controlled library gate; release both gates and await expected cancellation in finally.",
+        "productionChange": false,
+        "timeoutChange": false,
+        "review": {
+          "reviewer": "worker_a",
+          "commit": "6b8c237408f4ec89e67493175efc5ac2343eed2f",
+          "outcome": "clean static review",
+          "executed": false
+        }
+      },
+      "dependencies": [
+        {
+          "pr": 6278,
+          "head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+          "preservedAsParent": true,
+          "reason": "portable retry and generated settings spec correction after externally merged6265"
+        }
+      ],
+      "featureBlobsUnchangedFrom9a": true
     },
     "2996": {
       "issue": 2996,
@@ -792,14 +857,14 @@
       "title": "[דיווח מהתוכנה] קישור מהבית יוסף - לשלחן ערוך",
       "url": "https://github.com/Otzaria/otzaria/issues/6030",
       "comments": 3,
-      "outcome": "implemented_ready",
+      "outcome": "merged_externally_new_head_ci_verified",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/6030#issuecomment-7242560755"
       ],
-      "details": "Production maps structural part+siman BY↔SA through existing RELATED range/coverage writer. First full CI failed only because full-import fixture omitted Tur and Darkhei Moshe required by sparse-commentary guard. Fixture-only 29-line fix adds complete trio/marker/unanchored CM input; all assertions retained. Worker A reviewed original code and exact fixture delta. Remote roundtrip exact; executor unavailable, no local execution claimed. Final full CI and contract both succeeded: 1,866 passed, 0 failed, 1 skipped across 243 test classes; all six checks success. PR166 marked Ready only after final-head verification.",
-      "checked_at": "2026-11-29T10:38:57.331Z",
+      "details": "Production maps structural part+siman BY↔SA through existing RELATED range/coverage writer. First full CI failed only because full-import fixture omitted Tur and Darkhei Moshe required by sparse-commentary guard. Fixture-only 29-line fix adds complete trio/marker/unanchored CM input; all assertions retained. Worker A reviewed original code and exact fixture delta. Remote roundtrip exact; executor unavailable, no local execution claimed. Final full CI and contract both succeeded: 1,866 passed, 0 failed, 1 skipped across 243 test classes; all six checks success. PR166 marked Ready only after final-head verification. Maintainer later rebased and merged externally; current-head checks all6 success; three new feature files byte-identical and importer exact original call added to new base. New-head counts are recorded separately.",
+      "checked_at": "2026-11-29T12:20:50.194Z",
       "branch_url": "https://github.com/Otzaria/SeforimLibrary/tree/codex/6030-beit-yosef-parallel-simanim",
-      "head": "8925afcb0a43f66b7b46bc37b2d54f906ef57406",
+      "head": "f69551a4bd9aecffe460a7fc03038d9a9cb433c8",
       "tree": "04e256efd5b37f788ee1de21bcf80f6f71520d96",
       "pr_url": "https://github.com/Otzaria/SeforimLibrary/pull/166",
       "peer_review": {
@@ -843,7 +908,63 @@
         },
         "test_job": 141315018779
       },
-      "ready_at": "2026-11-29T10:38:57.331Z"
+      "ready_at": "2026-11-29T10:38:57.331Z",
+      "previous_head": "8925afcb0a43f66b7b46bc37b2d54f906ef57406",
+      "maintainer_rebase": {
+        "oldHead": "8925afcb0a43f66b7b46bc37b2d54f906ef57406",
+        "currentHead": "f69551a4bd9aecffe460a7fc03038d9a9cb433c8",
+        "newBase": "6b5d24c6f6e6faac75d7462ca4253a80aef732a8",
+        "threeNewFeatureFilesByteIdentical": true,
+        "importerExactlyCurrentBasePlusOriginalCall": true,
+        "mergedBy": "Y-PLONI",
+        "mergedAt": "2026-11-29T12:00:22Z",
+        "mergeCommit": "3db1c8ced76d49b450a211be299271bb2d9a1a65",
+        "ci": "success",
+        "runs": [
+          46259981410,
+          46259981437
+        ],
+        "counts": {
+          "passed": 1905,
+          "failed": 0,
+          "skipped": 1,
+          "classes": 248
+        },
+        "testJob": 141337219168,
+        "checks": [
+          {
+            "id": 141337219173,
+            "name": "vectors",
+            "conclusion": "success"
+          },
+          {
+            "id": 141337219168,
+            "name": "test",
+            "conclusion": "success"
+          },
+          {
+            "id": 141337219153,
+            "name": "contracts",
+            "conclusion": "success"
+          },
+          {
+            "id": 141337219108,
+            "name": "blacklist",
+            "conclusion": "success"
+          },
+          {
+            "id": 141337218874,
+            "name": "announcer",
+            "conclusion": "success"
+          },
+          {
+            "id": 141337218551,
+            "name": "contract",
+            "conclusion": "success"
+          }
+        ],
+        "logEvidence": "allTests 1905 passed, 0 failed, 1 skipped (248 test classes); :sefariasqlite:jvmTest; BUILD SUCCESSFUL in3m42s"
+      }
     },
     "6045": {
       "issue": 6045,
@@ -903,6 +1024,43 @@
       ],
       "details": "Current dev forces narrow layout below 800 logical pixels and passes resultsBuilder(false). Need preserve preview preference with a narrow preview surface/back action rather than opening the book implicitly. Boundary, resize and explicit-open regressions required; open-PR overlap review pending.",
       "checked_at": "2026-11-29T09:54:13.908Z"
+    },
+    "6106": {
+      "issue": 6106,
+      "outcome": "draft_pr_ci_pending_after_base_conflict_resolution",
+      "pr": "https://github.com/Otzaria/SeforimLibrary/pull/163",
+      "head": "e77049d5178059b409b832093ef2e32c101299ba",
+      "tree": "fc75a3fdf1e65ac174770496c68e9142f03bb393",
+      "parents": [
+        "e104ba58ae1e1236d78201d30b4e88f866ec8105",
+        "823629e3c2438087acdea80848780fa43068914a"
+      ],
+      "checked_at": "2026-11-29T12:20:50.194Z",
+      "reason": "Preserved Radbaz insertion metadata together with Tur CM paragraph metadata after base merged159. Five added source/test blobs unchanged. Six modified files verified reversibly against exact new base.",
+      "review": {
+        "reviewer": "worker_a",
+        "commit": "e77049d5178059b409b832093ef2e32c101299ba",
+        "outcome": "clean metadata integration review",
+        "executed": false
+      },
+      "localExecution": "not_available",
+      "ci": [
+        {
+          "id": 46261707884,
+          "name": "CI - Tests",
+          "status": "queued",
+          "conclusion": null,
+          "head": "e77049d5178059b409b832093ef2e32c101299ba"
+        },
+        {
+          "id": 46261707917,
+          "name": "contract",
+          "status": "in_progress",
+          "conclusion": null,
+          "head": "e77049d5178059b409b832093ef2e32c101299ba"
+        }
+      ],
+      "ready": false
     },
     "6118": {
       "issue": 6118,
@@ -1296,7 +1454,7 @@
       }
     }
   },
-  "base_dev": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+  "base_dev": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
   "review_summary": {
     "queue_total": 55,
     "untriaged": 0,
@@ -1410,6 +1568,75 @@
       6275
     ],
     "status": "untriaged",
-    "priority": "After 6268 CI and 6162 item 8; live state/assignment/research/duplicate verification required"
+    "priority": "After 6268 CI and 6162 item 8; live state/assignment/research/duplicate verification required",
+    "outcomes": [
+      {
+        "issue": 6266,
+        "title": "[דיווח מהתוכנה] רמבם אישות פכ\"ד טעיות",
+        "state": "open",
+        "assignees": [],
+        "comments": 0,
+        "url": "https://github.com/Otzaria/otzaria/issues/6266",
+        "status": "untriaged_research_missing",
+        "checked_at": "2026-11-29T11:59:22.896Z",
+        "note": "Live open/unassigned; no research comments. Code/data/duplicate review remains; not a final blocker."
+      },
+      {
+        "issue": 6270,
+        "title": "[דיווח מהתוכנה] ספר חברותא על סדר הדף",
+        "state": "open",
+        "assignees": [],
+        "comments": 0,
+        "url": "https://github.com/Otzaria/otzaria/issues/6270",
+        "status": "untriaged_research_missing",
+        "checked_at": "2026-11-29T11:59:22.896Z",
+        "note": "Live open/unassigned; no research comments. Code/data/duplicate review remains; not a final blocker."
+      },
+      {
+        "issue": 6272,
+        "title": "[דיווח מהתוכנה] בגלילה על ידי שתי אצבעות בעכבר פתאום מריץ את הגלילה ללא התרעה",
+        "state": "open",
+        "assignees": [],
+        "comments": 0,
+        "url": "https://github.com/Otzaria/otzaria/issues/6272",
+        "status": "untriaged_research_missing",
+        "checked_at": "2026-11-29T11:59:22.896Z",
+        "note": "Live open/unassigned; no research comments. Code/data/duplicate review remains; not a final blocker."
+      },
+      {
+        "issue": 6274,
+        "title": "[דיווח מהתוכנה] חוסר ידיעה ציבורית באפשרויות הדיווח.",
+        "state": "open",
+        "assignees": [],
+        "comments": 0,
+        "url": "https://github.com/Otzaria/otzaria/issues/6274",
+        "status": "untriaged_research_missing",
+        "checked_at": "2026-11-29T11:59:22.896Z",
+        "note": "Live open/unassigned; no research comments. Code/data/duplicate review remains; not a final blocker."
+      },
+      {
+        "issue": 6275,
+        "title": "[דיווח מהתוכנה] אין הגהות אושר\"י ותפארת שמואל בפרשני הרא\"ש.",
+        "state": "open",
+        "assignees": [],
+        "comments": 0,
+        "url": "https://github.com/Otzaria/otzaria/issues/6275",
+        "status": "untriaged_research_missing",
+        "checked_at": "2026-11-29T11:59:22.896Z",
+        "note": "Live open/unassigned; no research comments. Code/data/duplicate review remains; not a final blocker."
+      }
+    ]
+  },
+  "additional_partial_issue_work": {
+    "5478": {
+      "scope": "Original PDF highlighting issue beyond Enter navigation in PR6221",
+      "status": "pending_after_current_priorities",
+      "review": "Research and live coverage must be verified"
+    },
+    "6029": {
+      "scope": "Citation direction/wording beyond group headings in PR6214",
+      "status": "pending_after_current_priorities",
+      "review": "Research and live coverage must be verified"
+    }
   }
 }

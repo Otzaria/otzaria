@@ -1,9 +1,9 @@
 {
   "issue": 2892,
   "name": "codex/2892-heading-section-links",
-  "head": "9a000fc8c4189232f24e3f187d242e047e4ace65",
-  "tree": "c27c12f1a2318a95a47da26aee698c6ccbad7633",
-  "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+  "head": "ef29eaaf2d334db1943c28a73df5b1732001914a",
+  "tree": "5a1eb0ddd662ca1421ef0b5b8be43660dc770674",
+  "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
   "files": [
     "lib/text_book/utils/toc_section_range.dart",
     "lib/text_book/bloc/text_book_event.dart",
@@ -16,7 +16,7 @@
     "test/text_book/bloc/heading_section_selection_test.dart",
     "test/text_book/view/heading_section_context_menu_test.dart"
   ],
-  "status": "draft_ci_pending_after_fixture_correction",
+  "status": "draft_pr_ci_pending_after_wait_fix",
   "overlaps": {
     "manualHunkReview": true,
     "mergeTreeExecuted": false,
@@ -45,10 +45,50 @@
   "pr": "https://github.com/Otzaria/otzaria/pull/6268",
   "validation": {
     "local": "not_run_executor_unavailable",
-    "ci": "running_on_9a000fc8",
+    "ci": "running_on_ef29eaaf",
     "runs": [
-      46259449773,
-      46259449815
+      {
+        "id": 46261640856,
+        "name": "Reporting QA",
+        "status": "in_progress",
+        "conclusion": null,
+        "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+      },
+      {
+        "id": 46261640845,
+        "name": "UI Baseline Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+      },
+      {
+        "id": 46261640946,
+        "name": "Goldens Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+      },
+      {
+        "id": 46261640904,
+        "name": "Lockfile Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+      },
+      {
+        "id": 46261640883,
+        "name": "Flutter Tests",
+        "status": "in_progress",
+        "conclusion": null,
+        "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+      },
+      {
+        "id": 46261637568,
+        "name": "PR labels",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "ef29eaaf2d334db1943c28a73df5b1732001914a"
+      }
     ],
     "screenshots": "not_captured_executor_and_browser_unavailable",
     "analyze": {
@@ -78,5 +118,29 @@
       "head": "9a000fc8c4189232f24e3f187d242e047e4ace65",
       "result": "No blocker in code review; no production change or weakened assertions; not executed locally"
     }
-  }
+  },
+  "ciSemanticWaitCorrection": {
+    "failedHead": "9a000fc8c4189232f24e3f187d242e047e4ace65",
+    "failedJob": 141335545971,
+    "failedRun": 46259449773,
+    "cause": "pumpEventQueue returned before asynchronous refresh/catalog setup reached backend.nearest; first assertion prevented gate release and left expectLater pending.",
+    "commit": "6b8c237408f4ec89e67493175efc5ac2343eed2f",
+    "solution": "Observe backend nearest entry after input registration; controlled library gate; release both gates and await expected cancellation in finally.",
+    "productionChange": false,
+    "timeoutChange": false,
+    "review": {
+      "reviewer": "worker_a",
+      "commit": "6b8c237408f4ec89e67493175efc5ac2343eed2f",
+      "outcome": "clean static review",
+      "executed": false
+    }
+  },
+  "dependencies": [
+    {
+      "pr": 6278,
+      "head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+      "preservedAsParent": true,
+      "reason": "portable retry and generated settings spec correction after externally merged6265"
+    }
+  ]
 }
