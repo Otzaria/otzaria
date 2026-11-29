@@ -1,5 +1,5 @@
 {
-  "saved_at": "2026-11-29 21:12 UTC",
+  "saved_at": "2026-11-29 21:08:36 UTC",
   "executor": "unavailable; API-only; no local execution or formatter claims",
   "active": {
     "issue": 4614,
@@ -289,12 +289,15 @@
   ],
   "next_issue": {
     "number": 4250,
-    "status": "preflight only, no assignment/code yet",
+    "status": "assigned to own verified account; source investigation",
     "last_read": "2026-11-29 20:43 UTC",
     "state": "open",
     "assignees": [],
     "comments": 0,
-    "scope": "Explicit proposal of a new source→target link using existing reports/drafts, no automatic link mutation. Fresh ownership/coverage required before code."
+    "scope": "Explicit proposal of a new source→target link using existing reports/drafts, no automatic link mutation. Fresh ownership/coverage required before code.",
+    "assignee": "yom-chadash",
+    "assigned_at": "2026-11-29 21:05:27 UTC",
+    "last_open_pr_count": 95
   },
   "new_secondary_preflight": [
     6342,
