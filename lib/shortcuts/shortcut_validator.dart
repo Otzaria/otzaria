@@ -115,7 +115,7 @@ class ShortcutValidator {
       'key-shortcut-previous-pdf-location';
   static const String nextPdfLocationKey = 'key-shortcut-next-pdf-location';
 
-  /// מעבר בין התאמות החיפוש בתוך ספר PDF פתוח.
+  /// מעבר בין התאמות החיפוש בתוך ספר פתוח.
   static const String findNextKey = 'key-shortcut-find-next';
   static const String findPreviousKey = 'key-shortcut-find-previous';
 
@@ -404,8 +404,8 @@ class ShortcutValidator {
     fitPdfViewKey: 'התאם לרוחב / לעמוד שלם (PDF)',
     previousPdfLocationKey: 'חזרה למיקום הקודם (PDF)',
     nextPdfLocationKey: 'מעבר קדימה למיקום הבא (PDF)',
-    findNextKey: 'תוצאת החיפוש הבאה (PDF)',
-    findPreviousKey: 'תוצאת החיפוש הקודמת (PDF)',
+    findNextKey: 'תוצאת החיפוש הבאה',
+    findPreviousKey: 'תוצאת החיפוש הקודמת',
     'key-shortcut-calendar-toggle-times': 'לוח שנה: פתיחה/סגירה זמני היום',
     'key-shortcut-calendar-toggle-events': 'לוח שנה: פתיחה/סגירה אירועים',
     'key-shortcut-calendar-today': 'לוח שנה: מעבר להיום',
