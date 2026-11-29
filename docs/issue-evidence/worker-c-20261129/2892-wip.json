@@ -1,8 +1,8 @@
 {
   "issue": 2892,
   "name": "codex/2892-heading-section-links",
-  "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
-  "tree": "6903106a5d715ebb66f0c0595f1af2d878cf03a2",
+  "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
+  "tree": "e400de05833add6b9e7dc0049f069a363cf98f3c",
   "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
   "files": [
     "lib/text_book/utils/toc_section_range.dart",
@@ -16,7 +16,7 @@
     "test/text_book/bloc/heading_section_selection_test.dart",
     "test/text_book/view/heading_section_context_menu_test.dart"
   ],
-  "status": "draft_pr_flutter_green_format_fix_prepared_support_lifecycle_review",
+  "status": "draft_pr_final_head_ci_running",
   "overlaps": {
     "manualHunkReview": true,
     "mergeTreeExecuted": false,
@@ -45,49 +45,49 @@
   "pr": "https://github.com/Otzaria/otzaria/pull/6268",
   "validation": {
     "local": "not_run_executor_unavailable",
-    "ci": "all_flutter_passed_reporting_format_failed_on_ab4",
+    "ci": "running_on_af3efc5b",
     "runs": [
       {
-        "id": 46263526790,
+        "id": 46266266056,
         "name": "Lockfile Guard",
         "status": "completed",
         "conclusion": "success",
-        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+        "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
       },
       {
-        "id": 46263526831,
-        "name": "UI Baseline Guard",
-        "status": "completed",
-        "conclusion": "success",
-        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+        "id": 46266265981,
+        "name": "Reporting QA",
+        "status": "in_progress",
+        "conclusion": null,
+        "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
       },
       {
-        "id": 46263526806,
+        "id": 46266265974,
+        "name": "Flutter Tests",
+        "status": "in_progress",
+        "conclusion": null,
+        "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
+      },
+      {
+        "id": 46266266067,
         "name": "Goldens Guard",
         "status": "completed",
         "conclusion": "success",
-        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+        "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
       },
       {
-        "id": 46263526796,
-        "name": "Reporting QA",
-        "status": "completed",
-        "conclusion": "failure",
-        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
-      },
-      {
-        "id": 46263526847,
-        "name": "Flutter Tests",
+        "id": 46266266050,
+        "name": "UI Baseline Guard",
         "status": "completed",
         "conclusion": "success",
-        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+        "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
       },
       {
-        "id": 46263524917,
+        "id": 46266261902,
         "name": "PR labels",
         "status": "completed",
         "conclusion": "success",
-        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+        "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
       }
     ],
     "screenshots": "not_captured_executor_and_browser_unavailable",
@@ -98,145 +98,139 @@
     },
     "checks": [
       {
-        "id": 141352863458,
-        "name": "CI result",
-        "status": "completed",
-        "conclusion": "success"
-      },
-      {
-        "id": 141348410252,
+        "id": 141356863472,
         "name": "Native updater and download assistant (macOS)",
         "status": "completed",
         "conclusion": "skipped"
       },
       {
-        "id": 141348409966,
+        "id": 141356863332,
         "name": "Native updater and download assistant (Linux)",
         "status": "completed",
         "conclusion": "skipped"
       },
       {
-        "id": 141348389808,
-        "name": "Test (shard 2/5)",
-        "status": "completed",
-        "conclusion": "success"
+        "id": 141356845617,
+        "name": "Reporting forms, storage and visual QA (Linux)",
+        "status": "in_progress",
+        "conclusion": null
       },
       {
-        "id": 141348389806,
-        "name": "Test (shard 0/5)",
-        "status": "completed",
-        "conclusion": "success"
-      },
-      {
-        "id": 141348389774,
-        "name": "Test (shard 1/5)",
-        "status": "completed",
-        "conclusion": "success"
-      },
-      {
-        "id": 141348389746,
+        "id": 141356832571,
         "name": "Test (shard 4/5)",
-        "status": "completed",
-        "conclusion": "success"
+        "status": "in_progress",
+        "conclusion": null
       },
       {
-        "id": 141348389742,
-        "name": "Test (shard 3/5)",
-        "status": "completed",
-        "conclusion": "success"
+        "id": 141356832555,
+        "name": "Test (shard 0/5)",
+        "status": "in_progress",
+        "conclusion": null
       },
       {
-        "id": 141348389705,
-        "name": "Build (Windows)",
-        "status": "completed",
-        "conclusion": "success"
+        "id": 141356832553,
+        "name": "Test (shard 1/5)",
+        "status": "in_progress",
+        "conclusion": null
       },
       {
-        "id": 141348389666,
-        "name": "Test (Windows)",
-        "status": "completed",
-        "conclusion": "success"
+        "id": 141356832536,
+        "name": "Test (shard 2/5)",
+        "status": "in_progress",
+        "conclusion": null
       },
       {
-        "id": 141348389660,
+        "id": 141356832511,
         "name": "Build (Linux)",
-        "status": "completed",
-        "conclusion": "success"
+        "status": "in_progress",
+        "conclusion": null
       },
       {
-        "id": 141348389657,
-        "name": "Goldens (Windows)",
-        "status": "completed",
-        "conclusion": "success"
-      },
-      {
-        "id": 141348389643,
+        "id": 141356832510,
         "name": "Detect native changes",
         "status": "completed",
         "conclusion": "success"
       },
       {
-        "id": 141348361955,
-        "name": "Analyze",
-        "status": "completed",
-        "conclusion": "success"
+        "id": 141356832504,
+        "name": "Test (shard 3/5)",
+        "status": "in_progress",
+        "conclusion": null
       },
       {
-        "id": 141348361683,
-        "name": "gate / run-ci label",
-        "status": "completed",
-        "conclusion": "success"
+        "id": 141356832486,
+        "name": "Build (Windows)",
+        "status": "in_progress",
+        "conclusion": null
       },
       {
-        "id": 141348305559,
-        "name": "Reporting forms, storage and visual QA (Linux)",
-        "status": "completed",
-        "conclusion": "failure"
+        "id": 141356832463,
+        "name": "Goldens (Windows)",
+        "status": "in_progress",
+        "conclusion": null
       },
       {
-        "id": 141348277930,
-        "name": "hosted package metadata is coherent",
-        "status": "completed",
-        "conclusion": "success"
+        "id": 141356832444,
+        "name": "Test (Windows)",
+        "status": "in_progress",
+        "conclusion": null
       },
       {
-        "id": 141348277838,
-        "name": "gate / run-ci label",
-        "status": "completed",
-        "conclusion": "success"
-      },
-      {
-        "id": 141348277772,
-        "name": "ui_lint baseline growth",
-        "status": "completed",
-        "conclusion": "success"
-      },
-      {
-        "id": 141348277719,
-        "name": "Golden image changes",
-        "status": "completed",
-        "conclusion": "success"
-      },
-      {
-        "id": 141348277654,
+        "id": 141356807776,
         "name": "pubspec.lock changes",
         "status": "completed",
         "conclusion": "success"
       },
       {
-        "id": 141348275345,
+        "id": 141356807618,
+        "name": "Golden image changes",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141356807566,
+        "name": "ui_lint baseline growth",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141356807562,
+        "name": "hosted package metadata is coherent",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141356807543,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141356807397,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141356807232,
+        "name": "Analyze",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141356798267,
         "name": "Rerun gated workflows",
         "status": "completed",
         "conclusion": "skipped"
       },
       {
-        "id": 141348273772,
+        "id": 141356796684,
         "name": "Drop labels on push",
         "status": "completed",
         "conclusion": "success"
       }
     ],
-    "actualExecution": {
+    "previousHeadProof": {
       "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
       "run": 46263526847,
       "observed_at": "2026-11-29T13:07:24.678Z",
@@ -467,6 +461,27 @@
         "result": "failure_format_only",
         "prepared_fix": "8aa41c3c7f1fd64812de7bb93edfb8f5755b2b49"
       }
+    },
+    "treeVerification": {
+      "featureBlobs": 10,
+      "featureIdenticalTo": "9a000fc8c4189232f24e3f187d242e047e4ace65",
+      "supportBlobs": 3,
+      "supportIdenticalTo": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
+      "deltaPaths": [
+        "lib/text_book/bloc/text_book_bloc.dart",
+        "lib/text_book/bloc/text_book_event.dart",
+        "lib/text_book/utils/commentators_context_menu.dart",
+        "lib/text_book/utils/toc_section_range.dart",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+        "test/text_book/bloc/heading_section_selection_test.dart",
+        "test/text_book/utils/heading_section_links_test.dart",
+        "test/text_book/utils/heading_section_range_test.dart",
+        "test/text_book/view/heading_section_context_menu_test.dart"
+      ],
+      "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
+      "tree": "e400de05833add6b9e7dc0049f069a363cf98f3c"
     }
   },
   "ciFix": {
@@ -516,9 +531,9 @@
   "dependencies": [
     {
       "pr": 6278,
-      "head": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
+      "head": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
       "preservedAsParent": true,
-      "reason": "Portable retry/spec correction plus exact allKeys exemption and PluginSystemDatabase fixture cleanup; explicit zero-timer pumping"
+      "reason": "Portable retry/spec, allKeys exclusion, reveal fixture native resource closure, actual ExternalActivation start/dispose guard with regressions"
     }
   ],
   "formatterFix": {
@@ -535,9 +550,8 @@
     },
     "formatFiles": 16,
     "commit": "8aa41c3c7f1fd64812de7bb93edfb8f5755b2b49",
-    "publishedToBranch": false,
-    "peerReview": "worker_a clean formatter-only review",
-    "reasonNotYetPushed": "Avoid another known-failing run while owner B investigates repeated Windows root cleanup failure on shared support c7."
+    "publishedToBranch": true,
+    "peerReview": "worker_a clean formatter-only review"
   },
   "supportCleanupInvestigation": {
     "owner": "worker_b",
@@ -552,6 +566,14 @@
     "reviewConcerns": [
       "Tantivy isInitialized may be set true by an init already pending during dispose; a false assertion is not a stable close proof.",
       "Start/dispose cancellation guards and immediate channel unregister reviewed; separate pending drain limitation noted, not established as this fixture failure."
-    ]
+    ],
+    "solution": {
+      "head": "b0ea20485665c3cbc8cf7b0ebec9da2c87d7fa49",
+      "reviewer": "worker_c",
+      "outcome": "clean static review, no execution",
+      "scope": "ExternalActivation start/dispose lifetime, shared cancellation future, immediate channel unregister, three deterministic tests, real watcher and Tantivy disposal in reveal fixture",
+      "limits": "Disposal joins subscription cancellation, not an in-flight URI handler/drain; fixture joins initial start on its empty queue. No claim that c7 failure was proven to be watcher rather than engine.",
+      "resolvedFinding": "Removed unstable isInitialized assertion: pending engine initialization may set it true while disposal waits. Real native disposal and strict root deletion remain."
+    }
   }
 }

@@ -14,7 +14,7 @@
     "cancel hover request on exit/pointer down; dispose late result"
   ],
   "ui": "native Tooltip with title and optional thumbnail, existing tokens and full title fallback; horizontal+vertical+collapsed; preserve long-press context menu and drag",
-  "peerFeedback": "B confirmed ownership separation from drag images and warned null/dirty-boundary capture plus key/membership checks",
+  "peerFeedback": "B confirmed ownership separation from drag images and warned null/dirty-boundary capture plus key/membership checks; B agrees RawTooltip is appropriate if supplied by the pinned SDK, with tests for full accessible title and late capture/clone disposal.",
   "overlap": {
     "reading_tab_strip.dart": [],
     "vertical_reading_tab_strip.dart": [
@@ -28,5 +28,18 @@
   },
   "validation": "not implemented or run; original CI must execute tests before Ready",
   "next": "confirm rich Tooltip semantics and source image lifecycle APIs; add cache/widget regressions before publishing; priorities6268/163 first",
-  "implementationNote": "Prefer native Tooltip delay/exit handling and an overlay-mounted Stateful content widget that owns a clone of its image and disposes on unmount. Native Tooltip rich WidgetSpan can inherit DefaultTextStyle. Keep full title semantics separate from WidgetSpan placeholder using one existing title Tooltip, without adding another tooltip to close/pin buttons. No implementation of this UI yet."
+  "implementationNote": "Use the pinned SDK 3.47.9 RawTooltip with explicit semanticsTooltip for the full title, avoiding WidgetSpan U+FFFC. Use TooltipTheme and existing tokens for appearance, native hover/touch cancellation and a tooltip-overlay-mounted state which owns an image clone. Preserve manual touch triggering. SDK source fetched and inspected; no implementation execution yet.",
+  "cacheDraft": {
+    "status": "unpublished_not_validated",
+    "lines": 105,
+    "syncFailure": "Future.sync wraps capture and guarantees pending registration before cleanup; test must prove retry after a synchronous capture failure",
+    "testsPlanned": [
+      "Image clone remains usable after cache eviction",
+      "Count and byte caps evict oldest retained image",
+      "Capture completion after tab removal or cache disposal disposes image without storing it",
+      "Closing and reopening same tab identity cannot let an earlier completion overwrite a newer request",
+      "Concurrent refresh calls coalesce; synchronous failure clears pending and permits retry",
+      "Identity rather than equality distinguishes tab objects"
+    ]
+  }
 }

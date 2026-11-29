@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29T13:08:45.804Z",
+  "updated_at": "2026-11-29T13:20:11.968Z",
   "queue": [
     6194,
     6174,
@@ -211,17 +211,17 @@
       "assignees": [],
       "url": "https://github.com/Otzaria/otzaria/issues/2892",
       "comments": 1,
-      "outcome": "draft_pr_ci_format_fix_prepared_shared_cleanup_investigation",
+      "outcome": "draft_pr_final_head_ci_running",
       "checked_at": "2026-11-29T12:58:42.001Z",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/2892#issuecomment-6606257336"
       ],
-      "details": "Full final-head tests are executing. Ten feature blobs unchanged; semantic test alias correction and support6278 lifecycle/allKeys fixes included with ancestry. No local execution.",
+      "details": "Prior ab4 head passed all Flutter jobs with actual39feature+19semantic tests. Current af3 includes exact formatter patch and reviewed lifecycle support as parents; all gates running, Analyze passed. No local execution.",
       "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
       "wip_evidence_path": "docs/issue-evidence/worker-c-20261129/2892-wip.json",
       "branch": "codex/2892-heading-section-links",
-      "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
-      "tree": "6903106a5d715ebb66f0c0595f1af2d878cf03a2",
+      "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
+      "tree": "e400de05833add6b9e7dc0049f069a363cf98f3c",
       "tests": {
         "newFiles": 4,
         "plannedCases": 39,
@@ -235,49 +235,49 @@
       },
       "validation": {
         "local": "not_run_executor_unavailable",
-        "ci": "running_on_ab4b6caa",
+        "ci": "running_on_af3efc5b",
         "runs": [
           {
-            "id": 46263526790,
+            "id": 46266266056,
             "name": "Lockfile Guard",
             "status": "completed",
             "conclusion": "success",
-            "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+            "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
           },
           {
-            "id": 46263526831,
-            "name": "UI Baseline Guard",
-            "status": "completed",
-            "conclusion": "success",
-            "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
-          },
-          {
-            "id": 46263526796,
+            "id": 46266265981,
             "name": "Reporting QA",
             "status": "in_progress",
             "conclusion": null,
-            "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+            "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
           },
           {
-            "id": 46263526806,
-            "name": "Goldens Guard",
-            "status": "completed",
-            "conclusion": "success",
-            "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
-          },
-          {
-            "id": 46263526847,
+            "id": 46266265974,
             "name": "Flutter Tests",
             "status": "in_progress",
             "conclusion": null,
-            "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+            "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
           },
           {
-            "id": 46263524917,
+            "id": 46266266067,
+            "name": "Goldens Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
+          },
+          {
+            "id": 46266266050,
+            "name": "UI Baseline Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
+          },
+          {
+            "id": 46266261902,
             "name": "PR labels",
             "status": "completed",
             "conclusion": "success",
-            "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+            "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
           }
         ],
         "screenshots": "not_captured_executor_and_browser_unavailable",
@@ -288,143 +288,396 @@
         },
         "checks": [
           {
-            "id": 141348410252,
+            "id": 141356863472,
             "name": "Native updater and download assistant (macOS)",
             "status": "completed",
             "conclusion": "skipped"
           },
           {
-            "id": 141348409966,
+            "id": 141356863332,
             "name": "Native updater and download assistant (Linux)",
             "status": "completed",
             "conclusion": "skipped"
           },
           {
-            "id": 141348389808,
-            "name": "Test (shard 2/5)",
+            "id": 141356845617,
+            "name": "Reporting forms, storage and visual QA (Linux)",
             "status": "in_progress",
             "conclusion": null
           },
           {
-            "id": 141348389806,
-            "name": "Test (shard 0/5)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141348389774,
-            "name": "Test (shard 1/5)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141348389746,
+            "id": 141356832571,
             "name": "Test (shard 4/5)",
             "status": "in_progress",
             "conclusion": null
           },
           {
-            "id": 141348389742,
-            "name": "Test (shard 3/5)",
+            "id": 141356832555,
+            "name": "Test (shard 0/5)",
             "status": "in_progress",
             "conclusion": null
           },
           {
-            "id": 141348389705,
-            "name": "Build (Windows)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141348389666,
-            "name": "Test (Windows)",
+            "id": 141356832553,
+            "name": "Test (shard 1/5)",
             "status": "in_progress",
             "conclusion": null
           },
           {
-            "id": 141348389660,
+            "id": 141356832536,
+            "name": "Test (shard 2/5)",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 141356832511,
             "name": "Build (Linux)",
-            "status": "completed",
-            "conclusion": "success"
+            "status": "in_progress",
+            "conclusion": null
           },
           {
-            "id": 141348389657,
-            "name": "Goldens (Windows)",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141348389643,
+            "id": 141356832510,
             "name": "Detect native changes",
             "status": "completed",
             "conclusion": "success"
           },
           {
-            "id": 141348361955,
-            "name": "Analyze",
-            "status": "completed",
-            "conclusion": "success"
+            "id": 141356832504,
+            "name": "Test (shard 3/5)",
+            "status": "in_progress",
+            "conclusion": null
           },
           {
-            "id": 141348361683,
-            "name": "gate / run-ci label",
-            "status": "completed",
-            "conclusion": "success"
+            "id": 141356832486,
+            "name": "Build (Windows)",
+            "status": "in_progress",
+            "conclusion": null
           },
           {
-            "id": 141348305559,
-            "name": "Reporting forms, storage and visual QA (Linux)",
-            "status": "completed",
-            "conclusion": "failure"
+            "id": 141356832463,
+            "name": "Goldens (Windows)",
+            "status": "in_progress",
+            "conclusion": null
           },
           {
-            "id": 141348277930,
-            "name": "hosted package metadata is coherent",
-            "status": "completed",
-            "conclusion": "success"
+            "id": 141356832444,
+            "name": "Test (Windows)",
+            "status": "in_progress",
+            "conclusion": null
           },
           {
-            "id": 141348277838,
-            "name": "gate / run-ci label",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141348277772,
-            "name": "ui_lint baseline growth",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141348277719,
-            "name": "Golden image changes",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141348277654,
+            "id": 141356807776,
             "name": "pubspec.lock changes",
             "status": "completed",
             "conclusion": "success"
           },
           {
-            "id": 141348275345,
+            "id": 141356807618,
+            "name": "Golden image changes",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141356807566,
+            "name": "ui_lint baseline growth",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141356807562,
+            "name": "hosted package metadata is coherent",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141356807543,
+            "name": "gate / run-ci label",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141356807397,
+            "name": "gate / run-ci label",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141356807232,
+            "name": "Analyze",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 141356798267,
             "name": "Rerun gated workflows",
             "status": "completed",
             "conclusion": "skipped"
           },
           {
-            "id": 141348273772,
+            "id": 141356796684,
             "name": "Drop labels on push",
             "status": "completed",
             "conclusion": "success"
           }
-        ]
+        ],
+        "previousHeadProof": {
+          "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
+          "run": 46263526847,
+          "observed_at": "2026-11-29T13:07:24.678Z",
+          "files": [
+            {
+              "file": "heading_section_range_test.dart",
+              "count": 13,
+              "evidence": [
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:17.5589858Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: כותרת כוללת את תתי הכותרות עד לפני הפרק הבא"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:17.5605245Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: כותרת משנה נעצרת גם בכותרת ברמה גבוהה יותר"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:17.5619267Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: הפרק האחרון כולל את השורה האחרונה בספר"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:17.5634568Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: שם הספר וטקסט רגיל אינם בוחרים טווח"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:17.5648696Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: אינדקס מחוץ לתוכן אינו יוצר טווח"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:17.5662962Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: תוכן שנראה ככותרת בלי ערך תוכן עניינים נשאר פסקה"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:17.5697054Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: ערך תוכן עניינים על פסקה רגילה אינו כותרת תוכן"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:17.5714321Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: כותרת עמומה באותו אינדקס אינה מנחשת את הרמה"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:17.5727150Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: רווחים, attributes ואותיות גדולות בתגית נשמרים"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:17.5739828Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: הגבול הקרוב נבחר גם ברשימת תוכן עניינים לא ממוינת"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:17.5751889Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: כותרות סמוכות יוצרות טווח של שורה אחת"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:17.5764717Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: טווח שכבר נבחר ניתן לשחזור מבני בלי לטעון את תוכנו מחדש"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:17.5778323Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: פרק ארוך אינו נחתך בחלון הטעינה או ב־3000 שורות"
+                }
+              ]
+            },
+            {
+              "file": "heading_section_links_test.dart",
+              "count": 6,
+              "evidence": [
+                {
+                  "job": 141348389774,
+                  "line": "2026-11-29T12:52:58.2581023Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: שאילתת כותרת טוענת את כל הטווח ללא סינון מפרשים"
+                },
+                {
+                  "job": 141348389774,
+                  "line": "2026-11-29T12:52:58.2626518Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: בקשות זהות מתאחדות אך הפסקה והטווח אינם אותו מטמון"
+                },
+                {
+                  "job": 141348389774,
+                  "line": "2026-11-29T12:52:58.2670446Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: שגיאת טווח אינה הופכת כותרת ריקה לתוצאה שמורה"
+                },
+                {
+                  "job": 141348389774,
+                  "line": "2026-11-29T12:52:58.2711205Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: המפרשים המקומיים והערות inline נאספים רק מתוך גבולות הקטע"
+                },
+                {
+                  "job": 141348389774,
+                  "line": "2026-11-29T12:52:58.2756527Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: קישורי הקטע משמרים את שורת המקור ומסירים רק הופעות כפולות"
+                },
+                {
+                  "job": 141348389774,
+                  "line": "2026-11-29T12:52:58.2773816Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: שאילתת פסקה רגילה אינה אוספת פסקאות שכנות"
+                }
+              ]
+            },
+            {
+              "file": "heading_section_selection_test.dart",
+              "count": 8,
+              "evidence": [
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:06.2372009Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: כותרת ללא קישור טוענת גם את המפרש האחרון מעבר לחלון ול־3000"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:06.2707402Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: רענון אחרי שינוי מפרשים אינו מוחק קישורים מקצה הקטע"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:06.2894353Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: בחירה רגילה אחרי הכותרת מחזירה בחירה של פסקה אחת"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:06.3129465Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: השלמת שאילתת כותרת מאוחרת אינה משחזרת בחירה שהוחלפה"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:06.3360317Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: ביטול בחירה בזמן שאילתת הכותרת נשמר בהשלמתה"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:06.3427735Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: אירוע כותרת אינו מנחש טווח עבור פסקה רגילה"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:06.3530872Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: בחירת כותרת מבטלת בחירה ממתינה מקישור קודם"
+                },
+                {
+                  "job": 141348389808,
+                  "line": "2026-11-29T12:52:06.3784696Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: החלפת בחירה במהלך עיבוד טווח מלא מחשבת את הקישורים הגלויים מחדש"
+                }
+              ]
+            },
+            {
+              "file": "heading_section_context_menu_test.dart",
+              "count": 12,
+              "evidence": [
+                {
+                  "job": 141348389806,
+                  "line": "2026-11-29T12:53:32.2437462Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד לחיצה על כותרת מבקשת טווח ולחיצה על פסקה נשארת רגילה"
+                },
+                {
+                  "job": 141348389806,
+                  "line": "2026-11-29T12:53:32.4348961Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד Ctrl ולחיצה על כותרת נשארים בחירה מצטברת של שורה"
+                },
+                {
+                  "job": 141348389806,
+                  "line": "2026-11-29T12:53:32.6340412Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד תפריט כותרת מציג את ראשון ואחרון ומשאיר את הפרק הבא בחוץ"
+                },
+                {
+                  "job": 141348389806,
+                  "line": "2026-11-29T12:53:32.7318075Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד פתיחת חלונית הקישורים בוחרת את הטווח של הכותרת"
+                },
+                {
+                  "job": 141348389806,
+                  "line": "2026-11-29T12:53:33.2532039Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד תפריט הכותרת נפתח ב־RTL וברוחב 360 עם טקסט מוגדל"
+                },
+                {
+                  "job": 141348389806,
+                  "line": "2026-11-29T12:53:33.3550011Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד תפריט פסקה רגילה אינו כולל מפרש מהפסקה האחרונה"
+                },
+                {
+                  "job": 141348389806,
+                  "line": "2026-11-29T12:53:33.5686258Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף לחיצה על כותרת מבקשת טווח ולחיצה על פסקה נשארת רגילה"
+                },
+                {
+                  "job": 141348389806,
+                  "line": "2026-11-29T12:53:33.6528183Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף Ctrl ולחיצה על כותרת נשארים בחירה מצטברת של שורה"
+                },
+                {
+                  "job": 141348389806,
+                  "line": "2026-11-29T12:53:33.7509110Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף תפריט כותרת מציג את ראשון ואחרון ומשאיר את הפרק הבא בחוץ"
+                },
+                {
+                  "job": 141348389806,
+                  "line": "2026-11-29T12:53:33.8187430Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף פתיחת חלונית הקישורים בוחרת את הטווח של הכותרת"
+                },
+                {
+                  "job": 141348389806,
+                  "line": "2026-11-29T12:53:34.0208406Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף תפריט הכותרת נפתח ב־RTL וברוחב 360 עם טקסט מוגדל"
+                },
+                {
+                  "job": 141348389806,
+                  "line": "2026-11-29T12:53:34.0917326Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף תפריט פסקה רגילה אינו כולל מפרש מהפסקה האחרונה"
+                }
+              ]
+            }
+          ],
+          "semantic": {
+            "job": 141348389808,
+            "count": 19
+          },
+          "windows": {
+            "job": 141348389666,
+            "suite": 3748,
+            "skipped": 7,
+            "extra": 5
+          },
+          "shards": [
+            {
+              "shard": 0,
+              "passed": 6003,
+              "skipped": 42
+            },
+            {
+              "shard": 1,
+              "passed": 6866,
+              "skipped": 7
+            },
+            {
+              "shard": 2,
+              "passed": 6570,
+              "skipped": 27
+            },
+            {
+              "shard": 3,
+              "passed": 6340,
+              "skipped": 35
+            },
+            {
+              "shard": 4,
+              "passed": 5843,
+              "skipped": 27
+            }
+          ],
+          "reporting": {
+            "job": 141348305559,
+            "run": 46263526796,
+            "tests": 846,
+            "skipped": 1,
+            "result": "failure_format_only",
+            "prepared_fix": "8aa41c3c7f1fd64812de7bb93edfb8f5755b2b49"
+          }
+        },
+        "treeVerification": {
+          "featureBlobs": 10,
+          "featureIdenticalTo": "9a000fc8c4189232f24e3f187d242e047e4ace65",
+          "supportBlobs": 3,
+          "supportIdenticalTo": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
+          "deltaPaths": [
+            "lib/text_book/bloc/text_book_bloc.dart",
+            "lib/text_book/bloc/text_book_event.dart",
+            "lib/text_book/utils/commentators_context_menu.dart",
+            "lib/text_book/utils/toc_section_range.dart",
+            "lib/text_book/view/combined_view/combined_book_screen.dart",
+            "lib/text_book/view/page_shape/simple_text_viewer.dart",
+            "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+            "test/text_book/bloc/heading_section_selection_test.dart",
+            "test/text_book/utils/heading_section_links_test.dart",
+            "test/text_book/utils/heading_section_range_test.dart",
+            "test/text_book/view/heading_section_context_menu_test.dart"
+          ],
+          "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
+          "tree": "e400de05833add6b9e7dc0049f069a363cf98f3c"
+        }
       },
       "pr": "https://github.com/Otzaria/otzaria/pull/6268",
       "name": "codex/2892-heading-section-links",
       "previousHead": "673cd624bdad806c8d85c614b689cc9d4eaad001",
-      "status": "draft_pr_ci_format_fix_prepared_shared_cleanup_investigation",
+      "status": "draft_pr_final_head_ci_running",
       "ciFix": {
         "from": "673cd624",
         "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
@@ -472,9 +725,9 @@
       "dependencies": [
         {
           "pr": 6278,
-          "head": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
+          "head": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
           "preservedAsParent": true,
-          "reason": "Portable retry/spec correction plus exact allKeys exemption and PluginSystemDatabase fixture cleanup; explicit zero-timer pumping"
+          "reason": "Portable retry/spec, allKeys exclusion, reveal fixture native resource closure, actual ExternalActivation start/dispose guard with regressions"
         }
       ],
       "featureBlobsUnchangedFrom9a": true,
@@ -529,9 +782,8 @@
         },
         "formatFiles": 16,
         "commit": "8aa41c3c7f1fd64812de7bb93edfb8f5755b2b49",
-        "publishedToBranch": false,
-        "peerReview": "worker_a clean formatter-only review",
-        "reasonNotYetPushed": "Avoid another known-failing run while owner B investigates repeated Windows root cleanup failure on shared support c7."
+        "publishedToBranch": true,
+        "peerReview": "worker_a clean formatter-only review"
       },
       "supportCleanupInvestigation": {
         "owner": "worker_b",
@@ -541,7 +793,20 @@
         "failedJob": 141348173304,
         "scope": "Windows root teardown fails after reveal assertions and PluginSystemDatabase closed assertion pass",
         "cReview": "ExternalActivation.start can install Directory.watch after dispose while async create is pending; definite lifecycle gap, not yet proven to be failing handle. Watcher directory is dataRoot/external_activations; parent also requested checking Directory.current.",
-        "noLocalExecution": true
+        "noLocalExecution": true,
+        "nextCandidate": "1b7a684ad1099522f427deec8700e364c233cfa7",
+        "reviewConcerns": [
+          "Tantivy isInitialized may be set true by an init already pending during dispose; a false assertion is not a stable close proof.",
+          "Start/dispose cancellation guards and immediate channel unregister reviewed; separate pending drain limitation noted, not established as this fixture failure."
+        ],
+        "solution": {
+          "head": "b0ea20485665c3cbc8cf7b0ebec9da2c87d7fa49",
+          "reviewer": "worker_c",
+          "outcome": "clean static review, no execution",
+          "scope": "ExternalActivation start/dispose lifetime, shared cancellation future, immediate channel unregister, three deterministic tests, real watcher and Tantivy disposal in reveal fixture",
+          "limits": "Disposal joins subscription cancellation, not an in-flight URI handler/drain; fixture joins initial start on its empty queue. No claim that c7 failure was proven to be watcher rather than engine.",
+          "resolvedFinding": "Removed unstable isInitialized assertion: pending engine initialization may set it true while disposal waits. Real native disposal and strict root deletion remain."
+        }
       }
     },
     "2996": {
@@ -1377,7 +1642,7 @@
               "cancel hover request on exit/pointer down; dispose late result"
             ],
             "ui": "native Tooltip with title and optional thumbnail, existing tokens and full title fallback; horizontal+vertical+collapsed; preserve long-press context menu and drag",
-            "peerFeedback": "B confirmed ownership separation from drag images and warned null/dirty-boundary capture plus key/membership checks",
+            "peerFeedback": "B confirmed ownership separation from drag images and warned null/dirty-boundary capture plus key/membership checks; B agrees RawTooltip is appropriate if supplied by the pinned SDK, with tests for full accessible title and late capture/clone disposal.",
             "overlap": {
               "reading_tab_strip.dart": [],
               "vertical_reading_tab_strip.dart": [
@@ -1390,7 +1655,21 @@
               ]
             },
             "validation": "not implemented or run; original CI must execute tests before Ready",
-            "next": "confirm rich Tooltip semantics and source image lifecycle APIs; add cache/widget regressions before publishing; priorities6268/163 first"
+            "next": "confirm rich Tooltip semantics and source image lifecycle APIs; add cache/widget regressions before publishing; priorities6268/163 first",
+            "implementationNote": "Use the pinned SDK 3.47.9 RawTooltip with explicit semanticsTooltip for the full title, avoiding WidgetSpan U+FFFC. Use TooltipTheme and existing tokens for appearance, native hover/touch cancellation and a tooltip-overlay-mounted state which owns an image clone. Preserve manual touch triggering. SDK source fetched and inspected; no implementation execution yet.",
+            "cacheDraft": {
+              "status": "unpublished_not_validated",
+              "lines": 105,
+              "syncFailure": "Future.sync wraps capture and guarantees pending registration before cleanup; test must prove retry after a synchronous capture failure",
+              "testsPlanned": [
+                "Image clone remains usable after cache eviction",
+                "Count and byte caps evict oldest retained image",
+                "Capture completion after tab removal or cache disposal disposes image without storing it",
+                "Closing and reopening same tab identity cannot let an earlier completion overwrite a newer request",
+                "Concurrent refresh calls coalesce; synchronous failure clears pending and permits retry",
+                "Identity rather than equality distinguishes tab objects"
+              ]
+            }
           }
         },
         "3": {
@@ -1417,8 +1696,8 @@
           "status": "remote_reconstructed_unvalidated",
           "evidence_file": "6162-section8-wip.json",
           "branch": "codex/6162-commentators-navigation-reconstruction",
-          "head": "7fbf3a452e7857677fee4d29e38c90b19ae48906",
-          "tree": "7b372406ff3ae52d2ed1bfe103296bf96f987bbf",
+          "head": "7b3363ad732d2c9df6cdab34d3f6a2b741732cff",
+          "tree": "3583aa840ca48c0e9de04ce332c90247a827aacd",
           "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
           "pr": null,
           "local_validation": "not_run_executor_unavailable",
@@ -1677,8 +1956,8 @@
               ]
             }
           },
-          "support": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
-          "support_update_required": "c7f082408f1a59c47b8314d19c4d2db109053fb4"
+          "support": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
+          "support_update_required": null
         },
         "9": {
           "status": "remaining_work_product_discussion_open",
@@ -1852,9 +2131,10 @@
       "noRerun": true
     },
     "pr6268": {
-      "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
-      "status": "draft_pr_flutter_green_format_fix_prepared_support_lifecycle_review",
-      "proof": {
+      "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
+      "tree": "e400de05833add6b9e7dc0049f069a363cf98f3c",
+      "status": "draft_pr_final_head_ci_running",
+      "priorProof": {
         "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
         "run": 46263526847,
         "observed_at": "2026-11-29T13:07:24.678Z",
@@ -2086,39 +2366,50 @@
           "prepared_fix": "8aa41c3c7f1fd64812de7bb93edfb8f5755b2b49"
         }
       },
-      "formatterFix": {
-        "job": 141348305559,
-        "run": 46263526796,
-        "artifact": 15310924585,
-        "hunks": 3,
-        "formatterOnly": true,
-        "sourceHead": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
-        "noLocalFormatter": true,
-        "reportedSuite": {
-          "passed": 846,
-          "skipped": 1
+      "runs": [
+        {
+          "id": 46266266056,
+          "name": "Lockfile Guard",
+          "status": "completed",
+          "conclusion": "success",
+          "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
         },
-        "formatFiles": 16,
-        "commit": "8aa41c3c7f1fd64812de7bb93edfb8f5755b2b49",
-        "publishedToBranch": false,
-        "peerReview": "worker_a clean formatter-only review",
-        "reasonNotYetPushed": "Avoid another known-failing run while owner B investigates repeated Windows root cleanup failure on shared support c7."
-      },
-      "sharedSupport": {
-        "owner": "worker_b",
-        "pr": 6278,
-        "head": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
-        "failedRun": 46263481119,
-        "failedJob": 141348173304,
-        "scope": "Windows root teardown fails after reveal assertions and PluginSystemDatabase closed assertion pass",
-        "cReview": "ExternalActivation.start can install Directory.watch after dispose while async create is pending; definite lifecycle gap, not yet proven to be failing handle. Watcher directory is dataRoot/external_activations; parent also requested checking Directory.current.",
-        "noLocalExecution": true,
-        "nextCandidate": "1b7a684ad1099522f427deec8700e364c233cfa7",
-        "reviewConcerns": [
-          "Tantivy isInitialized may be set true by an init already pending during dispose; a false assertion is not a stable close proof.",
-          "Start/dispose cancellation guards and immediate channel unregister reviewed; separate pending drain limitation noted, not established as this fixture failure."
-        ]
-      }
+        {
+          "id": 46266265981,
+          "name": "Reporting QA",
+          "status": "in_progress",
+          "conclusion": null,
+          "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
+        },
+        {
+          "id": 46266265974,
+          "name": "Flutter Tests",
+          "status": "in_progress",
+          "conclusion": null,
+          "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
+        },
+        {
+          "id": 46266266067,
+          "name": "Goldens Guard",
+          "status": "completed",
+          "conclusion": "success",
+          "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
+        },
+        {
+          "id": 46266266050,
+          "name": "UI Baseline Guard",
+          "status": "completed",
+          "conclusion": "success",
+          "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
+        },
+        {
+          "id": 46266261902,
+          "name": "PR labels",
+          "status": "completed",
+          "conclusion": "success",
+          "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
+        }
+      ]
     },
     "pr6273": {
       "owner": "worker_a",

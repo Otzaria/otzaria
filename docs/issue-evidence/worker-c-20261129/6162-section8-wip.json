@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-29T12:46:23.604Z",
+  "updated_at": "2026-11-29T13:20:11.967Z",
   "issue": 6162,
   "subitem": 8,
   "status": "remote_reconstruction_unvalidated",
@@ -10,9 +10,9 @@
   "publication": {
     "pr": null,
     "remote_code_branch": "codex/6162-commentators-navigation-reconstruction",
-    "head": "7fbf3a452e7857677fee4d29e38c90b19ae48906",
-    "tree": "7b372406ff3ae52d2ed1bfe103296bf96f987bbf",
-    "note": "Reconstruction saved remotely, not byte-identical recovery of original unavailable WIP. No runtime validation has been performed. Support parent c7f08240 and current base must be integrated before PR."
+    "head": "7b3363ad732d2c9df6cdab34d3f6a2b741732cff",
+    "tree": "3583aa840ca48c0e9de04ce332c90247a827aacd",
+    "note": "Reconstruction saved remotely with reviewed support parent4432; all eleven feature blobs unchanged. No local or CI runtime validation yet; feature PR waits for6268 Ready."
   },
   "scope": "Go to location in text/PDF commentators top bars; sort selected text commentators by existing era groups without changing membership or active source selection.",
   "files": [
@@ -167,10 +167,10 @@
   "original_status": "local_uncommitted_wip_executor_unavailable",
   "reconstruction": {
     "name": "codex/6162-commentators-navigation-reconstruction",
-    "head": "7fbf3a452e7857677fee4d29e38c90b19ae48906",
-    "tree": "7b372406ff3ae52d2ed1bfe103296bf96f987bbf",
+    "head": "7b3363ad732d2c9df6cdab34d3f6a2b741732cff",
+    "tree": "3583aa840ca48c0e9de04ce332c90247a827aacd",
     "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-    "status": "WIP not validated, no PR",
+    "status": "WIP unexecuted, no PR; all 11 feature blobs unchanged, latest reviewed CI support merged as parent",
     "files": [
       "lib/book_common/utils/commentator_group_builder.dart",
       "lib/book_common/view/commentators_tab_top_bar.dart",
@@ -434,7 +434,10 @@
         ]
       }
     },
-    "support_parent": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
-    "feature_blobs_identical_to_reviewed_head": "0b450f58e5158c655a5a9a1dfa47c648804e4ea4"
+    "support_parent": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
+    "feature_blobs_identical_to_reviewed_head": "0b450f58e5158c655a5a9a1dfa47c648804e4ea4",
+    "branch": "codex/6162-commentators-navigation-reconstruction",
+    "support": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
+    "supportUpdate": "Includes latest support with original ancestry; feature files unchanged."
   }
 }
