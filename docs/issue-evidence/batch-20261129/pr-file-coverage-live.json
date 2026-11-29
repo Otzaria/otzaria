@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 18:28:39 UTC",
+  "as_of": "2026-11-29 18:32:50 UTC",
   "rows": [
     {
       "number": 6281,
@@ -150,7 +150,7 @@
     {
       "number": 6319,
       "title": "קורא: שמירת רוחב הטקסט לכל ספר (#6195)",
-      "head": "d256b3f2515ccd7067669546e521734c315020f8",
+      "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -187,7 +187,7 @@
         "tool/signing/tests/test_release_signing.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 18:11:57 UTC"
+      "checked_at": "2026-11-29 18:32:50 UTC"
     },
     {
       "number": 6316,
