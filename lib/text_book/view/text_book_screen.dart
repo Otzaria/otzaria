@@ -1173,19 +1173,6 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     );
   }
 
-  Future<void> _showTocPicker(BuildContext titleContext) async {
-    if (_tocPickerOpen) return;
-    _tocPickerOpen = true;
-    try {
-      await showTextBookTocDialog(
-        context: titleContext,
-        lines: widget.tab.lines,
-      );
-    } finally {
-      _tocPickerOpen = false;
-    }
-  }
-
   Widget _buildTitle(
     TextBookLoaded state, {
     TextAlign textAlign = TextAlign.end,
@@ -1311,6 +1298,24 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             ? AppSelectionArea(child: interactiveTitle)
             : _ElidedTitleSelection(elided: elided, child: interactiveTitle);
 
+        Widget locationAction(Widget child) => canPickLocation
+            ? Semantics(
+                button: true,
+                hint: context.settingsText('תוכן עניינים'),
+                child: InkWell(
+                  key: const ValueKey('text-book-location-picker'),
+                  onTap: openPicker,
+                  borderRadius: AppTokens.borderRadiusAll,
+                  child: SizedBox(
+                    height: constraints.hasBoundedHeight
+                        ? constraints.maxHeight
+                        : null,
+                    child: Center(child: child),
+                  ),
+                ),
+              )
+            : child;
+
         // אם יש מחבר (או שם מהדורה), מציגים אותו מתחת לכותרת
         final child = subtitle != null && subtitle.isNotEmpty
             ? Column(
@@ -1329,35 +1334,17 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               )
             : titleWidget;
 
-        final locationButton = canPickLocation
-            ? Semantics(
-                button: true,
-                hint: context.settingsText('תוכן עניינים'),
-                child: InkWell(
-                  key: const ValueKey('text-book-location-picker'),
-                  onTap: openPicker,
-                  borderRadius: AppTokens.borderRadiusAll,
-                  child: SizedBox(
-                    height: constraints.hasBoundedHeight
-                        ? constraints.maxHeight
-                        : null,
-                    child: Center(child: child),
-                  ),
-                ),
-              )
-            : child;
-
         if (titleOverflows) {
           return Tooltip(
             message: subtitle != null ? '$displayText\n$subtitle' : displayText,
-            child: locationButton,
+            child: locationAction(child),
           );
         }
 
         return canPickLocation
             ? Tooltip(
                 message: context.settingsText('תוכן עניינים'),
-                child: locationButton,
+                child: locationAction(child),
               )
             : child;
       },
@@ -2693,6 +2680,19 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   void _closeLeftPaneIfCovering() {
     if (!mounted || _paneUsesPushLayout) return;
     context.read<TextBookBloc>().add(const ToggleLeftPane(false));
+  }
+
+  Future<void> _showTocPicker(BuildContext titleContext) async {
+    if (_tocPickerOpen) return;
+    _tocPickerOpen = true;
+    try {
+      await showTextBookTocDialog(
+        context: titleContext,
+        lines: widget.tab.lines,
+      );
+    } finally {
+      _tocPickerOpen = false;
+    }
   }
 }
 
