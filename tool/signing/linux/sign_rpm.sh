@@ -59,7 +59,7 @@ rpmkeys --dbpath "$rpmdb" --import "$home/public.asc"
 # The default __gpg_sign_cmd is kept (it differs between rpm versions); only gpg's options are added.
 extra="--homedir $home --batch --pinentry-mode loopback --passphrase-file $home/pass"
 for pkg in "${packages[@]}"; do
-  rpmsign --define "_gpg_path $home" --define "_gpg_name $subkey!" \
+  rpmsign --define "__gpg $(command -v gpg)" --define "_gpg_path $home" --define "_gpg_name $subkey!" \
           --define "_gpg_sign_cmd_extra_args $extra" --addsign "$pkg" >/dev/null
   # Verify against a throwaway rpm database that holds only our public key.
   out=$(rpmkeys --dbpath "$rpmdb" --checksig --verbose "$pkg" 2>&1) || true

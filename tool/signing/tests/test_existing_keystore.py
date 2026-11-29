@@ -70,6 +70,18 @@ class ExistingKeystoreTest(unittest.TestCase):
         self.assertEqual(identity.fingerprint, OFFICIAL.replace(":", ""))
         self.assertIn("CN=Otzaria", identity.name)
 
+    def test_apksigner_37_format_with_repeated_scheme_signers(self):
+        fp = OFFICIAL.replace(":", "").lower()
+        output = (
+            "Verifies\n"
+            "Verified using v2 scheme (APK Signature Scheme v2): true\n"
+            "Verified using v3 scheme (APK Signature Scheme v3): true\n"
+            f"V2 Signer #1: certificate DN: CN=Otzaria\nV2 Signer #1: certificate SHA-256 digest: {fp}\n"
+            f"V3.0 Signer: certificate DN: CN=Otzaria\nV3.0 Signer: certificate SHA-256 digest: {fp}\n"
+        )
+        identity = provider(output=output).verify(Path("otzaria.apk"))
+        self.assertEqual(identity.fingerprint, OFFICIAL.replace(":", ""))
+
     def test_second_signer_with_unauthorized_key_is_rejected(self):
         two = GOOD_OUTPUT + "Signer #2 certificate SHA-256 digest: " + OTHER + "\n"
         with self.assertRaisesRegex(SigningError, "unauthorized key"):
