@@ -180,7 +180,8 @@ void main() {
             .lineStartOverride,
         10,
       );
-      expect(source.currentTitle.value, 'פרק א');
+      // בחירת כותרת במפרשי PDF נשמרת ב-sourceTab לצורך שחזור והיסטוריה.
+      expect(source.currentTitle.value, 'פרק ב');
       await tester.tap(find.byType(NavPanelToggleButton));
       await tester.pumpAndSettle();
       await _tapQuickAction(tester, 'דלג למקום');
