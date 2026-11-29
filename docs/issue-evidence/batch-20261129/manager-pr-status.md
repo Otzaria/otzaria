@@ -1,10 +1,10 @@
 # מעקב PRs — Otzaria
 
-עודכן: 30.11.2026, 0:46 (Asia/Hebron).
+עודכן: 30.11.2026, 1:14 (Asia/Hebron).
 
-בדיקת ריצות חוזרת ב־30.11.2026, 00:00 (Asia/Hebron): בכל 43 ה־PRs הפתוחים ל־Review לא נמצאה ריצה אחרונה כושלת או ממתינה על הראש שנבדק. ב־Quill אין workflow עצמאי, כמפורט בהמשך. תוצאה זו נשענת גם על ראיות הרצת הבדיקות שכבר נשמרו לכל PR.
+בדיקת ריצות חוזרת ב־30.11.2026, 01:01 (Asia/Hebron): ב־43 ה־PRs שהיו פתוחים ל־Review לא נמצאה ריצה אחרונה כושלת או ממתינה על הראש שנבדק. ב־Quill אין workflow עצמאי, כמפורט בהמשך. מאז אומת גם library#1821 כ־Ready עם חמש בדיקות CI שהושלמו בהצלחה.
 
-במעקב 70 PRs: **43 פתוחים ומוכנים לסקירה**, **8 פתוחים כ־Draft**, 12 מוזגו בידי גורמים אחרים, 3 הוחלו ידנית ונסגרו, ו־4 נסגרו ללא שילוב ישיר.
+במעקב 71 PRs: **44 פתוחים ומוכנים לסקירה**, **8 פתוחים כ־Draft**, 12 מוזגו בידי גורמים אחרים, 3 הוחלו ידנית ונסגרו, ו־4 נסגרו ללא שילוב ישיר.
 
 כל סטטוס נשען על ראיות שנשמרו ביומן העבודה ועל בדיקות GitHub. קישור ה־PR מציג את המצב החי. תוצאות ריצה שייכות לקומיט שנבדק; עדכון ראש מחייב בדיקה מחדש.
 
@@ -40,7 +40,7 @@
 | [Otzaria/otzaria-library#1707](https://github.com/Otzaria/otzaria-library/pull/1707) | תיאורי מסכתות: החלת התקציר המאושר במשנה על בבלי, ירושלמי ותוספתא (#5826) | [#5826](https://github.com/Otzaria/otzaria/issues/5826) | `d69273ba` |
 | [Otzaria/otzaria-library#1716](https://github.com/Otzaria/otzaria-library/pull/1716) | קטלוג: העברת פירושי ראב״ד וחפץ חיים לתיקיית ספרא (#6235) | [#6235](https://github.com/Otzaria/otzaria/issues/6235) | `58d569ab` |
 | [Otzaria/otzaria-library#1722](https://github.com/Otzaria/otzaria-library/pull/1722) | קרדיט: סדר שמות ההקלדה במסעי היר״ח ומאמריו (#5760) | [#5760](https://github.com/Otzaria/otzaria/issues/5760) | `42859528` |
-| [Otzaria/otzaria#6290](https://github.com/Otzaria/otzaria/pull/6290) | תיקוני CI משותפים: נתיבי חתימה ב־Windows, חוזי שחרור וניקוי משאבים | תשתית משותפת | `b4bcd9b9` |
+| [Otzaria/otzaria#6290](https://github.com/Otzaria/otzaria/pull/6290) | תיקוני CI משותפים: נתיבי חתימה ב־Windows, חוזי שחרור וניקוי משאבים | תשתית משותפת | | `b4bcd9b9` |
 | [Otzaria/otzaria#6296](https://github.com/Otzaria/otzaria/pull/6296) | קישור סמני סעיפים לבסיס מוצהר בשני קוראי הטקסט (#6011) | [#6011](https://github.com/Otzaria/otzaria/issues/6011) | `fd4ad86e` |
 | [Otzaria/otzaria#6298](https://github.com/Otzaria/otzaria/pull/6298) | התקנת ספרייה: הצגת שגיאה גלויה בדיאלוג קצר (#5938) | [#5938](https://github.com/Otzaria/otzaria/issues/5938) | `ff8076b4` |
 | [Otzaria/SeforimLibrary#168](https://github.com/Otzaria/SeforimLibrary/pull/168) | מכילתא דרשב״י: תיקון האות המאומתת תוך שימור מזהים וקישורים (#5272) | [#5272](https://github.com/Otzaria/otzaria/issues/5272) | `4b2b3dd3` |
@@ -55,27 +55,28 @@
 | [Otzaria/Otzaria_Website#333](https://github.com/Otzaria/Otzaria_Website/pull/333) | מידע על ספרים: הכרה בקבוצת הגאונים ושימור תאימות CSV | [#6237](https://github.com/Otzaria/otzaria/issues/6237) | `e46a8743` |
 | [Otzaria/otzaria-library#1746](https://github.com/Otzaria/otzaria-library/pull/1746) | קטלוג: קבוצת גאונים עצמאית והעברת האמונות והדעות | [#6237](https://github.com/Otzaria/otzaria/issues/6237) | `7c859533` |
 | [Otzaria/otzaria#6333](https://github.com/Otzaria/otzaria/pull/6333) | ספרייה ומפרשים: קבוצת גאונים עצמאית (#6237) | [#6237](https://github.com/Otzaria/otzaria/issues/6237) | `94d66a45` |
+| [Otzaria/otzaria-library#1821](https://github.com/Otzaria/otzaria-library/pull/1821) | ספר התשובות: שינוי השם לשו״ת מהר״ם לובלין ושימור הזהות | [#5950](https://github.com/Otzaria/otzaria/issues/5950) | `7dc7108a` |
 
 ## Draft — עבודה ובדיקות נדרשות
 
-| PR | תיקון | ראש נוכחי ביומן | מה נותר |
-|---|---|---|
-| [Otzaria/otzaria#6334](https://github.com/Otzaria/otzaria/pull/6334) | מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288) | `43ea60ff` | [CI הושלם; נדרשים Windows 11 touch, בסיס וחפיפות לפי QA](https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951) |
-| [Otzaria/otzaria#6341](https://github.com/Otzaria/otzaria/pull/6341) | קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318) | `92f14451` | תיקון ואימות CI על הראש הנוכחי |
-| [Otzaria/otzaria#6347](https://github.com/Otzaria/otzaria/pull/6347) | ייצוא PDF לתיקיות מאושרות במצב סייפר (#3200) | `2501d1f9` | תיקון ואימות CI על הראש הנוכחי |
-| [Otzaria/otzaria#6348](https://github.com/Otzaria/otzaria/pull/6348) | גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308) | `4cf46a5f` | [CI הושלם: 39 עברו ו־3 דולגו כצפוי; נותר אימות Windows מול Word לפני Ready](https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038) |
-| [Otzaria/otzaria#6358](https://github.com/Otzaria/otzaria/pull/6358) | הדפסת הקטע המדויק שנבחר בקורא הטקסט (#6328) | `61be84ba` | PR חדש: סקירות עמיתים הושלמו; 32 בדיקות מוכנות ו־CI פעיל |
-| [Otzaria/otzaria#6359](https://github.com/Otzaria/otzaria/pull/6359) | קורא: הצעת קישור חדש דרך הדיווח הקיים (#4250) | `6c27d148` | PR חדש: סקירות עמיתים הושלמו; 31 בדיקות מוכנות ו־CI פעיל |
-| [Otzaria/otzaria#6361](https://github.com/Otzaria/otzaria/pull/6361) | ספרים: שימור כרטיסיות והערות במעבר לשם שו״ת מהר״ם לובלין | `8ebc7213` | PR חדש: סקירת עמית הושלמה; 20 בדיקות מוכנות ו־CI פעיל, שינוי נתונים מתואם בסקירה |
-| [Otzaria/otzaria-library#1821](https://github.com/Otzaria/otzaria-library/pull/1821) | ספר התשובות: שינוי השם לשו״ת מהר״ם לובלין ושימור הזהות | `7dc7108a` | נתוני #5950: שינוי שם ללא שינוי תוכן; CI ותוכנית שמירת הזהות באימות |
+| PR | תיקון | ראש | מצב |
+|---|---|---|---|
+| [Otzaria/otzaria#6334](https://github.com/Otzaria/otzaria/pull/6334) | מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288) | `43ea60ff` | [CI הושלם; נדרשים מגע Windows 11, בסיס וחפיפות לפי QA](https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951) |
+| [Otzaria/otzaria#6341](https://github.com/Otzaria/otzaria/pull/6341) | קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318) | `86ce4557` | ראש חדש עם אבחון מוגבל לכשל Windows; בדיקות פעילות, סיבת הקריסה הראשונה אינה מוכחת |
+| [Otzaria/otzaria#6347](https://github.com/Otzaria/otzaria/pull/6347) | ייצוא PDF לתיקיות מאושרות במצב סייפר (#3200) | `2501d1f9` | [אימות CI וכן בדיקת שילוב מכנית וצילומים או אימות ידני לפני Ready](https://github.com/Otzaria/otzaria/pull/6347#issuecomment-7262988862) |
+| [Otzaria/otzaria#6348](https://github.com/Otzaria/otzaria/pull/6348) | גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308) | `4cf46a5f` | [CI הושלם: 39 עברו ו־3 דילוגים צפויים; נותר אימות Windows מול Word](https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038) |
+| [Otzaria/otzaria#6358](https://github.com/Otzaria/otzaria/pull/6358) | הדפסת הקטע המדויק שנבחר בקורא הטקסט (#6328) | `a77573d1` | תיקון פורמט מדויק פורסם; בדיקות הראש החדש פעילות |
+| [Otzaria/otzaria#6359](https://github.com/Otzaria/otzaria/pull/6359) | קורא: הצעת קישור חדש דרך הדיווח הקיים (#4250) | `2d44cdb9` | תיקון נתוני הבדיקה אומת ב־17 מקרי UI שעברו; יתר CI פעיל |
+| [Otzaria/otzaria#6361](https://github.com/Otzaria/otzaria/pull/6361) | ספרים: שימור כרטיסיות והערות במעבר לשם שו״ת מהר״ם לובלין | `8ebc7213` | 20 מקרי התאימות עברו; יתר בדיקות האפליקציה פעילות |
+| [Otzaria/otzaria#6368](https://github.com/Otzaria/otzaria/pull/6368) | תצוגת טקסט: מעבר מפורש להגדרות לכל הספרים (#6033) | `582786e1` | PR חדש: סקירת עמית הושלמה; 10 בדיקות מוכנות ו־CI פעיל |
 
 ## פעילות במקביל
 
 | סוכן | Issue | עבודה |
 |---|---|---|
-| A | [#6351](https://github.com/Otzaria/otzaria/issues/6351) | ביטויים חלופיים בני כמה מילים במנוע החיפוש; לאחר פרסום #6358, תוך מעקב CI של #6347/#6358 |
-| B | [#6033](https://github.com/Otzaria/otzaria/issues/6033) | נתבע וממומש: פעולה מפורשת להגדרות הכלליות, במקביל ל־CI של #6341/#6359 |
-| C | [#6029](https://github.com/Otzaria/otzaria/issues/6029) | בדיקת מקור וקישור תקינים; במקביל ל־CI המתואם של #6361 ו־library#1821 |
+| A | [#6351](https://github.com/Otzaria/otzaria/issues/6351) | השלמת patch ובדיקות למנוע; פרסום חסום ב־403 של החיבור למאגר, במקביל למעקב #6347/#6358 |
+| B | [#4165](https://github.com/Otzaria/otzaria/issues/4165) | שיתוף שולחן עבודה באמצעות מזהים ומיקומים רשמיים; CI של #6341/#6359/#6368 במקביל |
+| C | [#6162, סעיף 2](https://github.com/Otzaria/otzaria/issues/6162) | תצוגה מקדימה בריחוף על כרטיסייה; CI של #6361 ומעקב הדרישה הידנית ב־#6348 |
 
 ## מוזגו
 
