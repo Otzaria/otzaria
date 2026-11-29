@@ -1,45 +1,200 @@
 {
-  "status": "design_research_only",
   "issue": 6162,
   "item": 2,
-  "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-  "ownership": "Identity-keyed bounded image cache owned by ReadingTabStrip state, inherited scope within each strip/window",
-  "capture": "reuse existing per-tab TabContentBoundaries and asynchronous captureBoundary; capture outgoing visible tab before repaint and on sustained hover; never load hidden tab",
-  "bounds": "reuse kMiniPreviewWidth240/kMiniPreviewMaxHeight170; cap pixel density2; bound cached entry count; clone images for tooltip ownership separate from drag preview",
-  "lifecycle": [
-    "retain only current strip tabs",
-    "dispose cache images when strip disposed",
-    "verify request generation, tab membership and unchanged boundary key before accepting async result",
-    "no retry of outgoing capture after painting different active tab",
-    "cancel hover request on exit/pointer down; dispose late result"
+  "status": "draft_ci_started",
+  "updated_at": "2026-11-29 23:42:42 UTC",
+  "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+  "support": "f4bdfd8e353acaed169c5227c33b07343750d637",
+  "pr": 6370,
+  "head": "b3c9397c8dd288c3ce2a100dc9a7c149fc08171d",
+  "branch": "codex/6162-tab-hover-thumbnails",
+  "files": [
+    "lib/core/windowing/tab_thumbnail_cache.dart",
+    "lib/navigation/view/reading_tab_strip.dart",
+    "lib/navigation/view/tab_thumbnail_tooltip.dart",
+    "lib/navigation/view/tab_visuals.dart",
+    "lib/navigation/view/vertical_reading_tab_strip.dart",
+    "test/core/windowing/tab_thumbnail_cache_test.dart",
+    "test/navigation/reading_tab_strip_thumbnail_test.dart",
+    "test/navigation/tab_thumbnail_tooltip_test.dart"
   ],
-  "ui": "native Tooltip with title and optional thumbnail, existing tokens and full title fallback; horizontal+vertical+collapsed; preserve long-press context menu and drag",
-  "peerFeedback": "B confirmed ownership separation from drag images and warned null/dirty-boundary capture plus key/membership checks; B agrees RawTooltip is appropriate if supplied by the pinned SDK, with tests for full accessible title and late capture/clone disposal.",
-  "overlap": {
-    "reading_tab_strip.dart": [],
-    "vertical_reading_tab_strip.dart": [
-      5740
-    ],
-    "tab_visuals.dart": [],
-    "custom_title_bar.dart": [
-      5740,
-      5672
-    ]
+  "design": {
+    "ownership": "identity cache per ReadingTabStrip, clone per tooltip overlay",
+    "cacheBounds": {
+      "entries": 12,
+      "bytes": 8388608,
+      "logicalWidth": 240,
+      "logicalHeight": 170,
+      "maxDpr": 2
+    },
+    "capture": "existing painted TabContentBoundaries only; selected post-frame/outgoing synchronously/hover refresh; no hidden-page loading",
+    "lateCapture": "request token plus current membership/key/renderobject validation; close/readd cannot overwrite later request",
+    "semantics": "SDK3.47.9 RawTooltip explicit full title, no WidgetSpan object marker; manual touch triggering",
+    "fallback": "full title when boundary missing/dirty or capture fails"
   },
-  "validation": "not implemented or run; original CI must execute tests before Ready",
-  "next": "confirm rich Tooltip semantics and source image lifecycle APIs; add cache/widget regressions before publishing; priorities6268/163 first",
-  "implementationNote": "Use the pinned SDK 3.47.9 RawTooltip with explicit semanticsTooltip for the full title, avoiding WidgetSpan U+FFFC. Use TooltipTheme and existing tokens for appearance, native hover/touch cancellation and a tooltip-overlay-mounted state which owns an image clone. Preserve manual touch triggering. SDK source fetched and inspected; no implementation execution yet.",
-  "cacheDraft": {
-    "status": "unpublished_not_validated",
-    "lines": 105,
-    "syncFailure": "Future.sync wraps capture and guarantees pending registration before cleanup; test must prove retry after a synchronous capture failure",
-    "testsPlanned": [
-      "Image clone remains usable after cache eviction",
-      "Count and byte caps evict oldest retained image",
-      "Capture completion after tab removal or cache disposal disposes image without storing it",
-      "Closing and reopening same tab identity cannot let an earlier completion overwrite a newer request",
-      "Concurrent refresh calls coalesce; synchronous failure clears pending and permits retry",
-      "Identity rather than equality distinguishes tab objects"
-    ]
-  }
+  "tests": {
+    "cache": 10,
+    "tooltip": 21,
+    "strip": 7,
+    "total": 38
+  },
+  "review": {
+    "production": "worker_b: clean static review on734298fa",
+    "widget_fixtures": "worker_a: clean static review onb3c9397",
+    "cache_and_cleanup": "worker_b: cleanup ownership fixed and final delta clean onb3c9397"
+  },
+  "verification": "static review only before publication; actual CI pending; no local formatter/Flutter or physical hardware claim",
+  "overlap": {
+    "map_at": "2026-11-29 23:27:00 UTC",
+    "open_prs": 111,
+    "entries": [
+      {
+        "pr": 6360,
+        "head": "c7f32e739b0100baef32c156d48a02b7bee50a35",
+        "scope": "drag preview scale hunk distinct; subsequent head delta only WebView probe"
+      },
+      {
+        "pr": 5740,
+        "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+        "scope": "collapsed vertical Tooltip wrapper overlaps; our TabTitleTooltip preserves manual touch semantics; no runtime integration claim"
+      }
+    ],
+    "new_test_paths": "no overlaps"
+  },
+  "runs": [
+    {
+      "id": 46324663271,
+      "name": "PR labels",
+      "status": "queued",
+      "conclusion": null,
+      "attempt": 1
+    },
+    {
+      "id": 46324662796,
+      "name": "Lockfile Guard",
+      "status": "queued",
+      "conclusion": null,
+      "attempt": 1
+    },
+    {
+      "id": 46324662808,
+      "name": "Goldens Guard",
+      "status": "queued",
+      "conclusion": null,
+      "attempt": 1
+    },
+    {
+      "id": 46324663329,
+      "name": "Automerge",
+      "status": "completed",
+      "conclusion": "skipped",
+      "attempt": 1
+    },
+    {
+      "id": 46324662784,
+      "name": "UI Baseline Guard",
+      "status": "queued",
+      "conclusion": null,
+      "attempt": 1
+    },
+    {
+      "id": 46324654423,
+      "name": "Flutter Tests",
+      "status": "queued",
+      "conclusion": null,
+      "attempt": 1
+    },
+    {
+      "id": 46324654270,
+      "name": "macOS Runner",
+      "status": "queued",
+      "conclusion": null,
+      "attempt": 1
+    },
+    {
+      "id": 46324654480,
+      "name": "Installed plugin Android lifecycle and PDF runtime",
+      "status": "queued",
+      "conclusion": null,
+      "attempt": 1
+    },
+    {
+      "id": 46324654271,
+      "name": "Apple native smoke (WebView and installed PDF)",
+      "status": "queued",
+      "conclusion": null,
+      "attempt": 1
+    },
+    {
+      "id": 46324654262,
+      "name": "Installed plugin resource scenario (Linux WPE)",
+      "status": "queued",
+      "conclusion": null,
+      "attempt": 1
+    },
+    {
+      "id": 46324654290,
+      "name": "Signing Guard",
+      "status": "queued",
+      "conclusion": null,
+      "attempt": 1
+    },
+    {
+      "id": 46324654289,
+      "name": "Windows WebView2 Smoke",
+      "status": "queued",
+      "conclusion": null,
+      "attempt": 1
+    },
+    {
+      "id": 46324654431,
+      "name": "Signing Real Artifacts Smoke",
+      "status": "queued",
+      "conclusion": null,
+      "attempt": 1
+    },
+    {
+      "id": 46324654274,
+      "name": "Installed plugin resource scenario",
+      "status": "queued",
+      "conclusion": null,
+      "attempt": 1
+    },
+    {
+      "id": 46324654332,
+      "name": "Signing Native Smoke",
+      "status": "queued",
+      "conclusion": null,
+      "attempt": 1
+    },
+    {
+      "id": 46324654272,
+      "name": "Performance probe tools",
+      "status": "queued",
+      "conclusion": null,
+      "attempt": 1
+    },
+    {
+      "id": 46324654506,
+      "name": "UI Baseline Guard",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "attempt": 1
+    },
+    {
+      "id": 46324654278,
+      "name": "Goldens Guard",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "attempt": 1
+    },
+    {
+      "id": 46324654303,
+      "name": "Lockfile Guard",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "attempt": 1
+    }
+  ],
+  "next": "Read actual CI jobs and failure logs; fix only evidenced defects, peer review deltas; verify final exact head before Ready."
 }

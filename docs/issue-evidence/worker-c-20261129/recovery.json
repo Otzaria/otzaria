@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "owner": "worker_c",
-  "updated_at": "2026-11-29 23:08:59 UTC",
+  "updated_at": "2026-11-29 23:42:42 UTC",
   "queue": [
     6194,
     6174,
@@ -3842,38 +3842,83 @@
       }
     },
     "latest_worker_c_update": {
-      "at": "2026-11-29 23:08:59 UTC",
-      "app6361": {
-        "run": 46318424696,
-        "workflow_attempt": 2,
-        "new_tests_passed_first_attempt": 20,
-        "jobs": [
-          141521990171,
-          141521990244,
-          141521990283
-        ],
-        "remaining": "shard0 and native/resource workflows",
-        "unrelated_retry": {
-          "file": "test/semantic_search/semantic_compact_pardes_test.dart",
-          "line": 220,
-          "key": "semantic-data-model-choice",
-          "retry_passed": 7,
-          "manual_rerun": false
+      "updated_at": "2026-11-29 23:42:42 UTC",
+      "base_dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "primary": {
+        "issue": 6162,
+        "item": 2,
+        "pr": 6370,
+        "head": "b3c9397c8dd288c3ce2a100dc9a7c149fc08171d",
+        "branch": "codex/6162-tab-hover-thumbnails",
+        "status": "draft_ci_started",
+        "feature_files": 8,
+        "support_files": 28,
+        "support": "f4bdfd8e353acaed169c5227c33b07343750d637",
+        "tests_written": {
+          "cache": 10,
+          "tooltip": 21,
+          "strip": 7,
+          "total": 38
+        },
+        "execution": "not yet run on feature head",
+        "flutter_run": 46324654423,
+        "peer_review": {
+          "production": "worker_b: clean static review on734298fa",
+          "widget_fixtures": "worker_a: clean static review onb3c9397",
+          "cache_and_cleanup": "worker_b: cleanup ownership fixed and final delta clean onb3c9397"
         }
       },
-      "data1821": {
-        "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
-        "ready": true,
-        "workflows": 5
+      "compatibility": {
+        "issue": 5950,
+        "app_pr": 6361,
+        "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+        "status": "all_flutter_success_ios_still_running",
+        "flutter_run": 46318424696,
+        "workflow_attempt": 2,
+        "feature_tests": "20 passed on their first execution",
+        "unrelated_retry": "semantic_compact_pardes_test key semantic-data-model-choice missing once; built-in retry all7 passed; no manual rerun",
+        "apple_run": 46318424675,
+        "apple_pending_job": 141525281287,
+        "data_pr": 1821,
+        "data_head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
+        "data_status": "open_ready_external_state_preserved_all5workflows_verified",
+        "data_ci_scope": "released DB v41 consumer/rename plan passed; no new full generator build or new ID allocation claimed"
       },
-      "pr6348": {
-        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
-        "ci_complete": true,
-        "checks": 42,
-        "new_cases": 33,
-        "printing_cases": 11,
-        "manual_gate": "Windows native drag to Word"
-      }
+      "manual_gates": [
+        {
+          "pr": 6334,
+          "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+          "status": "ci_complete_draft_manual_gate",
+          "requires": "Windows11 touch on protected text; integration/base requirements from issuecomment7261791951"
+        },
+        {
+          "pr": 6348,
+          "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+          "status": "ci_complete_draft_manual_gate",
+          "requires": "Windows native drag into Word per issuecomment7263019038"
+        }
+      ],
+      "next_candidates": [
+        {
+          "issue": 3577,
+          "next": "fresh ownership/coverage; explicit copy preference preserving source"
+        },
+        {
+          "issue": 2737,
+          "next": "reassess existing transition contract against current PR coverage; executor alone is not a blocker"
+        },
+        {
+          "issue": 4928,
+          "next": "reassess distribution contract/current ownership; no automatic executor block"
+        }
+      ],
+      "source_roles": {
+        "issue": 6029,
+        "status": "requires_explicit_passage_role_data",
+        "proof": "SOURCE0 Tur and Maharik cannot distinguish base from quotation; preserve explicit maintainer rejection7256338867",
+        "plan": "docs/issue-evidence/worker-c-20261129/6029-source-role-preflight.json"
+      },
+      "runtime": "exec runtime replaced again around23:39; stores lost; all code persisted on GitHub, no shell/bootstrap probe repeated"
     }
   },
   "secondary_queue": {
@@ -10999,5 +11044,84 @@
       ],
       "details": "Issue requests the distinct Rashi wording printed with Ein Yaakov, but names no edition or exact passage. Existing research comment reports no matching Sefaria/v41 title; treat as attributed source research, not independently confirmed absence. Need exact edition, digital text/use rights, then mapping to Ein Yaakov paragraphs. No app rendering change justified by current report."
     }
+  },
+  "current_work": {
+    "updated_at": "2026-11-29 23:42:42 UTC",
+    "base_dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "primary": {
+      "issue": 6162,
+      "item": 2,
+      "pr": 6370,
+      "head": "b3c9397c8dd288c3ce2a100dc9a7c149fc08171d",
+      "branch": "codex/6162-tab-hover-thumbnails",
+      "status": "draft_ci_started",
+      "feature_files": 8,
+      "support_files": 28,
+      "support": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "tests_written": {
+        "cache": 10,
+        "tooltip": 21,
+        "strip": 7,
+        "total": 38
+      },
+      "execution": "not yet run on feature head",
+      "flutter_run": 46324654423,
+      "peer_review": {
+        "production": "worker_b: clean static review on734298fa",
+        "widget_fixtures": "worker_a: clean static review onb3c9397",
+        "cache_and_cleanup": "worker_b: cleanup ownership fixed and final delta clean onb3c9397"
+      }
+    },
+    "compatibility": {
+      "issue": 5950,
+      "app_pr": 6361,
+      "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+      "status": "all_flutter_success_ios_still_running",
+      "flutter_run": 46318424696,
+      "workflow_attempt": 2,
+      "feature_tests": "20 passed on their first execution",
+      "unrelated_retry": "semantic_compact_pardes_test key semantic-data-model-choice missing once; built-in retry all7 passed; no manual rerun",
+      "apple_run": 46318424675,
+      "apple_pending_job": 141525281287,
+      "data_pr": 1821,
+      "data_head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
+      "data_status": "open_ready_external_state_preserved_all5workflows_verified",
+      "data_ci_scope": "released DB v41 consumer/rename plan passed; no new full generator build or new ID allocation claimed"
+    },
+    "manual_gates": [
+      {
+        "pr": 6334,
+        "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+        "status": "ci_complete_draft_manual_gate",
+        "requires": "Windows11 touch on protected text; integration/base requirements from issuecomment7261791951"
+      },
+      {
+        "pr": 6348,
+        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+        "status": "ci_complete_draft_manual_gate",
+        "requires": "Windows native drag into Word per issuecomment7263019038"
+      }
+    ],
+    "next_candidates": [
+      {
+        "issue": 3577,
+        "next": "fresh ownership/coverage; explicit copy preference preserving source"
+      },
+      {
+        "issue": 2737,
+        "next": "reassess existing transition contract against current PR coverage; executor alone is not a blocker"
+      },
+      {
+        "issue": 4928,
+        "next": "reassess distribution contract/current ownership; no automatic executor block"
+      }
+    ],
+    "source_roles": {
+      "issue": 6029,
+      "status": "requires_explicit_passage_role_data",
+      "proof": "SOURCE0 Tur and Maharik cannot distinguish base from quotation; preserve explicit maintainer rejection7256338867",
+      "plan": "docs/issue-evidence/worker-c-20261129/6029-source-role-preflight.json"
+    },
+    "runtime": "exec runtime replaced again around23:39; stores lost; all code persisted on GitHub, no shell/bootstrap probe repeated"
   }
 }
