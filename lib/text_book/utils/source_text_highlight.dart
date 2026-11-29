@@ -8,6 +8,11 @@ import 'package:otzaria/widgets/smart_text/render_settings.dart';
 import 'package:otzaria/plugins/services/text_source_map_service.dart';
 import 'package:otzaria/theme/search_highlight_css.dart';
 
+const _markClass = 'otzaria-text-mark';
+const _markStyle =
+    'background-color: ${SearchHighlightCss.mark}; '
+    'color: ${SearchHighlightCss.onMark}';
+
 /// טווח מקור של פסקה אחת; end חסר כולל את יתרת הפסקה.
 class SourceTextHighlight extends Equatable implements TextHighlightTransform {
   const SourceTextHighlight({
@@ -33,6 +38,14 @@ class SourceTextHighlight extends Equatable implements TextHighlightTransform {
 
 /// מצייר טווח מקור אחרי שינויי התצוגה, בלי לחפש מופעים נוספים של הטקסט.
 String _applySourceTextHighlight(String html, SourceTextHighlight range) {
+  if (range.start == 0 &&
+      range.end == null &&
+      range.source == html &&
+      !html.contains('<')) {
+    return html.isEmpty
+        ? html
+        : '<span class="$_markClass" style="$_markStyle">$html</span>';
+  }
   final fragment = html_parser.parseFragment(html);
   final nodes = fragment.nodes.expand(_textNodes).toList();
   final renderedText = nodes.map((node) => node.data).join();
@@ -73,10 +86,8 @@ String _applySourceTextHighlight(String html, SourceTextHighlight range) {
     if (from > 0) replacement.append(dom.Text(text.substring(0, from)));
     replacement.append(
       dom.Element.tag('span')
-        ..classes.add('otzaria-text-mark')
-        ..attributes['style'] =
-            'background-color: ${SearchHighlightCss.mark}; '
-            'color: ${SearchHighlightCss.onMark}'
+        ..classes.add(_markClass)
+        ..attributes['style'] = _markStyle
         ..append(dom.Text(text.substring(from, to))),
     );
     if (to < text.length) replacement.append(dom.Text(text.substring(to)));

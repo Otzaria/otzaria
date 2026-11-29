@@ -6,6 +6,8 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/selection/plugin_selection_payload.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 
+final _nonWhitespace = RegExp(r'\S');
+
 /// מעגן את הטקסט המותר להעתקה בפסקאות שנבחרו, גם כשהתפריט נפתח בסופן.
 TextMarkSelection? buildReaderTextMarkSelection({
   required TextBookLoaded state,
@@ -18,17 +20,11 @@ TextMarkSelection? buildReaderTextMarkSelection({
   required RenderSettings settings,
 }) {
   if (selectedText == null || selectedText.trim().isEmpty) return null;
-  final text = limitTextToCopySegments(state.protection, selectedText);
+  var text = limitTextToCopySegments(state.protection, selectedText);
   final first = lineStart ?? paragraphIndex;
-  final fallback = (
-    text: text,
-    index: first,
-    range: null as TextHighlightRange?,
-  );
-  if (first < 0 || first >= lines.length) return fallback;
-  var last = (lineEnd ?? first).clamp(first, lines.length - 1);
-  final maximum = state.protection.maxCopySegments;
-  if (maximum != null) last = last.clamp(first, first + maximum - 1);
+  TextMarkSelection fallback() => (text: text, index: first, range: null);
+  if (first < 0 || first >= lines.length) return fallback();
+  final last = (lineEnd ?? first).clamp(first, lines.length - 1);
   final raw = [
     for (var i = first; i <= last; i++)
       readerLineWithDivineNames(state, lines[i], i),
@@ -42,11 +38,25 @@ TextMarkSelection? buildReaderTextMarkSelection({
     visibleLines: shown,
     startColumnHint: startColumn,
   );
-  if (ranges == null || ranges.isEmpty) return fallback;
+  if (ranges == null || ranges.isEmpty) return fallback();
 
   const service = ReaderSelectionService();
   final firstRange = ranges.first;
-  final lastRange = ranges.last;
+  var lastRange = ranges.last;
+  final maximum = state.protection.maxCopySegments;
+  if (maximum != null && lastRange.line - firstRange.line >= maximum) {
+    // בקריאה רציפה גבול בין מקטעי מקור יכול להיות רווח בתוך הציטוט.
+    final allowed = ranges.takeWhile((r) => r.line < firstRange.line + maximum);
+    final length = allowed.fold<int>(0, (sum, r) {
+      final excerpt = shown[r.line].substring(r.start, r.end);
+      return sum + _nonWhitespace.allMatches(excerpt).length;
+    });
+    lastRange = allowed.last;
+    text = text.substring(
+      0,
+      _nonWhitespace.allMatches(text).elementAt(length - 1).end,
+    );
+  }
   final start = service.buildFromRenderedSelection(
     bookId: state.book.title,
     bookTitle: state.book.title,
@@ -73,7 +83,7 @@ TextMarkSelection? buildReaderTextMarkSelection({
           ),
           startHint: lastRange.start,
         );
-  if (start == null || end == null) return fallback;
+  if (start == null || end == null) return fallback();
   final range = TextHighlightRange(
     startLine: start.sectionIndex,
     endLine: end.sectionIndex,
