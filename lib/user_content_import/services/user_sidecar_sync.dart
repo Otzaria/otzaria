@@ -42,7 +42,7 @@ class UserSidecarSync {
     final errors = <String>[];
     final seen = <String>{};
     final libraries =
-        attachedLibraries ?? await UserContentImporter.attachedLinkLibraries();
+        attachedLibraries ?? UserContentImporter.attachedLinkLibraries();
     final catalogStamp = await _officialDatabaseStamp(
       officialRepository ?? SqliteDataProvider.instance.repository,
     );

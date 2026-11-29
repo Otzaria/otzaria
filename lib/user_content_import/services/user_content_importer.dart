@@ -297,16 +297,15 @@ class UserContentImporter {
         userDbPath: userDb.path,
         officialDbPath: officialDbPath,
         officialError: officialError,
-        attachedLibraries: await attachedLinkLibraries(),
+        attachedLibraries: attachedLinkLibraries(),
         queries: QueryLoader.cacheSnapshot,
       ),
     );
   }
 
   /// המסדים המצורפים התקינים לפי עדיפות; בלי הגדרות טעונות אין רשימה לקרוא.
-  static Future<List<AttachedLinkLibrary>> attachedLinkLibraries() async {
+  static List<AttachedLinkLibrary> attachedLinkLibraries() {
     if (!Settings.isInitialized) return const [];
-    await AttachedLibraryRegistry.waitForPortablePaths();
     return [
       for (final library in AttachedLibraryRegistry.instance.libraries)
         if (library.isOk)

@@ -165,7 +165,6 @@ class ExternalLinkRepository {
     List<String>? targetBookTitles,
   }) async {
     if (source.isUser) return const [];
-    await AttachedLibraryRegistry.waitForPortablePaths();
     try {
       if (_withExternalLinks.isEmpty) return const [];
       final forward = await _forwardBookRows(title, categoryId, source);
@@ -247,7 +246,6 @@ class ExternalLinkRepository {
   }) async {
     const empty = (targets: <LinkTargetSummary>[], maxSourceLine: 0);
     if (source.isUser) return empty;
-    await AttachedLibraryRegistry.waitForPortablePaths();
     try {
       if (_withExternalLinks.isEmpty) return empty;
       final counts = <(String, String, BookSource), int>{};
@@ -429,9 +427,6 @@ class ExternalLinkRepository {
     required int? categoryId,
     required BookSource source,
   }) async {
-    if (!source.isUser) {
-      await AttachedLibraryRegistry.waitForPortablePaths();
-    }
     if (source.isUser || _withExternalLinks.isEmpty) {
       return const {};
     }
@@ -521,7 +516,6 @@ class ExternalLinkRepository {
     String? rebuildSlug,
     bool autoResume = false,
   }) async {
-    await AttachedLibraryRegistry.waitForPortablePaths();
     final libraries = _registry.libraries;
     if (libraries.isEmpty) {
       tooLargeSlugs.value = const {};

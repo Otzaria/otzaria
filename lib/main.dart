@@ -7,7 +7,6 @@ library;
 
 import 'dart:async';
 import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show FrameCallback;
@@ -353,14 +352,8 @@ void main(List<String> args) async {
   // נטען ב-isolate עזר במקביל לעלייה; ההמתנה לו בסוף ה-bootstrap.
   if (Platform.isWindows) SearchEngineLibrary.ensureLoaded().ignore();
   // SQLite סינכרוני יכול לחסום גם טיימרים: אין לעקוף את החשיפה עם timeout.
-  AttachedLibrariesRepository.portableMigrationGate = () async {
-    await _mainWindowRevealedCompleter.future;
-    await PortablePaths.retryFailedStartupMigration();
-  };
-  AttachedLibraryRegistry.startupGate = () async {
-    await _mainWindowRevealedCompleter.future;
-    await AttachedLibrariesRepository.instance.preparePortablePaths();
-  };
+  AttachedLibraryRegistry.startupGate = () =>
+      _mainWindowRevealedCompleter.future;
   // הפורק מריץ את ה-COM ב-thread משלו, ולכן האתחול אינו חוסם ו-timeout מספיק.
   final notificationGate = _mainWindowRevealedCompleter.future.timeout(
     const Duration(seconds: 20),
@@ -522,7 +515,8 @@ Future<void> _initializeSentry() async {
         // Use environment variable for DSN, with fallback to default
         options.dsn = const String.fromEnvironment(
           'SENTRY_DSN',
-          defaultValue: 'https://79d3003f822fa62bce0c928656308121@o4510914530902016.ingest.us.sentry.io/4510914532868096',
+          defaultValue:
+              'https://79d3003f822fa62bce0c928656308121@o4510914530902016.ingest.us.sentry.io/4510914532868096',
         );
         options.release =
             '${info.appName}@${canonicalAppVersion(info)}+${info.buildNumber}';

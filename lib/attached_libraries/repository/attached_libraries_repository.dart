@@ -10,20 +10,16 @@ import 'package:flutter/foundation.dart'
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/attached_libraries/models/official_attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_probe.dart';
-import 'package:otzaria/attached_libraries/repository/attached_library_portability.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_store.dart';
 import 'package:otzaria/attached_libraries/repository/update/attached_update_file_swap.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/migration/database/journal_mode.dart';
-import 'package:otzaria/settings/engine/app_settings_store.dart';
-import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:path/path.dart' as p;
 
-typedef AttachedLibraryProbeFn = Future<AttachedLibraryProbeResult> Function(
-  String path,
-);
+typedef AttachedLibraryProbeFn =
+    Future<AttachedLibraryProbeResult> Function(String path);
 
 /// The new database did not pass the post-install checks.
 class AttachedUpdateVerificationFailed implements Exception {
@@ -66,9 +62,6 @@ class AttachedLibrariesRepository {
 
   /// ניתן להחלפה בבדיקות.
   static AttachedLibrariesRepository instance = AttachedLibrariesRepository();
-
-  /// בדיקת כוננים ניידים מתחילה רק אחרי חשיפת החלון הראשי.
-  static Future<void> Function() portableMigrationGate = () async {};
 
   final AttachedLibraryStore _store;
   final AttachedLibraryRegistry? _registryOverride;
@@ -127,64 +120,9 @@ class AttachedLibrariesRepository {
 
   /// פעולות רצות בזו אחר זו — סריקה ברקע וצירוף מהממשק כותבים לאותה רשימה.
   Future<T> _serial<T>(Future<T> Function() operation) {
-    final result = _tail.then((_) async {
-      if (AttachedLibraryPortability.instance.hasPending) {
-        await _preparePortablePaths();
-      }
-      return operation();
-    });
+    final result = _tail.then((_) => operation());
     _tail = result.then<void>((_) {}, onError: (_) {});
     return result;
-  }
-
-  /// מסיים העברה ממתינה באותו תור שבו פועלות הסריקה ושמירת ההעדפות.
-  Future<void> preparePortablePaths() =>
-      AttachedLibraryPortability.instance.hasPending
-      ? _serial(() async {})
-      : Future.value();
-
-  /// מצלם את שתי הגדרות המסדים אחרי הכתיבות שכבר נכנסו לתור.
-  Future<({Object? libraries, Object? folders})> settingsForBackup() => _serial(
-    () async => (
-      libraries: Settings.getValue<Object?>(
-        SettingsRepository.keyAttachedLibraries,
-      ),
-      folders: Settings.getValue<Object?>(
-        SettingsRepository.keyAttachedLibraryFolders,
-      ),
-    ),
-  );
-
-  /// משחזר הגדרות מסדים אחרי סיום כל העברה שהתחילה בהתקנה הנוכחית.
-  Future<void> restoreAttachedSettings(Map<String, Object?> settings) =>
-      _serial(() async {
-        const librariesKey = SettingsRepository.keyAttachedLibraries;
-        const foldersKey = SettingsRepository.keyAttachedLibraryFolders;
-        for (final key in const [librariesKey, foldersKey]) {
-          if (settings.containsKey(key)) {
-            await Settings.setValue(key, settings[key]);
-          }
-        }
-        if (settings.containsKey(librariesKey)) await _store.forgetUpdatePins();
-        await _registry.reset();
-      });
-
-  Future<void> _preparePortablePaths() async {
-    final portability = AttachedLibraryPortability.instance;
-    if (!portability.hasPending) return;
-    await portableMigrationGate();
-    await portability.recover(
-      probe: _probe,
-      publish: () {
-        final libraries = _store.loadLibrariesOrNull();
-        if (libraries == null) {
-          throw StateError('Relocated attached library list is unreadable');
-        }
-        _registry.update(libraries);
-        _clearStoredLineCaches();
-        _changes.add(const {});
-      },
-    );
   }
 
   /// מצרף את קובץ המסד [sourcePath]. במצב העתקה הקובץ מועתק לתיקייה
@@ -288,22 +226,17 @@ class AttachedLibrariesRepository {
   /// מסיר תיקיית מסדים ואת כל המסדים שצורפו ממנה. הקבצים עצמם לא נמחקים.
   Future<void> removeFolder(String folderPath) => _serial(() async {
     final folders = _store.loadFolders();
-    final currentFolder = folders.any((folder) => p.equals(folder, folderPath))
-        ? folderPath
-        : AttachedLibraryPortability.instance.redirectedPath(folderPath);
     await _store.saveFolders([
       for (final folder in folders)
-        if (!p.equals(folder, currentFolder)) folder,
+        if (!p.equals(folder, folderPath)) folder,
     ]);
     final libraries = _registry.libraries;
     for (final library in libraries) {
-      if (_inFolder(library, currentFolder)) {
-        await _registry.close(library.slug);
-      }
+      if (_inFolder(library, folderPath)) await _registry.close(library.slug);
     }
     await _commit([
       for (final library in libraries)
-        if (!_inFolder(library, currentFolder)) library,
+        if (!_inFolder(library, folderPath)) library,
     ]);
   });
 
@@ -311,18 +244,16 @@ class AttachedLibrariesRepository {
   /// כש-[deleteCopy].
   Future<void> remove(AttachedLibrary library, {bool deleteCopy = true}) =>
       _serial(() async {
-        final current = _currentLibrary(library);
-        if (current == null) return;
-        await _registry.close(current.slug);
-        if (current.mode == AttachedLibraryMode.copy && deleteCopy) {
+        await _registry.close(library.slug);
+        if (library.mode == AttachedLibraryMode.copy && deleteCopy) {
           final directory = await _copyDirectory();
-          if (p.isWithin(directory, current.path)) {
-            await _deleteDatabaseFiles(current.path);
+          if (p.isWithin(directory, library.path)) {
+            await _deleteDatabaseFiles(library.path);
           }
         }
         await _commit([
           for (final other in _registry.libraries)
-            if (!p.equals(other.path, current.path)) other,
+            if (!p.equals(other.path, library.path)) other,
         ]);
       });
 
@@ -336,10 +267,8 @@ class AttachedLibrariesRepository {
 
   /// מזיז את המסד [delta] מקומות בסדר ההצגה.
   Future<void> move(AttachedLibrary library, int delta) => _serial(() async {
-    final current = _currentLibrary(library);
-    if (current == null) return;
     final libraries = [..._registry.libraries];
-    final index = libraries.indexOf(current);
+    final index = libraries.indexWhere((l) => p.equals(l.path, library.path));
     if (index < 0) return;
     final target = (index + delta).clamp(0, libraries.length - 1);
     if (target == index) return;
@@ -386,7 +315,9 @@ class AttachedLibrariesRepository {
     AttachedUpdateFileSwap swap = const AttachedUpdateFileSwap(),
     AttachedOfficialInstall? official,
   }) => _serial(() async {
-    final current = _currentLibrary(library);
+    final current = _registry.libraries
+        .where((l) => p.equals(l.path, library.path))
+        .firstOrNull;
     if (current == null) {
       throw FileSystemException('library is no longer attached', library.path);
     }
@@ -716,35 +647,13 @@ class AttachedLibrariesRepository {
     return refreshed;
   }
 
-  AttachedLibrary? _currentLibrary(AttachedLibrary selected) {
-    final libraries = _registry.libraries;
-    final path = AttachedLibraryPortability.instance.redirectedLibraryPath(
-      selected,
-    );
-    if (path != null) {
-      return libraries
-          .where(
-            (library) =>
-                p.equals(library.path, path) &&
-                library.slug == selected.slug &&
-                library.addedAt == selected.addedAt,
-          )
-          .firstOrNull;
-    }
-    return libraries
-        .where((library) => p.equals(library.path, selected.path))
-        .firstOrNull;
-  }
-
   Future<void> _update(
     AttachedLibrary library,
     AttachedLibrary Function(AttachedLibrary) change,
   ) => _serial(() async {
-    final current = _currentLibrary(library);
-    if (current == null) return;
     await _commit([
       for (final other in _registry.libraries)
-        identical(other, current) ? change(other) : other,
+        p.equals(other.path, library.path) ? change(other) : other,
     ]);
   });
 
