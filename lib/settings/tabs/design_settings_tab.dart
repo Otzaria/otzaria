@@ -78,6 +78,14 @@ class DesignSettingsTab extends StatelessWidget {
       ],
     ),
     SettingsSearchEntry(
+      id: 'design.display.open_books_in_new_tab',
+      title: 'פתיחת ספרים בכרטיסייה חדשה',
+      subtitle: 'שמירת מקומות נפרדים באותו ספר',
+      tab: SettingsTab.design,
+      cardId: 'design.display',
+      keywords: ['כרטיסיות', 'לשוניות', 'עותק', 'שכפול', 'מקומות', 'ספר'],
+    ),
+    SettingsSearchEntry(
       id: 'design.display.reading_tabs_placement',
       title: 'מיקום הכרטיסיות',
       subtitle: 'כרטיסיות העיון ברצועה שלמעלה או בעמודה אנכית בצד',
@@ -357,6 +365,22 @@ class DesignSettingsTab extends StatelessWidget {
                           UpdateCompactMenuMode(value),
                         );
                       },
+                    ),
+                    SettingsSwitchTile(
+                      icon: FluentIcons.document_copy_24_regular,
+                      title: context.settingsText(
+                        'פתיחת ספרים בכרטיסייה חדשה',
+                      ),
+                      subtitle: context.settingsText(
+                        state.openBooksInNewTab
+                            ? 'פתיחה מהספרייה, מאיתור, מחיפוש או '
+                                  'מקישור תיצור עותק חדש של הספר'
+                            : 'פתיחת ספר עשויה לחזור לכרטיסייה קיימת של אותו ספר',
+                      ),
+                      value: state.openBooksInNewTab,
+                      onChanged: (value) => context.read<SettingsBloc>().add(
+                        UpdateOpenBooksInNewTab(value),
+                      ),
                     ),
                     if (!DeviceChrome.isMobile)
                       SettingsSegmentedTile<String>(
