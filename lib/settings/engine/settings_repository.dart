@@ -9,6 +9,7 @@ import 'package:otzaria/settings/l10n/settings_language.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' show HolyNameStyle;
 import 'package:crypto/crypto.dart';
+
 import 'dart:convert';
 
 class SettingsRepository {
@@ -187,6 +188,8 @@ class SettingsRepository {
   static const String keyAttachedLibraries = 'key-attached-libraries';
   static const String keyAttachedLibraryFolders =
       'key-attached-library-folders';
+  static const String keyAttachedLibraryPortableMigration =
+      'attached-libraries-portable-migration';
   static const String keyAttachedLibraryPendingUpdates =
       'key-attached-library-pending-updates';
   static const String keyLastAttachedLibraryUpdateCheck =

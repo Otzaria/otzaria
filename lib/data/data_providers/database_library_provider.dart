@@ -2473,8 +2473,8 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           ? trustedDbTarget(_sqliteProvider.dbPath)
           : null,
     UserBookSource() => null,
-    AttachedBookSource(:final slug) => switch (AttachedLibraryRegistry.instance
-        .libraryFor(slug)) {
+    AttachedBookSource(:final slug) when !AttachedLibraryRegistry.pathsPending =>
+      switch (AttachedLibraryRegistry.instance.libraryFor(slug)) {
       final library? => (
         path: library.path,
         untrusted: true,
@@ -2482,6 +2482,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
       ),
       null => null,
     },
+    AttachedBookSource() => null,
   };
 
   /// תור פעולות יחיד לכל כתיבות ה-DB של ספרים אישיים.
@@ -4983,6 +4984,9 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
           ?..sort();
     // כשל או מסד סגור זורקים ולא מחזירים ריק: הקורא שומר תוצאה ריקה כחלון
     // "מכוסה" ולא ינסה שוב, והמפרשים נעלמים עד גלילה רחוקה.
+    if (source.isAttached) {
+      await AttachedLibraryRegistry.waitForPortablePaths();
+    }
     final target = _isolateTargetFor(source);
     if (target == null) {
       throw StateError('המסד של "$title" אינו פתוח — הקישורים לא נטענו');
@@ -5141,6 +5145,9 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     int categoryId, {
     BookSource source = BookSource.official,
   }) async {
+    if (source.isAttached) {
+      await AttachedLibraryRegistry.waitForPortablePaths();
+    }
     final target = _isolateTargetFor(source);
     if (target == null) return false;
     final sourceKey = source.wireKey;
@@ -5411,6 +5418,9 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     String errorContext,
     Future<T> Function(ReadOnlyDbTarget target) read,
   ) async {
+    if (source.isAttached) {
+      await AttachedLibraryRegistry.waitForPortablePaths();
+    }
     final target = _isolateTargetFor(source);
     if (target == null) return fallback;
     try {
@@ -5499,6 +5509,9 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
     int? categoryId,
     BookSource source = BookSource.official,
   }) async {
+    if (source.isAttached) {
+      await AttachedLibraryRegistry.waitForPortablePaths();
+    }
     final target = _isolateTargetFor(source);
     if (target == null) return BookNotes.empty;
     return _runBookLoadInIsolate(
@@ -5852,7 +5865,7 @@ class DatabaseLibraryProvider implements LibraryProvider, LinkLinesProvider {
         officialDbPath: officialDbPath,
         officialError: officialError,
         folderPath: folderPath,
-        attachedLibraries: UserContentImporter.attachedLinkLibraries(),
+        attachedLibraries: await UserContentImporter.attachedLinkLibraries(),
         queries: QueryLoader.cacheSnapshot,
       ))) {
         failedDetails.add((folderName, error));
