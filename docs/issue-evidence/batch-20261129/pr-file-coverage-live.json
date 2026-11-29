@@ -1,11 +1,11 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 22:08:33 UTC",
+  "as_of": "2026-11-29 22:15:40 UTC",
   "rows": [
     {
       "number": 6348,
       "title": "גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308)",
-      "head": "e55c1fb1d12a45686540de99efb5406472674153",
+      "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -59,7 +59,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 22:08:33 UTC"
+      "checked_at": "2026-11-29 22:15:40 UTC"
     },
     {
       "number": 6347,
@@ -114,10 +114,11 @@
     {
       "number": 6344,
       "title": "fix(shortcuts): \"התאמה אישית\" ו\"ללא קיצור\" קבועים בראש תפריט הקיצור",
-      "head": "b94388c8bae6280d6c9cc5e0d34a25aa538af8a3",
+      "head": "87504c24c41f1d5d18596cedef0290f339e26d37",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/design-system/DESIGN_SYSTEM.md",
+        "docs/plugin-sdk/spec.json",
         "lib/shortcuts/view/shortcut_dropdown_tile.dart",
         "lib/widgets/misc/app_dropdown_field.dart",
         "lib/widgets/misc/app_popup_menu.dart",
@@ -126,7 +127,7 @@
         "test/shortcuts/shortcut_dropdown_conflict_test.dart",
         "test/widgets/app_dropdown_field_test.dart"
       ],
-      "checked_at": "2026-11-29 21:00:49 UTC"
+      "checked_at": "2026-11-29 22:15:40 UTC"
     },
     {
       "number": 6341,
@@ -3588,9 +3589,11 @@
     {
       "number": 6352,
       "title": "חיפוש חכם: מיון דורות לפני עימוד ושמירת הסדר בכרטיסייה (#2445)",
-      "head": "355ae041c5a7445983e67c378203aa3f1511e4c3",
+      "head": "3c808b5bd84e80a1be98d560047165e34684b769",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
+        ".github/workflows/installed_plugin_probe_linux.yml",
+        ".github/workflows/perf_probe_paired.yml",
         "docs/plugin-sdk/spec.json",
         "docs/screenshots/issue-2445/before-light-900.png",
         "docs/screenshots/issue-2445/order-dark-320.png",
@@ -3641,6 +3644,7 @@
         "test/semantic_search/semantic_search_tab_test.dart",
         "test/semantic_search/semantic_ui_test_support.dart",
         "test/settings/engine/settings_repository_all_keys_test.dart",
+        "test/tool/ci/native_hook_rustup_layout_test.dart",
         "tool/signing/linux/sign_rpm.sh",
         "tool/signing/providers/openpgp.py",
         "tool/signing/scripts/new_macos_identity.sh",
@@ -3650,9 +3654,57 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 21:59:41 UTC"
+      "checked_at": "2026-11-29 22:15:40 UTC"
+    },
+    {
+      "number": 6356,
+      "title": "מקרא «כמסורה» (שלב 4): השנה לבריאת העולם בגליון, באותיות זהב",
+      "head": "5e2ffe29220ba4beab1cebea2577f32eaf2668db",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "lib/settings/engine/settings_bloc.dart",
+        "lib/settings/engine/settings_event.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/engine/settings_state.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb",
+        "lib/settings/services/per_book_settings_service.dart",
+        "lib/settings/tabs/text_settings_tab.dart",
+        "lib/text_book/bloc/text_book_bloc.dart",
+        "lib/text_book/bloc/text_book_event.dart",
+        "lib/text_book/bloc/text_book_state.dart",
+        "lib/text_book/utils/mikra_citation.dart",
+        "lib/text_book/utils/mikra_dorot.dart",
+        "lib/text_book/utils/mikra_dorot.g.dart",
+        "lib/text_book/utils/mikra_selection.dart",
+        "lib/text_book/utils/mikra_songs.dart",
+        "lib/text_book/utils/mikra_songs.g.dart",
+        "lib/text_book/utils/mikra_structure.dart",
+        "lib/text_book/utils/per_book_display_settings.dart",
+        "lib/text_book/utils/reader_paragraph_copy.dart",
+        "lib/text_book/utils/reading_layout.dart",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "lib/text_book/view/reader_line/reader_line_item.dart",
+        "lib/text_book/view/reader_line/reader_line_render.dart",
+        "lib/text_book/view/reader_line/reader_line_spec.dart",
+        "lib/text_book/view/reader_line/reader_mikra_song.dart",
+        "lib/text_book/view/selection/selected_text_copy.dart",
+        "lib/text_book/view/text_book_screen.dart",
+        "lib/text_book/view/widgets/continuous_reading_paragraph.dart",
+        "lib/widgets/navigation/responsive_action_bar.dart",
+        "test/fixtures/mikra_structure_vectors.json",
+        "test/text_book/utils/mikra_dorot_test.dart",
+        "test/text_book/utils/mikra_selection_test.dart",
+        "test/text_book/utils/mikra_songs_test.dart",
+        "test/text_book/utils/mikra_structure_test.dart",
+        "test/text_book/utils/mikra_vectors_test.dart",
+        "test/text_book/utils/per_book_display_settings_test.dart",
+        "test/text_book/view/reader_line/mikra_reader_test.dart"
+      ],
+      "checked_at": "2026-11-29 22:15:40 UTC"
     }
   ],
   "errors": [],
-  "full_inventory_as_of": "2026-11-29 21:59:41 UTC"
+  "full_inventory_as_of": "2026-11-29 22:14:42 UTC"
 }
