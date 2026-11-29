@@ -1,0 +1,279 @@
+"""signing_validation: a run that signs with throw-away keys and can NEVER publish.
+
+These tests evaluate the REAL conditions of .github/workflows/build-and-announce.yml with a small
+GitHub-expressions evaluator (gha_expr.py) over every combination of the manual inputs, so the
+guarantee is proved by behaviour, not by grepping for a string:
+
+  * no job that publishes, deploys to a store, announces or calls out is enabled in a validation run;
+  * the bump step that pushes a commit is never enabled, and a version change is refused;
+  * production signing environments are attached only to official releases (never to a validation run);
+  * the run's signing mode comes from the inputs, never from a repository variable.
+"""
+import itertools
+import re
+import unittest
+from pathlib import Path
+
+import yaml
+
+from . import gha_expr as X
+
+ROOT = Path(__file__).resolve().parents[3]
+WORKFLOW = ROOT / ".github" / "workflows" / "build-and-announce.yml"
+DOC = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+JOBS = DOC["jobs"]
+OFFICIAL_JOBS = ("signing_preflight", "build_windows", "build_windows_arm64", "build_macos", "build_windows_installer", "create_release")
+
+
+def context(*, validation=False, create_release=True, announce=True, builds=True, new_version="", hotfix="0",
+            event="workflow_dispatch", ref="refs/heads/dev", target="rpm"):
+    inputs = {
+        "build_windows": builds, "build_windows_arm64": builds, "build_linux": builds, "build_android": builds,
+        "build_macos": builds, "create_release": create_release, "announce_release": announce,
+        "new_version": new_version, "hotfix": hotfix, "signing_validation": validation,
+    }
+    ctx = {"github": {"event_name": event, "ref": ref, "event": {"release": {"tag_name": "1.0.0+1"}}},
+           "inputs": inputs if event == "workflow_dispatch" else {}, "matrix": {"target": target, "arch": "x86_64"},
+           "vars": {"MSSTORE_PRODUCT_ID": "123"}, "env": {}}
+    top = {k: X.render(v, ctx) for k, v in DOC["env"].items()}
+    ctx["env"] = top
+    return ctx
+
+
+def needs_all_success(ctx, latest="true"):
+    ctx = dict(ctx)
+    ctx["needs"] = {name: {"result": "success", "outputs": {"is_latest": latest}} for name in JOBS}
+    return ctx
+
+
+INPUT_GRID = [dict(create_release=c, announce=a, builds=b) for c, a, b in itertools.product((True, False), repeat=3)]
+
+
+class ValidationModeCannotPublishTest(unittest.TestCase):
+    def test_no_job_that_publishes_deploys_or_announces_runs_in_a_validation_run(self):
+        guarded = ("trigger_google_play_deploy", "trigger_app_store_deploy", "trigger_microsoft_store_deploy", "announce_release")
+        for kwargs in INPUT_GRID:
+            for latest in ("true", ""):
+                ctx = needs_all_success(context(validation=True, **kwargs), latest)
+                for job in guarded:
+                    self.assertFalse(X.condition(JOBS[job]["if"], ctx), f"{job} enabled in validation {kwargs} latest={latest!r}")
+
+    def test_the_same_jobs_do_run_in_an_official_release(self):
+        """Guard against a test that proves nothing: the evaluator must say yes where it should."""
+        ctx = needs_all_success(context(validation=False, create_release=True, announce=True))
+        for job in ("trigger_google_play_deploy", "trigger_app_store_deploy", "trigger_microsoft_store_deploy", "announce_release"):
+            self.assertTrue(X.condition(JOBS[job]["if"], ctx), job)
+
+    def test_announcing_a_validation_release_that_somebody_published_by_hand_is_refused(self):
+        ctx = needs_all_success(context(event="release"))
+        ctx["github"]["event"]["release"]["tag_name"] = "signing-validation-123-1"
+        self.assertFalse(X.condition(JOBS["announce_release"]["if"], ctx))
+        ctx["github"]["event"]["release"]["tag_name"] = "1.2.3+4"
+        self.assertTrue(X.condition(JOBS["announce_release"]["if"], ctx))
+
+    def test_every_job_that_calls_a_deploy_workflow_is_gated(self):
+        callers = [n for n, j in JOBS.items() if str(j.get("uses", "")).startswith("./.github/workflows/deploy-")]
+        self.assertEqual(len(callers), 3)
+        for name in callers:
+            self.assertIn("inputs.signing_validation != true", JOBS[name]["if"], name)
+
+    def test_the_commit_pushing_bump_never_runs_and_a_version_change_is_refused(self):
+        steps = {s.get("name"): s for s in JOBS["bump_version"]["steps"]}
+        push = steps["Run version script and push"]
+        clone = steps["Clone branch"]
+        for new_version in ("", "1.2.3", "9.9.9"):
+            ctx = context(validation=True, new_version=new_version, hotfix="2")
+            self.assertFalse(X.condition(push["if"], ctx), new_version)
+            self.assertFalse(X.condition(clone["if"], ctx), new_version)
+        self.assertTrue(X.condition(push["if"], context(validation=False, new_version="1.2.3")))
+        validate = steps["Validate requested version"]
+        self.assertTrue(X.condition(validate["if"], context(validation=True)), "the refusal must run in validation mode")
+        self.assertIn("signing_validation לא מעלה גרסה", validate["run"])
+        self.assertIn('[ "$SIGNING_VALIDATION" = true ] && { [ -n "$NEW_VERSION" ] || [ "$HOTFIX" != 0 ]; }', validate["run"])
+
+    def test_the_publish_step_is_skipped_in_validation_and_runs_otherwise(self):
+        steps = {s.get("name"): s for s in JOBS["create_release"]["steps"]}
+        publish = steps["Publish the release"]
+        self.assertFalse(X.condition(publish["if"], context(validation=True)))
+        self.assertTrue(X.condition(publish["if"], context(validation=False)))
+        # the only step that calls the publishing script
+        callers = [n for n, st in steps.items() if "latest_release_policy.py --publish" in st.get("run", "")]
+        self.assertEqual(callers, ["Publish the release"])
+
+    def test_nothing_else_in_the_workflow_can_publish_a_release_or_move_a_tag(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        for pattern in (r"gh release (edit|create)", r"--draft=false", r"draft:\s*false", r"git tag\b", r"git push --tags", r"make_latest"):
+            self.assertIsNone(re.search(pattern, text), pattern)
+        # the one `git push` is the version bump, which a validation run never reaches
+        self.assertEqual(len(re.findall(r"git push", text)), 1)
+
+    def test_the_external_library_dispatch_is_skipped_in_validation(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn('if [ "$SIGNING_VALIDATION" = true ]; then\n              echo "::warning::signing validation: not dispatching', text)
+
+    def test_the_draft_of_a_validation_run_has_a_tag_that_cannot_be_a_real_version(self):
+        step = next(s for s in JOBS["prepare_release"]["steps"] if s.get("id") == "version")
+        self.assertIn('TAG="signing-validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"', step["run"])
+        draft = next(s for s in JOBS["prepare_release"]["steps"] if s.get("id") == "draft")
+        self.assertIn('prerelease="$PRERELEASE"', draft["run"])
+
+    def test_a_validation_run_creates_the_draft_even_without_create_release(self):
+        ctx = context(validation=True, create_release=False)
+        value = X.render(JOBS["prepare_release"]["env"]["CREATE_RELEASE"], ctx)
+        self.assertIs(X.truthy(value), True)
+        self.assertFalse(X.truthy(X.render(JOBS["prepare_release"]["env"]["CREATE_RELEASE"], context(validation=False, create_release=False))))
+
+
+class AttestationsCannotBeSwitchedOffInTheOfficialRepositoryTest(unittest.TestCase):
+    def test_vars_attestations_off_is_ignored_in_the_official_repository(self):
+        steps = []
+        for name, job in JOBS.items():
+            for step in job.get("steps", []):
+                if "attest" in str(step.get("uses", "")) or step.get("name", "").startswith("Attest "):
+                    steps.append((name, step))
+        self.assertGreaterEqual(len(steps), 12)
+        for name, step in steps:
+            for repo, off, expected in (("Otzaria/otzaria", "off", True), ("someone/fork", "off", False), ("someone/fork", "", True)):
+                ctx = context()
+                ctx["github"]["repository"] = repo
+                ctx["vars"] = {"ATTESTATIONS": off}
+                ctx["needs"] = {"prepare_release": {"outputs": {"release_id": "5"}}}
+                ctx["env"]["SIGN_RELEASE"] = "true"
+                self.assertEqual(X.condition(step["if"], ctx), expected, f"{name}: {step['name']} in {repo} with ATTESTATIONS={off!r}")
+
+
+class NativeSignatureEvidenceWiringTest(unittest.TestCase):
+    """Every job that uploads a natively signed asset records, BEFORE it uploads, that the final file verified."""
+
+    def test_evidence_is_recorded_before_the_first_upload_of_each_signing_job(self):
+        for job in ("build_windows", "build_windows_arm64", "build_windows_installer", "build_macos", "build_linux", "build_android"):
+            steps = JOBS[job]["steps"]
+            evidence = [i for i, st in enumerate(steps) if st.get("name", "").startswith("Record the native signature evidence")]
+            uploads = [i for i, st in enumerate(steps) if "upload_release_assets.sh" in str(st.get("run", ""))]
+            self.assertEqual(len(evidence), 1, job)
+            self.assertLess(evidence[0], uploads[0], job)
+            self.assertIn("evidence", steps[evidence[0]]["run"])
+
+    def test_the_evidence_follows_the_signing_flag_and_the_linux_one_only_the_rpm_leg(self):
+        steps = {st["name"]: st for st in JOBS["build_linux"]["steps"] if st.get("name", "").startswith("Record the native")}
+        step = next(iter(steps.values()))
+        self.assertIn("matrix.target == 'rpm'", step["if"])
+        ctx = context()
+        ctx["needs"] = {"prepare_release": {"outputs": {"release_id": "9"}}}
+        ctx["env"]["SIGN_LINUX"] = "true"
+        for target, expected in (("rpm", True), ("deb", False), ("raw", False), ("full", False)):
+            ctx["matrix"]["target"] = target
+            self.assertEqual(X.condition(step["if"], ctx), expected, target)
+
+
+class WorkflowShapeTest(unittest.TestCase):
+    """GitHub rejects what PyYAML accepts: an empty `env:` ("Unexpected value ''") broke the first dispatch."""
+
+    def test_no_job_or_step_has_an_empty_mapping_key(self):
+        for name, job in JOBS.items():
+            for key in ("env", "with", "permissions", "outputs"):
+                if key in job:
+                    self.assertTrue(job[key], f"{name}.{key} is empty")
+            for step in job.get("steps", []):
+                for key in ("env", "with"):
+                    if key in step:
+                        self.assertTrue(step[key], f"{name}: step {step.get('name')!r} has an empty {key}")
+
+
+class SigningModeTest(unittest.TestCase):
+    def test_the_mode_comes_from_the_inputs_never_from_a_repository_variable(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        self.assertNotIn("vars.SIGNING_ENVIRONMENT", text)
+        self.assertNotIn("vars.SIGNING_TEST_FINGERPRINTS", text)
+        for validation, expected_mode in ((True, "test"), (False, "production")):
+            ctx = context(validation=validation)
+            self.assertEqual(ctx["env"]["SIGNING_ENVIRONMENT"], expected_mode)
+            self.assertEqual(ctx["env"]["SIGNING_VALIDATION"], "true" if validation else "false")
+        for event in ("pull_request", "release", "push"):
+            ctx = context(event=event, validation=True)
+            self.assertEqual(ctx["env"]["SIGNING_ENVIRONMENT"], "production", event)
+            self.assertEqual(ctx["env"]["SIGNING_VALIDATION"], "false", event)
+
+    def test_production_environment_only_for_an_official_release(self):
+        for job in OFFICIAL_JOBS:
+            env = JOBS[job]["environment"]
+            for kwargs in INPUT_GRID:
+                for validation in (True, False):
+                    ctx = context(validation=validation, **kwargs)
+                    value = X.render(env, ctx)
+                    official = (not validation) and kwargs["create_release"] and kwargs["builds"]
+                    self.assertEqual(value, "production-signing" if official else "", f"{job} {kwargs} validation={validation}")
+        # not on a pull request or a release event either
+        for event in ("pull_request", "release"):
+            for job in OFFICIAL_JOBS:
+                self.assertEqual(X.render(JOBS[job]["environment"], context(event=event)), "", (job, event))
+
+    def test_only_the_rpm_legs_of_the_linux_matrix_get_the_production_environment(self):
+        env = JOBS["build_linux"]["environment"]
+        for target in ("deb", "rpm", "raw", "full"):
+            value = X.render(env, context(target=target))
+            self.assertEqual(value, "production-signing" if target == "rpm" else "", target)
+
+    def test_a_validation_run_takes_throw_away_keys_instead_of_secrets(self):
+        text = WORKFLOW.read_text(encoding="utf-8")
+        for secret, replacement in (
+            ("WINDOWS_SIGNING_PFX_BASE64", "VALIDATION_WINDOWS_PFX_BASE64"), ("MACOS_SIGNING_P12_BASE64", "VALIDATION_MACOS_P12_BASE64"),
+            ("LINUX_RPM_SIGNING_KEY", "VALIDATION_LINUX_RPM_KEY"), ("RELEASE_GPG_PRIVATE_SUBKEY", "VALIDATION_RELEASE_GPG_SUBKEY"),
+            ("ANDROID_KEYSTORE_BASE64", "VALIDATION_ANDROID_KEYSTORE_BASE64"),
+        ):
+            for line in re.findall(r"^\s+\w+: \$\{\{[^\n]*secrets\." + secret + r"[^\n]*$", text, re.M):
+                if "!=" in line:  # presence flags (SIGN_*, HAVE_*)
+                    continue
+                self.assertIn(f"env.SIGNING_VALIDATION == 'true' && env.{replacement} ||", line)
+        ctx = context(validation=True)
+        ctx["env"]["VALIDATION_WINDOWS_PFX_BASE64"] = "TESTKEY"
+        step = next(s for s in JOBS["build_windows"]["steps"] if s.get("name") == "Import the Windows signing certificate")
+        value = X.render(step["env"]["WINDOWS_SIGNING_PFX_BASE64"], dict(ctx, secrets={"WINDOWS_SIGNING_PFX_BASE64": "PRODUCTION"}))
+        self.assertEqual(value, "TESTKEY", "a validation run must never take the production secret")
+        value = X.render(step["env"]["WINDOWS_SIGNING_PFX_BASE64"], dict(context(validation=False), secrets={"WINDOWS_SIGNING_PFX_BASE64": "PRODUCTION"}))
+        self.assertEqual(value, "PRODUCTION")
+
+    def test_every_signing_job_creates_its_test_key_before_it_signs(self):
+        for job, kind in (("build_windows", "windows"), ("build_windows_arm64", "windows"), ("build_windows_installer", "windows"),
+                          ("build_macos", "macos"), ("build_linux", "linux-rpm"), ("build_android", "android"), ("create_release", "release")):
+            steps = JOBS[job]["steps"]
+            index = [i for i, s in enumerate(steps) if str(s.get("uses", "")).endswith("validation-test-keys") and s["with"]["kind"] == kind]
+            self.assertEqual(len(index), 1, (job, kind))
+            self.assertIn("SIGNING_VALIDATION", steps[index[0]]["if"])
+
+    def test_the_manifest_is_mandatory_in_a_signed_release(self):
+        step = next(s for s in JOBS["create_release"]["steps"] if s.get("id") == "release_manifest")
+        for sign in ("true", "false"):
+            ctx = context()
+            ctx["env"]["SIGN_RELEASE"] = sign
+            self.assertEqual(X.render(step["continue-on-error"], ctx), sign != "true")
+
+
+class ExpressionEvaluatorTest(unittest.TestCase):
+    """The evaluator is itself test infrastructure: pin its semantics to the documentation."""
+
+    def ev(self, text, **ctx):
+        return X.evaluate(text, ctx)
+
+    def test_operators_return_operands(self):
+        self.assertEqual(self.ev("'a' && 'b'"), "b")
+        self.assertEqual(self.ev("'' && 'b'"), "")
+        self.assertEqual(self.ev("'' || 'c'"), "c")
+        self.assertEqual(self.ev("true && '' || 'fallback'"), "fallback", "the documented pitfall")
+
+    def test_comparison_is_case_insensitive_and_type_coercing(self):
+        self.assertTrue(self.ev("'ABC' == 'abc'"))
+        self.assertTrue(self.ev("inputs.x == true", inputs={"x": True}))
+        self.assertFalse(self.ev("inputs.x == true", inputs={"x": False}))
+        self.assertTrue(self.ev("inputs.missing != true", inputs={}))
+        self.assertTrue(self.ev("!inputs.missing", inputs={}))
+
+    def test_functions_and_precedence(self):
+        self.assertTrue(self.ev("startsWith('signing-validation-1', 'signing-validation-')"))
+        self.assertTrue(self.ev("!cancelled() && (1 == 1 || 0 == 1)", _cancelled=False))
+        with self.assertRaises(X.ExpressionError):
+            self.ev("fromJSON('x')")
+
+
+if __name__ == "__main__":
+    unittest.main()

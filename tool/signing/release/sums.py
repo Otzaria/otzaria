@@ -52,8 +52,18 @@ def parse_sums(text: str) -> dict[str, str]:
 
 
 def build_attest_subjects(assets: Iterable[Asset]) -> str:
+<<<<<<< upstream/dev
     """Input of actions/attest `subject-checksums`: the same `digest  name` format."""
     return _format_checksums(assets)
+=======
+    """Input of actions/attest `subject-checksums`: the same `digest  name` format, but for EVERY
+    file, SHA256SUMS and its signature included. They cannot be listed in SHA256SUMS itself, yet
+    they need provenance like everything else (the release gate requires an attestation for each)."""
+    lines = [f"{a.sha256}  {a.name}" for a in sorted(assets, key=lambda a: a.name)]
+    if not lines:
+        raise SigningError("nothing to attest")
+    return "\n".join(lines) + "\n"
+>>>>>>> f259ec1fc
 
 
 def build_assets_manifest(
@@ -66,6 +76,7 @@ def build_assets_manifest(
     workflow_run_id: str,
     workflow_ref: str,
     signing_policy: str,
+    keyring_version: int | None = None,
 ) -> str:
     """Plan-shaped manifest of EVERY release asset (names, sizes, digests, classification).
 
@@ -101,6 +112,9 @@ def build_assets_manifest(
         "signingPolicy": signing_policy,
         "assets": rows,
     }
+    if keyring_version is not None:
+        # The verifiers' rollback protection: a manifest signed under an older keyring is refused.
+        document["keyringVersion"] = keyring_version
     return json.dumps(document, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
 
 

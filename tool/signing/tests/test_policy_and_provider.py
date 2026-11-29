@@ -130,7 +130,7 @@ class ProviderContractTest(unittest.TestCase):
             Partial({})
 
     def test_unknown_provider_is_an_error_not_a_fallback(self):
-        with self.assertRaisesRegex(SigningError, "unknown signing provider 'nope'"):
+        with self.assertRaisesRegex(SigningError, "signing provider 'nope' is not implemented"):
             create_provider("nope", {})
 
     def test_sign_verify_roundtrip_and_one_byte_tamper(self):

@@ -33,7 +33,16 @@ List<Uint8List> _keyPackets(String name) {
 }
 
 void main() {
+<<<<<<< upstream/dev
   final now = DateTime.utc(2026, 11, 30);
+=======
+  // The fixtures were signed at epoch 1795945182 (2026-11-29) and their signing subkey lives
+  // one year: a pinned clock keeps these tests valid after the fixtures' expiry.
+  final now = DateTime.fromMillisecondsSinceEpoch(
+    (1795945182 + 3600) * 1000,
+    isUtc: true,
+  );
+>>>>>>> f259ec1fc
   final sums = _bytes('SHA256SUMS');
   final key = parsePublicKeyBlock(_fixture('release-key.asc'), now: now);
 

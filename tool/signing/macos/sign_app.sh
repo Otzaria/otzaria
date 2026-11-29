@@ -4,6 +4,12 @@
 # usage: sign_app.sh <App.app> <identity> <entitlements.plist>
 #   identity  = the certificate SHA-1 (MACOS_SIGNING_IDENTITY) or "-" for ad-hoc.
 #
+# Developer ID mode (IMPLEMENTED, NOT EXERCISED against Apple: no Apple developer account exists):
+#   MACOS_HARDENED_RUNTIME=1  adds --options runtime (hardened runtime, required for notarization) and
+#                             a secure timestamp from Apple's server (--timestamp) instead of --timestamp=none.
+#   Hardened runtime and "-" (ad-hoc) are refused together: notarization rejects ad-hoc code.
+#   Notarization itself is tool/signing/macos/notarize.sh.
+#
 # Order: every nested Mach-O file (deepest first), then every nested bundle
 # (.framework/.xpc/.appex/.bundle/.app, deepest first), and the app last with its
 # entitlements. `--deep` is only used by verify_app.sh.
@@ -15,7 +21,12 @@ entitlements=${3:?entitlements plist is required}
 [ -d "$app" ] || { echo "::error::not a directory: $app" >&2; exit 1; }
 [ -f "$entitlements" ] || { echo "::error::entitlements file not found: $entitlements" >&2; exit 1; }
 
-sign_args=(--force --sign "$identity" --timestamp=none)
+if [ "${MACOS_HARDENED_RUNTIME:-0}" = 1 ]; then
+  [ "$identity" != "-" ] || { echo "::error::the hardened runtime (Developer ID) needs a real identity, not ad-hoc" >&2; exit 1; }
+  sign_args=(--force --sign "$identity" --timestamp --options runtime)
+else
+  sign_args=(--force --sign "$identity" --timestamp=none)
+fi
 if [ -n "${MACOS_SIGNING_KEYCHAIN:-}" ] && [ "$identity" != "-" ]; then
   sign_args+=(--keychain "$MACOS_SIGNING_KEYCHAIN")
 fi

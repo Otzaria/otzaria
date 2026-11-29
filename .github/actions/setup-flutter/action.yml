@@ -14,7 +14,7 @@ runs:
   steps:
     - name: Setup Flutter (cached)
       if: github.event_name != 'pull_request'
-      uses: subosito/flutter-action@v2
+      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
       with:
         channel: stable
         flutter-version: ${{ inputs.flutter-version }}
@@ -23,7 +23,7 @@ runs:
     - name: Resolve Flutter cache keys
       id: keys
       if: github.event_name == 'pull_request'
-      uses: subosito/flutter-action@v2
+      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
       with:
         channel: stable
         flutter-version: ${{ inputs.flutter-version }}
@@ -32,14 +32,14 @@ runs:
     # Same paths and keys as subosito/flutter-action, so dev's caches match.
     - name: Restore Flutter SDK
       if: github.event_name == 'pull_request'
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
         path: ${{ steps.keys.outputs.CACHE-PATH }}
         key: ${{ steps.keys.outputs.CACHE-KEY }}
 
     - name: Restore pub cache
       if: github.event_name == 'pull_request'
-      uses: actions/cache/restore@v5
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:
         path: ${{ steps.keys.outputs.PUB-CACHE-PATH }}
         key: ${{ steps.keys.outputs.PUB-CACHE-KEY }}-${{ hashFiles('**/pubspec.lock') }}
@@ -48,7 +48,7 @@ runs:
     # Downloads the SDK only when the restore missed.
     - name: Setup Flutter (restored)
       if: github.event_name == 'pull_request'
-      uses: subosito/flutter-action@v2
+      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
       with:
         channel: stable
         flutter-version: ${{ inputs.flutter-version }}

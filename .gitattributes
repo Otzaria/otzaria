@@ -32,4 +32,6 @@ tool/ui_lint/baseline.json text eol=lf
 # Signed / signature fixtures and published key material must stay byte-exact: a CRLF checkout
 # (core.autocrlf on Windows runners) changes the signed bytes and breaks every signature check.
 test/update/signature/fixtures/** -text
+test/update/signature/matrix/** -text
 tool/signing/keys/** -text
+tool/signing/tests/fixtures/attestation/** -text
