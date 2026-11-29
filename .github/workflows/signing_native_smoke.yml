@@ -174,7 +174,8 @@ jobs:
           Copy-Item .signing-smoke\bin\*.exe, .signing-smoke\bin\*.dll $release
           $iscc = Get-ChildItem "C:\Program Files*\Inno Setup 6\ISCC.exe" -Recurse | Select-Object -First 1 -ExpandProperty FullName
           $signArgs = @(& ./tool/signing/windows/inno_args.ps1 -Required)
-          $archArgs = if ($env:APP_ARCH -eq 'arm64') { @('/DAppArch=arm64') } else { @() }
+          $archArgs = @()
+          if ($env:APP_ARCH -eq 'arm64') { $archArgs += '/DAppArch=arm64' }   # a bare string would be splatted character by character
           & $iscc @signArgs @archArgs installer\otzaria.iss | Select-Object -Last 6
           if ($LASTEXITCODE -ne 0) { throw 'otzaria.iss did not compile with the signing flags' }
           $env:OTZARIA_ASSISTANT_RELEASE_TAG = '0.9.98+1'   # the release workflow sets this before ISCC
