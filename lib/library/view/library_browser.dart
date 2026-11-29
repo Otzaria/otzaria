@@ -1623,9 +1623,23 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     icon: FluentIcons.comment_error_24_regular,
     onPressed: () => openLibraryProblemReport(
       context,
-      book: context.read<LibraryBloc>().state.previewBook,
+      book: _bookForProblemReport(context),
     ),
   );
+
+  Book? _bookForProblemReport(BuildContext context) {
+    if (_selection.isNotEmpty) {
+      return _selection.length == 1 ? _selection.books.single : null;
+    }
+    final state = context.read<LibraryBloc>().state;
+    final settings = context.read<SettingsBloc>().state;
+    if (state.searchResults != null ||
+        state.isSearching ||
+        _searchDebounce != null) {
+      return _markedSearchResult(state, settings);
+    }
+    return _isPreviewPanelVisible(settings) ? state.previewBook : null;
+  }
 
   /// [keepSearchQuery] — הטקסט בתיבה נשאר לשימוש, ולכן אינו מסומן כולו
   /// בחזרת הפוקוס (הקלדת תו אחת הייתה מוחקת אותו).

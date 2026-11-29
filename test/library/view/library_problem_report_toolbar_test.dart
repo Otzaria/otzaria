@@ -6,13 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
 import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
-import 'package:otzaria/library/models/library_navigation_history.dart';
 import 'package:otzaria/library/view/library_browser.dart';
 import 'package:otzaria/library_update/bloc/library_update_bloc.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
@@ -49,31 +50,34 @@ void main() {
     addTearDown(() => UrlLauncherPlatform.instance = original);
   });
 
-  Future<void> pumpBrowser(
+  Future<LibraryBloc> pumpBrowser(
     WidgetTester tester, {
     double width = 1200,
     double scale = 1,
     String theme = 'light',
-    Book? book,
+    List<Book> books = const [],
+    bool preview = false,
     SettingsLanguage language = SettingsLanguage.hebrew,
   }) async {
-    final library = Library(categories: []);
-    final libraryBloc = _LibraryBloc();
-    whenListen(
-      libraryBloc,
-      const Stream<LibraryState>.empty(),
-      initialState: LibraryState(
-        library: library,
-        currentCategory: library,
-        searchResults: const [],
-        previewBook: book,
-      ),
-    );
+    final libraryBloc = (await tester.runAsync(() async {
+      final library = Library(categories: [])..books.addAll(books);
+      final repository = DataRepository()..library = Future.value(library);
+      addTearDown(repository.invalidateLibraryCache);
+      return LibraryBloc(repository: repository)..emit(
+        LibraryState(
+          library: library,
+          currentCategory: library,
+          searchResults: books,
+        ),
+      );
+    }))!;
     final settings = _SettingsBloc();
     whenListen(
       settings,
       const Stream<SettingsState>.empty(),
-      initialState: SettingsState.initial().copyWith(libraryShowPreview: false),
+      initialState: SettingsState.initial().copyWith(
+        libraryShowPreview: preview,
+      ),
     );
     final navigation = _NavigationBloc();
     whenListen(
@@ -125,7 +129,6 @@ void main() {
       ]) {
         await bloc.close();
       }
-      libraryBloc.navigationHistory.dispose();
       focus.resetForTesting();
       focus.librarySearchFocusNode.dispose();
       focus.findRefSearchFocusNode.dispose();
@@ -164,6 +167,22 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    return libraryBloc;
+  }
+
+  Future<void> expectDraftOpened(WidgetTester tester) async {
+    for (var i = 0; i < 100 && launcher.urls.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump();
+    }
+    expect(launcher.urls, hasLength(1));
+    expect(
+      Uri.parse(launcher.urls.single).path,
+      '/Otzaria/otzaria-library/issues/new',
+    );
+    expect(tester.takeException(), isNull);
   }
 
   Future<void> openReport(
@@ -179,18 +198,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(label));
     }
-    for (var i = 0; i < 100 && launcher.urls.isEmpty; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 5)),
-      );
-      await tester.pump();
-    }
-    expect(launcher.urls, hasLength(1));
-    expect(
-      Uri.parse(launcher.urls.single).path,
-      '/Otzaria/otzaria-library/issues/new',
-    );
-    expect(tester.takeException(), isNull);
+    await expectDraftOpened(tester);
   }
 
   for (final theme in ['light', 'dark', 'white']) {
@@ -212,16 +220,88 @@ void main() {
     }
   }
 
-  testWidgets('הפעולה מעבירה את הספר המסומן גם כשהתצוגה המקדימה סגורה', (
+  for (final count in [1, 2]) {
+    testWidgets('בחירה מפורשת של $count ספרים כשהתצוגה המקדימה סגורה', (
+      tester,
+    ) async {
+      final books = [
+        TextBook(title: 'ספר ראשון', id: 7),
+        TextBook(title: 'ספר שני', id: 8),
+      ];
+      final bloc = await pumpBrowser(tester, books: books);
+      for (final book in books.take(count)) {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.tap(find.text(book.title));
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      expect(bloc.state.previewBook, isNull);
+      expect(
+        find.text(count == 1 ? 'ספר אחד נבחר' : '2 ספרים נבחרו'),
+        findsOneWidget,
+      );
+      await openReport(tester);
+      expect(
+        Uri.parse(launcher.urls.single).queryParameters['title'],
+        count == 1 ? 'בעיה בספר: ספר ראשון' : 'בעיה בספרייה',
+      );
+    });
+  }
+
+  Future<void> search(
+    WidgetTester tester,
+    LibraryBloc bloc,
+    String query,
+  ) async {
+    await tester.runAsync(() async {
+      final updated = bloc.stream.firstWhere(
+        (state) => state.searchQuery == query,
+      );
+      bloc.add(UpdateSearchQuery(query));
+      await updated;
+      final finished = bloc.stream
+          .skipWhile((state) => !state.isSearching)
+          .firstWhere((state) => !state.isSearching);
+      bloc.add(const SearchBooks(showLocalHebrewBooks: false));
+      await finished;
+    });
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('תוצאה אוטומטית בחלונית סגורה אינה מצורפת לדיווח', (
     tester,
   ) async {
-    await pumpBrowser(tester, book: TextBook(title: 'ספר מסומן', id: 7));
+    final book = TextBook(title: 'ספר אישי', id: 7, source: BookSource.user);
+    final bloc = await pumpBrowser(tester, books: [book]);
+    await search(tester, bloc, 'אישי');
+    expect(bloc.state.searchResults, [book]);
+    expect(bloc.state.previewBook, same(book));
     await openReport(tester);
-    expect(
-      Uri.parse(launcher.urls.single).queryParameters['title'],
-      'בעיה בספר: ספר מסומן',
-    );
+    final draft = Uri.parse(launcher.urls.single).queryParameters;
+    expect(draft['title'], 'בעיה בספרייה');
+    expect(draft['body'], isNot(contains(book.title)));
   });
+
+  for (final stale in [false, true]) {
+    testWidgets('דיווח מחלונית תצוגה פתוחה: תוצאה מיושנת=$stale', (
+      tester,
+    ) async {
+      final book = ExternalLibraryBook(title: 'קטלוג חיצוני', id: 7, link: '');
+      final bloc = await pumpBrowser(tester, books: [book], preview: true);
+      await search(tester, bloc, 'קטלוג');
+      expect(bloc.state.searchResults, [book]);
+      if (stale) {
+        await search(tester, bloc, 'אין התאמה');
+        expect(bloc.state.searchResults, isEmpty);
+      }
+      expect(bloc.state.previewBook, same(book));
+      await openReport(tester);
+      expect(
+        Uri.parse(launcher.urls.single).queryParameters['title'],
+        stale ? 'בעיה בספרייה' : 'בעיה בספר: קטלוג חיצוני',
+      );
+    });
+  }
 
   testWidgets('הפעולה וה־overflow מתורגמים באנגלית', (tester) async {
     await pumpBrowser(tester, width: 360, language: SettingsLanguage.english);
@@ -232,9 +312,8 @@ void main() {
     );
   });
 
-  testWidgets('Tab מגיע לפעולה ו־Enter פותח טיוטה אחת', (tester) async {
-    await pumpBrowser(tester);
-    final action = find.byTooltip(_label).evaluate().single;
+  Future<void> tabTo(WidgetTester tester, Finder finder) async {
+    final action = finder.evaluate().single;
     bool isFocused() {
       final focused = FocusManager.instance.primaryFocus?.context;
       if (focused == null) return false;
@@ -251,22 +330,30 @@ void main() {
       await tester.pump();
     }
     expect(isFocused(), isTrue);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    for (var i = 0; i < 100 && launcher.urls.isEmpty; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 5)),
-      );
-      await tester.pump();
-    }
-    expect(launcher.urls, hasLength(1));
-    expect(tester.takeException(), isNull);
-  });
-}
+  }
 
-class _LibraryBloc extends MockBloc<LibraryEvent, LibraryState>
-    implements LibraryBloc {
-  @override
-  final navigationHistory = LibraryNavigationHistory();
+  testWidgets('Tab מגיע לפעולה ו־Enter פותח טיוטה אחת', (tester) async {
+    await pumpBrowser(tester);
+    await tabTo(tester, find.byTooltip(_label));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await expectDraftOpened(tester);
+  });
+
+  testWidgets('מקלדת פותחת טיוטה מתוך תפריט הפעולות בחלון צר', (tester) async {
+    await pumpBrowser(tester, width: 360, scale: 1.3);
+    await tabTo(tester, find.byTooltip('עוד פעולות'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    await tabTo(
+      tester,
+      find.ancestor(
+        of: find.text(_label),
+        matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await expectDraftOpened(tester);
+  });
 }
 
 class _SettingsBloc extends MockBloc<SettingsEvent, SettingsState>
