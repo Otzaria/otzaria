@@ -1,8 +1,21 @@
 {
   "repo": "Otzaria/Otzaria_Website",
-  "as_of": "2026-11-29 19:49:34 UTC",
-  "full_inventory_as_of": "2026-11-29 19:48:59 UTC",
+  "as_of": "2026-11-29 21:43:58 UTC",
+  "full_inventory_as_of": "2026-11-29 21:41:18 UTC",
   "rows": [
+    {
+      "number": 335,
+      "title": "משוב חיפוש: שמירת סדר התוצאות בחוזה v1",
+      "head": "8eb2457e7167b712b6c43b4bc8f4f1fb0709359e",
+      "baseSha": "9baea8bbb175799ac5c91cafa3f4e88089e83de8",
+      "files": [
+        ".github/workflows/search-feedback-order-qa.yml",
+        "docs/SEARCH_FEEDBACK_ORDER.md",
+        "src/lib/search-feedback/validation-order.test.mjs",
+        "src/lib/search-feedback/validation.js"
+      ],
+      "checked_at": "2026-11-29 21:43:58 UTC"
+    },
     {
       "number": 334,
       "title": "אימון מודל לספר (העלאת ספר, modelTraining): שמירת ה-PDF המקורי ורינדור תמונות האימון ממנו ב־300 DPI",
