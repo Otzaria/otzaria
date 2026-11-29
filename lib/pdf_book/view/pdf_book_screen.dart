@@ -420,6 +420,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
   // קבוצות מפרשים לסדר בתפריט
   List<CommentatorGroup> _commentatorGroups = [];
+  Set<String> _commentatorGroupTitles = const {};
+  Map<String, BookSource> _commentatorGroupSources = const {};
+  int _commentatorGroupsLoadGeneration = 0;
 
   final ValueNotifier<int> _openPdfFilterNotifier = ValueNotifier<int>(0);
 
@@ -681,7 +684,12 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     }
 
     // הגדרת ערכים התחלתיים מ-Settings
+    var previousSortOrder = settingsBloc.state.bookSortOrder;
     _settingsSub = settingsBloc.stream.listen((state) {
+      if (previousSortOrder != state.bookSortOrder) {
+        previousSortOrder = state.bookSortOrder;
+        unawaited(_refreshCommentatorGroups());
+      }
       _bloc.add(pdf_events.UpdateSidebarWidth(state.sidebarWidth));
       _bloc.add(pdf_events.UpdateRightPaneWidth(state.commentaryPaneWidth));
 
@@ -1136,6 +1144,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     );
 
     final commentatorChildren = buildCommentatorsContextMenuChildren(
+      sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
       getActiveCommentators: () => widget.tab.activeCommentators,
       availableCommentators: relevantCommentators,
       commentatorGroups: _commentatorGroups,
@@ -3894,6 +3903,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     List<otz_links.LinkTargetSummary>? summaryTargets,
     Map<String, BookSource> sourceByTitle = const {},
   }) async {
+    _commentatorGroupTitles = Set.unmodifiable(commentatorsSet);
+    _commentatorGroupSources = Map.unmodifiable(sourceByTitle);
     // ודא שבחירה שמורה הוחלה לפני קביעת ברירת מחדל והפתיחה האוטומטית.
     await _initialCommentators;
     if (!mounted) return;
@@ -3914,15 +3925,25 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             }),
       );
     }
+    await _refreshCommentatorGroups();
+  }
+
+  Future<void> _refreshCommentatorGroups() async {
+    final generation = ++_commentatorGroupsLoadGeneration;
+    final commentators = _commentatorGroupTitles.toList();
+    final sourceByTitle = _commentatorGroupSources;
+    final baseCommentators = await DefaultCommentators.getBaseCommentators(
+      widget.tab.book,
+    );
+    if (!mounted || generation != _commentatorGroupsLoadGeneration) return;
     final groups = await groupCommentatorsByEra(
       commentators,
+      sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
       source: widget.tab.book.source,
       sourceByTitle: sourceByTitle,
-      baseCommentators: await DefaultCommentators.getBaseCommentators(
-        widget.tab.book,
-      ),
+      baseCommentators: baseCommentators,
     );
-    if (!mounted) return;
+    if (!mounted || generation != _commentatorGroupsLoadGeneration) return;
     setState(() {
       _commentatorGroups = groups;
     });

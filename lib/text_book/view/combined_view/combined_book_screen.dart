@@ -1618,6 +1618,7 @@ class _CombinedViewState extends State<CombinedView> {
         endIndex: section?.end,
       );
       return buildCommentatorsContextMenuChildren(
+        sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
         getActiveCommentators: () => state.activeCommentators,
         availableCommentators: paragraphCommentators(
           availableCommentators: state.availableCommentators,

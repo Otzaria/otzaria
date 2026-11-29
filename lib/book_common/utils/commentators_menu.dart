@@ -1,3 +1,5 @@
+import 'package:otzaria/book_common/models/book_sort_order.dart';
+import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
@@ -23,8 +25,10 @@ bool shouldShowSelectCommentatorsEntry({
 }
 
 /// מוסר את הבחירה המלאה; [isAdding] מציין שכדאי לפתוח את חלונית המפרשים.
-typedef CommentatorsSelectionChanged =
-    void Function(List<String> commentators, {required bool isAdding});
+typedef CommentatorsSelectionChanged = void Function(
+  List<String> commentators, {
+  required bool isAdding,
+});
 
 /// בונה תפריט למפרשי הפסקה או העמוד; הקבוצות מסוננות למפרשים הזמינים.
 /// [getActiveCommentators] נקרא גם בלחיצה, כדי לשמר בחירה שנטענה אחרי הפתיחה.
@@ -37,10 +41,12 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
   VoidCallback? onOpenPane,
   VoidCallback? onSelectMultiple,
   ValueChanged<String>? onCommentatorPicked,
+  BookSortOrder sortOrder = BookSortOrder.catalog,
   bool linksLoading = false,
   String showAllLabel = 'הצג את כל המפרשים על פסקה זו',
   bool keepPaneEntriesWithoutCommentators = false,
 }) {
+  final orderedGroups = orderCommentatorGroups(commentatorGroups, sortOrder);
   final activeSet = getActiveCommentators().toSet();
   final availableSet = availableCommentators.toSet();
   final allActive = activeSet.containsAll(availableCommentators);
@@ -132,7 +138,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
 
   // הקבוצות מגיעות מה-BLoC כשהן כבר ממוינות לפי דורות; מפריד מתווסף רק לפני
   // קבוצה שיש בה מפרשים, כדי שקבוצה ריקה באמצע לא תדביק שתי קבוצות זו לזו.
-  for (final group in commentatorGroups) {
+  for (final group in orderedGroups) {
     final items = buildGroup(group);
     if (items.isEmpty) continue;
     entries.add(const AppContextMenuEntry.divider());
@@ -141,7 +147,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
 
   // מפרשים ללא קבוצה מוצגים גם בזמן שהקבוצות עדיין נטענות.
   final grouped = {
-    for (final group in commentatorGroups) ...group.commentators,
+    for (final group in orderedGroups) ...group.commentators,
   };
   final ungrouped = availableCommentators.where((c) => !grouped.contains(c));
   if (ungrouped.isNotEmpty) {

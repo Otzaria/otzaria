@@ -1,3 +1,7 @@
+import 'package:otzaria/book_common/models/book_sort_order.dart';
+
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/models/book_source.dart';
@@ -96,6 +100,7 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
   List<CommentatorGroup> _groups = [];
   bool _isLoadingGroups = true;
   int _groupsLoadGeneration = 0;
+  StreamSubscription<String>? _bookSortOrderSubscription;
   bool _highlightRelatedCommentators = false;
   Map<String, bool> _columnVisibility = {
     'left': true,
@@ -117,6 +122,17 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
     super.initState();
     _loadCurrentSettings();
     _loadCommentatorGroups();
+    _bookSortOrderSubscription = Settings.changes
+        .where((key) => key == SettingsRepository.keyBookSortOrder)
+        .listen((_) {
+          if (mounted) _loadCommentatorGroups();
+        });
+  }
+
+  @override
+  void dispose() {
+    _bookSortOrderSubscription?.cancel();
+    super.dispose();
   }
 
   @override
@@ -245,6 +261,9 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
     final groups = await groupCommentatorsByEra(
       available,
       source: widget.bookSource,
+      sortOrder: BookSortOrder.fromName(
+        Settings.getValue<String>(SettingsRepository.keyBookSortOrder),
+      ),
     );
 
     if (mounted && generation == _groupsLoadGeneration) {
@@ -858,9 +877,12 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
     ];
 
     final eraOf = <String, String>{};
-    final nonEmptyGroups = _groups
-        .where((group) => group.commentators.isNotEmpty)
-        .toList();
+    final nonEmptyGroups = orderCommentatorGroups(
+      _groups,
+      BookSortOrder.fromName(
+        Settings.getValue<String>(SettingsRepository.keyBookSortOrder),
+      ),
+    ).where((group) => group.commentators.isNotEmpty).toList();
     for (final group in nonEmptyGroups) {
       for (final commentator in group.commentators) {
         eraOf[commentator] = group.title;
