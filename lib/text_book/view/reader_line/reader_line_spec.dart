@@ -128,6 +128,17 @@ bool readerLineInParagraph(
 
 /// רוחבי הגליונות של ספר מקרא: פרק ופסוק (שמאל), פרשה ועלייה (ימין).
 const double kMikraGutterWidth = 48;
+
+/// השנה לבריאת העולם באותיות זהב: קטנה ומודגשת, בגוון הזהב של ערכת התצוגה.
+TextStyle mikraDorotStyle(TextStyle baseStyle, ColorScheme colorScheme) =>
+    baseStyle.copyWith(
+      fontSize: (baseStyle.fontSize ?? 18) * 0.56,
+      fontWeight: FontWeight.w700,
+      height: 1.2,
+      color: colorScheme.brightness == Brightness.dark
+          ? const Color(0xFFD9B45A)
+          : const Color(0xFFA8842C),
+    );
 const double kMikraDivisionWidth = 72;
 
 /// כותרות בלוק נשמרות בהעתקה רגילה; כותרות בתוך פסקה רציפה מטופלות בנפרד.
@@ -406,6 +417,7 @@ ContinuousReadingParagraphLine readerParagraphLine(
       _ => null,
     },
     division: ctx.mikra?.divisionAt(spec.lineIndex),
+    dorot: ctx.mikra?.dorotAt(spec.lineIndex),
   );
 }
 
@@ -488,6 +500,10 @@ class ReaderParagraphRun extends StatelessWidget {
                 height: 1.2,
                 color: colorScheme.onSurface.withValues(alpha: 0.75),
               ),
+        // השנה לבריאת העולם: באותיות זהב.
+        dorotStyle: lineContext.mikra == null
+            ? null
+            : mikraDorotStyle(baseStyle, colorScheme),
         textAlign: specs.isEmpty || specs.first.settings.justifyText
             ? TextAlign.justify
             : TextAlign.right,
@@ -501,10 +517,13 @@ class ReaderParagraphRun extends StatelessWidget {
     return lineContext.mikra == null
         ? paragraph
         : Padding(
-            // התחלה (ימין): הקרי, ובתורה גם פרשה ועלייה. סוף (שמאל): פרק ופסוק כבדפוסים.
-            padding: const EdgeInsetsDirectional.only(
+            // התחלה (ימין): הקרי, ובתורה גם פרשה ועלייה. סוף (שמאל): פרק ופסוק
+            // כבדפוסים, ומעבר להם — השנה לבריאת העולם.
+            padding: EdgeInsetsDirectional.only(
               start: kMikraQereWidth,
-              end: kMikraGutterWidth,
+              end: lineContext.mikra!.hasDorot
+                  ? kMikraDorotFrom + kMikraDorotWidth
+                  : kMikraGutterWidth,
             ),
             child: paragraph,
           );

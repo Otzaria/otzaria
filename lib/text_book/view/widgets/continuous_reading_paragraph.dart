@@ -10,6 +10,7 @@ import 'package:otzaria/utils/text/html_link_handler.dart';
 import 'package:otzaria/widgets/misc/inline_link_targets.dart';
 import 'package:otzaria/book_common/utils/link_anchor_variants.dart';
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
+import 'package:otzaria/text_book/utils/mikra_dorot.dart';
 import 'package:otzaria/text_book/utils/mikra_structure.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_renderer.dart';
 import 'package:otzaria/plugins/view/plugin_highlight_frame_overlay.dart';
@@ -59,6 +60,9 @@ class ContinuousReadingParagraphLine {
   /// פרשה ועלייה לגליון הצדדי (חומשי התורה).
   final MikraDivisionLabel? division;
 
+  /// השנה לבריאת העולם לגליון (ספרי מקרא).
+  final MikraDorotLabel? dorot;
+
   const ContinuousReadingParagraphLine({
     required this.lineIndex,
     this.text = '',
@@ -72,6 +76,7 @@ class ContinuousReadingParagraphLine {
     this.qere,
     this.nekudot,
     this.division,
+    this.dorot,
   });
 }
 
@@ -166,6 +171,9 @@ class ContinuousReadingParagraph extends StatefulWidget {
   final TextStyle? gutterStyle;
   final TextStyle? divisionStyle;
 
+  /// סגנון השנה לבריאת העולם (זהב); null — אין.
+  final TextStyle? dorotStyle;
+
   /// סגנון הקרי בגליון שמנגד; null — אין.
   final TextStyle? qereStyle;
 
@@ -184,6 +192,7 @@ class ContinuousReadingParagraph extends StatefulWidget {
     this.gutterStyle,
     this.qereStyle,
     this.divisionStyle,
+    this.dorotStyle,
   });
 
   @override
@@ -252,6 +261,7 @@ class _ContinuousReadingParagraphState
           qere: line.qere,
           nekudot: line.nekudot,
           division: line.division,
+          dorot: line.dorot,
         ),
       );
       for (final range in line.frameRanges) {
@@ -298,6 +308,7 @@ class _ContinuousReadingParagraphState
       gutterStyle: widget.gutterStyle,
       qereStyle: widget.qereStyle,
       divisionStyle: widget.divisionStyle,
+      dorotStyle: widget.dorotStyle,
       child: result,
     );
     // סימונים מורמים: ספירת המופעים רצה על הפסקה כולה, באותו סדר שהשכבה
