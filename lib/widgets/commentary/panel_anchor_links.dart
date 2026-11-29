@@ -1,9 +1,12 @@
 import 'package:otzaria/core/windowing/app_window_keys.dart';
+
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart';
+import 'package:otzaria/text_book/utils/book_note_report.dart';
+import 'package:otzaria/utils/ui/context_menu_utils.dart';
 import 'package:otzaria/text_book/repository/book_notes_repository.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
@@ -175,6 +178,7 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
     final lineNotes = _targetNotes.notesAt(lineIndex);
     if (lineNotes.isEmpty) return;
     final String? note;
+    var reportUrl = url;
     if (url.startsWith('otzaria://book-note')) {
       note = inlineNoteFromPreviewUrl(
         const [],
@@ -184,6 +188,10 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
       );
     } else {
       final match = numberedBookNoteFromUrl(url, lineNotes);
+      if (match != null) {
+        reportUrl =
+            'otzaria://book-note?line=$lineIndex&note=${lineNotes.indexOf(match)}';
+      }
       note = match == null
           ? null
           : BookNotes.toInlineHtml(
@@ -196,10 +204,26 @@ mixin PanelAnchorLinksMixin<T extends StatefulWidget> on State<T> {
             );
     }
     if (note == null) return;
+    final reportTarget = bookNotePreviewReportTarget(
+      const [],
+      reportUrl,
+      bookNotes: _targetNotes,
+    );
+    final reportBook = ContextMenuUtils.commentaryReportArgs(
+      link: anchorSourceLink,
+      rawContent: note,
+    ).book;
     LinkPreviewOverlay.showContent(
       context,
       globalPosition: globalPosition,
       hoverMode: true,
+      additionalSelectionActions: (selectedText) =>
+          ContextMenuUtils.bookNotePreviewReportActions(
+            context: context,
+            book: reportBook,
+            target: reportTarget,
+            selectedText: selectedText,
+          ),
       contentBuilder: (_) => InlineBookNotePreviewContent(
         content: note!,
         displayProfile: displayProfile,

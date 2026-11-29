@@ -12,6 +12,17 @@ import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/text/rtl_selection_shortcuts.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
 
+/// פעולה נוספת על הבחירה, באותו תפריט במחשב ובמגע.
+typedef AppSelectionAction = ({
+  String label,
+  IconData? icon,
+  VoidCallback onPressed,
+});
+
+typedef AppSelectionActionsBuilder = List<AppSelectionAction> Function(
+  String? selectedText,
+);
+
 /// אזור בחירת טקסט שמציג בלחיצה ימנית את תפריט ההקשר של אוצריא
 /// (במקום תפריט ברירת המחדל של Flutter). לתוכן קריא כללי —
 /// דיאלוגים, חלוניות וכותרות.
@@ -21,6 +32,7 @@ class AppSelectionArea extends StatefulWidget {
     required this.child,
     this.protection,
     this.renderedSelectionText,
+    this.additionalActionsBuilder,
   });
 
   final Widget child;
@@ -30,6 +42,9 @@ class AppSelectionArea extends StatefulWidget {
 
   /// הטקסט הגלוי שנבחר, כשבחירת Flutter מחזירה תוכן מלא לצורך העתקה.
   final String? Function()? renderedSelectionText;
+
+  /// הבחירה נלכדת בעת פתיחת התפריט; null מאפשר פעולה על הקטע כולו.
+  final AppSelectionActionsBuilder? additionalActionsBuilder;
 
   @override
   State<AppSelectionArea> createState() => AppSelectionAreaState();
@@ -98,7 +113,9 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
     BuildContext context,
     SelectableRegionState state,
   ) {
-    if (!_isGuarded) {
+    final additionalActions =
+        widget.additionalActionsBuilder?.call(_selectedText) ?? const [];
+    if (!_isGuarded && additionalActions.isEmpty) {
       return AdaptiveTextSelectionToolbar.selectableRegion(
         selectableRegionState: state,
       );
@@ -107,7 +124,7 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
       anchors: state.contextMenuAnchors,
       buttonItems: [
         for (final item in state.contextMenuButtonItems)
-          item.type == ContextMenuButtonType.copy
+          item.type == ContextMenuButtonType.copy && _isGuarded
               ? item.copyWith(
                   onPressed: () {
                     state.hideToolbar();
@@ -116,6 +133,14 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
                   },
                 )
               : item,
+        for (final action in additionalActions)
+          ContextMenuButtonItem(
+            label: action.label,
+            onPressed: () {
+              state.hideToolbar();
+              action.onPressed();
+            },
+          ),
       ],
     );
   }
@@ -174,6 +199,14 @@ class AppSelectionAreaState extends State<AppSelectionArea> {
                   enabled: text != null,
                   onTap: () => _copy(text!),
                 ),
+                for (final action
+                    in widget.additionalActionsBuilder?.call(text) ??
+                        const <AppSelectionAction>[])
+                  AppContextMenuEntry(
+                    label: action.label,
+                    icon: action.icon,
+                    onTap: action.onPressed,
+                  ),
               ];
             },
             child: widget.child,
