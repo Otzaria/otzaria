@@ -71,6 +71,7 @@ class PluginSettingsAccessPolicy {
     SettingsRepository.keyCustomFolders,
     SettingsRepository.keyAttachedLibraries,
     SettingsRepository.keyAttachedLibraryFolders,
+    SettingsRepository.keyAttachedLibraryPortableMigration,
     SettingsRepository.keyAttachedLibraryPendingUpdates,
     SettingsRepository.keyOfficialAdoptionAttempts,
     SettingsRepository.keyRejectedOfficialPackages,
