@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 16:22:28 UTC",
+  "recorded_at": "2026-11-29T16:47:00Z",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -535,11 +535,11 @@
       "next": "Inspect library view mode architecture and approved design tokens; define bounded optional spine layout and keyboard/accessibility path without new unapproved design constants. Not skipped for feature size."
     },
     "4453": {
-      "status": "production_wip_tests_pending",
+      "status": "paused_external_assignment_no_pr",
       "issue": "https://github.com/Otzaria/otzaria/issues/4453",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4453#issuecomment-7247195819",
       "finding": "Existing per-book BookmarkView and editable descriptions provide records; missing reader navigation tab. Reuse exact identity and ensure embedded action does not pop parent route. New hierarchical personal TOC is separate.",
-      "next": "Inspect tab controller/focus and BookmarkView navigation callback; create narrow tab if current code still lacks it, with same-title books and reload/narrow tests.",
+      "next": "Preserve reviewed WIP and check external coverage; no duplicate PR.",
       "current": {
         "issue": 4453,
         "head": "2784e1496fb259835d4800b29584fff9a8cf2f00",
@@ -605,7 +605,12 @@
         "live": "open/unassigned; no covering PR in current map",
         "review": "C requested for lifecycle/index/focus; pending",
         "local_execution": false
-      }
+      },
+      "head": "92d402a8b48ab4f1898b0ec9a80cc02f51ef131e",
+      "branch": "codex/wip-4453-reader-bookmarks-20261129",
+      "assignee": "Y-PLONI",
+      "assignedAt": "2026-11-29T16:29:04Z",
+      "tests": "23 authored new cases; B/C static peer reviews clean; no local or CI execution"
     },
     "4498": {
       "status": "known_query_requires_post_fix_performance_measurement",
@@ -664,12 +669,12 @@
       "next": "Use existing creation diagnostics on actual Windows failure; do not add duplicate installer, clear user data or change GPU based on HRESULT alone."
     },
     "5272": {
-      "status": "remote_wip_peer_review",
+      "status": "ready_for_review",
       "issue": "https://github.com/Otzaria/otzaria/issues/5272",
       "evidence": "https://github.com/Otzaria/otzaria/issues/5272#issuecomment-7242385514",
       "finding": "Pinned-v41 research found87 candidate occurrences, not blanket errors. One verified against1905 Hoffmann printed page52: MekhiltaDeRabbiShimonBenYochai book286/line216095/index105/text[\"\"][13][22], יהורה→יהודה in רבי...ביר שמעון. Other candidates remain unverified.",
       "next": "Inspect narrow edition/address/context correction path in generator and preserve raw line-key hash/IDs; no blanket replacement. C confirms lineKeyHashOverrides exists but no existing edition+address correction abstraction. Larger proofreading workflow still needs design.",
-      "head": "2de031bb32a98dcd69424749cc8ad9485a4a08b3",
+      "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
       "branch": "codex/wip-5272-mekhilta-reviewed-text-20261129",
       "scope": "One verified Hoffmann1905 14:23 paragraph; Refs only; original identities retained",
       "tests": "8 authored, including natural/legacy/replay pipeline; not locally executed",
@@ -681,7 +686,10 @@
         "address": "text[\"\"][13][22]",
         "scan": "https://archive.org/details/mekhiltaderabish00hoffuoft",
         "research": "https://github.com/Otzaria/otzaria/issues/5272#issuecomment-7242385514"
-      }
+      },
+      "pr": "https://github.com/Otzaria/SeforimLibrary/pull/168",
+      "validation": "6 successful checks; allTests 1967 passed / 0 failed / 1 skipped, 253 classes; nine authored cases confirmed by class, source and numerical delta, not HTML names",
+      "run": "https://github.com/Otzaria/SeforimLibrary/actions/runs/46282407172"
     },
     "5323": {
       "status": "ready_pr_full_ci",
@@ -1252,12 +1260,15 @@
       "next": "Inspect existing updater orchestration and queued-report transport before deciding a focused sync action; retain missing-repro status separately for original bug."
     },
     "6020": {
-      "status": "viable_conditional_history_label_repair",
+      "status": "implementation_in_progress",
       "issue": "https://github.com/Otzaria/otzaria/issues/6020",
       "evidence": "https://github.com/Otzaria/otzaria/issues/6020#issuecomment-7242597008",
       "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
       "finding": "Current code still stores ref verbatim and reads persisted labels without re-resolution. Official new captures reject synthetic bookTitle+index+1 heRef; attached sources do not. Published DB research proves TOC exists. Original history/source not available, so neither historical-record nor attached-source mechanism is proven for reporter.",
-      "next": "Assess lazy display-only refresh of recognizable synthetic official refs by exact book/source/index and catalog generation, preserve bookmark/navigation fields; regression old vs new and same-title sources. Requires recovered runtime/data before claiming fix."
+      "next": "Lazy display-only resolution with identity/generation guards and lifecycle/navigation regressions; execution will be original CI.",
+      "assignee": "yom-chadash",
+      "ownership": "Parent verified connected account and assigned after live unassigned check.",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf"
     },
     "6043": {
       "status": "existing_requested_full_width_behavior",
@@ -1577,63 +1588,10 @@
     6157
   ],
   "active_next_pr": {
-    "issue": 5938,
-    "pr": 6298,
-    "url": "https://github.com/Otzaria/otzaria/pull/6298",
-    "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
-    "tree": "93efc8dfd200d0f5d9aaa0d596a84d3425dc7e01",
-    "branch": "codex/wip-5938-library-setup-errors-20261129",
-    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "files": [
-      "lib/settings/dialogs/library_setup_dialog.dart",
-      "test/settings/dialogs/library_setup_error_visibility_test.dart"
-    ],
-    "tests": {
-      "authored": 8,
-      "executedLocally": false
-    },
-    "review": {
-      "reviewer": "worker_b",
-      "reviewed_head": "2fb1da0098176b749b9f27f751af8e133a4342b7",
-      "finding": "navigatorKey needs explicit core/ui_snack import; source getter confirmed",
-      "resolution": "added explicit import show navigatorKey",
-      "result": "otherwise clean: state guard/live-region, full rectangle visibility, manual scroll,stale callback/dispose,FakeAsync/cleanup and Enter/loading",
-      "execution": false
-    },
-    "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
-    "entries": [
-      {
-        "path": "lib/settings/dialogs/library_setup_dialog.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "7b7fcae8c59648e5e86adcdc12b84313da70d8b2"
-      },
-      {
-        "path": "test/settings/dialogs/library_setup_error_visibility_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "318b54f48c1c840cb39ebf06ee794fab90ae2414"
-      }
-    ],
-    "status": "draft_current_head_ci_starting",
-    "semanticSupport": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
-    "checked_at": "2026-11-29 15:26:45 UTC",
-    "scope": "Refs only: existing failure visibility; original download cause remains unproven",
-    "overlap": {
-      "timestamp": "2026-11-29T15:22:59Z",
-      "count": 60,
-      "production": [
-        {
-          "pr": 5740,
-          "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3"
-        }
-      ],
-      "newTest": [],
-      "issueReferences": []
-    },
-    "local_runtime": "unavailable",
-    "gui": "not executed",
-    "sharedSemanticBlob": "d8b652c800cce401c70e427051e8fb6e8c933490"
+    "issue": 6020,
+    "status": "implementation_in_progress_no_pr",
+    "assignee": "yom-chadash",
+    "scope": "Lazy display-only resolution with identity/generation guards and lifecycle/navigation regressions; execution will be original CI."
   },
   "additional_preflight": {
     "checked_at": "2026-11-29T12:56:42Z",
@@ -2757,9 +2715,8 @@
     "next": "Do not publish duplicate; WIP remains archived."
   },
   "prepared_later": {
-    "issue": 4453,
-    "head": "4c5fe05944727fe76857711f7af0de30d49f4a49",
-    "tree": "fd824b2ccef4f8bd37422b422e6096d570c8b8a9",
+    "head": "92d402a8b48ab4f1898b0ec9a80cc02f51ef131e",
+    "tree": "defe3fce1cddfc069f59a7f278ca39b65b69e5dd",
     "branch": "codex/wip-4453-reader-bookmarks-20261129",
     "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
     "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
@@ -2768,7 +2725,7 @@
         "path": "lib/bookmarks/view/bookmark_screen.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "7d760151fd2a2a8f2df3603927bb20a7b6ecd6f6"
+        "sha": "174dc73fc0c41ea2c7a910fb7baa828d7b146191"
       },
       {
         "path": "lib/widgets/lists/items_list_view.dart",
@@ -2780,25 +2737,25 @@
         "path": "lib/text_book/view/text_book_screen.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "79c86613aed090a9692ef0fe421228ea7ec0a001"
+        "sha": "dffb39dd5b8eb8a96eac6baf2e4fa362069d512a"
       },
       {
         "path": "lib/pdf_book/view/pdf_book_screen.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "dce3caff4c651e1abe1c35fbd1038e424af8a4ad"
+        "sha": "b477f39f51e7984e6aec55a685888d714519105d"
       },
       {
         "path": "test/bookmarks/bookmark_reader_embedding_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "aa49e66b32efefd0544a8a0817a98b9f80b7186f"
+        "sha": "5122468db0711df407c137fd3e002dd80aa4e399"
       },
       {
         "path": "test/text_book/view/text_book_left_pane_focus_width_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "f9d79b5a5d8da801b8840e2718f3229cf0cb7421"
+        "sha": "c92240de8b387e6d33b5784e9d7c2a6ed8dea8e3"
       },
       {
         "path": "test/text_book/view/text_book_screen_alt_titles_restore_test.dart",
@@ -2810,14 +2767,22 @@
         "path": "test/pdf_book/pdf_restored_search_pane_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "cc3fcfa87200291b7a895c6d3c03bae8fb675b6d"
+        "sha": "597905765f0f1636e79965d636320277c2d35b52"
       }
     ],
-    "tests": "23 authored new widget cases across 4 files, no local execution",
-    "status": "wip_peer_review",
-    "scope": "Book-filtered bookmarks at end of Text/PDF navigation tabs; explicit route-close/autofocus policy; semantic tab index preservation",
-    "review": "C reviewing reader focus/PDF completion; B reviewing embedding, identity and role preservation; no execution",
-    "localExecution": false
+    "tests": "23 authored new cases; B/C static peer reviews clean; no local or CI execution",
+    "status": "paused_external_assignment_no_pr",
+    "scope": "Preserved WIP, not submitted to avoid concurrent ownership.",
+    "reviewedHead": "4c5fe05944727fe76857711f7af0de30d49f4a49",
+    "owner": "Y-PLONI",
+    "assignedAt": "2026-11-29T16:29:04Z",
+    "reviews": {
+      "B": "Identity/route/roles/focus and DD-26 reviewed clean",
+      "C": "Focus/animation reviewed clean"
+    },
+    "localExecution": false,
+    "issue": 4453,
+    "externalAssignee": "Y-PLONI"
   },
   "active_data_work": {
     "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",

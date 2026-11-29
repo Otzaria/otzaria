@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 16:22:28 UTC",
+  "recorded_at": "2026-11-29T16:47:00Z",
   "status": "6298 Ready after final-head CI; 5272 full-source/ID/link/version regression WIP under review; then functional 5639 option and 4453.",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -781,303 +781,10 @@
     "next": "Do not publish duplicate; WIP remains archived."
   },
   "active_next_pr": {
-    "issue": 5938,
-    "pr": 6298,
-    "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
-    "tree": "93efc8dfd200d0f5d9aaa0d596a84d3425dc7e01",
-    "branch": "codex/wip-5938-library-setup-errors-20261129",
-    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "files": [
-      "lib/settings/dialogs/library_setup_dialog.dart",
-      "test/settings/dialogs/library_setup_error_visibility_test.dart"
-    ],
-    "tests": "8 authored, not executed",
-    "review": "worker_b clean after navigator import fix; static only",
-    "support": "4779cc9c17e9fba0feda9831e351c040080378ad",
-    "entries": [
-      {
-        "path": "lib/settings/dialogs/library_setup_dialog.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "7b7fcae8c59648e5e86adcdc12b84313da70d8b2"
-      },
-      {
-        "path": "test/settings/dialogs/library_setup_error_visibility_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "318b54f48c1c840cb39ebf06ee794fab90ae2414"
-      }
-    ],
-    "status": "ready",
-    "semanticSupport": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
-    "verification": {
-      "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
-      "checks": [
-        {
-          "id": 141399812310,
-          "name": "CI result",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394847921,
-          "name": "Native updater and download assistant (Linux)",
-          "conclusion": "skipped"
-        },
-        {
-          "id": 141394847641,
-          "name": "Native updater and download assistant (macOS)",
-          "conclusion": "skipped"
-        },
-        {
-          "id": 141394833371,
-          "name": "unit tests (macos-latest)",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394833364,
-          "name": "unit tests (windows-latest)",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394833316,
-          "name": "unit tests (ubuntu-latest)",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394833290,
-          "name": "policy, keyring and key expiry",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394826275,
-          "name": "Test (shard 1/5)",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394826233,
-          "name": "Test (shard 4/5)",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394826231,
-          "name": "Detect native changes",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394826214,
-          "name": "Test (shard 0/5)",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394826207,
-          "name": "Test (shard 2/5)",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394826202,
-          "name": "Test (shard 3/5)",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394826198,
-          "name": "Test (Windows)",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394826163,
-          "name": "Build (Linux)",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394826140,
-          "name": "Build (Windows)",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394826112,
-          "name": "Goldens (Windows)",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394793451,
-          "name": "gate / run-ci label",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394793191,
-          "name": "Analyze",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394775565,
-          "name": "Android APK",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394775372,
-          "name": "Linux RPM (bookworm x64 (as the release build))",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394775344,
-          "name": "Windows (windows-11-arm)",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394775315,
-          "name": "Linux RPM (bookworm arm64 (as the release build))",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394775314,
-          "name": "Windows (windows-latest)",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394775313,
-          "name": "Linux RPM (ubuntu host)",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394775223,
-          "name": "macOS",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394766453,
-          "name": "gate / run-ci label",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394766159,
-          "name": "no private keys in the tree or in the pull request history",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394746672,
-          "name": "gate / run-ci label",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394734351,
-          "name": "published Windows install tree",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394734347,
-          "name": "published RPM signed in the release build container",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394734321,
-          "name": "published APK verifies against the production keyring",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394734319,
-          "name": "published macOS app bundle",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394708702,
-          "name": "hosted package metadata is coherent",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394708351,
-          "name": "pubspec.lock changes",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394707951,
-          "name": "gate / run-ci label",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394707935,
-          "name": "Golden image changes",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394707822,
-          "name": "ui_lint baseline growth",
-          "conclusion": "success"
-        },
-        {
-          "id": 141394700056,
-          "name": "Rerun gated workflows",
-          "conclusion": "skipped"
-        },
-        {
-          "id": 141394698615,
-          "name": "Drop labels on push",
-          "conclusion": "success"
-        }
-      ],
-      "runs": [
-        {
-          "id": 46278374725,
-          "name": "Lockfile Guard",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46278374733,
-          "name": "Signing Native Smoke",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46278374714,
-          "name": "Signing Guard",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46278374786,
-          "name": "Flutter Tests",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46278374676,
-          "name": "Goldens Guard",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46278374635,
-          "name": "UI Baseline Guard",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46278374650,
-          "name": "Signing Real Artifacts Smoke",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46278370966,
-          "name": "PR labels",
-          "conclusion": "success",
-          "attempt": 1
-        }
-      ],
-      "featureLines": [
-        "2026-11-29T15:35:53.5253056Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: שגיאת הורדה גלויה וניסיון חוזר נשמר: light, רוחב 360.0",
-        "2026-11-29T15:35:54.0654253Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: שגיאת הורדה גלויה וניסיון חוזר נשמר: light, רוחב 1200.0",
-        "2026-11-29T15:35:54.5543135Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: שגיאת הורדה גלויה וניסיון חוזר נשמר: dark, רוחב 360.0",
-        "2026-11-29T15:35:54.9907097Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: שגיאת הורדה גלויה וניסיון חוזר נשמר: dark, רוחב 1200.0",
-        "2026-11-29T15:35:55.4613404Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: שגיאת הורדה גלויה וניסיון חוזר נשמר: white, רוחב 360.0",
-        "2026-11-29T15:35:55.9340396Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: שגיאת הורדה גלויה וניסיון חוזר נשמר: white, רוחב 1200.0",
-        "2026-11-29T15:35:56.1535540Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: חיווי שגיאה ממתין אינו פועל אחרי טעינה חדשה",
-        "2026-11-29T15:35:56.3251000Z ✅ /home/runner/work/otzaria/otzaria/test/settings/dialogs/library_setup_error_visibility_test.dart: חיווי שגיאה ממתין אינו פועל אחרי פירוק"
-      ],
-      "featureJob": 141394826233,
-      "analyzeJob": 141394793191,
-      "ready": true
-    }
+    "issue": 6020,
+    "status": "implementation_in_progress_no_pr",
+    "assignee": "yom-chadash",
+    "scope": "Lazy display-only resolution with identity/generation guards and lifecycle/navigation regressions; execution will be original CI."
   },
   "next_investigation": "Existing CI/conflicts6273 and6210 before new5938 PR;6112 excluded due new assignee/PR.",
   "completed_since_previous_checkpoint": [
@@ -2089,9 +1796,8 @@
     ]
   },
   "prepared_later": {
-    "issue": 4453,
-    "head": "4c5fe05944727fe76857711f7af0de30d49f4a49",
-    "tree": "fd824b2ccef4f8bd37422b422e6096d570c8b8a9",
+    "head": "92d402a8b48ab4f1898b0ec9a80cc02f51ef131e",
+    "tree": "defe3fce1cddfc069f59a7f278ca39b65b69e5dd",
     "branch": "codex/wip-4453-reader-bookmarks-20261129",
     "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
     "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
@@ -2100,7 +1806,7 @@
         "path": "lib/bookmarks/view/bookmark_screen.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "7d760151fd2a2a8f2df3603927bb20a7b6ecd6f6"
+        "sha": "174dc73fc0c41ea2c7a910fb7baa828d7b146191"
       },
       {
         "path": "lib/widgets/lists/items_list_view.dart",
@@ -2112,25 +1818,25 @@
         "path": "lib/text_book/view/text_book_screen.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "79c86613aed090a9692ef0fe421228ea7ec0a001"
+        "sha": "dffb39dd5b8eb8a96eac6baf2e4fa362069d512a"
       },
       {
         "path": "lib/pdf_book/view/pdf_book_screen.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "dce3caff4c651e1abe1c35fbd1038e424af8a4ad"
+        "sha": "b477f39f51e7984e6aec55a685888d714519105d"
       },
       {
         "path": "test/bookmarks/bookmark_reader_embedding_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "aa49e66b32efefd0544a8a0817a98b9f80b7186f"
+        "sha": "5122468db0711df407c137fd3e002dd80aa4e399"
       },
       {
         "path": "test/text_book/view/text_book_left_pane_focus_width_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "f9d79b5a5d8da801b8840e2718f3229cf0cb7421"
+        "sha": "c92240de8b387e6d33b5784e9d7c2a6ed8dea8e3"
       },
       {
         "path": "test/text_book/view/text_book_screen_alt_titles_restore_test.dart",
@@ -2142,14 +1848,22 @@
         "path": "test/pdf_book/pdf_restored_search_pane_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "cc3fcfa87200291b7a895c6d3c03bae8fb675b6d"
+        "sha": "597905765f0f1636e79965d636320277c2d35b52"
       }
     ],
-    "tests": "23 authored new widget cases across 4 files, no local execution",
-    "status": "wip_peer_review",
-    "scope": "Book-filtered bookmarks at end of Text/PDF navigation tabs; explicit route-close/autofocus policy; semantic tab index preservation",
-    "review": "C reviewing reader focus/PDF completion; B reviewing embedding, identity and role preservation; no execution",
-    "localExecution": false
+    "tests": "23 authored new cases; B/C static peer reviews clean; no local or CI execution",
+    "status": "paused_external_assignment_no_pr",
+    "scope": "Preserved WIP, not submitted to avoid concurrent ownership.",
+    "reviewedHead": "4c5fe05944727fe76857711f7af0de30d49f4a49",
+    "owner": "Y-PLONI",
+    "assignedAt": "2026-11-29T16:29:04Z",
+    "reviews": {
+      "B": "Identity/route/roles/focus and DD-26 reviewed clean",
+      "C": "Focus/animation reviewed clean"
+    },
+    "localExecution": false,
+    "issue": 4453,
+    "externalAssignee": "Y-PLONI"
   },
   "new_issue_6277": {
     "status": "needs_component_and_reproduction_details",
