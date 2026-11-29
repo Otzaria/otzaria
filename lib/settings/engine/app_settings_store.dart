@@ -7,6 +7,9 @@ abstract class CacheProvider {
 
   Future<void> init();
 
+  /// מסנכרן כתיבות אצל ספק שמנהל מאגר קבצים הניתן לסנכרון.
+  Future<void> flush() async {}
+
   /// שמות המפתחות שהשתנו באחסון, אם הספק תומך בהתראות.
   Stream<String> get changes => const Stream<String>.empty();
 
@@ -85,6 +88,12 @@ class Settings {
       return;
     }
     await _cacheProvider?.setObject<T>(key, value);
+  }
+
+  /// ממתין לסנכרון המאגר בנקודת מעבר המחייבת שמירת סדר כתיבה בדיסק.
+  static Future<void> flush() async {
+    _assertInitialized();
+    await _cacheProvider?.flush();
   }
 
   static Future<void> clearCache() async {

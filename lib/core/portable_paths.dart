@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_portability.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:path/path.dart' as p;
 
@@ -21,6 +22,7 @@ import 'package:path/path.dart' as p;
 /// ב-Windows גם ספרייה חיצונית על הכונן עצמו יכולה לעבור לאות החדשה.
 class PortablePaths {
   static const String _rootRecordFileName = '.otzaria_portable_root';
+  static bool _startupMigrationFailed = false;
 
   /// מפתחות settings שמכילים נתיב אבסולוטי בודד.
   static const List<String> _pathSettingsKeys = [
@@ -35,8 +37,6 @@ class PortablePaths {
   /// מפתחות settings שמכילים JSON עם נתיבים.
   static const List<String> _jsonPathSettingsKeys = [
     SettingsRepository.keyCustomFolders,
-    SettingsRepository.keyAttachedLibraries,
-    SettingsRepository.keyAttachedLibraryFolders,
   ];
 
   /// Hive boxes שעלולים להכיל נתיבים בתוך מבני JSON (למשל path של PdfBook).
@@ -46,6 +46,15 @@ class PortablePaths {
     'history',
     'bookmarks',
   ];
+
+  /// מנסה לרשום שוב מעבר שנכשל באתחול, לפני ניקוי היומן של המסדים.
+  static Future<void> retryFailedStartupMigration() async {
+    if (!_startupMigrationFailed) return;
+    await migrateIfMoved();
+    if (_startupMigrationFailed) {
+      throw StateError('Portable root migration could not be recorded');
+    }
+  }
 
   /// משכתב נתיבים שמורים אם שורש הנתונים הנייד זז מאז הריצה הקודמת.
   ///
@@ -69,8 +78,27 @@ class PortablePaths {
       debugPrint('PortablePaths: failed reading root record: $e\n$stackTrace');
     }
 
-    if (previousRoot != null && !p.equals(previousRoot, currentRoot)) {
-      await _rewriteAll(previousRoot, currentRoot);
+    final portability = AttachedLibraryPortability.instance;
+    final oldRoots = {?previousRoot};
+    try {
+      oldRoots.addAll(portability.knownRoots);
+      await portability.recordMove(previousRoot, currentRoot);
+      oldRoots.addAll(portability.knownRoots);
+    } catch (error, stackTrace) {
+      _startupMigrationFailed = true;
+      debugPrint(
+        'PortablePaths: failed recording attached move: $error\n$stackTrace',
+      );
+      return;
+    }
+    oldRoots.removeWhere((root) => p.equals(root, currentRoot));
+    if (oldRoots.isNotEmpty && !await _rewriteAll(oldRoots, currentRoot)) {
+      _startupMigrationFailed = true;
+      return;
+    }
+    _startupMigrationFailed = false;
+    if (previousRoot != null && p.equals(previousRoot, currentRoot)) {
+      return;
     }
 
     try {
@@ -82,19 +110,28 @@ class PortablePaths {
     }
   }
 
-  static Future<void> _rewriteAll(String oldRoot, String newRoot) async {
+  static Future<bool> _rewriteAll(Set<String> oldRoots, String newRoot) async {
     debugPrint(
-      'PortablePaths: data root moved "$oldRoot" -> "$newRoot", '
+      'PortablePaths: data root moved from $oldRoots to "$newRoot", '
       'rewriting stored paths',
     );
+    final roots = [...oldRoots, newRoot]
+      ..sort((a, b) => b.length.compareTo(a.length));
 
+    var saved = true;
     for (final key in [..._pathSettingsKeys, ..._jsonPathSettingsKeys]) {
       final value = Settings.getValue<String>(key);
       if (value == null || value.isEmpty) continue;
       final isJson = _jsonPathSettingsKeys.contains(key);
+      final dynamic decoded;
       try {
-        final decoded = isJson ? jsonDecode(value) : value;
-        final result = _rewriteDeep(decoded, oldRoot, newRoot);
+        decoded = isJson ? jsonDecode(value) : value;
+      } on FormatException catch (error) {
+        debugPrint('PortablePaths: failed reading $key: $error');
+        continue;
+      }
+      try {
+        final result = _rewriteDeep(decoded, roots, newRoot);
         if (result.changed) {
           await Settings.setValue<String>(
             key,
@@ -102,9 +139,19 @@ class PortablePaths {
           );
         } else if (Platform.isWindows &&
             key == SettingsRepository.keyLibraryPath) {
-          await _rewriteLibraryOnMovedDrive(value, oldRoot, newRoot);
+          final savedDrive = p.windows.rootPrefix(value);
+          final oldRoot = oldRoots
+              .where(
+                (root) =>
+                    p.windows.equals(p.windows.rootPrefix(root), savedDrive),
+              )
+              .firstOrNull;
+          if (oldRoot != null) {
+            await _rewriteLibraryOnMovedDrive(value, oldRoot, newRoot, roots);
+          }
         }
       } catch (e, stackTrace) {
+        saved = false;
         debugPrint('PortablePaths: failed rewriting $key: $e\n$stackTrace');
       }
     }
@@ -112,19 +159,39 @@ class PortablePaths {
     for (final boxName in _hiveBoxNames) {
       if (!Hive.isBoxOpen(boxName)) continue;
       final box = Hive.box(boxName);
-      for (final key in box.keys.toList()) {
-        final result = _rewriteDeep(box.get(key), oldRoot, newRoot);
-        if (result.changed) {
-          await box.put(key, result.value);
+      try {
+        var changed = false;
+        for (final key in box.keys.toList()) {
+          final result = _rewriteDeep(box.get(key), roots, newRoot);
+          if (result.changed) {
+            await box.put(key, result.value);
+            changed = true;
+          }
         }
+        if (changed || _startupMigrationFailed) await box.flush();
+      } catch (error, stackTrace) {
+        saved = false;
+        debugPrint(
+          'PortablePaths: failed rewriting $boxName: $error\n$stackTrace',
+        );
       }
     }
+    try {
+      await Settings.flush();
+    } catch (error, stackTrace) {
+      saved = false;
+      debugPrint(
+        'PortablePaths: failed flushing settings: $error\n$stackTrace',
+      );
+    }
+    return saved;
   }
 
   static Future<void> _rewriteLibraryOnMovedDrive(
     String savedPath,
     String oldRoot,
     String newRoot,
+    List<String> roots,
   ) async {
     final newPath = await libraryPathAfterWindowsDriveChange(
       savedPath,
@@ -143,7 +210,7 @@ class PortablePaths {
       final saved = Settings.getValue<String>(key);
       if (saved == null ||
           !p.equals(p.dirname(saved), p.dirname(savedPath)) ||
-          _rewritePath(saved, oldRoot, newRoot) != saved) {
+          _rewritePath(saved, roots, newRoot) != saved) {
         continue;
       }
       final moved = p.join(p.dirname(newPath), p.basename(saved));
@@ -178,21 +245,21 @@ class PortablePaths {
         : null;
   }
 
-  /// עובר רקורסיבית על מבנה Hive/JSON ומשכתב כל מחרוזת שמתחילה ב-[oldRoot].
+  /// משכתב נתיבים במבנה Hive/JSON לפי השורש המתאים ב-[roots].
   static ({bool changed, dynamic value}) _rewriteDeep(
     dynamic value,
-    String oldRoot,
+    List<String> roots,
     String newRoot,
   ) {
     if (value is String) {
-      final rewritten = _rewritePath(value, oldRoot, newRoot);
+      final rewritten = _rewritePath(value, roots, newRoot);
       return (changed: rewritten != value, value: rewritten);
     }
     if (value is Map) {
       var changed = false;
       final out = <dynamic, dynamic>{};
       for (final entry in value.entries) {
-        final result = _rewriteDeep(entry.value, oldRoot, newRoot);
+        final result = _rewriteDeep(entry.value, roots, newRoot);
         changed = changed || result.changed;
         out[entry.key] = result.value;
       }
@@ -204,7 +271,7 @@ class PortablePaths {
       var changed = false;
       final out = <dynamic>[];
       for (final element in value) {
-        final result = _rewriteDeep(element, oldRoot, newRoot);
+        final result = _rewriteDeep(element, roots, newRoot);
         changed = changed || result.changed;
         out.add(result.value);
       }
@@ -215,23 +282,20 @@ class PortablePaths {
     return (changed: false, value: value);
   }
 
-  /// אם [value] הוא נתיב תחת [oldRoot] (או שווה לו) — מחזיר אותו מעוגן
-  /// מחדש תחת [newRoot]; אחרת מחזיר אותו כמות שהוא.
-  ///
-  /// ההשוואה דרך [p.equals] — לא רגישה לאותיות ב-Windows (אות כונן D: מול
-  /// d:) ומיישרת הבדלי מפרידים.
-  static String _rewritePath(String value, String oldRoot, String newRoot) {
+  /// בוחר את השורש הארוך ביותר שמתאים לנתיב, כולל השורש הנוכחי.
+  static String _rewritePath(String value, List<String> roots, String newRoot) {
     // מקור של מסד מצורף נשמר כ-"folder:<נתיב>".
     final start = value.startsWith('folder:') ? 'folder:'.length : 0;
-    final end = start + oldRoot.length;
-    if (value.length < end) return value;
-    if (!p.equals(value.substring(start, end), oldRoot)) return value;
-    if (value.length > end) {
-      final next = value[end];
-      // התאמת prefix בלבד אינה מספיקה: D:\otzaria_data2 מתחיל ב-D:\otzaria_data
-      // אבל אינו יושב תחתיו.
-      if (next != '\\' && next != '/') return value;
+    for (final root in roots) {
+      final end = start + root.length;
+      if (value.length < end ||
+          !p.equals(value.substring(start, end), root) ||
+          (value.length > end && value[end] != r'\' && value[end] != '/')) {
+        continue;
+      }
+      if (p.equals(root, newRoot)) return value;
+      return value.substring(0, start) + newRoot + value.substring(end);
     }
-    return value.substring(0, start) + newRoot + value.substring(end);
+    return value;
   }
 }
