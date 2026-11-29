@@ -1,0 +1,222 @@
+{
+  "issue": 6173,
+  "pr": 6250,
+  "status": "merged-by-maintainer",
+  "testedHead": "0ad72c0832354bba9b8ef3af1147ba40fb232d00",
+  "mergedHead": "004d15053b4f13ea9cf83c6474acc3c36175dc25",
+  "mergeCommit": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+  "verifiedAt": "2026-11-29T11:24:00Z",
+  "method": "Full nontruncated recursive Git tree comparison for all29 paths from the merged PR file list; compare blob SHA and mode.",
+  "result": "29/29 identical; no source-content change in the PR files relative to the tested head. No rerun or mutation of merged PR.",
+  "testedHeadCI": {
+    "flutterRun": 46251892412,
+    "attempt": 2,
+    "reporting": 46251892390,
+    "webview": 46251892484
+  },
+  "rows": [
+    {
+      "path": "lib/core/external_uri_router.dart",
+      "testedBlob": "56cf6c67b8ad86b71c9cf3b405ce3abaf7539271",
+      "mergedBlob": "56cf6c67b8ad86b71c9cf3b405ce3abaf7539271",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/tabs/bloc/tabs_bloc.dart",
+      "testedBlob": "a82ccd9c23c59872a152dcadc4195ad474ebb4bc",
+      "mergedBlob": "a82ccd9c23c59872a152dcadc4195ad474ebb4bc",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/tabs/models/tab.dart",
+      "testedBlob": "eb311198e998a9f88cc2b6c0aecbe9d2fd01be34",
+      "mergedBlob": "eb311198e998a9f88cc2b6c0aecbe9d2fd01be34",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/tabs/models/text_tab.dart",
+      "testedBlob": "8a01b612f0a663e36346b2ff5ad2f986488231ce",
+      "mergedBlob": "8a01b612f0a663e36346b2ff5ad2f986488231ce",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/text_book/bloc/text_book_bloc.dart",
+      "testedBlob": "b1895022844f5654b39565c72608087a7781836f",
+      "mergedBlob": "b1895022844f5654b39565c72608087a7781836f",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/text_book/bloc/text_book_event.dart",
+      "testedBlob": "e17febe4c23f11a851928be12857bd350e681f59",
+      "mergedBlob": "e17febe4c23f11a851928be12857bd350e681f59",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/text_book/bloc/text_book_state.dart",
+      "testedBlob": "66d3a4222d65616ef3681254fc982ed198a97802",
+      "mergedBlob": "66d3a4222d65616ef3681254fc982ed198a97802",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/text_book/utils/reader_menu_entries.dart",
+      "testedBlob": "70567cb30b92ff817cfaca49417812d2f6e86924",
+      "mergedBlob": "70567cb30b92ff817cfaca49417812d2f6e86924",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/text_book/utils/source_text_highlight.dart",
+      "testedBlob": "7c0d4090d9a56cb66421f2ba6616f4c135bdd509",
+      "mergedBlob": "7c0d4090d9a56cb66421f2ba6616f4c135bdd509",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/text_book/utils/text_mark_selection.dart",
+      "testedBlob": "780eecf64759a3fc903657dd5315785d21436dfa",
+      "mergedBlob": "780eecf64759a3fc903657dd5315785d21436dfa",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
+      "testedBlob": "b60866e34ab87029378e2fa2438a7863b7cb079a",
+      "mergedBlob": "b60866e34ab87029378e2fa2438a7863b7cb079a",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+      "testedBlob": "7a13e8eabdce4ec0c0295d73aa29d9e7115a3a77",
+      "mergedBlob": "7a13e8eabdce4ec0c0295d73aa29d9e7115a3a77",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/text_book/view/reader_line/reader_line_spec.dart",
+      "testedBlob": "c0c1c90b381c44a030379dc8219d3fd1d83aa8a2",
+      "mergedBlob": "c0c1c90b381c44a030379dc8219d3fd1d83aa8a2",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/utils/book_link_builder.dart",
+      "testedBlob": "092489d848cdd3ab6aa5fee93d19ed9b0fbea876",
+      "mergedBlob": "092489d848cdd3ab6aa5fee93d19ed9b0fbea876",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/utils/navigation/book_open_coordinator.dart",
+      "testedBlob": "41641283df58a673f66b1a10615962adfb95aab0",
+      "mergedBlob": "41641283df58a673f66b1a10615962adfb95aab0",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/utils/navigation/external_action_dispatcher.dart",
+      "testedBlob": "d0d1df6e4aa801f30fb5eb3365f829cf9ca5a7fc",
+      "mergedBlob": "d0d1df6e4aa801f30fb5eb3365f829cf9ca5a7fc",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/utils/navigation/open_book.dart",
+      "testedBlob": "6e5855f42d7408fe9fd3bf2b7239e639ee38977b",
+      "mergedBlob": "6e5855f42d7408fe9fd3bf2b7239e639ee38977b",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/utils/text/text_highlight_range.dart",
+      "testedBlob": "9b05bb5625d18b1d4dde65f3fec7acf269444942",
+      "mergedBlob": "9b05bb5625d18b1d4dde65f3fec7acf269444942",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/widgets/misc/direct_link_menu_entries.dart",
+      "testedBlob": "0f9d8a35df7b7b7611ef3497e05b6e9c3121ca8d",
+      "mergedBlob": "0f9d8a35df7b7b7611ef3497e05b6e9c3121ca8d",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/widgets/smart_text/render_settings.dart",
+      "testedBlob": "7bc45754843e74b85fe59e6dac1e6fb33cfb9dad",
+      "mergedBlob": "7bc45754843e74b85fe59e6dac1e6fb33cfb9dad",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "lib/widgets/smart_text/text_renderer_service.dart",
+      "testedBlob": "70ea12fa998fb04d98367abf5ade218b96cf0f92",
+      "mergedBlob": "70ea12fa998fb04d98367abf5ade218b96cf0f92",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "test/tabs/bloc/tabs_bloc_test.dart",
+      "testedBlob": "09694ba106496a392adbf3242d3a8267b5ada8c2",
+      "mergedBlob": "09694ba106496a392adbf3242d3a8267b5ada8c2",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "test/tabs/models/reading_snapshot_test.dart",
+      "testedBlob": "fded5c33ba5234ec53c8a744f185cf50fa9abcd0",
+      "mergedBlob": "fded5c33ba5234ec53c8a744f185cf50fa9abcd0",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "test/text_book/bloc/text_book_bloc_test.dart",
+      "testedBlob": "8a43774d33c35adfcabc5da30ae0aa152787d419",
+      "mergedBlob": "8a43774d33c35adfcabc5da30ae0aa152787d419",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "test/text_book/bloc/update_search_text_highlight_clear_test.dart",
+      "testedBlob": "144c4054b271d8ea07c4b57d0ab551a964024a1f",
+      "mergedBlob": "144c4054b271d8ea07c4b57d0ab551a964024a1f",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "test/text_book/utils/text_mark_selection_test.dart",
+      "testedBlob": "9e9588df747d1a4866ae7f432a7cfc77b5de5127",
+      "mergedBlob": "9e9588df747d1a4866ae7f432a7cfc77b5de5127",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "test/text_book/view/selection/text_mark_link_range_test.dart",
+      "testedBlob": "71a3e260fa7dd926738502f2444b1df5033f9155",
+      "mergedBlob": "71a3e260fa7dd926738502f2444b1df5033f9155",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "test/utils/external_action_dispatcher_test.dart",
+      "testedBlob": "0a00d42895e1ce224dfe9f525f5ccf7f6d595c2d",
+      "mergedBlob": "0a00d42895e1ce224dfe9f525f5ccf7f6d595c2d",
+      "mode": "100644",
+      "equal": true
+    },
+    {
+      "path": "test/widgets/misc/direct_link_menu_entries_test.dart",
+      "testedBlob": "44720b0653aa74547807293fdc5e4ca4e66359c6",
+      "mergedBlob": "44720b0653aa74547807293fdc5e4ca4e66359c6",
+      "mode": "100644",
+      "equal": true
+    }
+  ]
+}

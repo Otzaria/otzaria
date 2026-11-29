@@ -1,15 +1,15 @@
 {
   "task": "replacement-for-6158-after-closed-6200",
   "status": "draft-ci-running",
-  "updatedAt": "2026-11-29T11:14:00Z",
+  "updatedAt": "2026-11-29T11:24:00Z",
   "issue": "https://github.com/Otzaria/otzaria/issues/6158",
   "priorPR": "https://github.com/Otzaria/otzaria/pull/6200",
   "blockingReview": "https://github.com/Otzaria/otzaria/pull/6200#issuecomment-7254293010",
   "replacementPR": "https://github.com/Otzaria/otzaria/pull/6265",
   "branch": "codex/6158-recover-portable-attached-paths",
-  "head": "f6a9d0b7315d9e80c15f5a4bfbf0c1ca5eeede52",
-  "tree": "10bde444eac0b287bd7a1e56b1ca07f63afe097c",
-  "base": "3c77b04860cd401c062a45e60db44e59bfce69a5",
+  "head": "066689c7a17d08ec5457d52c04ca9278bffb6bc9",
+  "tree": "5b4c17493f6cf6b92978fec50c2365802aec190a",
+  "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
   "scope": "Portable root change only; Refs #6158, no independent volume discovery for installed app",
   "executor": "unavailable; no local test/format/analyze run claimed; original CI unchanged",
   "files": [
@@ -34,17 +34,18 @@
     "Unprepared root moves compose directly to final destination; prepared pair finishes before next move. Registry publishes only complete pair, then pending clears.",
     "Registry catalog defers attached entries as unknown, not removed. Readers resolve fresh paths after gate. External link/import snapshots wait before capturing libraries.",
     "Queued UI actions resolve current object through old-to-new path aliases; stale captured immutable/fingerprint/origin do not overwrite migration.",
-    "External candidate requires missing old path, existing new path, matching slug/fingerprint/count/capabilities/probed metadata; full folder membership required; internal rebasing preserved."
+    "External candidate requires missing old path, existing new path, matching slug/fingerprint/count/capabilities/probed metadata; full folder membership required; internal rebasing preserved.",
+    "Library aliases are keyed by original path+slug+addedAt; matching alias precedes path reuse, missing migrated target is no-op, newly imported identity at old path retains normal operations."
   ],
   "review": {
-    "C": "Production/recovery/gates and test scenarios reviewed; fixed missing class brace, try/finally fixture cleanup, moved Windows test to executed test/core path. ExternalLink test proves sync/snapshot only, not direct readForward/readReverse.",
+    "C": "Production/recovery/gates and test scenarios reviewed; fixed missing class brace, try/finally fixture cleanup, moved Windows test to executed test/core path. ExternalLink test proves sync/snapshot only, not direct readForward/readReverse. Follow-up identity-alias delta066689c7 reviewed clean versusf6a9d0b7; parser/default matches AttachedLibrary.fromJson.",
     "A": "DB provider integration with #6259 reviewed clean; no shared hunk/signature.",
     "overlaps": "Parent map 64 open PRs at 11:05 UTC: main.dart #4790; database_library_provider.dart #6259; no other overlap (new core test path added afterwards). Hunk review only, no local mechanical merge."
   },
   "validation": {
     "written": "Fault injection before/after paired settings writes and cleanup; reveal/probe ordering; real SQLite catalog; strengthened native splash close test; Windows real filesystem/SQLite relocation-rescan-open in test/core/attached_library_portable_drive_test.dart.",
-    "executed": "not yet; current full CI pending",
-    "flutterRun": 46255940501,
+    "executed": "Full Analyze and Linux build passed on first headf6a9d0b7; finalhead066689c7 fullCI pending. Formatter/precommit hook NOT run; no browser context or dispatch API is available; no workflow change to force a trigger.",
+    "flutterRun": 46256755373,
     "note": "Identify checks by workflow/suite/event and exact head, never by check-name alone; verify Windows test appears in executed job logs."
   },
   "next": [
