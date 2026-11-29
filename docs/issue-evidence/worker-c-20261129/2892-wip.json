@@ -16,7 +16,7 @@
     "test/text_book/bloc/heading_section_selection_test.dart",
     "test/text_book/view/heading_section_context_menu_test.dart"
   ],
-  "status": "draft_pr_ci_format_fix_prepared_shared_cleanup_investigation",
+  "status": "draft_pr_flutter_green_format_fix_prepared_support_lifecycle_review",
   "overlaps": {
     "manualHunkReview": true,
     "mergeTreeExecuted": false,
@@ -45,7 +45,7 @@
   "pr": "https://github.com/Otzaria/otzaria/pull/6268",
   "validation": {
     "local": "not_run_executor_unavailable",
-    "ci": "running_on_ab4b6caa",
+    "ci": "all_flutter_passed_reporting_format_failed_on_ab4",
     "runs": [
       {
         "id": 46263526790,
@@ -62,13 +62,6 @@
         "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
       },
       {
-        "id": 46263526796,
-        "name": "Reporting QA",
-        "status": "in_progress",
-        "conclusion": null,
-        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
-      },
-      {
         "id": 46263526806,
         "name": "Goldens Guard",
         "status": "completed",
@@ -76,10 +69,17 @@
         "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
       },
       {
+        "id": 46263526796,
+        "name": "Reporting QA",
+        "status": "completed",
+        "conclusion": "failure",
+        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
+      },
+      {
         "id": 46263526847,
         "name": "Flutter Tests",
-        "status": "in_progress",
-        "conclusion": null,
+        "status": "completed",
+        "conclusion": "success",
         "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75"
       },
       {
@@ -98,6 +98,12 @@
     },
     "checks": [
       {
+        "id": 141352863458,
+        "name": "CI result",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
         "id": 141348410252,
         "name": "Native updater and download assistant (macOS)",
         "status": "completed",
@@ -112,32 +118,32 @@
       {
         "id": 141348389808,
         "name": "Test (shard 2/5)",
-        "status": "in_progress",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 141348389806,
         "name": "Test (shard 0/5)",
-        "status": "in_progress",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 141348389774,
         "name": "Test (shard 1/5)",
-        "status": "in_progress",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 141348389746,
         "name": "Test (shard 4/5)",
-        "status": "in_progress",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 141348389742,
         "name": "Test (shard 3/5)",
-        "status": "in_progress",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 141348389705,
@@ -148,8 +154,8 @@
       {
         "id": 141348389666,
         "name": "Test (Windows)",
-        "status": "in_progress",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 141348389660,
@@ -229,7 +235,239 @@
         "status": "completed",
         "conclusion": "success"
       }
-    ]
+    ],
+    "actualExecution": {
+      "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
+      "run": 46263526847,
+      "observed_at": "2026-11-29T13:07:24.678Z",
+      "files": [
+        {
+          "file": "heading_section_range_test.dart",
+          "count": 13,
+          "evidence": [
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:17.5589858Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: כותרת כוללת את תתי הכותרות עד לפני הפרק הבא"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:17.5605245Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: כותרת משנה נעצרת גם בכותרת ברמה גבוהה יותר"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:17.5619267Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: הפרק האחרון כולל את השורה האחרונה בספר"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:17.5634568Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: שם הספר וטקסט רגיל אינם בוחרים טווח"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:17.5648696Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: אינדקס מחוץ לתוכן אינו יוצר טווח"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:17.5662962Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: תוכן שנראה ככותרת בלי ערך תוכן עניינים נשאר פסקה"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:17.5697054Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: ערך תוכן עניינים על פסקה רגילה אינו כותרת תוכן"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:17.5714321Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: כותרת עמומה באותו אינדקס אינה מנחשת את הרמה"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:17.5727150Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: רווחים, attributes ואותיות גדולות בתגית נשמרים"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:17.5739828Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: הגבול הקרוב נבחר גם ברשימת תוכן עניינים לא ממוינת"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:17.5751889Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: כותרות סמוכות יוצרות טווח של שורה אחת"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:17.5764717Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: טווח שכבר נבחר ניתן לשחזור מבני בלי לטעון את תוכנו מחדש"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:17.5778323Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_range_test.dart: פרק ארוך אינו נחתך בחלון הטעינה או ב־3000 שורות"
+            }
+          ]
+        },
+        {
+          "file": "heading_section_links_test.dart",
+          "count": 6,
+          "evidence": [
+            {
+              "job": 141348389774,
+              "line": "2026-11-29T12:52:58.2581023Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: שאילתת כותרת טוענת את כל הטווח ללא סינון מפרשים"
+            },
+            {
+              "job": 141348389774,
+              "line": "2026-11-29T12:52:58.2626518Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: בקשות זהות מתאחדות אך הפסקה והטווח אינם אותו מטמון"
+            },
+            {
+              "job": 141348389774,
+              "line": "2026-11-29T12:52:58.2670446Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: שגיאת טווח אינה הופכת כותרת ריקה לתוצאה שמורה"
+            },
+            {
+              "job": 141348389774,
+              "line": "2026-11-29T12:52:58.2711205Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: המפרשים המקומיים והערות inline נאספים רק מתוך גבולות הקטע"
+            },
+            {
+              "job": 141348389774,
+              "line": "2026-11-29T12:52:58.2756527Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: קישורי הקטע משמרים את שורת המקור ומסירים רק הופעות כפולות"
+            },
+            {
+              "job": 141348389774,
+              "line": "2026-11-29T12:52:58.2773816Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/heading_section_links_test.dart: שאילתת פסקה רגילה אינה אוספת פסקאות שכנות"
+            }
+          ]
+        },
+        {
+          "file": "heading_section_selection_test.dart",
+          "count": 8,
+          "evidence": [
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:06.2372009Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: כותרת ללא קישור טוענת גם את המפרש האחרון מעבר לחלון ול־3000"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:06.2707402Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: רענון אחרי שינוי מפרשים אינו מוחק קישורים מקצה הקטע"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:06.2894353Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: בחירה רגילה אחרי הכותרת מחזירה בחירה של פסקה אחת"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:06.3129465Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: השלמת שאילתת כותרת מאוחרת אינה משחזרת בחירה שהוחלפה"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:06.3360317Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: ביטול בחירה בזמן שאילתת הכותרת נשמר בהשלמתה"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:06.3427735Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: אירוע כותרת אינו מנחש טווח עבור פסקה רגילה"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:06.3530872Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: בחירת כותרת מבטלת בחירה ממתינה מקישור קודם"
+            },
+            {
+              "job": 141348389808,
+              "line": "2026-11-29T12:52:06.3784696Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/bloc/heading_section_selection_test.dart: החלפת בחירה במהלך עיבוד טווח מלא מחשבת את הקישורים הגלויים מחדש"
+            }
+          ]
+        },
+        {
+          "file": "heading_section_context_menu_test.dart",
+          "count": 12,
+          "evidence": [
+            {
+              "job": 141348389806,
+              "line": "2026-11-29T12:53:32.2437462Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד לחיצה על כותרת מבקשת טווח ולחיצה על פסקה נשארת רגילה"
+            },
+            {
+              "job": 141348389806,
+              "line": "2026-11-29T12:53:32.4348961Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד Ctrl ולחיצה על כותרת נשארים בחירה מצטברת של שורה"
+            },
+            {
+              "job": 141348389806,
+              "line": "2026-11-29T12:53:32.6340412Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד תפריט כותרת מציג את ראשון ואחרון ומשאיר את הפרק הבא בחוץ"
+            },
+            {
+              "job": 141348389806,
+              "line": "2026-11-29T12:53:32.7318075Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד פתיחת חלונית הקישורים בוחרת את הטווח של הכותרת"
+            },
+            {
+              "job": 141348389806,
+              "line": "2026-11-29T12:53:33.2532039Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד תפריט הכותרת נפתח ב־RTL וברוחב 360 עם טקסט מוגדל"
+            },
+            {
+              "job": 141348389806,
+              "line": "2026-11-29T12:53:33.3550011Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: מפרשים בצד תפריט פסקה רגילה אינו כולל מפרש מהפסקה האחרונה"
+            },
+            {
+              "job": 141348389806,
+              "line": "2026-11-29T12:53:33.5686258Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף לחיצה על כותרת מבקשת טווח ולחיצה על פסקה נשארת רגילה"
+            },
+            {
+              "job": 141348389806,
+              "line": "2026-11-29T12:53:33.6528183Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף Ctrl ולחיצה על כותרת נשארים בחירה מצטברת של שורה"
+            },
+            {
+              "job": 141348389806,
+              "line": "2026-11-29T12:53:33.7509110Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף תפריט כותרת מציג את ראשון ואחרון ומשאיר את הפרק הבא בחוץ"
+            },
+            {
+              "job": 141348389806,
+              "line": "2026-11-29T12:53:33.8187430Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף פתיחת חלונית הקישורים בוחרת את הטווח של הכותרת"
+            },
+            {
+              "job": 141348389806,
+              "line": "2026-11-29T12:53:34.0208406Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף תפריט הכותרת נפתח ב־RTL וברוחב 360 עם טקסט מוגדל"
+            },
+            {
+              "job": 141348389806,
+              "line": "2026-11-29T12:53:34.0917326Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/heading_section_context_menu_test.dart: צורת הדף תפריט פסקה רגילה אינו כולל מפרש מהפסקה האחרונה"
+            }
+          ]
+        }
+      ],
+      "semantic": {
+        "job": 141348389808,
+        "count": 19
+      },
+      "windows": {
+        "job": 141348389666,
+        "suite": 3748,
+        "skipped": 7,
+        "extra": 5
+      },
+      "shards": [
+        {
+          "shard": 0,
+          "passed": 6003,
+          "skipped": 42
+        },
+        {
+          "shard": 1,
+          "passed": 6866,
+          "skipped": 7
+        },
+        {
+          "shard": 2,
+          "passed": 6570,
+          "skipped": 27
+        },
+        {
+          "shard": 3,
+          "passed": 6340,
+          "skipped": 35
+        },
+        {
+          "shard": 4,
+          "passed": 5843,
+          "skipped": 27
+        }
+      ],
+      "reporting": {
+        "job": 141348305559,
+        "run": 46263526796,
+        "tests": 846,
+        "skipped": 1,
+        "result": "failure_format_only",
+        "prepared_fix": "8aa41c3c7f1fd64812de7bb93edfb8f5755b2b49"
+      }
+    }
   },
   "ciFix": {
     "from": "673cd624",
@@ -309,6 +547,11 @@
     "failedJob": 141348173304,
     "scope": "Windows root teardown fails after reveal assertions and PluginSystemDatabase closed assertion pass",
     "cReview": "ExternalActivation.start can install Directory.watch after dispose while async create is pending; definite lifecycle gap, not yet proven to be failing handle. Watcher directory is dataRoot/external_activations; parent also requested checking Directory.current.",
-    "noLocalExecution": true
+    "noLocalExecution": true,
+    "nextCandidate": "1b7a684ad1099522f427deec8700e364c233cfa7",
+    "reviewConcerns": [
+      "Tantivy isInitialized may be set true by an init already pending during dispose; a false assertion is not a stable close proof.",
+      "Start/dispose cancellation guards and immediate channel unregister reviewed; separate pending drain limitation noted, not established as this fixture failure."
+    ]
   }
 }
