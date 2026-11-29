@@ -362,6 +362,7 @@ jobs:
       VC_REDIST_URL: 'https://download.visualstudio.microsoft.com/download/pr/ebdab8e5-1d7b-4d9f-a11b-cbb1720c3b12/843068991DAAA1F73AD9F6239BCE4D0F6A07A51F18C37EA2A867E9BECA71295C/VC_redist.x64.exe'
       VC_REDIST_SHA256: '843068991DAAA1F73AD9F6239BCE4D0F6A07A51F18C37EA2A867E9BECA71295C'
       VC_REDIST_MIN_VERSION: '14.51.36247.0'
+      SIGN_WINDOWS: ${{ github.event_name == 'workflow_dispatch' && secrets.WINDOWS_SIGNING_PFX_BASE64 != '' }}
     # env:
     #   RUSTUP_HOME: ${{ github.workspace }}\.rustup
     #   CARGO_HOME:  ${{ github.workspace }}\.cargo
@@ -602,6 +603,34 @@ jobs:
             --dir "build\windows\x64\runner\Release" --architecture x64
           if ($LASTEXITCODE -ne 0) { throw "release stamp failed" }
 
+      # חתימת קוד (docs/security/code-signing.md): רצה רק כשהסוד קיים (הרצה ידנית
+      # עם מפתחות החתימה). בלעדיו הבנייה זהה לקודמת. התעודה נטענת לחנות זמנית
+      # בלי אפשרות ייצוא ומוסרת בסוף (remove_certificate), גם בכישלון.
+      - name: Import the Windows signing certificate
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
+          SIGNING_TEST_FINGERPRINTS_WINDOWS: ${{ vars.SIGNING_TEST_FINGERPRINTS_WINDOWS }}
+        run: |
+          $fingerprints = @(python tool/signing/cli.py authorized --purpose windows --require)
+          if ($LASTEXITCODE -ne 0) { throw 'no authorized Windows signing key in the keyring' }
+          ./tool/signing/windows/import_certificate.ps1 -ExpectedSha256 $fingerprints
+
+      # כל קובץ PE חדש של אוצריא נחתם אחרי הקומפילציה והחותם (Stamp) ולפני האריזה:
+      # ה-ZIP, המתקינים והמניפסט נגזרים מהתיקייה הזו. חתימות ספק קיימות לא נדרסות;
+      # flutter_windows.dll (המנוע המותאם, SHA-256 מקובע) אינו נחתם.
+      - name: Sign the Windows binaries (x64)
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/sign_tree.ps1 -Root "build\windows\x64\runner\Release" -Exclude flutter_windows.dll
+          ./tool/signing/windows/verify_signatures.ps1 -Root "build\windows\x64\runner\Release" `
+            -ExpectedSha256 $env:WINDOWS_SIGNING_SHA256 -AllowUnsigned flutter_windows.dll -AllowVendorSignatures
+          if ($LASTEXITCODE -ne 0) { throw 'Windows signature verification failed' }
+
       - name: Zip Windows build
         shell: pwsh
         run: |
@@ -672,7 +701,7 @@ jobs:
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
           Write-Host "Building FULL installer with library and VC++ Redistributable..."
-          & "$env:ISCC" installer\otzaria_full.iss
+          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1) installer\otzaria_full.iss
           if ($LASTEXITCODE -ne 0) {
             throw "FULL installer build failed"
           }
@@ -721,10 +750,29 @@ jobs:
           $tag = & ./tool/version/release_tag.ps1 $version '${{ github.ref }}' '${{ github.run_number }}'
           $env:OTZARIA_ASSISTANT_RELEASE_TAG = $tag
           & ./tool/release/fetch_assistant_art.ps1
-          & "$env:ISCC" installer\download_assistant.iss
+          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1) installer\download_assistant.iss
           if ($LASTEXITCODE -ne 0) {
             throw "Download Assistant build failed"
           }
+
+      - name: Verify the signed FULL installer (x64)
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/verify_signatures.ps1 -Path "installer/otzaria-*-windows-full.exe" -ExpectedSha256 $env:WINDOWS_SIGNING_SHA256
+          if ($LASTEXITCODE -ne 0) { throw 'installer signature verification failed' }
+
+      - name: Verify the signed Download Assistant
+        if: env.SIGN_WINDOWS == 'true' && steps.download_assistant.outcome == 'success'
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/verify_signatures.ps1 -Path "installer/Otzaria-Download-Assistant-windows.exe" -ExpectedSha256 $env:WINDOWS_SIGNING_SHA256
+          if ($LASTEXITCODE -ne 0) { throw 'installer signature verification failed' }
+
+      - name: Remove the Windows signing certificate
+        if: always() && env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: ./tool/signing/windows/remove_certificate.ps1
 
       - name: Upload Download Assistant
         if: steps.download_assistant.outcome == 'success'
@@ -840,6 +888,8 @@ jobs:
     if: "!cancelled() && needs.bump_version.result == 'success' && github.event_name != 'release' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.build_windows_arm64)"
     needs: [bump_version, prepare_release]
     runs-on: windows-11-arm
+    env:
+      SIGN_WINDOWS: ${{ github.event_name == 'workflow_dispatch' && secrets.WINDOWS_SIGNING_PFX_BASE64 != '' }}
     steps:
       - name: Clone repository
         uses: actions/checkout@v7.0.1
@@ -999,6 +1049,34 @@ jobs:
             --dir "build\windows\arm64\runner\Release" --architecture arm64
           if ($LASTEXITCODE -ne 0) { throw "release stamp failed" }
 
+      # חתימת קוד (docs/security/code-signing.md): רצה רק כשהסוד קיים (הרצה ידנית
+      # עם מפתחות החתימה). בלעדיו הבנייה זהה לקודמת. התעודה נטענת לחנות זמנית
+      # בלי אפשרות ייצוא ומוסרת בסוף (remove_certificate), גם בכישלון.
+      - name: Import the Windows signing certificate
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
+          SIGNING_TEST_FINGERPRINTS_WINDOWS: ${{ vars.SIGNING_TEST_FINGERPRINTS_WINDOWS }}
+        run: |
+          $fingerprints = @(python tool/signing/cli.py authorized --purpose windows --require)
+          if ($LASTEXITCODE -ne 0) { throw 'no authorized Windows signing key in the keyring' }
+          ./tool/signing/windows/import_certificate.ps1 -ExpectedSha256 $fingerprints
+
+      # כל קובץ PE חדש של אוצריא נחתם אחרי הקומפילציה והחותם (Stamp) ולפני האריזה:
+      # ה-ZIP, המתקינים והמניפסט נגזרים מהתיקייה הזו. חתימות ספק קיימות לא נדרסות;
+      # flutter_windows.dll (המנוע המותאם, SHA-256 מקובע) אינו נחתם.
+      - name: Sign the Windows binaries (ARM64)
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/sign_tree.ps1 -Root "build\windows\arm64\runner\Release" -Exclude flutter_windows.dll
+          ./tool/signing/windows/verify_signatures.ps1 -Root "build\windows\arm64\runner\Release" `
+            -ExpectedSha256 $env:WINDOWS_SIGNING_SHA256 -AllowUnsigned flutter_windows.dll -AllowVendorSignatures
+          if ($LASTEXITCODE -ne 0) { throw 'Windows signature verification failed' }
+
       # אותו zstd.exe של x64 בדיוק: facebook/zstd אינו מפרסם בינארי
       # Windows-ARM64, ו-Windows on ARM מריץ x64 באמולציה. הוא פורס כמה
       # מגה-בתים בעדכון, ולכן האטת האמולציה חסרת משמעות. בלעדיו הבדיקה
@@ -1106,9 +1184,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "FULL installer assets download failed" }
           Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "installer\MicrosoftEdgeWebview2Setup.exe"
           & ./tool/release/fetch_assistant_art.ps1
-          & "$env:ISCC" /DAppArch=arm64 installer\otzaria_full.iss
+          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1) /DAppArch=arm64 installer\otzaria_full.iss
           if ($LASTEXITCODE -ne 0) { throw "ARM64 FULL installer build failed" }
           Remove-Item -Path "installer\library_db" -Recurse -Force
+
+      - name: Verify the signed FULL installer (ARM64)
+        if: env.SIGN_WINDOWS == 'true' && steps.arm64_full.outcome == 'success'
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/verify_signatures.ps1 -Path "installer/otzaria-*-windows_arm64-full.exe" -ExpectedSha256 $env:WINDOWS_SIGNING_SHA256
+          if ($LASTEXITCODE -ne 0) { throw 'ARM64 FULL installer signature verification failed' }
+
+      - name: Remove the Windows signing certificate
+        if: always() && env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: ./tool/signing/windows/remove_certificate.ps1
 
       - name: Upload Windows ARM64 installer (full)
         if: steps.arm64_full.outcome == 'success'
@@ -1181,6 +1271,7 @@ jobs:
       LIBRARY_PATH: /opt/wpe-sdk/lib
       # הפלאגין jni דורש כותרות JDK בזמן CMake (ב-runner הרגיל JDK מותקן מראש)
       JAVA_HOME: /usr/lib/jvm/java-17-openjdk-${{ matrix.arch == 'aarch64' && 'arm64' || 'amd64' }}
+      SIGN_LINUX: ${{ github.event_name == 'workflow_dispatch' && secrets.LINUX_RPM_SIGNING_KEY != '' }}
     steps:
       # חובה לפני actions/checkout.0.1: הקונטיינר מינימלי וחסרים בו git/curl/unzip/zstd.
       # בלי git ה-checkout מוריד tarball בלי היסטוריה ושלב בדיקת הגרסה (git log) נשבר;
@@ -1745,6 +1836,25 @@ jobs:
 
           echo "Successfully patched and rebuilt the .rpm package."
       
+      # חתימת RPM אחרי שהחבילה הושלמה: כל שינוי אחריה היה מבטל אותה. רק כשהסוד קיים.
+      - name: Sign the RPM package
+        if: matrix.target == 'rpm' && env.SIGN_LINUX == 'true'
+        shell: bash
+        env:
+          LINUX_RPM_SIGNING_KEY: ${{ secrets.LINUX_RPM_SIGNING_KEY }}
+          LINUX_RPM_SIGNING_PASSPHRASE: ${{ secrets.LINUX_RPM_SIGNING_PASSPHRASE }}
+          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
+          SIGNING_TEST_FINGERPRINTS_LINUX_RPM: ${{ vars.SIGNING_TEST_FINGERPRINTS_LINUX_RPM }}
+        run: |
+          set -euo pipefail
+          apt-get install -y --no-install-recommends gnupg python3
+          authorized=()
+          while IFS= read -r fingerprint; do authorized+=(--authorized "$fingerprint"); done \
+            < <(python3 tool/signing/cli.py authorized --purpose linux-rpm --require)
+          mapfile -t packages < <(find dist -type f -name '*.rpm')
+          [ "${#packages[@]}" -gt 0 ] || { echo "::error::no RPM package to sign"; exit 1; }
+          bash tool/signing/linux/sign_rpm.sh "${authorized[@]}" "${packages[@]}"
+
       - name: Bundle WPE runtime into main bundle (raw + FULL)
         shell: bash
         run: |
@@ -2245,6 +2355,15 @@ jobs:
             --build-tools "$ANDROID_SDK_ROOT/build-tools/36.0.0" \
             --distribution direct
 
+      # המפתח הקיים אינו מוחלף: מוודאים שה-APK חתום בו (טביעת האצבע ב-keyring),
+      # בחתימת v2/v3, לפני שהוא נארז ל-FULL ומועלה. כישלון חוסם את הבנייה.
+      - name: Verify the APK signature
+        shell: bash
+        env:
+          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
+          SIGNING_TEST_FINGERPRINTS_ANDROID: ${{ vars.SIGNING_TEST_FINGERPRINTS_ANDROID }}
+        run: python3 tool/signing/cli.py verify-android --apk build/android-release/otzaria-android.apk
+
       - name: Upload apk
         uses: actions/upload-artifact@v7.0.2
         with:
@@ -2303,8 +2422,18 @@ jobs:
           name: otzaria-library-parts
           path: full_installer/otzaria-android-full
 
+      - name: Verify the downloaded APK signature
+        shell: bash
+        env:
+          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
+          SIGNING_TEST_FINGERPRINTS_ANDROID: ${{ vars.SIGNING_TEST_FINGERPRINTS_ANDROID }}
+        run: python3 tool/signing/cli.py verify-android --apk android-apk/otzaria-android.apk
+
       - name: Create Android FULL bundle
         shell: bash
+        env:
+          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
+          SIGNING_TEST_FINGERPRINTS_ANDROID: ${{ vars.SIGNING_TEST_FINGERPRINTS_ANDROID }}
         run: |
           set -euo pipefail
           BUNDLE_ROOT="full_installer/otzaria-android-full"
@@ -2341,9 +2470,12 @@ jobs:
           Do not extract or rename the part and manifest.json files: Otzaria verifies
           them and installs the library and the search index from them.
           EOF
+          apk_sha256=$(sha256sum "$BUNDLE_ROOT/otzaria-android.apk" | cut -d' ' -f1)
           bash tool/release/pack_android_full.sh full_installer otzaria-android-full .
           rm -rf full_installer
           df -h .
+          # הנכס שיועלה חייב להכיל בדיוק את ה-APK שאומת, חתום במפתח המורשה.
+          python3 tool/signing/cli.py verify-android-zip --zip otzaria-android-full*.zip --apk-sha256 "$apk_sha256"
 
       - name: Upload Android FULL bundle
         uses: actions/upload-artifact@v7.0.2
@@ -2374,6 +2506,7 @@ jobs:
     needs: [bump_version, prepare_release]
     runs-on: macos-latest
     env:
+      SIGN_MACOS: ${{ github.event_name == 'workflow_dispatch' && secrets.MACOS_SIGNING_P12_BASE64 != '' }}
       # אחסון יציב בתוך ה-workspace כדי למנוע תקלות rename של rustup
       RUSTUP_HOME: ${{ github.workspace }}/.rustup
       CARGO_HOME:  ${{ github.workspace }}/.cargo
@@ -2552,6 +2685,21 @@ jobs:
             --tag "$tag" --version "$version" \
             --dir "$APP_PATH/Contents/Resources" --platform macos --architecture universal
 
+      # חתימת קוד (docs/security/code-signing.md): הזהות נטענת ל-Keychain זמני רק כשהסוד
+      # קיים. בלעדיו נשארים בחתימת ה-ad-hoc הקיימת, בדיוק כמו קודם.
+      - name: Import the macOS signing identity
+        if: env.SIGN_MACOS == 'true'
+        shell: bash
+        env:
+          MACOS_SIGNING_P12_BASE64: ${{ secrets.MACOS_SIGNING_P12_BASE64 }}
+          MACOS_SIGNING_P12_PASSWORD: ${{ secrets.MACOS_SIGNING_P12_PASSWORD }}
+          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
+          SIGNING_TEST_FINGERPRINTS_MACOS: ${{ vars.SIGNING_TEST_FINGERPRINTS_MACOS }}
+        run: |
+          set -euo pipefail
+          mapfile -t fingerprints < <(python3 tool/signing/cli.py authorized --purpose macos --require)
+          bash tool/signing/macos/import_identity.sh "${fingerprints[@]}"
+
       # כל שינוי בתוכן ה-bundle מבטל את חותם _CodeSignature, ואז Gatekeeper
       # מכריז אצל המשתמש "האפליקציה פגומה". חייב לרוץ לפני ה-DMG וה-zip-ים.
       - name: Re-sign and verify the app bundle
@@ -2560,23 +2708,15 @@ jobs:
           set -euo pipefail
           APP_PATH=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -1)
           [ -n "$APP_PATH" ] || { echo "::error::No .app bundle found for re-signing"; exit 1; }
-          # קוד מקונן ב-Contents/MacOS נחתם לפני ה-bundle, אחרת --deep נכשל.
-          if [ -f "$APP_PATH/Contents/MacOS/zstd" ]; then
-            codesign --force --sign - "$APP_PATH/Contents/MacOS/zstd"
-          fi
-          if [ -f "$APP_PATH/Contents/MacOS/otzaria-atomic-swap" ]; then
-            codesign --force --sign - "$APP_PATH/Contents/MacOS/otzaria-atomic-swap"
-          fi
           # ONNX Runtime מוטמע בשלב Xcode; חיפוש סמנטי בלעדיו מדווח "לא זמין".
-          ort_dylib="$APP_PATH/Contents/Frameworks/libonnxruntime.dylib"
-          [ -f "$ort_dylib" ] || { echo "::error::ONNX Runtime missing from the app bundle"; exit 1; }
-          codesign --force --sign - "$ort_dylib"
-          # אותה חתימה ad-hoc שה-Xcode עושה (CODE_SIGN_IDENTITY = "-"); בלי
-          # --entitlements החתימה מחדש מוחקת את ההרשאות שהבינארי קיבל.
-          codesign --force --sign - \
-            --entitlements macos/Runner/Release.entitlements \
-            "$APP_PATH"
-          codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+          [ -f "$APP_PATH/Contents/Frameworks/libonnxruntime.dylib" ] \
+            || { echo "::error::ONNX Runtime missing from the app bundle"; exit 1; }
+          # כל קוד מקונן (zstd, otzaria-atomic-swap, ONNX, frameworks, plug-ins) נחתם מבפנים
+          # החוצה ואז ה-bundle עם ה-entitlements שלו (tool/signing/macos/sign_app.sh); בלי
+          # --deep לחתימה. זהות ריקה = חתימת ה-ad-hoc הקיימת (CODE_SIGN_IDENTITY = "-").
+          bash tool/signing/macos/sign_app.sh "$APP_PATH" "${MACOS_SIGNING_IDENTITY:--}" macos/Runner/Release.entitlements
+          VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements \
+            bash tool/signing/macos/verify_app.sh "$APP_PATH" ${MACOS_SIGNING_SHA256:+"$MACOS_SIGNING_SHA256"}
 
       # מניפסט העץ (קבצים, symlinks, הרשאות) נסרק מה-bundle החתום — בדיוק
       # מה שמגיע למשתמש. אופטימיזציה בלבד: בלעדיו אין עדכון מצומצם הבא.
@@ -2634,6 +2774,14 @@ jobs:
             "${DMG_NAME}" \
             "${APP_PATH}" \
             || hdiutil create -volname "Otzaria" -srcfolder "${APP_PATH}" -ov -format UDZO "${DMG_NAME}"
+
+      - name: Sign the DMG
+        if: env.SIGN_MACOS == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          codesign --force --sign "$MACOS_SIGNING_IDENTITY" --keychain "$MACOS_SIGNING_KEYCHAIN" --timestamp=none otzaria-macos.dmg
+          bash tool/signing/macos/verify_app.sh otzaria-macos.dmg "$MACOS_SIGNING_SHA256"
 
       - name: Create macOS update zip
         run: |
@@ -2743,6 +2891,11 @@ jobs:
           export OTZARIA_ASSISTANT_RELEASE_TAG="$tag"
           bash tool/download_assistant/macos/build_app.sh "$RUNNER_TEMP/download-assistant-macos"
 
+      - name: Remove the macOS signing identity
+        if: always() && env.SIGN_MACOS == 'true'
+        shell: bash
+        run: bash tool/signing/macos/remove_identity.sh
+
       - name: Upload macOS Download Assistant
         if: steps.download_assistant_macos.outcome == 'success'
         continue-on-error: true
@@ -2792,6 +2945,8 @@ jobs:
       needs.build_windows.result == 'success'
     needs: [bump_version, prepare_release, build_windows, build_windows_arm64, build_library_assets]
     runs-on: windows-2025
+    env:
+      SIGN_WINDOWS: ${{ github.event_name == 'workflow_dispatch' && secrets.WINDOWS_SIGNING_PFX_BASE64 != '' }}
 
     steps:
       - name: Clone repository
@@ -2874,12 +3029,28 @@ jobs:
         shell: pwsh
         run: .\installer\download_bundled_plugins.ps1 -Platform windows
 
+      # חתימת קוד (docs/security/code-signing.md): רצה רק כשהסוד קיים (הרצה ידנית
+      # עם מפתחות החתימה). בלעדיו הבנייה זהה לקודמת. התעודה נטענת לחנות זמנית
+      # בלי אפשרות ייצוא ומוסרת בסוף (remove_certificate), גם בכישלון.
+      - name: Import the Windows signing certificate
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
+          SIGNING_TEST_FINGERPRINTS_WINDOWS: ${{ vars.SIGNING_TEST_FINGERPRINTS_WINDOWS }}
+        run: |
+          $fingerprints = @(python tool/signing/cli.py authorized --purpose windows --require)
+          if ($LASTEXITCODE -ne 0) { throw 'no authorized Windows signing key in the keyring' }
+          ./tool/signing/windows/import_certificate.ps1 -ExpectedSha256 $fingerprints
+
       - name: Build regular installer
         shell: pwsh
         run: |
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
-          & "$env:ISCC" installer\otzaria.iss
+          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1) installer\otzaria.iss
           if ($LASTEXITCODE -ne 0) {
             throw 'Regular installer build failed'
           }
@@ -2890,10 +3061,26 @@ jobs:
         run: |
           # העיצוב של שכבת התצוגה (installer/assistant_art.pin.json). כאן כישלון קטלני: המתקין אינו נבנה בלעדיו.
           & ./tool/release/fetch_assistant_art.ps1
-          & "$env:ISCC" /DAppArch=arm64 installer\otzaria.iss
+          & "$env:ISCC" @(& ./tool/signing/windows/inno_args.ps1) /DAppArch=arm64 installer\otzaria.iss
           if ($LASTEXITCODE -ne 0) {
             throw 'ARM64 installer build failed'
           }
+
+      - name: Verify the signed installers (regular)
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: |
+          ./tool/signing/windows/verify_signatures.ps1 -Path "installer/otzaria-*-windows.exe" -ExpectedSha256 $env:WINDOWS_SIGNING_SHA256
+          if ($LASTEXITCODE -ne 0) { throw 'installer signature verification failed' }
+          if ('${{ needs.build_windows_arm64.result }}' -eq 'success') {
+            ./tool/signing/windows/verify_signatures.ps1 -Path "installer/otzaria-*-windows_arm64.exe" -ExpectedSha256 $env:WINDOWS_SIGNING_SHA256
+            if ($LASTEXITCODE -ne 0) { throw 'ARM64 installer signature verification failed' }
+          }
+
+      - name: Remove the Windows signing certificate
+        if: always() && env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: ./tool/signing/windows/remove_certificate.ps1
 
       - name: Upload Windows installer (regular)
         uses: actions/upload-artifact@v7.0.2

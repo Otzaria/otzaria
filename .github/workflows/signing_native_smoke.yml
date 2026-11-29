@@ -58,6 +58,12 @@ jobs:
           "WINDOWS_SIGNING_PFX_BASE64=$b64" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           "WINDOWS_SIGNING_PFX_PASSWORD=$pw" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
+      - name: The release workflow's Python entry point works on this runner
+        shell: pwsh
+        run: |
+          python tool/signing/cli.py authorized --purpose android --require
+          if ($LASTEXITCODE -ne 0) { throw 'python tool/signing/cli.py failed' }
+
       - name: A certificate that is not authorized is refused (and leaves nothing behind)
         shell: pwsh
         run: |
