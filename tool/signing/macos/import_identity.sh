@@ -54,13 +54,26 @@ existing=$(security list-keychains -d user | tr -d '"' | xargs)
 # shellcheck disable=SC2086
 security list-keychains -d user -s "$keychain" $existing
 
-# A self-signed certificate is not trusted by the system, so `find-identity -v`
-# lists it as invalid. codesign accepts it by hash only once it is trusted for code
-# signing for this user; this changes trust on the CI runner only.
-if ! security find-identity -v -p codesigning "$keychain" | grep -q "$sha1"; then
-  security add-trusted-cert -r trustRoot -p codeSign -k "$keychain" "$work/identity.crt.pem" \
-    || echo "::warning::could not mark the certificate as trusted for code signing; relying on explicit hash selection"
+# A self-signed certificate is not trusted by the system, so `find-identity -v` lists it as
+# invalid. First check whether codesign accepts it as it is (selecting by hash); only when it
+# does not, trust it for code signing. Trust is changed on a CI runner ONLY (GITHUB_ACTIONS),
+# in the admin domain through passwordless sudo: the per-user variant opens a GUI
+# authorization dialog that hangs a headless runner forever. cleanup removes it again.
+probe="$work/probe"
+cp /bin/echo "$probe"
+if ! codesign --force --sign "$sha1" --keychain "$keychain" --timestamp=none "$probe" >/dev/null 2>&1; then
+  if [ "${GITHUB_ACTIONS:-}" = "true" ] && sudo -n true 2>/dev/null; then
+    sudo -n security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$work/identity.crt.pem"
+    cp "$work/identity.crt.pem" "$tmp_root/otzaria-signing-trusted.pem"
+    echo "MACOS_SIGNING_TRUSTED_CERT=$tmp_root/otzaria-signing-trusted.pem" >>"${GITHUB_ENV:-/dev/null}"
+    codesign --force --sign "$sha1" --keychain "$keychain" --timestamp=none "$probe" >/dev/null \
+      || { echo "::error::codesign still cannot use the imported identity" >&2; exit 1; }
+  else
+    echo "::error::codesign cannot use the self-signed identity and trust can only be added on a CI runner" >&2
+    exit 1
+  fi
 fi
+rm -f "$probe"
 
 echo "Imported macOS signing identity SHA-256 $sha256 (SHA-1 $sha1) into a temporary keychain."
 if [ -n "${GITHUB_ENV:-}" ]; then
