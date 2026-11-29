@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 17:50:51 UTC",
+  "as_of": "2026-11-29 18:04:18 UTC",
   "rows": [
     {
       "number": 6316,
@@ -58,7 +58,7 @@
     {
       "number": 6314,
       "title": "חיפוש: תצוגה מקדימה גם כשהחלונית צרה",
-      "head": "168932c789fecf48602257d5812077ac0fc5c379",
+      "head": "0e606e48b4cd25fc440a4beed26b59c525017c33",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -86,7 +86,8 @@
         "tool/signing/tests/test_openpgp_paths.py",
         "tool/signing/tests/test_release_signing.py",
         "tool/signing/tests/test_workflow_wiring.py"
-      ]
+      ],
+      "checked_at": "2026-11-29 18:04:18 UTC"
     },
     {
       "number": 6313,
@@ -2361,5 +2362,6 @@
       ]
     }
   ],
-  "errors": []
+  "errors": [],
+  "full_inventory_as_of": "2026-11-29 18:00:08 UTC"
 }
