@@ -1,61 +1,59 @@
 {
   "task": "replacement-for-6158-after-closed-6200",
-  "status": "research-and-design-no-code-yet",
+  "status": "draft-ci-running",
+  "updatedAt": "2026-11-29T11:14:00Z",
+  "issue": "https://github.com/Otzaria/otzaria/issues/6158",
   "priorPR": "https://github.com/Otzaria/otzaria/pull/6200",
   "blockingReview": "https://github.com/Otzaria/otzaria/pull/6200#issuecomment-7254293010",
-  "executor": "unavailable; no more exec attempts authorized without availability change; GitHub API + full original CI allowed",
-  "currentDevKnown": "ec0aab116fc442acd966077a21e993f43fb69900",
-  "findings": [
-    "initHive awaits PortablePaths.migrateIfMoved before reveal; rejected code adds per-candidate serial 15s probes there.",
-    "Current Settings CacheProvider has no multi-key transaction; HiveCache uses one put per setting.",
-    "Repository has _serial queue covering all writes/rescan/update recovery; registry caches libraries synchronously.",
-    "DatabaseLibraryProvider._appendAttachedLibraries directly starts catalog isolates from visibleLibraries and does not use registry startupGate.",
-    "Registry._openLibrary captures AttachedLibrary before startupGate; must re-resolve after migration to avoid stale path.",
-    "DB provider _isolateTargetFor is synchronous and used in5 async paths; those attached-source readers need gate before resolving path, preserving method signature for A6027.",
-    "syncEngineSources reads all libraries and must avoid configuring old paths while migration pending; do not await repository queue from its own _commit (deadlock).",
-    "Current root path migration rewrites attached JSON internally before reveal, potentially conflicting with a pending full snapshot journal on second drive move; proposed migration owns both internal and external attached entries as a paired unit after reveal."
-  ],
-  "proposedDesign": [
-    "Durable new Settings JSON journal: version + ordered oldRoot/newRoot moves + optional prepared plan containing exact before/after library/folder strings. Record move before general root marker advances; no external file IO/probes at this point.",
-    "Remove attachedLibraries/folders from generic fast _rewriteAll, enqueue all portable root moves (even same drive/posix) so internal rewrites remain supported but happen as one recoverable attached migration.",
-    "Repository _serial invokes pending migration after a strict reveal gate; rescan/import/update cannot overwrite partial data.",
-    "Prepare plan from current stored arrays when queue starts, retain unknown fields, preserve identity checks from6200, require complete folder membership relocation, preserve immutable update and metadata.",
-    "Write prepared plan first, then library value, then folder value, then advance/remove journal. Replay prepared before/after values idempotently even when library paths already moved; current raw must match before/after, otherwise fail without clobbering concurrent external edits.",
-    "Keep old/new root chain if another portable move occurs before recovery; finish prepared step then next recorded root move.",
-    "Expose mustDeferReads = durable pending OR applying flag. While true, registry.visibleLibraries omits attached catalog and engine sources exclude them; initial main library can reveal without probing external paths.",
-    "Registry read gate awaits reveal then Repository.preparePortablePaths; re-resolve library after gate. Add gate before5 attached-only async _isolateTargetFor callers.",
-    "Service applying flag stays true through journal cleanup and synchronous registry publish callback, so Settings notifications cannot expose a stale cached registry in that microtask gap. Registry updates and change broadcasts happen only after both legacy writes succeed.",
-    "No unawaited-only fix, no reversed-write workaround; full fault/retry and reveal tests required."
-  ],
-  "plannedPaths": [
+  "replacementPR": "https://github.com/Otzaria/otzaria/pull/6265",
+  "branch": "codex/6158-recover-portable-attached-paths",
+  "head": "f6a9d0b7315d9e80c15f5a4bfbf0c1ca5eeede52",
+  "tree": "10bde444eac0b287bd7a1e56b1ca07f63afe097c",
+  "base": "3c77b04860cd401c062a45e60db44e59bfce69a5",
+  "scope": "Portable root change only; Refs #6158, no independent volume discovery for installed app",
+  "executor": "unavailable; no local test/format/analyze run claimed; original CI unchanged",
+  "files": [
+    "lib/attached_libraries/repository/attached_library_portability.dart",
     "lib/core/portable_paths.dart",
-    "lib/main.dart",
     "lib/attached_libraries/repository/attached_libraries_repository.dart",
     "lib/attached_libraries/repository/attached_library_registry.dart",
+    "lib/main.dart",
     "lib/data/data_providers/database_library_provider.dart",
-    "new portable attached migration service",
-    "test/core/portable_paths_test.dart",
-    "test/attached_libraries/attached_libraries_repository_test.dart",
-    "test/attached_libraries/attached_library_registry_test.dart"
+    "lib/attached_libraries/repository/external_link_repository.dart",
+    "lib/user_content_import/services/user_content_importer.dart",
+    "lib/user_content_import/services/user_sidecar_sync.dart",
+    "test/attached_libraries/attached_library_portability_test.dart",
+    "test/attached_libraries/attached_library_catalog_test.dart",
+    "test/navigation/main_window_attached_book_reveal_test.dart",
+    "test/core/attached_library_portable_drive_test.dart"
   ],
-  "overlap": "Published overlaps: main.dart #4790; database_library_provider.dart #6259 (A, reviewed). No other overlap in root's current 67-PR map for the seven remaining paths.",
-  "requiredTests": [
-    "No probes before reveal even with never-completing probe",
-    "Initial catalog does not wait for old external paths and refreshes after commit",
-    "Registry cached old path re-resolved after gate",
-    "Rescan/import queued behind migration; no stale writeback",
-    "Fail folder write afterlibrarywrite; retry from journal withalreadynewpath/rootmarker completes",
-    "Restart/service recreation replay; no duplicate entries/origins",
-    "Fail journal prepare/write/cleanup preserves recoverablestate",
-    "Multiple portable moves before recovery",
-    "Existing internal-root portability allplatforms",
-    "All6200identityguard cases withfakeprobe plusrealWindowsSQLite rescan/open",
-    "Full originalCI + peerC + exactheadReady"
+  "design": [
+    "recordMove persists root transition before root marker advancement; no external candidate IO/probe before reveal; memory deferral survives journal write failure.",
+    "AttachedLibrariesRepository serial queue awaits portableMigrationGate after reveal, prepares exact before/after libraries+folders snapshots and persists them before either setting write.",
+    "Idempotent before/after replay handles each setting or journal write failing before/after completion and restarted service with root marker already advanced. Foreign edits are rejected.",
+    "Unprepared root moves compose directly to final destination; prepared pair finishes before next move. Registry publishes only complete pair, then pending clears.",
+    "Registry catalog defers attached entries as unknown, not removed. Readers resolve fresh paths after gate. External link/import snapshots wait before capturing libraries.",
+    "Queued UI actions resolve current object through old-to-new path aliases; stale captured immutable/fingerprint/origin do not overwrite migration.",
+    "External candidate requires missing old path, existing new path, matching slug/fingerprint/count/capabilities/probed metadata; full folder membership required; internal rebasing preserved."
   ],
-  "priorWork": {
-    "issue6011": "frozen per parent; backup6aab962... andmanifest unchanged",
-    "issue3775": "libraryPR1704Ready76a2821b all4workflowsgreen",
-    "issue6250": "maintainerhead0ad72c0; priorgreenrunheavyjobsSKIPPED, run-ciadded byB, rootDraft; tracknewfullCI preserveautomerge"
+  "review": {
+    "C": "Production/recovery/gates and test scenarios reviewed; fixed missing class brace, try/finally fixture cleanup, moved Windows test to executed test/core path. ExternalLink test proves sync/snapshot only, not direct readForward/readReverse.",
+    "A": "DB provider integration with #6259 reviewed clean; no shared hunk/signature.",
+    "overlaps": "Parent map 64 open PRs at 11:05 UTC: main.dart #4790; database_library_provider.dart #6259; no other overlap (new core test path added afterwards). Hunk review only, no local mechanical merge."
   },
-  "lastUpdated": "2026-11-29T10:33:00Z"
+  "validation": {
+    "written": "Fault injection before/after paired settings writes and cleanup; reveal/probe ordering; real SQLite catalog; strengthened native splash close test; Windows real filesystem/SQLite relocation-rescan-open in test/core/attached_library_portable_drive_test.dart.",
+    "executed": "not yet; current full CI pending",
+    "flutterRun": 46255940501,
+    "note": "Identify checks by workflow/suite/event and exact head, never by check-name alone; verify Windows test appears in executed job logs."
+  },
+  "next": [
+    "Read CI failures and format diff, publish focused fixes; no blind reruns.",
+    "Verify all actual heavy jobs on final head, update PR body and Ready.",
+    "Resume frozen #6011 only after replacement6158 stable; queues preserved in worker-b-triage.json."
+  ],
+  "completed": {
+    "issue3775": "otzaria-library#1704 Ready on76a2821b all4workflowsgreen",
+    "issue6250": "Ready on maintainer0ad72c0 after full attempt2; preserve automerge+run-ci"
+  }
 }
