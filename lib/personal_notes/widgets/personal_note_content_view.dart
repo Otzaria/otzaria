@@ -11,9 +11,11 @@ import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/utils/note_link_detection.dart';
 import 'package:otzaria/personal_notes/widgets/note_delta_preview.dart';
 import 'package:otzaria/personal_notes/widgets/personal_note_styles.dart';
+import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/dialogs/app_dialogs.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
+import 'package:otzaria/widgets/text/overflow_tooltip_text.dart';
 
 /// מציג את ההערות של שורה בחלון קריאה ממורכז.
 Future<bool?> showPersonalNotesDialog({
@@ -387,6 +389,7 @@ class PersonalNotesListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: SingleChildScrollView(
@@ -396,6 +399,18 @@ class PersonalNotesListView extends StatelessWidget {
           children: [
             for (var i = 0; i < notes.length; i++) ...[
               if (i > 0) const Divider(height: 24),
+              if (notes.length > 1 &&
+                  notes[i].anchorText?.trim().isNotEmpty == true)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppTokens.spaceXS),
+                  child: OverflowTooltipText(
+                    text: '״${notes[i].anchorText!.trim()}״',
+                    maxLines: 2,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
               PersonalNoteContentView(note: notes[i], onLinkTap: onLinkTap),
             ],
           ],
