@@ -249,9 +249,8 @@ jobs:
       - name: Verify the AAB signature (upload key)
         shell: bash
         env:
-          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
-          SIGNING_TEST_FINGERPRINTS_ANDROID: ${{ vars.SIGNING_TEST_FINGERPRINTS_ANDROID }}
-          SIGNING_TEST_FINGERPRINTS_ANDROID_AAB: ${{ vars.SIGNING_TEST_FINGERPRINTS_ANDROID_AAB }}
+          # הפצה ל-Google Play היא תמיד production: משתנה מאגר אינו יכול להחליף את זהות החותם המורשית
+          SIGNING_ENVIRONMENT: production
         run: python3 tool/signing/cli.py verify-android-aab --aab build/app/outputs/bundle/playRelease/app-play-release.aab
 
       # הוכחת מקור הבנייה של הקובץ שמועלה ל-Google Play. vars.ATTESTATIONS=off רק לפורקים בלי היכולת.

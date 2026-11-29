@@ -41,7 +41,7 @@ rpm --version
 echo "machine: $arch"
 # Only tools that pull in no GUI libraries: the display stack is installed AFTER the library check,
 # so that it cannot hide a dependency the package forgot to declare.
-dnf -y -q install rpm-sign rpm-build cpio gnupg2 python3 file findutils diffutils which procps-ng >/dev/null 2>&1 \
+dnf -y -q install rpm-sign rpm-build cpio gnupg2 python3 git file findutils diffutils which procps-ng >/dev/null 2>&1 \
   || { echo "cannot install the test tools"; exit 2; }
 
 section "the package as published"
@@ -80,7 +80,7 @@ fi
 
 # ---------------------------------------------------------------- keys and signing
 section "TEST keys and signing"
-new_keys() { bash "$repo/tool/signing/scripts/new_openpgp_keys.sh" --test --out "$1" >/dev/null; }
+new_keys() { bash "$repo/tool/signing/scripts/new_openpgp_keys.sh" --test --out "$1" >/dev/null || { echo "cannot create the TEST keys in $1"; exit 2; }; }
 new_keys "$work/keysA"; new_keys "$work/keysB"
 fpr() { awk '/^primary key/{print $3}' "$1/fingerprints.txt"; }
 fprA=$(fpr "$work/keysA"); fprB=$(fpr "$work/keysB")
