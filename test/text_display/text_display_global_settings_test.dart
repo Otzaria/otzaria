@@ -152,7 +152,7 @@ Future<_ReaderFixture> _mountReader(
   final loaded = reader.state as TextBookLoaded;
   final snapshot = loaded.copyWith(
     displayOverrides: TextDisplayLayer({
-      TextDisplaySlot.bodyDisplay: const TextDisplayPatch(
+      TextDisplaySlot.root: const TextDisplayPatch(
         anchorMarkers: MarkVisibility.hide,
       ),
       TextDisplaySlot.commentaryDisplay: const TextDisplayPatch(
