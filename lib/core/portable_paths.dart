@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/attached_libraries/models/attached_library.dart';
+import 'package:otzaria/attached_libraries/repository/attached_library_probe.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -100,9 +102,16 @@ class PortablePaths {
             key,
             isJson ? jsonEncode(result.value) : result.value as String,
           );
-        } else if (Platform.isWindows &&
-            key == SettingsRepository.keyLibraryPath) {
-          await _rewriteLibraryOnMovedDrive(value, oldRoot, newRoot);
+        }
+        if (Platform.isWindows) {
+          if (!result.changed && key == SettingsRepository.keyLibraryPath) {
+            await _rewriteLibraryOnMovedDrive(value, oldRoot, newRoot);
+          } else if (key == SettingsRepository.keyAttachedLibraries) {
+            await migrateAttachedLibrariesAfterWindowsDriveChange(
+              oldRoot,
+              newRoot,
+            );
+          }
         }
       } catch (e, stackTrace) {
         debugPrint('PortablePaths: failed rewriting $key: $e\n$stackTrace');
@@ -118,6 +127,141 @@ class PortablePaths {
           await box.put(key, result.value);
         }
       }
+    }
+  }
+
+  /// מעביר מסדים חיצוניים רק כשזהותם וטביעת האצבע השמורה תואמות.
+  @visibleForTesting
+  static Future<void> migrateAttachedLibrariesAfterWindowsDriveChange(
+    String oldRoot,
+    String newRoot, {
+    Future<bool> Function(String)? pathExists,
+    Future<AttachedLibraryProbeResult> Function(String)? probe,
+  }) async {
+    final exists =
+        pathExists ??
+        (path) async =>
+            await FileSystemEntity.type(path) != FileSystemEntityType.notFound;
+    final probeDatabase = probe ?? AttachedLibraryProbe.probe;
+    final raw = Settings.getValue<String>(
+      SettingsRepository.keyAttachedLibraries,
+    );
+    if (raw == null || raw.isEmpty) return;
+    final entries = jsonDecode(raw) as List;
+    final libraries = [
+      for (final entry in entries)
+        AttachedLibrary.fromJson(Map<String, dynamic>.from(entry as Map)),
+    ];
+    final movedPaths = <String, String>{};
+    final movedImmutable = <String, bool>{};
+    for (final library in libraries) {
+      if (library.fingerprint == null) continue;
+      final candidate = await libraryPathAfterWindowsDriveChange(
+        library.path,
+        oldRoot,
+        newRoot,
+        containsDatabase: exists,
+      );
+      if (candidate == null ||
+          libraries.any((other) => p.windows.equals(other.path, candidate))) {
+        continue;
+      }
+      final result = await probeDatabase(candidate).timeout(
+        const Duration(seconds: 15),
+        onTimeout: () => const AttachedLibraryProbeResult.failure(
+          AttachedLibraryProblem.notFound,
+        ),
+      );
+      if (result.isOk &&
+          result.slug == library.slug &&
+          result.fingerprint == library.fingerprint &&
+          result.bookCount == library.bookCount &&
+          setEquals(result.capabilities, library.capabilities) &&
+          (!library.rootFolderProbed ||
+              result.rootFolder == library.rootFolder) &&
+          (!library.updateSourceProbed ||
+              result.updateSource == library.updateSource)) {
+        movedPaths[library.path] = candidate;
+        movedImmutable[library.path] = result.immutable;
+      }
+    }
+    if (movedPaths.isEmpty) return;
+
+    final foldersRaw = Settings.getValue<String>(
+      SettingsRepository.keyAttachedLibraryFolders,
+    );
+    final folders = foldersRaw == null || foldersRaw.isEmpty
+        ? <dynamic>[]
+        : jsonDecode(foldersRaw) as List;
+    final movedFolders = <String, String>{};
+    for (final folder in folders.whereType<String>()) {
+      final members = libraries.where(
+        (library) =>
+            library.folderPath != null &&
+            p.windows.equals(library.folderPath!, folder),
+      );
+      // תיקייה מזוהה לפי כל המסדים הרשומים בה, לא לפי שמה בלבד.
+      if (members.isEmpty ||
+          members.any((library) => !movedPaths.containsKey(library.path))) {
+        continue;
+      }
+      final candidate = await libraryPathAfterWindowsDriveChange(
+        folder,
+        oldRoot,
+        newRoot,
+        containsDatabase: exists,
+      );
+      if (candidate != null &&
+          !folders.whereType<String>().any(
+            (other) => p.windows.equals(other, candidate),
+          ) &&
+          members.every(
+            (library) => p.windows.equals(
+              p.windows.dirname(movedPaths[library.path]!),
+              candidate,
+            ),
+          )) {
+        movedFolders[folder] = candidate;
+      }
+    }
+
+    var changed = false;
+    final rewritten = [...entries];
+    for (var i = 0; i < libraries.length; i++) {
+      final library = libraries[i];
+      final path = movedPaths[library.path];
+      final folder = movedFolders.entries
+          .where(
+            (entry) =>
+                library.folderPath != null &&
+                p.windows.equals(entry.key, library.folderPath!),
+          )
+          .firstOrNull
+          ?.value;
+      if (path == null || library.folderPath != null && folder == null) {
+        continue;
+      }
+      changed = true;
+      rewritten[i] = {
+        ...entries[i] as Map,
+        'path': path,
+        if (folder != null) 'origin': 'folder:$folder',
+        if (movedImmutable[library.path] != library.immutable)
+          'immutable': movedImmutable[library.path],
+      };
+    }
+    if (!changed) return;
+    await Settings.setValue<String>(
+      SettingsRepository.keyAttachedLibraries,
+      jsonEncode(rewritten),
+    );
+    if (movedFolders.isNotEmpty) {
+      await Settings.setValue<String>(
+        SettingsRepository.keyAttachedLibraryFolders,
+        jsonEncode([
+          for (final folder in folders) movedFolders[folder] ?? folder,
+        ]),
+      );
     }
   }
 
