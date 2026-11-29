@@ -10,6 +10,7 @@ import 'package:otzaria/widgets/misc/app_popup_menu.dart';
 import 'package:otzaria/widgets/feedback/scrollable_positioned_list_scrollbar.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/lists/list_search_match.dart';
+import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 
@@ -74,6 +75,9 @@ class ItemsListView extends StatefulWidget {
   /// [requestFocus] לאחר פעולה (סינון, מיון) ולהחזיר את הפוקוס לחיפוש.
   final FocusNode? searchFocusNode;
 
+  /// משתמש בחיפוש הקבוע של חלונית הניווט, כולל רישום ומדיניות המיקוד שלה.
+  final bool useNavigationSearch;
+
   /// כשמסופק, מחזיר את הכותרת הראשית של הפריט. ברירת מחדל — `item.book.title`.
   /// תן callback כדי לתמוך בפריטים שאינם בנויים סביב `book`.
   final String Function(dynamic item)? titleBuilder;
@@ -116,6 +120,7 @@ class ItemsListView extends StatefulWidget {
     this.groupWhileSearching = true,
     this.searchFieldTrailing,
     this.searchFocusNode,
+    this.useNavigationSearch = false,
     this.groupKeyBuilder,
     this.groupTitleBuilder,
     this.itemSortComparator,
@@ -422,7 +427,9 @@ class _ItemsListViewState extends State<ItemsListView> {
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _searchFocusNode.requestFocus();
+      if (mounted && !widget.useNavigationSearch) {
+        _searchFocusNode.requestFocus();
+      }
     });
   }
 
@@ -548,6 +555,23 @@ class _ItemsListViewState extends State<ItemsListView> {
     return [for (final bucket in buckets) ...bucket];
   }
 
+  Widget _withNavigationSearch(Widget child) {
+    if (!widget.useNavigationSearch) return child;
+    return NavPanelCollapsibleSearch(
+      presentation: NavPanelSearchPresentation.persistent,
+      delegate: NavPanelSearchDelegate(
+        controller: _searchController,
+        focusNode: _searchFocusNode,
+        hintText: widget.hintText,
+        onClear: _searchController.clear,
+        onArrowDown: () => _moveFocus(1),
+        onArrowUp: () => _moveFocus(-1),
+        trailingActions: [?widget.searchFieldTrailing],
+      ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final additionalFilter = widget.additionalFilter;
@@ -602,50 +626,53 @@ class _ItemsListViewState extends State<ItemsListView> {
         }
         return KeyEventResult.ignored;
       },
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Builder(
-              builder: (context) {
-                final searchField = OtzariaSearchField(
-                  controller: _searchController,
-                  icon: widget.searchIcon,
-                  focusNode: _searchFocusNode,
-                  hintText: widget.hintText,
-                  onClear: () {
-                    setState(() {
-                      _searchQuery = '';
-                    });
+      child: _withNavigationSearch(
+        Column(
+          children: [
+            if (!widget.useNavigationSearch)
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Builder(
+                  builder: (context) {
+                    final searchField = OtzariaSearchField(
+                      controller: _searchController,
+                      icon: widget.searchIcon,
+                      focusNode: _searchFocusNode,
+                      hintText: widget.hintText,
+                      onClear: () {
+                        setState(() {
+                          _searchQuery = '';
+                        });
+                      },
+                    );
+                    if (widget.searchFieldTrailing == null) return searchField;
+                    return Row(
+                      children: [
+                        Expanded(child: searchField),
+                        widget.searchFieldTrailing!,
+                      ],
+                    );
                   },
-                );
-                if (widget.searchFieldTrailing == null) return searchField;
-                return Row(
-                  children: [
-                    Expanded(child: searchField),
-                    widget.searchFieldTrailing!,
-                  ],
-                );
-              },
+                ),
+              ),
+            Expanded(
+              child: displayEntries.isEmpty
+                  ? OtzariaEmptyState(
+                      isCompact: true,
+                      icon: widget.searchIcon,
+                      title: widget.notFoundText,
+                    )
+                  : _buildRowsList(context, displayRows),
             ),
-          ),
-          Expanded(
-            child: displayEntries.isEmpty
-                ? OtzariaEmptyState(
-                    isCompact: true,
-                    icon: widget.searchIcon,
-                    title: widget.notFoundText,
-                  )
-                : _buildRowsList(context, displayRows),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: ActionButton.neutral(
-              text: widget.clearAllText,
-              onPressed: () => widget.onClearAll(context),
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: ActionButton.neutral(
+                text: widget.clearAllText,
+                onPressed: () => widget.onClearAll(context),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
