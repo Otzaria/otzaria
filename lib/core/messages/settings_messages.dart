@@ -280,6 +280,22 @@ abstract class SettingsMessages {
       'העתקת המסד נכשלה — בדוק שיש די מקום פנוי';
   static const String attachedLibraryAlreadyAttached = 'המסד כבר מצורף לספרייה';
 
+  static const String attachedLibraryLocationSaved = 'מיקום המסד עודכן';
+  static const String attachedLibraryLocationUnsupported =
+      'אפשר לבחור מיקום חדש רק למסד שקושר כקובץ יחיד';
+  static const String attachedLibraryLocationSelectionChanged =
+      'רשומת המסד השתנתה. בחר אותה שוב ונסה שנית';
+  static const String attachedLibraryOriginalAvailable =
+      'המסד עדיין זמין במיקומו הקודם';
+  static const String attachedLibraryLocationInUse =
+      'הקובץ שנבחר כבר שייך למסד מצורף אחר';
+  static const String attachedLibraryLocationUnavailable =
+      'לא ניתן לקרוא את הקובץ שנבחר';
+  static const String attachedLibraryLocationMismatch =
+      'הקובץ שנבחר אינו תואם למסד המקושר';
+  static const String attachedLibraryLocationFailed =
+      'לא ניתן לעדכן את מיקום המסד. נסה שוב';
+
   static const String attachedLibraryRemoved = 'המסד הוסר מהספרייה';
   static const String attachedLibraryReleased =
       'הקובץ שוחרר. הוא ייפתח שוב כשתפתח ספר ממנו';

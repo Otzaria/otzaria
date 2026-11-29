@@ -20,6 +20,17 @@ class ImportAttachedLibraryFile extends AttachedLibrariesEvent {
   List<Object?> get props => [path];
 }
 
+/// בוחר מיקום חדש לאותו קובץ מסד מקושר, תוך שמירת זהות הרשומה.
+class SelectAttachedLibraryLocation extends AttachedLibrariesEvent {
+  final AttachedLibrary library;
+  final String path;
+
+  const SelectAttachedLibraryLocation(this.library, this.path);
+
+  @override
+  List<Object?> get props => [library, path];
+}
+
 class AddAttachedLibraryFolder extends AttachedLibrariesEvent {
   final String path;
 
