@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 10:34:33 UTC",
+  "as_of_utc": "2026-11-29 10:46:02 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
   "managed_prs": [
@@ -2912,18 +2912,14 @@
       "checks": 22,
       "pending": [
         {
-          "type": "workflow",
-          "id": 46251892412,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "status": "in_progress"
+          "workflow": "Flutter Tests",
+          "run": 46251892412,
+          "name": "Test (Windows)"
         },
         {
-          "type": "check",
-          "id": 141311832476,
-          "suite": 125115230609,
-          "name": "Analyze",
-          "status": "in_progress"
+          "workflow": "Flutter Tests",
+          "run": 46251892412,
+          "name": "Test (shard 1/5)"
         }
       ],
       "bad": [],
@@ -3315,13 +3311,11 @@
       "branch": "codex/6030-beit-yosef-parallel-simanim",
       "base": "otzaria",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": null,
-      "pending": [
-        "Full current-head CI after peer-reviewed fixture-only fix"
-      ],
+      "checks": 6,
+      "pending": [],
       "bad": [],
       "related_issues": [
         6030
@@ -3335,7 +3329,8 @@
           "result": "failure",
           "reason": "New pipeline fixture omitted required Tur and Darkhei Moshe source books; 1865 passed, 1 failed, 1 skipped."
         }
-      ]
+      ],
+      "validation_status": "Two workflows and six checks passed. allTests 1866 passed, 0 failed, 1 skipped; sefariasqlite:jvmTest actually ran. Fixture-only correction reviewed by A; local execution unavailable."
     },
     {
       "repo": "Otzaria/otzaria",
@@ -3350,9 +3345,52 @@
       "merged": false,
       "checks": null,
       "pending": [
-        "Full current-head CI"
+        {
+          "workflow": "Flutter Tests",
+          "run": 46252853294,
+          "name": "Build (Windows)"
+        },
+        {
+          "workflow": "Flutter Tests",
+          "run": 46252853294,
+          "name": "Test (shard 1/5)"
+        },
+        {
+          "workflow": "Flutter Tests",
+          "run": 46252853294,
+          "name": "Test (shard 0/5)"
+        },
+        {
+          "workflow": "Flutter Tests",
+          "run": 46252853294,
+          "name": "Test (Windows)"
+        },
+        {
+          "workflow": "Flutter Tests",
+          "run": 46252853294,
+          "name": "Test (shard 3/5)"
+        },
+        {
+          "workflow": "Flutter Tests",
+          "run": 46252853294,
+          "name": "Test (shard 2/5)"
+        },
+        {
+          "workflow": "Flutter Tests",
+          "run": 46252853294,
+          "name": "Test (shard 4/5)"
+        }
       ],
-      "bad": [],
+      "bad": [
+        {
+          "workflow": "Flutter Tests",
+          "run": 46252853294,
+          "name": "Analyze",
+          "steps": [
+            "Analyze"
+          ]
+        }
+      ],
       "related_issues": [
         6027
       ]
@@ -7746,6 +7784,216 @@
   },
   "queue_outcomes": {
     "worker_a": {
+      "1172": {
+        "status": "partially_covered_narrow_followup_candidate",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/1172#issuecomment-7247392295",
+        "finding": "4860 merged context-menu navigation for side commentary and page shape. Remaining explicit research gap is commentary below: callback null, need route to exact source-line card after build without changing selection, with same-commentator/two-paragraph regression. Optional separate jump action in filter list is different UI scope. Check overlap with 6223 before implementing."
+      },
+      "1618": {
+        "status": "maintainer_product_decision_pending",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/1618#issuecomment-6604145099",
+        "finding": "Maintainer deferred decision until after v1, no later approval. Export/print scope must define loaded versus all paginated matches, preserve query/filter/order and per-book printing protection. Do not present state.results as complete search export."
+      },
+      "1692": {
+        "status": "partially_completed_refactor_with_existing_contributor_ownership",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/1692#issuecomment-7033426001",
+        "finding": "Calendar separation, lockfile guard, shared in-book search settings/engine calls and commentary components already done; remaining wholeWord/carriedInQuery transition duplication may permit focused follow-up. Latest maintainer directly asks original contributor for progress; large file split under DD-30 and active database/provider PRs need coordination. Do not claim umbrella fixed or repeat completed refactors."
+      },
+      "2172": {
+        "status": "awaiting_measured_reproduction",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/2172#issuecomment-6604559236",
+        "finding": "Original forum clarifies navigation eventually happens after minutes; arrows update selection/scroll without rerunning search. Exact book/type, query/mode and whether highlight or scrolling stalls remain absent. Need diagnostic trace to identify blocking operation; do not add speculative debounces or delays."
+      },
+      "2438": {
+        "status": "requires_sync_product_contract",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/2438#issuecomment-6604950033",
+        "finding": "Existing import intentionally skips common workspace ids and cross-device general preferences; not continuous multi-user sync. Need clarify same person/multiple Windows accounts/devices versus sharing among people, shared data, version/conflict policy and machine-local paths. Do not overwrite import semantics to impersonate synchronization."
+      },
+      "2493": {
+        "status": "awaiting_concrete_query_and_click_target",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/2493#issuecomment-7133249279",
+        "finding": "Research distinguishes expanding an arrow (no query change) from selecting a book/category (new scoped semantic search, may produce new ranking). Report never supplies query, target or distinction despite follow-up. No evidence to change retrieval policy."
+      },
+      "2553": {
+        "status": "needs_current_reproduction_after_existing_fix",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/2553#issuecomment-6979181522",
+        "finding": "Updated research disproves old unconditional-spinner diagnosis: completed empty commentary load already returns EmptyState, spinner requires not loaded. Exact book, location and reader mode were requested but absent. Verify current branch before deciding whether any remaining bug exists."
+      },
+      "2817": {
+        "status": "maintainer_deferred",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/2817#issuecomment-7200933414",
+        "finding": "Latest maintainer response on 26 November explicitly says not now to the concrete TOC new-tab/window proposal. Do not implement despite technically defined AddTab/WindowOpener paths."
+      },
+      "2846": {
+        "status": "candidate_requires_plugin_and_file_open_contract",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/2846#issuecomment-6606098203",
+        "finding": "Existing host file picker/openBookFile token permission is not Windows DOCX association routing. Feature needs manifest supported extensions, explicit user handler choice, host-to-plugin open-document event, token reuse, cold/running app routing, and actual plugin implementation; no concrete failure in current path identified."
+      },
+      "2877": {
+        "status": "candidate_requires_curated_data_location_and_identity_mapping",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/2877#issuecomment-7247020873",
+        "finding": "New editor clarification says an existing full curated author list used by the plugin השמועה ממקורה contains names, father, aliases, blessings and years. Biography support already merged via 5259, but catalog names differ. Need locate that real dataset and explicit identity mapping; do not generate names or conflate author label with biography."
+      },
+      "2965": {
+        "status": "maintainer_deferred",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/2965#issuecomment-6335513900",
+        "finding": "Maintainer explicitly says not to implement now; research repeats deferral. No change to hover-preview policy or new PR."
+      },
+      "3200": {
+        "status": "research_admin_authorized_safer_pdf_export",
+        "issue": "https://github.com/Otzaria/otzaria/issues/3200",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/3200#issuecomment-6606991680",
+          "https://github.com/Otzaria/otzaria/issues/3200#issuecomment-6985670552"
+        ],
+        "finding": "Existing password protects both printing save and OS picker. Requested USBexport can use explicitadmin-enabled approved destinations and internal/direct writer while preserving default protection/bookexport restrictions.",
+        "next": "Inspect current Saferpolicy/authorizedroots/removable-drive API and overlap. Design optinadminpolicy + canonicalpath/symlink/disconnect/cancel tests; never remove password check globally. Printbasket remains separate. Not skipped for size."
+      },
+      "3435": {
+        "status": "blocked_word_focus_plugin_keyboard_reproduction",
+        "issue": "https://github.com/Otzaria/otzaria/issues/3435",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/3435#issuecomment-6608538394",
+          "https://github.com/Otzaria/otzaria/issues/3435#issuecomment-7133003690"
+        ],
+        "finding": "Word/Focus plugins are identified; Ctrl+digits bridge exists and prior54Nodecasespass. Exactpluginversion/editing-target/currentrecurrence unanswered aftertwo maintainerrequests. PluginpreventDefault ornativefocusremainhypotheses.",
+        "next": "Inspect named plugin code/version and trace realCtrl+digit before/afteroutsideclick. Do not override intentionallyhandledwebshortcuts globally."
+      },
+      "3500": {
+        "status": "blocked_intermittent_plugin_shortcut_trace",
+        "issue": "https://github.com/Otzaria/otzaria/issues/3500",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/3500#issuecomment-7246445322",
+        "finding": "Reporter already confirms personalbooks/plugins, clicking tabs did nothelp, no secondwindow. Current nativefocus bridge exists although3971closedunmerged; failure stage not identified. No text-reader initialization dependency.",
+        "next": "Need exact plugin/version and eventtrace keydown→hostshortcut→Flutter→routeguard on actualfailure. Do not ask alreadyanswered click/secondwindow questions or bypass modal guards."
+      },
+      "3671": {
+        "status": "research_complete_search_export_snapshot",
+        "issue": "https://github.com/Otzaria/otzaria/issues/3671",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/3671#issuecomment-6610036692",
+        "finding": "Copy-single exists; all-results requires complete paginated snapshot, not current state.results. Must include query/options/filter/order/grouping, cancellation and partial/truncated disclosure.",
+        "next": "Inspect live repository/engine snapshot API and plugins; define streaming TXT/copy collector with stable identity and >onepage regression, preserving copyformat. Not skipped for size."
+      },
+      "3855": {
+        "status": "research_optional_desktop_top_navigation",
+        "issue": "https://github.com/Otzaria/otzaria/issues/3855",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/3855#issuecomment-6610960717",
+        "finding": "Requested optional top navigation can reuse _onNavTap but must preserve active marker, pinnedtools, overflow and window drag region; verticaltabs currently coexist withrail. No reproducedbugclaim.",
+        "next": "Read current titlebar/mainwindow/design DD and5740 overlap; implement optional setting with zero side-rail width, focus/state and narrow overflow tests if still absent. Not skipped for size."
+      },
+      "4023": {
+        "status": "viable_exact_source_link_range_correction",
+        "issue": "https://github.com/Otzaria/otzaria/issues/4023",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/4023#issuecomment-7245849064",
+        "finding": "Pinned source links4.csv row82157 incorrectly maps RambanShabbat141b:2 toShabbat141b:16. Exact intended target141b:28–142a:1 and two actuallineindices3624/3626 verified in research. App already reads link_coverage.",
+        "next": "Inspect generator source-correction contract/currentPRs; guard exact source pair/type, replace with range, verify real import endpoints/coverage across heading, inverse lookup and unchanged paragraphIDs. No renderer widening or text move."
+      },
+      "4130": {
+        "status": "blocked_missing_scroll_input_reproduction",
+        "issue": "https://github.com/Otzaria/otzaria/issues/4130",
+        "evidence": [
+          "https://github.com/Otzaria/otzaria/issues/4130#issuecomment-6632141260",
+          "https://github.com/Otzaria/otzaria/issues/4130#issuecomment-7133018220"
+        ],
+        "finding": "Prior measured comparison did not reproduce wheel-distance regression; known touchpad-over-scrollbar fix already present. Track click/drag/held-arrow are different established paths. Two maintainer clarification requests unanswered.",
+        "next": "Need actual input/device/location/book/view and priorversion before choosing handler; do not change scroll distance globally."
+      },
+      "4172": {
+        "status": "viable_editor_approved_category_description",
+        "issue": "https://github.com/Otzaria/otzaria/issues/4172",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/4172#issuecomment-6798038883",
+        "finding": "Editor explicitly specifies new description for דרשות ודרושים: דרשות ודרושים על סדר המקרא. Current source and owning repo/coverage still need verification.",
+        "next": "Find authoritative category metadata and persistent generation input; compare current wording and existing PRs, preserve identity/order."
+      },
+      "4262": {
+        "status": "blocked_missing_shift_target_and_keyboard_input",
+        "issue": "https://github.com/Otzaria/otzaria/issues/4262",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/4262#issuecomment-7003791661",
+        "finding": "Report says lower navigation/search-result movement jumps left but does not identify whole window/text/commentary pane or key. Maintainer already requested exact moved region, keys and self-recovery; no answer. Private report not accessible here.",
+        "next": "Use existing private diagnostic report with authorized access or exact reproducer; no speculative focus/scroll fix."
+      },
+      "4346": {
+        "status": "research_external_hebrewbooks_search_provider",
+        "issue": "https://github.com/Otzaria/otzaria/issues/4346",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/4346#issuecomment-6927092522",
+        "finding": "Existing provider plugin API can merge external results, but framework alone does not prove requested search across online HebrewBooks exists. Local downloaded folder catalog is a different capability.",
+        "next": "Inspect actual HebrewBooks provider/plugin implementation, permissions, enabled state and remote query contract; do not declare request solved merely by generic provider support."
+      },
+      "4449": {
+        "status": "research_optional_bookshelf_view",
+        "issue": "https://github.com/Otzaria/otzaria/issues/4449",
+        "finding": "Concrete optional bookshelf/spines view requested, perhaps Bavli first; maintainer says interesting, no technical audit. Do not replace existing default grid.",
+        "next": "Inspect library view mode architecture and approved design tokens; define bounded optional spine layout and keyboard/accessibility path without new unapproved design constants. Not skipped for feature size."
+      },
+      "4453": {
+        "status": "viable_personal_bookmarks_navigation_tab",
+        "issue": "https://github.com/Otzaria/otzaria/issues/4453",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/4453#issuecomment-7247195819",
+        "finding": "Existing per-book BookmarkView and editable descriptions provide records; missing reader navigation tab. Reuse exact identity and ensure embedded action does not pop parent route. New hierarchical personal TOC is separate.",
+        "next": "Inspect tab controller/focus and BookmarkView navigation callback; create narrow tab if current code still lacks it, with same-title books and reload/narrow tests."
+      },
+      "4498": {
+        "status": "known_query_requires_post_fix_performance_measurement",
+        "issue": "https://github.com/Otzaria/otzaria/issues/4498",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/4498#issuecomment-7245812988",
+        "finding": "Query כיסוי של ברזל inArukhHaShulchan andSSDknown; don'taskagain. Related5072cache and5252enginecancellationmerged, but20snotreproduced. Exactactiveoptions, first/repeat andtyping/paste timingsstillmissing.",
+        "next": "Benchmark knownquerywithactualoptions oncurrentbuild, separateloading/search/render. Do not equate relatedmergedfix with provenresolution."
+      },
+      "4601": {
+        "status": "blocked_missing_verified_rashba_source_content",
+        "issue": "https://github.com/Otzaria/otzaria/issues/4601",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/4601#issuecomment-7245734419",
+        "finding": "Pinned source all3Hebreweditions haveonly12paragraphs/4responsa150,253,395,413; v41matches. Full partIrequiresverifiedsource andaddress/IDmapping; no importer filteringbugproven.",
+        "next": "Check authoritative complete transcription. Could add accurate partial-contentdescription separately withRefs; doesnotresolve missingtext. No placeholderTOC or renumbering."
+      },
+      "4763": {
+        "status": "existing_workspace_scoped_commentary_presets",
+        "issue": "https://github.com/Otzaria/otzaria/issues/4763",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/4763#issuecomment-7247194933",
+        "finding": "Existing book-in-workspace scope supports two arrangements across two workspaces and precedence overbook/category. Same-workspace named presets are separate unapproved product extension; maintainer uncertain. Existing test explicitlycoversTaz/MagenAvraham vsMishnahBerurah.",
+        "next": "Confirm current branch scope and actual saved-state test evidence; do not invent newpresetselector without clear requirement."
+      },
+      "4899": {
+        "status": "viable_narrow_rif_absolute_daf_rule",
+        "issue": "https://github.com/Otzaria/otzaria/issues/4899",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/4899#issuecomment-7245302639",
+        "finding": "Exact RifBM4b:2/index36 has structural link toBM5a but no char anchor on(דף ה.). Research proves resolver excludesRif while models detect source marker. Need narrow absolute parenthesized citation with verifiedtractate metadata, excludingrelative/explicitotherwork.",
+        "next": "Inspect live LinkerToOtzaria policy/openPRs and tests. Re-link affected books and validate citation→link_anchor→consumer chain; do not globally supply tractate to allbareRefs."
+      },
+      "4922": {
+        "status": "viable_biography_content_correction_with_source_review",
+        "issue": "https://github.com/Otzaria/otzaria/issues/4922",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/4922#issuecomment-7245178070",
+        "finding": "Exact Q124715492 biography supplied in v0.3.1. Burial has conflicting cached sources; family+Hamichlol specify Ponevezh. Six teacher/student relations are family testimony, not independently verified by audit; preserve existing relations unless evidence rejects them.",
+        "next": "Read toldot repo instructions/schema/CI/currentPRs, verify burial source and attribute approved relationship additions. Fix source record and bundle workflow, not renderer or libraryDB."
+      },
+      "4941": {
+        "status": "viable_metadata_network_error_explanation",
+        "issue": "https://github.com/Otzaria/otzaria/issues/4941",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/4941#issuecomment-7244844517",
+        "finding": "Screenshot/research establishes DNS11001 before releases/latest metadata, not corrupt local library. Current raw exception UX can be improved with precise metadata-stage message and retry; no false resume guarantee.",
+        "next": "Candidate UI/BLoC diagnostics improvement with DNS/HTTP/invalidJSON distinctions, preserving technical log and target. Pair scope with5938 only if clear common error presentation; no network-bypass or guessed asset URL."
+      },
+      "4991": {
+        "status": "research_source_split_and_identity_migration",
+        "issue": "https://github.com/Otzaria/otzaria/issues/4991",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/4991",
+        "finding": "Concrete request to split PriMegadim EshelAvraham/MishbetzotZahav into separate books; only maintainer mention, no technical audit. Need inspect exact imported source/book composition rather than presume that current title combines both.",
+        "next": "Map source sections and canonical refs, determine current catalogs/duplicates and migration of bookmarks/link IDs; not skipped for size."
+      },
+      "5044": {
+        "status": "blocked_webview_creation_stage_and_runtime_evidence",
+        "issue": "https://github.com/Otzaria/otzaria/issues/5044",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/5044#issuecomment-7244940559",
+        "finding": "HRESULT0x80070002 proves failed WebView creation but report lacks environment/controller stage and detected runtime version. Current app already checks runtime/write access and offers official install+retry, with newer stage diagnostics; cannot attribute missing plugin/book file.",
+        "next": "Use existing creation diagnostics on actual Windows failure; do not add duplicate installer, clear user data or change GPU based on HRESULT alone."
+      },
+      "5272": {
+        "status": "viable_verified_single_content_correction",
+        "issue": "https://github.com/Otzaria/otzaria/issues/5272",
+        "evidence": "https://github.com/Otzaria/otzaria/issues/5272#issuecomment-7242385514",
+        "finding": "Pinned-v41 research found87 candidate occurrences, not blanket errors. One verified against1905 Hoffmann printed page52: MekhiltaDeRabbiShimonBenYochai book286/line216095/index105/text[\"\"][13][22], יהורה→יהודה in רבי...ביר שמעון. Other candidates remain unverified.",
+        "next": "Inspect narrow edition/address/context correction path in generator and preserve raw line-key hash/IDs; no blanket replacement. C confirms lineKeyHashOverrides exists but no existing edition+address correction abstraction. Larger proofreading workflow still needs design."
+      },
       "5323": {
         "status": "partial_ready_pr",
         "repo": "Otzaria/SeforimLibrary",
@@ -9477,7 +9725,7 @@
         "title": "[דיווח מהתוכנה] קישור מהבית יוסף - לשלחן ערוך",
         "url": "https://github.com/Otzaria/otzaria/issues/6030",
         "comments": 3,
-        "outcome": "draft_pr_ci_running",
+        "outcome": "ready_pr",
         "evidence": [
           "https://github.com/Otzaria/otzaria/issues/6030#issuecomment-7242560755"
         ],
@@ -9485,7 +9733,7 @@
         "checked_at": "2026-11-29T09:54:13.908Z",
         "repo": "Otzaria/SeforimLibrary",
         "pr": 166,
-        "head": "d7561b9926a8115e97cb02ceb404e83b5bb1f285"
+        "head": "8925afcb0a43f66b7b46bc37b2d54f906ef57406"
       },
       "6045": {
         "issue": 6045,
@@ -9718,7 +9966,11 @@
     "size": 21908604,
     "change": "Delete exactly oneASCII s at byte7456616 /line8096; preserve25330newlines.",
     "validation": "11helper checks and signednative7.5.3 before[1,4]/after[5] dedup proof; recoveredblob/tree exactlymatched tested artifact.",
-    "blocker": "Connector16MiB body limit;gitpush lacks configured authentication;browser22MBupload timedout despite bounded settings. No further identical upload retries."
+    "blocker": "Connector16MiB body limit;gitpush lacks configured authentication;browser22MBupload timedout despite bounded settings. No further identical upload retries.",
+    "existing_blob_check": {
+      "time": "2026-11-29 10:44:15 UTC",
+      "result": "GitHub create_tree returned 422: expected corrected SHA is not an existing valid blob. No tree, commit, or ref was updated. The source bytes still require a legitimate upload path."
+    }
   },
   "partial_prs": [
     {
@@ -9806,26 +10058,26 @@
     },
     "worker_a": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-a-recovery-20261129-095232/docs/issue-evidence/batch-20261129",
-      "commit": "9307800606b07104e378c996d58f69f362d344f2",
       "branch": "codex/evidence-worker-a-recovery-20261129-095232",
       "path": "docs/issue-evidence/batch-20261129/worker-a-remaining-triage.json",
-      "blob": "c3a2612b8cce61516c1ad37b3a7c16d7c213f213",
-      "fetched_at": "2026-11-29 10:09:10 UTC"
+      "blob": "ca7ce1565208a91fb85b7cdb6a52794aaf49ff8e",
+      "fetched_at": "2026-11-29 10:09:10 UTC",
+      "commit": "aadf0c1fc24bf46b72856b6527c7b8333679c608"
     },
     "worker_c": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
-      "commit": "de733b77703b40dbb40e459f59a9b1f6b8765eac",
       "branch": "codex/evidence-worker-c-recovery-20261129",
       "path": "docs/issue-evidence/worker-c-20261129/recovery.json",
-      "blob": "0c155a4d759b75c8e788126e1dc04a1b9b40df02",
-      "fetched_at": "2026-11-29 10:09:10 UTC"
+      "blob": "df6fa167fe1f4aabb8a4cc371fd996a1e8f9c8de",
+      "fetched_at": "2026-11-29 10:09:10 UTC",
+      "last_reported_commit": "8e262260b01d693e2d57ef4bc1e57101c8af536c"
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 10:34:33 UTC",
+    "as_of": "2026-11-29 10:46:02 UTC",
     "managed_total": 38,
-    "open_ready": 33,
-    "open_draft": 3,
+    "open_ready": 34,
+    "open_draft": 2,
     "merged": 1,
     "closed_without_merge": 1,
     "pending": [
@@ -9835,14 +10087,26 @@
         "head": "0ad72c0832354bba9b8ef3af1147ba40fb232d00"
       },
       {
-        "repo": "Otzaria/SeforimLibrary",
-        "number": 166,
-        "head": "8925afcb0a43f66b7b46bc37b2d54f906ef57406"
-      },
-      {
         "repo": "Otzaria/otzaria",
         "number": 6259,
         "head": "5a30681dea1f77125b89908cb3171b7390c80257"
+      }
+    ],
+    "failures": [
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6259,
+        "head": "5a30681dea1f77125b89908cb3171b7390c80257",
+        "bad": [
+          {
+            "workflow": "Flutter Tests",
+            "run": 46252853294,
+            "name": "Analyze",
+            "steps": [
+              "Analyze"
+            ]
+          }
+        ]
       }
     ],
     "no_configured_checks": [
@@ -10121,8 +10385,8 @@
       "status": "After current1704 CI, replacement for rejected6200; 6011 paused. Current source6027 peer review finishing first."
     },
     "worker_c": {
-      "issue": 6030,
-      "status": "PR166 fixture corrected in 8925afcb; complete CI pending before Ready; review A clean."
+      "issue": 2892,
+      "status": "Starting implementation after Ready166; first completing design review for B's6158 replacement."
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
@@ -12226,5 +12490,146 @@
       }
     ],
     "unresolved": []
+  },
+  "library_pr_file_coverage": {
+    "as_of": "2026-11-29 10:42:47 UTC",
+    "repo": "Otzaria/otzaria-library",
+    "rows": [
+      {
+        "number": 1704,
+        "title": "תיקון סמני ההערות במאמר דבר תורה",
+        "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+        "files": [
+          ".github/workflows/python-tests.yml",
+          "MoreBooks/ספרים/אוצריא/ספרי מוסר/אחרונים/הערות על מאמר דבר תורה.txt",
+          "test_maamar_dvar_torah_notes.py"
+        ]
+      },
+      {
+        "number": 1703,
+        "title": "תיקון: חזון איש, חושן משפט נזיקין — חזון איש, חושן משפט נזיקין, ליקוטים לחלק חושן המשפט, סימן טז, ה)",
+        "head": "02dcf591f99f73b79ffba2bc19d805d8d5437c90",
+        "files": [
+          "yam-HaHachmaToOtzaria/ספרים/אוצריא/הלכה/אחרונים/חזון איש/חזון איש, חושן משפט נזיקין.txt"
+        ]
+      },
+      {
+        "number": 1702,
+        "title": "תיקון: מאמרי הרב וולבה - חתנים — מאמרי הרב וולבה - חתנים, מאמרי הדרכה לחתנים, שיחה ששית",
+        "head": "8c1b13062d1991b3f502faafadc3edae2f7986cd",
+        "files": [
+          "MoreBooks/ספרים/אוצריא/ספרי מוסר/מחברי זמננו/מאמרי הרב וולבה - חתנים.txt"
+        ]
+      },
+      {
+        "number": 1701,
+        "title": "תיקון: טעמא דקרא — טעמא דקרא, חומש בראשית, ויצא",
+        "head": "7d2079bd8ca238be5dd3ccf2edbeda3dcfb13fd8",
+        "files": [
+          "MoreBooks/ספרים/אוצריא/תנך/מחברי זמננו/טעמא דקרא.txt"
+        ]
+      },
+      {
+        "number": 1700,
+        "title": "תיקון: טעמא דקרא — טעמא דקרא, חומש בראשית, תולדות",
+        "head": "dcd2edf0f1ad19ca3f6037bae2fe9969993d5549",
+        "files": [
+          "MoreBooks/ספרים/אוצריא/תנך/מחברי זמננו/טעמא דקרא.txt"
+        ]
+      },
+      {
+        "number": 1699,
+        "title": "תיקון: חזון איש, חושן משפט נזיקין — חזון איש, חושן משפט נזיקין, חזון איש על בבא קמא, סימן כב, א",
+        "head": "fabc96c6bf1224ffa1f2ad62924e97169981bde5",
+        "files": [
+          "yam-HaHachmaToOtzaria/ספרים/אוצריא/הלכה/אחרונים/חזון איש/חזון איש, חושן משפט נזיקין.txt"
+        ]
+      },
+      {
+        "number": 1698,
+        "title": "תיקון: אבני נזר יורה דעה — אבני נזר יורה דעה, סימן רטז",
+        "head": "13cf6b2a2d0fa79ce0c00c18f977dbc2635811ed",
+        "files": [
+          "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/אחרונים/אבני נזר/אבני נזר יורה דעה.txt"
+        ]
+      },
+      {
+        "number": 1697,
+        "title": "תיקון: אבני נזר יורה דעה — אבני נזר יורה דעה, סימן רטז",
+        "head": "642a4594e709d4f751af55ae5ab88ffe91128d33",
+        "files": [
+          "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/אחרונים/אבני נזר/אבני נזר יורה דעה.txt"
+        ]
+      },
+      {
+        "number": 1696,
+        "title": "תיקון: קרן אורה על עירובין — קרן אורה על עירובין 53",
+        "head": "eda989a0409a08e9ddd9b3e2996c4d53b44f38b3",
+        "files": [
+          "DictaToOtzaria/ערוך/ספרים/אוצריא/תלמוד בבלי/אחרונים/קרן אורה/סדר מועד/קרן אורה על עירובין.txt"
+        ]
+      },
+      {
+        "number": 1695,
+        "title": "תיקון: טעמא דקרא — טעמא דקרא, חומש ויקרא, בהר",
+        "head": "8eeafab1a08cc8e0ef8061d990221e3bf84f75c6",
+        "files": [
+          "MoreBooks/ספרים/אוצריא/תנך/מחברי זמננו/טעמא דקרא.txt"
+        ]
+      },
+      {
+        "number": 1694,
+        "title": "תיקון: אבני נזר יורה דעה — אבני נזר יורה דעה, סימן רלא",
+        "head": "b614f7fea23ac72139729141ca0b9f8f2ac78fcd",
+        "files": [
+          "DictaToOtzaria/ערוך/ספרים/אוצריא/שות/אחרונים/אבני נזר/אבני נזר יורה דעה.txt"
+        ]
+      },
+      {
+        "number": 1693,
+        "title": "תיקון: ערוך לנר על יבמות — ערוך לנר על יבמות, דף לז:",
+        "head": "7123c5b36c72cf7b486209cded05fedd918aba47",
+        "files": [
+          "DictaToOtzaria/ערוך/ספרים/אוצריא/תלמוד בבלי/אחרונים/ערוך לנר/סדר נשים/ערוך לנר על יבמות.txt"
+        ]
+      },
+      {
+        "number": 1692,
+        "title": "תיקון: ערוך לנר על יבמות — ערוך לנר על יבמות, דף לז:",
+        "head": "433bafc8dcb874e714ff1522f3c38f589743f790",
+        "files": [
+          "DictaToOtzaria/ערוך/ספרים/אוצריא/תלמוד בבלי/אחרונים/ערוך לנר/סדר נשים/ערוך לנר על יבמות.txt"
+        ]
+      },
+      {
+        "number": 1691,
+        "title": "תיקון: דרכי תשובה - ד — דרכי תשובה - ד, סימן צג",
+        "head": "396514783d4785ea8bc7c8a1d8a654cddbe36526",
+        "files": [
+          "DictaToOtzaria/ערוך/ספרים/אוצריא/הלכה/שולחן ערוך/מפרשים/דרכי תשובה/דרכי תשובה - ד.txt"
+        ]
+      },
+      {
+        "number": 1690,
+        "title": "בבא בתרא: תיאור קצר מאושר במקום המשך לא שלם",
+        "head": "0e8e6404fa553c1169cf81135e6d54e13daea10f",
+        "files": [
+          ".github/data/locked_metadata.tsv",
+          "ForDB/sefaria_metadata_changes.csv"
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "triage_summary": {
+    "initial_snapshot": 217,
+    "remaining_queues": {
+      "worker_a": 56,
+      "worker_b": 56,
+      "worker_c": 55
+    },
+    "remaining_queues_complete": true,
+    "outside_queue_outcomes": 50,
+    "note": "Preflight complete means an evidence-backed disposition or implementation plan, not that all issues have been fixed."
   }
 }
