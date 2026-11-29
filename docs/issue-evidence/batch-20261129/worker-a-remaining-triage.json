@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29T18:51:00Z",
+  "recorded_at": "2026-11-29 19:34:32 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -2225,9 +2225,9 @@
     "issue": 3855,
     "pr": 6325,
     "url": "https://github.com/Otzaria/otzaria/pull/6325",
-    "status": "draft_ci_running",
-    "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
-    "tree": "5310af398ad729a23aa127f12c344963156e2658",
+    "status": "draft; CI of corrected head in progress",
+    "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+    "tree": "6e2d39a36c6a8b3fbd79bf972962bfaa267afdd7",
     "branch": "codex/wip-3855-desktop-top-navigation-20261129",
     "base": "dev",
     "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -2243,6 +2243,28 @@
       "head": "18d14df841b9db20046f33f6a8a3c48d904418de",
       "path": "lib/navigation/view/main_window_screen.dart",
       "finding": "cardId added to OpenSettingsTabAction/openTab at a distinct hunk; current top navigation and tour changes preserve this unrelated section."
+    },
+    "firstCiFailure": {
+      "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
+      "flutterRun": 46297834271,
+      "failures": {
+        "windows": 141457268868,
+        "shard0": 141457268979,
+        "analyze": 141457236222,
+        "qa": 141457822380
+      },
+      "cause": "12 titlebar variants assert readingSettingsOpened before AppDragToMoveArea onDoubleTap timer resolves single tap; existing custom_title_bar_test:1282 advances kDoubleTapTimeout+50ms for same wrapper",
+      "fix": "explicit gestures import and advance known gesture timeout; keep count1 and add no-window-action assertion; 2 null-aware-elements lint and7 formatter deltas",
+      "otherShards": "1,2,3,4 success",
+      "localRun": false
+    },
+    "fixReview": "C clean, all7diffs; no local run",
+    "latestFlutterRun": 46300743140,
+    "latestQaRun": 46300743350,
+    "overlap6330": {
+      "head": "3aaabbdb1ab69480eef7d7a7151ce1ea68a34055",
+      "integration": "Its invocation listener must also wrap new top navigation when combined; preserve takeSource, pinned tools, tour rects",
+      "combinedMergeTested": false
     }
   },
   "additional_preflight": {
@@ -2429,7 +2451,7 @@
         ]
       },
       "6237": {
-        "status": "candidate_integrated_era_and_catalogue_order_research",
+        "status": "in_progress_coordinated_prs",
         "finding": "Category browsing uses Book.order and normalized category.order. book_info generationName currently has only broad eras, but subGenerationName already includes גאונים; Emunot VeDeot is currently broad ראשונים with empty subtype. Generator accepts and seeds generationName strings, while app CommentaryEra sends unknown גאונים to other. An integrated data/UI treatment is possible and is not blocked merely by its cross-repository scope.",
         "next": "Inspect existing גאונים subtype rows and the consumers of per-book periods/category paths to derive an exact rule; coordinate with C6162/8 and B6002. Separate changing/optionally selecting catalogue order from introducing the requested Geonim group; only mark a product decision pending if the required choice remains genuinely unspecified.",
         "issue": "https://github.com/Otzaria/otzaria/issues/6237",
@@ -2442,7 +2464,7 @@
             "body": "@Y-PLONI "
           }
         ],
-        "checked_at": "2026-11-29T12:56:42Z",
+        "checked_at": "2026-11-29 19:34:32 UTC",
         "evidence": [
           "https://github.com/Otzaria/otzaria/issues/6237",
           "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/library/view/library_browser.dart",
@@ -2455,7 +2477,11 @@
           "saadia_exact_author_rows": 9,
           "consumer": "generationName only",
           "execution": "JS CSV parse and source read only"
-        }
+        },
+        "website": 333,
+        "data": 1746,
+        "appHead": "8e3df0bd15ecf974b290eb47ef7786d20775c84a",
+        "scope": "Independent Geonim group; within-era chronological sorting excluded (6002 external ownership)"
       }
     },
     "refinement": {
@@ -3586,5 +3612,99 @@
       "bad": 0
     },
     "proofMethod": "Read named cases in the original GitHub Actions logs for all32 history and all11 printing cases, then verified complete workflow jobs/checks and live PR head before Ready."
+  },
+  "coordinated_6237": {
+    "issue": 6237,
+    "owner": "yom-chadash",
+    "scope": "Independent Geonim group; within-era chronological sorting excluded (6002 external ownership)",
+    "website": {
+      "pr": 333,
+      "url": "https://github.com/Otzaria/Otzaria_Website/pull/333",
+      "head": "e46a874353ee0c1974df8520f3d2370ad5619f45",
+      "status": "ready",
+      "checks": 4,
+      "run": 46299540422,
+      "v8": {
+        "before": {
+          "passed": 2,
+          "failed": 6
+        },
+        "after": {
+          "passed": 8,
+          "failed": 0
+        },
+        "catalogueRoundTripRows": 8501
+      },
+      "limitations": "No Node/npm/Vitest/browser or CSV GitHub CI; actual exact production modules run in V8; B static review clean"
+    },
+    "data": {
+      "pr": 1746,
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1746",
+      "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718",
+      "status": "ready",
+      "changedCells": 28,
+      "files": 4,
+      "review": "C independent CSV/contract review clean",
+      "proof": {
+        "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718",
+        "runs": [
+          46300775572,
+          46300775599
+        ],
+        "jobs": [
+          141464920450,
+          141464920326
+        ],
+        "contractSuite": {
+          "count": 220,
+          "newCaseLines": [
+            "2026-11-29T19:25:51.5964142Z test_existing_rishonim_geonim_subgeneration_remains_supported (test_book_info_contract.ContractTest.test_existing_rishonim_geonim_subgeneration_remains_supported) ... ok",
+            "2026-11-29T19:25:51.5978629Z test_geonim_does_not_accept_subgenerations_from_other_periods (test_book_info_contract.ContractTest.test_geonim_does_not_accept_subgenerations_from_other_periods) ... ok",
+            "2026-11-29T19:25:51.5979562Z test_geonim_rows_keep_identity_years_and_optional_legacy_subgeneration (test_book_info_contract.ContractTest.test_geonim_rows_keep_identity_years_and_optional_legacy_subgeneration) ... ok",
+            "2026-11-29T19:25:51.5995008Z test_registration_accepts_geonim_without_rewriting_existing_rows (test_book_info_contract.WriterFormatTest.test_registration_accepts_geonim_without_rewriting_existing_rows) ... ok"
+          ]
+        },
+        "runtime": {
+          "task": ":sefariasqlite:validateForDbInputs",
+          "buildSuccess": true,
+          "moveBookId": 3155,
+          "targetCategoryId": 1620,
+          "path": "מחשבת ישראל/גאונים"
+        },
+        "localExecuted": false
+      },
+      "releaseDependency": "Website deployed and app support available before data publication"
+    },
+    "app": {
+      "head": "8e3df0bd15ecf974b290eb47ef7786d20775c84a",
+      "tree": "1f0df81340ce6c1f0a523c68ebff81c5331f0eab",
+      "branch": "codex/6237-geonim-era",
+      "base": "e464da68852c41ddd78efb40a78596de821b0427",
+      "status": "WIP remotely backed; no PR or executed tests",
+      "newTests": 22,
+      "productionPaths": [
+        "lib/services/commentary_service.dart",
+        "lib/utils/text/text_manipulation.dart",
+        "lib/book_common/utils/commentator_group_builder.dart",
+        "lib/widgets/lists/commentators_selection_panel.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "lib/user_content_import/models/user_import_models.dart",
+        "lib/find_ref/repository/reference_books_cache.dart",
+        "lib/find_ref/repository/find_ref_repository.dart"
+      ],
+      "testPaths": [
+        "test/utils/split_by_era_test.dart",
+        "test/book_common/utils/commentator_group_builder_test.dart",
+        "test/find_ref/reference_books_cache_era_test.dart",
+        "test/user_content_import/user_import_parser_test.dart",
+        "test/services/geonim_era_test.dart",
+        "test/widgets/lists/geonim_selection_panel_test.dart",
+        "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
+        "test/find_ref/find_ref_repository_test.dart",
+        "test/data/cache/generation_cache_warm_up_test.dart",
+        "test/indexing/utils/book_facet_metadata_cache_test.dart"
+      ],
+      "review": "B production and C fixture reviews requested"
+    }
   }
 }
