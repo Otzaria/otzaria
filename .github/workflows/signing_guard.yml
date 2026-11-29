@@ -1,0 +1,49 @@
+name: Signing Guard
+
+# Guards the code-signing infrastructure (tool/signing, docs/security). Runs on
+# pull requests from anywhere, including forks, so it has NO access to secrets
+# and never signs anything: it unit-tests the signing tooling, validates the
+# signing policy and fails if a private key or a key container is tracked.
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+    paths:
+      - 'tool/signing/**'
+      - 'docs/security/**'
+      - 'CODE_SIGNING_POLICY.md'
+      - '.github/workflows/signing_guard.yml'
+      - '.github/workflows/signing_key_expiry.yml'
+  push:
+    branches:
+      - dev
+    paths:
+      - 'tool/signing/**'
+      - '.github/workflows/signing_guard.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signing-guard-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: signing tooling tests and secret guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: No private keys or key containers in the repository
+        run: python3 tool/signing/common/secret_guard.py --root .
+      - name: Validate the signing policy
+        run: python3 -c "import sys; sys.path.insert(0, 'tool'); from signing.common.policy import load_policy; load_policy(); print('signing policy is valid')"
+      - name: Unit tests (providers, policy, guards, key scripts)
+        run: python3 -m unittest discover -s tool/signing/tests -t tool -v
+      - name: Key expiry check on the committed keyring
+        run: python3 -m signing.common.key_expiry --fail-within 0
+        working-directory: tool

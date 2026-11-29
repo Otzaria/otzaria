@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# One-off generation of the Otzaria release-signing OpenPGP key pair:
+# a certify-only primary key (keep OFFLINE) and a signing subkey (the only part
+# that goes into GitHub as RELEASE_GPG_PRIVATE_SUBKEY).
+#
+# usage: new_openpgp_keys.sh --out DIR (--test | --production --passphrase-file FILE)
+#                            [--primary-expiry 5y] [--subkey-expiry 1y]
+#
+#   --test         throw-away key, empty passphrase, uid marked "(TEST)". Never
+#                  put a test key into the production environment.
+#   --production   requires a passphrase file. Run on an offline, trusted
+#                  machine, by the key owner, never inside CI or an AI session.
+#
+# DIR must be OUTSIDE any git checkout: private keys must never be committable.
+# Nothing secret is printed. Written to DIR:
+#   otzaria-release-signing-key.asc   public key (publish)
+#   release-signing-subkey.secret.asc secret SUBKEY only  -> GitHub secret
+#   primary-key.secret.asc            primary secret key  -> encrypted offline backup
+#   revocation-certificate.asc        keep separately from the primary key
+#   fingerprints.txt, keyring-entry.json
+set -euo pipefail
+
+mode=""; out=""; passfile=""; primary_expiry="5y"; subkey_expiry="1y"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --out) out=${2:?}; shift 2 ;;
+    --test) mode=test; shift ;;
+    --production) mode=production; shift ;;
+    --passphrase-file) passfile=${2:?}; shift 2 ;;
+    --primary-expiry) primary_expiry=${2:?}; shift 2 ;;
+    --subkey-expiry) subkey_expiry=${2:?}; shift 2 ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+[ -n "$mode" ] || { echo "choose --test or --production" >&2; exit 2; }
+[ -n "$out" ] || { echo "--out DIR is required" >&2; exit 2; }
+if [ "$mode" = production ] && [ ! -s "$passfile" ]; then
+  echo "--production needs --passphrase-file with a non-empty passphrase" >&2; exit 2
+fi
+command -v gpg >/dev/null || { echo "gpg is not installed" >&2; exit 2; }
+
+# Check the nearest existing ancestor first: never create a key directory inside a repo.
+probe=$out
+while [ ! -d "$probe" ]; do probe=$(dirname "$probe"); done
+if git -C "$probe" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  echo "refusing: $out is inside a git work tree. Choose a directory outside any repository." >&2
+  exit 2
+fi
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+if [ -e "$out/otzaria-release-signing-key.asc" ]; then
+  echo "refusing to overwrite an existing key set in $out" >&2; exit 2
+fi
+
+home=$(mktemp -d)
+chmod 700 "$home"
+cleanup() { gpgconf --homedir "$home" --kill all >/dev/null 2>&1 || true; rm -rf "$home"; }
+trap cleanup EXIT
+
+if [ "$mode" = test ]; then
+  : >"$home/pass"; label="Otzaria Release Signing (TEST)"
+else
+  cp "$passfile" "$home/pass"; label="Otzaria Release Signing"
+fi
+chmod 600 "$home/pass"
+G=(gpg --homedir "$home" --batch --yes --pinentry-mode loopback --passphrase-file "$home/pass")
+uid="$label <otzaria.1@gmail.com>"
+
+"${G[@]}" --quick-generate-key "$uid" rsa4096 cert "$primary_expiry" 2>"$home/gen.log" \
+  || { cat "$home/gen.log" >&2; exit 1; }
+primary=$("${G[@]}" --list-keys --with-colons | awk -F: '$1=="fpr"{print $10; exit}')
+"${G[@]}" --quick-add-key "$primary" rsa4096 sign "$subkey_expiry" 2>>"$home/gen.log"
+subkey=$("${G[@]}" --list-keys --with-colons | awk -F: '$1=="sub"{s=1} s&&$1=="fpr"{print $10; exit}')
+[ -n "$primary" ] && [ -n "$subkey" ] || { echo "could not read the generated fingerprints" >&2; exit 1; }
+
+umask 077
+"${G[@]}" --armor --export "$primary" >"$out/otzaria-release-signing-key.asc"
+"${G[@]}" --armor --export-secret-subkeys "$subkey!" >"$out/release-signing-subkey.secret.asc"
+"${G[@]}" --armor --export-secret-keys "$primary" >"$out/primary-key.secret.asc"
+printf 'y\n0\nRevocation certificate created at key generation\n\ny\n' |
+  gpg --homedir "$home" --no-tty --pinentry-mode loopback --passphrase-file "$home/pass" \
+      --command-fd 0 --output "$out/revocation-certificate.asc" --armor --gen-revoke "$primary" \
+      >/dev/null 2>"$home/rev.log" || { cat "$home/rev.log" >&2; exit 1; }
+
+notafter=$(date -u -d "+${subkey_expiry/y/ years}" +%F 2>/dev/null || echo "")
+{
+  echo "primary key  $primary"
+  echo "signing key  $subkey"
+  echo "uid          $uid"
+  echo "mode         $mode"
+} >"$out/fingerprints.txt"
+cat >"$out/keyring-entry.json" <<EOF
+{
+  "id": "release-signing-$(date -u +%Y)${mode:+-$mode}",
+  "purpose": "release-manifest",
+  "fingerprint": "$primary",
+  "signingSubkeyFingerprint": "$subkey",
+  "notAfter": "$notafter",
+  "status": "active",
+  "environment": "$mode",
+  "file": "otzaria-release-signing-key.asc"
+}
+EOF
+echo "Key set written to $out"
+echo "  primary key  $primary"
+echo "  signing key  $subkey"
+if [ "$mode" = production ]; then
+  echo "Next: move primary-key.secret.asc and revocation-certificate.asc to separate offline encrypted media,"
+  echo "then delete them from this machine. Only release-signing-subkey.secret.asc goes to GitHub."
+fi
