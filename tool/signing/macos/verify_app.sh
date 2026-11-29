@@ -59,7 +59,6 @@ fi
 checked=$((checked + 1))
 check_one "$target" || problems=$((problems + 1))
 
-<<<<<<< upstream/dev
 if [ -n "${VERIFY_ENTITLEMENTS_FILE:-}" ]; then
   codesign -d --entitlements :- "$target" >"$work/entitlements.plist"
   if ! python3 - "$VERIFY_ENTITLEMENTS_FILE" "$work/entitlements.plist" <<'PY'
@@ -71,18 +70,6 @@ with open(sys.argv[1], "rb") as source, open(sys.argv[2], "rb") as signed:
 PY
   then
     echo "::error::entitlements of $target differ from $VERIFY_ENTITLEMENTS_FILE"; problems=$((problems + 1))
-=======
-# Entitlements must survive signing: compare the signed object's plist with the source plist, as
-# canonical JSON (sorted keys), so a changed VALUE is caught as well as a missing or extra key.
-if [ -n "${VERIFY_ENTITLEMENTS_FILE:-}" ]; then
-  want=$(plutil -convert json -r -o - "$VERIFY_ENTITLEMENTS_FILE" 2>/dev/null || true)
-  codesign -d --entitlements :- "$target" >"$work/ents.plist" 2>/dev/null || true
-  got=$(plutil -convert json -r -o - "$work/ents.plist" 2>/dev/null || true)
-  if [ -z "$want" ] || [ "$want" != "$got" ]; then
-    echo "::error::entitlements of $target differ from $VERIFY_ENTITLEMENTS_FILE"
-    diff <(printf '%s\n' "$want") <(printf '%s\n' "$got") || true
-    problems=$((problems + 1))
->>>>>>> f259ec1fc
   fi
 fi
 
