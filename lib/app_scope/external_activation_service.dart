@@ -129,7 +129,8 @@ class ExternalActivationService {
   }
 
   /// מנקז את התור; קריאה באמצע ניקוז גורמת לניקוז נוסף מיד אחריו.
-  Future<void> processPending() => _disposed ? Future.value() : _drainRunner.run();
+  Future<void> processPending() =>
+      _disposed ? Future.value() : _drainRunner.run();
 
   /// מפסיק מסירה מיד; כל הקריאות מחכות לאותו ביטול של המנויים הנייטיביים.
   /// start שכבר ממתין ל-I/O אינו רשאי לרשום מנוי לאחר הסגירה.
