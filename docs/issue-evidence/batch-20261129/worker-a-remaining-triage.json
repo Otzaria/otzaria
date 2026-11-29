@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29T22:20:30Z",
+  "recorded_at": "2026-11-29 22:53:11 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -2590,9 +2590,17 @@
       }
     ],
     "branch": "codex/wip-6328-print-selected-excerpt",
-    "validation": "CI requested; no local runtime or formatter, manual UI or merge-tree execution",
+    "validation": {
+      "flutterRun": 46317179003,
+      "allJobs": "success",
+      "qaRun": 46317179039,
+      "qaJob": 141517417818,
+      "qaTests": "846 passed +1skip",
+      "qaFailure": "formatter5files",
+      "review": "B clean static review; exact blob prefixes match CI output"
+    },
     "support": "f4bdfd8e353acaed169c5227c33b07343750d637",
-    "status": "draft_run_ci_published",
+    "status": "format_candidate_reviewed_ref_update_server_error",
     "published_at": "2026-11-29T22:19:51Z",
     "preparedCases": 32,
     "reviews": {
@@ -2600,7 +2608,45 @@
       "captureAndReaderFixtures": "B clean",
       "subtypeFinders": "C clean"
     },
-    "overlap": "100-PR snapshot 22:15:40; numeric coverage fresh empty before publication; relevant hunks read including 6356 delta. 15 output fixtures have canonical base blob, new ARB keys do not collide with inspected patches."
+    "overlap": "100-PR snapshot 22:15:40; numeric coverage fresh empty before publication; relevant hunks read including 6356 delta. 15 output fixtures have canonical base blob, new ARB keys do not collide with inspected patches.",
+    "draft": true,
+    "candidate": {
+      "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+      "tree": "1ace72283a64db51b144e8aa73d298aff40d5bb9",
+      "entries": [
+        {
+          "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f8c5da75f43bb903416b3a5e168a075e70fc2320"
+        },
+        {
+          "path": "lib/text_book/view/selection/selected_text_print.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5d321cc6b02d5a543655328599b88d83628ac494"
+        },
+        {
+          "path": "test/printing/printing_screen_export_profile_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cf12271a580abbe98ed0c6dd229d7da296034619"
+        },
+        {
+          "path": "test/text_book/view/selection/selected_text_print_reader_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "33e14736c7d6a896d6ad83dc16363b8746065b78"
+        },
+        {
+          "path": "test/text_book/view/selection/selected_text_print_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0c0d810829c3da0fedc72d425e905747025d6981"
+        }
+      ]
+    },
+    "refUpdateError": "GitHub GraphQL updateRefs server/twirp errors; live head remains61be, no approval rejection."
   },
   "additional_preflight": {
     "6328": {
@@ -5500,7 +5546,7 @@
         "sha": "b484f54e8d6fe8c5b4c5bdf9d05d404706ce0db9"
       }
     ],
-    "validation": "External fixture-only update preserved; 74 prepared feature scenarios, current-head CI pending.",
+    "validation": "All74new cases explicitly passed in initial CI test passes on2501; Flutter success with one existing printing-test built-in retry.",
     "previousHead": "2f2731b2c31efbe4d9b7226c92a0920317c8a1df",
     "issue": 3200,
     "supportBase": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
@@ -5655,7 +5701,7 @@
       "ui": 21,
       "bloc": 4,
       "total": 74,
-      "executed": false,
+      "executed": true,
       "externalAdded": 1
     },
     "initialRuns": [
@@ -5988,7 +6034,7 @@
         "conclusion": "success"
       }
     ],
-    "status": "draft_ci_active_external_delta_preserved",
+    "status": "draft_only_macos_system_job_pending",
     "preparedCases": 74,
     "review": "C reviewed external async/UiSnack cleanup clean; A checked FilePicker platform and Darwin channel signatures at pinned defe2a7000 source. No local run.",
     "passedCurrentHead": [
@@ -6004,6 +6050,150 @@
         "evidence": "846 pass +1 skip; 4 pass; 5 pass; format32/0"
       }
     ],
-    "pending": "Flutter matrix/system workflows still in progress; no overall success claim"
+    "pending": "macOS Apple smoke job only; no Ready claim.",
+    "featureCI": {
+      "run": 46315721332,
+      "cases": [
+        {
+          "job": 141512555267,
+          "path": "test/settings/services/safer_pdf_export_repository_test.dart",
+          "passed": 30,
+          "names": [
+            "default policy grants no destination and rejects missing passwords",
+            "incorrect password cannot grant an approval",
+            "approval persists the canonical folder and a drive marker",
+            "password changes revoke folders and an existing admin session",
+            "removing and setting the same password does not restore approval",
+            "invalid policy fails closed: not json",
+            "invalid policy fails closed: {}",
+            "invalid policy fails closed: {\"version\":2,\"folders\":[]}",
+            "invalid policy fails closed: {\"version\":1,\"passwordHash\":\"foreign\",\"folders\":[]}",
+            "one malformed approval invalidates the saved policy",
+            "relative folders are rejected before creating a marker",
+            "a replacement drive at the same path has no approval",
+            "a removed destination is not recreated by export",
+            "a truncated approval marker is rejected",
+            "a symbolic marker does not stand in for the approved file",
+            "turning Safer Mode off leaves ordinary export in control",
+            "the publication guard rejects unsafe destination ../outside.pdf",
+            "the publication guard rejects unsafe destination output.docx",
+            "the publication guard rejects unsafe destination NUL.pdf",
+            "the publication guard rejects unsafe destination x:stream.pdf",
+            "the title cannot escape the folder and existing PDF is preserved",
+            "a file appearing during production is never overwritten",
+            "revoke during production blocks publication and cleans staging",
+            "disable during production blocks publication and cleans staging",
+            "password during production blocks publication and cleans staging",
+            "disconnect during production blocks publication and cleans staging",
+            "pre-cancelled export never calls its producer",
+            "cancellation while writing leaves no completed or staging file",
+            "producer failure retains the original error and cleans staging",
+            "reapproval replaces the old capability for the same path"
+          ]
+        },
+        {
+          "job": 141512555267,
+          "path": "test/utils/file/atomic_file_publication_test.dart",
+          "passed": 4,
+          "names": [
+            "validation receives the canonical destination at both boundaries",
+            "failed initial validation creates no staging and retains the error",
+            "failed final validation preserves the old destination and removes staging",
+            "queued validation runs after the earlier publication has finished"
+          ]
+        },
+        {
+          "job": 141512555363,
+          "path": "test/settings/services/backup_settings_coverage_test.dart",
+          "passed": 4,
+          "names": [
+            "approved PDF folders are excluded from Hive and fallback backups",
+            "restoring an injected PDF permission never grants access (existing=false)",
+            "restoring an injected PDF permission never grants access (existing=true)",
+            "restoring an earlier password cannot revive its old PDF permissions"
+          ]
+        },
+        {
+          "job": 141512555292,
+          "path": "test/printing/printing_screen_file_export_test.dart",
+          "passed": 11,
+          "names": [
+            "approved PDF export preserves PDF output without a system picker",
+            "approved PDF export preserves text output without a system picker",
+            "approved export keeps the selected PDF range and sheet layout",
+            "multiple approved folders use only the internal chooser",
+            "cancelling the internal chooser writes no PDF",
+            "an unavailable approved drive never falls back to the system picker",
+            "revoking an approval during generation prevents final publication",
+            "approved folders do not bypass publisher PDF restrictions",
+            "Safer Mode without approvals still requires its password",
+            "approved PDF folders do not authorize Word export",
+            "turning Safer Mode off keeps the ordinary folder and name chooser"
+          ]
+        },
+        {
+          "job": 141512555277,
+          "path": "test/settings/dialogs/safer_pdf_export_folders_dialog_test.dart",
+          "passed": 21,
+          "names": [
+            "changing destinations requires the password even when mode is off",
+            "cancelling password verification never opens folder management",
+            "approve and revoke operate on the visible folder and its marker",
+            "default picker uses the owner and preserves approve/cancel",
+            "pending picker prevents duplicate actions and Escape dismissal",
+            "late picker completion after the owner is removed grants nothing",
+            "password changes invalidate the open management session",
+            "picker errors show a translated message without the raw exception",
+            "Enter on the focused approve action performs one folder operation",
+            "folder management fits 360.0 / 1.0 / light in RTL",
+            "folder management fits 360.0 / 1.0 / dark in RTL",
+            "folder management fits 360.0 / 1.0 / white in RTL",
+            "folder management fits 360.0 / 1.3 / light in RTL",
+            "folder management fits 360.0 / 1.3 / dark in RTL",
+            "folder management fits 360.0 / 1.3 / white in RTL",
+            "folder management fits 1440.0 / 1.0 / light in RTL",
+            "folder management fits 1440.0 / 1.0 / dark in RTL",
+            "folder management fits 1440.0 / 1.0 / white in RTL",
+            "folder management fits 1440.0 / 1.3 / light in RTL",
+            "folder management fits 1440.0 / 1.3 / dark in RTL",
+            "folder management fits 1440.0 / 1.3 / white in RTL"
+          ]
+        },
+        {
+          "job": 141512555285,
+          "path": "test/settings/bloc/safer_pdf_export_folders_bloc_test.dart",
+          "passed": 4,
+          "names": [
+            "concurrent changes cannot pass a busy approval",
+            "external policy removal refreshes the open manager",
+            "a changed password rejects an already queued approval",
+            "closing during an approval safely finishes the operation"
+          ]
+        }
+      ],
+      "knownRetry": {
+        "shard": 0,
+        "job": 141512555277,
+        "run": 46315721332,
+        "path": "test/printing/printing_screen_divine_names_test.dart",
+        "test": "ברירת המחדל ככתבם; שינוי בהדפסה בלבד, ההגדרה לא משתנה",
+        "failure": "Expected contains בראשית ברא אלקים; actual בראשית ברא אלהים / ויאמר יקוק, line155",
+        "retry": "built-in isolated rerun; all4 in the file passed",
+        "featureCases": "21 feature-dialog cases in shard0 passed on the initial run; otherfeaturefiles also initial"
+      },
+      "qa": {
+        "run": 46315721417,
+        "job": 141512118663,
+        "passed": 846,
+        "skipped": 1,
+        "formatChanged": 0
+      },
+      "pending": {
+        "workflow": 46315721342,
+        "job": 141513447400,
+        "name": "Native Apple app / macos"
+      },
+      "localExecution": false
+    }
   }
 }
