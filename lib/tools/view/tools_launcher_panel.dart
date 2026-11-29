@@ -32,6 +32,7 @@ import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/built_in_tools_catalog.dart';
 import 'package:otzaria/tools/plugin_group_entries.dart';
 import 'package:otzaria/tools/tool_catalog_entry.dart';
+import 'package:otzaria/tools/tool_sort_mode.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/dialogs/dialogs_exports.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
@@ -102,6 +103,30 @@ List<ToolGroup> groupToolEntries(List<ToolCatalogEntry> entries) {
 List<ToolCatalogEntry> orderedToolEntries(List<ToolCatalogEntry> entries) => [
   for (final group in groupToolEntries(entries)) ...group.entries,
 ];
+
+/// ממיין עותק לתצוגה בלבד, אחרי קיפול התיקיות או בחירת תיקייה פתוחה.
+/// הסדר האישי וחברי התיקיות נשארים כפי שהתקבלו מהקטלוג.
+@visibleForTesting
+List<ToolCatalogEntry> sortToolEntriesForDisplay(
+  List<ToolCatalogEntry> entries,
+  ToolSortMode mode,
+) {
+  final displayed = List<ToolCatalogEntry>.of(entries);
+  if (mode == ToolSortMode.personal) return displayed;
+  final normalizedLabels = {
+    for (final entry in entries)
+      entry.toolId: normalizeToolSearchText(entry.label),
+  };
+  displayed.sort((a, b) {
+    final group = a.sortGroupPriority.compareTo(b.sortGroupPriority);
+    if (group != 0) return group;
+    final label = normalizedLabels[a.toolId]!.compareTo(
+      normalizedLabels[b.toolId]!,
+    );
+    return label != 0 ? label : a.toolId.compareTo(b.toolId);
+  });
+  return displayed;
+}
 
 /// רוחב היעד לקובייה — ברוחב הפאנל שבברירת מחדל נכנסות ארבע קוביות בשורה.
 @visibleForTesting
@@ -196,6 +221,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   );
   final _panelFocusNode = FocusNode();
   String _query = '';
+  late ToolSortMode _sortMode;
   String? _activeGroupId;
   Map<String, PluginGroup> _groupsById = const {};
   Map<String, PluginGroup> _groupsByPluginId = const {};
@@ -236,6 +262,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
   @override
   void initState() {
     super.initState();
+    _sortMode = loadToolSortMode();
     context.read<PluginSystemBloc>().add(const LoadPluginGroups());
     // autofocus אינו עובד כאן: הפאנל נפתח בתוך FocusScope שכבר יש בו
     // focusedChild (מסך הקריאה), ואז בקשת ה-autofocus נזנחת.
@@ -379,16 +406,18 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
 
   // ── סידור מחדש ──────────────────────────────────────────────────────────────
 
-  /// סידור אפשרי רק ברשימה המלאה: בחיפוש הקוביות מסוננות, ו"השכן" על המסך
-  /// אינו השכן האמיתי בסדר.
-  bool get _isReorderEnabled => normalizeToolSearchText(_query).isEmpty;
+  /// סידור אפשרי רק במצב האישי וברשימה המלאה: בחיפוש או במיון א–ב,
+  /// "השכן" על המסך אינו השכן האמיתי בסדר השמור.
+  bool get _isReorderEnabled =>
+      _sortMode == ToolSortMode.personal &&
+      normalizeToolSearchText(_query).isEmpty;
 
   void _reorder({
     required ToolCatalogEntry source,
     required ToolCatalogEntry target,
     required bool placeAfter,
   }) {
-    if (!canReorderBetween(source, target)) return;
+    if (!_isReorderEnabled || !canReorderBetween(source, target)) return;
     final pluginBloc = context.read<PluginSystemBloc>();
     final settingsBloc = context.read<SettingsBloc>();
     final withinGroup = _activeGroupId == null
@@ -398,7 +427,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     // שיגור מושהה לפריים הבא: הרשת נבנית בתוך LayoutBuilder, ושיגור בזמן
     // הבנייה מפיל את Flutter על הפעלה-מחדש של רכיבי Overlay.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || !_isReorderEnabled) return;
       if (source.isPlugin) {
         final pluginState = pluginBloc.state;
         if (pluginState is! PluginSystemLoaded) return;
@@ -762,7 +791,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
     _clearSettledPendingOrders(settingsState, pluginState);
     final groupedEntries = collapsePluginGroups(allEntries, pluginGroups);
     final activeGroup = _groupsById[_activeGroupId];
-    final entries = normalizeToolSearchText(_query).isNotEmpty
+    final visibleEntries = normalizeToolSearchText(_query).isNotEmpty
         ? orderedToolEntries(
             filterToolEntries([
               ...allEntries,
@@ -778,6 +807,7 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
                     _groupsByPluginId[entry.toolId]?.id == activeGroup.id,
               )
               .toList();
+    final entries = sortToolEntriesForDisplay(visibleEntries, _sortMode);
     // הרשימה התקצרה (כלי הוסתר) — סימון שיצא מהטווח היה נשאר בלי חיווי, אבל
     // Enter היה פותח כלי אחר.
     if (_highlightedIndex >= entries.length) _highlightedIndex = -1;
@@ -905,20 +935,53 @@ class _ToolsLauncherPanelState extends State<ToolsLauncherPanel> {
       onSubmitted: (_) => _activateHighlighted(entries),
     );
 
-    if (!(widget.showDevTools ?? PluginDevToolsMode.enabled)) return field;
-
     return Row(
       children: [
         Expanded(child: field),
         const SizedBox(width: AppTokens.spaceXS),
-        SquareIconButton.field(
-          icon: FluentIcons.arrow_sync_24_regular,
-          tooltip: context.settingsText('רענן תוספים'),
-          onPressed: () =>
-              context.read<PluginSystemBloc>().add(RefreshPlugins()),
+        AppPopupMenuButton<ToolSortMode>(
+          iconData: FluentIcons.arrow_sort_24_regular,
+          tooltip: context.settingsText('סדר הכלים'),
+          highlighted: _sortMode == ToolSortMode.alphabetical,
+          initialValue: _sortMode,
+          entries: [
+            AppMenuEntry(
+              value: ToolSortMode.personal,
+              label: context.settingsText('סדר אישי'),
+              subtitle: context.settingsText('מאפשר גרירה והזזה של הכלים'),
+            ),
+            AppMenuEntry(
+              value: ToolSortMode.alphabetical,
+              label: context.settingsText('א–ב'),
+            ),
+          ],
+          onSelected: _onSortModeChanged,
+          onMenuClosed: _isTouchPlatform
+              ? null
+              : () => _searchFocusNode.requestFocus(),
         ),
+        if (widget.showDevTools ?? PluginDevToolsMode.enabled) ...[
+          const SizedBox(width: AppTokens.spaceXS),
+          SquareIconButton.field(
+            icon: FluentIcons.arrow_sync_24_regular,
+            tooltip: context.settingsText('רענן תוספים'),
+            onPressed: () =>
+                context.read<PluginSystemBloc>().add(RefreshPlugins()),
+          ),
+        ],
       ],
     );
+  }
+
+  void _onSortModeChanged(ToolSortMode mode) {
+    if (mode == _sortMode) return;
+    setState(() {
+      _sortMode = mode;
+      _highlightedIndex = normalizeToolSearchText(_query).isEmpty ? -1 : 0;
+      _movedToolId = null;
+    });
+    unawaited(saveToolSortMode(mode));
+    _resetGridFocus();
   }
 
   void _onQueryChanged(String value) {
