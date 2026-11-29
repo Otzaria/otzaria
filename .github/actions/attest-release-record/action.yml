@@ -23,7 +23,9 @@ runs:
           py=python3
         fi
         [ -n "$py" ] || { echo "::error::python is not available to list the attestation subjects"; exit 1; }
-        mapfile -t dirs <<<"$RECORDS"
+        # bash 3.2 on macOS has no mapfile
+        dirs=()
+        while IFS= read -r dir; do [ -z "$dir" ] || dirs+=("$dir"); done <<<"$RECORDS"
         "$py" tool/signing/release/cli.py attest-subjects --records "${dirs[@]}" --out "$RUNNER_TEMP/attest-subjects.txt"
         echo "subjects: $(wc -l <"$RUNNER_TEMP/attest-subjects.txt")"
 
