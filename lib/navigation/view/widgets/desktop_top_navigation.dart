@@ -100,9 +100,8 @@ class DesktopTopNavigationState extends State<DesktopTopNavigation> {
       return rect == null ? const [] : [rect];
     }
     return [
-      if (_rect(_barKey) case final rect?) rect,
-      for (final key in menu.keys.values)
-        if (_rect(key) case final rect?) rect,
+      ?_rect(_barKey),
+      for (final key in menu.keys.values) ?_rect(key),
     ];
   }
 
@@ -112,8 +111,7 @@ class DesktopTopNavigationState extends State<DesktopTopNavigation> {
     final request = ++_tourRequest;
     if (itemId != null && _rect(_directKeys[itemId]) != null) return true;
     if (_overflowItems.isEmpty) return itemId == null;
-    if (itemId != null &&
-        !_overflowItems.any((item) => item.id == itemId)) {
+    if (itemId != null && !_overflowItems.any((item) => item.id == itemId)) {
       return false;
     }
     final menu = _openMenu(forTour: true);

@@ -255,7 +255,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the current callback is used after a menu rebuild', (tester) async {
+  testWidgets('the current callback is used after a menu rebuild', (
+    tester,
+  ) async {
     final harness = await _mount(tester);
     await tester.tap(_more());
     await tester.pumpAndSettle();
@@ -300,12 +302,12 @@ void main() {
   testWidgets('a tour waits for the actual hidden menu target', (tester) async {
     final harness = await _mount(tester);
     var completed = false;
-    final ready = harness.key.currentState!
-        .revealForTour(itemId: 'nav:5')
-        .then((value) {
-          completed = true;
-          return value;
-        });
+    final ready = harness.key.currentState!.revealForTour(itemId: 'nav:5').then(
+      (value) {
+        completed = true;
+        return value;
+      },
+    );
     await tester.pump();
     expect(completed, isFalse);
     await tester.pumpAndSettle();
@@ -329,9 +331,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(await ready, isTrue);
     expect(
-      harness.key.currentState!.targetRect('nav:5')!.contains(
-        tester.getCenter(find.text('הגדרות')),
-      ),
+      harness.key.currentState!
+          .targetRect('nav:5')!
+          .contains(
+            tester.getCenter(find.text('הגדרות')),
+          ),
       isTrue,
     );
     expect(tester.takeException(), isNull);
@@ -371,7 +375,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('closing the host cancels a pending tour request', (tester) async {
+  testWidgets('closing the host cancels a pending tour request', (
+    tester,
+  ) async {
     final harness = await _mount(tester);
     final ready = harness.key.currentState!.revealForTour(itemId: 'nav:5');
     await tester.pumpWidget(const SizedBox.shrink());

@@ -88,7 +88,10 @@ void main() {
                           ? const ColoredBox(color: Colors.blue)
                           : null,
                       bottomNavigation: value == 2
-                          ? const SizedBox(height: 48, child: Text('Navigation'))
+                          ? const SizedBox(
+                              height: 48,
+                              child: Text('Navigation'),
+                            )
                           : null,
                       child: SizedBox(
                         key: const Key('screen-region'),
@@ -114,10 +117,15 @@ void main() {
           before.scroll.jumpTo(230);
           before.focus.requestFocus();
           await tester.pump();
-          final railContentWidth = tester.getSize(
-            find.byKey(const Key('screen-region')),
-          ).width;
-          expect(railContentWidth, closeTo(width - 72 - AppTokens.borderThin, 0.01));
+          final railContentWidth = tester
+              .getSize(
+                find.byKey(const Key('screen-region')),
+              )
+              .width;
+          expect(
+            railContentWidth,
+            closeTo(width - 72 - AppTokens.borderThin, 0.01),
+          );
           expect(find.byType(VerticalDivider), findsOneWidget);
 
           for (final next in [1, 2, 1, 0]) {

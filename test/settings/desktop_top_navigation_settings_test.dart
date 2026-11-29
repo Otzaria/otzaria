@@ -41,15 +41,18 @@ void main() {
     expect(createBloc().state.desktopNavigationOnTop, isFalse);
   });
 
-  test('a saved preference is restored without changing tab placement', () async {
-    await repository.updateReadingTabsPlacement(
-      SettingsRepository.readingTabsPlacementSide,
-    );
-    await repository.updateDesktopNavigationOnTop(true);
-    final state = createBloc().state;
-    expect(state.desktopNavigationOnTop, isTrue);
-    expect(state.readingTabsOnSide, isTrue);
-  });
+  test(
+    'a saved preference is restored without changing tab placement',
+    () async {
+      await repository.updateReadingTabsPlacement(
+        SettingsRepository.readingTabsPlacementSide,
+      );
+      await repository.updateDesktopNavigationOnTop(true);
+      final state = createBloc().state;
+      expect(state.desktopNavigationOnTop, isTrue);
+      expect(state.readingTabsOnSide, isTrue);
+    },
+  );
 
   test('the event persists both values and survives a new bloc', () async {
     final bloc = createBloc();
@@ -67,20 +70,23 @@ void main() {
     }
   });
 
-  test('another window updates the live preference in both directions', () async {
-    final changes = StreamController<String>.broadcast();
-    addTearDown(changes.close);
-    final bloc = createBloc(changes: changes.stream);
-    for (final enabled in [true, false]) {
-      final changed = bloc.stream.firstWhere(
-        (state) => state.desktopNavigationOnTop == enabled,
-      );
-      await repository.updateDesktopNavigationOnTop(enabled);
-      changes.add(SettingsRepository.keyDesktopNavigationOnTop);
-      await changed;
-    }
-    expect(bloc.state.desktopNavigationOnTop, isFalse);
-  });
+  test(
+    'another window updates the live preference in both directions',
+    () async {
+      final changes = StreamController<String>.broadcast();
+      addTearDown(changes.close);
+      final bloc = createBloc(changes: changes.stream);
+      for (final enabled in [true, false]) {
+        final changed = bloc.stream.firstWhere(
+          (state) => state.desktopNavigationOnTop == enabled,
+        );
+        await repository.updateDesktopNavigationOnTop(enabled);
+        changes.add(SettingsRepository.keyDesktopNavigationOnTop);
+        await changed;
+      }
+      expect(bloc.state.desktopNavigationOnTop, isFalse);
+    },
+  );
 
   test('copyWith preserves it and equality observes it', () {
     final initial = SettingsState.initial();

@@ -1,4 +1,5 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -295,8 +296,12 @@ void main() {
               );
             }
             await tester.tap(settings);
-            await tester.pump();
+            // The caption's double-tap recognizer resolves the single tap.
+            await tester.pump(
+              kDoubleTapTimeout + const Duration(milliseconds: 50),
+            );
             expect(host.readingSettingsOpened, 1);
+            expect(host.window.calls, isEmpty);
             expect(tester.takeException(), isNull);
           },
           variant: TargetPlatformVariant.only(TargetPlatform.windows),
@@ -334,7 +339,9 @@ void main() {
         expect(host.window.calls, isEmpty);
 
         final settingsRect = tester.getRect(_button('הגדרות תצוגת הספרים'));
-        final regions = find.byType(AppDragToMoveArea).evaluate().where((element) {
+        final regions = find.byType(AppDragToMoveArea).evaluate().where((
+          element,
+        ) {
           final widget = element.widget as AppDragToMoveArea;
           if (widget.child is! SizedBox) return false;
           final rect = tester.getRect(find.byWidget(widget));
