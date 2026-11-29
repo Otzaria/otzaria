@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 11:26:30 UTC",
+  "recorded_at": "2026-11-29 11:45:08 UTC",
   "status": "6027_ready_next_source_fix_in_ci",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -550,47 +550,172 @@
     "workflows": 11,
     "full_ci": "success"
   },
-  "prepared_next": [
-    {
-      "issue": 4023,
-      "repo": "Otzaria/SeforimLibrary",
-      "branch": "codex/fix-4023-ramban-shabbat-link-20261129",
-      "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
-      "tree": "95a63788c6ca28f1f88ee555119c96cbc2ebe9fc",
-      "status": "reviewed_wip_no_pr",
-      "peer": "worker_b clean",
-      "scope": "Exact Ramban141b:2 -> Shabbat141b:28-142a:1 source-link correction, two CSV passes,12 authored tests",
-      "local_execution": false
-    }
-  ],
+  "prepared_next": [],
   "active_next_pr": {
-    "issue": 4172,
-    "pr": "https://github.com/Otzaria/otzaria-library/pull/1705",
-    "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
+    "issue": 1172,
+    "pr": "https://github.com/Otzaria/otzaria/pull/6273",
+    "head": "4aa3719501519d832253838142d93badbe842213",
+    "tree": "861f2985d4436dbc91a30db3ce55f5d796d32a1e",
+    "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
     "status": "draft_ci_running",
-    "runs": [
-      46257213585,
-      46257214187
-    ],
-    "peer": "worker_c clean",
-    "local_execution": false
+    "peer": "worker_b clean",
+    "authored_widget_scenarios": 18,
+    "local_execution": false,
+    "overlap": {
+      "verified_at": "2026-11-29 11:44 UTC",
+      "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+      "head": "4aa3719501519d832253838142d93badbe842213",
+      "prNumbers": [
+        6268,
+        6257,
+        6223,
+        6213,
+        6210,
+        5740,
+        5691,
+        5688,
+        5658,
+        3036,
+        2788
+      ],
+      "method": "Read live PR file diffs/patches; no local git merge-tree available",
+      "directSameMechanism": [],
+      "semanticIntegration": [
+        {
+          "pr": 6268,
+          "note": "Heading selection can cover child paragraphs but still passes heading index; when combined, route the picked commentator to a matching child source card. Ordinary paragraph tests do not cover this combined feature."
+        }
+      ],
+      "sharedNearby": [
+        6223,
+        6213,
+        6210,
+        3036
+      ],
+      "adjacentFunction": [
+        5688
+      ],
+      "otherHunks": [
+        6257,
+        5740,
+        5691,
+        5658,
+        2788
+      ],
+      "peerReview": "worker_b clean on 4aa37195; worker_c confirmed #6268 boundary"
+    }
   },
   "next_investigation": {
-    "issue": 1172,
-    "phase": "investigating_existing_below_card_scroll_route",
-    "base": "3c77b04860cd401c062a45e60db44e59bfce69a5",
-    "rootCause": "onCommentatorPicked explicitly null in below-commentary mode; shared menu preserves active commentator but no target is sent to the existing exact-source card scroll notifier.",
-    "scope": "Context menu below mode only; filter checkboxes stay unchanged. Reuse CommentaryListBase.scrollToCommentator, source-line guard and pending loading behavior.",
-    "requiredCases": [
-      "already active final commentator",
-      "collapsed group",
-      "late content and late card creation",
-      "two source paragraphs with same commentator",
-      "absent target does not jump",
-      "group/show-all does not select one target",
-      "cancellation after navigating or unmounting"
-    ],
-    "designUnderReview": "Retain an exact-source target until the card exists, clear when delivered or user navigation/book change supersedes it; do not lose target after one frame. No production edits yet.",
-    "history": "20 commits touching combined_book_screen read via REST; latest reader-item caching changes retained."
-  }
+    "issue": 6112,
+    "status": "candidate_preflight_already_done_next_source_review_pending"
+  },
+  "completed_since_previous_checkpoint": [
+    {
+      "issue": 4172,
+      "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
+      "ready": true,
+      "workflows": 2,
+      "checks": 2,
+      "python": {
+        "total": 311,
+        "skipped": 2,
+        "failed": 0
+      },
+      "validator": {
+        "selfTests": 216,
+        "contractTests": 19,
+        "locks": 6621,
+        "runtimeRelease": "v41-20261126162443"
+      },
+      "runs": [
+        46257213585,
+        46257214187
+      ]
+    },
+    {
+      "issue": 4023,
+      "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
+      "ready": true,
+      "checks": 6,
+      "workflows": 2,
+      "testProof": {
+        "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
+        "run": 46257512955,
+        "job": 141329440049,
+        "artifact": 15308761018,
+        "method": "Numerical JUnit summary plus source/test delta and executed sefariasqlite:jvmTest; HTML inside ZIP not read",
+        "base": {
+          "passed": 1857,
+          "classes": 241,
+          "skipped": 1,
+          "evidence": "https://github.com/Otzaria/SeforimLibrary/actions/runs/46250656047"
+        },
+        "current": {
+          "passed": 1869,
+          "failed": 0,
+          "skipped": 1,
+          "classes": 242
+        },
+        "newTests": 12,
+        "newTestClasses": 1,
+        "sourceAnnotations": {
+          "tests": 12,
+          "ignored": 0,
+          "disabled": 0,
+          "filtersAdded": 0
+        },
+        "lines": [
+          "2026-11-29T11:30:14.0137907Z \u001b[36;1m    f\"tests: allTests {tests - failures - errors - skipped} passed, \"\u001b[0m",
+          "2026-11-29T11:30:32.5287678Z > Task :sefariasqlite:jvmTestProcessResources",
+          "2026-11-29T11:31:20.6267140Z > Task :sefariasqlite:compileTestKotlinJvm",
+          "2026-11-29T11:31:21.0297305Z > Task :sefariasqlite:jvmTestClasses",
+          "2026-11-29T11:31:51.0265994Z > Task :sefariasqlite:jvmTest",
+          "2026-11-29T11:32:41.7276195Z > Task :sefariasqlite:allTests",
+          "2026-11-29T11:32:42.2295941Z tests: allTests 1869 passed, 0 failed, 1 skipped (242 test classes)",
+          "2026-11-29T11:32:44.2594025Z Artifact test-reports.zip successfully finalized. Artifact ID 15308761018",
+          "2026-11-29T11:32:44.2595224Z Artifact test-reports has been successfully uploaded! Final size is 1308841 bytes. Artifact ID is 15308761018",
+          "2026-11-29T11:32:44.2599533Z Artifact download URL: https://github.com/Otzaria/SeforimLibrary/actions/runs/46257512955/artifacts/15308761018"
+        ]
+      },
+      "validation_method": {
+        "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
+        "run": 46257512955,
+        "job": 141329440049,
+        "artifact": 15308761018,
+        "method": "Numerical JUnit summary plus source/test delta and executed sefariasqlite:jvmTest; HTML inside ZIP not read",
+        "base": {
+          "passed": 1857,
+          "classes": 241,
+          "skipped": 1,
+          "evidence": "https://github.com/Otzaria/SeforimLibrary/actions/runs/46250656047"
+        },
+        "current": {
+          "passed": 1869,
+          "failed": 0,
+          "skipped": 1,
+          "classes": 242
+        },
+        "newTests": 12,
+        "newTestClasses": 1,
+        "sourceAnnotations": {
+          "tests": 12,
+          "ignored": 0,
+          "disabled": 0,
+          "filtersAdded": 0
+        },
+        "lines": [
+          "2026-11-29T11:30:14.0137907Z \u001b[36;1m    f\"tests: allTests {tests - failures - errors - skipped} passed, \"\u001b[0m",
+          "2026-11-29T11:30:32.5287678Z > Task :sefariasqlite:jvmTestProcessResources",
+          "2026-11-29T11:31:20.6267140Z > Task :sefariasqlite:compileTestKotlinJvm",
+          "2026-11-29T11:31:21.0297305Z > Task :sefariasqlite:jvmTestClasses",
+          "2026-11-29T11:31:51.0265994Z > Task :sefariasqlite:jvmTest",
+          "2026-11-29T11:32:41.7276195Z > Task :sefariasqlite:allTests",
+          "2026-11-29T11:32:42.2295941Z tests: allTests 1869 passed, 0 failed, 1 skipped (242 test classes)",
+          "2026-11-29T11:32:44.2594025Z Artifact test-reports.zip successfully finalized. Artifact ID 15308761018",
+          "2026-11-29T11:32:44.2595224Z Artifact test-reports has been successfully uploaded! Final size is 1308841 bytes. Artifact ID is 15308761018",
+          "2026-11-29T11:32:44.2599533Z Artifact download URL: https://github.com/Otzaria/SeforimLibrary/actions/runs/46257512955/artifacts/15308761018"
+        ]
+      }
+    }
+  ]
 }

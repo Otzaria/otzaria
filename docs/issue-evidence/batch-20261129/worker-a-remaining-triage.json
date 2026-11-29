@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 11:26:30 UTC",
+  "recorded_at": "2026-11-29 11:45:08 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -61,7 +61,7 @@
   ],
   "outcomes": {
     "1172": {
-      "status": "investigating_remaining_below_mode_followup",
+      "status": "draft_ci_running",
       "evidence": "https://github.com/Otzaria/otzaria/issues/1172#issuecomment-7247392295",
       "finding": "4860 merged context-menu navigation for side commentary and page shape. Remaining explicit research gap is commentary below: callback null, need route to exact source-line card after build without changing selection, with same-commentator/two-paragraph regression. Optional separate jump action in filter list is different UI scope. Check overlap with 6223 before implementing.",
       "investigation": {
@@ -81,7 +81,17 @@
         ],
         "designUnderReview": "Retain an exact-source target until the card exists, clear when delivered or user navigation/book change supersedes it; do not lose target after one frame. No production edits yet.",
         "history": "20 commits touching combined_book_screen read via REST; latest reader-item caching changes retained."
-      }
+      },
+      "outcome": "draft_ci_running",
+      "pr": 6273,
+      "head": "4aa3719501519d832253838142d93badbe842213",
+      "url": "https://github.com/Otzaria/otzaria/pull/6273",
+      "tests": {
+        "authored": 18,
+        "executed_locally": false
+      },
+      "review": "worker_b clean",
+      "updated_at": "2026-11-29 11:45:08 UTC"
     },
     "1618": {
       "status": "maintainer_product_decision_pending",
@@ -175,7 +185,7 @@
       "next": "Read current titlebar/mainwindow/design DD and5740 overlap; implement optional setting with zero side-rail width, focus/state and narrow overflow tests if still absent. Not skipped for size."
     },
     "4023": {
-      "status": "prepared_reviewed_remote_branch_awaiting_prior_prs",
+      "status": "ready_for_review",
       "issue": "https://github.com/Otzaria/otzaria/issues/4023",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4023#issuecomment-7245849064",
       "finding": "Pinned source links4.csv row82157 incorrectly maps RambanShabbat141b:2 toShabbat141b:16. Exact intended target141b:28–142a:1 and two actuallineindices3624/3626 verified in research. App already reads link_coverage.",
@@ -192,7 +202,54 @@
         "scope": "Kotlin unit + real SefariaLinksImporter/SQLite including exported visibility metadata",
         "executedLocally": false
       },
-      "peer": "worker_b clean on 6e30e85c, code review only; exact source match, guarded partial inputs, masks, offsets, ranges and dedup"
+      "peer": "worker_b clean on 6e30e85c, code review only; exact source match, guarded partial inputs, masks, offsets, ranges and dedup",
+      "outcome": "ready_for_review",
+      "completion": {
+        "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
+        "ready": true,
+        "checks": 6,
+        "workflows": 2,
+        "testProof": {
+          "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
+          "run": 46257512955,
+          "job": 141329440049,
+          "artifact": 15308761018,
+          "method": "Numerical JUnit summary plus source/test delta and executed sefariasqlite:jvmTest; HTML inside ZIP not read",
+          "base": {
+            "passed": 1857,
+            "classes": 241,
+            "skipped": 1,
+            "evidence": "https://github.com/Otzaria/SeforimLibrary/actions/runs/46250656047"
+          },
+          "current": {
+            "passed": 1869,
+            "failed": 0,
+            "skipped": 1,
+            "classes": 242
+          },
+          "newTests": 12,
+          "newTestClasses": 1,
+          "sourceAnnotations": {
+            "tests": 12,
+            "ignored": 0,
+            "disabled": 0,
+            "filtersAdded": 0
+          },
+          "lines": [
+            "2026-11-29T11:30:14.0137907Z \u001b[36;1m    f\"tests: allTests {tests - failures - errors - skipped} passed, \"\u001b[0m",
+            "2026-11-29T11:30:32.5287678Z > Task :sefariasqlite:jvmTestProcessResources",
+            "2026-11-29T11:31:20.6267140Z > Task :sefariasqlite:compileTestKotlinJvm",
+            "2026-11-29T11:31:21.0297305Z > Task :sefariasqlite:jvmTestClasses",
+            "2026-11-29T11:31:51.0265994Z > Task :sefariasqlite:jvmTest",
+            "2026-11-29T11:32:41.7276195Z > Task :sefariasqlite:allTests",
+            "2026-11-29T11:32:42.2295941Z tests: allTests 1869 passed, 0 failed, 1 skipped (242 test classes)",
+            "2026-11-29T11:32:44.2594025Z Artifact test-reports.zip successfully finalized. Artifact ID 15308761018",
+            "2026-11-29T11:32:44.2595224Z Artifact test-reports has been successfully uploaded! Final size is 1308841 bytes. Artifact ID is 15308761018",
+            "2026-11-29T11:32:44.2599533Z Artifact download URL: https://github.com/Otzaria/SeforimLibrary/actions/runs/46257512955/artifacts/15308761018"
+          ]
+        }
+      },
+      "updated_at": "2026-11-29 11:45:08 UTC"
     },
     "4130": {
       "status": "blocked_missing_scroll_input_reproduction",
@@ -205,7 +262,7 @@
       "next": "Need actual input/device/location/book/view and priorversion before choosing handler; do not change scroll distance globally."
     },
     "4172": {
-      "status": "published_draft_ci_running",
+      "status": "ready_for_review",
       "issue": "https://github.com/Otzaria/otzaria/issues/4172",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4172#issuecomment-6798038883",
       "finding": "The authoritative row in ForDB/sefaria_category_changes.csv has been verified. Exactly heShortDescNew and heDescNew change to the editor-approved text: דרשות ודרושים על סדר המקרא. Runtime parser confirmed; all other 1,249 data rows/fields unchanged.",
@@ -241,7 +298,30 @@
         "localPythonNotRun": true
       },
       "peer": "worker_c clean, independent full CSV parsing and approved editor wording",
-      "pr": "https://github.com/Otzaria/otzaria-library/pull/1705"
+      "pr": "https://github.com/Otzaria/otzaria-library/pull/1705",
+      "outcome": "ready_for_review",
+      "completion": {
+        "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
+        "ready": true,
+        "workflows": 2,
+        "checks": 2,
+        "python": {
+          "total": 311,
+          "skipped": 2,
+          "failed": 0
+        },
+        "validator": {
+          "selfTests": 216,
+          "contractTests": 19,
+          "locks": 6621,
+          "runtimeRelease": "v41-20261126162443"
+        },
+        "runs": [
+          46257213585,
+          46257214187
+        ]
+      },
+      "updated_at": "2026-11-29 11:45:08 UTC"
     },
     "4262": {
       "status": "blocked_missing_shift_target_and_keyboard_input",
