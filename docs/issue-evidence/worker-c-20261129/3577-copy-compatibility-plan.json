@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "issue": 3577,
+  "repository": "Otzaria/otzaria",
+  "owner": "worker_c",
+  "updated_at": "2026-11-29T23:53:49Z",
+  "state": "implementation_in_progress",
+  "assignment": {
+    "account": "yom-chadash",
+    "at": "2026-11-29T23:43:27Z"
+  },
+  "base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+  "dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+  "evidence": [
+    "https://github.com/Otzaria/otzaria/issues/3577#issuecomment-6609562827",
+    "https://github.com/Otzaria/otzaria/issues/3577#issuecomment-7200823707",
+    "https://github.com/Otzaria/otzaria/issues/3577#issuecomment-7246697393"
+  ],
+  "contract": {
+    "preference": "copyQamatsQatanAsQamats",
+    "default": false,
+    "scope": "Copied book text only; U+05C7 to U+05B8.",
+    "preservation": "Source, reader display, export/printing profiles, unrelated Unicode and HTML attributes are unchanged.",
+    "copies": [
+      "reader selection",
+      "reader paragraph",
+      "commentary selection and paragraph",
+      "plain search results",
+      "semantic search results"
+    ],
+    "html": "Transform text nodes using the existing paired plain/HTML pipeline; do not replace attributes or URLs.",
+    "original": "Copy As / As Displayed has an explicit override that preserves U+05C7 even when the copy preference is enabled.",
+    "storage": "Existing SettingsRepository/SettingsBloc, included in allKeys and persisted/restored through normal settings.",
+    "protection": "Publisher restrictions and current selection/source bounds remain before clipboard publication."
+  },
+  "validation_planned": [
+    "default and persisted preference",
+    "plain/HTML consistency, entities, attributes, combining marks",
+    "selection/paragraph/header/profile behavior and explicit preservation",
+    "existing copy guards",
+    "settings switch themes/narrow layout",
+    "actual exact-head CI"
+  ],
+  "limitations": [
+    "No executor, Flutter, Word or Fontbit David hardware reproduction in this session.",
+    "Conversion is an explicit compatibility option; the original font fallback hypothesis is not independently reproduced."
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "updated_at": "2026-11-29T23:50:00Z",
+  "owner": "worker_c",
+  "items": [
+    {
+      "issue": 6346,
+      "state": "open",
+      "assignees": [],
+      "disposition": "awaiting_reporter_current_build_confirmation",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6346#issuecomment-7262990078",
+      "notes": "Maintainer reports search/action coverage in #5196/#5363 and commentary marker in #4782; reporter must verify current build and identify missing line. No duplicate implementation."
+    },
+    {
+      "issue": 6349,
+      "state": "open",
+      "assignees": [],
+      "disposition": "needs_installed_database_identity_and_exact_location",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6349#issuecomment-7263034270",
+      "superseded_evidence": "https://github.com/Otzaria/otzaria/issues/6349#issuecomment-7263020066",
+      "notes": "Maintainer explicitly retracts archive-based missing-links diagnosis; needs PDF/text, folio, all-commentaries screenshot and library version/hash. No current conclusion of packaging or Flutter fault."
+    }
+  ]
+}
