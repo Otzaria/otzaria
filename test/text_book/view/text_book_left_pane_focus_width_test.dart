@@ -256,7 +256,7 @@ void main() {
       )
       .searchFocusNode!;
 
-  for (final width in [412.0, 1600.0]) {
+  for (final width in [360.0, 1600.0]) {
     testWidgets('סימניות הספר: מיקוד במעבר ראשון ברוחב $width', (
       tester,
     ) async {
@@ -287,6 +287,14 @@ void main() {
         await tester.pump();
         expect(bookmarksFocus(tester).hasFocus, isTrue);
       }
+      tester.widget<BookmarkView>(view).onOpened!();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final state = tester
+          .element(find.byType(TextBookViewerBloc))
+          .read<TextBookBloc>()
+          .state as TextBookLoaded;
+      expect(state.showLeftPane, width >= 600);
     });
   }
 

@@ -64,6 +64,9 @@ class BookmarkView extends StatefulWidget {
   /// הטמעה בחלונית אינה סוגרת את ה-route שמארח את הקורא.
   final bool closeOnOpen;
 
+  /// הודעה למארח לאחר פתיחה, למשל לסגירת חלונית שמכסה את התוכן.
+  final VoidCallback? onOpened;
+
   /// צומת חיצוני נשאר בבעלות המארח, גם כשהרשימה או הספר מתחלפים.
   final FocusNode? searchFocusNode;
 
@@ -74,6 +77,7 @@ class BookmarkView extends StatefulWidget {
     super.key,
     this.bookFilter,
     this.closeOnOpen = true,
+    this.onOpened,
     this.searchFocusNode,
     this.autofocusSearch = true,
   });
@@ -171,6 +175,7 @@ class _BookmarkViewState extends State<BookmarkView> {
     if (widget.closeOnOpen && Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }
+    widget.onOpened?.call();
   }
 
   /// הטאב של [bookmark]; בספר טקסט השורה שלה תודגש לרגע כשתוצג בטאב הפעיל.
@@ -212,6 +217,7 @@ class _BookmarkViewState extends State<BookmarkView> {
     if (widget.closeOnOpen && Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     }
+    widget.onOpened?.call();
   }
 
   Future<void> _renameGroup(BuildContext context, BookmarkGroup group) async {

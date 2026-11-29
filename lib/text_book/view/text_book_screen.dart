@@ -2552,7 +2552,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
             (
               icon: FluentIcons.bookmark_multiple_24_regular,
               iconFilled: FluentIcons.bookmark_multiple_24_filled,
-              label: 'סימניות',
+              label: context.settingsText('סימניות'),
             ),
           ],
         ),
@@ -2609,6 +2609,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               BookmarkView(
                 bookFilter: state.book,
                 closeOnOpen: false,
+                onOpened: _closeLeftPaneIfCovering,
                 searchFocusNode: _bookmarksSearchFocusNode,
                 autofocusSearch: false,
               ),

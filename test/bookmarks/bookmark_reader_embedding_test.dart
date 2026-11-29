@@ -195,33 +195,47 @@ void main() {
         (tester) async {
           final book = TextBook(title: 'אותו שם', id: 11);
           final first = Bookmark(
-            book: book, ref: 'פרק א', index: 3, label: 'מקום ראשון',
+            book: book,
+            ref: 'פרק א',
+            index: 3,
+            label: 'מקום ראשון',
           );
           final second = Bookmark(
-            book: book, ref: 'פרק ב', index: 8, label: 'מקום שני',
+            book: book,
+            ref: 'פרק ב',
+            index: 8,
+            label: 'מקום שני',
           );
           final excluded = [
             TextBook(title: book.title, id: 12),
             TextBook(
-              title: book.title, id: 11, source: BookSource.attached('fixture'),
+              title: book.title,
+              id: 11,
+              source: BookSource.attached('fixture'),
             ),
             TextBook(title: book.title, id: 11, versionTitle: 'מהדורה אחרת'),
             PdfBook(title: book.title, id: 11, path: '/fixture/book.pdf'),
           ];
+          var opened = 0;
           final harness = await _mount(
             tester,
             width: width,
             appearance: appearance,
             bookmarks: [
-              first, second,
+              first,
+              second,
               for (var i = 0; i < excluded.length; i++)
                 Bookmark(
-                  book: excluded[i], ref: 'אחר', index: 3, label: 'מוחרג $i',
+                  book: excluded[i],
+                  ref: 'אחר',
+                  index: 3,
+                  label: 'מוחרג $i',
                 ),
             ],
             child: BookmarkView(
               bookFilter: book,
               closeOnOpen: false,
+              onOpened: () => opened++,
               autofocusSearch: false,
             ),
           );
@@ -230,8 +244,10 @@ void main() {
           for (var i = 0; i < excluded.length; i++) {
             expect(find.text('מוחרג $i'), findsNothing);
           }
-          expect(tester.widget<EditableText>(_searchField()).focusNode.hasFocus,
-              isFalse);
+          expect(
+            tester.widget<EditableText>(_searchField()).focusNode.hasFocus,
+            isFalse,
+          );
           await tester.tap(_row('מקום שני'));
           await tester.pump();
           expect(find.byKey(const ValueKey('reader-route')), findsOneWidget);
@@ -243,6 +259,7 @@ void main() {
           expect(tab.highlightWhenVisibleLine, 8);
           expect(event.targetTitle, 'פרק ב');
           expect(event.navigateToPositionIfReused, isTrue);
+          expect(opened, 1);
           expect(tester.takeException(), isNull);
         },
       );
@@ -257,7 +274,9 @@ void main() {
         Bookmark(book: book, ref: 'עמוד ז', index: 7, label: 'דף מסומן'),
       ],
       child: BookmarkView(
-        bookFilter: book, closeOnOpen: false, autofocusSearch: false,
+        bookFilter: book,
+        closeOnOpen: false,
+        autofocusSearch: false,
       ),
     );
     await tester.tap(_row('דף מסומן'));
@@ -274,13 +293,18 @@ void main() {
   testWidgets('דיאלוג הסימניות הקיים נסגר בלי לסגור את הקורא', (tester) async {
     final book = TextBook(title: 'ספר', id: 31);
     final bookmark = Bookmark(
-      book: book, ref: 'מקום', index: 4, label: 'לפתיחה',
+      book: book,
+      ref: 'מקום',
+      index: 4,
+      label: 'לפתיחה',
     );
     final harness = await _mount(
       tester,
       bookmarks: [bookmark],
       child: BookmarkView(
-        bookFilter: book, closeOnOpen: false, autofocusSearch: false,
+        bookFilter: book,
+        closeOnOpen: false,
+        autofocusSearch: false,
       ),
     );
     showDialog<void>(
@@ -290,7 +314,10 @@ void main() {
     await tester.pumpAndSettle();
     final dialog = find.byType(BookmarksDialog);
     expect(dialog, findsOneWidget);
-    final editable = find.descendant(of: dialog, matching: find.byType(EditableText));
+    final editable = find.descendant(
+      of: dialog,
+      matching: find.byType(EditableText),
+    );
     expect(tester.widget<EditableText>(editable).focusNode.hasFocus, isTrue);
     await tester.tap(_row('לפתיחה', within: dialog));
     await tester.pumpAndSettle();
@@ -300,7 +327,9 @@ void main() {
     expect(harness.tabs.events, hasLength(1));
   });
 
-  testWidgets('החלפת זהות ספר מנקה סינון ושומרת סימניות של הספר החדש', (tester) async {
+  testWidgets('החלפת זהות ספר מנקה סינון ושומרת סימניות של הספר החדש', (
+    tester,
+  ) async {
     final first = TextBook(title: 'אותו שם', id: 41);
     final second = TextBook(title: 'אותו שם', id: 42);
     final filter = ValueNotifier<Book>(first);
@@ -314,7 +343,9 @@ void main() {
       child: ValueListenableBuilder<Book>(
         valueListenable: filter,
         builder: (_, book, child) => BookmarkView(
-          bookFilter: book, closeOnOpen: false, autofocusSearch: false,
+          bookFilter: book,
+        closeOnOpen: false,
+        autofocusSearch: false,
         ),
       ),
     );
@@ -328,19 +359,28 @@ void main() {
     expect(find.text('ראשון'), findsNothing);
   });
 
-  testWidgets('עריכת תיאור בחלונית נשמרת דרך מאגר הסימניות הקיים', (tester) async {
+  testWidgets('עריכת תיאור בחלונית נשמרת דרך מאגר הסימניות הקיים', (
+    tester,
+  ) async {
     final book = TextBook(
-      title: 'ספר מצורף', id: 51,
-      source: BookSource.attached('notes'), versionTitle: 'מהדורה א',
+      title: 'ספר מצורף',
+      id: 51,
+      source: BookSource.attached('notes'),
+      versionTitle: 'מהדורה א',
     );
     final bookmark = Bookmark(
-      book: book, ref: 'פרק א', index: 6, label: 'תיאור קודם',
+      book: book,
+      ref: 'פרק א',
+      index: 6,
+      label: 'תיאור קודם',
     );
     final harness = await _mount(
       tester,
       bookmarks: [bookmark],
       child: BookmarkView(
-        bookFilter: book, closeOnOpen: false, autofocusSearch: false,
+        bookFilter: book,
+        closeOnOpen: false,
+        autofocusSearch: false,
       ),
     );
     final list = tester.widget<ItemsListView>(find.byType(ItemsListView));
@@ -373,7 +413,9 @@ void main() {
     expect(harness.navigator.currentState!.canPop(), isTrue);
   });
 
-  testWidgets('צומת חיפוש חיצוני ניתן להחלפה ונשאר בבעלות המארח', (tester) async {
+  testWidgets('צומת חיפוש חיצוני ניתן להחלפה ונשאר בבעלות המארח', (
+    tester,
+  ) async {
     final first = FocusNode(debugLabel: 'first');
     final second = FocusNode(debugLabel: 'second');
     final current = ValueNotifier(first);

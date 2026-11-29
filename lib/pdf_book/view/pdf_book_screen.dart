@@ -4888,7 +4888,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               (
                 icon: FluentIcons.bookmark_multiple_24_regular,
                 iconFilled: FluentIcons.bookmark_multiple_24_filled,
-                label: 'סימניות',
+                label: context.settingsText('סימניות'),
               ),
             ],
           ),
@@ -4977,6 +4977,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                 BookmarkView(
                   bookFilter: widget.tab.book,
                   closeOnOpen: false,
+                  onOpened: () {
+                    if (mounted && !_leftPaneUsesPushLayout) {
+                      _setLeftPaneVisibility(false);
+                    }
+                  },
                   searchFocusNode: _bookmarksSearchFocusNode,
                   autofocusSearch: false,
                 ),

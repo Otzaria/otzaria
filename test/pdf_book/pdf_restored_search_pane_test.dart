@@ -343,7 +343,7 @@ void main() {
     testWidgets('סימניות PDF: מעבר ראשון מניווט לסימניות ברוחב $width', (
       tester,
     ) async {
-      await openRestored(
+      final tab = await openRestored(
         tester,
         '',
         width: width,
@@ -369,6 +369,9 @@ void main() {
         await tester.pump();
         expect(bookmarksFocus(tester).hasFocus, isTrue);
       }
+      tester.widget<BookmarkView>(find.byType(BookmarkView)).onOpened!();
+      await settle(tester, 8);
+      expect(tab.showLeftPane.value, width >= 600);
     });
   }
 
