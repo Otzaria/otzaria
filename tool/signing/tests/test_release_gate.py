@@ -505,6 +505,34 @@ class PureChecksTest(unittest.TestCase):
         self.assertEqual(got, {"authenticode": {"WINDOWS-ANY"}, "rpm": {"LINUX-RPM-ANY"}, "apk-v2-v3": {"ANDROID-APK"}, "codesign": set()})
         self.assertIn(("android", "apk"), calls, "an APK is checked against the APK entries only, not the AAB or Play keys")
 
+    def test_the_gate_command_passes_every_workflow_argument_through(self):
+        import contextlib
+        import io
+
+        captured = {}
+
+        def fake_run_gate(**params):
+            captured.update(params)
+            return 0, ["release gate (enforce mode): 0 finding(s), publication allowed"]
+
+        class RecordingGitHub:
+            def __init__(self, repository, release_id, **kwargs):
+                captured["github_args"] = (repository, release_id, kwargs)
+
+        argv = ["gate", "--repository", REPO, "--release-id", "42", "--tag", TAG, "--trigger-commit", TRIGGER,
+                "--source-commit", SOURCE, "--run-id", RUN, "--ref", REF, "--records", "a", "b", "--mode", "enforce",
+                "--signing-enabled", "false", "--validation", "true", "--windows-arm64", "false", "--repository-id", REPO_ID,
+                "--run-attempt", "3", "--bundle-dir", "bundles", "--trusted-root", "root.jsonl", "--verified-out", "v.json",
+                "--workflow-path", ".github/workflows/x.yml", "--required-records", "a", "b"]
+        with patch.object(release_cli, "run_gate", fake_run_gate), patch("signing.release.github_api.GitHub", RecordingGitHub),                 contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(release_cli.main(argv), 0)
+        self.assertEqual(captured["github_args"][:2], (REPO, "42"))
+        self.assertEqual({k: str(v) for k, v in captured["github_args"][2].items()}, {"bundle_dir": "bundles", "trusted_root": "root.jsonl"})
+        self.assertEqual((captured["validation"], captured["signing_enabled"], captured["windows_arm64"]), (True, False, False))
+        self.assertEqual((captured["repository_id"], captured["run_attempt"], captured["workflow_path"]), (REPO_ID, 3, ".github/workflows/x.yml"))
+        self.assertEqual((captured["mode"], captured["required_records"], str(captured["verified_out"])), ("enforce", ["a", "b"], "v.json"))
+        self.assertEqual(captured["native_fingerprints"], {}, "a validation run cannot know its per-job throw-away signers")
+
     def test_decide_escapes_annotation_injection(self):
         evil = G.Finding("x", "100% bad\n::error::forged line\r")
         allowed, lines = G.decide([evil], "enforce")

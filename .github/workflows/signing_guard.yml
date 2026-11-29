@@ -103,9 +103,9 @@ jobs:
           gh --version | head -1
           gpg --version | head -1 || echo "gpg missing: its tests are skipped"
           openssl version || true
-      # test-only: the remote-provider stand-in signs with a throw-away RSA key
+      # test-only: the remote-provider stand-in signs with a throw-away RSA key; the workflow tests read the YAML
       - name: Install the test dependencies
-        run: python -m pip install "cryptography==50.0.2"
+        run: python -m pip install "cryptography==50.0.2" "PyYAML==6.0.2"
       - name: Unit and key-script tests
         shell: bash
         env:
@@ -139,7 +139,7 @@ jobs:
           gpg --version | head -1 || echo "gpg missing: its tests are skipped"
           openssl version || true
       - name: Install the test dependencies
-        run: python -m pip install "cryptography==50.0.2"
+        run: python -m pip install "cryptography==50.0.2" "PyYAML==6.0.2"
       - name: Unit and key-script tests
         shell: bash   # Git Bash on Windows: the scripts are bash, and its PATH carries gpg/openssl
         env:
