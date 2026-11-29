@@ -13,6 +13,7 @@ import 'package:otzaria/plugins/services/plugin_highlight_reveal_service.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/hadran_spacing.dart';
 import 'package:otzaria/text_book/utils/reading_layout.dart';
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -102,6 +103,7 @@ final RegExp _leadingBlockElement = RegExp(
 /// גם שורה ארוכה מאוד: כבלוק היא מוצגת במקטעים ([LongLineChunks]).
 bool isReaderBlockLine(String rawLine) =>
     rawLine.length > kLongLineMinChars ||
+    isStandaloneHadran(rawLine) ||
     isAlignedBlockLine(rawLine) ||
     rawLine.contains(kMarkdownBlockClass) ||
     (rawLine.contains('<') &&
