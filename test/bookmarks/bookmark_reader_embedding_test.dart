@@ -344,8 +344,8 @@ void main() {
         valueListenable: filter,
         builder: (_, book, child) => BookmarkView(
           bookFilter: book,
-        closeOnOpen: false,
-        autofocusSearch: false,
+          closeOnOpen: false,
+          autofocusSearch: false,
         ),
       ),
     );
