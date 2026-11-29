@@ -7531,7 +7531,7 @@
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "owner": "worker_a",
@@ -7646,63 +7646,8 @@
           "attempt": 1
         }
       ],
-      "pending": [
-        {
-          "id": 46300743350,
-          "workflow_id": 408657591,
-          "name": "Reporting QA",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46300743140,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46300743123,
-          "workflow_id": 434462650,
-          "name": "Signing Native Smoke",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46300743112,
-          "workflow_id": 434478326,
-          "name": "Signing Real Artifacts Smoke",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46300743049,
-          "workflow_id": 434454107,
-          "name": "Signing Guard",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46300743048,
-          "workflow_id": 331402411,
-          "name": "Windows WebView2 Smoke",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        }
-      ],
-      "bad": [],
+      "pending": false,
+      "bad": false,
       "files": [
         "docs/plugin-sdk/spec.json",
         "lib/app_scope/external_activation_service.dart",
@@ -7806,6 +7751,37 @@
         ],
         "builtin_retry": "plugin_system_database_groups_test.dart two blocs sharing a repository failed initially; 26/26 passed built-in retry. Title-bar feature cases passed before retry.",
         "status": "Draft; Windows build/tests, Analyze and QA passed; remaining shards pending"
+      },
+      "ready_observation": {
+        "as_of": "2026-11-29 19:52:21 UTC",
+        "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+        "state": "open",
+        "draft": false,
+        "merged": false,
+        "mergeable": true,
+        "checks": {
+          "total": 44,
+          "success": 41,
+          "skipped": 3
+        },
+        "workflows_success": 10,
+        "feature_cases_passed_first_attempt": 54,
+        "builtin_retries": [
+          {
+            "shard": 0,
+            "file": "plugin_system_database_groups_test.dart",
+            "rerun_cases_passed": 26
+          },
+          {
+            "shard": 3,
+            "files": [
+              "find_ref_personal_books",
+              "printing_screen_divine_names"
+            ],
+            "rerun_cases_passed": 34
+          }
+        ],
+        "source": "worker_a actual CI logs plus root fresh PR metadata; no full-suite first-attempt claim"
       }
     },
     {
@@ -7813,7 +7789,7 @@
       "number": 6326,
       "title": "דיווח: הצעת יעד מדויק לקישור מתוך המקור שבו הופיע",
       "url": "https://github.com/Otzaria/otzaria/pull/6326",
-      "head": "816877266ec470a5e4826abb02c19d85fbef0412",
+      "head": "892a0cd09e2e4d8ed16f3d62820b9e2d99709fb4",
       "branch": "codex/4614-link-target-report-wip",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -8125,7 +8101,8 @@
         {
           "head": "18408cab7c55b7656de2c72ce3a9a0761c59616e",
           "recorded_at": "2026-11-29 19:41:24 UTC"
-        }
+        },
+        "816877266ec470a5e4826abb02c19d85fbef0412"
       ],
       "validation_history": [
         {
@@ -8203,6 +8180,11 @@
           ]
         },
         "status": "Draft; targeted repair and peer review in progress"
+      },
+      "external_delta_latest": {
+        "as_of": "2026-11-29 19:48:59 UTC",
+        "head": "892a0cd09e2e4d8ed16f3d62820b9e2d99709fb4",
+        "status": "Fresh metadata drift detected; worker_b notified to inspect and preserve external change. Previous816 QA failure is historical."
       }
     },
     {
@@ -8341,6 +8323,38 @@
       ],
       "pending": [],
       "bad": []
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6333,
+      "title": "ספרייה ומפרשים: קבוצת גאונים עצמאית (#6237)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6333",
+      "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
+      "branch": "codex/6237-geonim-era",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "owner": "worker_a",
+      "related_issues": [
+        6237
+      ],
+      "scope": "Separate Geonim group across application consumers including library category chip. Coordinated with website333 and library1746; no within-period chronology6002 claim.",
+      "review": "Two clean peer reviews; 20 feature files plus3 isolated support files",
+      "dependencies": [
+        "Otzaria/Otzaria_Website#333",
+        "Otzaria/otzaria-library#1746"
+      ],
+      "support_commits": [
+        "f571a5e93806ed4715e2df907a43a04f400abed2"
+      ],
+      "validation": {
+        "new_cases_prepared": 23,
+        "status": "Actual current-head CI pending; no local Flutter execution"
+      },
+      "files": 23,
+      "pending": true
     }
   ],
   "initial_issue_snapshot": [
@@ -15359,9 +15373,9 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 19:48:32 UTC",
-    "managed_total": 61,
-    "open_ready": 38,
+    "as_of": "2026-11-29 19:52:21 UTC",
+    "managed_total": 62,
+    "open_ready": 39,
     "open_draft": 4,
     "merged": 12,
     "closed_without_merge": 7,
@@ -15378,13 +15392,13 @@
       },
       {
         "repo": "Otzaria/otzaria",
-        "number": 6325,
-        "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397"
+        "number": 6326,
+        "head": "892a0cd09e2e4d8ed16f3d62820b9e2d99709fb4"
       },
       {
         "repo": "Otzaria/otzaria",
-        "number": 6326,
-        "head": "816877266ec470a5e4826abb02c19d85fbef0412"
+        "number": 6333,
+        "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48"
       }
     ],
     "no_configured_checks": [
@@ -15766,6 +15780,12 @@
       "review": "C lifecycle review requested",
       "local_execution_claimed": false,
       "head_prefix": "af7616b3"
+    },
+    "worker_a_3200": {
+      "issue": 3200,
+      "status": "Claimed after open/unassigned/no explicit existing PR coverage; examining authorized PDF export under Safe mode",
+      "owner": "worker_a",
+      "as_of": "2026-11-29 19:52:21 UTC"
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
@@ -22630,13 +22650,21 @@
     "method": "Latest perworkflow_id+event, created_at desc thenid desc; actual-job proof retained separately. No reruns."
   },
   "latest_file_coverage": {
-    "as_of": "2026-11-29 19:31:09 UTC",
-    "full_inventory_as_of": "2026-11-29 19:31:09 UTC",
-    "count": 86,
-    "repo": "Otzaria/otzaria",
-    "evidence_path": "docs/issue-evidence/batch-20261129/pr-file-coverage-live.json",
-    "evidence_branch": "codex/evidence-recovery-20261129-094923",
-    "errors": []
+    "app": {
+      "as_of": "2026-11-29 19:49:34 UTC",
+      "count": 89,
+      "path": "docs/issue-evidence/batch-20261129/pr-file-coverage-live.json"
+    },
+    "website": {
+      "as_of": "2026-11-29 19:49:34 UTC",
+      "count": 17,
+      "path": "docs/issue-evidence/batch-20261129/pr-file-coverage-website-live.json"
+    },
+    "library": {
+      "as_of": "2026-11-29 19:49:34 UTC",
+      "count": 10,
+      "path": "docs/issue-evidence/batch-20261129/pr-file-coverage-library-live.json"
+    }
   },
   "coordinated_remaining_scope": {
     "source_relations": {
@@ -22728,6 +22756,11 @@
       "head": "843437a58b46925a6f43fabf7f71077d814eab35",
       "status": "covered_open_pr",
       "verified_by": "Worker C, including live_tip"
+    },
+    "2083_download_progress": {
+      "pr": 6332,
+      "head": "822dcc5f4de238c5599dc931ba223d4b7ea17cd3",
+      "status": "Candidate scope download progress and cancellation; worker_c verifying; Zstd not inferred"
     }
   },
   "capability_discovery": {
@@ -22919,5 +22952,9 @@
     "count": 15,
     "errors": [],
     "evidence_path": "docs/issue-evidence/batch-20261129/pr-file-coverage-website-live.json"
+  },
+  "latest_executor_probe": {
+    "as_of": "2026-11-29 19:50 UTC",
+    "result": "No usable execution environment; no local runtime claims"
   }
 }
