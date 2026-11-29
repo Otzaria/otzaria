@@ -1,0 +1,258 @@
+{
+  "recordedAt": "2026-11-29 23:19:48 UTC",
+  "engine_6351": {
+    "issue": 6351,
+    "repository": "Otzaria/otzaria_search_engine",
+    "base": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
+    "status": "peer_reviewed_unexecuted_patch_publication_blocked",
+    "preparedRustTests": 28,
+    "localExecution": false,
+    "engineCI": false,
+    "publicationBlocked": {
+      "http": 403,
+      "operation": "github_create_blob",
+      "message": "Resource not accessible by integration"
+    },
+    "evidenceCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+    "patchPath": "docs/issue-evidence/batch-20261129/worker-a-6351.patch",
+    "manifestPath": "docs/issue-evidence/batch-20261129/worker-a-6351-patch.json",
+    "reviews": {
+      "worker_b": {
+        "reviewedCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+        "scope": "Planner, bounded enumeration, normalized option keys, OrderedWindow/scorer and query/scope integration.",
+        "result": "Clean after two concrete findings were fixed. No Rust execution."
+      },
+      "worker_c": {
+        "reviewedCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+        "scope": "Matcher, display highlight, two API entries, snippets; final normalization delta, PDF threshold and negative alternative regressions.",
+        "result": "Clean after adding direct PDF API coverage. No Rust execution."
+      }
+    },
+    "next": "Engine write authorization is required before publication and execution in its existing CI. Continue other eligible issues."
+  },
+  "active_6347": {
+    "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+    "status": "draft_ci_green_explicit_qa_hold",
+    "verifiedAt": "2026-11-29 23:19:48 UTC",
+    "workflows": 15,
+    "checkRuns": {
+      "success": 57,
+      "skipped": 3,
+      "pending": 0,
+      "bad": 0
+    },
+    "featureCases": 74,
+    "macosJob": 141513447400,
+    "knownRetry": {
+      "shard": 0,
+      "job": 141512555277,
+      "run": 46315721332,
+      "path": "test/printing/printing_screen_divine_names_test.dart",
+      "test": "ברירת המחדל ככתבם; שינוי בהדפסה בלבד, ההגדרה לא משתנה",
+      "failure": "Expected contains בראשית ברא אלקים; actual בראשית ברא אלהים / ויאמר יקוק, line155",
+      "retry": "built-in isolated rerun; all4 in the file passed",
+      "featureCases": "21 feature-dialog cases in shard0 passed on the initial run; otherfeaturefiles also initial"
+    },
+    "requiredBeforeReady": {
+      "source": "https://github.com/Otzaria/otzaria/pull/6347#issuecomment-7262988862",
+      "mergeTree": [
+        6282,
+        6220,
+        5740,
+        3036,
+        2788
+      ],
+      "visual": "Before/after screenshots or manual UI validation",
+      "satisfied": false
+    }
+  },
+  "active_6358": {
+    "issue": 6328,
+    "pr": 6358,
+    "url": "https://github.com/Otzaria/otzaria/pull/6358",
+    "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+    "tree": "b3b0dc2fe91bd12e9f97ead538c83eecc1bb901d",
+    "base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
+    "entries": [
+      {
+        "path": "lib/text_book/view/selection/selected_text_print.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "3f78e99b90d9a640ad79e7bd1363b9f36f746914"
+      },
+      {
+        "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "fadacb97397140437346073c2e9dbe9c22bf21b3"
+      },
+      {
+        "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "f5081d2133f4afe7c1070a2d0d903aef3506ed2e"
+      },
+      {
+        "path": "lib/core/messages/pdf_messages.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "d1d7171492ae9d6eb2ad271bf2a216468fad1c5b"
+      },
+      {
+        "path": "lib/settings/l10n/settings_en.arb",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "1aaae3492f9f70ed1ce36a4d47a76e5072bbbddb"
+      },
+      {
+        "path": "lib/settings/l10n/settings_catalogs.g.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "3b53c423cbe26935b6228ca6494402acec1c4c14"
+      },
+      {
+        "path": "test/text_book/view/selection/selected_text_print_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "bbb42059c2431acd149809b4e0a699c2f3290368"
+      },
+      {
+        "path": "test/text_book/view/selection/selected_text_print_reader_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "a2b995ed29ba1283b0061e3ba10004c88a774d8b"
+      },
+      {
+        "path": "test/printing/printing_screen_export_profile_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "5f4291f66b0c364cdac0bea3f9870f8d5b4f1cf3"
+      }
+    ],
+    "branch": "codex/wip-6328-print-selected-excerpt",
+    "validation": {
+      "flutterRun": 46317179003,
+      "allJobs": "success",
+      "qaRun": 46317179039,
+      "qaJob": 141517417818,
+      "qaTests": "846 passed +1skip",
+      "qaFailure": "formatter5files",
+      "review": "B clean static review; exact blob prefixes match CI output"
+    },
+    "support": "f4bdfd8e353acaed169c5227c33b07343750d637",
+    "status": "draft_waiting_current_head_ci",
+    "published_at": "2026-11-29T22:19:51Z",
+    "preparedCases": 32,
+    "reviews": {
+      "productionAndPdfWord": "C clean",
+      "captureAndReaderFixtures": "B clean",
+      "subtypeFinders": "C clean"
+    },
+    "overlap": "100-PR snapshot 22:15:40; numeric coverage fresh empty before publication; relevant hunks read including 6356 delta. 15 output fixtures have canonical base blob, new ARB keys do not collide with inspected patches.",
+    "draft": true,
+    "candidate": {
+      "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+      "tree": "1ace72283a64db51b144e8aa73d298aff40d5bb9",
+      "entries": [
+        {
+          "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f8c5da75f43bb903416b3a5e168a075e70fc2320"
+        },
+        {
+          "path": "lib/text_book/view/selection/selected_text_print.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5d321cc6b02d5a543655328599b88d83628ac494"
+        },
+        {
+          "path": "test/printing/printing_screen_export_profile_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "cf12271a580abbe98ed0c6dd229d7da296034619"
+        },
+        {
+          "path": "test/text_book/view/selection/selected_text_print_reader_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "33e14736c7d6a896d6ad83dc16363b8746065b78"
+        },
+        {
+          "path": "test/text_book/view/selection/selected_text_print_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "0c0d810829c3da0fedc72d425e905747025d6981"
+        }
+      ]
+    },
+    "refUpdateError": "GitHub GraphQL updateRefs server/twirp errors; live head remains61be, no approval rejection.",
+    "formatCommit": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+    "previousFlutter": {
+      "head": "61be84ba65d377daf41fef6a32565c86bde520ad",
+      "run": 46317179003,
+      "result": "success"
+    },
+    "currentQA": {
+      "run": 46320301597,
+      "result": "success"
+    },
+    "currentFlutter": {
+      "run": 46320301599,
+      "status": "queued"
+    },
+    "localExecution": false
+  },
+  "covered_4922": {
+    "status": "externally_owned_and_covered_by_open_pr",
+    "issue": "https://github.com/Otzaria/otzaria/issues/4922",
+    "evidence": "https://github.com/Otzaria/otzaria/issues/4922",
+    "finding": "Exact Q124715492 biography supplied in v0.3.1. Burial has conflicting cached sources; family+Hamichlol specify Ponevezh. Six teacher/student relations are family testimony, not independently verified by audit; preserve existing relations unless evidence rejects them.",
+    "next": "No duplicate work. App delivery still requires the external biography package release; no release or local validation by this worker.",
+    "assignee": "Y-PLONI",
+    "verifiedAt": "2026-11-29 23:19:48 UTC",
+    "coverage": {
+      "repository": "Otzaria/toldot-gedolei-yisrael",
+      "pr": 4,
+      "head": "2d4cc8b25b448b5d4948a151e0a6997af8d35737",
+      "state": "open",
+      "draft": false,
+      "url": "https://github.com/Otzaria/toldot-gedolei-yisrael/pull/4"
+    }
+  },
+  "covered_2877": {
+    "status": "externally_covered_author_display",
+    "evidence": "https://github.com/Otzaria/otzaria/issues/2877#issuecomment-7247020873",
+    "finding": "The external coordinated PRs provide verified displayDetails and full names/years on demand, preserving catalog author identities and biography links. This records the author-display scope, not completion of every editorial migration in the broad issue.",
+    "verifiedAt": "2026-11-29 23:19:48 UTC",
+    "coverage": [
+      {
+        "repository": "Otzaria/otzaria-library",
+        "pr": 1823,
+        "head": "3b73569ca0283fcd64c5e76ca35ebe3fb4d880eb",
+        "url": "https://github.com/Otzaria/otzaria-library/pull/1823"
+      },
+      {
+        "repository": "Otzaria/otzaria",
+        "pr": 6363,
+        "head": "45f984b366fb6f0f217f58322357091cdc8b84f4",
+        "url": "https://github.com/Otzaria/otzaria/pull/6363"
+      }
+    ],
+    "next": "Do not duplicate the author-data or display implementation."
+  },
+  "next_4449": {
+    "issue": "https://github.com/Otzaria/otzaria/issues/4449",
+    "status": "claimed_preparing_optional_bookshelf_view",
+    "assignee": "yom-chadash",
+    "claimedAt": "2026-11-29T23:17:19Z",
+    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "evidence": [
+      "https://github.com/Otzaria/otzaria/issues/4449",
+      "https://github.com/Otzaria/otzaria/issues/4449#issuecomment-6711769665"
+    ],
+    "scope": "Optional bookshelf/spine presentation using the existing library settings and book-card interaction contracts. Existing grid/list defaults, identity, preview/open, selection and keyboard behavior remain.",
+    "preflight": "Open and unassigned immediately before the claim. No open app PR with the issue number or exact bookshelf phrase; numeric library#1777 is unrelated.",
+    "next": "Read remaining settings/UI callers, map overlaps, implement with existing design tokens, peer review and actual CI."
+  }
+}
