@@ -219,12 +219,12 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
     final created = <OpenedTab>[];
     var published = false;
     try {
-      if (emit.isDone) {
+      if (isClosed || emit.isDone) {
         result = SharedWorkspaceImportResult.cancelled;
         return;
       }
       final catalog = await sharedWorkspaceCatalogLoader();
-      if (emit.isDone) {
+      if (isClosed || emit.isDone) {
         result = SharedWorkspaceImportResult.cancelled;
         return;
       }
@@ -259,7 +259,7 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
       );
       final saved = await _repository.mutateWorkspaces((current) {
         // The list-store may have queued this write behind another window.
-        if (!catalog.isCurrent || emit.isDone) {
+        if (!catalog.isCurrent || isClosed || emit.isDone) {
           throw const _SharedWorkspaceImportChanged();
         }
         final names = current.map((item) => item.name).toSet();
@@ -271,12 +271,12 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
         return [...current, workspace.copyWith(name: name)];
       });
       published = true;
-      if (!emit.isDone) {
+      if (!isClosed && !emit.isDone) {
         emit(state.copyWith(workspaces: saved, clearError: true));
       }
       result = SharedWorkspaceImportResult.created;
     } on _SharedWorkspaceImportChanged {
-      result = emit.isDone
+      result = isClosed || emit.isDone
           ? SharedWorkspaceImportResult.cancelled
           : SharedWorkspaceImportResult.catalogChanged;
     } catch (_) {

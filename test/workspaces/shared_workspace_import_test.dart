@@ -348,13 +348,48 @@ void main() {
       );
     });
     final pending = _import(bloc, _link(), identity);
+    Future<void>? closing;
     try {
       await entered.future;
-      await bloc.close();
+      closing = bloc.close();
+      expect(bloc.isClosed, isTrue);
     } finally {
       release.complete();
+      if (closing != null) await closing;
     }
     expect(await pending, SharedWorkspaceImportResult.cancelled);
     expect(repository.mutations, 0);
+  });
+
+  test('closing while the import write is queued cancels before publication', () async {
+    final repository = _repository();
+    final identity = Object();
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    repository.beforeApply = () async {
+      entered.complete();
+      await release.future;
+    };
+    final bloc = await _start(
+      repository,
+      () async => SharedWorkspaceCatalog(
+        identity: identity,
+        books: _books(),
+        isCurrent: () => true,
+      ),
+    );
+    final pending = _import(bloc, _link(), identity);
+    Future<void>? closing;
+    try {
+      await entered.future;
+      closing = bloc.close();
+      expect(bloc.isClosed, isTrue);
+    } finally {
+      release.complete();
+      if (closing != null) await closing;
+    }
+    expect(await pending, SharedWorkspaceImportResult.cancelled);
+    expect(repository.mutations, 0);
+    expect(repository.workspaces.length, 1);
   });
 }
