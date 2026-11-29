@@ -31,6 +31,7 @@ import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
+import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
 import 'package:otzaria/widgets/dialogs/input_dialog.dart';
@@ -657,6 +658,7 @@ class _MenuItem {
   final bool isHeader;
 
   bool get isDrill => onDrill != null;
+  bool get isEnabled => onTap != null || onToggle != null || onDrill != null;
 
   const _MenuItem({
     required this.label,
@@ -958,7 +960,7 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
 
   List<int> _selectableIndices(List<_MenuItem> items) => [
     for (var i = 0; i < items.length; i++)
-      if (!items[i].isHeader) i,
+      if (items[i].isEnabled) i,
   ];
 
   void moveHighlight(int delta) {
@@ -988,11 +990,18 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
     final items = _currentItems();
     if (_highlight < 0 || _highlight >= items.length) return;
     final item = items[_highlight];
-    item.onToggle?.call(!(item.check ?? false));
+    if (item.onToggle != null) {
+      item.onToggle!(!(item.check ?? false));
+    } else {
+      item.onTap?.call();
+    }
   }
 
   void _scrollToHighlight() {
-    if (!_scrollController.hasClients) return;
+    if (!_scrollController.hasClients ||
+        _highlight == _currentItems().length - 1) {
+      return;
+    }
     final target = _highlight * _rowHeight;
     final min = _scrollController.position.minScrollExtent;
     final max = _scrollController.position.maxScrollExtent;
@@ -1006,7 +1015,26 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
 
   // ── בניית הפריטים לפי המצב ────────────────────────────────────────────────
 
-  List<_MenuItem> _currentItems() {
+  bool get _canSaveCurrent =>
+      _dimensionPart.isNotEmpty ||
+      (_categoryPart.isNotEmpty && !_categoryPart.contains('/'));
+
+  // פעולת השמירה היא השורה האחרונה בניווט המקלדת, אך מוצגת מחוץ לרשימה
+  // הנגללת כדי להישאר זמינה גם בסינון, בתוך תיקייה ובזמן טעינת העץ.
+  List<_MenuItem> _currentItems() => [
+    ..._currentContentItems(),
+    _MenuItem(
+      label: context.settingsText('שמור את הבחירה הנוכחית…'),
+      subtitle: _canSaveCurrent
+          ? ''
+          : context.settingsText('בחרו ספרים או מסנן כדי לשמור קבוצה בשם'),
+      icon: FluentIcons.save_24_regular,
+      check: null,
+      onTap: _canSaveCurrent ? widget.onSaveCurrent : null,
+    ),
+  ];
+
+  List<_MenuItem> _currentContentItems() {
     if (_hasActiveSearch) {
       return widget.tree == null ? const [] : _searchItems();
     }
@@ -1107,9 +1135,7 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
   List<_MenuItem> _rootItems() {
     final categoryPart = _categoryPart;
     // "נקה הכל" מוצג רק כשיש צמצום כלשהו (קטגוריה או ממד).
-    final isEverything =
-        (categoryPart.isEmpty || categoryPart.contains('/')) &&
-        _dimensionPart.isEmpty;
+    final isEverything = !_canSaveCurrent;
     // התיבה משקפת את חלק הקטגוריות בלבד, בעקביות עם התיקיות שבמסך הפנימי:
     // סט ריק = לא מסומן (אף שחיפוש בלי שום סינון עדיין רץ על הכול).
     final hasAllCategories = categoryPart.contains('/');
@@ -1148,17 +1174,10 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
           check: _selection.contains(FacetHelper.buildEraFacet(era)),
           onToggle: (v) => _toggleDimension(FacetHelper.buildEraFacet(era), v),
         ),
-      if (widget.savedScopes.isNotEmpty || !isEverything)
+      if (widget.savedScopes.isNotEmpty)
         _MenuItem.header(context.settingsText('היקפים שמורים')),
       for (final scope in widget.savedScopes)
         _savedScopeItem(scope, canUpdate: !isEverything),
-      if (!isEverything)
-        _MenuItem(
-          label: context.settingsText('שמור את הבחירה הנוכחית…'),
-          icon: FluentIcons.save_24_regular,
-          check: null,
-          onTap: widget.onSaveCurrent,
-        ),
     ];
   }
 
@@ -1234,6 +1253,7 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
   @override
   Widget build(BuildContext context) {
     final items = _currentItems();
+    final contentCount = items.length - 1;
     final waitingForTree =
         (_hasActiveSearch || _view != _View.root) && widget.tree == null;
     final waitingForBaseBooks =
@@ -1257,17 +1277,19 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
           Flexible(
             child: waitingForTree || waitingForBaseBooks
                 ? const Center(child: CircularProgressIndicator())
-                : items.isEmpty
+                : contentCount == 0
                 ? _buildEmpty(context)
                 : SuperListView.builder(
                     controller: _scrollController,
                     shrinkWrap: true,
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    itemCount: items.length,
+                    itemCount: contentCount,
                     itemBuilder: (context, index) =>
                         _buildRow(context, items[index], index),
                   ),
           ),
+          const Divider(height: 1),
+          _buildRow(context, items.last, contentCount, isFooter: true),
         ],
       ),
     );
@@ -1368,7 +1390,12 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
     );
   }
 
-  Widget _buildRow(BuildContext context, _MenuItem item, int index) {
+  Widget _buildRow(
+    BuildContext context,
+    _MenuItem item,
+    int index, {
+    bool isFooter = false,
+  }) {
     if (item.isHeader) return _buildSectionHeader(context, item.label);
     final colorScheme = Theme.of(context).colorScheme;
     final highlighted = index == _highlight;
@@ -1376,7 +1403,9 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
         item.icon == FluentIcons.folder_24_regular ||
         item.icon == FluentIcons.library_24_regular ||
         item.icon == OtzariaIcons.book_star_24_regular;
-    final iconColor = isFolder
+    final iconColor = !item.isEnabled
+        ? Theme.of(context).disabledColor
+        : isFolder
         ? colorScheme.primary
         : colorScheme.onSurfaceVariant;
 
@@ -1392,9 +1421,9 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
 
     // במגע אין hover — "רק" מוצג תמיד; בעכבר הוא נחשף בריחוף או בניווט מקלדת.
 
-    return InkWell(
+    final row = InkWell(
       canRequestFocus: false,
-      onTap: onRowTap,
+      onTap: item.isEnabled ? onRowTap : null,
       onHover: (hovering) {
         if (hovering) {
           _hoveredRow.value = index;
@@ -1403,7 +1432,11 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
         }
       },
       child: Container(
-        constraints: const BoxConstraints(minHeight: _rowHeight),
+        constraints: BoxConstraints(
+          minHeight: isFooter
+              ? math.max(_rowHeight, AppDensity.minTapTarget(context))
+              : _rowHeight,
+        ),
         decoration: highlighted
             ? BoxDecoration(color: AppSurfaces.focusedRow(colorScheme))
             : null,
@@ -1448,12 +1481,20 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
                 children: [
                   Text(
                     item.label,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: colorScheme.onSurface,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    style: isFooter
+                        ? Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: item.isEnabled
+                                ? colorScheme.onSurface
+                                : Theme.of(context).disabledColor,
+                          )
+                        : TextStyle(
+                            fontSize: 14,
+                            color: colorScheme.onSurface,
+                          ),
+                    maxLines: isFooter ? null : 1,
+                    overflow: isFooter
+                        ? TextOverflow.clip
+                        : TextOverflow.ellipsis,
                   ),
                   if (item.subtitle.isNotEmpty)
                     Text(
@@ -1461,8 +1502,10 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: isFooter ? null : 1,
+                      overflow: isFooter
+                          ? TextOverflow.clip
+                          : TextOverflow.ellipsis,
                     ),
                 ],
               ),
@@ -1524,5 +1567,8 @@ class _ScopeMenuPanelState extends State<_ScopeMenuPanel> {
         ),
       ),
     );
+    return isFooter
+        ? Semantics(button: true, enabled: item.isEnabled, child: row)
+        : row;
   }
 }
