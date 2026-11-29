@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 20:03:09 UTC",
+  "as_of_utc": "2026-11-29 20:08:15 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -5044,6 +5044,11 @@
           "signing_artifacts": 46302363060
         },
         "status": "Draft pending actual current-head CI"
+      },
+      "latest_flutter_job_observation": {
+        "as_of": "2026-11-29 20:07:06 UTC",
+        "source": "worker_c actual job inventory",
+        "status": "All applicable Flutter jobs and CI result success; two conditional native jobs skipped; collecting exact RPM/printing evidence before Ready"
       }
     },
     {
@@ -7519,6 +7524,11 @@
           "qa": 46301820092
         },
         "status": "Draft pending actual current-head CI; previous114 passing results are historical"
+      },
+      "latest_flutter_job_observation": {
+        "as_of": "2026-11-29 20:07:06 UTC",
+        "source": "worker_c actual job inventory",
+        "status": "All applicable Flutter jobs and CI result success; no evidence of workflow rerun; collecting exact feature/support evidence before Ready"
       }
     },
     {
@@ -8332,7 +8342,16 @@
         "status": "Actual current-head CI pending; no local Flutter execution"
       },
       "files": 23,
-      "pending": true
+      "pending": true,
+      "manager_latest_observation": {
+        "as_of": "2026-11-29 20:07:06 UTC",
+        "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
+        "source": "worker_a source and blob comparison",
+        "failure": "SDK spec check differs only for blockedKey attached-libraries-portable-migration because branch lacks shared CI support.",
+        "root_cause": "Independent printing support e464 is based on dev678, not on93e/4779; earlier assumption of inherited CI fixes was wrong.",
+        "repair": "Merge reviewed93e shared support (20 exact support blobs, no feature overlap) while preserving e464 and f571; gather active feature/QA results before publication",
+        "status": "Draft; patch preparation and peer review"
+      }
     },
     {
       "repo": "Otzaria/otzaria",
@@ -8363,7 +8382,18 @@
         "adapted_existing_cases": 1,
         "status": "Actual CI and package Analyze test evidence pending; no physical Windows device claim"
       },
-      "pending": true
+      "pending": true,
+      "manager_latest_observation": {
+        "as_of": "2026-11-29 20:08:15 UTC",
+        "head": "9cadd9a67cc331ab787291cd4ef1f0eb18025118",
+        "source": "worker_c generator ancestry check and actual CI logs",
+        "support_ancestry": "Compare93e...9cadd is ahead with merge-base93e; only9 feature files plus printing test and2RPM files differ",
+        "failures": [
+          "New AppThemeData.light fixture omits required compactMenuMode",
+          "Four test files need exact formatter output"
+        ],
+        "status": "Draft; combined focused fixture/format repair in preparation, other Flutter results being collected"
+      }
     }
   ],
   "initial_issue_snapshot": [
@@ -23132,5 +23162,12 @@
         "bad": []
       }
     ]
+  },
+  "branch_ci_dependencies": {
+    "applies_to_base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "shared_chain": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1 (verify inclusion of4779/b105 by actual ancestry and support blobs)",
+    "independent_printing": "e464da68852c41ddd78efb40a78596de821b0427",
+    "independent_rpm": "f571a5e93806ed4715e2df907a43a04f400abed2",
+    "lesson": "Printing support is independent and does not substitute for the shared CI chain. Verify actual dependency composition before publishing new branches; keep unrelated feature commits out. Existing green PRs need no uniformity-only updates."
   }
 }
