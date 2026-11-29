@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 22:05:34 UTC",
+  "as_of_utc": "2026-11-29 22:13:31 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8924,7 +8924,7 @@
       ],
       "scope": "Tab-local commentator font sizes across model, settings panels, zoom and page-shape consumers; retain independent default settings.",
       "review": "Worker C reviewed all production consumers; fixtures peer reviewed",
-      "files": 51,
+      "files": 58,
       "feature_files": 24,
       "support_files": 27,
       "support_commits": [
@@ -8997,7 +8997,7 @@
       "support_files": 23,
       "support_base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
       "validation": {
-        "new_cases_prepared": 73,
+        "new_cases_prepared": 74,
         "files": 6,
         "status": "Actual current-head CI pending; no local execution claim"
       },
@@ -9039,8 +9039,11 @@
         "as_of": "2026-11-29 22:05:34 UTC",
         "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
         "source": "worker_a and root metadata",
-        "status": "External delta under agent review; current CI evidence must be rebuilt on new head",
-        "previous_validation": "2f Analyze/QA/Linux/Goldens passed; Windows cancelled after head supersession, not a new failure"
+        "status": "Current-head actual CI pending",
+        "previous_validation": "2f Analyze/QA/Linux/Goldens passed; Windows cancelled after head supersession, not a new failure",
+        "review": "worker_c clean synchronization/UiSnack fixture review; worker_a verified picker/WindowOwner signatures against pinned source",
+        "change": "Two test fixtures only; preserved external commit; adds default-picker control",
+        "new_feature_cases_prepared": 74
       }
     },
     {
@@ -9048,7 +9051,7 @@
       "number": 6348,
       "title": "גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308)",
       "url": "https://github.com/Otzaria/otzaria/pull/6348",
-      "head": "e55c1fb1d12a45686540de99efb5406472674153",
+      "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
       "branch": "codex/6308-preserve-native-drag-selection-wip",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -9062,7 +9065,7 @@
       ],
       "scope": "Preserve actual existing text-selection range through drag gesture decision; retain click/Shift/cancel/paragraph behavior. Internal drop destinations remain separate.",
       "review": "Production and fixtures peer-reviewed; final two-paragraph regression reviewed by worker_a",
-      "files": 49,
+      "files": 50,
       "feature_files": 26,
       "production_files": 4,
       "test_files": 22,
@@ -9090,7 +9093,8 @@
       },
       "previous_heads": [
         "98d7ee16a48dc91fd8b40d5923e7d7b81d56cb10",
-        "6041926d58fd11fc6aaf005a691b722191b96c0b"
+        "6041926d58fd11fc6aaf005a691b722191b96c0b",
+        "e55c1fb1d12a45686540de99efb5406472674153"
       ],
       "external_delta_latest": {
         "as_of": "2026-11-29 21:47:54 UTC",
@@ -9134,6 +9138,22 @@
         "review": "worker_b clean",
         "preserved_external_parent": "6041926d58fd11fc6aaf005a691b722191b96c0b",
         "status": "New current-head CI pending; manual acceptance remains"
+      },
+      "external_update": {
+        "as_of": "2026-11-29 22:13:31 UTC",
+        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+        "parent": "e55c1fb1d12a45686540de99efb5406472674153",
+        "source": "worker_c exact one-fixture review",
+        "change": "Both readers:40paragraphs produce one payload;41/50show limit and produce zero. Selection ranges and cleanup preserved; no production change.",
+        "author_reported_only": "71 local tests and pre-commit reported externally; no root/agent local execution claim",
+        "superseded_head": "e55c1fb1d12a45686540de99efb5406472674153",
+        "superseded_run_status": "Cancelled after replacement, not new failure",
+        "runs": {
+          "flutter": 46316168913,
+          "qa": 46316168949
+        },
+        "attempt": 1,
+        "status": "Draft, actual current-head CI pending; Windows→Word manual gate remains"
       }
     }
   ],
@@ -16076,8 +16096,8 @@
       "url": "https://github.com/Otzaria/otzaria/blob/68cb8f00725ce6a537eb8f907a1d048db6a6bd59/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2202.json"
     },
     "worker_a": {
-      "commit": "47b92e095cbb1837d62d118b05a1d1ebc5be0a25",
-      "url": "https://github.com/Otzaria/otzaria/commit/47b92e095cbb1837d62d118b05a1d1ebc5be0a25"
+      "commit": "cd5de5daf530d1d40ca3991ee78d5155e988e466",
+      "url": "https://github.com/Otzaria/otzaria/commit/cd5de5daf530d1d40ca3991ee78d5155e988e466"
     },
     "worker_c": {
       "commit": "ed02dd0d16d71bee6a087299d3ddf97e5722b935",
@@ -16085,7 +16105,7 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 22:05:34 UTC",
+    "as_of": "2026-11-29 22:13:31 UTC",
     "managed_total": 66,
     "open_ready": 43,
     "open_draft": 4,
@@ -16110,7 +16130,7 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6348,
-        "head": "e55c1fb1d12a45686540de99efb5406472674153"
+        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598"
       }
     ],
     "no_configured_checks": [
@@ -16420,9 +16440,9 @@
     "local_execution_claimed": false
   },
   "active_work": {
-    "worker_a": "6347/2f actual CI pending after FilePicker/format fixes; 6328 claimed and WIP7a898, tests/review in progress.",
+    "worker_a": "6347/2501 external two-fixture repair preserved after C/A review;74feature cases pending current CI.6328/40cc implementation and32controls under peer review.",
     "worker_b": "6341/92f three-file focused repair published; current CI pending.4250 implementation resumed.",
-    "worker_c": "6348/e55 two fixture repairs published after B review; actual CI pending, Windows→Word manual acceptance remains.5950 resumes with alias continuity review.",
+    "worker_c": "6348/4cf external boundary fixture preserved; current CI pending, manual Windows→Word gate remains.5950 source identity continuity and coordinated rename in progress.",
     "worker_a_3855": {
       "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
       "status": "Published Draft; current-head CI in progress",
@@ -16563,7 +16583,7 @@
       "latest_candidate_prefix": "98d7ee16",
       "review": "Production and2fixtures reviewed; two-paragraph regression under worker_b narrow review",
       "pr": 6348,
-      "pr_head": "e55c1fb1d12a45686540de99efb5406472674153"
+      "pr_head": "4cf46a5f9f73d5c338bb067ab303b5201817b598"
     },
     "worker_a_next_candidates": {
       "after": [
@@ -16584,25 +16604,35 @@
           "scope": "Scoped-grant DOCX activation through selected plugin; cold/warm"
         }
       ],
-      "preflight": "Worker A verified all3open/unassigned; full final duplicate checks remain"
+      "preflight": "Worker A verified all3open/unassigned; full final duplicate checks remain",
+      "fallbacks": [
+        {
+          "issue": 4922,
+          "scope": "Biography correction only with verified source and preserved relations"
+        },
+        {
+          "issue": 4449,
+          "scope": "Optional bookshelf view if contract is clear and fresh unassigned/no duplicate"
+        }
+      ]
     },
     "worker_b_next_candidates": {
       "after": [
-        6318
+        4250
       ],
       "as_of": "2026-11-29 20:05 UTC",
       "candidates": [
         {
-          "issue": 4250,
-          "scope": "Explicit link proposal via existing reporting route"
+          "issue": 6033,
+          "scope": "Explicit global setting action while preserving per-tab local contract"
         },
         {
-          "issue": 6033,
-          "scope": "Explicit global-setting action while preserving per-tab local setting"
+          "issue": 4901,
+          "scope": "Verified linker attribution defect; refresh coverage after Linker17 merge and preserve acronym guard/directional source identity"
         },
         {
           "issue": 6046,
-          "scope": "Verified legacy model asset cleanup after manifest/hash evidence"
+          "scope": "Legacy asset migration only after verified manifest evidence"
         }
       ],
       "preflight": "All3 open/unassigned/no open PR reference at20:05;6046 still needs exact asset evidence"
@@ -16630,7 +16660,13 @@
           "ownership": "Open/assigned to us;6251 covers3/7 and6304 covers8"
         }
       ],
-      "preflight_limit": "Fresh numeric-reference and ownership checks complement prior research; final semantic/file overlap preflight remains"
+      "preflight_limit": "Fresh numeric-reference and ownership checks complement prior research; final semantic/file overlap preflight remains",
+      "fallbacks": [
+        {
+          "issue": 3577,
+          "scope": "Explicit optional copy compatibility preference; original source preserved and original Word issue not claimed reproduced"
+        }
+      ]
     },
     "worker_c_prior_queue_updates": {
       "2737": {
@@ -18840,11 +18876,9 @@
     },
     "late_discovered": 3,
     "late_triage_completed": 3,
-    "total_preflight_completed": 246,
+    "total_preflight_completed": 248,
     "late_pending": [],
     "continuing_pending": [
-      6342,
-      6343,
       6345,
       6346,
       6349,
@@ -25089,10 +25123,14 @@
       "created_at": "2026-11-29T20:45:38Z",
       "discovered_at": "2026-11-29 20:56:16 UTC",
       "owner": "worker_b",
-      "status": "Closed externally; closure comment pending disposition review",
+      "status": "Closed externally; referred to independent plugin author, no proven application defect",
       "preflight_complete": false,
       "state": "closed",
-      "updated_at": "2026-11-29T21:53:52Z"
+      "updated_at": "2026-11-29T21:53:52Z",
+      "disposition_reviewed_by": "root",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6342#issuecomment-7263239158",
+      "comment_id": 7263239158,
+      "scope_limit": "No claim of plugin repair or application fix; no PR opened"
     },
     "6343": {
       "number": 6343,
@@ -25102,10 +25140,14 @@
       "created_at": "2026-11-29T20:46:37Z",
       "discovered_at": "2026-11-29 20:56:16 UTC",
       "owner": "worker_b",
-      "status": "Closed externally; closure comment pending disposition review",
+      "status": "Closed externally; referred to independent plugin author, no proven application defect",
       "preflight_complete": false,
       "state": "closed",
-      "updated_at": "2026-11-29T21:53:39Z"
+      "updated_at": "2026-11-29T21:53:39Z",
+      "disposition_reviewed_by": "root",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6343#issuecomment-7263235890",
+      "comment_id": 7263235890,
+      "scope_limit": "No claim of plugin repair or application fix; no PR opened"
     },
     "6345": {
       "number": 6345,
