@@ -285,11 +285,9 @@ void main() {
   });
 
   test('countTokens', () async {
-    final counts =
-        await bridge().handle('countTokens', {
-              'texts': ['אב', 'אבגד'],
-            }, eventSink: null)
-            as Map;
+    final counts = await bridge().handle('countTokens', {
+      'texts': ['אב', 'אבגד'],
+    }, eventSink: null) as Map;
     expect(counts['counts'], [4, 6]);
     expect(counts['queryMaxTokens'], 256);
     expect(counts['overheadTokens'], 2);
@@ -302,13 +300,11 @@ void main() {
     );
     final plugin = bridge();
 
-    final first =
-        await plugin.handle(
-              'getCoveredBooks',
-              const {},
-              eventSink: null,
-            )
-            as Map;
+    final first = await plugin.handle(
+      'getCoveredBooks',
+      const {},
+      eventSink: null,
+    ) as Map;
     await plugin.handle('getCoveredBooks', const {}, eventSink: null);
     expect(backend.calls.where((call) => call == 'coveredBooks'), hasLength(1));
     expect((first['books'] as List).single['bookId'], 'ברכות');
@@ -318,9 +314,11 @@ void main() {
       filePaths: [],
       setKey: 'set',
     );
-    final second =
-        await plugin.handle('getCoveredBooks', const {}, eventSink: null)
-            as Map;
+    final second = await plugin.handle(
+      'getCoveredBooks',
+      const {},
+      eventSink: null,
+    ) as Map;
     expect(second['books'], isEmpty);
     expect(backend.calls.where((call) => call == 'coveredBooks'), hasLength(2));
   });
