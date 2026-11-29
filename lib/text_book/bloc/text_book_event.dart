@@ -107,10 +107,11 @@ class UpdateFontSize extends TextBookEvent {
   List<Object?> get props => [fontSize];
 }
 
-/// גודל גופן המפרשים / מרווח השורות של הספר הזה בלבד (#2306).
+/// גופן המפרשים, מרווח השורות ורוחב הטקסט של הספר הזה בלבד.
 class UpdateBookReadingMetrics extends TextBookEvent {
   final double? commentatorsFontSize;
   final double? lineHeight;
+  final double? textMaxWidth;
 
   /// הערכים שניתנו שווים להגדרה הכללית: הספר חוזר לרשת אותה, כמו בקובץ שלו.
   final bool inherit;
@@ -118,11 +119,17 @@ class UpdateBookReadingMetrics extends TextBookEvent {
   const UpdateBookReadingMetrics({
     this.commentatorsFontSize,
     this.lineHeight,
+    this.textMaxWidth,
     this.inherit = false,
   });
 
   @override
-  List<Object?> get props => [commentatorsFontSize, lineHeight, inherit];
+  List<Object?> get props => [
+    commentatorsFontSize,
+    lineHeight,
+    textMaxWidth,
+    inherit,
+  ];
 }
 
 class ToggleLeftPane extends TextBookEvent {

@@ -143,8 +143,7 @@ class TextSettingsTab extends StatelessWidget {
     SettingsSearchEntry(
       id: 'text.nikud.display_mode',
       title: 'תצוגת הטקסט',
-      subtitle:
-          'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
+      subtitle: 'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
       tab: SettingsTab.text,
       cardId: 'text.nikud',
       keywords: [
@@ -281,16 +280,22 @@ class TextSettingsTab extends StatelessWidget {
   Widget _buildFontSection(BuildContext context, SettingsState state) {
     final bookState = state.enablePerBookSettings ? book?.state : null;
     final perBook = bookState is TextBookLoaded ? bookState : null;
-    void setBookMetric({double? commentatorsFontSize, double? lineHeight}) {
+    void setBookMetric({
+      double? commentatorsFontSize,
+      double? lineHeight,
+      double? textMaxWidth,
+    }) {
       final settings = context.read<SettingsBloc>().state;
       book!.add(
         UpdateBookReadingMetrics(
           commentatorsFontSize: commentatorsFontSize,
           lineHeight: lineHeight,
+          textMaxWidth: textMaxWidth,
           // אותה הבחנה שבה savePerBookDisplaySettings מוחק את השדה מהקובץ.
           inherit:
               commentatorsFontSize == settings.commentatorsFontSize ||
-              lineHeight == settings.lineHeight,
+              lineHeight == settings.lineHeight ||
+              textMaxWidth == settings.textMaxWidth,
         ),
       );
       savePerBookDisplaySettings(
@@ -298,6 +303,7 @@ class TextSettingsTab extends StatelessWidget {
         perBook!,
         commentatorsFontSize: commentatorsFontSize,
         lineHeight: lineHeight,
+        textMaxWidth: textMaxWidth,
       );
     }
 
@@ -410,7 +416,13 @@ class TextSettingsTab extends StatelessWidget {
           lineHeight,
           scope == TextSettingsScope.all ? resultsFontSize : null,
         ),
-        _TextWidthSlider(state: state, applyWhileDragging: isDialog),
+        _TextWidthSlider(
+          value: state.textMaxWidthForBook(perBook?.textMaxWidth),
+          applyWhileDragging: isDialog,
+          onChanged: (value) => perBook != null
+              ? setBookMetric(textMaxWidth: value)
+              : context.read<SettingsBloc>().add(UpdateTextMaxWidth(value)),
+        ),
       ];
     }
 
@@ -754,13 +766,15 @@ class _FontDropdown extends StatelessWidget {
 
 // Widget עזר לסליידר רוחב טקסט
 class _TextWidthSlider extends StatefulWidget {
-  final SettingsState state;
+  final double value;
+  final ValueChanged<double> onChanged;
 
   /// כמו ב-[_FontSizeSlider]: במסך המלא הערך מוחל רק בסוף הגרירה.
   final bool applyWhileDragging;
 
   const _TextWidthSlider({
-    required this.state,
+    required this.value,
+    required this.onChanged,
     required this.applyWhileDragging,
   });
 
@@ -780,21 +794,19 @@ class _TextWidthSliderState extends State<_TextWidthSlider> {
   @override
   void didUpdateWidget(_TextWidthSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.state.textMaxWidth != widget.state.textMaxWidth) {
+    if (oldWidget.value != widget.value) {
       _draggedStop = null;
     }
   }
 
   void _apply(double value) {
     final stop = value.round();
-    context.read<SettingsBloc>().add(
-      UpdateTextMaxWidth(stop >= _fullStop ? 0 : stop * _pxPerCm),
-    );
+    widget.onChanged(stop >= _fullStop ? 0 : stop * _pxPerCm);
   }
 
   @override
   Widget build(BuildContext context) {
-    final stored = widget.state.textMaxWidth;
+    final stored = widget.value;
     final storedStop = stored <= 0
         ? _fullStop
         : (stored / _pxPerCm).round().clamp(_minCm, _maxCm);

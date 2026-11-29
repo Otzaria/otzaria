@@ -266,9 +266,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         current.copyWith(
           commentatorsFontSize: event.commentatorsFontSize,
           lineHeight: event.lineHeight,
+          textMaxWidth: event.textMaxWidth,
           clearCommentatorsFontSize:
               event.inherit && event.commentatorsFontSize != null,
           clearLineHeight: event.inherit && event.lineHeight != null,
+          clearTextMaxWidth: event.inherit && event.textMaxWidth != null,
         ),
       );
     });
@@ -1144,6 +1146,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         fontSize: _pendingFontSize ?? event.fontSize,
         commentatorsFontSize: perBookSettings?.commentatorsFontSize,
         lineHeight: perBookSettings?.lineHeight,
+        textMaxWidth: perBookSettings?.textMaxWidth,
         showLeftPane: initialShowLeftPane,
         showSplitView: event.showSplitView,
         showPageShapeView: initialShowPageShapeView,

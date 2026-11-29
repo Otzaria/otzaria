@@ -7,10 +7,12 @@ import 'package:provider/provider.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/per_book_display_settings.dart';
+
 import '../../helpers/memory_settings_cache.dart';
 
 class _FakeSettingsBloc extends Fake implements SettingsBloc {
@@ -70,6 +72,7 @@ void main() {
     TextBookLoaded state, {
     bool? removeNikud,
     bool? removePunctuation,
+    double? textMaxWidth,
   }) async {
     late BuildContext capturedContext;
     await tester.pumpWidget(
@@ -91,6 +94,7 @@ void main() {
         state,
         removeNikud: removeNikud,
         removePunctuation: removePunctuation,
+        textMaxWidth: textMaxWidth,
       );
       json = await PerBookSettings.loadSettings(PerBookSettings.bookKey(book));
     });
@@ -157,6 +161,100 @@ void main() {
 
     expect(json?['display']['body.regular.display']['punctuation'], 'hide');
     expect(json?['isTanach'], isNull);
+  });
+
+  testWidgets('רוחב מלא נשמר כ־0 בלי למחוק התאמות אחרות', (tester) async {
+    await tester.runAsync(() async {
+      await TextBookPerBookSettings.mutate(
+        book,
+        (_) => TextBookPerBookSettings(
+          fontSize: 28,
+          activeCommentators: const ['רש״י'],
+          pageShapeLeftWidth: 240,
+        ),
+      );
+    });
+    final json = await saveAndRead(
+      tester,
+      tanachOnly.copyWith(textMaxWidth: 700),
+      loaded(isTanach: true),
+      textMaxWidth: 0,
+    );
+    expect(json?['textMaxWidth'], 0);
+    expect(json?['fontSize'], 28);
+    expect(json?['activeCommentators'], ['רש״י']);
+    expect(json?['pageShapeLeftWidth'], 240);
+  });
+
+  testWidgets('רוחב ששווה לכללי מסיר רק את ההתאמה הזאת', (tester) async {
+    await tester.runAsync(() async {
+      await TextBookPerBookSettings.mutate(
+        book,
+        (_) => TextBookPerBookSettings(
+          textMaxWidth: 520,
+          activeCommentators: const ['רש״י'],
+        ),
+      );
+    });
+    final json = await saveAndRead(
+      tester,
+      tanachOnly.copyWith(textMaxWidth: 700),
+      loaded(isTanach: true),
+      textMaxWidth: 700,
+    );
+    expect(json?.containsKey('textMaxWidth'), isFalse);
+    expect(json?['activeCommentators'], ['רש״י']);
+  });
+
+  testWidgets('שמירת תצוגה ואיפוס השכבה משמרים רוחב שנבחר לספר', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await Settings.setValue<bool>(
+        SettingsRepository.keyEnablePerBookSettings,
+        true,
+      );
+    });
+    await saveAndRead(
+      tester,
+      tanachOnly,
+      loaded(isTanach: true),
+      textMaxWidth: 520,
+    );
+    final changed = await saveAndRead(
+      tester,
+      tanachOnly,
+      loaded(isTanach: true),
+      removeNikud: true,
+    );
+    expect(changed?['textMaxWidth'], 520);
+    expect(changed?['display']['body.regular.display']['nikud'], 'hide');
+
+    Map<String, dynamic>? cleared;
+    await tester.runAsync(() async {
+      await clearPerBookDisplayLayer(book);
+      cleared = await PerBookSettings.loadSettings(
+        PerBookSettings.bookKey(book),
+      );
+    });
+    expect(cleared?['textMaxWidth'], 520);
+    expect(cleared?.containsKey('display'), isFalse);
+  });
+
+  testWidgets('כיבוי השמירה אינו דורס רוחב שנשמר קודם', (tester) async {
+    await tester.runAsync(() async {
+      await TextBookPerBookSettings.mutate(
+        book,
+        (_) => TextBookPerBookSettings(textMaxWidth: 520),
+      );
+    });
+    final json = await saveAndRead(
+      tester,
+      tanachOnly.copyWith(enablePerBookSettings: false),
+      loaded(isTanach: true),
+      textMaxWidth: 0,
+    );
+    expect(json?['textMaxWidth'], 520);
   });
 
   testWidgets('כשההתאמות פר-ספר כבויות לא נשמר דבר', (tester) async {

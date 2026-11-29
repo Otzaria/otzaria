@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -411,6 +412,9 @@ class TextBookPerBookSettings {
   final double? fontSize;
   final double? commentatorsFontSize;
   final double? lineHeight;
+
+  /// רוחב עמודת הטקסט לספר: null יורש את הכללי; 0 הוא רוחב מלא.
+  final double? textMaxWidth;
   final bool? commentatorsBelow; // true = מתחת, false = בצד
   final bool? removeNikud;
   final bool? removePunctuation;
@@ -443,6 +447,7 @@ class TextBookPerBookSettings {
     this.fontSize,
     this.commentatorsFontSize,
     this.lineHeight,
+    this.textMaxWidth,
     this.commentatorsBelow,
     this.removeNikud,
     this.removePunctuation,
@@ -462,6 +467,7 @@ class TextBookPerBookSettings {
     if (commentatorsFontSize != null)
       'commentatorsFontSize': commentatorsFontSize,
     if (lineHeight != null) 'lineHeight': lineHeight,
+    if (textMaxWidth != null) 'textMaxWidth': textMaxWidth,
     if (commentatorsBelow != null) 'commentatorsBelow': commentatorsBelow,
     if (removeNikud != null) 'removeNikud': removeNikud,
     if (removePunctuation != null) 'removePunctuation': removePunctuation,
@@ -486,6 +492,7 @@ class TextBookPerBookSettings {
       fontSize: json['fontSize'] as double?,
       commentatorsFontSize: (json['commentatorsFontSize'] as num?)?.toDouble(),
       lineHeight: (json['lineHeight'] as num?)?.toDouble(),
+      textMaxWidth: (json['textMaxWidth'] as num?)?.toDouble(),
       commentatorsBelow: json['commentatorsBelow'] as bool?,
       removeNikud: json['removeNikud'] as bool?,
       removePunctuation: json['removePunctuation'] as bool?,
@@ -521,6 +528,7 @@ class TextBookPerBookSettings {
     double? fontSize,
     double? commentatorsFontSize,
     double? lineHeight,
+    double? textMaxWidth,
     bool? commentatorsBelow,
     bool? removeNikud,
     bool? removePunctuation,
@@ -539,6 +547,7 @@ class TextBookPerBookSettings {
       fontSize: fontSize ?? this.fontSize,
       commentatorsFontSize: commentatorsFontSize ?? this.commentatorsFontSize,
       lineHeight: lineHeight ?? this.lineHeight,
+      textMaxWidth: textMaxWidth ?? this.textMaxWidth,
       commentatorsBelow: commentatorsBelow ?? this.commentatorsBelow,
       removeNikud: removeNikud ?? this.removeNikud,
       removePunctuation: removePunctuation ?? this.removePunctuation,
