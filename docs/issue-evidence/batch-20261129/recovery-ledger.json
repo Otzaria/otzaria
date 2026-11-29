@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 10:23:07 UTC",
+  "as_of_utc": "2026-11-29 10:24:46 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
   "managed_prs": [
@@ -16,12 +16,95 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 25,
+      "checks": 27,
       "pending": [],
       "bad": [],
       "related_issues": [
         6182
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46223672376,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125040252697,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46223672339,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125040252620,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46223672312,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125040252501,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46223672252,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125040252405,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46223672211,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125040252316,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46223671360,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125040250063,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46223671329,
+          "workflow_id": 331402411,
+          "name": "Windows WebView2 Smoke",
+          "event": "pull_request",
+          "suite": 125040249976,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46223671295,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125040249868,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -35,12 +118,95 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 25,
+      "checks": 27,
       "pending": [],
       "bad": [],
       "related_issues": [
         3197
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46235695017,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125072378304,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46223548890,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125039928743,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46223548519,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125039927848,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46223548508,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125039927824,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46223548490,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125039927777,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46223538569,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125039902092,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46223538473,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125039901859,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46223538407,
+          "workflow_id": 331402411,
+          "name": "Windows WebView2 Smoke",
+          "event": "pull_request",
+          "suite": 125039901671,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -54,12 +220,135 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 39,
+      "checks": 45,
       "pending": [],
       "bad": [],
       "related_issues": [
         6183
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46240251649,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125084483734,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46236223021,
+          "workflow_id": 414616772,
+          "name": "Apple native smoke (WebView and installed PDF)",
+          "event": "pull_request",
+          "suite": 125073847223,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46236222989,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125073847148,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46236222936,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125073847016,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46236222918,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125073846973,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46236222916,
+          "workflow_id": 408482243,
+          "name": "Performance probe tools",
+          "event": "pull_request",
+          "suite": 125073846971,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46236222915,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125073846969,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46236222914,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125073846960,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46236222912,
+          "workflow_id": 409925764,
+          "name": "Installed plugin Android lifecycle and PDF runtime",
+          "event": "pull_request",
+          "suite": 125073846964,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46236222909,
+          "workflow_id": 409608119,
+          "name": "Installed plugin resource scenario",
+          "event": "pull_request",
+          "suite": 125073846962,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46236222906,
+          "workflow_id": 409698094,
+          "name": "Installed plugin resource scenario (Linux WPE)",
+          "event": "pull_request",
+          "suite": 125073846958,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46236221137,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125073842061,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -73,12 +362,85 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 24,
+      "checks": 25,
       "pending": [],
       "bad": [],
       "related_issues": [
         6157
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46235776370,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125072599382,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46222040385,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125035848064,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46222040168,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125035847450,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46222040135,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125035847346,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46222040094,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125035847229,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46222033938,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125035830414,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46222033914,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125035830368,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -92,12 +454,115 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 32,
+      "checks": 36,
       "pending": [],
       "bad": [],
       "related_issues": [
         5478
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46235691816,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125072369499,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46220720362,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125032383800,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46220720117,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125032383125,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46220720109,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125032383108,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46220720090,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125032383053,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46220712705,
+          "workflow_id": 409925764,
+          "name": "Installed plugin Android lifecycle and PDF runtime",
+          "event": "pull_request",
+          "suite": 125032363632,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46220712682,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125032363576,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46220712673,
+          "workflow_id": 409698094,
+          "name": "Installed plugin resource scenario (Linux WPE)",
+          "event": "pull_request",
+          "suite": 125032363555,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46220712662,
+          "workflow_id": 409608119,
+          "name": "Installed plugin resource scenario",
+          "event": "pull_request",
+          "suite": 125032363510,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46220712612,
+          "workflow_id": 414616772,
+          "name": "Apple native smoke (WebView and installed PDF)",
+          "event": "pull_request",
+          "suite": 125032363399,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -111,12 +576,135 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 39,
+      "checks": 45,
       "pending": [],
       "bad": [],
       "related_issues": [
         5400
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46239372475,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125082145041,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46237217400,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125076484635,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46237217358,
+          "workflow_id": 408482243,
+          "name": "Performance probe tools",
+          "event": "pull_request",
+          "suite": 125076484562,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46237217326,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125076484449,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46237217324,
+          "workflow_id": 414616772,
+          "name": "Apple native smoke (WebView and installed PDF)",
+          "event": "pull_request",
+          "suite": 125076484448,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46237217299,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125076484396,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46237217287,
+          "workflow_id": 409925764,
+          "name": "Installed plugin Android lifecycle and PDF runtime",
+          "event": "pull_request",
+          "suite": 125076484361,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46237217285,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125076484357,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46237217281,
+          "workflow_id": 409698094,
+          "name": "Installed plugin resource scenario (Linux WPE)",
+          "event": "pull_request",
+          "suite": 125076484352,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46237217262,
+          "workflow_id": 409608119,
+          "name": "Installed plugin resource scenario",
+          "event": "pull_request",
+          "suite": 125076484283,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46237217260,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125076484285,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46237215532,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125076479761,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -135,7 +723,70 @@
       "bad": [],
       "related_issues": [
         5619
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46235772609,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125072588862,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46219119683,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125028246358,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46219119364,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125028245662,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46219119250,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125028245439,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46219119199,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125028245305,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46219110708,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125028223269,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -149,12 +800,85 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 24,
+      "checks": 25,
       "pending": [],
       "bad": [],
       "related_issues": [
         4904
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46235689063,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125072361979,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46218644184,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125026993114,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46218643915,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125026992279,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46218643821,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125026992019,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46218643816,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125026992004,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46218640126,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125026981883,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46218640009,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125026981575,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -168,13 +892,96 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 25,
+      "checks": 27,
       "pending": [],
       "bad": [],
       "related_issues": [
         3387,
         3970
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46218027369,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125025341675,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46218027368,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125025341673,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46218026829,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125025340196,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46218026789,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125025340087,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46218026767,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125025340032,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46218016407,
+          "workflow_id": 331402411,
+          "name": "Windows WebView2 Smoke",
+          "event": "pull_request",
+          "suite": 125025312298,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46218015683,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125025310326,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46218015680,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125025310332,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -188,12 +995,95 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 25,
+      "checks": 36,
       "pending": [],
       "bad": [],
       "related_issues": [
         6029
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46235685885,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125072354003,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46217783539,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "workflow_dispatch",
+          "suite": 125024694254,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46217526649,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125024012910,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46217526569,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125024012930,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46217526554,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125024012884,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46217526541,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125024012834,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46217526536,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125024012823,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46217526356,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125024012347,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -207,12 +1097,85 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 24,
+      "checks": 25,
       "pending": [],
       "bad": [],
       "related_issues": [
         6076
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46235683173,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125072346168,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46216721695,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125021896190,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46216721380,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125021895411,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46216721305,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125021895234,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46216721294,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125021895200,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46216716106,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125021882270,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46216716067,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125021882179,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -226,12 +1189,135 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 39,
+      "checks": 45,
       "pending": [],
       "bad": [],
       "related_issues": [
         3826
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46235768397,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125072577833,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46216602684,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125021590923,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46216602302,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125021589982,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46216602276,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125021589931,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46216602274,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125021589932,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46216589276,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125021557153,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46216589208,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125021556964,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46216589098,
+          "workflow_id": 408482243,
+          "name": "Performance probe tools",
+          "event": "pull_request",
+          "suite": 125021556680,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46216589090,
+          "workflow_id": 414616772,
+          "name": "Apple native smoke (WebView and installed PDF)",
+          "event": "pull_request",
+          "suite": 125021556672,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46216589079,
+          "workflow_id": 409925764,
+          "name": "Installed plugin Android lifecycle and PDF runtime",
+          "event": "pull_request",
+          "suite": 125021556643,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46216589075,
+          "workflow_id": 409608119,
+          "name": "Installed plugin resource scenario",
+          "event": "pull_request",
+          "suite": 125021556646,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46216589053,
+          "workflow_id": 409698094,
+          "name": "Installed plugin resource scenario (Linux WPE)",
+          "event": "pull_request",
+          "suite": 125021556580,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -245,12 +1331,85 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 24,
+      "checks": 25,
       "pending": [],
       "bad": [],
       "related_issues": [
         1301
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46215705402,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125019278435,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46215705288,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125019278148,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46215705025,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125019277537,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46215705004,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125019277473,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46215704998,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125019277448,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46215696972,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125019257082,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46215696933,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125019256994,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -264,14 +1423,87 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 24,
+      "checks": 25,
       "pending": [],
       "bad": [],
       "related_issues": [
         3046,
         4018,
         5163
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46235680085,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125072337530,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46217439256,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125023781429,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46217439252,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125023781425,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46217439248,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125023781418,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46217439233,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125023781376,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46217439226,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125023781366,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46217437202,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125023776198,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -285,12 +1517,85 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 24,
+      "checks": 25,
       "pending": [],
       "bad": [],
       "related_issues": [
         1535
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46216154806,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125020443862,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46214580616,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125016349542,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46214580351,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125016348908,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46214580233,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125016348617,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46214580221,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125016348593,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46214530905,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125016220800,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46214530817,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125016220728,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -304,12 +1609,95 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 25,
+      "checks": 27,
       "pending": [],
       "bad": [],
       "related_issues": [
         6047
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46216151624,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125020435549,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46214367134,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125015785009,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46214366795,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125015784121,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46214366721,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125015783933,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46214366718,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125015783930,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46214363058,
+          "workflow_id": 331402411,
+          "name": "Windows WebView2 Smoke",
+          "event": "pull_request",
+          "suite": 125015774332,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46214362887,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125015773928,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46214362875,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125015773898,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -323,12 +1711,85 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 24,
+      "checks": 25,
       "pending": [],
       "bad": [],
       "related_issues": [
         6031
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46214190750,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125015321315,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46214190749,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125015321313,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46214190748,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125015321303,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46214190707,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125015321221,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46214190666,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125015321104,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46214189886,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125015319071,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 3
+        },
+        {
+          "id": 46214189816,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125015318901,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -342,12 +1803,85 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 24,
+      "checks": 25,
       "pending": [],
       "bad": [],
       "related_issues": [
         6154
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46214291743,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125015589482,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46212742433,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125011479332,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46212742269,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125011478855,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46212742167,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125011478554,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46212742160,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125011478538,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46212737068,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125011465295,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46212737020,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125011465268,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -361,12 +1895,95 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 25,
+      "checks": 27,
       "pending": [],
       "bad": [],
       "related_issues": [
         3918
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46213907635,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125014574409,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46212470316,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125010755136,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46212470309,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125010755083,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46212470289,
+          "workflow_id": 331402411,
+          "name": "Windows WebView2 Smoke",
+          "event": "pull_request",
+          "suite": 125010755046,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46212470272,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125010754981,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46212470228,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125010754896,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46212470216,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125010754868,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46212470093,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125010754559,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -380,13 +1997,86 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 24,
+      "checks": 25,
       "pending": [],
       "bad": [],
       "related_issues": [
         2548,
         3382
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46214960894,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125017331699,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46213520666,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125013541472,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46213520604,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125013541344,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46213520587,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125013541303,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46213520583,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125013541297,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46213520581,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125013541286,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46213518397,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125013535989,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -405,7 +2095,70 @@
       "bad": [],
       "related_issues": [
         6000
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46209310321,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125002550332,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209310287,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125002550210,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46209310003,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125002549424,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209309988,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125002549388,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209309987,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125002549382,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209305744,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125002537736,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -424,7 +2177,70 @@
       "bad": [],
       "related_issues": [
         6097
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46209236889,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125002347258,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209236854,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125002347167,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46209236545,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125002346271,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209236491,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125002346124,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209236422,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125002345943,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209232740,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125002336488,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 3
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -438,12 +2254,235 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 54,
+      "checks": 70,
       "pending": [],
       "bad": [],
       "related_issues": [
         6108
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46212554727,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125010980271,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46209741602,
+          "workflow_id": 409608119,
+          "name": "Installed plugin resource scenario",
+          "event": "pull_request",
+          "suite": 125003692431,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741562,
+          "workflow_id": 427885893,
+          "name": "PDF file export (iOS UIKit and Files)",
+          "event": "pull_request",
+          "suite": 125003692335,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741540,
+          "workflow_id": 409698094,
+          "name": "Installed plugin resource scenario (Linux WPE)",
+          "event": "pull_request",
+          "suite": 125003692261,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741524,
+          "workflow_id": 409538662,
+          "name": "Android WebView startup contracts",
+          "event": "pull_request",
+          "suite": 125003692213,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741518,
+          "workflow_id": 409925764,
+          "name": "Installed plugin Android lifecycle and PDF runtime",
+          "event": "pull_request",
+          "suite": 125003692198,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741502,
+          "workflow_id": 414616772,
+          "name": "Apple native smoke (WebView and installed PDF)",
+          "event": "pull_request",
+          "suite": 125003692150,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741497,
+          "workflow_id": 408482243,
+          "name": "Performance probe tools",
+          "event": "pull_request",
+          "suite": 125003692149,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741490,
+          "workflow_id": 408487045,
+          "name": "Library streaming probe",
+          "event": "pull_request",
+          "suite": 125003692137,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741476,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125003692085,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741462,
+          "workflow_id": 331402411,
+          "name": "Windows WebView2 Smoke",
+          "event": "pull_request",
+          "suite": 125003692057,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741415,
+          "workflow_id": 427897144,
+          "name": "Android PDF file export",
+          "event": "pull_request",
+          "suite": 125003691945,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741411,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125003691936,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741382,
+          "workflow_id": 427737597,
+          "name": "PDF file export (Windows and macOS)",
+          "event": "pull_request",
+          "suite": 125003691825,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741368,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125003691824,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741358,
+          "workflow_id": 418636158,
+          "name": "Search Engine Binaries",
+          "event": "pull_request",
+          "suite": 125003691809,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741352,
+          "workflow_id": 410766364,
+          "name": "Android app update contracts",
+          "event": "pull_request",
+          "suite": 125003691792,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741341,
+          "workflow_id": 428003369,
+          "name": "PDF text pipeline (native AOT)",
+          "event": "pull_request",
+          "suite": 125003691770,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741339,
+          "workflow_id": 373181324,
+          "name": "Engine SQLite Integration",
+          "event": "pull_request",
+          "suite": 125003691765,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741335,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125003691760,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209741323,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125003691734,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46209739507,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125003687041,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -484,7 +2523,70 @@
       "bad": [],
       "related_issues": [
         6145
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46208068176,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 124999299321,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46208068120,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 124999299226,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46208067843,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 124999298515,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46208067839,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 124999298509,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46208067806,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 124999298444,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46208061921,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 124999283019,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -503,7 +2605,30 @@
       "bad": [],
       "related_issues": [
         5826
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46217936799,
+          "workflow_id": 296417746,
+          "name": "Validate ForDB book names",
+          "event": "pull_request",
+          "suite": 125025105386,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46217936770,
+          "workflow_id": 353332551,
+          "name": "Python tests",
+          "event": "pull_request",
+          "suite": 125025105320,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/flutter-quill",
@@ -522,7 +2647,9 @@
       "bad": [],
       "related_issues": [
         6108
-      ]
+      ],
+      "workflows": [],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -536,12 +2663,85 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 24,
+      "checks": 25,
       "pending": [],
       "bad": [],
       "related_issues": [
         6160
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46242033394,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125089246596,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46240449405,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125085026538,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46240449264,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125085026144,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46240449261,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125085026142,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46240449161,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125085025888,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46240441710,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125085005914,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46240441685,
+          "workflow_id": 331402411,
+          "name": "Windows WebView2 Smoke",
+          "event": "pull_request",
+          "suite": 125085005855,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -555,12 +2755,85 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 24,
+      "checks": 25,
       "pending": [],
       "bad": [],
       "related_issues": [
         4891
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46247357373,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125103242027,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46245182170,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125097538035,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46245182099,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125097537882,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46245182094,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125097537872,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46245182092,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125097537870,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46245182077,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125097537842,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46245180396,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125097533343,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/SeforimLibrary",
@@ -579,7 +2852,30 @@
       "bad": [],
       "related_issues": [
         6106
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46243262728,
+          "workflow_id": 225681697,
+          "name": "CI - Tests",
+          "event": "pull_request",
+          "suite": 125092453321,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46243262643,
+          "workflow_id": 313469847,
+          "name": "contract",
+          "event": "pull_request",
+          "suite": 125092453071,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -606,19 +2902,117 @@
       "number": 6250,
       "title": "קישור לטקסט מסומן: הדגשת כל טווח הבחירה (#6173)",
       "url": "https://github.com/Otzaria/otzaria/pull/6250",
-      "head": "c4b769df8da0a238b201baf123fc827686c6c6e5",
+      "head": "0ad72c0832354bba9b8ef3af1147ba40fb232d00",
       "branch": "codex/6173-highlight-selection-range",
       "base": "dev",
       "state": "open",
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 25,
-      "pending": [],
+      "checks": 22,
+      "pending": [
+        {
+          "type": "workflow",
+          "id": 46251892412,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress"
+        },
+        {
+          "type": "check",
+          "id": 141311832476,
+          "suite": 125115230609,
+          "name": "Analyze",
+          "status": "in_progress"
+        }
+      ],
       "bad": [],
       "related_issues": [
         6173
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46251916094,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125115292615,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46251916081,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125115292586,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46251915772,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125115291862,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46251915759,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125115291824,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46251915757,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125115291835,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46251892484,
+          "workflow_id": 331402411,
+          "name": "Windows WebView2 Smoke",
+          "event": "pull_request",
+          "suite": 125115230792,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46251892412,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125115230609,
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46251892390,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125115230536,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -632,12 +3026,85 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 24,
+      "checks": 25,
       "pending": [],
       "bad": [],
       "related_issues": [
         6162
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46248366542,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125105884777,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46246717959,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125101589810,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46246717750,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125101589247,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46246717749,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125101589243,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46246717704,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125101589129,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46246703049,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125101549438,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46246703025,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125101549388,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -651,12 +3118,85 @@
       "draft": false,
       "merged": false,
       "mergeable": true,
-      "checks": 24,
+      "checks": 25,
       "pending": [],
       "bad": [],
       "related_issues": [
         6129
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46249902926,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "suite": 125109967068,
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46247696861,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "suite": 125104156579,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46247696778,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "suite": 125104156374,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46247696751,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "suite": 125104156288,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46247696587,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "suite": 125104155777,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46247696340,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "suite": 125104155122,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        },
+        {
+          "id": 46247696329,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "suite": 125104155106,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 2
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/SeforimLibrary",
@@ -677,7 +3217,30 @@
       "scope": "Subitem 2: TTS playback order and legacy resume compatibility",
       "related_issues": [
         5323
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46250656047,
+          "workflow_id": 225681697,
+          "name": "CI - Tests",
+          "event": "pull_request",
+          "suite": 125111979214,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46250656002,
+          "workflow_id": 313469847,
+          "name": "contract",
+          "event": "pull_request",
+          "suite": 125111979099,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "unmapped": []
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -694,6 +3257,16 @@
       "checks": 4,
       "pending": [
         {
+          "type": "workflow",
+          "id": 46251853223,
+          "name": "Validate ForDB book names",
+          "event": "pull_request",
+          "status": "in_progress"
+        },
+        {
+          "type": "check",
+          "id": 141311631123,
+          "suite": 125115128107,
           "name": "validate",
           "status": "in_progress"
         }
@@ -701,7 +3274,114 @@
       "bad": [],
       "related_issues": [
         3775
-      ]
+      ],
+      "workflows": [
+        {
+          "id": 46251853295,
+          "workflow_id": 353332551,
+          "name": "Python tests",
+          "event": "pull_request",
+          "suite": 125115128315,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46251853223,
+          "workflow_id": 296417746,
+          "name": "Validate ForDB book names",
+          "event": "pull_request",
+          "suite": 125115128107,
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46251853200,
+          "workflow_id": 388826114,
+          "name": "Validate long lines",
+          "event": "pull_request",
+          "suite": 125115128035,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46251853199,
+          "workflow_id": 381095252,
+          "name": "Validate Sefaria-shadowed books",
+          "event": "pull_request",
+          "suite": 125115128032,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "unmapped": []
+    },
+    {
+      "repo": "Otzaria/SeforimLibrary",
+      "number": 166,
+      "title": "ספריא: קישורים מקבילים בין בית יוסף לשולחן ערוך לפי סימן",
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/166",
+      "head": "d7561b9926a8115e97cb02ceb404e83b5bb1f285",
+      "branch": "codex/6030-beit-yosef-parallel-simanim",
+      "base": "otzaria",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "checks": 6,
+      "pending": [
+        {
+          "type": "workflow",
+          "id": 46252055184,
+          "name": "CI - Tests",
+          "event": "pull_request",
+          "status": "in_progress"
+        },
+        {
+          "type": "check",
+          "id": 141312267058,
+          "suite": 125115660567,
+          "name": "vectors",
+          "status": "in_progress"
+        },
+        {
+          "type": "check",
+          "id": 141312267042,
+          "suite": 125115660567,
+          "name": "test",
+          "status": "in_progress"
+        }
+      ],
+      "bad": [],
+      "related_issues": [
+        6030
+      ],
+      "workflows": [
+        {
+          "id": 46252055202,
+          "workflow_id": 313469847,
+          "name": "contract",
+          "event": "pull_request",
+          "suite": 125115660609,
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46252055184,
+          "workflow_id": 225681697,
+          "name": "CI - Tests",
+          "event": "pull_request",
+          "suite": 125115660567,
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        }
+      ],
+      "unmapped": []
     }
   ],
   "initial_issue_snapshot": [
@@ -6823,12 +9503,15 @@
         "title": "[דיווח מהתוכנה] קישור מהבית יוסף - לשלחן ערוך",
         "url": "https://github.com/Otzaria/otzaria/issues/6030",
         "comments": 3,
-        "outcome": "implementation_pending_executor",
+        "outcome": "draft_pr_ci_running",
         "evidence": [
           "https://github.com/Otzaria/otzaria/issues/6030#issuecomment-7242560755"
         ],
         "details": "Implement BeitYosef–ShulchanArukh parallel part+siman RELATED links in generator, retaining existing point links. v41 mapping proved1701 unique simanim across four parts. Full chapter coverage, cross-part isolation and source/target anchor identities require generator tests and PR-overlap verification.",
-        "checked_at": "2026-11-29T09:54:13.908Z"
+        "checked_at": "2026-11-29T09:54:13.908Z",
+        "repo": "Otzaria/SeforimLibrary",
+        "pr": 166,
+        "head": "d7561b9926a8115e97cb02ceb404e83b5bb1f285"
       },
       "6045": {
         "issue": 6045,
@@ -7165,17 +9848,27 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 10:23:07 UTC",
-    "managed_total": 36,
+    "as_of": "2026-11-29 10:24:46 UTC",
+    "managed_total": 37,
     "open_ready": 33,
-    "open_draft": 1,
+    "open_draft": 2,
     "merged": 1,
     "closed_without_merge": 1,
     "pending": [
       {
+        "repo": "Otzaria/otzaria",
+        "number": 6250,
+        "head": "0ad72c0832354bba9b8ef3af1147ba40fb232d00"
+      },
+      {
         "repo": "Otzaria/otzaria-library",
         "number": 1704,
         "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a"
+      },
+      {
+        "repo": "Otzaria/SeforimLibrary",
+        "number": 166,
+        "head": "d7561b9926a8115e97cb02ceb404e83b5bb1f285"
       }
     ],
     "no_configured_checks": [
@@ -7453,7 +10146,2018 @@
     },
     "worker_c": {
       "issue": 6030,
-      "status": "Beit Yosef to Shulchan Arukh RELATED mapping by part and siman with actual SQLite tests; review A."
+      "status": "PR166 Draft; monitoring current-head CI before next implementation; replacement6158 peer review later."
     }
+  },
+  "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
+  "pr_file_coverage": {
+    "repo": "Otzaria/otzaria",
+    "as_of": "2026-11-29 10:26:54 UTC",
+    "rows": [
+      {
+        "number": 6257,
+        "head": "eb0297772667f226dcfd2ef3c8a2ed8126baec8a",
+        "title": "קורא: דפדוף מיידי במסכי מגע (#6125)",
+        "files": [
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "lib/text_book/view/widgets/reader_page_controls.dart",
+          "lib/widgets/misc/progressive_scrolling.dart",
+          "test/text_book/view/combined_view/combined_book_screen_test.dart",
+          "test/text_book/view/page_shape/simple_text_viewer_test.dart",
+          "test/text_book/view/widgets/reader_page_controls_test.dart"
+        ]
+      },
+      {
+        "number": 6256,
+        "head": "51fad6ba0aa20de9031e2858aeb1ab63fb2e2e46",
+        "title": "חתימה דיגיטלית (5/5): אכיפה, הקשחה ו-QA סופי",
+        "files": [
+          ".gitattributes",
+          ".github/actions/attest-release-record/action.yml",
+          ".github/workflows/build-and-announce.yml",
+          ".github/workflows/signing_guard.yml",
+          ".github/workflows/signing_key_expiry.yml",
+          ".github/workflows/signing_native_smoke.yml",
+          ".github/workflows/signing_real_artifacts_smoke.yml",
+          "CODE_SIGNING_POLICY.md",
+          "docs/security/OWNER-ACTIONS.md",
+          "docs/security/certificate-migration.md",
+          "docs/security/code-signing.md",
+          "docs/security/incident-response.md",
+          "docs/security/key-management.md",
+          "docs/security/performance-report.md",
+          "docs/security/release-verification.md",
+          "docs/security/security-report.md",
+          "docs/security/signing-coverage.md",
+          "docs/security/signing-test-report.md",
+          "docs/security/update-verification.md",
+          "docs/security/website-security-page.md",
+          "installer/download_assistant.iss",
+          "installer/otzaria.iss",
+          "installer/otzaria_full.iss",
+          "lib/update/my_update_widget.dart",
+          "lib/update/signature/openpgp.dart",
+          "lib/update/signature/release_verification.dart",
+          "lib/update/signature/trusted_release_keys.dart",
+          "test/update/download_verification_test.dart",
+          "test/update/signature/fixtures/SHA256SUMS",
+          "test/update/signature/fixtures/SHA256SUMS.asc",
+          "test/update/signature/fixtures/SHA256SUMS.attacker.asc",
+          "test/update/signature/fixtures/SHA256SUMS.revoked.asc",
+          "test/update/signature/fixtures/SHA256SUMS.rotated.asc",
+          "test/update/signature/fixtures/SHA256SUMS.sha1.asc",
+          "test/update/signature/fixtures/SHA256SUMS.sig",
+          "test/update/signature/fixtures/attacker-key.asc",
+          "test/update/signature/fixtures/attacker-key.fingerprint",
+          "test/update/signature/fixtures/otzaria-1.0.0-windows.exe",
+          "test/update/signature/fixtures/otzaria-release-assets.json",
+          "test/update/signature/fixtures/otzaria-release-assets.json.asc",
+          "test/update/signature/fixtures/otzaria-release-assets.old.json",
+          "test/update/signature/fixtures/otzaria-release-assets.old.json.asc",
+          "test/update/signature/fixtures/otzaria-update-windows-x64-1_1-to-2_2.zip",
+          "test/update/signature/fixtures/release-key.asc",
+          "test/update/signature/fixtures/release-key.fingerprint",
+          "test/update/signature/fixtures/revoked-subkey-key.asc",
+          "test/update/signature/fixtures/revoked-subkey-key.fingerprint",
+          "test/update/signature/fixtures/rotation-key.asc",
+          "test/update/signature/fixtures/rotation-key.fingerprint",
+          "test/update/signature/openpgp_test.dart",
+          "test/update/signature/release_verification_test.dart",
+          "tool/download_assistant/macos/build_app.sh",
+          "tool/signing/__init__.py",
+          "tool/signing/android/__init__.py",
+          "tool/signing/android/apk_signer_certs.py",
+          "tool/signing/cli.py",
+          "tool/signing/common/__init__.py",
+          "tool/signing/common/key_expiry.py",
+          "tool/signing/common/keyring.py",
+          "tool/signing/common/policy.py",
+          "tool/signing/common/provider.py",
+          "tool/signing/common/secret_guard.py",
+          "tool/signing/keys/README.md",
+          "tool/signing/keys/keyring.json",
+          "tool/signing/keys/otzaria-android-release.cer",
+          "tool/signing/lint_workflows.py",
+          "tool/signing/linux/sign_rpm.sh",
+          "tool/signing/macos/import_identity.sh",
+          "tool/signing/macos/remove_identity.sh",
+          "tool/signing/macos/sign_app.sh",
+          "tool/signing/macos/verify_app.sh",
+          "tool/signing/policy.json",
+          "tool/signing/providers/__init__.py",
+          "tool/signing/providers/existing_keystore.py",
+          "tool/signing/providers/openpgp.py",
+          "tool/signing/release/__init__.py",
+          "tool/signing/release/assets.py",
+          "tool/signing/release/cli.py",
+          "tool/signing/release/gate.py",
+          "tool/signing/release/github_api.py",
+          "tool/signing/release/sums.py",
+          "tool/signing/release/verify_doc.py",
+          "tool/signing/scripts/add_keyring_entry.py",
+          "tool/signing/scripts/new_macos_identity.sh",
+          "tool/signing/scripts/new_openpgp_keys.sh",
+          "tool/signing/scripts/new_windows_certificate.ps1",
+          "tool/signing/scripts/pin_release_key.py",
+          "tool/signing/scripts/set_signing_secrets.sh",
+          "tool/signing/scripts/setup_fork_test_secrets.sh",
+          "tool/signing/scripts/setup_github_environment.sh",
+          "tool/signing/tests/__init__.py",
+          "tool/signing/tests/fixtures/smoke.iss",
+          "tool/signing/tests/make_dart_fixtures.sh",
+          "tool/signing/tests/test_android_and_cli.py",
+          "tool/signing/tests/test_existing_keystore.py",
+          "tool/signing/tests/test_hardening.py",
+          "tool/signing/tests/test_key_scripts.py",
+          "tool/signing/tests/test_lint_workflows.py",
+          "tool/signing/tests/test_owner_scripts.py",
+          "tool/signing/tests/test_pinned_key_sync.py",
+          "tool/signing/tests/test_policy_and_provider.py",
+          "tool/signing/tests/test_release_gate.py",
+          "tool/signing/tests/test_release_signing.py",
+          "tool/signing/tests/test_secret_guard_and_expiry.py",
+          "tool/signing/tests/test_workflow_wiring.py",
+          "tool/signing/windows/import_certificate.ps1",
+          "tool/signing/windows/inno_args.ps1",
+          "tool/signing/windows/remove_certificate.ps1",
+          "tool/signing/windows/sign_file.ps1",
+          "tool/signing/windows/sign_tree.ps1",
+          "tool/signing/windows/verify_signatures.ps1"
+        ]
+      },
+      {
+        "number": 6255,
+        "head": "ae9e62c8739e88e461d768354dc73d2821f19fcb",
+        "title": "חתימה דיגיטלית (4/5): אימות עדכונים בתוך התוכנה",
+        "files": [
+          ".gitattributes",
+          ".github/actions/attest-release-record/action.yml",
+          ".github/workflows/build-and-announce.yml",
+          ".github/workflows/signing_guard.yml",
+          ".github/workflows/signing_key_expiry.yml",
+          ".github/workflows/signing_native_smoke.yml",
+          ".github/workflows/signing_real_artifacts_smoke.yml",
+          "CODE_SIGNING_POLICY.md",
+          "docs/security/certificate-migration.md",
+          "docs/security/code-signing.md",
+          "docs/security/incident-response.md",
+          "docs/security/key-management.md",
+          "docs/security/release-verification.md",
+          "docs/security/signing-coverage.md",
+          "docs/security/update-verification.md",
+          "installer/download_assistant.iss",
+          "installer/otzaria.iss",
+          "installer/otzaria_full.iss",
+          "lib/update/my_update_widget.dart",
+          "lib/update/signature/openpgp.dart",
+          "lib/update/signature/release_verification.dart",
+          "lib/update/signature/trusted_release_keys.dart",
+          "test/update/download_verification_test.dart",
+          "test/update/signature/fixtures/SHA256SUMS",
+          "test/update/signature/fixtures/SHA256SUMS.asc",
+          "test/update/signature/fixtures/SHA256SUMS.attacker.asc",
+          "test/update/signature/fixtures/SHA256SUMS.revoked.asc",
+          "test/update/signature/fixtures/SHA256SUMS.rotated.asc",
+          "test/update/signature/fixtures/SHA256SUMS.sha1.asc",
+          "test/update/signature/fixtures/SHA256SUMS.sig",
+          "test/update/signature/fixtures/attacker-key.asc",
+          "test/update/signature/fixtures/attacker-key.fingerprint",
+          "test/update/signature/fixtures/otzaria-1.0.0-windows.exe",
+          "test/update/signature/fixtures/otzaria-release-assets.json",
+          "test/update/signature/fixtures/otzaria-release-assets.json.asc",
+          "test/update/signature/fixtures/otzaria-release-assets.old.json",
+          "test/update/signature/fixtures/otzaria-release-assets.old.json.asc",
+          "test/update/signature/fixtures/otzaria-update-windows-x64-1_1-to-2_2.zip",
+          "test/update/signature/fixtures/release-key.asc",
+          "test/update/signature/fixtures/release-key.fingerprint",
+          "test/update/signature/fixtures/revoked-subkey-key.asc",
+          "test/update/signature/fixtures/revoked-subkey-key.fingerprint",
+          "test/update/signature/fixtures/rotation-key.asc",
+          "test/update/signature/fixtures/rotation-key.fingerprint",
+          "test/update/signature/openpgp_test.dart",
+          "test/update/signature/release_verification_test.dart",
+          "tool/download_assistant/macos/build_app.sh",
+          "tool/signing/__init__.py",
+          "tool/signing/android/__init__.py",
+          "tool/signing/android/apk_signer_certs.py",
+          "tool/signing/cli.py",
+          "tool/signing/common/__init__.py",
+          "tool/signing/common/key_expiry.py",
+          "tool/signing/common/keyring.py",
+          "tool/signing/common/policy.py",
+          "tool/signing/common/provider.py",
+          "tool/signing/common/secret_guard.py",
+          "tool/signing/keys/README.md",
+          "tool/signing/keys/keyring.json",
+          "tool/signing/keys/otzaria-android-release.cer",
+          "tool/signing/linux/sign_rpm.sh",
+          "tool/signing/macos/import_identity.sh",
+          "tool/signing/macos/remove_identity.sh",
+          "tool/signing/macos/sign_app.sh",
+          "tool/signing/macos/verify_app.sh",
+          "tool/signing/policy.json",
+          "tool/signing/providers/__init__.py",
+          "tool/signing/providers/existing_keystore.py",
+          "tool/signing/providers/openpgp.py",
+          "tool/signing/release/__init__.py",
+          "tool/signing/release/assets.py",
+          "tool/signing/release/cli.py",
+          "tool/signing/release/sums.py",
+          "tool/signing/release/verify_doc.py",
+          "tool/signing/scripts/new_macos_identity.sh",
+          "tool/signing/scripts/new_openpgp_keys.sh",
+          "tool/signing/scripts/new_windows_certificate.ps1",
+          "tool/signing/tests/__init__.py",
+          "tool/signing/tests/fixtures/smoke.iss",
+          "tool/signing/tests/make_dart_fixtures.sh",
+          "tool/signing/tests/test_android_and_cli.py",
+          "tool/signing/tests/test_existing_keystore.py",
+          "tool/signing/tests/test_hardening.py",
+          "tool/signing/tests/test_key_scripts.py",
+          "tool/signing/tests/test_pinned_key_sync.py",
+          "tool/signing/tests/test_policy_and_provider.py",
+          "tool/signing/tests/test_release_signing.py",
+          "tool/signing/tests/test_secret_guard_and_expiry.py",
+          "tool/signing/tests/test_workflow_wiring.py",
+          "tool/signing/windows/import_certificate.ps1",
+          "tool/signing/windows/inno_args.ps1",
+          "tool/signing/windows/remove_certificate.ps1",
+          "tool/signing/windows/sign_file.ps1",
+          "tool/signing/windows/sign_tree.ps1",
+          "tool/signing/windows/verify_signatures.ps1"
+        ]
+      },
+      {
+        "number": 6254,
+        "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
+        "title": "הגדרות: הסבר על אחסון האינדקס לספרים אישיים (#6129)",
+        "files": [
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/panels/custom_folders_panel.dart",
+          "lib/settings/panels/personal_books_import_panel.dart",
+          "lib/settings/tabs/library_settings_tab.dart",
+          "test/settings/panels/personal_books_import_panel_test.dart",
+          "test/settings/services/custom_folders/custom_folders_panel_test.dart",
+          "test/settings/tabs/library_settings_tab_rebuild_test.dart",
+          "test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart"
+        ]
+      },
+      {
+        "number": 6253,
+        "head": "defe55c00a5bb324d7fd12ace98dade82dd94ad6",
+        "title": "חתימה דיגיטלית (3/5): מניפסטים חתומים ו-GitHub Artifact Attestations",
+        "files": [
+          ".github/actions/attest-release-record/action.yml",
+          ".github/workflows/build-and-announce.yml",
+          ".github/workflows/signing_guard.yml",
+          ".github/workflows/signing_key_expiry.yml",
+          ".github/workflows/signing_native_smoke.yml",
+          ".github/workflows/signing_real_artifacts_smoke.yml",
+          "CODE_SIGNING_POLICY.md",
+          "docs/security/certificate-migration.md",
+          "docs/security/code-signing.md",
+          "docs/security/incident-response.md",
+          "docs/security/key-management.md",
+          "docs/security/release-verification.md",
+          "docs/security/signing-coverage.md",
+          "installer/download_assistant.iss",
+          "installer/otzaria.iss",
+          "installer/otzaria_full.iss",
+          "tool/download_assistant/macos/build_app.sh",
+          "tool/signing/__init__.py",
+          "tool/signing/android/__init__.py",
+          "tool/signing/android/apk_signer_certs.py",
+          "tool/signing/cli.py",
+          "tool/signing/common/__init__.py",
+          "tool/signing/common/key_expiry.py",
+          "tool/signing/common/keyring.py",
+          "tool/signing/common/policy.py",
+          "tool/signing/common/provider.py",
+          "tool/signing/common/secret_guard.py",
+          "tool/signing/keys/README.md",
+          "tool/signing/keys/keyring.json",
+          "tool/signing/keys/otzaria-android-release.cer",
+          "tool/signing/linux/sign_rpm.sh",
+          "tool/signing/macos/import_identity.sh",
+          "tool/signing/macos/remove_identity.sh",
+          "tool/signing/macos/sign_app.sh",
+          "tool/signing/macos/verify_app.sh",
+          "tool/signing/policy.json",
+          "tool/signing/providers/__init__.py",
+          "tool/signing/providers/existing_keystore.py",
+          "tool/signing/providers/openpgp.py",
+          "tool/signing/release/__init__.py",
+          "tool/signing/release/assets.py",
+          "tool/signing/release/cli.py",
+          "tool/signing/release/sums.py",
+          "tool/signing/release/verify_doc.py",
+          "tool/signing/scripts/new_macos_identity.sh",
+          "tool/signing/scripts/new_openpgp_keys.sh",
+          "tool/signing/scripts/new_windows_certificate.ps1",
+          "tool/signing/tests/__init__.py",
+          "tool/signing/tests/fixtures/smoke.iss",
+          "tool/signing/tests/test_android_and_cli.py",
+          "tool/signing/tests/test_existing_keystore.py",
+          "tool/signing/tests/test_hardening.py",
+          "tool/signing/tests/test_key_scripts.py",
+          "tool/signing/tests/test_policy_and_provider.py",
+          "tool/signing/tests/test_release_signing.py",
+          "tool/signing/tests/test_secret_guard_and_expiry.py",
+          "tool/signing/tests/test_workflow_wiring.py",
+          "tool/signing/windows/import_certificate.ps1",
+          "tool/signing/windows/inno_args.ps1",
+          "tool/signing/windows/remove_certificate.ps1",
+          "tool/signing/windows/sign_file.ps1",
+          "tool/signing/windows/sign_tree.ps1",
+          "tool/signing/windows/verify_signatures.ps1"
+        ]
+      },
+      {
+        "number": 6252,
+        "head": "d38ce80eb2878ad49b5f5fdd713e19c5edd04817",
+        "title": "CI: סטטוס CI required שלא נחשב עובר כשהבדיקות דולגו, ו-automerge ממזג אחרי ריבייס רק כשה-CI עבר",
+        "files": [
+          ".github/scripts/ci-required.cjs",
+          ".github/scripts/ci-required.test.cjs",
+          ".github/scripts/ci-safety.test.cjs",
+          ".github/workflows/automerge.yml",
+          ".github/workflows/ci-automation-tests.yml",
+          ".github/workflows/ci_required.yml",
+          "AGENTS.md"
+        ]
+      },
+      {
+        "number": 6251,
+        "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+        "title": "איתור וחיפוש: דיווח מתוך השאילתה ועזרה בתחביר (#6162, סעיפים 3/7)",
+        "files": [
+          "lib/app_report/bloc/app_report_bloc.dart",
+          "lib/find_ref/view/find_ref_dialog.dart",
+          "lib/find_ref/view/find_ref_report_dialog.dart",
+          "lib/search/view/search_dialog.dart",
+          "lib/search/view/search_pattern_help_dialog.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "test/find_ref/find_ref_dialog_view_test.dart",
+          "test/find_ref/find_ref_report_dialog_test.dart",
+          "test/search/search_dialog_scope_restore_test.dart",
+          "test/search/search_pattern_help_dialog_test.dart",
+          "test/search/search_pattern_help_examples_test.dart",
+          "test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart"
+        ]
+      },
+      {
+        "number": 6250,
+        "head": "0ad72c0832354bba9b8ef3af1147ba40fb232d00",
+        "title": "קישור לטקסט מסומן: הדגשת כל טווח הבחירה (#6173)",
+        "files": [
+          "lib/core/external_uri_router.dart",
+          "lib/tabs/bloc/tabs_bloc.dart",
+          "lib/tabs/models/tab.dart",
+          "lib/tabs/models/text_tab.dart",
+          "lib/text_book/bloc/text_book_bloc.dart",
+          "lib/text_book/bloc/text_book_event.dart",
+          "lib/text_book/bloc/text_book_state.dart",
+          "lib/text_book/utils/reader_menu_entries.dart",
+          "lib/text_book/utils/source_text_highlight.dart",
+          "lib/text_book/utils/text_mark_selection.dart",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "lib/text_book/view/reader_line/reader_line_spec.dart",
+          "lib/utils/book_link_builder.dart",
+          "lib/utils/navigation/book_open_coordinator.dart",
+          "lib/utils/navigation/external_action_dispatcher.dart",
+          "lib/utils/navigation/open_book.dart",
+          "lib/utils/text/text_highlight_range.dart",
+          "lib/widgets/misc/direct_link_menu_entries.dart",
+          "lib/widgets/smart_text/render_settings.dart",
+          "lib/widgets/smart_text/text_renderer_service.dart",
+          "test/tabs/bloc/tabs_bloc_test.dart",
+          "test/tabs/models/reading_snapshot_test.dart",
+          "test/text_book/bloc/text_book_bloc_test.dart",
+          "test/text_book/bloc/update_search_text_highlight_clear_test.dart",
+          "test/text_book/utils/text_mark_selection_test.dart",
+          "test/text_book/view/selection/text_mark_link_range_test.dart",
+          "test/utils/external_action_dispatcher_test.dart",
+          "test/widgets/misc/direct_link_menu_entries_test.dart"
+        ]
+      },
+      {
+        "number": 6248,
+        "head": "28622bafee2fc9d02df55d84016be2c255edde08",
+        "title": "חתימה דיגיטלית (2/5): חתימה טבעית ל-Windows, macOS, Linux ואימות Android",
+        "files": [
+          ".github/workflows/build-and-announce.yml",
+          ".github/workflows/signing_guard.yml",
+          ".github/workflows/signing_key_expiry.yml",
+          ".github/workflows/signing_native_smoke.yml",
+          ".github/workflows/signing_real_artifacts_smoke.yml",
+          "CODE_SIGNING_POLICY.md",
+          "docs/security/certificate-migration.md",
+          "docs/security/code-signing.md",
+          "docs/security/incident-response.md",
+          "docs/security/key-management.md",
+          "docs/security/release-verification.md",
+          "docs/security/signing-coverage.md",
+          "installer/download_assistant.iss",
+          "installer/otzaria.iss",
+          "installer/otzaria_full.iss",
+          "tool/download_assistant/macos/build_app.sh",
+          "tool/signing/__init__.py",
+          "tool/signing/android/__init__.py",
+          "tool/signing/android/apk_signer_certs.py",
+          "tool/signing/cli.py",
+          "tool/signing/common/__init__.py",
+          "tool/signing/common/key_expiry.py",
+          "tool/signing/common/keyring.py",
+          "tool/signing/common/policy.py",
+          "tool/signing/common/provider.py",
+          "tool/signing/common/secret_guard.py",
+          "tool/signing/keys/README.md",
+          "tool/signing/keys/keyring.json",
+          "tool/signing/keys/otzaria-android-release.cer",
+          "tool/signing/linux/sign_rpm.sh",
+          "tool/signing/macos/import_identity.sh",
+          "tool/signing/macos/remove_identity.sh",
+          "tool/signing/macos/sign_app.sh",
+          "tool/signing/macos/verify_app.sh",
+          "tool/signing/policy.json",
+          "tool/signing/providers/__init__.py",
+          "tool/signing/providers/existing_keystore.py",
+          "tool/signing/scripts/new_macos_identity.sh",
+          "tool/signing/scripts/new_openpgp_keys.sh",
+          "tool/signing/scripts/new_windows_certificate.ps1",
+          "tool/signing/tests/__init__.py",
+          "tool/signing/tests/fixtures/smoke.iss",
+          "tool/signing/tests/test_android_and_cli.py",
+          "tool/signing/tests/test_existing_keystore.py",
+          "tool/signing/tests/test_hardening.py",
+          "tool/signing/tests/test_key_scripts.py",
+          "tool/signing/tests/test_policy_and_provider.py",
+          "tool/signing/tests/test_secret_guard_and_expiry.py",
+          "tool/signing/tests/test_workflow_wiring.py",
+          "tool/signing/windows/import_certificate.ps1",
+          "tool/signing/windows/inno_args.ps1",
+          "tool/signing/windows/remove_certificate.ps1",
+          "tool/signing/windows/sign_file.ps1",
+          "tool/signing/windows/sign_tree.ps1",
+          "tool/signing/windows/verify_signatures.ps1"
+        ]
+      },
+      {
+        "number": 6247,
+        "head": "5e61becb06e4638ba1d0b549453902e2daa002d6",
+        "title": "חתימה דיגיטלית (1/5): תשתית חתימה, ניהול מפתחות ומיפוי תוצרים",
+        "files": [
+          ".github/workflows/signing_guard.yml",
+          ".github/workflows/signing_key_expiry.yml",
+          "CODE_SIGNING_POLICY.md",
+          "docs/security/certificate-migration.md",
+          "docs/security/code-signing.md",
+          "docs/security/incident-response.md",
+          "docs/security/key-management.md",
+          "docs/security/release-verification.md",
+          "docs/security/signing-coverage.md",
+          "tool/signing/__init__.py",
+          "tool/signing/common/__init__.py",
+          "tool/signing/common/key_expiry.py",
+          "tool/signing/common/keyring.py",
+          "tool/signing/common/policy.py",
+          "tool/signing/common/provider.py",
+          "tool/signing/common/secret_guard.py",
+          "tool/signing/keys/README.md",
+          "tool/signing/keys/keyring.json",
+          "tool/signing/policy.json",
+          "tool/signing/providers/__init__.py",
+          "tool/signing/providers/existing_keystore.py",
+          "tool/signing/scripts/new_macos_identity.sh",
+          "tool/signing/scripts/new_openpgp_keys.sh",
+          "tool/signing/scripts/new_windows_certificate.ps1",
+          "tool/signing/tests/__init__.py",
+          "tool/signing/tests/test_existing_keystore.py",
+          "tool/signing/tests/test_hardening.py",
+          "tool/signing/tests/test_key_scripts.py",
+          "tool/signing/tests/test_policy_and_provider.py",
+          "tool/signing/tests/test_secret_guard_and_expiry.py"
+        ]
+      },
+      {
+        "number": 6244,
+        "head": "78e6722bf1f21c33c2b31431ae6b5b9a81cd3032",
+        "title": "ספרייה: פתיחת טיוטת דיווח על ספר או על הספרייה (#4891)",
+        "files": [
+          "lib/library/view/library_browser.dart",
+          "lib/library/view/library_problem_report.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "test/library/view/library_problem_report_action_test.dart",
+          "test/library/view/library_problem_report_test.dart",
+          "test/library/view/library_problem_report_toolbar_test.dart",
+          "test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart"
+        ]
+      },
+      {
+        "number": 6243,
+        "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
+        "title": "שמירת בחירת טקסט בעת מעבר בין כרטיסיות",
+        "files": [
+          "lib/tabs/reading_screen.dart",
+          "lib/widgets/misc/keep_selection_focus_node.dart",
+          "test/tabs/reading_screen_text_input_focus_test.dart"
+        ]
+      },
+      {
+        "number": 6242,
+        "head": "968a7ea7c73fddc3187bffa4fa1aaed455c6713d",
+        "title": "תיקון ייצוא קבצים מתוספים באנדרואיד דרך בורר המסמכים",
+        "files": [
+          "android/app/src/main/kotlin/org/otzaria/otzaria/MainActivity.kt",
+          "android/app/src/main/kotlin/org/otzaria/otzaria/PdfFileExportChannel.kt",
+          "android/app/src/main/kotlin/org/otzaria/otzaria/PluginFileExportChannel.kt",
+          "android/app/src/test/kotlin/org/otzaria/otzaria/PdfFileExportOperationTest.kt",
+          "docs/plugin-sdk/API_REFERENCE.md",
+          "docs/plugin-sdk/otzaria_plugin.d.ts",
+          "lib/core/messages/plugin_messages.dart",
+          "lib/plugins/bridge/plugin_bridge_adapter.dart",
+          "lib/plugins/services/plugin_android_file_export.dart",
+          "test/plugins/bridge/plugin_bridge_android_export_test.dart",
+          "test/plugins/services/plugin_android_file_export_test.dart"
+        ]
+      },
+      {
+        "number": 6239,
+        "head": "4f0acce9e762563c242851c8ed6e00d5ae02ee67",
+        "title": "תוויות: forum-labels רק מהבוט ורק תוויות סיווג, ותיקון התווית בתבנית הבאג",
+        "files": [
+          ".github/ISSUE_TEMPLATE/bug-report---.md",
+          ".github/workflows/forum-labels.yml"
+        ]
+      },
+      {
+        "number": 6231,
+        "head": "104b038d88b7d96b7f66d0f145709a09e643e470",
+        "title": "תיקון #6185: פתיחת חלונית קישור עם גלילה",
+        "files": [
+          "lib/widgets/misc/link_preview_overlay.dart",
+          "test/widgets/link_hover_preview_expand_test.dart",
+          "test/widgets/misc/link_preview_heading_gap_test.dart"
+        ]
+      },
+      {
+        "number": 6230,
+        "head": "78102d81fb29157f7cee14b6ee7a1d2eb79ed72d",
+        "title": "תוכן עניינים: עצירת תווית הכותרת בתג הסוגר (#6169)",
+        "files": [
+          "lib/utils/file/toc_parser.dart",
+          "test/utils/toc_parser_test.dart"
+        ]
+      },
+      {
+        "number": 6225,
+        "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
+        "title": "פתיחת ספרים: העדפה לכרטיסייה חדשה עם מקום עצמאי (#6182)",
+        "files": [
+          "lib/search/utils/search_result_opener.dart",
+          "lib/settings/engine/settings_bloc.dart",
+          "lib/settings/engine/settings_event.dart",
+          "lib/settings/engine/settings_repository.dart",
+          "lib/settings/engine/settings_state.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/tabs/design_settings_tab.dart",
+          "lib/tabs/reading_screen.dart",
+          "lib/text_book/view/alt_toc_sidebar_view.dart",
+          "lib/utils/navigation/book_open_coordinator.dart",
+          "lib/utils/navigation/book_opening_policy.dart",
+          "test/search/book_opening_preference_test.dart",
+          "test/settings/engine/open_books_in_new_tab_test.dart",
+          "test/settings/tabs/open_books_in_new_tab_tile_test.dart",
+          "test/tabs/reading_screen_commentary_open_reuse_test.dart",
+          "test/utils/navigation/book_open_coordinator_new_instance_test.dart",
+          "test/utils/navigation/book_opening_policy_test.dart"
+        ]
+      },
+      {
+        "number": 6224,
+        "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
+        "title": "איתור מקורות: שמירת חלק קבוע בין חיפושים (#3197)",
+        "files": [
+          "lib/core/focus_repository.dart",
+          "lib/find_ref/find_ref_deep_link.dart",
+          "lib/find_ref/find_ref_fixed_part_store.dart",
+          "lib/find_ref/find_ref_query_controller.dart",
+          "lib/find_ref/view/find_ref_dialog.dart",
+          "lib/navigation/view/main_window_screen.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "test/find_ref/find_ref_dialog_view_test.dart",
+          "test/find_ref/find_ref_fixed_part_test.dart"
+        ]
+      },
+      {
+        "number": 6223,
+        "head": "61c9a370d481ee153d973a00b7e841c698e26258",
+        "title": "מפרשים: בחירה בלעדית וניווט למפרש הבא (#6183)",
+        "files": [
+          "lib/book_common/utils/commentary_flat_items.dart",
+          "lib/book_common/utils/commentators_menu.dart",
+          "lib/book_common/view/commentary_panel_toolbar.dart",
+          "lib/pdf_book/view/pdf_book_screen.dart",
+          "lib/pdf_book/view/pdf_commentary_panel.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/commentary_list_base.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "test/book_common/utils/commentary_flat_items_test.dart",
+          "test/book_common/view/commentary_panel_toolbar_test.dart",
+          "test/pdf_book/pdf_commentary_search_scroll_test.dart",
+          "test/pdf_book/pdf_commentator_selection_persistence_test.dart",
+          "test/text_book/utils/commentators_context_menu_test.dart",
+          "test/text_book/view/combined_view/combined_view_context_menu_test.dart",
+          "test/text_book/view/commentary_anchor_scroll_test.dart",
+          "test/text_book/view/commentary_list_compact_toolbar_test.dart",
+          "test/text_book/view/page_shape/simple_text_viewer_context_menu_test.dart",
+          "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart"
+        ]
+      },
+      {
+        "number": 6222,
+        "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
+        "title": "חיפוש: עדכון אינדקס מתוך אזהרת שינוי תוכן (#6157)",
+        "files": [
+          "lib/core/messages/library_messages.dart",
+          "lib/core/ui_snack.dart",
+          "lib/search/utils/index_freshness_warner.dart",
+          "lib/search/utils/search_result_opener.dart",
+          "lib/search/view/tantivy_search_results.dart",
+          "lib/semantic_search/view/semantic_search_results_screen.dart",
+          "lib/text_book/view/text_book_search_screen.dart",
+          "test/core/ui_snack_action_window_test.dart",
+          "test/search/index_freshness_action_ui_test.dart",
+          "test/search/index_freshness_update_integration_test.dart",
+          "test/search/index_freshness_warner_test.dart"
+        ]
+      },
+      {
+        "number": 6221,
+        "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
+        "title": "קורא PDF: מעבר להתאמה הבאה ב־Enter בשדה החיפוש (#5478)",
+        "files": [
+          "lib/pdf_book/view/pdf_search_screen.dart",
+          "test/pdf_book/pdf_search_submit_test.dart"
+        ]
+      },
+      {
+        "number": 6220,
+        "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
+        "title": "מפרשים: ברירת מחדל לפתיחת החלונית לכל ספר (#5400)",
+        "files": [
+          "lib/book_common/view/commentary_opening_action.dart",
+          "lib/core/messages/settings_messages.dart",
+          "lib/pdf_book/view/pdf_book_screen.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/services/per_book_settings_service.dart",
+          "lib/text_book/bloc/text_book_bloc.dart",
+          "lib/text_book/bloc/text_book_state.dart",
+          "lib/text_book/utils/per_book_display_settings.dart",
+          "lib/text_book/view/splited_view/splited_view_screen.dart",
+          "lib/text_book/view/text_book_screen.dart",
+          "lib/utils/ui/commentary_pane_policy.dart",
+          "test/book_common/commentary_opening_action_test.dart",
+          "test/settings/services/per_book_commentary_open_test.dart",
+          "test/text_book/bloc/per_book_settings_reload_test.dart",
+          "test/text_book/view/combined_view/bookmark_highlight_layout_test.dart",
+          "test/text_book/view/per_book_commentary_opening_test.dart"
+        ]
+      },
+      {
+        "number": 6217,
+        "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
+        "title": "מתקין הספרייה: ניקוי תיקיות חילוץ לאחר כשל (#5619)",
+        "files": [
+          "installer/library_staging_cleanup.iss",
+          "installer/otzaria.iss",
+          "installer/otzaria_full.iss",
+          "test/installer/full_installer_semantic_model_test.dart",
+          "test/installer/support/full_installer_semantic_model_probe.pas"
+        ]
+      },
+      {
+        "number": 6216,
+        "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
+        "title": "חיפוש מתקדם: הסבר לחיפוש צורות ניקוד (#4904)",
+        "files": [
+          "lib/search/view/advanced_search_controls.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb"
+        ]
+      },
+      {
+        "number": 6215,
+        "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
+        "title": "ניווט: ברירות מחדל נפרדות לספרי טקסט ולקובצי PDF",
+        "files": [
+          "lib/bookmarks/utils/bookmark_from_tab.dart",
+          "lib/find_ref/view/find_ref_dialog.dart",
+          "lib/search/utils/search_result_opener.dart",
+          "lib/settings/engine/settings_bloc.dart",
+          "lib/settings/engine/settings_event.dart",
+          "lib/settings/engine/settings_repository.dart",
+          "lib/settings/engine/settings_state.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/tabs/design_settings_tab.dart",
+          "lib/tabs/models/pdf_tab.dart",
+          "lib/utils/navigation/book_open_coordinator.dart",
+          "lib/utils/navigation/talmud_bavli_open_format.dart",
+          "lib/utils/ui/reading_left_pane_policy.dart",
+          "test/find_ref/find_ref_open_result_test.dart",
+          "test/settings/engine/pdf_navigation_defaults_settings_test.dart",
+          "test/settings/settings_bloc_test.dart",
+          "test/settings/settings_repository_test.dart",
+          "test/utils/navigation/pdf_navigation_defaults_test.dart",
+          "test/utils/talmud_bavli_library_open_test.dart"
+        ]
+      },
+      {
+        "number": 6214,
+        "head": "605f38b8c0830856e5570d38befe51080d4e2049",
+        "title": "קורא הטקסט: קיבוץ קישורים לפי בסיס, מובאות וקישורים נוספים (#6029)",
+        "files": [
+          "lib/text_book/utils/reader_menu_entries.dart",
+          "test/text_book/utils/paragraph_link_groups_test.dart"
+        ]
+      },
+      {
+        "number": 6213,
+        "head": "7f4d44383a976e19727ec19a3654920aa59bc56b",
+        "title": "קורא הטקסט: הצגת מקור פעם אחת בתפריט הקישורים (#6076)",
+        "files": [
+          "lib/text_book/utils/reader_menu_entries.dart",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "lib/text_book/view/sibling_commentaries_menu.dart",
+          "test/text_book/sibling_commentaries_menu_test.dart",
+          "test/text_book/view/source_link_context_menu_test.dart"
+        ]
+      },
+      {
+        "number": 6212,
+        "head": "110befba42b58814127caf681cb4acea1f7b2f93",
+        "title": "ספרים אישיים: פתיחת קובץ המקור ביישום ברירת המחדל (#3826)",
+        "files": [
+          "lib/book_common/view/personal_book_source_action.dart",
+          "lib/core/messages/library_messages.dart",
+          "lib/library/view/library_browser.dart",
+          "lib/pdf_book/view/pdf_book_screen.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/text_book/view/text_book_screen.dart",
+          "test/book_common/personal_book_source_action_test.dart",
+          "test/library/view/library_book_plugin_menu_test.dart",
+          "test/pdf_book/pdf_toolbar_book_title_test.dart",
+          "test/text_book/view/text_book_screen_actions_test.dart"
+        ]
+      },
+      {
+        "number": 6211,
+        "head": "89aa3a0252c8f9939dfffbfbd6c63fc4702d6968",
+        "title": "מפרשים: אפשרות לבטל פתיחת כרטיסייה בלחיצה כפולה (#1301)",
+        "files": [
+          "lib/settings/engine/settings_bloc.dart",
+          "lib/settings/engine/settings_event.dart",
+          "lib/settings/engine/settings_repository.dart",
+          "lib/settings/engine/settings_state.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/tabs/design_settings_tab.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "lib/widgets/commentary/commentary_content.dart",
+          "test/settings/engine/commentary_double_tap_settings_test.dart",
+          "test/widgets/commentary/commentary_double_tap_preference_test.dart"
+        ]
+      },
+      {
+        "number": 6210,
+        "head": "0aa690353ec9995c2180822478d7d9128b7c44f3",
+        "title": "קורא הטקסט: איתור מראה מקום מתוך הבחירה",
+        "files": [
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/text_book/utils/reader_menu_entries.dart",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "test/text_book/utils/reader_find_reference_entry_test.dart",
+          "test/text_book/view/combined_view/combined_view_context_menu_test.dart",
+          "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
+          "test/text_book/view/reader_find_reference_menu_test.dart"
+        ]
+      },
+      {
+        "number": 6209,
+        "head": "524633126ccbfa7d676ddc8bed16d0533829e1f2",
+        "title": "ספרים אישיים: פעולת רענון בתפריט הקורא (#1535)",
+        "files": [
+          "lib/text_book/view/text_book_screen.dart",
+          "test/text_book/view/text_book_screen_user_book_reload_test.dart"
+        ]
+      },
+      {
+        "number": 6208,
+        "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
+        "title": "תיקון: ברירות מחדל נפרדות לחיפוש בספר ולחיפוש הכללי",
+        "files": [
+          "lib/search/in_book_search_settings.dart",
+          "lib/search/search_defaults.dart",
+          "lib/search/view/search_dialog.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/services/backup_service.dart",
+          "lib/tabs/models/searching_tab.dart",
+          "test/pdf_book/pdf_search_in_book_routing_test.dart",
+          "test/search/search_defaults_distance_per_mode_test.dart",
+          "test/search/search_defaults_scope_test.dart",
+          "test/search/search_dialog_test.dart",
+          "test/tabs/models/searching_tab_new_search_test.dart",
+          "test/text_book/view/reader_search_footnote_selection_test.dart",
+          "test/text_book/view/text_book_escape_clears_search_test.dart",
+          "test/text_book/view/text_book_search_engine_route_test.dart"
+        ]
+      },
+      {
+        "number": 6207,
+        "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
+        "title": "חיפוש חכם: הצגת תיקיות המודל והנתונים ופתיחתן (#6031)",
+        "files": [
+          "lib/semantic_search/repository/semantic_search_repository.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/panels/semantic_data_panel.dart",
+          "test/semantic_search/semantic_data_paths_test.dart",
+          "test/settings/panels/semantic_data_panel_folder_actions_test.dart",
+          "test/settings/panels/semantic_data_panel_paths_test.dart"
+        ]
+      },
+      {
+        "number": 6206,
+        "head": "83baad543e7d69d619524842d2084ab2a549a54f",
+        "title": "כלים: מיון א–ב עם שימור הסדר האישי (#6154)",
+        "files": [
+          "lib/settings/engine/settings_repository.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/tools/tool_sort_mode.dart",
+          "lib/tools/view/tools_launcher_panel.dart",
+          "test/tools/tool_sort_mode_test.dart",
+          "test/tools/tools_launcher_panel_test.dart"
+        ]
+      },
+      {
+        "number": 6205,
+        "head": "63e47b5da148eba210c58f10a91e93794de61908",
+        "title": "הוספת קיצור לחזרה לכרטיסייה האחרונה שנצפתה (#3918)",
+        "files": [
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/tabs/shortcuts_settings_tab.dart",
+          "lib/shortcuts/keyboard_shortcuts.dart",
+          "lib/shortcuts/shortcut_validator.dart",
+          "lib/tabs/bloc/tabs_bloc.dart",
+          "lib/tabs/bloc/tabs_event.dart",
+          "test/settings/shortcuts_settings_search_test.dart",
+          "test/shortcuts/keyboard_shortcuts_test.dart",
+          "test/tabs/bloc/tabs_bloc_test.dart"
+        ]
+      },
+      {
+        "number": 6204,
+        "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
+        "title": "העתקה: כותרת בלבד וסוגריים סביב המיקום",
+        "files": [
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/tabs/text_settings_tab.dart",
+          "lib/utils/text/copy_utils.dart",
+          "test/settings/copy_header_settings_test.dart",
+          "test/settings/engine/copy_header_preference_test.dart",
+          "test/text_book/utils/reader_paragraph_copy_test.dart",
+          "test/utils/text/copy_utils_test.dart"
+        ]
+      },
+      {
+        "number": 6203,
+        "head": "02c6867a209b2143efbda54ac0462568181a5e17",
+        "title": "כלים: הצגת תיאור התוסף בריחוף ממושך",
+        "files": [
+          "lib/tools/view/tools_launcher_panel.dart",
+          "test/tools/tools_launcher_panel_test.dart"
+        ]
+      },
+      {
+        "number": 6202,
+        "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
+        "title": "פתיחת קישור: בחירת שורת היעד בקורא ובטקסט חלופי (#6097)",
+        "files": [
+          "lib/utils/navigation/talmud_bavli_open_format.dart",
+          "test/utils/link_target_selection_test.dart"
+        ]
+      },
+      {
+        "number": 6201,
+        "head": "f4e96b6326182f6d83b69c362eb20fab43bd485d",
+        "title": "הערות אישיות: מניעת שינוי עיצוב מקיצורי מקלדת במצב תצוגה (#6108)",
+        "files": [
+          "pubspec.lock",
+          "pubspec.yaml",
+          "test/personal_notes/personal_note_content_view_read_only_test.dart"
+        ]
+      },
+      {
+        "number": 6199,
+        "head": "db41d0a4e9441a111655c005a297eff4a348005f",
+        "title": "תיקון #6145 — גלילת תוספים במגע גם ב-Windows, סידור בלחיצה ארוכה",
+        "files": [
+          "lib/settings/panels/tools_management_panel.dart",
+          "lib/settings/widgets/plugin_reorder_draggable.dart",
+          "test/settings/panels/tools_management_panel_test.dart",
+          "test/settings/widgets/plugin_reorder_draggable_test.dart"
+        ]
+      },
+      {
+        "number": 6198,
+        "head": "b790db3e4bdde93306d480d765fb7b067a15eb30",
+        "title": "חיפוש: בחירת ההקלדה האחרונה בפתיחת הדיאלוג גם במובייל (#6139)",
+        "files": [
+          "lib/search/view/search_dialog.dart",
+          "test/search/search_dialog_initial_selection_test.dart"
+        ]
+      },
+      {
+        "number": 6197,
+        "head": "1627b8a4fe22fed1e89d17bcca7141cc2b4858ac",
+        "title": "קורא הטקסט: F3 / Shift+F3 מדפדפים בין תוצאות האיתור בספר",
+        "files": [
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/tabs/shortcuts_settings_tab.dart",
+          "lib/shortcuts/shortcut_validator.dart",
+          "lib/text_book/view/text_book_screen.dart",
+          "lib/text_book/view/text_book_search_screen.dart",
+          "test/text_book/view/text_book_search_result_navigation_test.dart"
+        ]
+      },
+      {
+        "number": 6189,
+        "head": "b214f7fb57734fb00319f93b6d179b02fe37f4c0",
+        "title": "קורא: תמונה מוטמעת מזוהה מראש גם כש-alt קודם ל-src",
+        "files": [
+          "lib/widgets/smart_text/inline_html_tokenizer.dart",
+          "test/widgets/smart_text/inline_html_tokenizer_test.dart"
+        ]
+      },
+      {
+        "number": 6186,
+        "head": "bbfd748e771d93f0565987c832b9032f622e8d45",
+        "title": "תפריט הקשר במקלדת, צפיפות מפרשים, נעילת מסד בעדכון ספרייה וקישורי כתבי הקודש",
+        "files": [
+          "lib/book_common/view/commentary_panel_toolbar.dart",
+          "lib/core/external_uri_router.dart",
+          "lib/core/messages/library_messages.dart",
+          "lib/find_ref/view/find_ref_dialog.dart",
+          "lib/library/view/library_browser.dart",
+          "lib/library_update/bloc/library_update_bloc.dart",
+          "lib/library_update/repository/library_update_repository.dart",
+          "lib/library_update/services/library_db_locks.dart",
+          "lib/pdf_book/view/pdf_commentary_panel.dart",
+          "lib/text_book/view/commentary_list_base.dart",
+          "lib/text_book/view/commentary_list_items.dart",
+          "lib/theme/app_density.dart",
+          "lib/widgets/commentary/links_list_view.dart",
+          "lib/widgets/misc/app_context_menu.dart",
+          "packages/otzaria_context_menu/lib/src/context_menu_entries.dart",
+          "packages/otzaria_context_menu/lib/src/context_menu_region.dart",
+          "packages/otzaria_context_menu/lib/src/context_menu_rows.dart",
+          "packages/otzaria_context_menu/lib/src/lazy_submenu_button.dart",
+          "packages/otzaria_context_menu/lib/src/menu_keyboard.dart",
+          "packages/otzaria_context_menu/test/menu_keyboard_test.dart",
+          "test/core/external_uri_router_test.dart",
+          "test/find_ref/find_ref_dialog_view_test.dart",
+          "test/library_update/library_update_bloc_test.dart",
+          "test/library_update/library_update_repository_test.dart",
+          "test/text_book/view/commentary_list_compact_toolbar_test.dart",
+          "test/text_book/view/commentary_panel_compact_spacing_test.dart",
+          "test/widgets/app_context_menu_keyboard_test.dart",
+          "test/widgets/commentary/links_list_view_compact_density_test.dart",
+          "tool/ui_lint/baseline.json"
+        ]
+      },
+      {
+        "number": 6147,
+        "head": "738d7fbb1a8caafebfd08c6c16284733a2a0a7ae",
+        "title": "תיאור מדף: הקצר והארוך ברצף, בדיאלוג ובתצוגה המקדימה",
+        "files": [
+          "lib/library/view/category_details_dialog.dart",
+          "lib/library/view/category_preview_panel.dart",
+          "lib/library/view/shelf_description.dart",
+          "test/library/view/grid_items_test.dart",
+          "test/library/view/shelf_description_test.dart",
+          "tool/ui_lint/baseline.json"
+        ]
+      },
+      {
+        "number": 6144,
+        "head": "2d095babf97d9955be4022f4f09e85333173fd79",
+        "title": "הוספת כתובת לתוסף \"ושננתם\" (הודעות ומצב פניות)",
+        "files": [
+          "plugin_network_allowlist.txt"
+        ]
+      },
+      {
+        "number": 6105,
+        "head": "70ef3a89fd898c2fd8027b20597549951d37d13f",
+        "title": "הוספת שרת המבחנים של תוסף ושננתם לרשימת ההיתר",
+        "files": [
+          "plugin_network_allowlist.txt"
+        ]
+      },
+      {
+        "number": 6094,
+        "head": "8576ee2c1eb5ed1824ea3723294cbbb5b07f5ff3",
+        "title": "תיקון issue #2467 — מחיקת הדור הקודם של וקטורי החיפוש החכם אחרי פתיחה תקינה",
+        "files": [
+          "lib/semantic_search/engine/onnx_semantic_engine_adapter.dart",
+          "lib/semantic_search/engine/semantic_engine_backend.dart",
+          "lib/semantic_search/repository/semantic_search_repository.dart",
+          "pubspec.lock",
+          "pubspec.yaml",
+          "test/semantic_search/engine/onnx_semantic_engine_adapter_test.dart",
+          "test/semantic_search/semantic_retire_previous_test.dart",
+          "test/semantic_search/semantic_test_support.dart"
+        ]
+      },
+      {
+        "number": 6015,
+        "head": "3eab90f0135302f993c017c51c50678233adbfb9",
+        "title": "מסמך יסוד: מבנה התוכנה כבית מדרש — הדמיות ותכנית מימוש",
+        "files": [
+          "docs/design-system/APP_STRUCTURE.md",
+          "docs/design-system/APP_STRUCTURE_V2.md",
+          "docs/design-system/app-structure/00-today.png",
+          "docs/design-system/app-structure/01-overview.png",
+          "docs/design-system/app-structure/02-library-home.png",
+          "docs/design-system/app-structure/03-shelf-focus.png",
+          "docs/design-system/app-structure/04-work-author.png",
+          "docs/design-system/app-structure/05-find-row.png",
+          "docs/design-system/app-structure/06-search-window.png",
+          "docs/design-system/app-structure/07-library-panel.png",
+          "docs/design-system/app-structure/08-reading-desk.png",
+          "docs/design-system/app-structure/09-commentary-pages.png",
+          "docs/design-system/app-structure/10-search-desk.png",
+          "docs/design-system/app-structure/11-settings-window.png",
+          "docs/design-system/app-structure/12-desks-stacked.png",
+          "docs/design-system/app-structure/13-tools-cabinet.png",
+          "docs/design-system/app-structure/v2/01-three-modes.png",
+          "docs/design-system/app-structure/v2/02-spread-three.png",
+          "docs/design-system/app-structure/v2/03-spread-two.png",
+          "docs/design-system/app-structure/v2/04-library-shelf.png",
+          "docs/design-system/app-structure/v2/05-library-book.png",
+          "docs/design-system/app-structure/v2/06-library-author.png",
+          "docs/design-system/app-structure/v2/07-limud.png",
+          "docs/design-system/app-structure/v2/08-find-window.png",
+          "docs/design-system/app-structure/v2/09-search-window.png",
+          "docs/design-system/app-structure/v2/10-iyun.png",
+          "docs/design-system/app-structure/v2/11-icons.png"
+        ]
+      },
+      {
+        "number": 5740,
+        "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+        "title": "השלמת מערכת העיצוב: Responsive, מגע ועט, מקלדת, חלוניות, נגישות, מצב לילה, תוספים ו-CI",
+        "files": [
+          ".github/workflows/apple_platforms_weekly.yml",
+          ".github/workflows/flutter_tests.yml",
+          ".github/workflows/pr_labels.yml",
+          ".github/workflows/responsive_nightly.yml",
+          ".github/workflows/ui_baseline_guard.yml",
+          "AGENTS.md",
+          "docs/agent_ui_reference.md",
+          "docs/design-system/CI_ENFORCEMENT.md",
+          "docs/design-system/DESIGN_DECISIONS.md",
+          "docs/design-system/DESIGN_SYSTEM.md",
+          "docs/plugin-sdk/API_REFERENCE.md",
+          "docs/plugin-sdk/COOKBOOK.md",
+          "docs/plugin-sdk/DESIGN_GUIDE.md",
+          "docs/plugin-sdk/ICONS.md",
+          "docs/plugin-sdk/README.md",
+          "docs/plugin-sdk/SPEC.md",
+          "docs/plugin-sdk/examples/design-gallery/css/components.css",
+          "docs/plugin-sdk/examples/design-gallery/css/gallery.css",
+          "docs/plugin-sdk/examples/design-gallery/css/tokens.css",
+          "docs/plugin-sdk/examples/design-gallery/index.html",
+          "docs/plugin-sdk/examples/design-gallery/js/fixtures.js",
+          "docs/plugin-sdk/examples/design-gallery/js/gallery.js",
+          "docs/plugin-sdk/examples/design-gallery/js/theme.js",
+          "docs/plugin-sdk/examples/design-gallery/manifest.json",
+          "docs/plugin-sdk/otzaria_plugin.d.ts",
+          "docs/plugin-sdk/spec.json",
+          "ios/Runner/AppDelegate.swift",
+          "lib/android_update/view/android_update_view.dart",
+          "lib/app.dart",
+          "lib/app_report/view/app_report_dialog.dart",
+          "lib/app_report/view/crash_prompt_dialog.dart",
+          "lib/app_report/view/widgets/app_report_images_section.dart",
+          "lib/attached_libraries/view/attached_libraries_panel.dart",
+          "lib/attached_libraries/view/attached_library_update_view.dart",
+          "lib/book_common/view/book_source_dialog.dart",
+          "lib/book_common/view/commentators_tab_top_bar.dart",
+          "lib/bookmarks/view/book_bookmarks_action.dart",
+          "lib/bookmarks/view/save_group_bookmark_dialog.dart",
+          "lib/core/info/view/app_info_dialog.dart",
+          "lib/core/input/input_modality.dart",
+          "lib/core/messages/common_messages.dart",
+          "lib/core/share/shared_selection.dart",
+          "lib/core/share/text_share_service.dart",
+          "lib/core/windowing/mac_menu_bar.dart",
+          "lib/history/view/history_screen.dart",
+          "lib/library/view/book_preview_panel.dart",
+          "lib/library/view/book_versions_dialog.dart",
+          "lib/library/view/category_preview_panel.dart",
+          "lib/library/view/grid_items.dart",
+          "lib/library/view/library_browser.dart",
+          "lib/library/view/library_daf_yomi.dart",
+          "lib/library_update/changes_notes/library_changes_dialog.dart",
+          "lib/navigation/view/custom_title_bar.dart",
+          "lib/navigation/view/main_window_screen.dart",
+          "lib/navigation/view/reading_tabs_side_panel.dart",
+          "lib/navigation/view/tab_context_menu.dart",
+          "lib/navigation/view/vertical_reading_tab_strip.dart",
+          "lib/pdf_book/bloc/pdf_book_bloc.dart",
+          "lib/pdf_book/bloc/pdf_book_state.dart",
+          "lib/pdf_book/utils/pdf_viewer_lifecycle_policy.dart",
+          "lib/pdf_book/view/pdf_book_screen.dart",
+          "lib/pdf_book/view/pdf_commentary_panel.dart",
+          "lib/pdf_book/view/pdf_commentators_tab_screen.dart",
+          "lib/pdf_book/view/pdf_page_number_display.dart",
+          "lib/personal_notes/view/personal_notes_screen.dart",
+          "lib/personal_notes/widgets/note_delta_preview.dart",
+          "lib/personal_notes/widgets/note_draft_decision_dialog.dart",
+          "lib/personal_notes/widgets/personal_note_content_view.dart",
+          "lib/personal_notes/widgets/personal_note_editor.dart",
+          "lib/personal_notes/widgets/personal_note_link_dialog.dart",
+          "lib/personal_notes/widgets/personal_note_styles.dart",
+          "lib/personal_notes/widgets/personal_note_view_dialog.dart",
+          "lib/personal_notes/widgets/personal_notes_sidebar.dart",
+          "lib/plugins/bridge/plugin_bridge_adapter.dart",
+          "lib/plugins/models/plugin_permission_labels.dart",
+          "lib/plugins/models/plugin_valid_permissions.dart",
+          "lib/plugins/services/installed_fonts.dart",
+          "lib/plugins/services/plugin_design_rules.dart",
+          "lib/plugins/services/plugin_extended_validator.dart",
+          "lib/plugins/services/plugin_highlight_renderer.dart",
+          "lib/plugins/services/plugin_host_shortcuts.dart",
+          "lib/plugins/services/plugin_runtime_dispatcher.dart",
+          "lib/plugins/utils/platform_brightness_listener.dart",
+          "lib/plugins/utils/plugin_fullscreen_event_forwarder.dart",
+          "lib/plugins/utils/plugin_theme_changed_payload.dart",
+          "lib/plugins/view/plugin_confirmation_dialog.dart",
+          "lib/plugins/view/plugin_correction_paragraph.dart",
+          "lib/plugins/view/plugin_correction_session_banner.dart",
+          "lib/plugins/view/plugin_dev_error_view.dart",
+          "lib/plugins/view/plugin_settings_screen.dart",
+          "lib/plugins/view/plugin_tab_page.dart",
+          "lib/printing/view/printing_screen.dart",
+          "lib/printing/view/widgets/printing_widgets.dart",
+          "lib/search/view/advanced_search_controls.dart",
+          "lib/search/view/enhanced_search_field.dart",
+          "lib/search/view/external_search_results_section.dart",
+          "lib/search/view/full_text_settings_widgets.dart",
+          "lib/search/view/in_book_advanced_search_dialog.dart",
+          "lib/search/view/layout_fix_suggestion_banner.dart",
+          "lib/search/view/plugin_search_results_actions.dart",
+          "lib/search/view/search_dialog.dart",
+          "lib/search/view/search_result_source_tag.dart",
+          "lib/search/view/search_results_layout.dart",
+          "lib/search/view/search_scope_menu.dart",
+          "lib/search/view/tantivy_full_text_search.dart",
+          "lib/search/view/tantivy_search_results.dart",
+          "lib/semantic_search/view/semantic_search_results_screen.dart",
+          "lib/semantic_search/view/widgets/semantic_result_card.dart",
+          "lib/settings/dialogs/backup_restore_flow.dart",
+          "lib/settings/dialogs/books_list_dialog.dart",
+          "lib/settings/dialogs/change_location_dialog.dart",
+          "lib/settings/dialogs/color_picker_dialog.dart",
+          "lib/settings/dialogs/hidden_books_list_dialog.dart",
+          "lib/settings/dialogs/hidden_books_picker_dialog.dart",
+          "lib/settings/dialogs/library_setup_dialog.dart",
+          "lib/settings/dialogs/offline_donation_dialog.dart",
+          "lib/settings/dialogs/reports_management_dialog.dart",
+          "lib/settings/dialogs/safer_mode_password_dialog.dart",
+          "lib/settings/engine/settings_repository.dart",
+          "lib/settings/engine/settings_state.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/panels/calendar_settings_panel.dart",
+          "lib/settings/panels/custom_folders_panel.dart",
+          "lib/settings/panels/personal_books_import_panel.dart",
+          "lib/settings/panels/plugin_reports_panel.dart",
+          "lib/settings/panels/reading_settings_panel.dart",
+          "lib/settings/panels/report_panel_widgets.dart",
+          "lib/settings/panels/tools_management_panel.dart",
+          "lib/settings/panels/user_import_files_dialog.dart",
+          "lib/settings/services/backup_service.dart",
+          "lib/settings/services/safer_mode_guard.dart",
+          "lib/settings/shortcuts/dynamic_shortcut_dialog.dart",
+          "lib/settings/tabs/about_settings_tab.dart",
+          "lib/settings/tabs/library_settings_tab.dart",
+          "lib/settings/tabs/shortcuts_settings_tab.dart",
+          "lib/settings/tabs/system_settings_tab.dart",
+          "lib/settings/tabs/text_settings_tab.dart",
+          "lib/settings/view/settings_screen.dart",
+          "lib/settings/widgets/settings_card.dart",
+          "lib/settings/widgets/settings_slider_tile.dart",
+          "lib/shortcuts/keyboard_shortcuts.dart",
+          "lib/shortcuts/shortcut_helper.dart",
+          "lib/shortcuts/view/shortcut_dropdown_tile.dart",
+          "lib/tabs/bloc/tabs_bloc.dart",
+          "lib/tabs/reading_screen.dart",
+          "lib/text_book/utils/reader_menu_entries.dart",
+          "lib/text_book/view/alt_toc_sidebar_view.dart",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/commentary_list_base.dart",
+          "lib/text_book/view/commentary_list_items.dart",
+          "lib/text_book/view/commentators_tab_screen.dart",
+          "lib/text_book/view/error_report_dialog.dart",
+          "lib/text_book/view/page_shape/page_shape_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "lib/text_book/view/reader_print_actions.dart",
+          "lib/text_book/view/selection/selected_text_drag.dart",
+          "lib/text_book/view/splited_view/splited_view_screen.dart",
+          "lib/text_book/view/text_book_screen.dart",
+          "lib/text_book/view/widgets/book_source_banner.dart",
+          "lib/text_display/view/text_display_profile_editor.dart",
+          "lib/theme/app_fonts.dart",
+          "lib/theme/app_motion.dart",
+          "lib/theme/app_surfaces.dart",
+          "lib/theme/app_theme_data.dart",
+          "lib/theme/app_tokens.dart",
+          "lib/theme/layout_tokens.dart",
+          "lib/theme/readable_ink.dart",
+          "lib/theme/theme_exports.dart",
+          "lib/tools/acronyms_dictionary/acronyms_dictionary_screen.dart",
+          "lib/tools/aramaic_dictionary/aramaic_dictionary_screen.dart",
+          "lib/tools/aramaic_dictionary/widgets/aramaic_result_card.dart",
+          "lib/tools/biographies/biographies_screen.dart",
+          "lib/tools/biographies/widgets/biographies_credit_line.dart",
+          "lib/tools/biographies/widgets/biography_card.dart",
+          "lib/tools/calendar/calendar_screen.dart",
+          "lib/tools/calendar/dialogs/calendar_event_dialog.dart",
+          "lib/tools/calendar/dialogs/calendar_print_dialog.dart",
+          "lib/tools/calendar/dialogs/calendar_zman_alert_dialog.dart",
+          "lib/tools/calendar/dialogs/zmanim_settings_dialog.dart",
+          "lib/tools/calendar/helpers/calendar_print_helpers.dart",
+          "lib/tools/calendar/widgets/calendar_day_cell.dart",
+          "lib/tools/calendar/widgets/calendar_top_bar.dart",
+          "lib/tools/dictionary/widgets/laaz_commentary_subblock.dart",
+          "lib/tools/gematria/gematria_search_screen.dart",
+          "lib/tools/gematria/widgets/gematria_result_card.dart",
+          "lib/tools/measurement_converter/measurement_converter_screen.dart",
+          "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+          "lib/tools/shamor_zachor/screens/shamor_zachor_main_screen.dart",
+          "lib/tools/shamor_zachor/widgets/add_books_to_tracking_dialog.dart",
+          "lib/tools/shamor_zachor/widgets/category_books_grid.dart",
+          "lib/tools/shamor_zachor/widgets/error_boundary.dart",
+          "lib/tools/shamor_zachor/widgets/mark_range_dialog.dart",
+          "lib/tools/tikkun_korim/view/tikkun_korim_screen.dart",
+          "lib/tour/widgets/tour_progress_dots.dart",
+          "lib/update/hebrew_update_widgets.dart",
+          "lib/utils/file/native_font_families.dart",
+          "lib/utils/file/system_font_locator.dart",
+          "lib/utils/file/system_font_locator_io.dart",
+          "lib/utils/file/system_font_locator_stub.dart",
+          "lib/utils/file/ttc_face.dart",
+          "lib/utils/file/user_font_importer.dart",
+          "lib/utils/navigation/book_open_coordinator.dart",
+          "lib/utils/ui/reading_left_pane_policy.dart",
+          "lib/widgets/commentary/commentary_search_results_list.dart",
+          "lib/widgets/commentary/links_list_view.dart",
+          "lib/widgets/controls/action_buttons.dart",
+          "lib/widgets/controls/app_color_swatch.dart",
+          "lib/widgets/controls/app_icon_button.dart",
+          "lib/widgets/controls/bar_split_button.dart",
+          "lib/widgets/dialogs/ad_popup_dialog.dart",
+          "lib/widgets/dialogs/app_dialog_frame.dart",
+          "lib/widgets/dialogs/app_dialogs.dart",
+          "lib/widgets/dialogs/blocking_progress_dialog.dart",
+          "lib/widgets/dialogs/details_info_section.dart",
+          "lib/widgets/dialogs/dialog_teardown.dart",
+          "lib/widgets/dialogs/input_dialog.dart",
+          "lib/widgets/dialogs/password_dialog.dart",
+          "lib/widgets/dialogs/zip_extraction_progress_dialog.dart",
+          "lib/widgets/feedback/app_info_banner.dart",
+          "lib/widgets/feedback/indexing_warning.dart",
+          "lib/widgets/feedback/loading_indicator.dart",
+          "lib/widgets/layout/adaptive_side_pane.dart",
+          "lib/widgets/layout/context_overlay_panel.dart",
+          "lib/widgets/layout/meta_chip.dart",
+          "lib/widgets/layout/resizable_drag_handle.dart",
+          "lib/widgets/layout/side_pane_specs.dart",
+          "lib/widgets/layout/tool_result_card_shell.dart",
+          "lib/widgets/lists/items_list_view.dart",
+          "lib/widgets/misc/app_context_menu.dart",
+          "lib/widgets/misc/app_dropdown_field.dart",
+          "lib/widgets/misc/app_popup_menu.dart",
+          "lib/widgets/misc/app_selection_area.dart",
+          "lib/widgets/misc/ctrl_wheel_zoom.dart",
+          "lib/widgets/misc/exit_fullscreen_button.dart",
+          "lib/widgets/misc/font_dropdown_field.dart",
+          "lib/widgets/misc/font_import_flow.dart",
+          "lib/widgets/misc/keyboard_dialog_navigation.dart",
+          "lib/widgets/navigation/app_top_bar.dart",
+          "lib/widgets/navigation/app_top_bar_overflow.dart",
+          "lib/widgets/navigation/nav_side_panel.dart",
+          "lib/widgets/navigation/panel_tab_header.dart",
+          "lib/widgets/navigation/responsive_action_bar.dart",
+          "lib/widgets/selection/pen_selection_gestures.dart",
+          "lib/widgets/smart_text/raised_markers.dart",
+          "lib/widgets/text/app_inline_link.dart",
+          "lib/widgets/text/otzaria_search_field.dart",
+          "lib/widgets/text/otzaria_search_field_button.dart",
+          "lib/widgets/widgets_exports.dart",
+          "lib/work_status/work_status_overlay.dart",
+          "lib/workspaces/view/workspace_switcher_dialog.dart",
+          "packages/otzaria_context_menu/lib/src/context_menu_entries.dart",
+          "packages/otzaria_context_menu/lib/src/context_menu_gestures.dart",
+          "packages/otzaria_context_menu/lib/src/context_menu_region.dart",
+          "packages/otzaria_context_menu/lib/src/context_menu_rows.dart",
+          "packages/otzaria_context_menu/lib/src/lazy_submenu_button.dart",
+          "packages/otzaria_context_menu/lib/src/menu_metrics.dart",
+          "packages/otzaria_context_menu/lib/src/menu_placement.dart",
+          "packages/otzaria_context_menu/lib/src/menu_rows.dart",
+          "packages/otzaria_context_menu/lib/src/menu_visuals.dart",
+          "packages/otzaria_context_menu/test/keyboard_open_ancestor_focus_test.dart",
+          "packages/otzaria_context_menu/test/keyboard_open_test.dart",
+          "packages/otzaria_context_menu/test/keyboard_preferred_region_test.dart",
+          "packages/otzaria_context_menu/test/keyboard_submenu_test.dart",
+          "packages/otzaria_context_menu/test/menu_width_text_scale_test.dart",
+          "packages/otzaria_context_menu/test/touch_open_position_test.dart",
+          "pubspec.lock",
+          "pubspec.yaml",
+          "test/book_common/view/commentary_search_pane_test.dart",
+          "test/ci/design_report_test.dart",
+          "test/ci/test_shards_test.dart",
+          "test/core/input/input_modality_test.dart",
+          "test/core/share/shared_selection_guard_test.dart",
+          "test/core/share/shared_selection_test.dart",
+          "test/core/windowing/mac_edit_menu_english_labels_test.dart",
+          "test/core/windowing/mac_edit_menu_shortcuts_test.dart",
+          "test/core/windowing/mac_edit_menu_test.dart",
+          "test/design_system/ci_enforcement_catalog_test.dart",
+          "test/design_system/fixtures/allowed_uil_039.dart",
+          "test/design_system/fixtures/allowed_uil_040.dart",
+          "test/design_system/fixtures/clean_uil_020.dart",
+          "test/design_system/fixtures/clean_uil_021.dart",
+          "test/design_system/fixtures/clean_uil_023.dart",
+          "test/design_system/fixtures/clean_uil_028.dart",
+          "test/design_system/fixtures/clean_uil_034.dart",
+          "test/design_system/fixtures/clean_uil_039.dart",
+          "test/design_system/fixtures/clean_uil_040.dart",
+          "test/design_system/fixtures/violating_uil_020.dart",
+          "test/design_system/fixtures/violating_uil_021.dart",
+          "test/design_system/fixtures/violating_uil_023.dart",
+          "test/design_system/fixtures/violating_uil_028.dart",
+          "test/design_system/fixtures/violating_uil_034.dart",
+          "test/design_system/fixtures/violating_uil_039.dart",
+          "test/design_system/fixtures/violating_uil_040.dart",
+          "test/design_system/responsive/a11y_cross_cutting_test.dart",
+          "test/design_system/responsive/library_setup_responsive_test.dart",
+          "test/design_system/responsive/panes_behavior_test.dart",
+          "test/design_system/responsive/panes_tabs_responsive_test.dart",
+          "test/design_system/responsive/personal_tools_responsive_test.dart",
+          "test/design_system/responsive/responsive_dialogs_test.dart",
+          "test/design_system/responsive/responsive_harness.dart",
+          "test/design_system/responsive/responsive_harness_test.dart",
+          "test/design_system/responsive/search_tools_responsive_test.dart",
+          "test/design_system/responsive/settings_plugins_responsive_test.dart",
+          "test/design_system/responsive/text_reader_responsive_test.dart",
+          "test/design_system/side_pane_specs_test.dart",
+          "test/design_system/ui_lint_pending_test.dart",
+          "test/design_system/ui_lint_scan_dirs_test.dart",
+          "test/design_system/ui_lint_test.dart",
+          "test/goldens/app_dialog/app_dialog_golden_test.dart",
+          "test/goldens/app_dialog/goldens/app_dialog_two_actions_long.light.png",
+          "test/goldens/app_dialog/goldens/app_dialog_two_actions_narrow.dark.png",
+          "test/goldens/app_dialog/goldens/app_dialog_two_actions_narrow.light.png",
+          "test/goldens/app_dialog/goldens/app_dialog_warning.dark.png",
+          "test/goldens/app_dropdown_field/app_dropdown_field_golden_test.dart",
+          "test/goldens/app_dropdown_field/goldens/app_dropdown_field.dark.png",
+          "test/goldens/app_dropdown_field/goldens/app_dropdown_field.light.png",
+          "test/goldens/app_dropdown_field/goldens/app_dropdown_field_narrow_long.light.png",
+          "test/goldens/app_info_banner/goldens/app_info_banner_tones.dark.png",
+          "test/goldens/app_info_banner/goldens/app_info_banner_tones.light.png",
+          "test/goldens/chips/goldens/chips.dark.png",
+          "test/goldens/chips/goldens/chips.light.png",
+          "test/goldens/rtl_text_field/goldens/rtl_text_field.dark.png",
+          "test/goldens/rtl_text_field/goldens/rtl_text_field.light.png",
+          "test/goldens/rtl_text_field/goldens/rtl_text_field_ltr_text.light.png",
+          "test/goldens/rtl_text_field/goldens/rtl_text_field_narrow_long.light.png",
+          "test/goldens/rtl_text_field/rtl_text_field_golden_test.dart",
+          "test/library/view/category_card_short_description_test.dart",
+          "test/library/view/category_preview_panel_test.dart",
+          "test/library/view/grid_items_short_description_test.dart",
+          "test/library/view/grid_items_test.dart",
+          "test/navigation/reading_tabs_side_panel_min_width_test.dart",
+          "test/pdf_book/commentary_pane_width_default_test.dart",
+          "test/pdf_book/pdf_book_bloc_test.dart",
+          "test/pdf_book/pdf_commentators_tab_pinned_overlay_test.dart",
+          "test/pdf_book/pdf_commentators_tab_screen_test.dart",
+          "test/pdf_book/pdf_pane_resize_rest_test.dart",
+          "test/personal_notes/personal_note_editor_word_navigation_test.dart",
+          "test/personal_notes/personal_note_highlight_contrast_test.dart",
+          "test/plugins/bridge/plugin_bridge_adapter_theme_test.dart",
+          "test/plugins/design_guide/design_gallery_contract_test.dart",
+          "test/plugins/design_guide/design_guide_snippets_test.dart",
+          "test/plugins/design_guide/design_guide_support.dart",
+          "test/plugins/design_guide/design_guide_tokens_test.dart",
+          "test/plugins/models/plugin_valid_permissions_test.dart",
+          "test/plugins/plugin_spec_freshness_test.dart",
+          "test/plugins/services/plugin_design_rules_test.dart",
+          "test/plugins/services/plugin_extended_validator_test.dart",
+          "test/plugins/services/plugin_highlight_ink_test.dart",
+          "test/plugins/services/plugin_host_shortcuts_test.dart",
+          "test/plugins/services/plugin_runtime_dispatcher_test.dart",
+          "test/plugins/utils/platform_brightness_listener_test.dart",
+          "test/plugins/utils/plugin_fullscreen_event_forwarder_test.dart",
+          "test/plugins/view/plugin_tab_webview_settings_test.dart",
+          "test/printing/printing_screen_preview_failure_test.dart",
+          "test/release/apple_platforms_weekly_workflow_test.dart",
+          "test/search/enhanced_search_field_test.dart",
+          "test/search/search_dialog_test.dart",
+          "test/search/search_result_preview_toggle_test.dart",
+          "test/search/search_results_layout_narrow_bar_test.dart",
+          "test/search/tantivy_search_results_empty_state_test.dart",
+          "test/search/tantivy_search_results_in_book_routing_test.dart",
+          "test/semantic_search/semantic_results_screen_test.dart",
+          "test/settings/backup_create_progress_test.dart",
+          "test/settings/dialogs/backup_restore_progress_test.dart",
+          "test/settings/dialogs/color_picker_swatch_contrast_test.dart",
+          "test/settings/dialogs/safer_mode_password_dialog_test.dart",
+          "test/settings/dialogs/safer_mode_password_tooltips_test.dart",
+          "test/settings/panels/report_flush_failure_snack_test.dart",
+          "test/settings/panels/tools_management_panel_test.dart",
+          "test/settings/services/custom_folders/custom_folders_panel_test.dart",
+          "test/settings/widgets/settings_action_tile_test.dart",
+          "test/settings/widgets/settings_semantics_test.dart",
+          "test/settings/widgets/settings_title_lines_test.dart",
+          "test/shamor_zachor/widgets/error_boundary_single_retry_test.dart",
+          "test/shamor_zachor/widgets/error_boundary_test.dart",
+          "test/shortcuts/keyboard_shortcuts_test.dart",
+          "test/shortcuts/shortcut_platform_keys_test.dart",
+          "test/tabs/reading_screen_move_tab_state_test.dart",
+          "test/tabs/reading_screen_notes_bloc_per_pane_test.dart",
+          "test/tabs/reading_screen_offscreen_tab_open_test.dart",
+          "test/tabs/reading_screen_split_drop_test.dart",
+          "test/test_helpers/reader_screen_rig.dart",
+          "test/test_helpers/ttc_fixture.dart",
+          "test/text_book/utils/reader_menu_share_test.dart",
+          "test/text_book/view/combined_view/combined_view_share_action_test.dart",
+          "test/text_book/view/commentary_list_scroll_reset_test.dart",
+          "test/text_book/view/commentators_tab_pinned_overlay_test.dart",
+          "test/text_book/view/page_shape/page_shape_layout_characterization_test.dart",
+          "test/text_book/view/page_shape/simple_text_viewer_keyboard_menu_line_test.dart",
+          "test/text_book/view/pen_selection_readers_test.dart",
+          "test/text_book/view/reader_top_bar_merged_menu_test.dart",
+          "test/text_book/view/reader_top_bar_title_scale_test.dart",
+          "test/text_book/view/selection/selected_text_drag_platforms_test.dart",
+          "test/theme/app_fonts_collection_test.dart",
+          "test/theme/app_fonts_installed_families_test.dart",
+          "test/theme/app_fonts_native_families_test.dart",
+          "test/theme/app_motion_test.dart",
+          "test/theme/app_tokens_border_widths_test.dart",
+          "test/theme/contrast_matrix_test.dart",
+          "test/theme/parchment_selected_test.dart",
+          "test/theme/text_selection_contrast_test.dart",
+          "test/theme/white_region_border_test.dart",
+          "test/theme/white_selected_test.dart",
+          "test/tools/aramaic_dictionary/aramaic_result_card_menu_test.dart",
+          "test/tools/calendar/calendar_short_stacked_test.dart",
+          "test/tools/calendar/dialogs/calendar_color_picker_test.dart",
+          "test/tools/calendar/support/calendar_cubit_fakes.dart",
+          "test/tools/calendar/widgets/calendar_day_cell_layout_test.dart",
+          "test/tools/calendar/widgets/calendar_day_cell_semantics_test.dart",
+          "test/tools/calendar/widgets/calendar_month_keys_test.dart",
+          "test/tools/gematria/gematria_result_card_test.dart",
+          "test/utils/file/native_font_families_test.dart",
+          "test/utils/file/system_font_directories_test.dart",
+          "test/utils/file/ttc_face_test.dart",
+          "test/utils/file/user_font_importer_test.dart",
+          "test/utils/file/user_fonts_directory_test.dart",
+          "test/widgets/adaptive_side_pane_close_mid_drag_test.dart",
+          "test/widgets/adaptive_side_pane_handle_hit_test.dart",
+          "test/widgets/adaptive_side_pane_reopen_test.dart",
+          "test/widgets/adaptive_side_pane_test.dart",
+          "test/widgets/app_inline_link_test.dart",
+          "test/widgets/app_selection_area_share_test.dart",
+          "test/widgets/app_top_bar_field_scale_test.dart",
+          "test/widgets/app_top_bar_merged_menu_test.dart",
+          "test/widgets/app_top_bar_overflow_test.dart",
+          "test/widgets/app_top_bar_text_scale_test.dart",
+          "test/widgets/app_top_bar_title_scale_test.dart",
+          "test/widgets/bar_split_button_test.dart",
+          "test/widgets/commentary/commentary_loading_compact_test.dart",
+          "test/widgets/context_overlay_panel_narrow_window_test.dart",
+          "test/widgets/context_overlay_panel_test.dart",
+          "test/widgets/controls/app_color_swatch_test.dart",
+          "test/widgets/controls/app_icon_button_fill_test.dart",
+          "test/widgets/dialogs/dialog_open_path_test.dart",
+          "test/widgets/dialogs/dialog_teardown_theme_test.dart",
+          "test/widgets/dialogs/dialog_wording_test.dart",
+          "test/widgets/font_dropdown_display_only_test.dart",
+          "test/widgets/misc/ctrl_wheel_zoom_mac_test.dart",
+          "test/widgets/pen_selection_gestures_test.dart",
+          "test/widgets/resizable_drag_handle_test.dart",
+          "test/widgets/resizable_drag_handle_touch_test.dart",
+          "test/widgets/smart_text/reader_link_color_test.dart",
+          "test/widgets/tertiary_tone_test.dart",
+          "test/widgets/text/otzaria_search_field_compact_density_test.dart",
+          "test/widgets/text/otzaria_search_field_hint_test.dart",
+          "test/widgets/text/otzaria_search_field_touch_buttons_test.dart",
+          "test/widgets/top_bar_field_scale_sites_test.dart",
+          "tool/ci/design_report.dart",
+          "tool/ci/test_shards.dart",
+          "tool/plugins/plugin_spec_generator.dart",
+          "tool/ui_lint/baseline.json",
+          "tool/ui_lint/config.yaml",
+          "tool/ui_lint/rules/forbidden_component_rule.dart",
+          "tool/ui_lint/rules/literal_duration_rule.dart",
+          "tool/ui_lint/rules/pending_rules.dart",
+          "tool/ui_lint/rules/physical_direction_rule.dart",
+          "tool/ui_lint/rules/raw_show_dialog_rule.dart",
+          "tool/ui_lint/rules/rules.dart",
+          "tool/ui_lint/rules/spacing_scale_rule.dart",
+          "tool/ui_lint/rules/text_align_physical_rule.dart",
+          "tool/ui_lint/ui_lint.dart",
+          "tool/ui_lint_cli.dart"
+        ]
+      },
+      {
+        "number": 5691,
+        "head": "c4efbed0e49fcf365e6387e70933a1936d1a53a7",
+        "title": "תיקון issue #4394 — אפשרות להציג את ציוני המפרשים כבדפוס",
+        "files": [
+          "lib/book_common/utils/link_anchor_markers.dart",
+          "lib/book_common/utils/link_anchor_variants.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/tabs/text_display_settings_section.dart",
+          "lib/text_book/bloc/text_book_bloc.dart",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/commentary_list_items.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "lib/text_display/models/text_display_profile.dart",
+          "lib/text_display/text_display_resolver.dart",
+          "lib/text_display/view/text_display_profile_editor.dart",
+          "test/book_common/utils/link_anchor_variants_test.dart",
+          "test/book_common/utils/print_like_anchor_markers_test.dart",
+          "test/widgets/smart_text/anchor_marker_display_contract_test.dart"
+        ]
+      },
+      {
+        "number": 5688,
+        "head": "3cbbe111f391293a8bc0422a0f215d17f7be856e",
+        "title": "תיקון issue #2835 — חץ לפתיחת המפרשים שמתחת לפסקה, ואפשרות לכבות פתיחה בלחיצה על הטקסט",
+        "files": [
+          "lib/settings/engine/settings_bloc.dart",
+          "lib/settings/engine/settings_event.dart",
+          "lib/settings/engine/settings_repository.dart",
+          "lib/settings/engine/settings_state.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/tabs/design_settings_tab.dart",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "test/text_book/view/combined_view/commentary_toggle_chevron_test.dart",
+          "test/unit/mocks/mock_settings_repository.mocks.dart"
+        ]
+      },
+      {
+        "number": 5676,
+        "head": "88afdc34af2d6dcf2c8add279a25479d73c261bd",
+        "title": "תיקון issue #4389 — הגדרה נפרדת להסתרת ציוני הערות שוליים",
+        "files": [
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/shortcuts/dynamic_shortcut_dialog.dart",
+          "lib/settings/tabs/text_display_settings_section.dart",
+          "lib/shortcuts/dynamic/dynamic_shortcut.dart",
+          "lib/text_book/bloc/text_book_bloc.dart",
+          "lib/text_book/utils/inline_notes_utils.dart",
+          "lib/text_display/models/text_display_profile.dart",
+          "lib/text_display/text_display_resolver.dart",
+          "lib/text_display/text_display_transforms.dart",
+          "lib/text_display/view/text_display_profile_editor.dart",
+          "lib/widgets/smart_text/render_settings.dart",
+          "lib/widgets/smart_text/text_renderer_service.dart",
+          "test/text_display/footnote_markers_visibility_test.dart",
+          "test/text_display/text_display_popup_panel_test.dart"
+        ]
+      },
+      {
+        "number": 5672,
+        "head": "d666cfceed41b50caf33b368af7bb8f97c46aab5",
+        "title": "תיקון issue #3797 — בכרטיסיות צפופות ה-X רק בכרטיסיה הנבחרת",
+        "files": [
+          "lib/navigation/view/custom_title_bar.dart",
+          "test/navigation/custom_title_bar_test.dart",
+          "test/navigation/title_bar_tab_hover_rebuild_test.dart"
+        ]
+      },
+      {
+        "number": 5667,
+        "head": "59bdd9450298b7bd100191dd2b27521032cd5199",
+        "title": "תיקון issue #3127 — רקע עדין למילות החיפוש בכרטיסי התוצאות ובקורא",
+        "files": [
+          "lib/search/view/external_search_results_section.dart",
+          "lib/search/view/in_book_snippet_style.dart",
+          "lib/search/view/tantivy_search_results.dart",
+          "lib/theme/app_surfaces.dart",
+          "lib/theme/search_highlight_css.dart",
+          "lib/utils/text/text_manipulation.dart",
+          "lib/widgets/commentary/commentary_search_results_list.dart",
+          "test/search/highlight_engine_distance_parity_test.dart",
+          "test/search/holy_name_search_test.dart",
+          "test/search/search_hit_background_test.dart",
+          "test/search/smart_in_book_highlight_test.dart",
+          "test/semantic_search/smart_result_highlight_test.dart",
+          "test/theme/search_hit_background_colors_test.dart",
+          "test/utils/cross_line_highlight_test.dart",
+          "test/utils/highlight_match_policy_test.dart",
+          "test/utils/highlight_primed_cache_test.dart",
+          "test/utils/text_manipulation_test.dart",
+          "test/utils/user_regex_highlight_test.dart",
+          "test/widgets/commentary/commentary_search_results_list_test.dart",
+          "test/widgets/commentary/links_content_search_nikud_test.dart",
+          "test/widgets/commentary/links_search_navigation_test.dart",
+          "test/widgets/smart_text/raised_markers_test.dart",
+          "test/widgets/smart_text/search_highlight_fast_path_parity_test.dart",
+          "test/widgets/smart_text/search_highlight_selection_visible_test.dart",
+          "test/widgets/smart_text/text_renderer_divine_names_test.dart",
+          "test/widgets/smart_text/text_renderer_holy_name_highlight_test.dart",
+          "test/widgets/smart_text/text_renderer_service_test.dart"
+        ]
+      },
+      {
+        "number": 5658,
+        "head": "38cb403281f00469b53f7921aeaadb2e64bf2405",
+        "title": "תיקון issue #4993 — \"הצג את כל המפרשים\" ברשימת המפרשים הנוספים בספר מפרש",
+        "files": [
+          "lib/tabs/models/text_tab.dart",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "lib/text_book/view/sibling_commentaries_menu.dart",
+          "lib/text_book/view/splited_view/splited_view_screen.dart",
+          "lib/utils/navigation/talmud_bavli_open_format.dart",
+          "test/text_book/sibling_commentaries_menu_test.dart",
+          "test/text_book/view/splited_view_toggle_commentators_pane_test.dart",
+          "test/utils/talmud_bavli_open_format_test.dart"
+        ]
+      },
+      {
+        "number": 5646,
+        "head": "193073d48677c89368c7cd3ede63094fd56ccd5a",
+        "title": "תיקון issue #2543 — היקף חיפוש \"ספרים פתוחים\"",
+        "files": [
+          "lib/core/messages/library_messages.dart",
+          "lib/search/utils/open_search_books.dart",
+          "lib/search/view/search_dialog.dart",
+          "lib/search/view/search_scope_menu.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "test/search/search_scope_menu_open_books_test.dart"
+        ]
+      },
+      {
+        "number": 5644,
+        "head": "6562ab71cb07ff1a49b3ad828e6ab8c0019b67bd",
+        "title": "תיקון issue #2387 — בורר מיקום המסד המצורף מסביר מה קורה לספרים",
+        "files": [
+          "lib/attached_libraries/view/attached_libraries_panel.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/panels/reports_card.dart",
+          "test/attached_libraries/attached_libraries_panel_test.dart",
+          "test/settings/panels/reports_card_test.dart"
+        ]
+      },
+      {
+        "number": 4938,
+        "head": "bbfd60da239c745beef2debac8c3951716e8eb53",
+        "title": "allowlist: שרת תוסף הערות הקהילה (community-notes)",
+        "files": [
+          "plugin_network_allowlist.txt"
+        ]
+      },
+      {
+        "number": 4790,
+        "head": "d95a4c740343785dd02af26d7d98a5830b3c64ac",
+        "title": "fix(semantic): מעבר מחייב לפרדס והחלפת המודל והווקטורים הישנים",
+        "files": [
+          "installer/preserve_semantic_model.iss",
+          "lib/core/otzaria_capabilities.dart",
+          "lib/main.dart",
+          "lib/semantic_search/bloc/semantic_search_bloc.dart",
+          "lib/semantic_search/bloc/semantic_search_event.dart",
+          "lib/semantic_search/bloc/semantic_search_state.dart",
+          "lib/semantic_search/models/semantic_import_layout.dart",
+          "lib/semantic_search/models/semantic_model_identity.dart",
+          "lib/semantic_search/models/semantic_model_release.dart",
+          "lib/semantic_search/models/semantic_paths.dart",
+          "lib/semantic_search/models/semantic_vectors_family.dart",
+          "lib/semantic_search/models/semantic_vectors_release.dart",
+          "lib/semantic_search/repository/semantic_release_locator.dart",
+          "lib/semantic_search/repository/semantic_search_repository.dart",
+          "lib/semantic_search/repository/semantic_settings_store.dart",
+          "lib/settings/engine/settings_repository.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/panels/semantic_data_panel.dart",
+          "packages/super_native_extensions/cargokit/build_tool/pubspec.lock",
+          "packages/super_native_extensions/cargokit/build_tool/pubspec.yaml",
+          "renovate.json",
+          "test/core/otzaria_capabilities_test.dart",
+          "test/core/semantic_data_startup_order_test.dart",
+          "test/release/semantic_release_components_test.dart",
+          "test/semantic_search/pardes_required_migration_test.dart",
+          "test/semantic_search/semantic_compact_pardes_test.dart",
+          "test/semantic_search/semantic_model_upgrade_test.dart",
+          "test/semantic_search/semantic_models_test.dart",
+          "test/semantic_search/semantic_passage_model_download_test.dart",
+          "test/semantic_search/semantic_search_bloc_test.dart",
+          "test/semantic_search/semantic_search_repository_lifecycle_test.dart",
+          "test/semantic_search/semantic_search_repository_test.dart",
+          "test/semantic_search/semantic_staged_import_test.dart",
+          "test/semantic_search/semantic_staged_model_compatibility_test.dart",
+          "test/semantic_search/semantic_test_support.dart",
+          "test/semantic_search/semantic_tokenizer_zip_test.dart",
+          "test/semantic_search/semantic_update_frequency_test.dart",
+          "tool/download_assistant/fixtures/expected-selections-large-full.json",
+          "tool/download_assistant/fixtures/expected-selections.json",
+          "tool/download_assistant/fixtures/generate_fixtures.dart",
+          "tool/download_assistant/fixtures/release-manifest-large-full.json",
+          "tool/download_assistant/fixtures/release-manifest.json",
+          "tool/release/semantic_release_components.dart"
+        ]
+      },
+      {
+        "number": 4367,
+        "head": "d82605d704bd14df5978b77b8c856c5039712714",
+        "title": "תיאור הספר בחלונית: קצר בהדגשה מעודנת, המשך מוקטן, מוסגרים מוקטנים; «קטגוריות» ← «מדף»",
+        "files": [
+          "lib/book_common/view/book_source_dialog.dart",
+          "lib/widgets/dialogs/details_info_section.dart",
+          "test/book_common/view/book_source_dialog_test.dart"
+        ]
+      },
+      {
+        "number": 3442,
+        "head": "107fed4c6c53706284265019945f875ae820fb3f",
+        "title": "מפרשים: זיהוי אותו מפרש בין ספרים לפי שם האוסף, בלי התאמת קידומת (#2704)",
+        "files": [
+          "lib/book_common/utils/commentator_identity_lookup.dart",
+          "lib/book_common/utils/commentator_name_matching.dart",
+          "lib/book_common/utils/default_commentators.dart",
+          "lib/data/data_providers/db_read_worker.dart",
+          "lib/data/repository/text_book_repository.dart",
+          "lib/migration/database/daos/link_dao.dart",
+          "lib/migration/database/db_capabilities.dart",
+          "lib/migration/database/sql/LinkQueries.sq",
+          "lib/settings/services/category_commentators_service.dart",
+          "lib/text_book/bloc/text_book_bloc.dart",
+          "lib/text_book/bloc/text_book_event.dart",
+          "lib/text_book/bloc/text_book_state.dart",
+          "lib/text_book/view/page_shape/page_shape_screen.dart",
+          "lib/text_book/view/page_shape/utils/page_shape_commentary_selection.dart",
+          "lib/text_book/view/page_shape/utils/page_shape_default_commentators.dart",
+          "lib/text_book/view/page_shape/utils/page_shape_settings_manager.dart",
+          "test/book_common/utils/commentator_identity_2704_test.dart",
+          "test/book_common/utils/commentator_name_matching_test.dart",
+          "test/data_providers/db_read_worker_test.dart",
+          "test/data_providers/seforim_optional_tables_test.dart",
+          "test/migration/commentators_for_reference_test.dart",
+          "test/settings/services/category_commentators_service_test.dart",
+          "test/text_book/bloc/commentary_links_no_not_found_flash_test.dart",
+          "test/text_book/bloc/hidden_commentator_visibility_test.dart",
+          "test/text_book/bloc/inline_notes_commentator_test.dart",
+          "test/text_book/bloc/links_load_failure_retry_test.dart",
+          "test/text_book/bloc/text_book_bloc_test.dart",
+          "test/text_book/commentators_closed_library_test.dart",
+          "test/text_book/view/page_shape/page_shape_category_commentator_matching_test.dart",
+          "test/text_book/view/page_shape/page_shape_settings_manager_category_test.dart",
+          "test/widgets/lists/commentators_selection_panel_category_button_test.dart"
+        ]
+      },
+      {
+        "number": 3036,
+        "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
+        "title": "מרקר מובנה במקום תוסף המרקר",
+        "files": [
+          "docs/deep_links.md",
+          "lib/book_common/highlights/reader_highlights.dart",
+          "lib/book_common/selection/selection_hit_test.dart",
+          "lib/core/app_paths.dart",
+          "lib/core/app_runtime_reset.dart",
+          "lib/core/external_uri_router.dart",
+          "lib/core/messages/marker_messages.dart",
+          "lib/core/messages/messages_exports.dart",
+          "lib/core/sqlite_memory_release.dart",
+          "lib/core/window_listener.dart",
+          "lib/core/windowing/correction_storage_move.dart",
+          "lib/core/windowing/window_bus_host.dart",
+          "lib/marker/bloc/marker_bloc.dart",
+          "lib/marker/bloc/marker_event.dart",
+          "lib/marker/bloc/marker_state.dart",
+          "lib/marker/legacy/legacy_marker_import.dart",
+          "lib/marker/legacy/legacy_marker_plugin.dart",
+          "lib/marker/legacy/legacy_note_html.dart",
+          "lib/marker/models/marker_book_uid.dart",
+          "lib/marker/models/marker_highlight.dart",
+          "lib/marker/models/marker_palette.dart",
+          "lib/marker/models/marker_query.dart",
+          "lib/marker/models/marker_text.dart",
+          "lib/marker/repository/marker_repository.dart",
+          "lib/marker/services/marker_actions.dart",
+          "lib/marker/services/marker_book_cache.dart",
+          "lib/marker/services/marker_book_index.dart",
+          "lib/marker/services/marker_export.dart",
+          "lib/marker/services/marker_note_requests.dart",
+          "lib/marker/services/marker_paint.dart",
+          "lib/marker/services/marker_range_edit.dart",
+          "lib/marker/services/marker_realign.dart",
+          "lib/marker/services/marker_selection.dart",
+          "lib/marker/services/marker_settings.dart",
+          "lib/marker/services/marker_text_format.dart",
+          "lib/marker/services/marker_transfer.dart",
+          "lib/marker/storage/marker_changes.dart",
+          "lib/marker/storage/marker_database.dart",
+          "lib/marker/storage/marker_search_text.dart",
+          "lib/marker/view/marker_file_actions.dart",
+          "lib/marker/view/marker_navigation.dart",
+          "lib/marker/view/marker_screen.dart",
+          "lib/marker/view/pdf/marker_pdf.dart",
+          "lib/marker/view/reader/marker_commentary_menu.dart",
+          "lib/marker/view/reader/marker_notes_section.dart",
+          "lib/marker/view/reader/marker_reader_menu.dart",
+          "lib/marker/view/reader/marker_reader_selection.dart",
+          "lib/marker/view/reader/marker_toolbar_action.dart",
+          "lib/marker/view/widgets/marker_books_pane.dart",
+          "lib/marker/view/widgets/marker_dialogs.dart",
+          "lib/marker/view/widgets/marker_filter_bar.dart",
+          "lib/marker/view/widgets/marker_import_dialog.dart",
+          "lib/marker/view/widgets/marker_marked_text.dart",
+          "lib/marker/view/widgets/marker_note_view.dart",
+          "lib/marker/view/widgets/marker_palette_editor.dart",
+          "lib/marker/view/widgets/marker_range_editor.dart",
+          "lib/marker/view/widgets/marker_tags_dialog.dart",
+          "lib/marker/view/widgets/marker_tile.dart",
+          "lib/models/links.dart",
+          "lib/pdf_book/view/pdf_book_screen.dart",
+          "lib/pdf_book/view/pdf_commentary_panel.dart",
+          "lib/personal_notes/services/personal_notes_import_export_service.dart",
+          "lib/personal_notes/utils/note_print_html.dart",
+          "lib/personal_notes/widgets/commentary_notes_section.dart",
+          "lib/personal_notes/widgets/personal_note_editor_dialog.dart",
+          "lib/personal_notes/widgets/personal_notes_sidebar.dart",
+          "lib/plugins/services/plugin_highlight_renderer.dart",
+          "lib/plugins/services/plugin_host_shortcuts.dart",
+          "lib/plugins/services/text_source_map_service.dart",
+          "lib/plugins/utils/highlight_click_resolver.dart",
+          "lib/plugins/view/plugin_highlight_frame_overlay.dart",
+          "lib/printing/print_content_models.dart",
+          "lib/printing/view/printing_screen.dart",
+          "lib/printing/word_export_service.dart",
+          "lib/settings/dialogs/change_location_dialog.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/panels/marker_settings_panel.dart",
+          "lib/settings/panels/settings_panels_exports.dart",
+          "lib/settings/search/settings_search_index.g.dart",
+          "lib/settings/services/backup/backup_import_merge.dart",
+          "lib/settings/services/backup/backup_merge.dart",
+          "lib/settings/services/backup_service.dart",
+          "lib/settings/tabs/shortcuts_settings_tab.dart",
+          "lib/settings/tabs/system_settings_tab.dart",
+          "lib/settings/tabs/tools_settings_tab.dart",
+          "lib/shortcuts/shortcut_validator.dart",
+          "lib/text_book/bloc/text_book_bloc.dart",
+          "lib/text_book/utils/reader_plugin_menu_entries.dart",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/commentary_list_base.dart",
+          "lib/text_book/view/page_shape/page_shape_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "lib/text_book/view/reader_line/reader_line_spec.dart",
+          "lib/text_book/view/selection/keyboard_selection_settings.dart",
+          "lib/text_book/view/tabbed_commentary_panel.dart",
+          "lib/text_book/view/text_book_screen.dart",
+          "lib/theme/marker_colors.dart",
+          "lib/tools/built_in_tools_catalog.dart",
+          "lib/tools/tool_page_factory.dart",
+          "lib/tools/tool_query.dart",
+          "lib/widgets/commentary/commentary_content.dart",
+          "lib/widgets/misc/app_dropdown_field.dart",
+          "lib/widgets/misc/app_popup_menu.dart",
+          "lib/widgets/navigation/responsive_action_bar.dart",
+          "lib/widgets/smart_text/smart_text_widget.dart",
+          "packages/otzaria_context_menu/lib/src/menu_models.dart",
+          "packages/otzaria_context_menu/lib/src/menu_rows.dart",
+          "test/book_common/reader_highlights_test.dart",
+          "test/book_common/selection/selection_hit_test_test.dart",
+          "test/core/external_uri_router_test.dart",
+          "test/marker/marker_book_cache_test.dart",
+          "test/marker/marker_display_variants_test.dart",
+          "test/marker/marker_legacy_import_test.dart",
+          "test/marker/marker_notes_section_test.dart",
+          "test/marker/marker_paint_test.dart",
+          "test/marker/marker_palette_test.dart",
+          "test/marker/marker_pdf_test.dart",
+          "test/marker/marker_range_edit_test.dart",
+          "test/marker/marker_reader_menu_test.dart",
+          "test/marker/marker_repository_test.dart",
+          "test/marker/marker_screen_test.dart",
+          "test/marker/marker_selection_test.dart",
+          "test/marker/marker_test_helpers.dart",
+          "test/marker/marker_text_format_test.dart",
+          "test/personal_notes/widgets/commentary_notes_section_test.dart",
+          "test/plugins/services/plugin_highlight_renderer_test.dart",
+          "test/plugins/services/text_source_map_engine_test.dart",
+          "test/plugins/services/text_source_map_service_test.dart",
+          "test/settings/services/backup_import_merge_service_test.dart",
+          "test/settings/services/backup_restore_advanced_test.dart",
+          "test/settings/services/backup_service_test.dart",
+          "test/shortcuts/shortcut_validator_test.dart",
+          "test/tools/tool_catalog_test.dart",
+          "test/widgets/smart_text/smart_text_highlight_whitespace_test.dart"
+        ]
+      },
+      {
+        "number": 2860,
+        "head": "5e6654781ea584305a72fa0e87ba05c6648526c3",
+        "title": "Close a floating side pane when scrolling over its scrim",
+        "files": [
+          "lib/widgets/layout/adaptive_side_pane.dart",
+          "test/widgets/adaptive_side_pane_test.dart"
+        ]
+      },
+      {
+        "number": 2788,
+        "head": "cf9096007504d38de5e129a47f63f72991236157",
+        "title": "תנ\"ך בקריאה רציפה: «כמסורה» — פרק ופסוק בגליון, פרשה ועלייה בצד, פסקה בפתוחה",
+        "files": [
+          "lib/settings/engine/settings_bloc.dart",
+          "lib/settings/engine/settings_event.dart",
+          "lib/settings/engine/settings_repository.dart",
+          "lib/settings/engine/settings_state.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/services/per_book_settings_service.dart",
+          "lib/settings/tabs/text_settings_tab.dart",
+          "lib/text_book/bloc/text_book_bloc.dart",
+          "lib/text_book/bloc/text_book_event.dart",
+          "lib/text_book/bloc/text_book_state.dart",
+          "lib/text_book/utils/mikra_citation.dart",
+          "lib/text_book/utils/mikra_selection.dart",
+          "lib/text_book/utils/mikra_structure.dart",
+          "lib/text_book/utils/per_book_display_settings.dart",
+          "lib/text_book/utils/reader_paragraph_copy.dart",
+          "lib/text_book/utils/reading_layout.dart",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "lib/text_book/view/reader_line/reader_line_render.dart",
+          "lib/text_book/view/reader_line/reader_line_spec.dart",
+          "lib/text_book/view/selection/selected_text_copy.dart",
+          "lib/text_book/view/text_book_screen.dart",
+          "lib/text_book/view/widgets/continuous_reading_paragraph.dart",
+          "lib/widgets/navigation/responsive_action_bar.dart",
+          "test/fixtures/mikra_structure_vectors.json",
+          "test/text_book/utils/mikra_selection_test.dart",
+          "test/text_book/utils/mikra_structure_test.dart",
+          "test/text_book/utils/mikra_vectors_test.dart",
+          "test/text_book/utils/per_book_display_settings_test.dart",
+          "test/text_book/view/reader_line/mikra_reader_test.dart"
+        ]
+      },
+      {
+        "number": 2726,
+        "head": "e0290df19da761e6f001d80d3bb6c82ba79d2e86",
+        "title": "allowlist: כתובות רשת לתוסף עלוני שבת (com.otzaria-alonim)",
+        "files": [
+          "plugin_network_allowlist.txt"
+        ]
+      }
+    ],
+    "errors": []
   }
 }
