@@ -41,8 +41,10 @@ class SplitedViewScreen extends StatefulWidget {
     this.onSelectedTextChanged,
     required this.tab,
     this.initialTabIndex,
+    this.openInitialTab = true,
     required this.showSplitView,
     this.onSidebarTabChanged,
+    this.onPaneClosed,
   });
 
   final List<String> content;
@@ -53,8 +55,11 @@ class SplitedViewScreen extends StatefulWidget {
   onSelectedTextChanged;
   final TextBookTab tab;
   final int? initialTabIndex;
+  // בחירה שההורה זוכר אינה בהכרח בקשת פתיחה חדשה.
+  final bool openInitialTab;
   final bool showSplitView;
   final ValueChanged<int>? onSidebarTabChanged;
+  final VoidCallback? onPaneClosed;
 
   @override
   State<SplitedViewScreen> createState() => _SplitedViewScreenState();
@@ -148,7 +153,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
     _currentTabIndex = widget.initialTabIndex == null && _paneOpen
         ? kCommentaryTabIndex
         : _getInitialTabIndex();
-    if (widget.initialTabIndex != null) {
+    if (widget.openInitialTab && widget.initialTabIndex != null) {
       _setPaneOpen(true);
     }
   }
@@ -218,17 +223,24 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
         _maybeOpenNotesForSearchMatch();
       });
     } else if (oldWidget.showSplitView != widget.showSplitView ||
-        oldWidget.initialTabIndex != widget.initialTabIndex) {
+        oldWidget.initialTabIndex != widget.initialTabIndex ||
+        oldWidget.openInitialTab != widget.openInitialTab) {
       setState(() {
         _currentTabIndex = _getInitialTabIndex();
         if (oldWidget.showSplitView && !widget.showSplitView) {
           // שינוי מצב התצוגה מסתיר את החלונית בלי למחוק את בחירת המשתמש.
           _paneOpen = false;
-        } else if (oldWidget.initialTabIndex != widget.initialTabIndex &&
-            widget.initialTabIndex != null) {
+        } else if (widget.openInitialTab &&
+            widget.initialTabIndex != null &&
+            (oldWidget.initialTabIndex != widget.initialTabIndex ||
+                !oldWidget.openInitialTab)) {
           _setPaneOpen(true);
         } else if (!oldWidget.showSplitView && widget.showSplitView) {
-          _setPaneOpen(widget.tab.commentaryPaneOpen ?? true);
+          _setPaneOpen(
+            widget.openInitialTab && widget.initialTabIndex != null
+                ? true
+                : widget.tab.commentaryPaneOpen ?? true,
+          );
           if (_paneOpen && widget.initialTabIndex == null) {
             _currentTabIndex = kCommentaryTabIndex;
           }
@@ -282,6 +294,7 @@ class _SplitedViewScreenState extends State<SplitedViewScreen>
           state.searchResultNavigation?.requestId ?? 0;
     }
     setState(() => _setPaneOpen(false));
+    widget.onPaneClosed?.call();
   }
 
   void _togglePane() {

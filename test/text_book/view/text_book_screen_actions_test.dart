@@ -79,7 +79,9 @@ import 'package:otzaria/text_book/view/toc_navigator_screen.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/book_versions_action.dart';
 import 'package:otzaria/text_book/view/splited_view/splited_view_screen.dart';
+import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria/text_book/view/text_book_screen.dart';
+import 'package:otzaria/widgets/navigation/panel_tab_header.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart'
     show isTextInputFocusNode;
 import 'package:otzaria/tools/shamor_zachor/models/book_model.dart';
@@ -94,6 +96,7 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
 
 import '../../test_helpers/capture_file_saves.dart';
+import '../../test_helpers/stub_personal_notes_bloc.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -123,6 +126,105 @@ void main() {
     await personalNotesBloc.close();
     await tourCubit.close();
     focusRepository.resetForTesting();
+  });
+
+  testWidgets('צורת הדף משמרת חלונית סגורה ואת הלשונית שנבחרה (#4560)', (
+    tester,
+  ) async {
+    final book = TextBook(title: 'ספר בדיקה');
+    final bloc = _TestTextBookBloc(_loadedState(book, showSplitView: true));
+    final tab = TextBookTab(
+      book: book,
+      index: 0,
+      blocOverride: bloc,
+      commentaryPaneOpen: true,
+    );
+    final tabsBloc = _TestTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
+    final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+    final notesBloc = StubPersonalNotesBloc();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await bloc.close();
+      await notesBloc.close();
+      await tabsBloc.close();
+      await settingsBloc.close();
+      tab.dispose();
+    });
+    await _setSurfaceSize(tester, const Size(1200, 800));
+    await _pumpTextBookScreen(
+      tester,
+      tab: tab,
+      textBookBloc: bloc,
+      tabsBloc: tabsBloc,
+      settingsBloc: settingsBloc,
+      focusRepository: focusRepository,
+      shamorZachorDataProvider: shamorZachorDataProvider,
+      shamorZachorProgressProvider: shamorZachorProgressProvider,
+      bookmarkBloc: bookmarkBloc,
+      personalNotesBloc: notesBloc,
+      tourCubit: tourCubit,
+      isInCombinedView: false,
+    );
+    await tester.pumpAndSettle();
+    final reader = find.byType(SplitedViewScreen);
+    final handle = find.descendant(
+      of: reader,
+      matching: find.byType(PanelOpenHandle),
+    );
+    final panel = find.byType(TabbedCommentaryPanel);
+    await tester.tap(
+      find.descendant(of: panel, matching: find.text('קישורים')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SplitedViewScreen>(reader).initialTabIndex,
+      kLinksTabIndex,
+    );
+    tab.toggleCommentatorsPaneNotifier.value++;
+    await tester.pumpAndSettle();
+    expect(handle, findsOneWidget);
+    expect(tab.commentaryPaneOpen, isFalse);
+
+    bloc.emitStateForTest(
+      (bloc.state as TextBookLoaded).copyWith(showPageShapeView: true),
+    );
+    await tester.pumpAndSettle();
+    expect(reader, findsNothing);
+    bloc.emitStateForTest(
+      (bloc.state as TextBookLoaded).copyWith(showPageShapeView: false),
+    );
+    await tester.pumpAndSettle();
+    expect(handle, findsOneWidget);
+    expect(tab.commentaryPaneOpen, isFalse);
+
+    tab.toggleCommentatorsPaneNotifier.value++;
+    await tester.pumpAndSettle();
+    expect(handle, findsNothing);
+    expect(
+      tester.widget<TabbedCommentaryPanel>(panel).initialTabIndex,
+      kLinksTabIndex,
+    );
+
+    // בקשה חדשה להערות גוברת על סגירה, גם כשהאינדקס זהה לבקשה הקודמת.
+    for (var request = 0; request < 2; request++) {
+      tab.toggleCommentatorsPaneNotifier.value++;
+      await tester.pumpAndSettle();
+      expect(handle, findsOneWidget);
+      await Settings.setValue<int>(
+        'key-sidebar-tab-index-pending',
+        kNotesTabIndex,
+      );
+      final state = bloc.state as TextBookLoaded;
+      bloc.emitStateForTest(state.copyWith(fontSize: state.fontSize + 1));
+      await tester.pumpAndSettle();
+      expect(handle, findsNothing);
+      expect(
+        tester.widget<TabbedCommentaryPanel>(panel).initialTabIndex,
+        kNotesTabIndex,
+      );
+      expect(tab.commentaryPaneOpen, isTrue);
+    }
+    expect(tester.takeException(), isNull);
   });
 
   for (final (size, seed, brightness) in [
