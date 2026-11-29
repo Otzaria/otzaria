@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 18:52:34 UTC",
+  "as_of_utc": "2026-11-29 19:29:54 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -4847,54 +4847,54 @@
       "owner": "worker_c",
       "scope": "18 files of shared CI recovery: Windows signing paths and shell parsing; six CI support files extracted from6278; seven release-contract tests. Preserves21 wiring tests andToolsSortMode from currentdev. No workflow changes, no knownRoots/6158 feature.",
       "validation": {
-        "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
-        "main_run": 46275098055,
-        "result": "Actual main Flutter and all applicable signing/guard workflows passed on current head. All59 workflow contracts scanned; artwork obligation passed in shard1. Signing Guard Windows236pass/1skip, Linux/macOS235pass/2skip.",
-        "review": "WorkerA/C signing review; workerB extraction/currentbase review; final PowerShell matcher preserves fetch-before-compile and negative controls.",
+        "head": "249cea06bbb7368cf190d539aabeef3169440d6f",
+        "result": "External test-only update preserved. Printing blob exactly matches verifiede464/fc4c11cases; full current-head CI still required.",
+        "main_run": 46299977584,
         "local_execution_claimed": false
       },
       "checks": null,
-      "pending": [],
+      "pending": [
+        {
+          "id": 46299977602,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46299977584,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46299977583,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        }
+      ],
       "bad": [],
       "title": "תיקוני CI משותפים: נתיבי חתימה ב־Windows, חוזי שחרור וניקוי משאבים",
       "url": "https://github.com/Otzaria/otzaria/pull/6290",
-      "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "head": "249cea06bbb7368cf190d539aabeef3169440d6f",
       "branch": "codex/ci-signing-macos-password-stdin",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "state": "open",
-      "draft": false,
+      "draft": true,
       "merged": false,
       "workflows": [
         {
-          "id": 46275098000,
-          "workflow_id": 408208406,
-          "name": "Goldens Guard",
-          "event": "pull_request",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46275098055,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46275098036,
-          "workflow_id": 373160337,
-          "name": "Lockfile Guard",
-          "event": "pull_request",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46275098037,
+          "id": 46299977650,
           "workflow_id": 408208404,
           "name": "UI Baseline Guard",
           "event": "pull_request",
@@ -4903,16 +4903,7 @@
           "attempt": 1
         },
         {
-          "id": 46275098145,
-          "workflow_id": 434478326,
-          "name": "Signing Real Artifacts Smoke",
-          "event": "pull_request",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46275098054,
+          "id": 46299977623,
           "workflow_id": 434462650,
           "name": "Signing Native Smoke",
           "event": "pull_request",
@@ -4921,16 +4912,52 @@
           "attempt": 1
         },
         {
-          "id": 46275098008,
+          "id": 46299977602,
           "workflow_id": 434454107,
           "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46299977584,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46299977583,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46299977582,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
           "event": "pull_request",
           "status": "completed",
           "conclusion": "success",
           "attempt": 1
         },
         {
-          "id": 46275095678,
+          "id": 46299977573,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46299975460,
           "workflow_id": 420045994,
           "name": "PR labels",
           "event": "pull_request_target",
@@ -4946,6 +4973,11 @@
         {
           "head": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
           "recorded_at": "2026-11-29 14:53:11 UTC"
+        },
+        {
+          "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+          "recorded_at": "2026-11-29 19:29:24 UTC",
+          "previous_draft": false
         }
       ],
       "review": "WorkerA/C signing review; workerB extraction/currentbase review; final PowerShell matcher preserves fetch-before-compile and negative controls.",
@@ -4981,7 +5013,7 @@
       },
       "mergeable": true,
       "mergeable_state": "unstable",
-      "workflow_inventory_as_of": "2026-11-29 15:14:33 UTC",
+      "workflow_inventory_as_of": "2026-11-29 19:29:24 UTC",
       "ready_observation": {
         "as_of": "2026-11-29 15:15:53 UTC",
         "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
@@ -4992,8 +5024,21 @@
           "head": "cb0cc5a38daa976f9a26193b30dddd8307fe605d",
           "result": "Windows/Linux/macOS Signing Guard and applicable CI pending",
           "local_execution_claimed": false
+        },
+        {
+          "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
+          "main_run": 46275098055,
+          "result": "Actual main Flutter and all applicable signing/guard workflows passed on current head. All59 workflow contracts scanned; artwork obligation passed in shard1. Signing Guard Windows236pass/1skip, Linux/macOS235pass/2skip.",
+          "review": "WorkerA/C signing review; workerB extraction/currentbase review; final PowerShell matcher preserves fetch-before-compile and negative controls.",
+          "local_execution_claimed": false
         }
-      ]
+      ],
+      "external_delta": {
+        "scope": "printing_screen_export_profile_test.dart only",
+        "blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
+        "review": "Worker C clean",
+        "production_change": false
+      }
     },
     {
       "repo": "Otzaria/otzaria",
@@ -6906,7 +6951,7 @@
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "owner": "worker_b",
@@ -6917,24 +6962,47 @@
       "review": "Worker C reviewed9production files and4fixtures; owner inspected45overlapping files across18open heads, including6294 slot interaction.",
       "validation": {
         "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
-        "result": "Exact5file formatter correction reviewed by C; current-head CI in progress. Prior34feature-file tests and fullFlutter passed on d256.",
-        "tests_prepared": 19,
-        "net_new_tests": 18,
+        "main_run": 46295749733,
+        "qa_run": 46295749791,
+        "result": "Current-head full applicable CI passed; Ready transition occurred externally and was independently verified.",
+        "feature_file_tests_passed": 34,
+        "width_scenarios": 19,
+        "net_new_cases": 18,
+        "file_counts": [
+          13,
+          9,
+          5,
+          7
+        ],
+        "first_attempt": true,
+        "checks": {
+          "total": 44,
+          "success": 39,
+          "legitimate_skips": 5,
+          "pending": 0
+        },
+        "workflows": 10,
+        "root_verified_at": "2026-11-29 18:59:23 UTC",
         "local_execution_claimed": false,
-        "reporting_qa": {
-          "run": 46295749791,
-          "result": "Both jobs passed on48da, formatter correction verified",
-          "as_of": "2026-11-29 18:46:47 UTC"
-        }
+        "ready_transition_by": "External actor"
       },
       "workflows": [
+        {
+          "id": 46297844445,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
         {
           "id": 46295749842,
           "workflow_id": 434454107,
           "name": "Signing Guard",
           "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "attempt": 1
         },
         {
@@ -6942,8 +7010,8 @@
           "workflow_id": 408657591,
           "name": "Reporting QA",
           "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "attempt": 1
         },
         {
@@ -6951,8 +7019,8 @@
           "workflow_id": 434462650,
           "name": "Signing Native Smoke",
           "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "attempt": 1
         },
         {
@@ -6960,8 +7028,8 @@
           "workflow_id": 273936694,
           "name": "Flutter Tests",
           "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "attempt": 1
         },
         {
@@ -6996,8 +7064,8 @@
           "workflow_id": 434478326,
           "name": "Signing Real Artifacts Smoke",
           "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "attempt": 1
         },
         {
@@ -7010,53 +7078,7 @@
           "attempt": 1
         }
       ],
-      "pending": [
-        {
-          "id": 46295749842,
-          "workflow_id": 434454107,
-          "name": "Signing Guard",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46295749791,
-          "workflow_id": 408657591,
-          "name": "Reporting QA",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46295749747,
-          "workflow_id": 434462650,
-          "name": "Signing Native Smoke",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46295749733,
-          "workflow_id": 273936694,
-          "name": "Flutter Tests",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46295749705,
-          "workflow_id": 434478326,
-          "name": "Signing Real Artifacts Smoke",
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        }
-      ],
+      "pending": [],
       "bad": [],
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -7108,13 +7130,12 @@
         "finding": "All9 per-book-width hunks retain exact context against external Bloc/Event/Combined changes; no current-head change required. No actual merge claimed."
       },
       "current_feature_validation": {
-        "head": "d256b3f2515ccd7067669546e521734c315020f8",
+        "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
         "feature_file_tests_passed": 34,
-        "width_scenarios_passed": 19,
+        "width_scenarios": 19,
         "net_new_cases": 18,
-        "existing_printing_cases_passed": 10,
-        "source": "Worker B actual completed GitHubCI logs",
-        "local_execution_claimed": false
+        "first_attempt": true,
+        "source": "Worker B completed current-head CI logs"
       },
       "previous_heads": [
         {
@@ -7269,7 +7290,7 @@
       "number": 6324,
       "title": "קורא: בחירה ישירה במיקומים קודמים בספר",
       "url": "https://github.com/Otzaria/otzaria/pull/6324",
-      "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1",
+      "head": "114bccd3771a5de943bf8ab5314ec1e6170872d4",
       "branch": "codex/5518-reader-history-menu-wip-20261129",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -7291,33 +7312,15 @@
         "e464da68852c41ddd78efb40a78596de821b0427"
       ],
       "validation": {
-        "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1",
-        "tests_prepared": 27,
+        "head": "114bccd3771a5de943bf8ab5314ec1e6170872d4",
+        "result": "Current external-head CI in progress; final360extension and reviewed isolated RPMsupport planned.",
+        "original_history_cases": 27,
         "printing_cases_to_validate": 11,
-        "result": "First actual CI in progress; no local execution claim. Heavy workflows attempt2 after run-ci gate activation.",
         "local_execution_claimed": false
       },
       "workflows": [
         {
-          "id": 46296840711,
-          "workflow_id": 420045994,
-          "name": "PR labels",
-          "event": "pull_request_target",
-          "status": "completed",
-          "conclusion": "success",
-          "attempt": 1
-        },
-        {
-          "id": 46296840682,
-          "workflow_id": 420045982,
-          "name": "Automerge",
-          "event": "pull_request_target",
-          "status": "completed",
-          "conclusion": "skipped",
-          "attempt": 1
-        },
-        {
-          "id": 46296840436,
+          "id": 46299727600,
           "workflow_id": 373160337,
           "name": "Lockfile Guard",
           "event": "pull_request",
@@ -7326,16 +7329,25 @@
           "attempt": 1
         },
         {
-          "id": 46296840375,
-          "workflow_id": 408208406,
-          "name": "Goldens Guard",
+          "id": 46299727556,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
           "event": "pull_request",
           "status": "completed",
           "conclusion": "success",
           "attempt": 1
         },
         {
-          "id": 46296840366,
+          "id": 46299727555,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46299727537,
           "workflow_id": 408208404,
           "name": "UI Baseline Guard",
           "event": "pull_request",
@@ -7344,96 +7356,69 @@
           "attempt": 1
         },
         {
-          "id": 46296830587,
-          "workflow_id": 434454107,
-          "name": "Signing Guard",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46296830585,
+          "id": 46299727513,
           "workflow_id": 273936694,
           "name": "Flutter Tests",
           "event": "pull_request",
           "status": "in_progress",
           "conclusion": null,
-          "attempt": 2
+          "attempt": 1
         },
         {
-          "id": 46296830583,
-          "workflow_id": 434478326,
-          "name": "Signing Real Artifacts Smoke",
+          "id": 46299727507,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
           "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
         },
         {
-          "id": 46296830578,
+          "id": 46299727497,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46299727493,
           "workflow_id": 408657591,
           "name": "Reporting QA",
           "event": "pull_request",
           "status": "in_progress",
           "conclusion": null,
-          "attempt": 2
+          "attempt": 1
         },
         {
-          "id": 46296830577,
-          "workflow_id": 434462650,
-          "name": "Signing Native Smoke",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
+          "id": 46299725604,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
         }
       ],
       "pending": [
         {
-          "id": 46296830587,
-          "workflow_id": 434454107,
-          "name": "Signing Guard",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46296830585,
+          "id": 46299727513,
           "workflow_id": 273936694,
           "name": "Flutter Tests",
           "event": "pull_request",
           "status": "in_progress",
           "conclusion": null,
-          "attempt": 2
+          "attempt": 1
         },
         {
-          "id": 46296830583,
-          "workflow_id": 434478326,
-          "name": "Signing Real Artifacts Smoke",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46296830578,
+          "id": 46299727493,
           "workflow_id": 408657591,
           "name": "Reporting QA",
           "event": "pull_request",
           "status": "in_progress",
           "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46296830577,
-          "workflow_id": 434462650,
-          "name": "Signing Native Smoke",
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
+          "attempt": 1
         }
       ],
       "bad": [],
@@ -7467,97 +7452,781 @@
         "tool/signing/tests/test_release_signing.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "actual_jobs": {
-        "as_of": "2026-11-29 18:46:20 UTC",
-        "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1",
-        "run": 46296830585,
-        "jobs": [
-          {
-            "id": 141452723961,
-            "name": "Analyze",
-            "status": "in_progress",
-            "conclusion": null
+      "previous_heads": [
+        {
+          "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1",
+          "recorded_at": "2026-11-29 19:22:08 UTC"
+        }
+      ],
+      "validation_history": [
+        {
+          "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1",
+          "tests_prepared": 27,
+          "printing_cases_to_validate": 11,
+          "result": "First actual CI in progress; no local execution claim. Heavy workflows attempt2 after run-ci gate activation.",
+          "local_execution_claimed": false
+        }
+      ],
+      "ci_failure_history": [
+        {
+          "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1",
+          "run": 46296830578,
+          "job": 141452758351,
+          "scope": "ReportingQA failed; owner reading completed log",
+          "observed_at": "2026-11-29 18:57:00 UTC",
+          "status": "Draft retained; Flutter still running",
+          "diagnosis": {
+            "scope": "Formatter only: missing blank line after dart:async import in reading_navigation_history_test.dart",
+            "old_blob_prefix": "43ff26e7",
+            "expected_blob_prefix": "f0632e99",
+            "qa_assertion_failure": false,
+            "status": "C preparing one-line formatter patch for review and collecting other Flutter results"
           },
-          {
-            "id": 141452724415,
-            "name": "gate / run-ci label",
-            "status": "completed",
-            "conclusion": "success"
+          "layout": {
+            "test": "small_screens_reader_nav_test.dart:205",
+            "size": "675x640 desktop",
+            "symptom": "_arrowsInBar false; new history split button may displace existing arrows into More menu",
+            "platforms": [
+              "Windows",
+              "Linux shard0"
+            ],
+            "controls": "Android and two wider sizes passed",
+            "status": "Worker C investigating with independent worker B review; existing assertion retained"
           },
-          {
-            "id": 141452743970,
-            "name": "Goldens (Windows)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141452743990,
-            "name": "Build (Linux)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141452744004,
-            "name": "Test (Windows)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141452744023,
-            "name": "Detect native changes",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 141452744034,
-            "name": "Build (Windows)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141452744060,
-            "name": "Test (shard 0/5)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141452744069,
-            "name": "Test (shard 1/5)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141452744096,
-            "name": "Test (shard 4/5)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141452744100,
-            "name": "Test (shard 2/5)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141452744128,
-            "name": "Test (shard 3/5)",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 141452766317,
-            "name": "Native updater and download assistant (Linux)",
-            "status": "completed",
-            "conclusion": "skipped"
-          },
-          {
-            "id": 141452766370,
-            "name": "Native updater and download assistant (macOS)",
-            "status": "completed",
-            "conclusion": "skipped"
-          }
-        ]
+          "layout_interpretation_update": "Peer review of DESIGN_SYSTEM5.2 andReaderNavCenter found675was a sample, not a required product breakpoint. Actual contract is four actions fitting local center or one copy each inMore."
+        }
+      ],
+      "external_delta": {
+        "head": "114bccd3771a5de943bf8ab5314ec1e6170872d4",
+        "scope": "Formatter plus tests:675 overflow route has actual navigation/history coverage;700 preserves desktop/touch distinction. No production change.",
+        "review": "Workers B/C clean after checking DESIGN_SYSTEM5.2 andReaderNavCenter",
+        "decision": "Preserve external114bcc; keep5fc layout alternative unpublished; extend actual route to360 before final CI."
       }
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6325,
+      "title": "ניווט עליון אופציונלי בדסקטופ לפינוי רוחב הקריאה",
+      "url": "https://github.com/Otzaria/otzaria/pull/6325",
+      "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+      "branch": "codex/wip-3855-desktop-top-navigation-20261129",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_a",
+      "related_issues": [
+        3855
+      ],
+      "scope": "Optional desktop top navigation reuses callbacks and pinned tools, removes sidebar/divider width when enabled, preserves screen tree/state and keeps reading actions accessible in narrow windows.",
+      "review": "Workers B and C reviewed production and4fixtures;15feature/test blobs unchanged after shared printing support integration. External6323 cardId settings action hunk is disjoint.",
+      "dependencies": [
+        6290
+      ],
+      "support_commits": [
+        "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "e464da68852c41ddd78efb40a78596de821b0427"
+      ],
+      "validation": {
+        "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+        "tests_prepared": 54,
+        "printing_cases_to_validate": 11,
+        "result": "Reviewed lint/formatter/titlebar fixture timing correction; actual new-head CI in progress.",
+        "local_execution_claimed": false
+      },
+      "workflows": [
+        {
+          "id": 46300743350,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46300743180,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46300743140,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46300743123,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46300743112,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46300743049,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46300743048,
+          "workflow_id": 331402411,
+          "name": "Windows WebView2 Smoke",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46300743030,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46300742997,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46300739766,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "pending": [
+        {
+          "id": 46300743350,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46300743140,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46300743123,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46300743112,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46300743049,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46300743048,
+          "workflow_id": 331402411,
+          "name": "Windows WebView2 Smoke",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        }
+      ],
+      "bad": [],
+      "files": [
+        "docs/plugin-sdk/spec.json",
+        "lib/app_scope/external_activation_service.dart",
+        "lib/navigation/view/custom_title_bar.dart",
+        "lib/navigation/view/main_window_screen.dart",
+        "lib/navigation/view/widgets/desktop_top_navigation.dart",
+        "lib/navigation/view/widgets/main_navigation_frame.dart",
+        "lib/settings/engine/settings_bloc.dart",
+        "lib/settings/engine/settings_event.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/engine/settings_state.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb",
+        "lib/settings/tabs/design_settings_tab.dart",
+        "test/app_scope/external_activation_service_test.dart",
+        "test/find_ref/find_ref_personal_books_refresh_test.dart",
+        "test/installer/download_assistant_linux_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart",
+        "test/installer/installer_scripts_test.dart",
+        "test/installer/release_packaging_test.dart",
+        "test/navigation/desktop_top_navigation_test.dart",
+        "test/navigation/desktop_top_navigation_title_bar_test.dart",
+        "test/navigation/main_navigation_frame_test.dart",
+        "test/navigation/main_window_attached_book_reveal_test.dart",
+        "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+        "test/printing/printing_screen_export_profile_test.dart",
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/release/update_packages_workflow_test.dart",
+        "test/settings/desktop_top_navigation_settings_test.dart",
+        "test/settings/engine/settings_repository_all_keys_test.dart",
+        "tool/signing/providers/openpgp.py",
+        "tool/signing/scripts/new_macos_identity.sh",
+        "tool/signing/tests/test_openpgp_paths.py",
+        "tool/signing/tests/test_release_signing.py",
+        "tool/signing/tests/test_workflow_wiring.py"
+      ],
+      "previous_heads": [
+        {
+          "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
+          "recorded_at": "2026-11-29 19:29:24 UTC",
+          "previous_draft": true
+        }
+      ],
+      "validation_history": [
+        {
+          "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
+          "tests_prepared": 54,
+          "printing_cases_to_validate": 11,
+          "result": "First actual CI in progress, including WindowsWebView2Smoke;no local execution claim",
+          "local_execution_claimed": false
+        }
+      ],
+      "ci_failure_history": [
+        {
+          "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
+          "scope": "Analyze2use_null_aware_elements lint findings at desktop_top_navigation.dart103/105",
+          "fix_plan": "Replace nullableRect if-case elements with null-aware elements; no type/behavior error established.",
+          "status": "A preparing reviewed focused correction; collect other CI outcomes",
+          "additional_findings": [
+            {
+              "scope": "Titlebar tests",
+              "count": 12,
+              "location": "title_bar_test:299",
+              "cause": "Expected callback not called",
+              "platforms": [
+                "Windows",
+                "Linux shard0"
+              ],
+              "status": "A tracing click route andfixture"
+            },
+            {
+              "scope": "Reporting QA formatter",
+              "files": 7,
+              "qa_assertions_passed": true,
+              "status": "Exactpatch preserved"
+            }
+          ]
+        }
+      ],
+      "workflow_inventory_as_of": "2026-11-29 19:29:24 UTC",
+      "repair_update": {
+        "scope": "No production callback change.12testvariants now wait kDoubleTapTimeout+50ms after tap using existing wrapper pattern, plus emptywindow.calls control;2null-aware collection lint fixes;7exactformatterfiles.",
+        "review": "Worker C clean",
+        "production_callback_change": false
+      }
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6326,
+      "title": "דיווח: הצעת יעד מדויק לקישור מתוך המקור שבו הופיע",
+      "url": "https://github.com/Otzaria/otzaria/pull/6326",
+      "head": "18408cab7c55b7656de2c72ce3a9a0761c59616e",
+      "branch": "codex/4614-link-target-report-wip",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_b",
+      "related_issues": [
+        4614
+      ],
+      "scope": "Refs4614: propose an exact corrected link target in report draft while retaining the frozen source book/location, including PDF and TOC; no automatic target mutation.",
+      "review": "Worker C clean including strengthened exact TOC assertion;31report cases,17feature files; catalog keys checked against32overlaps.",
+      "dependencies": [
+        6290
+      ],
+      "support_commits": [
+        "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "e464da68852c41ddd78efb40a78596de821b0427"
+      ],
+      "validation": {
+        "head": "18408cab7c55b7656de2c72ce3a9a0761c59616e",
+        "tests_prepared": 31,
+        "printing_cases_to_validate": 11,
+        "result": "First actual CI in progress; verify all triggered native/platform/performance workflows and actual heavy jobs, not gates alone.",
+        "local_execution_claimed": false
+      },
+      "workflows": [
+        {
+          "id": 46298414150,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46298414117,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46298413836,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46298413767,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46298413654,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46298402941,
+          "workflow_id": 408482243,
+          "name": "Performance probe tools",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46298402907,
+          "workflow_id": 409698094,
+          "name": "Installed plugin resource scenario (Linux WPE)",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46298402835,
+          "workflow_id": 409608119,
+          "name": "Installed plugin resource scenario",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46298402827,
+          "workflow_id": 409925764,
+          "name": "Installed plugin Android lifecycle and PDF runtime",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46298402807,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46298402795,
+          "workflow_id": 414616772,
+          "name": "Apple native smoke (WebView and installed PDF)",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46298402760,
+          "workflow_id": 331402411,
+          "name": "Windows WebView2 Smoke",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46298402754,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46298402720,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46298402657,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46298402636,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "pending": [
+        {
+          "id": 46298414117,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46298402941,
+          "workflow_id": 408482243,
+          "name": "Performance probe tools",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46298402907,
+          "workflow_id": 409698094,
+          "name": "Installed plugin resource scenario (Linux WPE)",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46298402835,
+          "workflow_id": 409608119,
+          "name": "Installed plugin resource scenario",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46298402827,
+          "workflow_id": 409925764,
+          "name": "Installed plugin Android lifecycle and PDF runtime",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46298402795,
+          "workflow_id": 414616772,
+          "name": "Apple native smoke (WebView and installed PDF)",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46298402760,
+          "workflow_id": 331402411,
+          "name": "Windows WebView2 Smoke",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46298402720,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46298402657,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 2
+        }
+      ],
+      "bad": [],
+      "files": [
+        "docs/plugin-sdk/spec.json",
+        "lib/app_scope/external_activation_service.dart",
+        "lib/models/link_target_report.dart",
+        "lib/pdf_book/view/pdf_book_screen.dart",
+        "lib/pdf_book/view/pdf_commentary_panel.dart",
+        "lib/pdf_book/view/pdf_commentators_tab_screen.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb",
+        "lib/tabs/models/pdf_tab.dart",
+        "lib/text_book/utils/link_target_report.dart",
+        "lib/text_book/view/commentary_list_base.dart",
+        "lib/text_book/view/commentary_list_items.dart",
+        "lib/text_book/view/error_report_dialog.dart",
+        "lib/text_book/view/selected_line_links_view.dart",
+        "lib/utils/ui/context_menu_utils.dart",
+        "lib/widgets/commentary/links_list_view.dart",
+        "test/app_scope/external_activation_service_test.dart",
+        "test/find_ref/find_ref_personal_books_refresh_test.dart",
+        "test/installer/download_assistant_linux_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart",
+        "test/installer/installer_scripts_test.dart",
+        "test/installer/release_packaging_test.dart",
+        "test/navigation/main_window_attached_book_reveal_test.dart",
+        "test/pdf_book/pdf_link_report_source_test.dart",
+        "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+        "test/printing/printing_screen_export_profile_test.dart",
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/release/update_packages_workflow_test.dart",
+        "test/reports/link_target_report_dialog_test.dart",
+        "test/settings/engine/settings_repository_all_keys_test.dart",
+        "test/text_book/utils/link_target_report_context_test.dart",
+        "tool/signing/providers/openpgp.py",
+        "tool/signing/scripts/new_macos_identity.sh",
+        "tool/signing/tests/test_openpgp_paths.py",
+        "tool/signing/tests/test_release_signing.py",
+        "tool/signing/tests/test_workflow_wiring.py"
+      ],
+      "actual_job_failure": {
+        "head": "18408cab7c55b7656de2c72ce3a9a0761c59616e",
+        "run": 46298402807,
+        "job": 141458498727,
+        "platform": "Linux RPM onUbuntu",
+        "diagnosis": "Valid RPM6.0.1 signed output matches positive regex. Negative grep NOT OK|NOKEY|BAD|MISSING erroneously finds BAD inside valid random fingerprint ending6eddbad448.",
+        "prior_hypothesis_corrected": "Not an unsupported positive signature output format.",
+        "fix_plan": "Constrain failure recognition to result words/fields; regression with BAD-containing valid fingerprint and genuine failures. Isolated shared support commit and peer review.",
+        "status": "B preparing targeted correction;no blind rerun",
+        "additional_findings": [
+          {
+            "scope": "Dart test compilation",
+            "cause": "Required onCopySelected missing in report helper fixture",
+            "fix": "No-op callback in fixture"
+          },
+          {
+            "scope": "Reporting QA formatter",
+            "cause": "7Dartfiles differ from formatter",
+            "fix": "Exact formatter blobs"
+          },
+          {
+            "scope": "UIL-024 architecture guard",
+            "cause": "Shared LinksListView imports report DTO fromlib/models",
+            "fix": "Provided report action callback;capture source infeature;noallowlist"
+          }
+        ],
+        "candidate_prefix": "a9ddb8be",
+        "dart_review": "Worker A requested"
+      }
+    },
+    {
+      "repo": "Otzaria/Otzaria_Website",
+      "number": 333,
+      "title": "מידע על ספרים: הכרה בקבוצת הגאונים ושימור תאימות CSV",
+      "url": "https://github.com/Otzaria/Otzaria_Website/pull/333",
+      "head": "e46a874353ee0c1974df8520f3d2370ad5619f45",
+      "branch": "codex/6237-geonim-book-info-contract",
+      "base": "master",
+      "baseSha": "9baea8bbb175799ac5c91cafa3f4e88089e83de8",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_a",
+      "related_issues": [
+        6237
+      ],
+      "scope": "Recognize Geonim period in book-info CSV read/edit contract;2files. Coordinated dependency for data/app Geonim changes.",
+      "review": "Worker B clean; base advanced to9baea8bb unrelated training panel,2featureblobs unchanged.",
+      "validation": {
+        "head": "e46a874353ee0c1974df8520f3d2370ad5619f45",
+        "runtime": "V8",
+        "exact_production_modules": 4,
+        "test_bodies": 8,
+        "baseline_passed": 2,
+        "baseline_failed": 6,
+        "candidate_passed": 8,
+        "candidate_failed": 0,
+        "real_csv_roundtrip_rows": 8501,
+        "adaptation": "Synchronousnode:test/assert adapter andimport/export linking only",
+        "not_claimed": [
+          "Node",
+          "npm",
+          "Vitest",
+          "CIbookinfo",
+          "browser"
+        ],
+        "configured_checks": {
+          "total": 4,
+          "success": 4,
+          "scope": "CodeQL/actions/python/javascript-typescript analyses"
+        },
+        "no_bookinfo_workflow": true,
+        "root_ready_verified_at": "2026-11-29 19:27:40 UTC",
+        "ready_review_basis": "Peer review,8exact-productionV8tests,8501CSVroundtrip and4configuredCodeQLchecks; Node/browser/CSV-CI limitations remain explicit."
+      },
+      "workflows": [
+        {
+          "id": 46299540422,
+          "name": "PR #333",
+          "event": "dynamic",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        }
+      ],
+      "pending": [],
+      "bad": []
+    },
+    {
+      "repo": "Otzaria/otzaria-library",
+      "number": 1746,
+      "title": "קטלוג: קבוצת גאונים עצמאית והעברת האמונות והדעות",
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1746",
+      "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718",
+      "branch": "codex/6237-geonim-catalogue-data",
+      "base": "main",
+      "baseSha": "6d8bb7fbe5ed0de1672a6352acaf41a6d3c43bd7",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_a",
+      "related_issues": [
+        6237
+      ],
+      "scope": "28verified generationName cells toGeonim, oneEmunotVeDeotbook_moves rule and4contracttests; preserve subGenerationName/years/bookId/lineId; no within-era chronology.",
+      "review": "Worker C clean;1706has no target rows and1716Sifra move rules in different region.",
+      "dependencies": [
+        {
+          "repo": "Otzaria/Otzaria_Website",
+          "pr": 333
+        },
+        {
+          "repo": "Otzaria/otzaria",
+          "issue": 6237,
+          "status": "Companion app PR in preparation"
+        }
+      ],
+      "validation": {
+        "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718",
+        "result": "Python workflow passed;ForDB validation/actual consumer still running. No localPython/Kotlinexecution claimed.",
+        "local_execution_claimed": false
+      },
+      "workflows": [
+        {
+          "id": 46300775599,
+          "workflow_id": 353332551,
+          "name": "Python tests",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46300775572,
+          "workflow_id": 296417746,
+          "name": "Validate ForDB book names",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        }
+      ],
+      "pending": [
+        {
+          "id": 46300775572,
+          "name": "Validate ForDB book names",
+          "status": "in_progress"
+        }
+      ],
+      "bad": []
     }
   ],
   "initial_issue_snapshot": [
@@ -14545,8 +15214,8 @@
       "url": "https://github.com/Otzaria/otzaria/commit/3b367843cbaaef5c52fd99338b0efb3deabb5267",
       "note": "Evidence formatting repaired; no source-code mutation.",
       "contents_note": "6273/6210 Ready with final evidence;6298ff8076;6112 unpub WIP due external ownership;4453 WIP2784e149, tests in progress, noPR.",
-      "latest_commit": "74c7f15448f2c1f3f5ca00a7581a7098ee76cf9f",
-      "latest_url": "https://github.com/Otzaria/otzaria/commit/74c7f15448f2c1f3f5ca00a7581a7098ee76cf9f"
+      "latest_commit": "160b6bd2280ba389b0dd45acc6d4acdfbc52487d",
+      "latest_url": "https://github.com/Otzaria/otzaria/commit/160b6bd2280ba389b0dd45acc6d4acdfbc52487d"
     },
     "worker_c": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-c-recovery-20261129/docs/issue-evidence/worker-c-20261129",
@@ -14571,27 +15240,42 @@
       "latest_checkpoint_prefix": "f9fa4c52",
       "url": "https://github.com/Otzaria/otzaria/blob/bf51a567ba0ff6faf6cf7996f75daa176dcddce0/docs/issue-evidence/worker-c-20261129/recovery.json",
       "latest_checkpoint": "bf51a567ba0ff6faf6cf7996f75daa176dcddce0",
-      "latest_commit": "6497003a44b733d9c021a2fe8b371dcaeb464d23",
-      "latest_url": "https://github.com/Otzaria/otzaria/blob/6497003a44b733d9c021a2fe8b371dcaeb464d23/docs/issue-evidence/worker-c-20261129/recovery.json"
+      "latest_commit": "f7c763e450a09c583c3ce34e82ec028e8d515d4b",
+      "latest_url": "https://github.com/Otzaria/otzaria/blob/f7c763e450a09c583c3ce34e82ec028e8d515d4b/docs/issue-evidence/worker-c-20261129/recovery.json"
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 18:51:59 UTC",
-    "managed_total": 57,
-    "open_ready": 36,
-    "open_draft": 2,
+    "as_of": "2026-11-29 19:29:24 UTC",
+    "managed_total": 61,
+    "open_ready": 37,
+    "open_draft": 5,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
       {
         "repo": "Otzaria/otzaria",
-        "number": 6319,
-        "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f"
+        "number": 6290,
+        "head": "249cea06bbb7368cf190d539aabeef3169440d6f"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6324,
-        "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1"
+        "head": "114bccd3771a5de943bf8ab5314ec1e6170872d4"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6325,
+        "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6326,
+        "head": "18408cab7c55b7656de2c72ce3a9a0761c59616e"
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "number": 1746,
+        "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718"
       }
     ],
     "no_configured_checks": [
@@ -14889,7 +15573,7 @@
     "worker_c": "6314Draft168932:2missingValueListenableimports fixed, Breviewclean;newCIpending.5518reviewedWIP1e19/27cases waitsReady6314.6288futureinvestigation,noassignmentyet.",
     "worker_a_3855": {
       "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
-      "status": "Updated WIP backed up, publication follows6310 CI repair",
+      "status": "Published Draft; current-head CI in progress",
       "review": "Production and54testcases reviewed clean statically; cleanup correction included; no execution claim.",
       "local_execution_claimed": false,
       "tests_prepared": 54,
@@ -14897,11 +15581,12 @@
       "overlap6319": "SharedallKeys support identical; textMaxWidthForBook separate from navigation preferences.",
       "support": "e464da68852c41ddd78efb40a78596de821b0427",
       "feature_blobs_unchanged": 15,
-      "printing_blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec"
+      "printing_blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
+      "pr": 6325
     },
     "worker_b_4614": {
       "head": "18408cab7c55b7656de2c72ce3a9a0761c59616e",
-      "status": "WIP backed up after C review; no PR; after6311 and6195.",
+      "status": "Published Draft; full triggered CI in progress",
       "scope": "Link-target report draft with captured PDF source/list and shared neutral DTO.",
       "external_6320_check": "Only catalog overlap; all6 new report keys absent from external ARB. Note regeneration at integration, no actual merge claimed.",
       "printing_support": "e464da68852c41ddd78efb40a78596de821b0427",
@@ -14910,11 +15595,38 @@
       "local_execution_claimed": false,
       "printing_blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
       "report_test_cases": 31,
-      "review": "C reviewed statically; one exact TOC reference assertion strengthened and returned for focused review."
+      "review": "C reviewed statically; one exact TOC reference assertion strengthened and returned for focused review.",
+      "pr": 6326
     },
     "worker_a_6237": {
-      "status": "Next substantive candidate after6310/3855; fresh ownership/coverage required before implementation",
-      "scope": "Integrated curated-data and app Geonim grouping; coordinate6162 existing groups and6002 actual chronology"
+      "status": "Source/contract audit before implementation",
+      "scope": "Integrated data/app Geonim group;28explicit generationName cells and book_moves for EmunotVeDeot, preservebookId/lineId; no within-era chronology change.",
+      "contract_findings": "book_info_contract.py allows5periods; shared website CSV consumer under investigation. Additional hardcoded app consumers in groups, selection, FindRef, personal import. All must be coordinated before data change.",
+      "website_validation": {
+        "runtime": "V8 in functions.exec",
+        "modules": 4,
+        "implementation": "Exact production constants/utils/csv/changes with import/export linking only",
+        "test_bodies": 8,
+        "baseline": {
+          "passed": 2,
+          "failed": 6,
+          "reason": "Unsupported generation"
+        },
+        "candidate": {
+          "passed": 8,
+          "failed": 0
+        },
+        "adaptation": "Synchronous node:test/assert adapter only",
+        "not_claimed": [
+          "Node",
+          "npm",
+          "Vitest",
+          "CI",
+          "browser"
+        ],
+        "wip_prefix": "68e3cf96",
+        "peer_review": "Worker B requested"
+      }
     },
     "worker_c_5518": {
       "head_prefix": "7ff3ea0",
@@ -18769,7 +19481,10 @@
       ],
       "separate_retry": "update_check_concurrency file; notFindRef",
       "scope_limit": "Componentproof onold6304head only; does not establish6296reader widget success or current6304feature success."
-    }
+    },
+    "current_pr_head": "249cea06bbb7368cf190d539aabeef3169440d6f",
+    "current_pr_state": "Draft;newCIpending",
+    "validated_support_head": "4779cc9c17e9fba0feda9831e351c040080378ad"
   },
   "external_coverage_candidates": [
     {
@@ -19194,8 +19909,8 @@
     }
   },
   "ready_ci_metadata_audit": {
-    "as_of": "2026-11-29 18:01:42 UTC",
-    "count": 33,
+    "as_of": "2026-11-29 19:29:25 UTC",
+    "count": 37,
     "rows": [
       {
         "repo": "Otzaria/otzaria",
@@ -21122,87 +21837,6 @@
       },
       {
         "repo": "Otzaria/otzaria",
-        "number": 6290,
-        "head": "4779cc9c17e9fba0feda9831e351c040080378ad",
-        "runs": [
-          {
-            "id": 46276851117,
-            "name": "Automerge",
-            "event": "pull_request_target",
-            "status": "completed",
-            "conclusion": "skipped",
-            "attempt": 1
-          },
-          {
-            "id": 46275098145,
-            "name": "Signing Real Artifacts Smoke",
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46275098055,
-            "name": "Flutter Tests",
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46275098054,
-            "name": "Signing Native Smoke",
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46275098037,
-            "name": "UI Baseline Guard",
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46275098036,
-            "name": "Lockfile Guard",
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46275098008,
-            "name": "Signing Guard",
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46275098000,
-            "name": "Goldens Guard",
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46275095678,
-            "name": "PR labels",
-            "event": "pull_request_target",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          }
-        ],
-        "bad": [],
-        "pending": []
-      },
-      {
-        "repo": "Otzaria/otzaria",
         "number": 6296,
         "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
         "runs": [
@@ -21516,10 +22150,367 @@
         ],
         "bad": [],
         "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6310,
+        "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+        "runs": [
+          {
+            "id": 46297271735,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46295334127,
+            "name": "Signing Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46295334020,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46295333983,
+            "name": "Signing Real Artifacts Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46295333927,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46295333915,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46295333912,
+            "name": "Signing Native Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46295333894,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46295330464,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6311,
+        "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+        "runs": [
+          {
+            "id": 46293167465,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46291394912,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46291394908,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46291394895,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46291394888,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46291394877,
+            "name": "Signing Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46291394871,
+            "name": "Signing Native Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46291394855,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46291394835,
+            "name": "Signing Real Artifacts Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46291392139,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6314,
+        "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+        "runs": [
+          {
+            "id": 46296697947,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46294852601,
+            "name": "Signing Real Artifacts Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46294852597,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46294852590,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46294852586,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46294852560,
+            "name": "Signing Native Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46294852542,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46294852534,
+            "name": "Signing Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46294851284,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6319,
+        "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
+        "runs": [
+          {
+            "id": 46297844445,
+            "name": "Automerge",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "skipped",
+            "attempt": 1
+          },
+          {
+            "id": 46295749842,
+            "name": "Signing Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46295749791,
+            "name": "Reporting QA",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46295749747,
+            "name": "Signing Native Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46295749733,
+            "name": "Flutter Tests",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46295749732,
+            "name": "UI Baseline Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46295749715,
+            "name": "Lockfile Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46295749708,
+            "name": "Goldens Guard",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46295749705,
+            "name": "Signing Real Artifacts Smoke",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46295747274,
+            "name": "PR labels",
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
+      },
+      {
+        "repo": "Otzaria/Otzaria_Website",
+        "number": 333,
+        "head": "e46a874353ee0c1974df8520f3d2370ad5619f45",
+        "runs": [
+          {
+            "id": 46299540422,
+            "name": "PR #333",
+            "event": "dynamic",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ],
+        "bad": [],
+        "pending": []
       }
     ],
     "errors": [],
-    "method": "Latest workflow per workflow_id+event after created_at descending then id descending; metadata audit of previously validated unchanged Ready heads. No workflow reruns."
+    "method": "Latest perworkflow_id+event, created_at desc thenid desc; actual-job proof retained separately. No reruns."
   },
   "latest_file_coverage": {
     "as_of": "2026-11-29 18:50:37 UTC",
@@ -21650,7 +22641,8 @@
       "next": "Worker A investigating concrete scope; neither fix nor final blocker declared yet.",
       "finding": "Book title/author verified; edition identity for book3153 and exact heading example unavailable; screenshot inaccessible. No invented content/style edit.",
       "evidence_commit": "74c7f15448f2c1f3f5ca00a7581a7098ee76cf9f",
-      "preflight_complete": true
+      "preflight_complete": true,
+      "access_clarification": "fetch_blob successfully read identity/metadata; identity contains rename events, not book3153 edition mapping. Blocker is missing verified edition and exact heading example; screenshot remains inaccessible."
     },
     "6303": {
       "number": 6303,
@@ -21724,12 +22716,6 @@
       "status": "Verified11printing cases on6310/fc4c",
       "purpose": "Fix demonstrated shared export-test deadlock; test-only synchronization and cleanup",
       "cases_to_validate": 11,
-      "planned_consumers": [
-        6310,
-        5518,
-        4614,
-        3855
-      ],
       "ready_heads_unchanged": true,
       "latest_commit": "e464da68852c41ddd78efb40a78596de821b0427",
       "parent": "19e00a16531e7121cfbf146af42b7857e974dff3",
@@ -21739,7 +22725,48 @@
       "run": 46295333927,
       "job": 141448150788,
       "cases_passed": 11,
-      "verified_at": "2026-11-29 18:51:59 UTC"
+      "verified_at": "2026-11-29 18:51:59 UTC",
+      "consumers": [
+        {
+          "pr": 6310,
+          "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+          "status": "11printing cases verified"
+        },
+        {
+          "pr": 6324,
+          "issue": 5518,
+          "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1",
+          "status": "CI in progress"
+        },
+        {
+          "pr": 6325,
+          "issue": 3855,
+          "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
+          "status": "CI in progress"
+        },
+        {
+          "issue": 4614,
+          "wip": "18408cab7c55b7656de2c72ce3a9a0761c59616e",
+          "status": "WIP includes exact blob"
+        }
+      ]
+    },
+    "rpm_signature_status": {
+      "commit": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": 2,
+      "cases_prepared": 8,
+      "scope": "Constrain negative RPM verification status detection; do not mistake BAD in valid fingerprint for failure; preserve exit and positive-signature requirements.",
+      "peer_review": "Worker C clean",
+      "status": "Prepared, awaiting integration and actual CI",
+      "local_execution_claimed": false
     }
+  },
+  "website_pr_file_coverage": {
+    "repo": "Otzaria/Otzaria_Website",
+    "as_of": "2026-11-29 19:05:45 UTC",
+    "count": 15,
+    "errors": [],
+    "evidence_path": "docs/issue-evidence/batch-20261129/pr-file-coverage-website-live.json"
   }
 }
