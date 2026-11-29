@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 18:08:28 UTC",
+  "as_of_utc": "2026-11-29 18:13:24 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -5990,6 +5990,13 @@
           "test": "printing_screen_export_profile_test: selected commentary markers appear in PDF and Word",
           "sequence": "First case stalls10minutes; next reports Reentrant runAsync because first remains incomplete, then further timeout; job cancelled at30minute limit.",
           "status": "Investigating createPdf and Futures created during pump. No blind rerun or assertion change."
+        },
+        "code_diagnosis": {
+          "as_of": "2026-11-29 18:12:54 UTC",
+          "source": "Worker A, code analysis after CI timeout; not a local reproduction",
+          "evidence": "Printing screen, layout queue, and export profile test blobs match dev678. Preview starts during pump and creates a PrintLayoutQueue future; verifyPdf then awaits createPdf entirely in runAsync, potentially waiting on queue continuation that needs pump.",
+          "proposed_fix": "Test-only real-time plus frame pumping, failure cleanup, controlled release from runAsync; separate support commit; C review requested.",
+          "production_change": false
         }
       }
     },
@@ -6768,6 +6775,225 @@
         "fixture_fixes": true,
         "manual_rerun": false
       }
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6319,
+      "title": "קורא: שמירת רוחב הטקסט לכל ספר (#6195)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6319",
+      "head": "d256b3f2515ccd7067669546e521734c315020f8",
+      "branch": "codex/6195-per-book-text-width-wip",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_b",
+      "related_issues": [
+        6195
+      ],
+      "scope": "Refs6195: per-book text width only; other per-book settings outside this change.",
+      "review": "Worker C reviewed9production files and4fixtures; owner inspected45overlapping files across18open heads, including6294 slot interaction.",
+      "validation": {
+        "head": "d256b3f2515ccd7067669546e521734c315020f8",
+        "result": "First actual CI in progress; no local execution claimed.",
+        "local_execution_claimed": false,
+        "tests_prepared": 19,
+        "net_new_tests": 18,
+        "preserved_existing_control": 1,
+        "groups": {
+          "persistence_policy_slider": 6,
+          "preferences_preserved": 4,
+          "combined_foreign_preview": 5,
+          "page_shape": 4
+        },
+        "feature_blobs": 13,
+        "feature_blobs_match_reviewed": true
+      },
+      "workflows": [
+        {
+          "id": 46293718321,
+          "workflow_id": 420045994,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46293718237,
+          "workflow_id": 420045982,
+          "name": "Automerge",
+          "event": "pull_request_target",
+          "status": "completed",
+          "conclusion": "skipped",
+          "attempt": 1
+        },
+        {
+          "id": 46293717967,
+          "workflow_id": 373160337,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46293717850,
+          "workflow_id": 408208404,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46293717840,
+          "workflow_id": 408208406,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "success",
+          "attempt": 1
+        },
+        {
+          "id": 46293687972,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46293687931,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46293687906,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46293687873,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46293687859,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        }
+      ],
+      "pending": [
+        {
+          "id": 46293687972,
+          "workflow_id": 434454107,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46293687931,
+          "workflow_id": 273936694,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46293687906,
+          "workflow_id": 408657591,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46293687873,
+          "workflow_id": 434478326,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        },
+        {
+          "id": 46293687859,
+          "workflow_id": 434462650,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 2
+        }
+      ],
+      "bad": [],
+      "files": [
+        "docs/plugin-sdk/spec.json",
+        "lib/app_scope/external_activation_service.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/engine/settings_state.dart",
+        "lib/settings/services/per_book_settings_service.dart",
+        "lib/settings/tabs/text_settings_tab.dart",
+        "lib/text_book/bloc/text_book_bloc.dart",
+        "lib/text_book/bloc/text_book_event.dart",
+        "lib/text_book/bloc/text_book_state.dart",
+        "lib/text_book/utils/per_book_display_settings.dart",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/page_shape_screen.dart",
+        "test/app_scope/external_activation_service_test.dart",
+        "test/find_ref/find_ref_personal_books_refresh_test.dart",
+        "test/installer/download_assistant_linux_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart",
+        "test/installer/installer_scripts_test.dart",
+        "test/installer/release_packaging_test.dart",
+        "test/navigation/main_window_attached_book_reveal_test.dart",
+        "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/release/update_packages_workflow_test.dart",
+        "test/settings/engine/settings_repository_all_keys_test.dart",
+        "test/text_book/per_book_reading_metrics_test.dart",
+        "test/text_book/utils/per_book_display_settings_test.dart",
+        "test/text_book/view/combined_view/rashi_laaz_text_width_test.dart",
+        "test/text_book/view/page_shape/page_shape_text_width_test.dart",
+        "tool/signing/providers/openpgp.py",
+        "tool/signing/scripts/new_macos_identity.sh",
+        "tool/signing/tests/test_openpgp_paths.py",
+        "tool/signing/tests/test_release_signing.py",
+        "tool/signing/tests/test_workflow_wiring.py"
+      ],
+      "dependencies": [
+        6290
+      ],
+      "support_commits": [
+        "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+        "93e312c68c386da2f86a5bab786fd6fd0b85c7f1"
+      ]
     }
   ],
   "initial_issue_snapshot": [
@@ -13782,10 +14008,10 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 18:08:28 UTC",
-    "managed_total": 55,
+    "as_of": "2026-11-29 18:11:57 UTC",
+    "managed_total": 56,
     "open_ready": 34,
-    "open_draft": 2,
+    "open_draft": 3,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
@@ -13798,6 +14024,11 @@
         "repo": "Otzaria/otzaria",
         "number": 6314,
         "head": "0e606e48b4cd25fc440a4beed26b59c525017c33"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6319,
+        "head": "d256b3f2515ccd7067669546e521734c315020f8"
       }
     ],
     "no_configured_checks": [
