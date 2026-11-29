@@ -67,6 +67,8 @@ jobs:
       - name: Validate the signing policy and the keyring
         run: python3 -m signing.common.key_expiry --fail-within 0
         working-directory: tool
+      - name: Workflow security lint (signing secrets, injection, pull_request_target)
+        run: python3 tool/signing/lint_workflows.py
 
   tests:
     name: unit tests (${{ matrix.os }})

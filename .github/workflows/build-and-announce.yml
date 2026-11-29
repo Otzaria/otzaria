@@ -53,10 +53,35 @@ jobs:
   # לענף שממנו הופעל ה-workflow, וכל שאר ה-jobs נבנים מה-sha החדש.
   bump_version:
     runs-on: ubuntu-latest
+    env:
+      OFFICIAL_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.create_release && inputs.build_windows && inputs.build_linux && inputs.build_android && inputs.build_macos }}
+      HAVE_WINDOWS: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 != '' }}
+      HAVE_MACOS: ${{ secrets.MACOS_SIGNING_P12_BASE64 != '' }}
+      HAVE_LINUX: ${{ secrets.LINUX_RPM_SIGNING_KEY != '' }}
+      HAVE_RELEASE: ${{ secrets.RELEASE_GPG_PRIVATE_SUBKEY != '' }}
     outputs:
       sha: ${{ steps.push.outputs.sha || github.sha }}
       library_tag: ${{ steps.library_release.outputs.tag }}
     steps:
+      # מדיניות החתימה (docs/security/release-verification.md): שחרור רשמי רק מענף מורשה (dev, main
+      # או תג) ורק עם כל סודות החתימה. במצב report (tool/signing/policy.json) זה מדווח ולא חוסם;
+      # במצב enforce הכשל כאן עוצר את כל ה-jobs שתלויים ב-bump_version, לפני שנבנה משהו.
+      - name: Clone repository (signing policy)
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Check the signing policy for this run
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_REF: ${{ github.ref }}
+        run: |
+          python3 tool/signing/release/cli.py policy-check \
+            --event "$EVENT_NAME" --ref "$RUN_REF" --create-release "$OFFICIAL_RELEASE" \
+            --windows "$HAVE_WINDOWS" --macos "$HAVE_MACOS" --linux "$HAVE_LINUX" --release "$HAVE_RELEASE"
+
       # תג אחד של SeforimLibrary לכל הריצה: "latest" עלול להתחלף בין ה-jobs,
       # וכל חבילה הייתה נארזת עם מסד אחר.
       - name: Resolve the library release for this run
@@ -3952,6 +3977,44 @@ jobs:
 
           echo "Generated release notes:"
           cat release-body.md
+
+      # שער האימות לפני פרסום (docs/security/release-verification.md): קבצי החתימה, חתימות OpenPGP,
+      # גיבובים מול ה-digest ש-GitHub חישב, מניפסט, commit מקור, Attestations של כל נכס
+      # וה-APK כפי שפורסם. במצב enforce כל כשל חוסם את הפרסום; ב-report הכול מדווח כאזהרה.
+      - name: Verify the Android APK exactly as it sits in the draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.prepare_release.outputs.release_id }}
+          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
+          SIGNING_TEST_FINGERPRINTS_ANDROID: ${{ vars.SIGNING_TEST_FINGERPRINTS_ANDROID }}
+        run: |
+          set -euo pipefail
+          python3 tool/signing/release/cli.py fetch-asset --release-id "$RELEASE_ID" --repository "$GITHUB_REPOSITORY" \
+            --name otzaria-android.apk --out "$RUNNER_TEMP/published-android.apk"
+          python3 tool/signing/cli.py verify-android --apk "$RUNNER_TEMP/published-android.apk"
+
+      - name: Release verification gate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.prepare_release.outputs.release_id }}
+          RELEASE_TAG: ${{ needs.prepare_release.outputs.tag }}
+          SOURCE_COMMIT: ${{ needs.bump_version.outputs.sha }}
+          TRIGGER_COMMIT: ${{ github.sha }}
+          RUN_REF: ${{ github.ref }}
+          SIGNING_ENVIRONMENT: ${{ vars.SIGNING_ENVIRONMENT }}
+          SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST: ${{ vars.SIGNING_TEST_FINGERPRINTS_RELEASE_MANIFEST }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=200 origin "$TRIGGER_COMMIT" >/dev/null 2>&1 || true
+          records=(release-records "$RUNNER_TEMP/manifest-record")
+          for extra in signing-record-1 signing-record-2; do
+            [ ! -d "$RUNNER_TEMP/$extra" ] || records+=("$RUNNER_TEMP/$extra")
+          done
+          python3 tool/signing/release/cli.py gate --repository "$GITHUB_REPOSITORY" --release-id "$RELEASE_ID" \
+            --tag "$RELEASE_TAG" --trigger-commit "$TRIGGER_COMMIT" --source-commit "$SOURCE_COMMIT" \
+            --run-id "$GITHUB_RUN_ID" --ref "$RUN_REF" --records "${records[@]}"
 
       # GITHUB_TOKEN בכוונה: אירוע ה-published שלו אינו מפעיל workflows, ולכן
       # ההכרזה היחידה היא announce_release שבריצה הזו.

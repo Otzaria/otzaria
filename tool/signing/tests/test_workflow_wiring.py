@@ -196,6 +196,28 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertIn("subject-checksums", action)
         self.assertIn("if: steps.subjects.outputs.present == 'true'", action)
 
+    def test_the_signing_policy_runs_first_so_a_failure_stops_every_downstream_job(self):
+        order = [n for n, _ in steps(self.jobs["bump_version"])]
+        self.assertLess(order.index("Check the signing policy for this run"), order.index("Resolve the library release for this run"))
+        body = dict(steps(self.jobs["bump_version"]))["Check the signing policy for this run"]
+        self.assertNotIn("continue-on-error", body.split("run:", 1)[0])
+        self.assertNotIn("${{", body.split("run:", 1)[1])  # values reach the script through env only
+        # every job that gates on the build stack depends on bump_version
+        for name in ("build_windows", "build_linux", "build_android", "build_macos", "prepare_release"):
+            self.assertIn("bump_version", self.jobs[name].split("steps:", 1)[0], name)
+
+    def test_the_gate_and_the_published_apk_check_run_right_before_publishing(self):
+        order = [n for n, _ in steps(self.jobs["create_release"])]
+        gate = order.index("Release verification gate")
+        self.assertLess(order.index("Verify the Android APK exactly as it sits in the draft"), gate)
+        self.assertLess(order.index("Attest the signed manifests and verification files"), gate)
+        self.assertLess(gate, order.index("Publish the release"))
+        for between in order[gate + 1:order.index("Publish the release")]:
+            self.assertNotIn("upload", between.lower(), "nothing may be uploaded after the gate")
+        body = dict(steps(self.jobs["create_release"]))["Release verification gate"]
+        self.assertNotIn("continue-on-error", body.split("run:", 1)[0])
+        self.assertNotIn("${{", body.split("run:", 1)[1])
+
     def test_release_signing_happens_after_the_manifest_and_before_publishing(self):
         order = [n for n, _ in steps(self.jobs["create_release"])]
         sign = order.index("Sign the release manifests and publish the verification files")
