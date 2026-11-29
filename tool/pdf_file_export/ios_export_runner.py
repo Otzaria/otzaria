@@ -26,8 +26,73 @@ from validate_ios_export import REVIEWED_SOURCES as SOURCE_FILES, validate
 UUID = re.compile(r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}")
 
 
-def output(arguments: list[str], *, timeout: int = 120) -> str:
-    return subprocess.check_output(arguments, text=True, timeout=timeout).strip()
+def output(arguments: list[str], *, timeout: int = 120, diagnostics: Path | None = None) -> str:
+    options = {"stderr": subprocess.PIPE} if diagnostics is not None else {}
+    try:
+        return subprocess.check_output(arguments, text=True, timeout=timeout, **options).strip()
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
+        if diagnostics is not None:
+            try:
+                capture_simulator_failure(diagnostics, arguments, timeout, error)
+            except Exception as diagnostic_error:
+                # Evidence must never replace the original command failure.
+                try:
+                    print("IOS SIMCTL DIAGNOSTICS ERROR: " + json.dumps(str(diagnostic_error)),
+                          file=sys.stderr, flush=True)
+                except OSError:
+                    pass
+        raise
+
+
+DIAGNOSTIC_TAIL_BYTES = 16 * 1024
+
+
+def _output_bytes(value: bytes | str | None) -> bytes:
+    return value.encode("utf-8") if isinstance(value, str) else value or b""
+
+
+def _output_tail(value: bytes | str | None) -> dict:
+    raw = _output_bytes(value)
+    return {"bytes": len(raw), "truncated": len(raw) > DIAGNOSTIC_TAIL_BYTES,
+            "tail": raw[-DIAGNOSTIC_TAIL_BYTES:].decode("utf-8", errors="replace")}
+
+
+def capture_simulator_failure(root: Path, arguments: list[str], timeout: int,
+                              error: subprocess.SubprocessError) -> None:
+    """Read-only evidence after discovery fails; no retry or Simulator mutation."""
+    stdout, stderr = getattr(error, "stdout", None), getattr(error, "stderr", None)
+    (root / "simctl.stdout.log").write_bytes(_output_bytes(stdout))
+    (root / "simctl.stderr.log").write_bytes(_output_bytes(stderr))
+    receipt = {
+        "arguments": arguments, "timeoutSeconds": timeout,
+        "timedOut": isinstance(error, subprocess.TimeoutExpired),
+        "exitCode": getattr(error, "returncode", None),
+        "developerDir": os.environ.get("DEVELOPER_DIR"),
+        "stdout": _output_tail(stdout), "stderr": _output_tail(stderr), "probes": [],
+    }
+    # Each probe has its own short deadline. -checkFirstLaunchStatus reports
+    # state; it does not accept a licence or perform -runFirstLaunch setup.
+    for command, limit in (
+        (["xcode-select", "-p"], 5),
+        (["xcrun", "--find", "simctl"], 5),
+        (["xcodebuild", "-checkFirstLaunchStatus"], 10),
+        (["launchctl", "print", f"gui/{os.getuid()}/com.apple.CoreSimulator.CoreSimulatorService"], 5),
+    ):
+        probe = {"arguments": command, "timeoutSeconds": limit, "timedOut": False}
+        try:
+            result = subprocess.run(command, capture_output=True, timeout=limit, check=False)
+            probe.update(exitCode=result.returncode, stdout=_output_tail(result.stdout),
+                         stderr=_output_tail(result.stderr))
+        except subprocess.TimeoutExpired as failure:
+            probe.update(timedOut=True, exitCode=None, stdout=_output_tail(failure.stdout),
+                         stderr=_output_tail(failure.stderr))
+        except OSError as failure:
+            probe.update(exitCode=None, error=str(failure))
+        receipt["probes"].append(probe)
+    save(root / "simctl-failure.json", receipt)
+    # JSON keeps child output on one line, including strings resembling CI commands.
+    print("IOS SIMCTL FAILURE: " + json.dumps(receipt, ensure_ascii=True),
+          file=sys.stderr, flush=True)
 
 
 def save(path: Path, value: object) -> None:
@@ -77,8 +142,8 @@ def run_logged(arguments: list[str], destination: Path, *, timeout: int) -> int:
 
 
 def create_simulator(root: Path) -> dict:
-    runtimes = json.loads(output(["xcrun", "simctl", "list", "-j", "runtimes"]))["runtimes"]
-    devices = json.loads(output(["xcrun", "simctl", "list", "-j", "devices"]))["devices"]
+    runtimes = json.loads(output(["xcrun", "simctl", "list", "-j", "runtimes"], diagnostics=root))["runtimes"]
+    devices = json.loads(output(["xcrun", "simctl", "list", "-j", "devices"], diagnostics=root))["devices"]
     choices = []
     for runtime in runtimes:
         if not runtime.get("isAvailable") or not runtime["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-"):
