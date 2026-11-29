@@ -210,9 +210,31 @@ abstract final class TextDisplayProfileEditor {
     required TextDisplayProfile profile,
     required ValueChanged<TextDisplayProfile> onChanged,
     required TextStyle textStyle,
+  }) => followSettingChip(
+    context,
+    linked: profile.teamim == TeamimVisibility.followNikud,
+    label: context.settingsText('כמו הניקוד'),
+    textStyle: textStyle,
+    onTap: () => onChanged(
+      profile.copyWith(
+        teamim: profile.teamim == TeamimVisibility.followNikud
+            ? (profile.removeTeamim
+                  ? TeamimVisibility.hide
+                  : TeamimVisibility.show)
+            : TeamimVisibility.followNikud,
+      ),
+    ),
+  );
+
+  /// תג הירושה של פקד ניקוד/טעמים; אותו מראה והתנהגות בכל פרופיל.
+  static Widget followSettingChip(
+    BuildContext context, {
+    required bool linked,
+    required String label,
+    required VoidCallback onTap,
+    required TextStyle textStyle,
   }) {
     final cs = Theme.of(context).colorScheme;
-    final linked = profile.teamim == TeamimVisibility.followNikud;
     return Semantics(
       button: true,
       toggled: linked,
@@ -228,15 +250,7 @@ abstract final class TextDisplayProfileEditor {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => onChanged(
-            profile.copyWith(
-              teamim: linked
-                  ? (profile.removeTeamim
-                        ? TeamimVisibility.hide
-                        : TeamimVisibility.show)
-                  : TeamimVisibility.followNikud,
-            ),
-          ),
+          onTap: onTap,
           child: Container(
             height: 28,
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -245,7 +259,7 @@ abstract final class TextDisplayProfileEditor {
             child: Transform.translate(
               offset: const Offset(0, -1.5),
               child: Text(
-                context.settingsText('כמו הניקוד'),
+                label,
                 textAlign: TextAlign.center,
                 style: textStyle.copyWith(
                   height: 1,
@@ -268,16 +282,31 @@ abstract final class TextDisplayProfileEditor {
     required TextDisplayProfile profile,
     required ValueChanged<TextDisplayProfile> onChanged,
     bool shrinkWrap = true,
+  }) => linkedVisibilitySwitch(
+    context,
+    linked: profile.teamim == TeamimVisibility.followNikud,
+    value: !profile.removeTeamim,
+    label: context.settingsText('טעמי המקרא'),
+    shrinkWrap: shrinkWrap,
+    onChanged: (show) => onChanged(
+      profile.copyWith(
+        teamim: show ? TeamimVisibility.show : TeamimVisibility.hide,
+      ),
+    ),
+  );
+
+  static Widget linkedVisibilitySwitch(
+    BuildContext context, {
+    required bool linked,
+    required bool value,
+    required String label,
+    required ValueChanged<bool> onChanged,
+    bool shrinkWrap = true,
   }) {
     final cs = Theme.of(context).colorScheme;
-    final linked = profile.teamim == TeamimVisibility.followNikud;
     final control = Switch(
-      value: !profile.removeTeamim,
-      onChanged: (show) => onChanged(
-        profile.copyWith(
-          teamim: show ? TeamimVisibility.show : TeamimVisibility.hide,
-        ),
-      ),
+      value: value,
+      onChanged: onChanged,
       materialTapTargetSize: shrinkWrap
           ? MaterialTapTargetSize.shrinkWrap
           : null,
@@ -301,7 +330,7 @@ abstract final class TextDisplayProfileEditor {
       }),
     );
     return Semantics(
-      label: context.settingsText('טעמי המקרא'),
+      label: label,
       child: control,
     );
   }

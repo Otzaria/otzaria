@@ -8,6 +8,7 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 
 class _FakeTextBookRepository extends TextBookRepository {
@@ -15,7 +16,7 @@ class _FakeTextBookRepository extends TextBookRepository {
 }
 
 /// ApplyDisplayPatch כותב עקיפה לחריץ של התצוגה הפעילה בלבד, וClearDisplayOverrides
-/// מנקה את כולן.
+/// מנקה את כולן או חריץ מסוים.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -322,6 +323,85 @@ void main() {
       isA<TextBookLoaded>()
           .having((s) => s.removeNikud, 'ניקוד', isFalse)
           .having((s) => s.displayOverrides.isEmpty, 'עקיפות', isTrue),
+    ],
+  );
+
+  blocTest<TextBookBloc, TextBookState>(
+    'איפוס תרגום מנקה את חריץ התצוגה בלבד בשכבה המקומית ובשכבת הספר',
+    build: () => bloc,
+    seed: () => seed(pageShape: true).copyWith(
+      displayOverrides: TextDisplayLayer({
+        TextDisplaySlot.targumPageShapeDisplay: const TextDisplayPatch(
+          nikud: MarkVisibility.show,
+        ),
+        TextDisplaySlot.commentaryDisplay: const TextDisplayPatch(
+          nikud: MarkVisibility.hide,
+        ),
+      }),
+      bookDisplayLayer: TextDisplayLayer({
+        TextDisplaySlot.root: const TextDisplayPatch(
+          punctuation: MarkVisibility.hide,
+        ),
+        TextDisplaySlot.targumPageShapeDisplay: const TextDisplayPatch(
+          nikud: MarkVisibility.show,
+        ),
+        const TextDisplaySlot(
+          target: TextTarget.targum,
+          view: TextView.pageShape,
+          channel: TextChannel.copy,
+        ): const TextDisplayPatch(
+          nikud: MarkVisibility.show,
+        ),
+      }),
+    ),
+    act: (bloc) => bloc.add(
+      const ClearDisplayOverrides(slot: TextDisplaySlot.targumPageShapeDisplay),
+    ),
+    expect: () => [
+      isA<TextBookLoaded>()
+          .having(
+            (s) => s.displayOverrides
+                .patchFor(
+                  TextDisplaySlot.targumPageShapeDisplay,
+                )
+                .isEmpty,
+            'אין עקיפת תרגום מקומית',
+            isTrue,
+          )
+          .having(
+            (s) => s.bookDisplayLayer
+                .patchFor(
+                  TextDisplaySlot.targumPageShapeDisplay,
+                )
+                .isEmpty,
+            'אין עקיפת תרגום שמורה',
+            isTrue,
+          )
+          .having(
+            (s) => s
+                .displayProfile(
+                  target: TextTarget.targum,
+                )
+                .removeNikud,
+            'ניקוד התרגום יורש מהמפרשים',
+            isTrue,
+          )
+          .having((s) => s.commentaryRemoveNikud, 'המפרשים נשמרו', isTrue)
+          .having(
+            (s) => s.bodyDisplayProfile.removePunctuation,
+            'הגוף נשמר',
+            isTrue,
+          )
+          .having(
+            (s) => s
+                .displayProfile(
+                  target: TextTarget.targum,
+                  channel: TextChannel.copy,
+                )
+                .removeNikud,
+            'ערוץ ההעתקה נשמר',
+            isFalse,
+          ),
     ],
   );
 }

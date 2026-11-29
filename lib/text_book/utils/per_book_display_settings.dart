@@ -150,6 +150,7 @@ Future<void> persistPerBookDisplayPatch({
   required TextDisplaySlot slot,
   required TextDisplayPatch patch,
   bool checkEnabled = true,
+  bool preserveExplicitValues = false,
 }) async {
   if (checkEnabled &&
       !(Settings.getValue<bool>(SettingsRepository.keyEnablePerBookSettings) ??
@@ -170,7 +171,10 @@ Future<void> persistPerBookDisplayPatch({
         ...policy.layersFor(isTanach: isTanach),
       ],
     );
-    final pruned = merged.patchFor(slot).pruneAgainst(base);
+    // פקד עם בחירת ירושה מפורשת חייב לשמור גם ערך שכרגע שווה למקור.
+    final pruned = preserveExplicitValues
+        ? merged.patchFor(slot)
+        : merged.patchFor(slot).pruneAgainst(base);
     final layer = pruned.isEmpty
         ? merged.without(slot)
         : merged.withSlot(slot, pruned);
@@ -217,8 +221,11 @@ TextBookPerBookSettings _withDisplayFields(
   );
 }
 
-/// מוחק את שכבת התצוגה של הספר (כל החריצים). שאר ההגדרות הפר-ספריות נשמרות.
-Future<void> clearPerBookDisplayLayer(Book book) async {
+/// מוחק את שכבת התצוגה, או את [slot] בלבד. שאר ההגדרות הפר-ספריות נשמרות.
+Future<void> clearPerBookDisplayLayer(
+  Book book, {
+  TextDisplaySlot? slot,
+}) async {
   final enabled =
       Settings.getValue<bool>(SettingsRepository.keyEnablePerBookSettings) ??
       false;
@@ -232,7 +239,9 @@ Future<void> clearPerBookDisplayLayer(Book book) async {
       lineHeight: existing.lineHeight,
       commentatorsBelow: existing.commentatorsBelow,
       continuousReadingMode: existing.continuousReadingMode,
-      displayLayer: null,
+      displayLayer: slot == null
+          ? null
+          : existing.effectiveDisplayLayer.without(slot),
     );
   });
 }

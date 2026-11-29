@@ -82,12 +82,14 @@ class TextDisplaySection {
   final TextDisplayProfile profile;
   final ValueChanged<TextDisplayProfile> onChanged;
   final bool includeTeamimSelector;
+  final List<Widget> additionalControls;
 
   const TextDisplaySection({
     required this.title,
     required this.profile,
     required this.onChanged,
     this.includeTeamimSelector = true,
+    this.additionalControls = const [],
   });
 }
 
@@ -246,6 +248,7 @@ class _TextDisplayPopupPanelState extends State<TextDisplayPopupPanel> {
               preferredHolyName: preferredHolyName,
               includeHolyNames: !shared,
             ),
+            ...sections.first.additionalControls,
             if (shared)
               TextDisplayProfileEditor.holyNamesTile(
                 context,
@@ -286,6 +289,7 @@ class _TextDisplayPopupPanelState extends State<TextDisplayPopupPanel> {
                   preferredHolyName: preferredHolyName,
                   includeHolyNames: false,
                 ),
+              if (_expanded.contains(i)) ...section.additionalControls,
               if (_expanded.contains(i))
                 const SizedBox(height: AppTokens.spaceSM),
             ],
@@ -391,6 +395,7 @@ class TextBookDisplayPanel extends StatelessWidget {
   static String _titleOf(TextTarget target) => switch (target) {
     TextTarget.body => 'גוף הספר',
     TextTarget.commentary => 'מפרשים',
+    TextTarget.targum => 'תרגום',
   };
 
   void _apply(
@@ -430,6 +435,11 @@ class TextBookDisplayPanel extends StatelessWidget {
                   state.displayProfile(target: target),
                   next,
                 ),
+                additionalControls: [
+                  if (target == TextTarget.commentary &&
+                      state.showPageShapeView)
+                    _TargumNikudControl(state: state),
+                ],
               ),
           ],
           footer: settings.enablePerBookSettings
@@ -442,6 +452,92 @@ class TextBookDisplayPanel extends StatelessWidget {
               : null,
         );
       },
+    );
+  }
+}
+
+/// עקיפת ניקוד בלבד. שאר שדות התרגום ממשיכים לרשת את המפרשים.
+class _TargumNikudControl extends StatelessWidget {
+  final TextBookLoaded state;
+
+  const _TargumNikudControl({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    const slot = TextDisplaySlot.targumPageShapeDisplay;
+    final profile = state.displayProfile(target: TextTarget.targum);
+    final linked =
+        state.displayOverrides.patchFor(slot).nikud == null &&
+        state.bookDisplayLayer.patchFor(slot).nikud == null;
+    final metrics =
+        Theme.of(context).extension<AppMenuMetrics>() ??
+        AppMenuMetrics.create(compactMenus: false);
+    final style = TextStyle(fontSize: metrics.fontSize);
+    final label = context.settingsText('ניקוד בתרגום');
+
+    void apply(bool shown) => context.read<TextBookBloc>().add(
+      ApplyDisplayPatch(
+        target: TextTarget.targum,
+        preserveExplicitValues: true,
+        patch: TextDisplayPatch(
+          nikud: shown ? MarkVisibility.show : MarkVisibility.hide,
+        ),
+        persistToBook: context.read<SettingsBloc>().state.enablePerBookSettings,
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: AppTokens.spaceSMD,
+        vertical: AppTokens.space2XS,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                OtzariaIcons.alef_niqqud_24_filled,
+                size: metrics.iconSize,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: AppTokens.spaceSM),
+              Expanded(child: Text(label, style: style)),
+              const SizedBox(width: AppTokens.spaceSM),
+              TextDisplayProfileEditor.linkedVisibilitySwitch(
+                context,
+                linked: linked,
+                value: !profile.removeNikud,
+                label: label,
+                onChanged: apply,
+              ),
+            ],
+          ),
+          Padding(
+            padding: EdgeInsetsDirectional.only(
+              start: metrics.iconSize + AppTokens.spaceSM,
+            ),
+            child: IntrinsicWidth(
+              child: TextDisplayProfileEditor.followSettingChip(
+                context,
+                linked: linked,
+                label: context.settingsText('כמו המפרשים'),
+                textStyle: style,
+                onTap: () {
+                  if (linked) {
+                    apply(!profile.removeNikud);
+                  } else {
+                    context.read<TextBookBloc>().add(
+                      const ClearDisplayOverrides(slot: slot),
+                    );
+                  }
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

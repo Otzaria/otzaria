@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
-/// יעד הטקסט: גוף הספר או המפרשים (כולל קישורים ותצוגות מקדימות).
-enum TextTarget { body, commentary }
+/// יעד הטקסט. תרגום הוא מפרש בעל עקיפת ניקוד נפרדת בצורת הדף.
+enum TextTarget { body, commentary, targum }
 
 /// מצב התצוגה של הכרטיסייה.
 enum TextView { regular, pageShape }
@@ -9,7 +9,7 @@ enum TextView { regular, pageShape }
 /// הערוץ שבו הטקסט מוגש למשתמש.
 enum TextChannel { display, copy, export }
 
-/// חריץ הגדרה: שילוב של יעד × תצוגה × ערוץ. 12 חריצים בסך הכול.
+/// חריץ הגדרה: שילוב של יעד × תצוגה × ערוץ.
 ///
 /// כל חריץ יורש ממה שמעליו לפי [inheritanceChain] — כך שמשתמש שמגדיר רק את
 /// השורש (גוף, רגילה, תצוגה) מקבל התנהגות אחידה בכל מקום.
@@ -38,6 +38,12 @@ class TextDisplaySlot {
     channel: TextChannel.display,
   );
 
+  static const TextDisplaySlot targumPageShapeDisplay = TextDisplaySlot(
+    target: TextTarget.targum,
+    view: TextView.pageShape,
+    channel: TextChannel.display,
+  );
+
   bool get isRoot => this == root;
 
   /// מפתח יציב לאחסון: `body.regular.display`.
@@ -53,7 +59,7 @@ class TextDisplaySlot {
     return TextDisplaySlot(target: target, view: view, channel: channel);
   }
 
-  /// כל 12 החריצים.
+  /// כל החריצים, לרבות ירושת התרגום מהמפרשים.
   static List<TextDisplaySlot> get all => [
     for (final channel in TextChannel.values)
       for (final view in TextView.values)
@@ -74,12 +80,16 @@ class TextDisplaySlot {
   /// שרשרת הירושה מהחריץ עצמו ועד השורש, מהספציפי לכללי.
   ///
   /// סדר ההכללה: תחילה התצוגה (צורת הדף → רגילה), אחר כך היעד
-  /// (מפרשים → גוף), ולבסוף הערוץ (העתקה/ייצוא → תצוגה). כך העתקה משקפת את
+  /// (תרגום → מפרשים → גוף), ולבסוף הערוץ (העתקה/ייצוא → תצוגה). כך העתקה משקפת את
   /// התצוגה כברירת מחדל, והגדרה למפרשים גוברת על הגדרה לצורת הדף של הגוף.
   List<TextDisplaySlot> get inheritanceChain {
     final chain = <TextDisplaySlot>[];
     for (final c in _generalizations(channel, TextChannel.display)) {
-      for (final t in _generalizations(target, TextTarget.body)) {
+      for (final t in [
+        if (target == TextTarget.targum) TextTarget.targum,
+        if (target != TextTarget.body) TextTarget.commentary,
+        TextTarget.body,
+      ]) {
         for (final v in _generalizations(view, TextView.regular)) {
           final slot = TextDisplaySlot(target: t, view: v, channel: c);
           if (!chain.contains(slot)) chain.add(slot);

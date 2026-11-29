@@ -53,6 +53,7 @@ void main() {
   Future<TextBookBloc> pumpPanel(
     WidgetTester tester, {
     TextDisplayPolicy? settingsPolicy,
+    bool pageShape = false,
   }) async {
     final book = TextBook(title: 'ספר בדיקה');
     final bloc = TextBookBloc(
@@ -70,7 +71,7 @@ void main() {
         fontSize: 20,
         showLeftPane: true,
         showSplitView: false,
-        showPageShapeView: false,
+        showPageShapeView: pageShape,
         activeCommentators: const [],
         commentatorGroups: const [],
         availableCommentators: const [],
@@ -103,6 +104,45 @@ void main() {
     await tester.pumpAndSettle();
     return bloc;
   }
+
+  testWidgets('ניקוד התרגום בצורת הדף נפרד מהמפרשים וחוזר לרשת אותם', (
+    tester,
+  ) async {
+    final bloc = await pumpPanel(tester, pageShape: true);
+    await _tap(tester, find.text('מפרשים'));
+    await _tap(tester, _switchOf('ניקוד', last: true));
+    await _tap(tester, _switchOf('סימני פיסוק', last: true));
+    expect(find.text('ניקוד בתרגום'), findsOneWidget);
+    expect(tester.widget<Switch>(_switchOf('ניקוד בתרגום')).value, isFalse);
+
+    await _tap(tester, _switchOf('ניקוד בתרגום'));
+    final slot = TextDisplaySlot.fromKey('targum.pageShape.display')!;
+    var state = bloc.state as TextBookLoaded;
+    expect(state.displayOverrides.patchFor(slot).nikud, MarkVisibility.show);
+    expect(state.bodyDisplayProfile.removeNikud, isFalse);
+    expect(state.commentaryDisplayProfile.removeNikud, isTrue);
+    expect(state.displayProfile(target: slot.target).removePunctuation, isTrue);
+
+    // שינוי במפרשים אינו דורס את הבחירה המפורשת בתרגום.
+    await _tap(tester, _switchOf('ניקוד', last: true));
+    await _tap(tester, _switchOf('ניקוד', last: true));
+    expect(tester.widget<Switch>(_switchOf('ניקוד בתרגום')).value, isTrue);
+    // גם בחירה השווה כרגע למפרשים נשארת עצמאית עד לחיצה על תג הירושה.
+    await _tap(tester, _switchOf('ניקוד בתרגום'));
+    expect(
+      (bloc.state as TextBookLoaded).displayOverrides.patchFor(slot).nikud,
+      MarkVisibility.hide,
+    );
+    await _tap(tester, _switchOf('ניקוד', last: true));
+    expect(tester.widget<Switch>(_switchOf('ניקוד בתרגום')).value, isFalse);
+    await _tap(tester, find.text('כמו המפרשים'));
+    state = bloc.state as TextBookLoaded;
+    expect(state.displayOverrides.patchFor(slot).isEmpty, isTrue);
+    expect(tester.widget<Switch>(_switchOf('ניקוד בתרגום')).value, isTrue);
+    expect(state.commentaryDisplayProfile.removeNikud, isFalse);
+    expect(state.commentaryDisplayProfile.removePunctuation, isTrue);
+    expect(state.bodyDisplayProfile.removePunctuation, isFalse);
+  });
 
   /// שורת "ציוני המפרשים" בפאנל הסרגל חלה גם על המפרשים (#2372).
   testWidgets('ציוני המפרשים בפאנל: שינוי למפרשים לא נוגע בגוף', (

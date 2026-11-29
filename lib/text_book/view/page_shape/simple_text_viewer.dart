@@ -382,6 +382,8 @@ class SimpleTextViewer extends StatefulWidget {
   /// גלילה יחסית בפיקסלים של מפרש; בלעדיו הסנכרון הרציף נופל לקפיצות.
   final ScrollOffsetController? scrollOffsetController;
   final bool isMainText; // האם זה הטקסט המרכזי או מפרש
+  /// סיווג TARGUM מתוך מטא־נתוני הקישורים, עבור פרופיל ניקוד נפרד.
+  final bool isTargum;
   final String? title; // כותרת (לכותרת עליונה)
   final String? bookTitle; // שם הספר (למפרשים - לפתיחה בטאב נפרד)
   final Set<int>? highlightedIndices; // אינדקסים להדגשה (למפרשים)
@@ -452,6 +454,7 @@ class SimpleTextViewer extends StatefulWidget {
     this.positionsListener,
     this.scrollOffsetController,
     this.isMainText = false,
+    this.isTargum = false,
     this.title,
     this.bookTitle,
     this.highlightedIndices,
@@ -1541,8 +1544,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   TextTarget get _textTarget =>
       widget.isMainText ? TextTarget.body : TextTarget.commentary;
 
+  // קיצורי המפרשים ממשיכים לפנות לטור הפעיל; רק הפרופיל מבחין בתרגום.
+  TextTarget get _displayTarget =>
+      !widget.isMainText && widget.isTargum ? TextTarget.targum : _textTarget;
+
   TextDisplayProfile _displayProfile(TextBookLoaded state) =>
-      state.displayProfile(target: _textTarget);
+      state.displayProfile(target: _displayTarget);
 
   RenderSettings _selectionRenderSettings({
     required TextBookLoaded state,
@@ -2775,7 +2782,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
               text,
               profile ??
                   loaded.displayProfile(
-                    target: _textTarget,
+                    target: _displayTarget,
                     channel: TextChannel.copy,
                   ),
             )
@@ -2800,7 +2807,10 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     TextBookLoaded state,
     String? selectedText,
   ) => buildCopyAsMenuEntry(
-    base: state.displayProfile(target: _textTarget, channel: TextChannel.copy),
+    base: state.displayProfile(
+      target: _displayTarget,
+      channel: TextChannel.copy,
+    ),
     selectedText: selectedText,
     onCopy: (profile) => _copyFormattedText(selectedText, false, profile),
   );
@@ -2888,7 +2898,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       final sourceWidget = widget;
       final source = _sourceSelection;
       final headerIndex = _sourceIndex(selectedIndex);
-      final copyTarget = _textTarget;
+      final copyTarget = _displayTarget;
       final protection = await _textProtection(textBookState);
       if (!mounted) return;
       final settingsState = context.read<SettingsBloc>().state;
@@ -2940,7 +2950,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     final lineStart = _selectionLineStart;
     final lineEnd = _selectionLineEnd;
     final source = _sourceSelection;
-    final copyTarget = _textTarget;
+    final copyTarget = _displayTarget;
     final headerIndex = _sourceIndex(selectedIndex);
     final segmentCount = selectionSegmentCount(
       start: lineStart,

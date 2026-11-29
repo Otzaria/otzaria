@@ -1512,7 +1512,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
 
     // רק ביטול של שינוי קיים מסיר עקיפה; בחירה מפורשת נשמרת.
     bool wasReverted<T>(T? before, T? after, T? keep) =>
-        before != null && after != null && before != after && keep == null;
+        !event.preserveExplicitValues &&
+        before != null &&
+        after != null &&
+        before != after &&
+        keep == null;
 
     final next = previous
         .merge(patch)
@@ -1558,6 +1562,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           policy: currentState.displayPolicy,
           slot: slot,
           patch: event.patch,
+          preserveExplicitValues: event.preserveExplicitValues,
         ),
       );
     }
@@ -1569,14 +1574,19 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   ) {
     final currentState = state;
     if (currentState is! TextBookLoaded) return;
+    final slot = event.slot;
     emit(
       currentState.copyWith(
-        displayOverrides: TextDisplayLayer.empty,
-        bookDisplayLayer: TextDisplayLayer.empty,
+        displayOverrides: slot == null
+            ? TextDisplayLayer.empty
+            : currentState.displayOverrides.without(slot),
+        bookDisplayLayer: slot == null
+            ? TextDisplayLayer.empty
+            : currentState.bookDisplayLayer.without(slot),
         selectedIndex: currentState.selectedIndex,
       ),
     );
-    unawaited(clearPerBookDisplayLayer(currentState.book));
+    unawaited(clearPerBookDisplayLayer(currentState.book, slot: slot));
   }
 
   void _onToggleContinuousReadingMode(
