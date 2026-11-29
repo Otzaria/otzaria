@@ -54,11 +54,12 @@ jobs:
         shell: bash
         run: git config --global core.longpaths true
 
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      # the repo's own setup action: pub caches that a pull request only restores, and on Linux the
+      # GTK headers that the native-assets build hooks need even for a plain unit test
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
         with:
-          channel: stable
           flutter-version: 3.47.9
-          cache: true
 
       - name: Tools the end-to-end test needs (gpg, zstd)
         shell: bash

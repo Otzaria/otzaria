@@ -11,7 +11,8 @@ const _dir = 'test/update/signature/fixtures/release';
 Uint8List _bytes(String name) => File('$_dir/$name').readAsBytesSync();
 String _fp() => File('$_dir/key.fingerprint').readAsStringSync().trim();
 const _tag = '1.0.0+5';
-final _now = DateTime.now().toUtc();
+// a fixed clock: the fixtures were signed in November 2026 and their signing subkey lives a year
+final _now = DateTime.utc(2026, 11, 30);
 
 Uint8List _json(Map<String, Object?> document) =>
     Uint8List.fromList(utf8.encode(jsonEncode(document)));

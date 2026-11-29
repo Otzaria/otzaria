@@ -22,7 +22,7 @@ import 'package:otzaria/update/signature/openpgp.dart';
 import 'support/gpg_oracle.dart';
 
 /// OPENPGP_MATRIX_DIR points at a freshly generated matrix (CI regenerates it with the runner's
-/// own gpg: tool/signing/tests/make_openpgp_matrix.sh <dir>); default: the committed one.
+/// own gpg: tool/signing/tests/`make_openpgp_matrix.sh DIR`); default: the committed one.
 final String _dir =
     Platform.environment['OPENPGP_MATRIX_DIR'] ??
     'test/update/signature/matrix';
