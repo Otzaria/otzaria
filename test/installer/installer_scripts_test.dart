@@ -23,7 +23,8 @@ const _innoSigningArgs =
     r"-Required:($env:SIGN_WINDOWS -eq 'true'))";
 
 String _signedInnoCommand(String arguments) =>
-    r'& "$env:ISCC" ' '$_innoSigningArgs $arguments';
+    r'& "$env:ISCC" '
+    '$_innoSigningArgs $arguments';
 
 const _regular = 'otzaria.iss';
 const _full = 'otzaria_full.iss';
@@ -5617,17 +5618,58 @@ void main() {
             file.path,
       ];
       expect(compiling, isNotEmpty);
+      final compileCommand = RegExp(
+        r'^[ \t]*&[ \t]+(?:"\$env:ISCC"|\$iscc)'
+        r'[^#\r\n]*[ \t]installer\\download_assistant\.iss(?=\s|$)',
+        multiLine: true,
+        caseSensitive: false,
+      );
+      final fetchCommand = RegExp(
+        r'^[ \t]*(?:&[ \t]+)?\./tool/release/fetch_assistant_art\.ps1'
+        r'(?=\s|$)',
+        multiLine: true,
+      );
+      List<int> missingArtwork(String script) {
+        final fetches = fetchCommand.allMatches(script).toList();
+        return [
+          for (final compile in compileCommand.allMatches(script))
+            if (!fetches.any((fetch) => fetch.start < compile.start))
+              compile.start,
+        ];
+      }
+
       for (final path in compiling) {
-        final text = File(path).readAsStringSync();
-        final fetch = text.indexOf('& ./tool/release/fetch_assistant_art.ps1');
-        expect(fetch, greaterThanOrEqualTo(0), reason: path);
-        final compilations = RegExp(
-          r'& "\$env:ISCC"[^\r\n]* installer\\download_assistant\.iss(?=\s|$)',
-        ).allMatches(text).toList();
-        expect(compilations, isNotEmpty, reason: path);
-        for (final compilation in compilations) {
-          expect(fetch, lessThan(compilation.start), reason: path);
+        final document = loadYaml(File(path).readAsStringSync()) as YamlMap;
+        final jobs = document['jobs'] as YamlMap;
+        var totalCompilations = 0;
+        for (final entry in jobs.entries) {
+          final name = entry.key;
+          final job = entry.value as YamlMap;
+          // שלבים באותה עבודה חולקים קבצים; עבודה אחרת אינה מספקת לה נכסים.
+          final script = [
+            for (final step in (job['steps'] as YamlList? ?? const []))
+              if (step['run'] is String) step['run'] as String,
+          ].join('\n');
+          final count = compileCommand.allMatches(script).length;
+          if (count == 0) continue;
+          totalCompilations += count;
+          expect(missingArtwork(script), isEmpty, reason: '$path / $name');
+
+          // הסיווג בלתי תלוי במשיכה: מחיקתה חייבת להכשיל כל קומפילציה,
+          // גם בפרסום וגם ב-smoke שמשתמש ב-$iscc ובקריאה ישירה לסקריפט.
+          final withoutFetch = script.replaceAll(fetchCommand, '');
+          expect(
+            compileCommand.allMatches(withoutFetch),
+            hasLength(count),
+            reason: '$path / $name',
+          );
+          expect(
+            missingArtwork(withoutFetch),
+            hasLength(count),
+            reason: '$path / $name: missing fetch must be detected',
+          );
         }
+        expect(totalCompilations, greaterThan(0), reason: path);
       }
       expect(
         _workflowStep('Build Download Assistant (non-fatal helper tool)'),
@@ -5685,32 +5727,38 @@ void main() {
   });
   group('קיצור דרך לגרסה ניידת', () {
     for (final name in _scripts) {
-      test('$name: הקיצור נוצר רק אחרי portable.marker, ומסומן כברירת מחדל', () {
-        final script = _script(name);
-        // בלי ה-marker המפעיל אינו מזהה את התיקייה כעותק נייד ומסרב.
-        final marker = script.indexOf(
-          r"SaveStringToFile(ExpandConstant('{app}\portable.marker'), '', False);",
-        );
-        final shortcut = script.indexOf(
-          RegExp(r'\n\s+InstallPortableShortcut\(\);'),
-          marker,
-        );
-        expect(marker, greaterThanOrEqualTo(0));
-        expect(shortcut, greaterThan(marker));
+      test(
+        '$name: הקיצור נוצר רק אחרי portable.marker, ומסומן כברירת מחדל',
+        () {
+          final script = _script(name);
+          // בלי ה-marker המפעיל אינו מזהה את התיקייה כעותק נייד ומסרב.
+          final marker = script.indexOf(
+            r"SaveStringToFile(ExpandConstant('{app}\portable.marker'), '', False);",
+          );
+          final shortcut = script.indexOf(
+            RegExp(r'\n\s+InstallPortableShortcut\(\);'),
+            marker,
+          );
+          expect(marker, greaterThanOrEqualTo(0));
+          expect(shortcut, greaterThan(marker));
 
-        final install = _routine(script, 'procedure InstallPortableShortcut()');
-        expect(install, contains("WizardIsTaskSelected('desktopicon')"));
-        expect(install, contains("'--install-shortcut'"));
-        expect(
-          _routine(script, 'function ShouldSkipPage('),
-          isNot(contains('wpSelectTasks')),
-          reason: 'בנייד עמוד האפשרויות מציג את כרטיס הקיצור',
-        );
-        expect(
-          _routine(script, 'procedure UiBuildTasksPage()'),
-          contains("WizardSelectTasks('desktopicon')"),
-        );
-      });
+          final install = _routine(
+            script,
+            'procedure InstallPortableShortcut()',
+          );
+          expect(install, contains("WizardIsTaskSelected('desktopicon')"));
+          expect(install, contains("'--install-shortcut'"));
+          expect(
+            _routine(script, 'function ShouldSkipPage('),
+            isNot(contains('wpSelectTasks')),
+            reason: 'בנייד עמוד האפשרויות מציג את כרטיס הקיצור',
+          );
+          expect(
+            _routine(script, 'procedure UiBuildTasksPage()'),
+            contains("WizardSelectTasks('desktopicon')"),
+          );
+        },
+      );
     }
   });
 }
