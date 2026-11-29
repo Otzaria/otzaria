@@ -153,6 +153,21 @@ Future<void> main() async {
       await SearchScopePreferences.addSavedScope('אחר', {'/קבלה'});
       await pumpMenu(tester, {'/ראשונים', '/אחרונים'});
 
+      // Saved scopes follow the eras in a lazy list. Reveal the last saved
+      // row before counting both actions; another era can move it offscreen.
+      await tester.scrollUntilVisible(
+        find.descendant(
+          of: find.byType(SuperListView),
+          matching: find.text('אחר'),
+        ),
+        100,
+        scrollable: find.descendant(
+          of: find.byType(SuperListView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.pumpAndSettle();
+
       final update = find.byTooltip('עדכן לפי הבחירה הנוכחית');
       expect(update, findsNWidgets(2));
       await tester.tap(
