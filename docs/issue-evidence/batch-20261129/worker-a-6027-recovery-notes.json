@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 21:38:00 UTC",
+  "recorded_at": "2026-11-29 22:06:39 UTC",
   "status": "6298 Ready after final-head CI; 5272 full-source/ID/link/version regression WIP under review; then functional 5639 option and 4453.",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -788,14 +788,89 @@
   },
   "next_investigation": {
     "issue": 6328,
-    "status": "design_candidate_existing_prebuilt_print_route_inspected",
-    "contract": "Explicit body-text selection action captures the immutable partial selection and uses existing PrintingScreen.prebuiltBlocks. Enforce publisher maxPrintSegments before opening; preserve source book and export profile; no commentary fallback or print basket.",
-    "codeChanged": false,
-    "claimed": false,
-    "evidence": [
-      "https://github.com/Otzaria/otzaria/issues/6328#issuecomment-7261011081",
-      "https://github.com/Otzaria/otzaria/blob/678ac7f834a16e253b24b07b9bdfdb9c443aaaaf/lib/printing/view/printing_screen.dart"
-    ]
+    "status": "claimed_remote_wip_tests_prepared_review_in_progress",
+    "head": "40ccf99b48a19123693549baf1027c8bcdf1ee4f",
+    "tree": "7196a6737643e08c8d6009072e20d894f10dc713",
+    "base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
+    "entries": [
+      {
+        "path": "lib/text_book/view/selection/selected_text_print.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "3f78e99b90d9a640ad79e7bd1363b9f36f746914"
+      },
+      {
+        "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "fadacb97397140437346073c2e9dbe9c22bf21b3"
+      },
+      {
+        "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "f5081d2133f4afe7c1070a2d0d903aef3506ed2e"
+      },
+      {
+        "path": "lib/core/messages/pdf_messages.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "d1d7171492ae9d6eb2ad271bf2a216468fad1c5b"
+      },
+      {
+        "path": "lib/settings/l10n/settings_en.arb",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "1aaae3492f9f70ed1ce36a4d47a76e5072bbbddb"
+      },
+      {
+        "path": "lib/settings/l10n/settings_catalogs.g.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "3b53c423cbe26935b6228ca6494402acec1c4c14"
+      },
+      {
+        "path": "test/text_book/view/selection/selected_text_print_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "bbb42059c2431acd149809b4e0a699c2f3290368"
+      },
+      {
+        "path": "test/text_book/view/selection/selected_text_print_reader_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "ce9a7f3903bc98bc8b221a0bebd560476d308b99"
+      },
+      {
+        "path": "test/printing/printing_screen_export_profile_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "5f4291f66b0c364cdac0bea3f9870f8d5b4f1cf3"
+      }
+    ],
+    "branch": "codex/wip-6328-print-selected-excerpt",
+    "validation": "32 prepared cases (19 capture, 10 reader UI, 3 real PDF/Word output). Static review pending; no local execution.",
+    "claimed": true,
+    "assignee": "yom-chadash",
+    "claimed_at": "2026-11-29T21:39:04Z",
+    "contract": "Explicit selected body-text excerpt printing using the existing PrintingScreen/prebuiltBlocks route. Freeze book/source/HTML/export profile/protection at menu creation. Unknown protected ranges fail closed; preserve publisher maxPrintSegments and existing safer/PDF/Word rules.",
+    "tests": {
+      "capture": 19,
+      "readerUi": 10,
+      "pdfWordOutput": 3,
+      "total": 32,
+      "executed": false
+    },
+    "reviews": {
+      "productionAndOutput": "C clean static review on40cc; no execution",
+      "captureAndReaderFixtures": "B requested, pending"
+    },
+    "overlap": {
+      "pr2788": "e69610553b363666bd3f1df94f4bee74586406e2: source indices preserved, HTML resolver unchanged; copy-only mikra filtering not reused",
+      "pr6355": "fa362e01d78f0b60f17efac56e6eb7faa5dee327: new sourceCitation applies to copy headers only; printing helper does not use the copy wrapper or columns",
+      "pr4250": "B places suggestion capture before ReaderMenuSelection/report. This feature captures after ReaderMenuSelection and adds print after copyAs."
+    },
+    "next": "Complete static fixture review, current CI priority; then refreshed ownership/overlap and Draft/actual CI."
   },
   "completed_since_previous_checkpoint": [
     {
@@ -1182,6 +1257,92 @@
       "next": "Read existing authorized report for windows.events/slot/firstFrame/reveal and renderer errors, then reproduce the recorded route/timing. Issue5999 is related context only; no duplicate or shared cause asserted.",
       "codeChange": false
     },
+    "6328": {
+      "issue": 6328,
+      "status": "claimed_remote_wip_tests_prepared_review_in_progress",
+      "head": "40ccf99b48a19123693549baf1027c8bcdf1ee4f",
+      "tree": "7196a6737643e08c8d6009072e20d894f10dc713",
+      "base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
+      "entries": [
+        {
+          "path": "lib/text_book/view/selection/selected_text_print.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3f78e99b90d9a640ad79e7bd1363b9f36f746914"
+        },
+        {
+          "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fadacb97397140437346073c2e9dbe9c22bf21b3"
+        },
+        {
+          "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "f5081d2133f4afe7c1070a2d0d903aef3506ed2e"
+        },
+        {
+          "path": "lib/core/messages/pdf_messages.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "d1d7171492ae9d6eb2ad271bf2a216468fad1c5b"
+        },
+        {
+          "path": "lib/settings/l10n/settings_en.arb",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "1aaae3492f9f70ed1ce36a4d47a76e5072bbbddb"
+        },
+        {
+          "path": "lib/settings/l10n/settings_catalogs.g.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "3b53c423cbe26935b6228ca6494402acec1c4c14"
+        },
+        {
+          "path": "test/text_book/view/selection/selected_text_print_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bbb42059c2431acd149809b4e0a699c2f3290368"
+        },
+        {
+          "path": "test/text_book/view/selection/selected_text_print_reader_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ce9a7f3903bc98bc8b221a0bebd560476d308b99"
+        },
+        {
+          "path": "test/printing/printing_screen_export_profile_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "5f4291f66b0c364cdac0bea3f9870f8d5b4f1cf3"
+        }
+      ],
+      "branch": "codex/wip-6328-print-selected-excerpt",
+      "validation": "32 prepared cases (19 capture, 10 reader UI, 3 real PDF/Word output). Static review pending; no local execution.",
+      "claimed": true,
+      "assignee": "yom-chadash",
+      "claimed_at": "2026-11-29T21:39:04Z",
+      "contract": "Explicit selected body-text excerpt printing using the existing PrintingScreen/prebuiltBlocks route. Freeze book/source/HTML/export profile/protection at menu creation. Unknown protected ranges fail closed; preserve publisher maxPrintSegments and existing safer/PDF/Word rules.",
+      "tests": {
+        "capture": 19,
+        "readerUi": 10,
+        "pdfWordOutput": 3,
+        "total": 32,
+        "executed": false
+      },
+      "reviews": {
+        "productionAndOutput": "C clean static review on40cc; no execution",
+        "captureAndReaderFixtures": "B requested, pending"
+      },
+      "overlap": {
+        "pr2788": "e69610553b363666bd3f1df94f4bee74586406e2: source indices preserved, HTML resolver unchanged; copy-only mikra filtering not reused",
+        "pr6355": "fa362e01d78f0b60f17efac56e6eb7faa5dee327: new sourceCitation applies to copy headers only; printing helper does not use the copy wrapper or columns",
+        "pr4250": "B places suggestion capture before ReaderMenuSelection/report. This feature captures after ReaderMenuSelection and adds print after copyAs."
+      },
+      "next": "Complete static fixture review, current CI priority; then refreshed ownership/overlap and Draft/actual CI."
+    },
     "6339": {
       "issue": "https://github.com/Otzaria/otzaria/issues/6339",
       "status": "needs_exact_query_and_existing_report_details",
@@ -1216,6 +1377,12 @@
       },
       "next": "Read the existing authorized report and recover exact first/second query, scope, interaction order and timing. Do not assume that these two similar symptoms share a cause.",
       "codeChange": false,
+      "claimed": false
+    },
+    "6351": {
+      "issue": 6351,
+      "status": "preflight_pending_after_6328",
+      "evidence": "Root fresh open/unassigned with two research comments; not yet independently read.",
       "claimed": false
     },
     "checked_at": "2026-11-29T12:56:42Z",
@@ -4750,15 +4917,15 @@
     "verification": "Parent independently verified27exact blobs:23of342bcc plus2APKdiagnostic and2iOSdiagnostic files; no other feature. Four+four diagnostics actually passed on6326/a701. Use only for new branches after live dev check; do not update Ready PRs for uniformity."
   },
   "active_3200": {
-    "head": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20",
-    "tree": "00d1e8a34d0836ed60bb938d4fc9579bb2ec2222",
+    "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+    "tree": "de6d8ab21d38ede6f1bcdf6abd9bc851ba50ff35",
     "branch": "codex/wip-3200-approved-pdf-folders",
     "entries": [
       {
         "path": "lib/settings/services/safer_pdf_export_repository.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "8b66e282b95e8601c77750ff65a876ac4f04c2c4"
+        "sha": "22eb3975651ed76678dc7f4d006e45e6a46c7803"
       },
       {
         "path": "lib/utils/file/atomic_file_publication.dart",
@@ -4776,13 +4943,13 @@
         "path": "lib/settings/bloc/safer_pdf_export_folders_bloc.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "0ff09ae60d4fd7b4a3a3b1a2025b576d61b864df"
+        "sha": "4c93a2f74a5b108c19dc643a1e589d9728af99ed"
       },
       {
         "path": "lib/settings/dialogs/safer_pdf_export_folders_dialog.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "271d0e3f1e397550643afab4df72e87b6ec99727"
+        "sha": "5cc651359f25ee2a6827ae0bc3c59adcc14b9166"
       },
       {
         "path": "lib/printing/view/safer_pdf_export_picker.dart",
@@ -4794,13 +4961,13 @@
         "path": "lib/printing/view/printing_screen.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "16b4d193fcfcbbe782b03e509a2f920f3410a3a5"
+        "sha": "fcaf98ccb6420a2a5c7df37db8da94e98808fb21"
       },
       {
         "path": "lib/settings/tabs/system_settings_tab.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "75bc135596c46fa7596c34f514cd57a02c2f58fa"
+        "sha": "fef3ee54c71efb3f809b5d08b314c4d9dd9108f4"
       },
       {
         "path": "lib/core/messages/settings_messages.dart",
@@ -4836,41 +5003,41 @@
         "path": "test/settings/services/safer_pdf_export_repository_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "023beaa000e95429b4e7522f2c56421aaacf5b99"
+        "sha": "6eb7ec488834853f75dddf4edd0386fc8c3c5a37"
       },
       {
         "path": "test/utils/file/atomic_file_publication_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "e03a6ad22cb64dace8006a47fa03dc5324320b9e"
+        "sha": "3bc3cf67893e70096cff97eaf9e4838cd9c08a8f"
       },
       {
         "path": "test/settings/services/backup_settings_coverage_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "99010587bfc737de0fe6f2b7415af22962d66193"
+        "sha": "47fb7a89232b0988a313fe7295ded08929d61bb1"
       },
       {
         "path": "test/printing/printing_screen_file_export_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "c2f24beecb7d02ef312663f5b937ff6a5ce76e3d"
+        "sha": "562192e2ab7e5c198a974c25b27d4ac5ab6cd780"
       },
       {
         "path": "test/settings/dialogs/safer_pdf_export_folders_dialog_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "dabe36a0c85f44a6b47b5aaba96a7b104ecd9275"
+        "sha": "62422ca44d70a5a299a32316fbca0ccf74ef29e1"
       },
       {
         "path": "test/settings/bloc/safer_pdf_export_folders_bloc_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "f5f5652029968bc1ef94153694b79703b809c89f"
+        "sha": "b484f54e8d6fe8c5b4c5bdf9d05d404706ce0db9"
       }
     ],
-    "validation": "No local executor/test/format/analyze/UI screenshots. CI on final head pending.",
-    "previousHead": "61c8acf9de4fdef4bfe99078390e221685d24b21",
+    "validation": "External fixture-only update preserved; 74 prepared feature scenarios, current-head CI pending.",
+    "previousHead": "2f2731b2c31efbe4d9b7226c92a0920317c8a1df",
     "issue": 3200,
     "supportBase": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
     "scope": "Admin-approved local PDF destinations only. Word/mobile/ordinary desktop export preserve existing password paths and book restrictions.",
@@ -4899,13 +5066,13 @@
     "labels": [
       "run-ci"
     ],
-    "updated_at": "2026-11-29 21:22:59 UTC",
+    "updated_at": "2026-11-29 22:06:39 UTC",
     "featureFiles": [
       {
         "path": "lib/settings/services/safer_pdf_export_repository.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "8b66e282b95e8601c77750ff65a876ac4f04c2c4"
+        "sha": "22eb3975651ed76678dc7f4d006e45e6a46c7803"
       },
       {
         "path": "lib/utils/file/atomic_file_publication.dart",
@@ -4923,13 +5090,13 @@
         "path": "lib/settings/bloc/safer_pdf_export_folders_bloc.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "0ff09ae60d4fd7b4a3a3b1a2025b576d61b864df"
+        "sha": "4c93a2f74a5b108c19dc643a1e589d9728af99ed"
       },
       {
         "path": "lib/settings/dialogs/safer_pdf_export_folders_dialog.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "271d0e3f1e397550643afab4df72e87b6ec99727"
+        "sha": "5cc651359f25ee2a6827ae0bc3c59adcc14b9166"
       },
       {
         "path": "lib/printing/view/safer_pdf_export_picker.dart",
@@ -4941,13 +5108,13 @@
         "path": "lib/printing/view/printing_screen.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "16b4d193fcfcbbe782b03e509a2f920f3410a3a5"
+        "sha": "fcaf98ccb6420a2a5c7df37db8da94e98808fb21"
       },
       {
         "path": "lib/settings/tabs/system_settings_tab.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "75bc135596c46fa7596c34f514cd57a02c2f58fa"
+        "sha": "fef3ee54c71efb3f809b5d08b314c4d9dd9108f4"
       },
       {
         "path": "lib/core/messages/settings_messages.dart",
@@ -4983,37 +5150,37 @@
         "path": "test/settings/services/safer_pdf_export_repository_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "023beaa000e95429b4e7522f2c56421aaacf5b99"
+        "sha": "6eb7ec488834853f75dddf4edd0386fc8c3c5a37"
       },
       {
         "path": "test/utils/file/atomic_file_publication_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "e03a6ad22cb64dace8006a47fa03dc5324320b9e"
+        "sha": "3bc3cf67893e70096cff97eaf9e4838cd9c08a8f"
       },
       {
         "path": "test/settings/services/backup_settings_coverage_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "99010587bfc737de0fe6f2b7415af22962d66193"
+        "sha": "47fb7a89232b0988a313fe7295ded08929d61bb1"
       },
       {
         "path": "test/printing/printing_screen_file_export_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "c2f24beecb7d02ef312663f5b937ff6a5ce76e3d"
+        "sha": "562192e2ab7e5c198a974c25b27d4ac5ab6cd780"
       },
       {
         "path": "test/settings/dialogs/safer_pdf_export_folders_dialog_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "7719424e9d257c6bccbc8ad9b58359c70810fddd"
+        "sha": "62422ca44d70a5a299a32316fbca0ccf74ef29e1"
       },
       {
         "path": "test/settings/bloc/safer_pdf_export_folders_bloc_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "f5f5652029968bc1ef94153694b79703b809c89f"
+        "sha": "b484f54e8d6fe8c5b4c5bdf9d05d404706ce0db9"
       }
     ],
     "preparedTests": {
@@ -5021,10 +5188,11 @@
       "atomic": 4,
       "backup": 4,
       "printing": 11,
-      "ui": 20,
+      "ui": 21,
       "bloc": 4,
-      "total": 73,
-      "executed": false
+      "total": 74,
+      "executed": false,
+      "externalAdded": 1
     },
     "initialRuns": [
       {
@@ -5194,10 +5362,10 @@
         "Other hunks reviewed; generated catalogs require preservation/regeneration when combined."
       ]
     },
-    "next": "Monitor actual CI and fix concrete failures before Ready.",
+    "next": "Review external fixture delta, then verify actual current-head CI and 74 scenarios before Ready.",
     "ciRepair": {
       "firstHead": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20",
-      "status": "compile_failure_fix_reviewed_awaiting_qa_format_patch",
+      "status": "published_fix_then_external_test_only_update_preserved",
       "workflow": 46311724957,
       "analyzeJob": 141499504651,
       "rootCause": "New admin folder dialog called obsolete FilePicker.platform on the pinned file_picker13.4.1 API.",
@@ -5222,11 +5390,139 @@
         141499854600
       ],
       "qa": {
-        "run": 46311725061,
-        "job": 141499686275,
-        "status": "serial tests still active; format step uses always and its patch is not yet available"
+        "run": 46313865047,
+        "job": 141507476714,
+        "head": "2f2731b2c31efbe4d9b7226c92a0920317c8a1df",
+        "conclusion": "success",
+        "counts": "846 passed +1 skipped; following 4 and5 test commands passed; formatter32files/0changes"
       },
+      "localExecution": false,
+      "publishedFix": "2f2731b2c31efbe4d9b7226c92a0920317c8a1df",
+      "formatCommit": "d0370d9463de5a519576d811d0b4435862ef4c9c",
+      "formatReview": "B compared 11 complete blobs/tokens; whitespace and trailing commas only."
+    },
+    "externalUpdate": {
+      "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+      "files": [
+        {
+          "path": "test/printing/printing_screen_file_export_test.dart",
+          "blob": "562192e2ab7e5c198a974c25b27d4ac5ab6cd780"
+        },
+        {
+          "path": "test/settings/dialogs/safer_pdf_export_folders_dialog_test.dart",
+          "blob": "62422ca44d70a5a299a32316fbca0ccf74ef29e1"
+        }
+      ],
+      "scope": "Fixture-only: wait for folder Bloc writes, remove UiSnack before test body exits, add real owner-aware default folder picker approval/cancel regression.",
+      "review": "Worker A source/API review; Worker C delta review pending",
       "localExecution": false
-    }
+    },
+    "latestRuns": [
+      {
+        "id": 46315721342,
+        "name": "Apple native smoke (WebView and installed PDF)",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "status": "pending",
+        "conclusion": null
+      },
+      {
+        "id": 46315721321,
+        "name": "Goldens Guard",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46315721365,
+        "name": "UI Baseline Guard",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46315721317,
+        "name": "Signing Guard",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 46315721333,
+        "name": "Lockfile Guard",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 46315721468,
+        "name": "Signing Native Smoke",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 46315721360,
+        "name": "Signing Real Artifacts Smoke",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 46315721417,
+        "name": "Reporting QA",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 46315721341,
+        "name": "Installed plugin resource scenario",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 46315721343,
+        "name": "Installed plugin resource scenario (Linux WPE)",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 46315721332,
+        "name": "Flutter Tests",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 46315721377,
+        "name": "PDF file export (Windows and macOS)",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 46315721402,
+        "name": "Windows WebView2 Smoke",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 46315721337,
+        "name": "Installed plugin Android lifecycle and PDF runtime",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 46315718878,
+        "name": "PR labels",
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
   }
 }
