@@ -444,8 +444,7 @@ void main() {
         ),
         files: {
           'index.html': '<html lang="he" dir="rtl"></html>',
-          'app.js':
-              "Otzaria.call('network.fetchStream', {url: 'http://127.0.0.1:11434/api/tags'});",
+          'app.js': "Otzaria.call('network.fetchStream', {url: 'http://127.0.0.1:11434/api/tags'});",
         },
       );
       expect(
@@ -637,6 +636,30 @@ void main() {
       );
     });
 
+    test('fs.extractZstd requires 0.9.99 and folder access', () {
+      for (final version in ['0.9.98', '0.9.99']) {
+        final report = _runOn(
+          tempDir,
+          manifestOverride: _baseManifest(
+            permissions: const ['fs.folder_access'],
+            minAppVersion: version,
+          ),
+          files: {
+            'index.html': '<html lang="he" dir="rtl"></html>',
+            'app.js': "Otzaria.call('fs.extractZstd', {});",
+          },
+        );
+        expect(
+          report.errors.any((e) => e.contains('fs.extractZstd')),
+          version == '0.9.98',
+        );
+        expect(
+          report.warnings.any((w) => w.contains('fs.extractZstd')),
+          isFalse,
+        );
+      }
+    });
+
     test('fs.folder_access requires minAppVersion 0.9.97', () {
       final report = _runOn(
         tempDir,
@@ -736,21 +759,23 @@ void main() {
       },
     );
 
-    test('reserved shorthand fields (.call/.on/.off) are NOT treated as API', () {
-      final report = _runOn(
-        tempDir,
-        files: {
-          'index.html': '<html lang="he" dir="rtl"></html>',
-          'app.js':
-              "Otzaria.on('plugin.boot', () => {}); Otzaria.call('app.getInfo', {});",
-        },
-      );
-      // אסור שיופיע "Otzaria.on" כקריאה ל-API לא מוכר.
-      expect(
-        report.warnings.any((w) => w.startsWith('קריאה ל-API לא מוכר: on')),
-        isFalse,
-      );
-    });
+    test(
+      'reserved shorthand fields (.call/.on/.off) are NOT treated as API',
+      () {
+        final report = _runOn(
+          tempDir,
+          files: {
+            'index.html': '<html lang="he" dir="rtl"></html>',
+            'app.js': "Otzaria.on('plugin.boot', () => {}); Otzaria.call('app.getInfo', {});",
+          },
+        );
+        // אסור שיופיע "Otzaria.on" כקריאה ל-API לא מוכר.
+        expect(
+          report.warnings.any((w) => w.startsWith('קריאה ל-API לא מוכר: on')),
+          isFalse,
+        );
+      },
+    );
 
     test('comments are stripped before scanning', () {
       final report = _runOn(

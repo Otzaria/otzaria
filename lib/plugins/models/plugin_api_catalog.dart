@@ -611,6 +611,7 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
     hasPermissionHint: true,
   ),
   'fs.extractZip': PluginApiMethod(null, '0.9.93'),
+  'fs.extractZstd': PluginApiMethod('fs.folder_access', '0.9.99'),
   'fs.deleteFile': PluginApiMethod(null, '0.9.93'),
   'fs.deleteFolder': PluginApiMethod(null, '0.9.98'),
   'fs.moveEntry': PluginApiMethod(null, '0.9.98'),
