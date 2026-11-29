@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-11-29T11:38:16.344Z",
+  "updated_at": "2026-11-29T11:58:49.023Z",
   "issue": 6162,
   "subitem": 8,
   "status": "remote_reconstruction_unvalidated",
@@ -187,9 +187,260 @@
     "validation": {
       "local": "not_run_executor_unavailable",
       "ci": "not_started_no_pr",
-      "review": "requested_worker_a"
+      "review": {
+        "reviewer": "worker_a",
+        "head": "0b450f58e5158c655a5a9a1dfa47c648804e4ea4",
+        "result": "No blocking findings in code review; no execution",
+        "scope": "Initial saved-selection wait; live selection after await; manual-selection identity guard; mounted checks; lock release and real/FakeAsync draining in tests; Go-to navigation/pane/route/TickerMode guards; PDF screen test does not open a document"
+      }
     },
     "scope": "Go-to in text/PDF commentary tabs; explicit sort of selected text commentators by existing era-group order. Does not implement birth/death chronology (#6002).",
-    "not_byte_identical_recovery": true
+    "not_byte_identical_recovery": true,
+    "overlaps": {
+      "checked_at": "2026-11-29T11:40:41.427Z",
+      "pr_heads": {
+        "2788": "cf9096007504d38de5e129a47f63f72991236157",
+        "3036": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
+        "5740": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3"
+      },
+      "method": "Inspected exact per-file PR patches from validated filenames. No git merge-tree execution.",
+      "findings": [
+        {
+          "pr": 5740,
+          "paths": [
+            "lib/text_book/view/commentators_tab_screen.dart",
+            "lib/pdf_book/view/pdf_commentators_tab_screen.dart"
+          ],
+          "kind": "known overlapping lifecycle/navigation hunks",
+          "details": "5740 is based on the previous pinned-pane implementation. Its _showNavPane clears _pinnedOverlayDismissed and _navPaneShown controls focus visibility. If that feature is integrated, the explicit Go-to opener must call _showNavPane and the existing _navPaneShown guard must be preserved with allowNarrow. Do not claim conflict-free merge; current dev no longer uses the old pin fields."
+        },
+        {
+          "pr": 5740,
+          "paths": [
+            "lib/book_common/view/commentators_tab_top_bar.dart"
+          ],
+          "kind": "different hunk",
+          "details": "AppTopBarTitle wraps center title; added optional actions and menu entries are separate."
+        },
+        {
+          "pr": 5740,
+          "paths": [
+            "lib/widgets/navigation/responsive_action_bar.dart"
+          ],
+          "kind": "different hunks",
+          "details": "Folded top-bar actions and compact menu row layout do not change the enum/overflow priority entries being added."
+        },
+        {
+          "pr": 5740,
+          "paths": [
+            "test/pdf_book/pdf_commentators_tab_screen_test.dart"
+          ],
+          "kind": "test integration required",
+          "details": "5740 replaces pumpAndSettle with bounded pumping because it adds animated loading indicators. New navigation tests must adopt the same helper if the loading change lands; it is not part of current production."
+        },
+        {
+          "pr": 3036,
+          "paths": [
+            "lib/widgets/navigation/responsive_action_bar.dart"
+          ],
+          "kind": "different enum/order insertion",
+          "details": "marker appears after plugin, while goToLocation is inserted before expandAll; preserve each exactly once."
+        },
+        {
+          "pr": 2788,
+          "paths": [
+            "lib/widgets/navigation/responsive_action_bar.dart"
+          ],
+          "kind": "different enum/order insertion",
+          "details": "mikraLayout appears after continuousReading, while goToLocation is inserted before expandAll; preserve each exactly once."
+        }
+      ],
+      "l10n": {
+        "at": "2026-11-29",
+        "files": [
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/l10n/settings_catalogs.g.dart"
+        ],
+        "method": "Read ARB patches for all 27 PRs from parent-validated filename map; generated catalog is derived from those keys; no git merge-tree available.",
+        "rows": [
+          {
+            "pr": 6257,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 6254,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 6251,
+            "valid": true,
+            "collisions": [],
+            "related": [
+              "+  \"כדי לחפש לפי תבנית (ביטוי רגולרי), כתבו את הביטוי כולו בין לוכסנים, כמו בדוגמאות. התחביר מיועד לחיפוש טקסט, ולא לחיפוש חכם לפי משמעות או לאיתור מראי מקום.\": \"To search with a pattern (regular expression), enclose the entire expression in slashes, as shown below. This syntax is for text search, not semantic search or reference lookup.\",",
+              "+  \"תבנית של מילה בודדת מותאמת למילים שלמות. למשל, /תורה/ אינה מוצאת את המילה התורה. הוסיפו .* במקום שבו מותר שיופיעו תווים נוספים.\": \"A single-word pattern matches whole words. For example, /תורה/ does not match התורה. Add .* where additional characters are allowed.\",",
+              "+  \"בעיה באיתור מראה מקום\": \"Problem locating a reference\",",
+              "+  \"מראה המקום שציפיתי למצוא:\": \"Reference I expected to find:\","
+            ]
+          },
+          {
+            "pr": 6244,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 6225,
+            "valid": true,
+            "collisions": [],
+            "related": [
+              "+  \"שמירת מקומות נפרדים באותו ספר\": \"Keep separate reading locations in the same book\","
+            ]
+          },
+          {
+            "pr": 6224,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 6223,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 6220,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 6216,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 6215,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 6212,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 6211,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 6210,
+            "valid": true,
+            "collisions": [],
+            "related": [
+              "+  \"אתר מראה מקום\": \"Locate reference\","
+            ]
+          },
+          {
+            "pr": 6208,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 6207,
+            "valid": true,
+            "collisions": [],
+            "related": [
+              "+  \"מיקום נתוני החיפוש\": \"Search data location\",",
+              "+  \"לא ניתן לטעון את המיקום\": \"Could not load the location\","
+            ]
+          },
+          {
+            "pr": 6206,
+            "valid": true,
+            "collisions": [],
+            "related": [
+              "+  \"סדר הכלים\": \"Sort tools\","
+            ]
+          },
+          {
+            "pr": 6205,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 6204,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 5740,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 5691,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 5688,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 5676,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 5646,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 5644,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 4790,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 3036,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          },
+          {
+            "pr": 2788,
+            "valid": true,
+            "collisions": [],
+            "related": []
+          }
+        ]
+      }
+    }
   }
 }

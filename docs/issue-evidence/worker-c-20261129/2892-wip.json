@@ -1,8 +1,8 @@
 {
   "issue": 2892,
   "name": "codex/2892-heading-section-links",
-  "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
-  "tree": "2d4f05bea38487ff3112acc24fe913354058ce28",
+  "head": "9a000fc8c4189232f24e3f187d242e047e4ace65",
+  "tree": "c27c12f1a2318a95a47da26aee698c6ccbad7633",
   "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
   "files": [
     "lib/text_book/utils/toc_section_range.dart",
@@ -16,7 +16,7 @@
     "test/text_book/bloc/heading_section_selection_test.dart",
     "test/text_book/view/heading_section_context_menu_test.dart"
   ],
-  "status": "draft_pr_ci_pending",
+  "status": "draft_ci_pending_after_fixture_correction",
   "overlaps": {
     "manualHunkReview": true,
     "mergeTreeExecuted": false,
@@ -45,12 +45,18 @@
   "pr": "https://github.com/Otzaria/otzaria/pull/6268",
   "validation": {
     "local": "not_run_executor_unavailable",
-    "ci": "running_on_e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
+    "ci": "running_on_9a000fc8",
     "runs": [
-      46257822878,
-      46257822895
+      46259449773,
+      46259449815
     ],
-    "screenshots": "not_captured_executor_and_browser_unavailable"
+    "screenshots": "not_captured_executor_and_browser_unavailable",
+    "analyze": {
+      "head": "9a000fc8c4189232f24e3f187d242e047e4ace65",
+      "job": 141335522612,
+      "status": "success",
+      "test_jobs": "All five shards, Windows tests, goldens and builds observed executing"
+    }
   },
   "ciFix": {
     "from": "673cd624",
@@ -58,5 +64,19 @@
     "analyzeJob": 141327401032,
     "formatJob": 141327569206,
     "assertionsUnchanged": true
+  },
+  "ciFixtureCorrection": {
+    "currentHead": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
+    "proposedCommit": "9a000fc8c4189232f24e3f187d242e047e4ace65",
+    "notPublishedToBranch": false,
+    "failedJob": 141330745309,
+    "cause": "Fixture generated only COMMENTARY but asserted visibleLinks, which intentionally contains only non-dependent links. Five assertions repeated on automatic retry.",
+    "solution": "Generate both COMMENTARY and REFERENCE; preserve visible-range/race assertions; separately assert commentary retrieval and active-only filtering; seed existing era cache.",
+    "productionChange": false,
+    "review": {
+      "reviewer": "worker_a",
+      "head": "9a000fc8c4189232f24e3f187d242e047e4ace65",
+      "result": "No blocker in code review; no production change or weakened assertions; not executed locally"
+    }
   }
 }
