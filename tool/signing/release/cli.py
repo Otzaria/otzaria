@@ -304,7 +304,7 @@ def run_gate(
     trusted_dirs = sorted(attested_dirs)
     findings += G.check_native_signatures(
         records, G.load_evidence(trusted_dirs), native_fingerprints or {},
-        require_authorized=not validation, splits=G.load_split_manifests(trusted_dirs),
+        require_authorized=not validation, splits=G.load_split_manifests(trusted_dirs, {a.name: a.sha256 for a in records}),
     )
     findings += G.check_key_validity(keyring, today, warning_days)
     allowed, lines = G.decide(findings, mode)

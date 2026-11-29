@@ -415,12 +415,15 @@ def load_evidence(record_dirs: Iterable[Path]) -> dict[str, dict]:
 _PART = re.compile(r"^(?P<logical>.+)\.part-\d+$")
 
 
-def load_split_manifests(record_dirs: Iterable[Path]) -> dict[str, dict]:
+def load_split_manifests(record_dirs: Iterable[Path], recorded: Mapping[str, str] | None = None) -> dict[str, dict]:
     """`<archive>.manifest.json` files (tool/release/split_release_asset.sh) copied into the job records: they say
-    which parts make which whole file, and the whole file's sha256."""
+    which parts make which whole file, and the whole file's sha256. A copy is trusted only when its bytes are the
+    bytes the (attested) record lists for an asset of that name: `recorded` maps asset name -> sha256."""
     manifests: dict[str, dict] = {}
     for directory in record_dirs:
         for path in sorted(Path(directory).glob("*.manifest.json")):
+            if recorded is not None and recorded.get(path.name) != sha256_file(path):
+                continue
             try:
                 document = json.loads(path.read_text(encoding="utf-8"))
             except ValueError:

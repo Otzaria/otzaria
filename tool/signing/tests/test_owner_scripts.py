@@ -141,7 +141,7 @@ class PinReleaseKeyTest(unittest.TestCase):
         self.write_keyring(ENTRY)
         self.assertEqual(self.run_script(), 0)
         before = self.dart.read_bytes()
-        for keys in ((), ({**ENTRY, "status": "revoked"},), ({**ENTRY, "notAfter": "2001-01-01"},)):
+        for keys in ((), ({**ENTRY, "status": "revoked", "revokedAt": "2026-01-01"},), ({**ENTRY, "notAfter": "2001-01-01"},)):
             self.write_keyring(*keys)
             for args in ((), ("--check",)):
                 with self.subTest(keys=keys, args=args), redirect_stderr(io.StringIO()) as errors:
