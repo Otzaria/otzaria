@@ -472,6 +472,9 @@ class SettingsState extends Equatable {
   bool get readingTabsOnSide =>
       readingTabsPlacement == SettingsRepository.readingTabsPlacementSide;
 
+  bool get readingTabsOnBottom =>
+      readingTabsPlacement == SettingsRepository.readingTabsPlacementBottom;
+
   bool get softwareAndBookUpdatesEnabled =>
       _softwareAndBookUpdatesEnabled ?? true;
 

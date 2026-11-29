@@ -107,6 +107,7 @@ import 'pdf_search_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'pdf_outlines_screen.dart';
+import 'pdf_book_toc_dialog.dart';
 
 import 'package:otzaria/widgets/dialogs/password_dialog.dart';
 
@@ -5855,6 +5856,87 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     );
   }
 
+  bool _tocPickerOpen = false;
+
+  Future<void> _showTocPicker(BuildContext titleContext) async {
+    final tab = widget.tab;
+    final outline = tab.outline.value;
+    if (_tocPickerOpen ||
+        outline == null ||
+        outline.isEmpty ||
+        !tab.pdfViewerController.isReady) {
+      return;
+    }
+    _tocPickerOpen = true;
+    try {
+      await showPdfBookTocDialog(
+        context: titleContext,
+        bookTitle: tab.book.title,
+        outline: outline,
+        controller: tab.pdfViewerController,
+        onNavigateToPage: (pageNumber) async {
+          if (!mounted ||
+              !identical(widget.tab, tab) ||
+              !tab.pdfViewerController.isReady) {
+            return;
+          }
+          // העמוד בא מהמיפוי של ה־PDF, דרך מסלול הזום ונעילת הזוגות הקיים.
+          await _jumpToPage(pageNumber);
+        },
+      );
+    } finally {
+      _tocPickerOpen = false;
+    }
+  }
+
+  Widget _buildLocationTitle(BuildContext context, String displayTitle) =>
+      ValueListenableBuilder<List<PdfOutlineNode>?>(
+        valueListenable: widget.tab.outline,
+        builder: (context, outline, _) {
+          final text = Text(
+            displayTitle,
+            style: AppTopBar.titleStyle(context),
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+          );
+          if (outline == null || outline.isEmpty) {
+            return AppSelectionArea(child: text);
+          }
+          void openPicker() => unawaited(_showTocPicker(context));
+          return Tooltip(
+            message: context.settingsText('תוכן עניינים'),
+            child: Semantics(
+              button: true,
+              hint: context.settingsText('תוכן עניינים'),
+              child: InkWell(
+                key: const ValueKey('pdf-book-location-picker'),
+                onTap: openPicker,
+                borderRadius: AppTokens.borderRadiusAll,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => SizedBox(
+                    height: constraints.hasBoundedHeight
+                        ? constraints.maxHeight
+                        : null,
+                    child: Center(
+                      child: AppSelectionArea(
+                        // לחיצה קצרה פותחת; גרירה נשארת בידי בחירת הטקסט.
+                        child: InkWell(
+                          onTap: openPicker,
+                          canRequestFocus: false,
+                          excludeFromSemantics: true,
+                          borderRadius: AppTokens.borderRadiusAll,
+                          child: text,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+
   /// אזור המרכז של הסרגל העליון — כותרת + כפתורי ניווט (בתצוגה רגילה).
   /// בתצוגה משולבת: כותרת בלבד, ניווט עובר לתפריט overflow.
   Widget _buildPdfCenter(BuildContext context) {
@@ -5866,14 +5948,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         if (value.isNotEmpty && !value.contains(widget.tab.book.title)) {
           displayTitle = '${widget.tab.book.title}, $value';
         }
-        return AppSelectionArea(
-          child: Text(
-            displayTitle,
-            style: AppTopBar.titleStyle(context),
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
-          ),
-        );
+        return _buildLocationTitle(context, displayTitle);
       },
     );
 

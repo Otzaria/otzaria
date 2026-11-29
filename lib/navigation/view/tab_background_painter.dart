@@ -18,15 +18,31 @@ class TabBackgroundPainter extends CustomPainter {
   /// גובה גוף הכרטיסיה, שממורכז בגובה הסרגל.
   final double bodyHeight;
 
+  /// רצועה תחתונה מתחברת לתוכן שמעליה; רק הציור משתקף, בלי להפוך את הטקסט.
+  final bool attachToTop;
+
   const TabBackgroundPainter(
     this.color, {
     required this.bodyHeight,
     this.borderColor,
     this.flareOutline,
+    this.attachToTop = false,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (!attachToTop) {
+      _paintTab(canvas, size);
+      return;
+    }
+    canvas.save();
+    canvas.translate(0, size.height);
+    canvas.scale(1, -1);
+    _paintTab(canvas, size);
+    canvas.restore();
+  }
+
+  void _paintTab(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.fill;
@@ -143,6 +159,7 @@ class TabBackgroundPainter extends CustomPainter {
   bool shouldRepaint(covariant TabBackgroundPainter oldDelegate) =>
       oldDelegate.color != color ||
       oldDelegate.bodyHeight != bodyHeight ||
+      oldDelegate.attachToTop != attachToTop ||
       oldDelegate.borderColor != borderColor ||
       oldDelegate.flareOutline != flareOutline;
 }

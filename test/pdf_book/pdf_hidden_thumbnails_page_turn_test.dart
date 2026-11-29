@@ -21,6 +21,7 @@ import 'package:otzaria/pdf_book/view/pdf_thumbnails_screen.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart'
     show PdfLayoutMode;
+import 'package:otzaria/shortcuts/shortcut_helper.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
@@ -159,9 +160,12 @@ void main() {
           .element(find.byType(PdfBookScreen))
           .read<TabsBloc>();
       await tester.tapAt(tester.getCenter(find.byType(PdfViewer)));
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      final searchModifier = ShortcutHelper.usesMacModifiers
+          ? LogicalKeyboardKey.metaLeft
+          : LogicalKeyboardKey.controlLeft;
+      await tester.sendKeyDownEvent(searchModifier);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyUpEvent(searchModifier);
       await settle(tester);
       expect(
         find.byType(PdfBookSearchView, skipOffstage: false),

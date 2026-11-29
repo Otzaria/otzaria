@@ -80,7 +80,7 @@ class DesignSettingsTab extends StatelessWidget {
     SettingsSearchEntry(
       id: 'design.display.reading_tabs_placement',
       title: 'מיקום הכרטיסיות',
-      subtitle: 'כרטיסיות העיון ברצועה שלמעלה או בעמודה אנכית בצד',
+      subtitle: 'כרטיסיות העיון למעלה, למטה או בעמודה אנכית בצד',
       tab: SettingsTab.design,
       cardId: 'design.display',
       keywords: [
@@ -91,6 +91,7 @@ class DesignSettingsTab extends StatelessWidget {
         'אנכי',
         'בצד',
         'למעלה',
+        'למטה',
       ],
     ),
     SettingsSearchEntry(
@@ -310,7 +311,8 @@ class DesignSettingsTab extends StatelessWidget {
                 ),
 
                 // "צפיפות ממשק" גם בטלפון: שם היא מצומצמת כברירת מחדל, והבחירה
-                // ב"רגיל" נשמרת (DD-15). "מיקום הכרטיסיות" והסתרת הסרגל רק במחשב.
+                // ב"רגיל" נשמרת (DD-15). גם מיקום הכרטיסיות זמין בטלפון;
+                // הסתרת הסרגל במסך מלא נשארת במחשב בלבד.
                 SettingsCard(
                   cardId: 'design.display',
                   title: context.settingsText('תצוגה'),
@@ -358,33 +360,39 @@ class DesignSettingsTab extends StatelessWidget {
                         );
                       },
                     ),
-                    if (!DeviceChrome.isMobile)
-                      SettingsSegmentedTile<String>(
-                        rtlIcon: FluentIcons.panel_left_24_regular,
-                        title: context.settingsText('מיקום הכרטיסיות'),
-                        options: [
-                          SegmentOption(
-                            value: SettingsRepository.readingTabsPlacementTop,
-                            label: context.settingsText('למעלה'),
-                            subtitle: context.settingsText(
-                              'הכרטיסיות יוצגו ברצועה שבשורת הכותרת',
-                            ),
+                    SettingsSegmentedTile<String>(
+                      rtlIcon: FluentIcons.panel_left_24_regular,
+                      title: context.settingsText('מיקום הכרטיסיות'),
+                      options: [
+                        SegmentOption(
+                          value: SettingsRepository.readingTabsPlacementTop,
+                          label: context.settingsText('למעלה'),
+                          subtitle: context.settingsText(
+                            'הכרטיסיות יוצגו ברצועה שבשורת הכותרת',
                           ),
-                          SegmentOption(
-                            value: SettingsRepository.readingTabsPlacementSide,
-                            label: context.settingsText('בצד'),
-                            subtitle: context.settingsText(
-                              'הכרטיסיות יוצגו בעמודה אנכית ליד סרגל הניווט',
-                            ),
+                        ),
+                        SegmentOption(
+                          value: SettingsRepository.readingTabsPlacementSide,
+                          label: context.settingsText('בצד'),
+                          subtitle: context.settingsText(
+                            'הכרטיסיות יוצגו בעמודה אנכית ליד סרגל הניווט',
                           ),
-                        ],
-                        currentValue: state.readingTabsPlacement,
-                        onChanged: (value) {
-                          context.read<SettingsBloc>().add(
-                            UpdateReadingTabsPlacement(value),
-                          );
-                        },
-                      ),
+                        ),
+                        SegmentOption(
+                          value: SettingsRepository.readingTabsPlacementBottom,
+                          label: context.settingsText('למטה'),
+                          subtitle: context.settingsText(
+                            'הכרטיסיות יוצגו ברצועה מתחת לאזור הקריאה',
+                          ),
+                        ),
+                      ],
+                      currentValue: state.readingTabsPlacement,
+                      onChanged: (value) {
+                        context.read<SettingsBloc>().add(
+                          UpdateReadingTabsPlacement(value),
+                        );
+                      },
+                    ),
                     if (!DeviceChrome.isMobile)
                       SettingsSwitchTile(
                         icon: FluentIcons.full_screen_maximize_24_regular,

@@ -224,6 +224,7 @@ class SettingsRepository {
 
   static const String readingTabsPlacementTop = 'top';
   static const String readingTabsPlacementSide = 'side';
+  static const String readingTabsPlacementBottom = 'bottom';
   static const double defaultReadingTabsColumnWidth = 220;
   static const double minReadingTabsColumnWidth = 160;
   static const double maxReadingTabsColumnWidth = 400;

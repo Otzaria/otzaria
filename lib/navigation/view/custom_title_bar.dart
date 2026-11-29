@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+
 import 'package:otzaria/android_update/view/android_update_view.dart';
 
 import 'package:otzaria/theme/app_density.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/plugins/view/safe_mode_controls.dart';
 import 'package:otzaria/work_status/work_status_title_chips.dart';
@@ -72,23 +74,43 @@ bool titleBarUsesReaderStyle(
   required Screen screen,
   required bool hasOpenTabs,
   required bool readingTabsOnSide,
+  bool readingTabsOnBottom = false,
 }) {
   final showsReading =
       screen == Screen.search || (screen == Screen.reading && hasOpenTabs);
   final sideTabs =
       readingTabsOnSide && WindowClass.usesSideNavigationOf(context);
-  return showsReading && !sideTabs;
+  final bottomTabs = useBottomReadingTabs(
+    context,
+    enabled: readingTabsOnBottom,
+  );
+  return showsReading &&
+      !sideTabs &&
+      (!bottomTabs || !DeviceChrome.hasWindowCaption);
 }
+
+/// בחלון נמוך שומרים גובה לקריאה ומשאירים את הכרטיסיות בכותרת (q12 Q8).
+/// רוחב צר לבדו אינו מגביל רצועה תחתונה אופקית.
+bool useBottomReadingTabs(BuildContext context, {required bool enabled}) =>
+    enabled && !WindowClass.isShortOf(context);
 
 class CustomTitleBar extends StatefulWidget {
   final VoidCallback? onReadingSettingsPressed;
   final bool isReadingSettingsPanelOpen;
+  final bool _readingTabsOnly;
 
   const CustomTitleBar({
     super.key,
     this.onReadingSettingsPressed,
     this.isReadingSettingsPanelOpen = false,
-  });
+  }) : _readingTabsOnly = false;
+
+  /// אותה רצועת כרטיסיות בתחתית עמוד הקריאה, ללא כפתורי חלון או גרירת חלון.
+  const CustomTitleBar.readingTabs({
+    super.key,
+    this.onReadingSettingsPressed,
+    this.isReadingSettingsPanelOpen = false,
+  }) : _readingTabsOnly = true;
 
   @override
   State<CustomTitleBar> createState() => _CustomTitleBarState();
@@ -263,21 +285,51 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     return WindowClass.usesSideNavigationOf(context);
   }
 
+  bool _useBottomTabs(
+    BuildContext context,
+    NavigationState navState,
+    SettingsState settingsState,
+  ) {
+    // גם כשהכותרת מוסתרת, סגירת הכרטיסייה האחרונה מחזירה את פעולותיה.
+    final hasOpenTabs = context.select(
+      (TabsBloc bloc) => bloc.state.hasOpenTabs,
+    );
+    return _isReadingScreen(navState) &&
+        hasOpenTabs &&
+        useBottomReadingTabs(
+          context,
+          enabled: settingsState.readingTabsOnBottom,
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget._readingTabsOnly) {
+      return BlocBuilder<SettingsBloc, SettingsState>(
+        // קיצור הסגירה נקרא מההגדרות גם כשהרצועה מופרדת מכותרת החלון.
+        buildWhen: (previous, current) =>
+            !identical(previous.shortcuts, current.shortcuts),
+        builder: (context, _) => _buildBottomTabsRow(context),
+      );
+    }
     return BlocBuilder<NavigationBloc, NavigationState>(
       builder: (context, navState) {
         return BlocBuilder<SettingsBloc, SettingsState>(
           // הכותרת מציגה רק אלה, וגרירת סליידר גופן לא תבנה מחדש כל כרטיסיה.
           // הקיצורים נקראים מ-Settings ב-build, ולכן נבדקת זהות המפה.
           buildWhen: (previous, current) =>
-              previous.readingTabsOnSide != current.readingTabsOnSide ||
+              previous.readingTabsPlacement != current.readingTabsPlacement ||
               !identical(previous.shortcuts, current.shortcuts),
           builder: (context, settingsState) {
             final isFullscreen = context.select(
               (WindowFullscreenCubit cubit) => cubit.state,
             );
-            final stackedTabs = _useStackedTabs(context, navState);
+            final bottomTabs = _useBottomTabs(context, navState, settingsState);
+            if (bottomTabs && !DeviceChrome.hasWindowCaption) {
+              return const SizedBox.shrink();
+            }
+            final stackedTabs =
+                _useStackedTabs(context, navState) && !bottomTabs;
             final useReaderStyle = titleBarUsesReaderStyle(
               context,
               screen: navState.currentScreen,
@@ -285,6 +337,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                 (TabsBloc bloc) => bloc.state.hasOpenTabs,
               ),
               readingTabsOnSide: settingsState.readingTabsOnSide,
+              readingTabsOnBottom: settingsState.readingTabsOnBottom,
             );
             // ⚠️ **גובה אחד, בלי "גשר".** גרסה קודמת הוסיפה כאן חמשה
             // פיקסלים כדי שהכרטיסיה תוכל לצייר מתחת לעצמה, והתוצאה הייתה
@@ -504,8 +557,9 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     SettingsState settingsState,
   ) {
     if (_isReadingScreen(navState)) {
-      final stacked = _useStackedTabs(context, navState);
-      if (stacked || _useSideTabs(context, navState, settingsState)) {
+      final bottom = _useBottomTabs(context, navState, settingsState);
+      final stacked = _useStackedTabs(context, navState) && !bottom;
+      if (stacked || bottom || _useSideTabs(context, navState, settingsState)) {
         return Row(
           children: [
             // במצב "בצד" כפתור חיפוש הכרטיסיות יושב בראש העמודה עצמה.
@@ -617,6 +671,35 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildBottomTabsRow(BuildContext context) {
+    if (!DeviceChrome.hasWindowCaption) {
+      return _buildPhoneChromeRow(context, true);
+    }
+    final regionBorder = AppSurfaces.regionBorder(context);
+    return BlocBuilder<TabsBloc, TabsState>(
+      buildWhen: TabsState.changedBesidesActivePane,
+      builder: (context, state) => state.hasOpenTabs
+          ? Container(
+              height: _topBarHeight,
+              decoration: BoxDecoration(
+                color: AppSurfaces.readerBackground(context),
+                border: regionBorder == null
+                    ? null
+                    : Border(top: BorderSide(color: regionBorder)),
+              ),
+              child: Row(
+                children: [
+                  const TabSearchButton(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  Expanded(child: _buildScrollableTabsArea(state)),
+                ],
+              ),
+            )
+          : const SizedBox.shrink(),
     );
   }
 
@@ -751,43 +834,50 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
           setState(() => _pinnedTabWidths = null);
         }
       },
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        // גרירה על טאב מסדרת אותו (reorder); רק גרירה על האזור הריק גוררת חלון.
-        onPanStart: (details) {
-          if (!DeviceChrome.hasWindowCaption) return;
-          if (_hitTestTab(context, details.globalPosition)) return;
-          // ⚠️ ב-Windows זהו no-op במסך מלא — `window_manager.startDragging`
-          // יוצא מוקדם כש-`isFullScreen()` מחזיר true. גרירת החלון מסרגל
-          // הכותרת פשוט לא תקרה שם, וזו התנהגות הספרייה ולא באג כאן.
-          AppWindowScope.controllerOf(context).startDragging();
-        },
-        child: RawGestureDetector(
-          behavior: HitTestBehavior.translucent,
-          gestures: {
-            _EmptyAreaDoubleTapRecognizer:
-                GestureRecognizerFactoryWithHandlers<
-                  _EmptyAreaDoubleTapRecognizer
-                >(() => _EmptyAreaDoubleTapRecognizer(debugOwner: this), (
-                  recognizer,
-                ) {
-                  recognizer.isPointerOnTab = (position) =>
-                      _hitTestTab(context, position);
-                  recognizer.onDoubleTap = _onTabsAreaDoubleTap;
-                }),
-          },
-          child: Stack(
-            fit: StackFit.passthrough,
-            children: [
-              Positioned.fill(child: _buildTabStripDragAreaAboveDialogs()),
-              KeyedSubtree(
-                key: TourTargetKeys.of(context).readingTabs,
-                child: KeyedSubtree(key: _tabStripKey, child: tabStrip),
+      child: widget._readingTabsOnly
+          ? KeyedSubtree(
+              key: TourTargetKeys.of(context).readingTabs,
+              child: KeyedSubtree(key: _tabStripKey, child: tabStrip),
+            )
+          : GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              // גרירה על טאב מסדרת אותו (reorder); רק גרירה על האזור הריק גוררת חלון.
+              onPanStart: (details) {
+                if (!DeviceChrome.hasWindowCaption) return;
+                if (_hitTestTab(context, details.globalPosition)) return;
+                // ⚠️ ב-Windows זהו no-op במסך מלא — `window_manager.startDragging`
+                // יוצא מוקדם כש-`isFullScreen()` מחזיר true. גרירת החלון מסרגל
+                // הכותרת פשוט לא תקרה שם, וזו התנהגות הספרייה ולא באג כאן.
+                AppWindowScope.controllerOf(context).startDragging();
+              },
+              child: RawGestureDetector(
+                behavior: HitTestBehavior.translucent,
+                gestures: {
+                  _EmptyAreaDoubleTapRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                        _EmptyAreaDoubleTapRecognizer
+                      >(() => _EmptyAreaDoubleTapRecognizer(debugOwner: this), (
+                        recognizer,
+                      ) {
+                        recognizer.isPointerOnTab = (position) =>
+                            _hitTestTab(context, position);
+                        recognizer.onDoubleTap = _onTabsAreaDoubleTap;
+                      }),
+                },
+                child: Stack(
+                  fit: StackFit.passthrough,
+                  children: [
+                    Positioned.fill(
+                      child: _buildTabStripDragAreaAboveDialogs(),
+                    ),
+                    KeyedSubtree(
+                      key: TourTargetKeys.of(context).readingTabs,
+                      child: KeyedSubtree(key: _tabStripKey, child: tabStrip),
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 
@@ -911,6 +1001,14 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
             : AppSurfaces.panelBackground(context),
         border: useReaderStyle && regionBorder == null
             ? null
+            : widget._readingTabsOnly
+            ? Border(
+                top: BorderSide(
+                  color:
+                      regionBorder ??
+                      AppSurfaces.subtleDivider(Theme.of(context).colorScheme),
+                ),
+              )
             : Border(
                 bottom: BorderSide(
                   color:
@@ -1127,6 +1225,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     return TabBackgroundPainter(
       color,
       bodyHeight: _tabBodyHeight,
+      attachToTop: widget._readingTabsOnly,
       borderColor: TabStateColors.border(context, inSelection: inSelection),
       // "לבן" (#2850): הפעילה מוקפת בקו האזורים, שממשיך את הקו של השורה.
       flareOutline: isSelected && !inSelection
@@ -1160,7 +1259,11 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     );
     return color == null
         ? null
-        : TabBackgroundPainter(color, bodyHeight: _tabBodyHeight);
+        : TabBackgroundPainter(
+            color,
+            bodyHeight: _tabBodyHeight,
+            attachToTop: widget._readingTabsOnly,
+          );
   }
 
   /// כרטיסיה שהצטמצמה מתחת ל-[_kTabContentMinWidth]. כל שכבות האינטראקציה
@@ -1384,6 +1487,8 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
           : null;
 
       final titleStyle = TextStyle(
+        fontFamily: AppThemeData.uiFontFamily,
+        fontFamilyFallback: AppThemeData.uiFontFamilyFallback,
         color: colorScheme.onSurface,
         fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
         fontSize: 14,

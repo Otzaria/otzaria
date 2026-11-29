@@ -395,7 +395,7 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
 
   entries.addAll([
     const AppContextMenuEntry.divider(),
-    _buildTabsPlacementEntry(context),
+    ..._buildTabsPlacementEntries(context),
     AppContextMenuEntry(
       label: context.settingsText('כרטיסיות פתוחות'),
       // childrenBuilder + stream: הרשימה נבנית מחדש בכל שינוי במצב הכרטיסיות,
@@ -478,21 +478,31 @@ Future<void> _moveTabToExistingWindow(
   );
 }
 
-/// החלפה בין רצועת הכרטיסיות שבכותרת לעמודה האנכית שבצד.
-AppContextMenuEntry _buildTabsPlacementEntry(BuildContext context) {
-  final onSide = context.read<SettingsBloc>().state.readingTabsOnSide;
-  return AppContextMenuEntry(
-    label: onSide
-        ? context.settingsText('הצג כרטיסיות למעלה')
-        : context.settingsText('הצג כרטיסיות בצד'),
-    onTap: () => context.read<SettingsBloc>().add(
-      UpdateReadingTabsPlacement(
-        onSide
-            ? SettingsRepository.readingTabsPlacementTop
-            : SettingsRepository.readingTabsPlacementSide,
+/// שני המיקומים האחרים זמינים ישירות, באותו תפריט שמשרת גם את העמודה.
+List<AppContextMenuEntry> _buildTabsPlacementEntries(BuildContext context) {
+  final bloc = context.read<SettingsBloc>();
+  final placement = bloc.state.readingTabsPlacement;
+  return [
+    for (final (value, label) in [
+      (
+        SettingsRepository.readingTabsPlacementTop,
+        context.settingsText('הצג כרטיסיות למעלה'),
       ),
-    ),
-  );
+      (
+        SettingsRepository.readingTabsPlacementSide,
+        context.settingsText('הצג כרטיסיות בצד'),
+      ),
+      (
+        SettingsRepository.readingTabsPlacementBottom,
+        context.settingsText('הצג כרטיסיות למטה'),
+      ),
+    ])
+      if (value != placement)
+        AppContextMenuEntry(
+          label: label,
+          onTap: () => bloc.add(UpdateReadingTabsPlacement(value)),
+        ),
+  ];
 }
 
 List<AppContextMenuEntry> _openTabsMenuEntries(
