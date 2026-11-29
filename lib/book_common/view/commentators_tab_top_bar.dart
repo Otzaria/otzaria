@@ -95,6 +95,8 @@ class CommentatorsTabTopBar extends StatelessWidget {
     required this.onToggleAllExpanded,
     required this.onAddBookmark,
     required this.book,
+    this.onGoToLocation,
+    this.onSortCommentatorsByEra,
     this.titleMaxLines,
   });
 
@@ -112,6 +114,8 @@ class CommentatorsTabTopBar extends StatelessWidget {
   final ActionButtonData textDisplayAction;
   final VoidCallback onPrint;
   final VoidCallback onSearch;
+  final VoidCallback? onGoToLocation;
+  final VoidCallback? onSortCommentatorsByEra;
   final ValueListenable<bool> allExpanded;
   final VoidCallback onToggleAllExpanded;
   final VoidCallback onAddBookmark;
@@ -219,6 +223,14 @@ class CommentatorsTabTopBar extends StatelessWidget {
             menuHeaderActionsVisible: () => !navPlacement.arrowsInBar,
             actions: [
               textDisplayAction,
+              if (onGoToLocation != null)
+                _iconAction(
+                  tooltip: context.settingsText('דלג למקום'),
+                  icon: FluentIcons.location_24_regular,
+                  compact: compact,
+                  actionId: ToolbarActionId.goToLocation,
+                  onPressed: onGoToLocation!,
+                ),
               _iconAction(
                 tooltip: 'הדפסה',
                 icon: FluentIcons.print_24_regular,
@@ -271,6 +283,13 @@ class CommentatorsTabTopBar extends StatelessWidget {
               ),
             ],
             alwaysInMenu: [
+              if (onSortCommentatorsByEra != null)
+                _iconAction(
+                  tooltip: context.settingsText('סדר מפרשים לפי דורות'),
+                  icon: FluentIcons.arrow_sort_24_regular,
+                  compact: compact,
+                  onPressed: onSortCommentatorsByEra!,
+                ),
               _iconAction(
                 tooltip: 'סימניות בספר זה',
                 icon: FluentIcons.bookmark_multiple_24_regular,
