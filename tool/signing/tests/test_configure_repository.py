@@ -23,6 +23,7 @@ class FakeGh:
         self.branch_policies = []
         self.rulesets = []
         self.immutable = False
+        self.variables = {}
         self.secrets = list(secrets)
         self.codeowners = codeowners
         self.protection = protection or {}
@@ -40,6 +41,13 @@ class FakeGh:
             return {"branch_policies": self.branch_policies}
         if path.endswith("/secrets"):
             return {"secrets": [{"name": n} for n in self.secrets]}
+        if "/actions/variables/" in path:
+            name = path.rsplit("/", 1)[1]
+            if name not in self.variables:
+                raise C.GhError("Not Found", 404)
+            return {"name": name, "value": self.variables[name]}
+        if path.endswith("/actions/variables"):
+            return {"variables": [{"name": n, "value": v} for n, v in self.variables.items()]}
         if path.endswith("/rulesets"):
             return list(self.rulesets)
         if path.endswith("/immutable-releases"):
@@ -71,6 +79,10 @@ class FakeGh:
             self.rulesets.append({"id": 1, "name": body["name"], "enforcement": body["enforcement"], "rules": body["rules"], "target": body["target"]})
         elif method == "PUT" and path.endswith("/immutable-releases"):
             self.immutable = True
+        elif method == "POST" and path.endswith("/actions/variables"):
+            self.variables[body["name"]] = body["value"]
+        elif method == "PATCH" and "/actions/variables/" in path:
+            self.variables[body["name"]] = body["value"]
         return {}
 
 
@@ -95,6 +107,33 @@ class ConfigureRepositoryTest(unittest.TestCase):
                        "deployment policy tag:*", "production signing secrets", "CODEOWNERS"):
             self.assertIn(needle, text)
         self.assertIn("nothing was changed", lines[-1])
+
+    def test_the_environment_switch_is_set_only_after_the_secrets_exist(self):
+        gh = FakeGh()
+        code, lines = run(gh, "apply")
+        self.assertEqual(gh.variables, {}, "no secrets yet: the workflow must keep using what works today")
+        self.assertTrue(any(l.startswith("warn") and C.SWITCH_VARIABLE in l and "after the secrets" in l for l in lines))
+        gh.secrets = list(C.REQUIRED_SECRETS)
+        code, lines = run(gh, "plan")
+        self.assertTrue(any(l.startswith("CHANGE") and C.SWITCH_VARIABLE in l for l in lines))
+        self.assertEqual(gh.variables, {}, "plan never writes")
+        run(gh, "apply")
+        self.assertEqual(gh.variables, {C.SWITCH_VARIABLE: "true"})
+        before = list(gh.mutations)
+        run(gh, "apply")
+        self.assertEqual(gh.mutations, before, "idempotent")
+        gh.variables[C.SWITCH_VARIABLE] = "false"
+        run(gh, "apply")
+        self.assertEqual(gh.variables[C.SWITCH_VARIABLE], "true", "a wrong value is corrected, not duplicated")
+
+    def test_leftover_test_variables_are_flagged_but_never_deleted(self):
+        gh = FakeGh(secrets=C.REQUIRED_SECRETS)
+        gh.variables.update({"SIGNING_ENVIRONMENT": "test", "ATTESTATIONS": "off", "UNRELATED": "x"})
+        run(gh, "apply")
+        _, lines = run(gh, "verify")
+        stale = [l for l in lines if l.startswith("warn") and "unused by the release workflow" in l]
+        self.assertEqual(len(stale), 2)
+        self.assertEqual(set(gh.variables) & {"SIGNING_ENVIRONMENT", "ATTESTATIONS", "UNRELATED"}, {"SIGNING_ENVIRONMENT", "ATTESTATIONS", "UNRELATED"})
 
     def test_apply_creates_what_is_missing_and_a_second_apply_changes_nothing(self):
         gh = FakeGh(secrets=C.REQUIRED_SECRETS, codeowners=GOOD_CODEOWNERS, protection=PROTECTED)
@@ -137,6 +176,10 @@ class ConfigureRepositoryTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertTrue(any(l.startswith("MISSING") and "production signing secrets" in l for l in lines))
         gh.secrets = list(C.REQUIRED_SECRETS)
+        code, lines = run(gh, "verify")
+        self.assertEqual(code, 1, "the secrets are in, but the owner's switch is still off: not ready")
+        self.assertTrue(any(l.startswith("CHANGE") and C.SWITCH_VARIABLE in l for l in lines))
+        run(gh, "apply")
         code, lines = run(gh, "verify")
         self.assertEqual(code, 0, "\n".join(lines))
         self.assertTrue(any(l.startswith("warn") and "CODEOWNERS" in l for l in lines))
