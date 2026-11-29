@@ -1,7 +1,108 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 18:24:46 UTC",
+  "as_of": "2026-11-29 18:28:39 UTC",
   "rows": [
+    {
+      "number": 6281,
+      "title": "CI: בדיקת עיצוב רק לשינויי ה־PR והצפת כשלי Git",
+      "head": "2bdd22a97b7467c426fc98032b8406b62ede06e9",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        ".github/workflows/reporting_qa.yml",
+        "docs/plugin-sdk/spec.json",
+        "lib/app_scope/external_activation_service.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "test/app_scope/external_activation_service_test.dart",
+        "test/installer/download_assistant_linux_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart",
+        "test/installer/installer_scripts_test.dart",
+        "test/installer/release_packaging_test.dart",
+        "test/navigation/main_window_attached_book_reveal_test.dart",
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/release/update_packages_workflow_test.dart",
+        "test/settings/engine/settings_repository_all_keys_test.dart",
+        "tool/reporting_qa_changed_dart_files.sh",
+        "tool/signing/providers/openpgp.py",
+        "tool/signing/scripts/new_macos_identity.sh",
+        "tool/signing/tests/test_openpgp_paths.py",
+        "tool/signing/tests/test_release_signing.py",
+        "tool/signing/tests/test_workflow_wiring.py",
+        "tool/tests/test_reporting_qa_changed_dart_files.py"
+      ],
+      "checked_at": "2026-11-29 18:28:39 UTC"
+    },
+    {
+      "number": 6310,
+      "title": "היסטוריה: רענון כותרות לרשומות ישנות עם מספר שורה",
+      "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "docs/plugin-sdk/spec.json",
+        "lib/app_scope/external_activation_service.dart",
+        "lib/bookmarks/utils/bookmark_location.dart",
+        "lib/history/utils/history_location_resolver.dart",
+        "lib/history/view/history_screen.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "test/app_scope/external_activation_service_test.dart",
+        "test/find_ref/find_ref_personal_books_refresh_test.dart",
+        "test/history/history_location_resolver_test.dart",
+        "test/history/view/history_location_display_test.dart",
+        "test/installer/download_assistant_linux_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart",
+        "test/installer/installer_scripts_test.dart",
+        "test/installer/release_packaging_test.dart",
+        "test/navigation/main_window_attached_book_reveal_test.dart",
+        "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+        "test/printing/printing_screen_export_profile_test.dart",
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/release/update_packages_workflow_test.dart",
+        "test/settings/engine/settings_repository_all_keys_test.dart",
+        "tool/signing/providers/openpgp.py",
+        "tool/signing/scripts/new_macos_identity.sh",
+        "tool/signing/tests/test_openpgp_paths.py",
+        "tool/signing/tests/test_release_signing.py",
+        "tool/signing/tests/test_workflow_wiring.py"
+      ],
+      "checked_at": "2026-11-29 18:28:39 UTC"
+    },
+    {
+      "number": 6322,
+      "title": "חיפוש: שמירת קבוצות זמינה גם בסינון ובתיקיות (#2830)",
+      "head": "7376103f798b8f50b87b3099fdeea45d8748c38e",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "docs/plugin-sdk/spec.json",
+        "docs/screenshots/issue-2830/after.png",
+        "docs/screenshots/issue-2830/before.png",
+        "docs/screenshots/issue-2830/unfiltered.png",
+        "lib/app_scope/external_activation_service.dart",
+        "lib/search/view/search_scope_menu.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb",
+        "test/app_scope/external_activation_service_test.dart",
+        "test/installer/download_assistant_linux_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart",
+        "test/installer/installer_scripts_test.dart",
+        "test/installer/release_packaging_test.dart",
+        "test/navigation/main_window_attached_book_reveal_test.dart",
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/release/update_packages_workflow_test.dart",
+        "test/search/search_scope_menu_save_access_test.dart",
+        "test/search/search_scope_menu_saved_scope_undo_test.dart",
+        "test/search/search_scope_menu_saved_scopes_test.dart",
+        "test/settings/engine/settings_repository_all_keys_test.dart",
+        "tool/signing/providers/openpgp.py",
+        "tool/signing/scripts/new_macos_identity.sh",
+        "tool/signing/tests/test_openpgp_paths.py",
+        "tool/signing/tests/test_release_signing.py",
+        "tool/signing/tests/test_workflow_wiring.py"
+      ],
+      "checked_at": "2026-11-29 18:28:39 UTC"
+    },
     {
       "number": 6320,
       "title": "קורא: חיווי להפניות לצד הפסקה (#1620)",
@@ -290,41 +391,6 @@
         "tool/signing/tests/test_release_signing.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ]
-    },
-    {
-      "number": 6310,
-      "title": "היסטוריה: רענון כותרות לרשומות ישנות עם מספר שורה",
-      "head": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
-      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-      "files": [
-        "docs/plugin-sdk/spec.json",
-        "lib/app_scope/external_activation_service.dart",
-        "lib/bookmarks/utils/bookmark_location.dart",
-        "lib/history/utils/history_location_resolver.dart",
-        "lib/history/view/history_screen.dart",
-        "lib/settings/engine/settings_repository.dart",
-        "test/app_scope/external_activation_service_test.dart",
-        "test/find_ref/find_ref_personal_books_refresh_test.dart",
-        "test/history/history_location_resolver_test.dart",
-        "test/history/view/history_location_display_test.dart",
-        "test/installer/download_assistant_linux_workflow_test.dart",
-        "test/installer/download_assistant_macos_workflow_test.dart",
-        "test/installer/installer_scripts_test.dart",
-        "test/installer/release_packaging_test.dart",
-        "test/navigation/main_window_attached_book_reveal_test.dart",
-        "test/plugins/bridge/plugin_semantic_bridge_test.dart",
-        "test/printing/printing_screen_export_profile_test.dart",
-        "test/release/android_release_workflow_test.dart",
-        "test/release/release_draft_workflow_test.dart",
-        "test/release/update_packages_workflow_test.dart",
-        "test/settings/engine/settings_repository_all_keys_test.dart",
-        "tool/signing/providers/openpgp.py",
-        "tool/signing/scripts/new_macos_identity.sh",
-        "tool/signing/tests/test_openpgp_paths.py",
-        "tool/signing/tests/test_release_signing.py",
-        "tool/signing/tests/test_workflow_wiring.py"
-      ],
-      "checked_at": "2026-11-29 18:21:28 UTC"
     },
     {
       "number": 6309,
@@ -837,17 +903,6 @@
         "test/navigation/main_window_attached_book_reveal_test.dart",
         "test/plugins/services/plugin_settings_access_policy_test.dart",
         "test/settings/services/backup_service_test.dart"
-      ]
-    },
-    {
-      "number": 6281,
-      "title": "CI: בדיקת עיצוב רק לשינויי ה־PR והצפת כשלי Git",
-      "head": "d0a739ccd4616fc64efafdc7a1519dc4ff1d9d55",
-      "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-      "files": [
-        ".github/workflows/reporting_qa.yml",
-        "tool/reporting_qa_changed_dart_files.sh",
-        "tool/tests/test_reporting_qa_changed_dart_files.py"
       ]
     },
     {
@@ -2454,5 +2509,5 @@
     }
   ],
   "errors": [],
-  "full_inventory_as_of": "2026-11-29 18:17:05 UTC"
+  "full_inventory_as_of": "2026-11-29 18:27:52 UTC"
 }
