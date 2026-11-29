@@ -447,6 +447,17 @@ class PureChecksTest(unittest.TestCase):
         self.assertIn("split manifest describes", G.check_native_signatures([part1], other_whole, auth, splits=split)[0].message)
         self.assertTrue(G.check_native_signatures([part1], {}, auth, splits=split), "no evidence at all")
 
+    def test_a_split_manifest_copy_that_is_not_the_recorded_file_is_not_trusted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            manifest = directory / "otzaria-1.0-windows-full.exe.manifest.json"
+            manifest.write_text(json.dumps({"archive": "otzaria-1.0-windows-full.exe", "sha256": "8" * 64, "parts": []}))
+            recorded = {manifest.name: S.sha256_file(manifest)}
+            self.assertEqual(list(G.load_split_manifests([directory], recorded)), ["otzaria-1.0-windows-full.exe"])
+            manifest.write_text(json.dumps({"archive": "otzaria-1.0-windows-full.exe", "sha256": "0" * 64, "parts": []}))
+            self.assertEqual(G.load_split_manifests([directory], recorded), {}, "edited after it was recorded and attested")
+            self.assertEqual(G.load_split_manifests([directory], {}), {}, "a manifest the record does not list")
+
     def test_decide_escapes_annotation_injection(self):
         evil = G.Finding("x", "100% bad\n::error::forged line\r")
         allowed, lines = G.decide([evil], "enforce")
