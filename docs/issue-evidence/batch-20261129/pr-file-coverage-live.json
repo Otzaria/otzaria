@@ -1,11 +1,11 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 21:59:41 UTC",
+  "as_of": "2026-11-29 22:08:33 UTC",
   "rows": [
     {
       "number": 6348,
       "title": "גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308)",
-      "head": "6041926d58fd11fc6aaf005a691b722191b96c0b",
+      "head": "e55c1fb1d12a45686540de99efb5406472674153",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -49,6 +49,7 @@
         "test/text_book/view/selection/selected_text_drag_release_test.dart",
         "test/text_book/view/selection/selection_after_jump_test.dart",
         "test/text_book/view/selection/text_mark_link_range_test.dart",
+        "test/text_book/view/text_book_screen_actions_test.dart",
         "test/text_book/view/text_book_title_overflow_test.dart",
         "tool/signing/linux/sign_rpm.sh",
         "tool/signing/providers/openpgp.py",
@@ -58,12 +59,12 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 21:43:58 UTC"
+      "checked_at": "2026-11-29 22:08:33 UTC"
     },
     {
       "number": 6347,
       "title": "ייצוא PDF לתיקיות מאושרות במצב סייפר (#3200)",
-      "head": "2f2731b2c31efbe4d9b7226c92a0920317c8a1df",
+      "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -108,7 +109,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 21:59:41 UTC"
+      "checked_at": "2026-11-29 22:08:33 UTC"
     },
     {
       "number": 6344,
@@ -130,7 +131,7 @@
     {
       "number": 6341,
       "title": "קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318)",
-      "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d",
+      "head": "92f1445138a611cb294dfdc1c29da1ec1570437f",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -171,6 +172,7 @@
         "test/release/update_packages_workflow_test.dart",
         "test/settings/engine/settings_repository_all_keys_test.dart",
         "test/settings/tab_commentary_font_settings_test.dart",
+        "test/tabs/bloc/tabs_bloc_test.dart",
         "test/tabs/reading_screen_move_tab_state_test.dart",
         "test/tabs/reading_screen_notes_bloc_per_pane_test.dart",
         "test/tabs/reading_screen_offscreen_tab_open_test.dart",
@@ -188,9 +190,10 @@
         "tool/signing/tests/test_openpgp_paths.py",
         "tool/signing/tests/test_release_signing.py",
         "tool/signing/tests/test_rpm_verification_status.py",
-        "tool/signing/tests/test_workflow_wiring.py"
+        "tool/signing/tests/test_workflow_wiring.py",
+        "tool/ui_lint/baseline.json"
       ],
-      "checked_at": "2026-11-29 21:43:58 UTC"
+      "checked_at": "2026-11-29 22:08:33 UTC"
     },
     {
       "number": 6338,
