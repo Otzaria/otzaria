@@ -9,10 +9,13 @@ import 'package:seforim_library_updater/seforim_library_updater.dart'
 const int sqliteBusyCode = 5;
 
 /// האם [error] (או הסיבה שהוא עוטף) הוא SQLITE_BUSY.
-bool isSqliteBusy(Object? error) => switch (error) {
-  sqlite3.SqliteException(:final resultCode) => resultCode == sqliteBusyCode,
-  PatchApplyException(:final cause?) => isSqliteBusy(cause),
-  _ => false,
+bool isSqliteBusy(Object? error) => sqliteBusyCause(error) != null;
+
+/// שגיאת הנעילה של SQLite גם כשהיא עטופה בשגיאת החלת דלתא.
+sqlite3.SqliteException? sqliteBusyCause(Object? error) => switch (error) {
+  sqlite3.SqliteException(resultCode: sqliteBusyCode) => error,
+  PatchApplyException(:final cause?) => sqliteBusyCause(cause),
+  _ => null,
 };
 
 /// תיאור שגיאת SQLite ללוג: הקודים וההודעה ושם הפעולה, והשאילתה מקוצרת.

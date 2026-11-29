@@ -144,6 +144,9 @@ class _GatedRepository implements FindRefRepository {
 }
 
 class _FakeHost implements FindRefDialogHost {
+  _FakeHost({this.deepLinkResult});
+
+  final Future<bool>? deepLinkResult;
   final List<String> deepLinks = [];
   final List<String> textSearches = [];
 
@@ -151,7 +154,8 @@ class _FakeHost implements FindRefDialogHost {
   Future<bool> handleDeepLink(String uri) async {
     deepLinks.add(uri);
     // false: הדיאלוג לא ינסה לסגור את עצמו, והבדיקה נשארת על המסך.
-    return false;
+    final result = deepLinkResult;
+    return result == null ? false : await result;
   }
 
   @override
@@ -910,14 +914,41 @@ void main() {
     final host = _FakeHost();
     await _pumpDialog(tester, host: host);
 
-    await tester.enterText(
-      find.byType(TextField),
-      'kitveihakodeshapp://book/abc',
-    );
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pump(_pastDebounce);
+    for (final id in ['abc', '%F9']) {
+      await tester.enterText(
+        find.byType(TextField),
+        'kitveihakodeshapp://book/$id',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump(_pastDebounce);
+      expect(tester.takeException(), isNull);
+    }
 
     expect(host.deepLinks, isEmpty);
+  });
+
+  testWidgets('פתיחת קישור כתבי הקודש מונעת כפל פתיחות וסגירת מסך אחר', (
+    tester,
+  ) async {
+    final completed = Completer<bool>();
+    final host = _FakeHost(deepLinkResult: completed.future);
+    await _pumpDialog(tester, host: host);
+    const link = 'kitveihakodeshapp://book/78?index=55';
+    await tester.enterText(find.byType(TextField), link);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    field.onSubmitted!(link);
+    field.onSubmitted!(link);
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push<void>(
+      MaterialPageRoute<void>(builder: (_) => const Text('מסך חדש')),
+    );
+    await tester.pumpAndSettle();
+    completed.complete(true);
+    await tester.pumpAndSettle();
+
+    expect(host.deepLinks, ['otzaria://open/book/78?index=55']);
+    expect(find.text('מסך חדש'), findsOneWidget);
   });
 
   testWidgets('"פתח חיפוש טקסט" עובר דרך המסך הראשי ולא סוגר בעצמו', (

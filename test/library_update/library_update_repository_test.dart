@@ -1950,6 +1950,7 @@ void main() {
       Map<String, String>? patches,
       LibraryRuntimeRefreshService? refreshService,
       LibraryUpdateLockPolicy lockPolicy = fastLocks,
+      Future<void> Function()? sqliteTempDirectoryInitializer,
     }) => LibraryUpdateRepository(
       fullDbSizeProbe: (_) async => null,
       discovery: _unusedDiscovery(),
@@ -1963,6 +1964,7 @@ void main() {
       nowTimestamp: () => '2026-11-28T00:00:00Z',
       lockPolicy: lockPolicy,
       applierProvider: applier == null ? null : () async => applier,
+      sqliteTempDirectoryInitializer: sqliteTempDirectoryInitializer,
     );
 
     Future<String> readLog() async {
@@ -1971,11 +1973,52 @@ void main() {
       return file.existsSync() ? file.readAsStringSync() : '';
     }
 
-    Matcher busyException(String stage) =>
-        isA<LibraryUpdateDatabaseBusyException>()
-            .having((e) => e.stage, 'stage', stage)
-            .having((e) => e.primaryCode, 'primaryCode', 5)
-            .having((e) => e.cause, 'cause', isA<sqlite3.SqliteException>());
+    TypeMatcher<LibraryUpdateDatabaseBusyException> busyException(
+      String stage,
+    ) => isA<LibraryUpdateDatabaseBusyException>()
+        .having((e) => e.stage, 'stage', stage)
+        .having((e) => e.primaryCode, 'primaryCode', 5)
+        .having((e) => e.cause, 'cause', isA<sqlite3.SqliteException>());
+
+    test('ביטול אחרי תחילת ההכנות עוצר עדכון גם כשה-WAL זמין', () async {
+      var cancelled = false;
+      final repository = buildRepository(
+        sqliteTempDirectoryInitializer: () async => cancelled = true,
+      );
+
+      await expectLater(
+        repository.applyDeltaPlan(plan, isCancelled: () => cancelled),
+        throwsA(isA<PatchDownloadCancelled>()),
+      );
+
+      expect(const LocalDbVersionReader().read(dbPath).dbVersion, 1);
+      expect(SqliteDataProvider.instance.isClosedForExternalWrite, isFalse);
+      expect(_journalMode(dbPath), 'delete');
+    });
+
+    test('נעילה במסד הדלתא שומרת את קוד SQLite בלי לרשום נתיב', () async {
+      final writer = sqlite3.sqlite3.open(patchPath)
+        ..execute('BEGIN EXCLUSIVE');
+      try {
+        await expectLater(
+          buildRepository().applyDeltaPlan(plan),
+          throwsA(
+            busyException('apply').having(
+              (error) => error.extendedCode,
+              'extendedCode',
+              sqliteBusyCode,
+            ),
+          ),
+        );
+        expect(const LocalDbVersionReader().read(dbPath).dbVersion, 1);
+        expect(File(patchPath).existsSync(), isTrue);
+        final log = await readLog();
+        expect(log, contains('Library Update: database busy'));
+        expect(log, isNot(contains(patchPath)));
+      } finally {
+        writer.close();
+      }
+    });
 
     test(
       'חיבור לא מנוהל נועל: שגיאה ייעודית לפני כל שינוי, ה-patch נשמר '
