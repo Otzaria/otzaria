@@ -661,15 +661,17 @@ class _TextBookBloc extends Bloc<TextBookEvent, TextBookState>
     on<TextBookEvent>((event, emit) {
       final current = loaded;
       if (event is SelectHeadingSection) {
+        final index = event.index;
+        if (index == null) return;
         final section = headingSectionRange(
           tableOfContents: current.tableOfContents,
           content: current.content,
-          index: event.index,
+          index: index,
         );
         if (section != null) {
           emit(
             current.copyWith(
-              selectedIndex: event.index,
+              selectedIndex: index,
               selectedIndices: {
                 for (var i = section.start; i <= section.end; i++) i,
               },
