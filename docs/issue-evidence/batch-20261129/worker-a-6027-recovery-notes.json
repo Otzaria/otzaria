@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29T20:19:00Z",
+  "recorded_at": "2026-11-29 21:11 UTC",
   "status": "6298 Ready after final-head CI; 5272 full-source/ID/link/version regression WIP under review; then functional 5639 option and 4453.",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -781,10 +781,10 @@
     "next": "Do not publish duplicate; WIP remains archived."
   },
   "active_next_pr": {
-    "number": 6333,
-    "issue": 6237,
-    "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
-    "status": "draft_ci_running"
+    "issue": 3200,
+    "status": "backed_wip_pending_ui_review_before_draft",
+    "head": "f6f15e9d3eae59f8dd5e2b31eec83b771635ba05",
+    "branch": "codex/wip-3200-approved-pdf-folders"
   },
   "next_investigation": {
     "issue": 3200,
@@ -981,7 +981,9 @@
     6234,
     6235,
     6236,
-    6237
+    6237,
+    6339,
+    6340
   ],
   "followup_queue": [
     5826,
@@ -3198,11 +3200,10 @@
       "releaseDependency": "Website deployed and app support available before data publication"
     },
     "app": {
-      "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
-      "tree": "7c57b682a0207fd086edc95ee07da8f17f477d5f",
+      "head": "94d66a451692734bc421b70deb818d060600dbe5",
       "branch": "codex/6237-geonim-era",
       "base": "e464da68852c41ddd78efb40a78596de821b0427",
-      "status": "draft_ci_repair_prepared",
+      "status": "ready_open_unmerged",
       "newTests": 23,
       "productionPaths": [
         "lib/services/commentary_service.dart",
@@ -3229,128 +3230,6 @@
         "test/library/view/library_topics_chips_test.dart"
       ],
       "review": "B production/chip and C fixtures completed clean before publication; current repair reviewed B/C.",
-      "entries": [
-        {
-          "path": "lib/services/commentary_service.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "dbb26b528b61d6e99a8f3e4cee165cb2eca963ed"
-        },
-        {
-          "path": "lib/utils/text/text_manipulation.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "c9849f651622ca8173972cc58386d833d3abfc55"
-        },
-        {
-          "path": "lib/book_common/utils/commentator_group_builder.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "b32ef0e50401d87ea589ee0bfdcf06d1616dcd4e"
-        },
-        {
-          "path": "lib/widgets/lists/commentators_selection_panel.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "556b6b11f3d63af1d174aae26b9b3d3c7ad7dd2f"
-        },
-        {
-          "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "8355387a38d016c45287408fc830163e02e7c200"
-        },
-        {
-          "path": "lib/user_content_import/models/user_import_models.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "1c5f98e3e374e200a85b409ffac94bf9dac97f47"
-        },
-        {
-          "path": "lib/find_ref/repository/reference_books_cache.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "dda93ad96ca57d9f11a78ae4cf8de6704179966b"
-        },
-        {
-          "path": "lib/find_ref/repository/find_ref_repository.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "eba119a73d0ff37b49cec65212e701cee4229f67"
-        },
-        {
-          "path": "test/utils/split_by_era_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "c904b5fb5c912f1bf926768f1e6c41970bf1f6b3"
-        },
-        {
-          "path": "test/book_common/utils/commentator_group_builder_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "998da35ad3b0a082e3d65790ea9d64686c582e61"
-        },
-        {
-          "path": "test/find_ref/reference_books_cache_era_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "f16ba103e44d078c434c290c4d453daba2eddc52"
-        },
-        {
-          "path": "test/user_content_import/user_import_parser_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "65aad072412a5d080f4512ea9682ab889153c4b9"
-        },
-        {
-          "path": "test/services/geonim_era_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "edbb8c944db4339248feb3ebbe890f611ee5f705"
-        },
-        {
-          "path": "test/widgets/lists/geonim_selection_panel_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "fc875afe7a1243155307c8c6e1d0d8de54e5b2e6"
-        },
-        {
-          "path": "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "24bc3953c7025e658a7448fc9edb47a3dca1b1fc"
-        },
-        {
-          "path": "test/find_ref/find_ref_repository_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "70368c06f2829bcd433fca7841288d5db7bb4deb"
-        },
-        {
-          "path": "test/data/cache/generation_cache_warm_up_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "0e2b2ad367f992b344d70676aef0ede01329066d"
-        },
-        {
-          "path": "test/indexing/utils/book_facet_metadata_cache_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "0d6df94ae983444a6516fcff29c37b371898f069"
-        },
-        {
-          "path": "lib/library/view/library_browser.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "d4d5c6fd8352be0f326ae53d4859752de2e63189"
-        },
-        {
-          "path": "test/library/view/library_topics_chips_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "90bcfa141a8468d67f098392f4129755824a49d3"
-        }
-      ],
       "support": "f571a5e93806ed4715e2df907a43a04f400abed2",
       "number": 6333,
       "reviews": {
@@ -3361,7 +3240,7 @@
         "localExecution": false
       },
       "ciRecovery": {
-        "status": "candidate_prepared_waiting_remaining_flutter_jobs",
+        "status": "completed",
         "pr": 6333,
         "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
         "flutterRun": 46302986501,
@@ -3441,12 +3320,414 @@
           "fixture": "test/search/search_scope_menu_saved_scopes_test.dart",
           "peerReview": "C clean, read only",
           "localExecution": false
-        }
+        },
+        "finalHead": "94d66a451692734bc421b70deb818d060600dbe5",
+        "finalCi": {
+          "head": "94d66a451692734bc421b70deb818d060600dbe5",
+          "flutterRun": 46307816769,
+          "qaRun": 46307816752,
+          "qaJob": 141487141191,
+          "checks": {
+            "total": 44,
+            "success": 39,
+            "skipped": 5
+          },
+          "workflows": {
+            "total": 10,
+            "success": 9,
+            "skipped": 1
+          },
+          "featurePasses": [
+            {
+              "jobId": 141487235062,
+              "line": "2026-11-29T20:45:44.2118256Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_repository_test.dart: FindRef — מצב era (דור + נושא) \"גאונים אמונות\" ו-\"אמונות גאונים\" מזהים את הדור החדש"
+            },
+            {
+              "jobId": 141487235062,
+              "line": "2026-11-29T20:45:44.2119742Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_repository_test.dart: FindRef — מצב era (דור + נושא) גאונים ללא נושא נשאר במסלול הכותרת הרגיל"
+            },
+            {
+              "jobId": 141487235062,
+              "line": "2026-11-29T20:45:53.9744131Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/reference_books_cache_era_test.dart: גאונים מזוהים לפי מקטע הנתיב ולא לפי כותרת הספר"
+            },
+            {
+              "jobId": 141487235062,
+              "line": "2026-11-29T20:45:53.9769328Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/reference_books_cache_era_test.dart: עדכון קטלוג מוציא ספר מראשונים ומכניס אותו לגאונים"
+            },
+            {
+              "jobId": 141487235062,
+              "line": "2026-11-29T20:54:03.3216445Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart: commentary switching places geonim before rishonim"
+            },
+            {
+              "jobId": 141487235062,
+              "line": "2026-11-29T20:55:59.2937414Z ✅ /home/runner/work/otzaria/otzaria/test/user_content_import/user_import_parser_test.dart: דור הגאונים בייבוא אישי מקבל דור עצמאי ומשמר את זהות הספר והמחבר"
+            },
+            {
+              "jobId": 141487235062,
+              "line": "2026-11-29T20:55:59.2963864Z ✅ /home/runner/work/otzaria/otzaria/test/user_content_import/user_import_parser_test.dart: דור הגאונים בייבוא אישי דור דומה שלא הוגדר אינו מתקבל כגאונים"
+            },
+            {
+              "jobId": 141487235062,
+              "line": "2026-11-29T20:57:07.2033559Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: קבוצת הגאונים נבחרת ונשמרת: 360.0/TextDirection.rtl"
+            },
+            {
+              "jobId": 141487235062,
+              "line": "2026-11-29T20:57:07.5217369Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: קבוצת הגאונים נבחרת ונשמרת: 360.0/TextDirection.ltr"
+            },
+            {
+              "jobId": 141487235062,
+              "line": "2026-11-29T20:57:07.7938988Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: קבוצת הגאונים נבחרת ונשמרת: 1600.0/TextDirection.rtl"
+            },
+            {
+              "jobId": 141487235062,
+              "line": "2026-11-29T20:57:08.0594265Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: קבוצת הגאונים נבחרת ונשמרת: 1600.0/TextDirection.ltr"
+            },
+            {
+              "jobId": 141487235062,
+              "line": "2026-11-29T20:57:08.3425332Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: סינון סוג אינו בוחר גאונים שהוסתרו"
+            },
+            {
+              "jobId": 141487235062,
+              "line": "2026-11-29T20:57:09.3821544Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: חיפוש מצמצם את קבוצת הגאונים בלי למחוק בחירה אחרת"
+            },
+            {
+              "jobId": 141487235116,
+              "line": "2026-11-29T20:44:13.4660069Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data/cache/generation_cache_warm_up_test.dart: שמות הדורות ממופים לסדר החיפוש בכל מקור בנפרד"
+            },
+            {
+              "jobId": 141487235116,
+              "line": "2026-11-29T20:48:51.9725098Z ✅ /home/runner/work/otzaria/otzaria/test/services/geonim_era_test.dart: גאונים מזוהים בשם קבוע בין חז\"ל לראשונים"
+            },
+            {
+              "jobId": 141487235116,
+              "line": "2026-11-29T20:48:51.9779296Z ✅ /home/runner/work/otzaria/otzaria/test/services/geonim_era_test.dart: קבוצות הקישורים מסודרות לפי הדור והערות נשארות עם הבסיס"
+            },
+            {
+              "jobId": 141487235125,
+              "line": "2026-11-29T20:43:28.9915318Z ✅ /home/runner/work/otzaria/otzaria/test/book_common/utils/commentator_group_builder_test.dart: גאונים נשארים בקבוצה עצמאית בין חז\"ל לראשונים"
+            },
+            {
+              "jobId": 141487235125,
+              "line": "2026-11-29T20:43:28.9931254Z ✅ /home/runner/work/otzaria/otzaria/test/book_common/utils/commentator_group_builder_test.dart: הקדמת בסיס ועיגון הערות נשמרים גם בקבוצת הגאונים"
+            },
+            {
+              "jobId": 141487235125,
+              "line": "2026-11-29T20:46:07.1479263Z ✅ /home/runner/work/otzaria/otzaria/test/library/view/library_topics_chips_test.dart: גאונים מופיעים לפני ראשונים ומסננים לפי שיוך הספר"
+            },
+            {
+              "jobId": 141487235125,
+              "line": "2026-11-29T20:55:07.7649404Z ✅ /home/runner/work/otzaria/otzaria/test/utils/split_by_era_test.dart: גאונים הם דור עצמאי לפי הנתונים, ולא לפי שם הספר"
+            },
+            {
+              "jobId": 141487235125,
+              "line": "2026-11-29T20:55:07.7914989Z ✅ /home/runner/work/otzaria/otzaria/test/utils/split_by_era_test.dart: סינון דור מקבל גאונים ומסרב לשיוך ראשונים הישן"
+            },
+            {
+              "jobId": 141487235125,
+              "line": "2026-11-29T20:55:07.8260346Z ✅ /home/runner/work/otzaria/otzaria/test/utils/split_by_era_test.dart: טעינה חוזרת לאחר עדכון הקטלוג מעבירה ספר לגאונים"
+            },
+            {
+              "jobId": 141487235137,
+              "line": "2026-11-29T20:47:10.1416366Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/indexing/utils/book_facet_metadata_cache_test.dart: עדכון דור מהקטלוג מחליף את facet התקופה בלי לשנות מחבר"
+            }
+          ],
+          "featureTests": 23,
+          "featureTestsPassedBeforeRetry": true,
+          "retry": {
+            "jobId": 141487235137,
+            "file": "test/pdf_book/pdf_personal_note_viewer_test.dart",
+            "line": 364,
+            "expected": 0.45,
+            "actual": 0.35,
+            "outcome": "Single test passed in built-in retry; no manual rerun."
+          },
+          "qa": {
+            "tests": 846,
+            "skipped": 1,
+            "additional": [
+              4,
+              5
+            ],
+            "formattedFiles": 36,
+            "formatChanges": 0
+          },
+          "externalHeadPreserved": true,
+          "localExecution": false
+        },
+        "externalEditsPreserved": [
+          "e92f482ab6445353439327bf3a260b8c1fbbf78e",
+          "94d66a451692734bc421b70deb818d060600dbe5"
+        ],
+        "mergedRepair": "c7e10a3acb70e486c16015833710327406b7c0b5",
+        "finalFormatterOnlyDelta": {
+          "blob": "d934c6f065b083bfea10986d51c87244787fe731",
+          "reviewer": "B",
+          "description": "one blank line between package and relative import groups"
+        },
+        "priorRunCancelled": "c7 Flutter run46306081327 cancelled by external94 update; not classified as new failure."
+      },
+      "originalPublication": {
+        "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
+        "tree": "7c57b682a0207fd086edc95ee07da8f17f477d5f",
+        "entries": [
+          {
+            "path": "lib/services/commentary_service.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "dbb26b528b61d6e99a8f3e4cee165cb2eca963ed"
+          },
+          {
+            "path": "lib/utils/text/text_manipulation.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "c9849f651622ca8173972cc58386d833d3abfc55"
+          },
+          {
+            "path": "lib/book_common/utils/commentator_group_builder.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "b32ef0e50401d87ea589ee0bfdcf06d1616dcd4e"
+          },
+          {
+            "path": "lib/widgets/lists/commentators_selection_panel.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "556b6b11f3d63af1d174aae26b9b3d3c7ad7dd2f"
+          },
+          {
+            "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "8355387a38d016c45287408fc830163e02e7c200"
+          },
+          {
+            "path": "lib/user_content_import/models/user_import_models.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "1c5f98e3e374e200a85b409ffac94bf9dac97f47"
+          },
+          {
+            "path": "lib/find_ref/repository/reference_books_cache.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "dda93ad96ca57d9f11a78ae4cf8de6704179966b"
+          },
+          {
+            "path": "lib/find_ref/repository/find_ref_repository.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "eba119a73d0ff37b49cec65212e701cee4229f67"
+          },
+          {
+            "path": "test/utils/split_by_era_test.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "c904b5fb5c912f1bf926768f1e6c41970bf1f6b3"
+          },
+          {
+            "path": "test/book_common/utils/commentator_group_builder_test.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "998da35ad3b0a082e3d65790ea9d64686c582e61"
+          },
+          {
+            "path": "test/find_ref/reference_books_cache_era_test.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "f16ba103e44d078c434c290c4d453daba2eddc52"
+          },
+          {
+            "path": "test/user_content_import/user_import_parser_test.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "65aad072412a5d080f4512ea9682ab889153c4b9"
+          },
+          {
+            "path": "test/services/geonim_era_test.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "edbb8c944db4339248feb3ebbe890f611ee5f705"
+          },
+          {
+            "path": "test/widgets/lists/geonim_selection_panel_test.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "fc875afe7a1243155307c8c6e1d0d8de54e5b2e6"
+          },
+          {
+            "path": "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "24bc3953c7025e658a7448fc9edb47a3dca1b1fc"
+          },
+          {
+            "path": "test/find_ref/find_ref_repository_test.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "70368c06f2829bcd433fca7841288d5db7bb4deb"
+          },
+          {
+            "path": "test/data/cache/generation_cache_warm_up_test.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "0e2b2ad367f992b344d70676aef0ede01329066d"
+          },
+          {
+            "path": "test/indexing/utils/book_facet_metadata_cache_test.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "0d6df94ae983444a6516fcff29c37b371898f069"
+          },
+          {
+            "path": "lib/library/view/library_browser.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "d4d5c6fd8352be0f326ae53d4859752de2e63189"
+          },
+          {
+            "path": "test/library/view/library_topics_chips_test.dart",
+            "mode": "100644",
+            "type": "blob",
+            "sha": "90bcfa141a8468d67f098392f4129755824a49d3"
+          }
+        ]
+      },
+      "finalCi": {
+        "head": "94d66a451692734bc421b70deb818d060600dbe5",
+        "flutterRun": 46307816769,
+        "qaRun": 46307816752,
+        "qaJob": 141487141191,
+        "checks": {
+          "total": 44,
+          "success": 39,
+          "skipped": 5
+        },
+        "workflows": {
+          "total": 10,
+          "success": 9,
+          "skipped": 1
+        },
+        "featurePasses": [
+          {
+            "jobId": 141487235062,
+            "line": "2026-11-29T20:45:44.2118256Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_repository_test.dart: FindRef — מצב era (דור + נושא) \"גאונים אמונות\" ו-\"אמונות גאונים\" מזהים את הדור החדש"
+          },
+          {
+            "jobId": 141487235062,
+            "line": "2026-11-29T20:45:44.2119742Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_repository_test.dart: FindRef — מצב era (דור + נושא) גאונים ללא נושא נשאר במסלול הכותרת הרגיל"
+          },
+          {
+            "jobId": 141487235062,
+            "line": "2026-11-29T20:45:53.9744131Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/reference_books_cache_era_test.dart: גאונים מזוהים לפי מקטע הנתיב ולא לפי כותרת הספר"
+          },
+          {
+            "jobId": 141487235062,
+            "line": "2026-11-29T20:45:53.9769328Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/reference_books_cache_era_test.dart: עדכון קטלוג מוציא ספר מראשונים ומכניס אותו לגאונים"
+          },
+          {
+            "jobId": 141487235062,
+            "line": "2026-11-29T20:54:03.3216445Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart: commentary switching places geonim before rishonim"
+          },
+          {
+            "jobId": 141487235062,
+            "line": "2026-11-29T20:55:59.2937414Z ✅ /home/runner/work/otzaria/otzaria/test/user_content_import/user_import_parser_test.dart: דור הגאונים בייבוא אישי מקבל דור עצמאי ומשמר את זהות הספר והמחבר"
+          },
+          {
+            "jobId": 141487235062,
+            "line": "2026-11-29T20:55:59.2963864Z ✅ /home/runner/work/otzaria/otzaria/test/user_content_import/user_import_parser_test.dart: דור הגאונים בייבוא אישי דור דומה שלא הוגדר אינו מתקבל כגאונים"
+          },
+          {
+            "jobId": 141487235062,
+            "line": "2026-11-29T20:57:07.2033559Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: קבוצת הגאונים נבחרת ונשמרת: 360.0/TextDirection.rtl"
+          },
+          {
+            "jobId": 141487235062,
+            "line": "2026-11-29T20:57:07.5217369Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: קבוצת הגאונים נבחרת ונשמרת: 360.0/TextDirection.ltr"
+          },
+          {
+            "jobId": 141487235062,
+            "line": "2026-11-29T20:57:07.7938988Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: קבוצת הגאונים נבחרת ונשמרת: 1600.0/TextDirection.rtl"
+          },
+          {
+            "jobId": 141487235062,
+            "line": "2026-11-29T20:57:08.0594265Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: קבוצת הגאונים נבחרת ונשמרת: 1600.0/TextDirection.ltr"
+          },
+          {
+            "jobId": 141487235062,
+            "line": "2026-11-29T20:57:08.3425332Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: סינון סוג אינו בוחר גאונים שהוסתרו"
+          },
+          {
+            "jobId": 141487235062,
+            "line": "2026-11-29T20:57:09.3821544Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: חיפוש מצמצם את קבוצת הגאונים בלי למחוק בחירה אחרת"
+          },
+          {
+            "jobId": 141487235116,
+            "line": "2026-11-29T20:44:13.4660069Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data/cache/generation_cache_warm_up_test.dart: שמות הדורות ממופים לסדר החיפוש בכל מקור בנפרד"
+          },
+          {
+            "jobId": 141487235116,
+            "line": "2026-11-29T20:48:51.9725098Z ✅ /home/runner/work/otzaria/otzaria/test/services/geonim_era_test.dart: גאונים מזוהים בשם קבוע בין חז\"ל לראשונים"
+          },
+          {
+            "jobId": 141487235116,
+            "line": "2026-11-29T20:48:51.9779296Z ✅ /home/runner/work/otzaria/otzaria/test/services/geonim_era_test.dart: קבוצות הקישורים מסודרות לפי הדור והערות נשארות עם הבסיס"
+          },
+          {
+            "jobId": 141487235125,
+            "line": "2026-11-29T20:43:28.9915318Z ✅ /home/runner/work/otzaria/otzaria/test/book_common/utils/commentator_group_builder_test.dart: גאונים נשארים בקבוצה עצמאית בין חז\"ל לראשונים"
+          },
+          {
+            "jobId": 141487235125,
+            "line": "2026-11-29T20:43:28.9931254Z ✅ /home/runner/work/otzaria/otzaria/test/book_common/utils/commentator_group_builder_test.dart: הקדמת בסיס ועיגון הערות נשמרים גם בקבוצת הגאונים"
+          },
+          {
+            "jobId": 141487235125,
+            "line": "2026-11-29T20:46:07.1479263Z ✅ /home/runner/work/otzaria/otzaria/test/library/view/library_topics_chips_test.dart: גאונים מופיעים לפני ראשונים ומסננים לפי שיוך הספר"
+          },
+          {
+            "jobId": 141487235125,
+            "line": "2026-11-29T20:55:07.7649404Z ✅ /home/runner/work/otzaria/otzaria/test/utils/split_by_era_test.dart: גאונים הם דור עצמאי לפי הנתונים, ולא לפי שם הספר"
+          },
+          {
+            "jobId": 141487235125,
+            "line": "2026-11-29T20:55:07.7914989Z ✅ /home/runner/work/otzaria/otzaria/test/utils/split_by_era_test.dart: סינון דור מקבל גאונים ומסרב לשיוך ראשונים הישן"
+          },
+          {
+            "jobId": 141487235125,
+            "line": "2026-11-29T20:55:07.8260346Z ✅ /home/runner/work/otzaria/otzaria/test/utils/split_by_era_test.dart: טעינה חוזרת לאחר עדכון הקטלוג מעבירה ספר לגאונים"
+          },
+          {
+            "jobId": 141487235137,
+            "line": "2026-11-29T20:47:10.1416366Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/indexing/utils/book_facet_metadata_cache_test.dart: עדכון דור מהקטלוג מחליף את facet התקופה בלי לשנות מחבר"
+          }
+        ],
+        "featureTests": 23,
+        "featureTestsPassedBeforeRetry": true,
+        "retry": {
+          "jobId": 141487235137,
+          "file": "test/pdf_book/pdf_personal_note_viewer_test.dart",
+          "line": 364,
+          "expected": 0.45,
+          "actual": 0.35,
+          "outcome": "Single test passed in built-in retry; no manual rerun."
+        },
+        "qa": {
+          "tests": 846,
+          "skipped": 1,
+          "additional": [
+            4,
+            5
+          ],
+          "formattedFiles": 36,
+          "formatChanges": 0
+        },
+        "externalHeadPreserved": true,
+        "localExecution": false
       }
     }
   },
   "geonim_ci_recovery": {
-    "status": "candidate_prepared_waiting_remaining_flutter_jobs",
+    "status": "completed",
     "pr": 6333,
     "head": "58925fc5026c2a9c1531d945a7bdf71f47d6cf48",
     "flutterRun": 46302986501,
@@ -3526,7 +3807,151 @@
       "fixture": "test/search/search_scope_menu_saved_scopes_test.dart",
       "peerReview": "C clean, read only",
       "localExecution": false
-    }
+    },
+    "finalHead": "94d66a451692734bc421b70deb818d060600dbe5",
+    "finalCi": {
+      "head": "94d66a451692734bc421b70deb818d060600dbe5",
+      "flutterRun": 46307816769,
+      "qaRun": 46307816752,
+      "qaJob": 141487141191,
+      "checks": {
+        "total": 44,
+        "success": 39,
+        "skipped": 5
+      },
+      "workflows": {
+        "total": 10,
+        "success": 9,
+        "skipped": 1
+      },
+      "featurePasses": [
+        {
+          "jobId": 141487235062,
+          "line": "2026-11-29T20:45:44.2118256Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_repository_test.dart: FindRef — מצב era (דור + נושא) \"גאונים אמונות\" ו-\"אמונות גאונים\" מזהים את הדור החדש"
+        },
+        {
+          "jobId": 141487235062,
+          "line": "2026-11-29T20:45:44.2119742Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_repository_test.dart: FindRef — מצב era (דור + נושא) גאונים ללא נושא נשאר במסלול הכותרת הרגיל"
+        },
+        {
+          "jobId": 141487235062,
+          "line": "2026-11-29T20:45:53.9744131Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/reference_books_cache_era_test.dart: גאונים מזוהים לפי מקטע הנתיב ולא לפי כותרת הספר"
+        },
+        {
+          "jobId": 141487235062,
+          "line": "2026-11-29T20:45:53.9769328Z ✅ /home/runner/work/otzaria/otzaria/test/find_ref/reference_books_cache_era_test.dart: עדכון קטלוג מוציא ספר מראשונים ומכניס אותו לגאונים"
+        },
+        {
+          "jobId": 141487235062,
+          "line": "2026-11-29T20:54:03.3216445Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart: commentary switching places geonim before rishonim"
+        },
+        {
+          "jobId": 141487235062,
+          "line": "2026-11-29T20:55:59.2937414Z ✅ /home/runner/work/otzaria/otzaria/test/user_content_import/user_import_parser_test.dart: דור הגאונים בייבוא אישי מקבל דור עצמאי ומשמר את זהות הספר והמחבר"
+        },
+        {
+          "jobId": 141487235062,
+          "line": "2026-11-29T20:55:59.2963864Z ✅ /home/runner/work/otzaria/otzaria/test/user_content_import/user_import_parser_test.dart: דור הגאונים בייבוא אישי דור דומה שלא הוגדר אינו מתקבל כגאונים"
+        },
+        {
+          "jobId": 141487235062,
+          "line": "2026-11-29T20:57:07.2033559Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: קבוצת הגאונים נבחרת ונשמרת: 360.0/TextDirection.rtl"
+        },
+        {
+          "jobId": 141487235062,
+          "line": "2026-11-29T20:57:07.5217369Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: קבוצת הגאונים נבחרת ונשמרת: 360.0/TextDirection.ltr"
+        },
+        {
+          "jobId": 141487235062,
+          "line": "2026-11-29T20:57:07.7938988Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: קבוצת הגאונים נבחרת ונשמרת: 1600.0/TextDirection.rtl"
+        },
+        {
+          "jobId": 141487235062,
+          "line": "2026-11-29T20:57:08.0594265Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: קבוצת הגאונים נבחרת ונשמרת: 1600.0/TextDirection.ltr"
+        },
+        {
+          "jobId": 141487235062,
+          "line": "2026-11-29T20:57:08.3425332Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: סינון סוג אינו בוחר גאונים שהוסתרו"
+        },
+        {
+          "jobId": 141487235062,
+          "line": "2026-11-29T20:57:09.3821544Z ✅ /home/runner/work/otzaria/otzaria/test/widgets/lists/geonim_selection_panel_test.dart: חיפוש מצמצם את קבוצת הגאונים בלי למחוק בחירה אחרת"
+        },
+        {
+          "jobId": 141487235116,
+          "line": "2026-11-29T20:44:13.4660069Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data/cache/generation_cache_warm_up_test.dart: שמות הדורות ממופים לסדר החיפוש בכל מקור בנפרד"
+        },
+        {
+          "jobId": 141487235116,
+          "line": "2026-11-29T20:48:51.9725098Z ✅ /home/runner/work/otzaria/otzaria/test/services/geonim_era_test.dart: גאונים מזוהים בשם קבוע בין חז\"ל לראשונים"
+        },
+        {
+          "jobId": 141487235116,
+          "line": "2026-11-29T20:48:51.9779296Z ✅ /home/runner/work/otzaria/otzaria/test/services/geonim_era_test.dart: קבוצות הקישורים מסודרות לפי הדור והערות נשארות עם הבסיס"
+        },
+        {
+          "jobId": 141487235125,
+          "line": "2026-11-29T20:43:28.9915318Z ✅ /home/runner/work/otzaria/otzaria/test/book_common/utils/commentator_group_builder_test.dart: גאונים נשארים בקבוצה עצמאית בין חז\"ל לראשונים"
+        },
+        {
+          "jobId": 141487235125,
+          "line": "2026-11-29T20:43:28.9931254Z ✅ /home/runner/work/otzaria/otzaria/test/book_common/utils/commentator_group_builder_test.dart: הקדמת בסיס ועיגון הערות נשמרים גם בקבוצת הגאונים"
+        },
+        {
+          "jobId": 141487235125,
+          "line": "2026-11-29T20:46:07.1479263Z ✅ /home/runner/work/otzaria/otzaria/test/library/view/library_topics_chips_test.dart: גאונים מופיעים לפני ראשונים ומסננים לפי שיוך הספר"
+        },
+        {
+          "jobId": 141487235125,
+          "line": "2026-11-29T20:55:07.7649404Z ✅ /home/runner/work/otzaria/otzaria/test/utils/split_by_era_test.dart: גאונים הם דור עצמאי לפי הנתונים, ולא לפי שם הספר"
+        },
+        {
+          "jobId": 141487235125,
+          "line": "2026-11-29T20:55:07.7914989Z ✅ /home/runner/work/otzaria/otzaria/test/utils/split_by_era_test.dart: סינון דור מקבל גאונים ומסרב לשיוך ראשונים הישן"
+        },
+        {
+          "jobId": 141487235125,
+          "line": "2026-11-29T20:55:07.8260346Z ✅ /home/runner/work/otzaria/otzaria/test/utils/split_by_era_test.dart: טעינה חוזרת לאחר עדכון הקטלוג מעבירה ספר לגאונים"
+        },
+        {
+          "jobId": 141487235137,
+          "line": "2026-11-29T20:47:10.1416366Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/indexing/utils/book_facet_metadata_cache_test.dart: עדכון דור מהקטלוג מחליף את facet התקופה בלי לשנות מחבר"
+        }
+      ],
+      "featureTests": 23,
+      "featureTestsPassedBeforeRetry": true,
+      "retry": {
+        "jobId": 141487235137,
+        "file": "test/pdf_book/pdf_personal_note_viewer_test.dart",
+        "line": 364,
+        "expected": 0.45,
+        "actual": 0.35,
+        "outcome": "Single test passed in built-in retry; no manual rerun."
+      },
+      "qa": {
+        "tests": 846,
+        "skipped": 1,
+        "additional": [
+          4,
+          5
+        ],
+        "formattedFiles": 36,
+        "formatChanges": 0
+      },
+      "externalHeadPreserved": true,
+      "localExecution": false
+    },
+    "externalEditsPreserved": [
+      "e92f482ab6445353439327bf3a260b8c1fbbf78e",
+      "94d66a451692734bc421b70deb818d060600dbe5"
+    ],
+    "mergedRepair": "c7e10a3acb70e486c16015833710327406b7c0b5",
+    "finalFormatterOnlyDelta": {
+      "blob": "d934c6f065b083bfea10986d51c87244787fe731",
+      "reviewer": "B",
+      "description": "one blank line between package and relative import groups"
+    },
+    "priorRunCancelled": "c7 Flutter run46306081327 cancelled by external94 update; not classified as new failure."
   },
   "new_branch_support_template": {
     "head": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
@@ -3686,6 +4111,149 @@
       "Verify tree deltas and preserve later dev changes; do not assume one isolated support commit contains the others.",
       "Revalidate current-head CI for each published feature branch."
     ],
-    "standaloneCI": false
+    "standaloneCI": false,
+    "review": "B independently verified three parents and exact23 support blobs, no issue feature/knownRoots/workflow changes"
+  },
+  "active_3200": {
+    "head": "f6f15e9d3eae59f8dd5e2b31eec83b771635ba05",
+    "tree": "4eb813a9bbcdec0e645812a9c477d75c380ac543",
+    "branch": "codex/wip-3200-approved-pdf-folders",
+    "entries": [
+      {
+        "path": "lib/settings/services/safer_pdf_export_repository.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "8b66e282b95e8601c77750ff65a876ac4f04c2c4"
+      },
+      {
+        "path": "lib/utils/file/atomic_file_publication.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "af67c26478a478a8c315b2f7c7832be8d9075ce9"
+      },
+      {
+        "path": "lib/settings/engine/settings_repository.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "01d57a7e8d0864461d06e1fc781acaadb5943cf2"
+      },
+      {
+        "path": "lib/settings/bloc/safer_pdf_export_folders_bloc.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "0ff09ae60d4fd7b4a3a3b1a2025b576d61b864df"
+      },
+      {
+        "path": "lib/settings/dialogs/safer_pdf_export_folders_dialog.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "271d0e3f1e397550643afab4df72e87b6ec99727"
+      },
+      {
+        "path": "lib/printing/view/safer_pdf_export_picker.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "aea3a0244cde6aa8364bb106170f145d2273649c"
+      },
+      {
+        "path": "lib/printing/view/printing_screen.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "16b4d193fcfcbbe782b03e509a2f920f3410a3a5"
+      },
+      {
+        "path": "lib/settings/tabs/system_settings_tab.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "75bc135596c46fa7596c34f514cd57a02c2f58fa"
+      },
+      {
+        "path": "lib/core/messages/settings_messages.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "ba2b9b907ba8b0cc6e9bb30f4af97a11c60f49cd"
+      },
+      {
+        "path": "lib/core/messages/pdf_messages.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "046021f65850ac5af01c057df7c169b4eecced15"
+      },
+      {
+        "path": "lib/settings/l10n/settings_en.arb",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "f2c87aa4e445ad6f29c7edacd9fac45afed70a71"
+      },
+      {
+        "path": "lib/settings/l10n/settings_catalogs.g.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "41ff393e72771883454eaf1bb4a881853782e53d"
+      },
+      {
+        "path": "lib/settings/services/backup_service.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "a40701f9523346efb210dc73cce7b5b7e3582fc9"
+      },
+      {
+        "path": "test/settings/services/safer_pdf_export_repository_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "023beaa000e95429b4e7522f2c56421aaacf5b99"
+      },
+      {
+        "path": "test/utils/file/atomic_file_publication_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "e03a6ad22cb64dace8006a47fa03dc5324320b9e"
+      },
+      {
+        "path": "test/settings/services/backup_settings_coverage_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "99010587bfc737de0fe6f2b7415af22962d66193"
+      },
+      {
+        "path": "test/printing/printing_screen_file_export_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "c2f24beecb7d02ef312663f5b937ff6a5ce76e3d"
+      },
+      {
+        "path": "test/settings/dialogs/safer_pdf_export_folders_dialog_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "dabe36a0c85f44a6b47b5aaba96a7b104ecd9275"
+      },
+      {
+        "path": "test/settings/bloc/safer_pdf_export_folders_bloc_test.dart",
+        "mode": "100644",
+        "type": "blob",
+        "sha": "f5f5652029968bc1ef94153694b79703b809c89f"
+      }
+    ],
+    "validation": "Tests authored and backed; not executed locally. CI will be the actual execution.",
+    "previousHead": "61c8acf9de4fdef4bfe99078390e221685d24b21",
+    "issue": 3200,
+    "supportBase": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+    "scope": "Admin-approved local PDF destinations only. Word/mobile/ordinary desktop export preserve existing password paths and book restrictions.",
+    "reviews": {
+      "policy": "B clean046 then61c8 after restore hash invalidation fix",
+      "atomicPrinting": "C clean61c8",
+      "uiBloc": "B/C reviewing24 new cases onf6f15e9d"
+    },
+    "authoredTestFiles": [
+      "test/settings/services/safer_pdf_export_repository_test.dart",
+      "test/utils/file/atomic_file_publication_test.dart",
+      "test/settings/services/backup_settings_coverage_test.dart",
+      "test/printing/printing_screen_file_export_test.dart",
+      "test/settings/dialogs/safer_pdf_export_folders_dialog_test.dart",
+      "test/settings/bloc/safer_pdf_export_folders_bloc_test.dart"
+    ],
+    "reviewFix": "Backup restore now removes local approvals before writing a different password hash. Actual BackupService/Hive regression covers H→H2→H.",
+    "localExecution": false,
+    "pr": null
   }
 }
