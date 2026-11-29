@@ -144,7 +144,11 @@ Future<T> _settlePrinting<T>(WidgetTester tester, Future<T> future) async {
     );
     await tester.pump();
   }
-  expect(done, isTrue, reason: 'The requested printing operation did not finish.');
+  expect(
+    done,
+    isTrue,
+    reason: 'The requested printing operation did not finish.',
+  );
   if (failure != null) {
     Error.throwWithStackTrace(failure!, failureStack!);
   }
@@ -277,6 +281,7 @@ void main() {
   testWidgets('printing wait advances a queue released during native I/O', (
     tester,
   ) async {
+    final widgetZone = Zone.current;
     final release = Completer<void>();
     final preview = PrintLayoutQueue.run(
       () => release.future,
@@ -289,7 +294,13 @@ void main() {
     }, isCancelled: () => false);
     try {
       await tester.runAsync(() async {
-        release.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        // Native replies can enqueue work in the widget's captured zone after
+        // its initial microtask flush. Completing in this real zone would not
+        // exercise the pending FakeAsync continuation.
+        widgetZone.scheduleMicrotask(() {
+          if (!release.isCompleted) release.complete();
+        });
         await Future<void>.delayed(const Duration(milliseconds: 10));
         // Real time alone cannot run the queue continuation owned by FakeAsync.
         expect(exported, isFalse);
@@ -314,11 +325,16 @@ void main() {
     final noteAt = visibleCharCount('$firstWord<sup>1</sup>');
     final notes =
         (BookNotesBuilder()..add(2, 0, '1', noteBody, charPos: noteAt)).build();
-    BookNotesRepository.instance.debugLoader =
-        (title, {categoryId, required source}) async =>
-            title == 'בראשית' ? notes : BookNotes.empty;
-    DivineNamesRepository.instance.debugLoader =
-        (title, {categoryId, required source}) async => DivineNameSpans.empty;
+    BookNotesRepository.instance.debugLoader = (
+      title, {
+      categoryId,
+      required source,
+    }) async => title == 'בראשית' ? notes : BookNotes.empty;
+    DivineNamesRepository.instance.debugLoader = (
+      title, {
+      categoryId,
+      required source,
+    }) async => DivineNameSpans.empty;
     addTearDown(() {
       BookProtectionRepository.instance.debugReset();
       BookNotesRepository.instance
