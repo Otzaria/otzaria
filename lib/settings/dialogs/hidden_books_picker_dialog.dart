@@ -18,12 +18,17 @@ Future<HiddenLibrarySelection?> showHiddenBooksPickerDialog({
   required BuildContext context,
   required Library library,
   required HiddenLibrarySelection hidden,
+  bool searchOnly = false,
 }) {
   return showDialog<HiddenLibrarySelection>(
     context: context,
     builder: settingsDialogBuilder(
       context,
-      (_) => _HiddenBooksPickerDialog(library: library, hidden: hidden),
+      (_) => _HiddenBooksPickerDialog(
+        library: library,
+        hidden: hidden,
+        searchOnly: searchOnly,
+      ),
     ),
   );
 }
@@ -31,8 +36,13 @@ Future<HiddenLibrarySelection?> showHiddenBooksPickerDialog({
 class _HiddenBooksPickerDialog extends StatefulWidget {
   final Library library;
   final HiddenLibrarySelection hidden;
+  final bool searchOnly;
 
-  const _HiddenBooksPickerDialog({required this.library, required this.hidden});
+  const _HiddenBooksPickerDialog({
+    required this.library,
+    required this.hidden,
+    required this.searchOnly,
+  });
 
   @override
   State<_HiddenBooksPickerDialog> createState() =>
@@ -165,8 +175,12 @@ class _HiddenBooksPickerDialogState extends State<_HiddenBooksPickerDialog> {
     final cs = Theme.of(context).colorScheme;
 
     return AppDialogFrame(
-      icon: OtzariaIcons.book_eye_24_regular,
-      title: context.settingsText('בחירת ספרים וקטגוריות להסתרה'),
+      icon: widget.searchOnly
+          ? OtzariaIcons.search_in_library_24_regular
+          : OtzariaIcons.book_eye_24_regular,
+      title: widget.searchOnly
+          ? context.settingsText('בחירת ספרים וקטגוריות להחרגה מחיפוש')
+          : context.settingsText('בחירת ספרים וקטגוריות להסתרה'),
       trailing: ListDialogCounter(
         context.settingsText(
           'בחירות ישירות: {count}',
@@ -205,9 +219,13 @@ class _HiddenBooksPickerDialogState extends State<_HiddenBooksPickerDialog> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                context.settingsText(
-                  'הסתרת קטגוריה כוללת את תתי־הקטגוריות וכל הספרים שבתוכה',
-                ),
+                widget.searchOnly
+                    ? context.settingsText(
+                        'החרגת קטגוריה מחיפוש כוללת את תתי־הקטגוריות וכל הספרים שבתוכה',
+                      )
+                    : context.settingsText(
+                        'הסתרת קטגוריה כוללת את תתי־הקטגוריות וכל הספרים שבתוכה',
+                      ),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: cs.onSurfaceVariant,
                 ),
@@ -232,6 +250,8 @@ class _HiddenBooksPickerDialogState extends State<_HiddenBooksPickerDialog> {
                   ? _showCategories
                         ? context.settingsText('הצג את כל הקטגוריות')
                         : context.settingsText('הצג את כל הספרים')
+                  : widget.searchOnly
+                  ? context.settingsText('הצג רק מוחרגים מחיפוש')
                   : context.settingsText('הצג רק מוסתרים'),
               onPressed: () {
                 _hiddenOnly = !_hiddenOnly;
@@ -295,10 +315,8 @@ class _HiddenBooksPickerDialogState extends State<_HiddenBooksPickerDialog> {
                                 padding: EdgeInsetsDirectional.only(
                                   start: (category?.depth ?? 0) * 12.0,
                                 ),
-                                child: Text(
-                                  category?.title ?? book!.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                child: OverflowTooltipText(
+                                  text: category?.title ?? book!.title,
                                   style: TextStyle(
                                     fontSize: AppTokens.fontMD + 1,
                                     fontWeight: FontWeight.w600,
@@ -326,10 +344,15 @@ class _HiddenBooksPickerDialogState extends State<_HiddenBooksPickerDialog> {
                                   if (inherited != null)
                                     Flexible(
                                       child: OverflowTooltipText(
-                                        text: context.settingsText(
-                                          'מוסתר דרך {category}',
-                                          args: {'category': inherited},
-                                        ),
+                                        text: widget.searchOnly
+                                            ? context.settingsText(
+                                                'מוחרג מחיפוש דרך {category}',
+                                                args: {'category': inherited},
+                                              )
+                                            : context.settingsText(
+                                                'מוסתר דרך {category}',
+                                                args: {'category': inherited},
+                                              ),
                                         style: TextStyle(
                                           fontSize: AppTokens.fontSM,
                                           color: cs.primary,

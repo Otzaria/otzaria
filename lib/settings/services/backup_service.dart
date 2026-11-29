@@ -17,6 +17,7 @@ import 'package:otzaria/data/data_providers/hive_data_provider.dart';
 import 'package:otzaria/find_ref/find_ref_preference_store.dart';
 import 'package:otzaria/history/history_repository.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
+import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/settings/engine/settings_engine_exports.dart';
 import 'package:otzaria/tabs/tabs_repository.dart';
 import 'package:otzaria/workspaces/workspace_repository.dart';
@@ -1027,11 +1028,27 @@ class BackupService {
       // בייבוא ממזג ההגדרות אינן נכנסות כלל: נתיב הספרייה, נתיב מסד הנתונים
       // והתיקיות המותאמות מתארים את המכשיר שממנו הגיע הקובץ, לא את זה.
       if (!isMerge) {
-        await _restoreSettings(settings);
-        if (settings.containsKey(HiddenLibraryStore.bookKeysSetting) ||
-            settings.containsKey(HiddenLibraryStore.categoryPathsSetting)) {
-          await const HiddenLibraryStore().markIndexReconciliationPending();
-        }
+        await HiddenLibraryUpdateQueue.instance.run(() async {
+          const store = HiddenLibraryStore();
+          final before = store.loadForIndex();
+          final hadPendingIndex =
+              store.hasPendingIndexReconciliation ||
+              store.hasPendingVisibilityIndex;
+          try {
+            await _restoreSettings(settings);
+          } finally {
+            // גם שחזור חלקי מחייב התאוששות. מעבר בין שתי הרשימות בלי שינוי
+            // באיחוד אינו דורש עבודת אינדקס נוספת או החזרה של ספר לחיפוש.
+            final pendingWasCleared =
+                hadPendingIndex &&
+                !store.hasPendingIndexReconciliation &&
+                !store.hasPendingVisibilityIndex;
+            // גיבוי ישן עשוי להכיל סמני עבודה; הוא אינו רשאי למחוק חוב קיים.
+            if (store.loadForIndex() != before || pendingWasCleared) {
+              await store.markIndexReconciliationPending();
+            }
+          }
+        });
         await _refreshAttachedLibrariesAfterRestore(settings);
         missingCustomFolders.addAll(await findMissingCustomFolders());
         hasLegacyPartialSettings = isPartialSettingsSection(

@@ -1,4 +1,5 @@
 import 'package:otzaria/data/book_identity.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' as io;
@@ -23,6 +24,7 @@ import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
 import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
+
 import '../../test_helpers/memory_cache_provider.dart';
 import '../../support/fake_line_source_engine.dart';
 
@@ -43,6 +45,7 @@ import 'package:otzaria/indexing/utils/book_source_hashes.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
+import 'package:otzaria/library/hidden/hidden_library_filter.dart';
 import 'package:otzaria/settings/services/per_book_settings_service.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -203,6 +206,114 @@ void main() {
 
       expect(await repository.dropHiddenIndexEntries(library), isFalse);
       expect(provider.indexedFilePaths, {'id:5'});
+    });
+  });
+
+  group('החרגה מחיפוש בלבד (issue #4003)', () {
+    setUp(() async {
+      await Settings.init(cacheProvider: MemoryCacheProvider());
+    });
+    tearDown(() async {
+      await Settings.init(cacheProvider: MemoryCacheProvider());
+    });
+
+    test('האינדקס מחריג את האיחוד והספרייה רק את ההסתרה הכללית', () async {
+      final hidden = TextBook(id: 1, title: 'מוסתר', categoryId: 10);
+      final excluded = TextBook(id: 2, title: 'מוחרג', categoryId: 10);
+      final visible = TextBook(id: 3, title: 'גלוי', categoryId: 10);
+      final library = Library(categories: []);
+      library.subCategories.add(
+        Category(
+          title: 'מדף',
+          description: '',
+          shortDescription: '',
+          order: 0,
+          subCategories: [],
+          books: [hidden, excluded, visible],
+          parent: library,
+        ),
+      );
+      await const HiddenLibraryStore().save(
+        HiddenLibrarySelection(
+          bookKeys: {PerBookSettings.bookKey(hidden)},
+        ),
+      );
+      await Settings.setValue<String>(
+        'key-search-excluded-book-keys',
+        jsonEncode([PerBookSettings.bookKey(excluded)]),
+      );
+      final repository = IndexingRepository(
+        _RecordingTantivyDataProvider(_RecordingSearchEngine()),
+      );
+
+      expect(
+        filterHiddenFromLibrary(
+          library,
+          const HiddenLibraryStore().load(),
+        ).getAllBooks(),
+        [excluded, visible],
+      );
+      expect(repository.eligibleBookCount(library), 1);
+    });
+
+    test('קטגוריה מוחרגת מוציאה צאצאים גם בלי Book.category', () async {
+      final library = Library(categories: []);
+      final excluded = TextBook(id: 2, title: 'מוחרג', categoryId: 10);
+      final parent = Category(
+        title: 'אב',
+        description: '',
+        shortDescription: '',
+        order: 0,
+        subCategories: [],
+        books: [],
+        parent: library,
+      );
+      final child = Category(
+        title: 'בן',
+        description: '',
+        shortDescription: '',
+        order: 0,
+        subCategories: [],
+        books: [excluded],
+        parent: parent,
+      );
+      parent.subCategories.add(child);
+      library.subCategories.add(parent);
+      await Settings.setValue<String>(
+        'key-search-excluded-category-paths',
+        jsonEncode([parent.path]),
+      );
+      final repository = IndexingRepository(
+        _RecordingTantivyDataProvider(_RecordingSearchEngine()),
+      );
+
+      expect(const HiddenLibraryStore().load().isEmpty, isTrue);
+      expect(
+        filterHiddenFromLibrary(library, const HiddenLibraryStore().load()),
+        same(library),
+      );
+      expect(repository.eligibleBookCount(library), 0);
+    });
+
+    test('התאוששות מנקה רק רשומות מוחרגות קיימות וללא מחיקה כפולה', () async {
+      final excluded = TextBook(id: 5, title: 'שבת');
+      final visible = TextBook(id: 5, title: 'שבת', source: BookSource.user);
+      final library = Library(categories: [])
+        ..books.addAll([excluded, visible]);
+      await Settings.setValue<String>(
+        'key-search-excluded-book-keys',
+        jsonEncode([PerBookSettings.bookKey(excluded)]),
+      );
+      final engine = _RecordingSearchEngine();
+      final provider = _RecordingTantivyDataProvider(engine)
+        ..indexedFilePaths.addAll(['id:5', 'uid:5']);
+      final repository = IndexingRepository(provider);
+
+      expect(await repository.dropHiddenIndexEntries(library), isTrue);
+      expect(engine.removedFilePaths, ['id:5']);
+      expect(provider.indexedFilePaths, {'uid:5'});
+      expect(await repository.dropHiddenIndexEntries(library), isTrue);
+      expect(engine.removedFilePaths, ['id:5']);
     });
   });
 
@@ -5569,12 +5680,11 @@ StampChangeDetector _textDetector(
 }) => StampChangeDetector(
   repository,
   loadSourceHashes: (_) async => sourceHashes ?? BookSourceHashes.none,
-  metadataFingerprint:
-      ({
-        required String title,
-        required String topics,
-        List<String>? extraFacets,
-      }) => metadataOf?.call(title) ?? _metadata,
+  metadataFingerprint: ({
+    required String title,
+    required String topics,
+    List<String>? extraFacets,
+  }) => metadataOf?.call(title) ?? _metadata,
   textMatchesIndex: fingerprintOf == null || loadText == null
       ? null
       : (book, textHash) async {

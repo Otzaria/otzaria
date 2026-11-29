@@ -237,6 +237,14 @@ class SettingsRepository {
   /// JSON של נתיבי הקטגוריות שהמשתמש הסתיר מהממשק (issue #1448).
   static const String keyHiddenCategoryPaths = 'key-hidden-category-paths';
 
+  /// JSON של ספרים שהוחרגו מחיפוש טקסט בלבד (issue #4003).
+  static const String keySearchExcludedBookKeys =
+      'key-search-excluded-book-keys';
+
+  /// JSON של קטגוריות שהוחרגו מחיפוש טקסט בלבד (issue #4003).
+  static const String keySearchExcludedCategoryPaths =
+      'key-search-excluded-category-paths';
+
   /// CSV של מזהי התוספים המצורפים למתקין שכבר נרשמו. בלעדיו תוסף מצורף
   /// שהמשתמש הסיר היה חוזר ונרשם בעלייה הבאה.
   static const String keySeededBundledPlugins = 'key-seeded-bundled-plugins';
@@ -423,6 +431,8 @@ class SettingsRepository {
     keyHiddenBuiltInToolIds,
     keyHiddenBookKeys,
     keyHiddenCategoryPaths,
+    keySearchExcludedBookKeys,
+    keySearchExcludedCategoryPaths,
     keySeededBundledPlugins,
     keyBundledPluginsUpgradeCheckedVersion,
     keyBuiltInToolsPinnedToNavRail,

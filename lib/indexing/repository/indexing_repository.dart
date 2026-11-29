@@ -12,12 +12,14 @@ import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
 import 'package:otzaria/indexing/models/pdf_index_setting.dart';
 import 'package:otzaria/utils/file/disk_free_space.dart';
+
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/info/personal_folders_info.dart';
@@ -472,7 +474,7 @@ class IndexingRepository {
     return booksForIndexing(
       library.getIndexableBooks(),
       includePdfBooks: indexPdfBooks(),
-      hidden: hiddenStore.load(),
+      hidden: hiddenStore.loadForIndex(),
       library: library,
       mode: indexUpdateMode(),
     ).any(
@@ -489,7 +491,7 @@ class IndexingRepository {
   }) => booksForIndexing(
     books ?? library.getIndexableBooks(),
     includePdfBooks: includePdfBooks && indexPdfBooks(),
-    hidden: hiddenStore.load(),
+    hidden: hiddenStore.loadForIndex(),
     library: library,
     mode: indexUpdateMode(),
   ).length;
@@ -583,7 +585,7 @@ class IndexingRepository {
     void Function()? onFinalizing,
   }) async {
     final mode = indexUpdateMode();
-    final hidden = hiddenStore.load();
+    final hidden = hiddenStore.loadForIndex();
     final includePdfs = includePdfBooks && indexPdfBooks();
     List<Book> eligible(List<Book> source, {bool? pdf}) => booksForIndexing(
       source,
@@ -2607,7 +2609,7 @@ class IndexingRepository {
   }
 
   Future<bool> dropHiddenIndexEntries(Library library) async {
-    final hidden = hiddenStore.load();
+    final hidden = hiddenStore.loadForIndex();
     if (hidden.isEmpty) return true;
     await _tantivyDataProvider.engine;
     final categoryHiddenBooks = hidden.booksHiddenByCategory(library);

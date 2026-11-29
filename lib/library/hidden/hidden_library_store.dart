@@ -10,14 +10,26 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 class HiddenLibraryStore {
   static final StreamController<HiddenLibrarySelection> _changes =
       StreamController<HiddenLibrarySelection>.broadcast(sync: true);
+  static final StreamController<HiddenLibrarySelection> _searchChanges =
+      StreamController<HiddenLibrarySelection>.broadcast(sync: true);
+  static final StreamController<void> _indexChanges =
+      StreamController<void>.broadcast(sync: true);
 
   /// בחירה שנשמרה (בכל חלון), אחרי ששני המפתחות נכתבו.
-  Stream<HiddenLibrarySelection> get changes => _changes.stream;
+  Stream<HiddenLibrarySelection> get changes =>
+      isSearchOnly ? _searchChanges.stream : _changes.stream;
 
   static final Stream<void> _visibilityChanges = _changes.stream.map((_) {});
+  static final Stream<void> _searchVisibilityChanges = _searchChanges.stream
+      .map((_) {});
 
   /// כמו [changes], בלי הבחירה עצמה.
-  Stream<void> get visibilityChanges => _visibilityChanges;
+  Stream<void> get visibilityChanges =>
+      isSearchOnly ? _searchVisibilityChanges : _visibilityChanges;
+
+  /// מצב עבודת האינדקס משותף לשני סוגי הבחירה ולכל החלונות.
+  Stream<void> get indexChanges => _indexChanges.stream;
+  bool get isIndexUpdateRunning => _visibilityWorkInFlight.isNotEmpty;
 
   /// המפתחות מוצהרים ב-[SettingsRepository] ונמצאים ב-`allKeys`, כדי
   /// שהגיבוי יתפוס אותם גם במסלול הנסיגה שבו Hive אינו פתוח ונאספת רשימת
@@ -25,6 +37,10 @@ class HiddenLibraryStore {
   static const String bookKeysSetting = SettingsRepository.keyHiddenBookKeys;
   static const String categoryPathsSetting =
       SettingsRepository.keyHiddenCategoryPaths;
+  static const String searchBookKeysSetting =
+      SettingsRepository.keySearchExcludedBookKeys;
+  static const String searchCategoryPathsSetting =
+      SettingsRepository.keySearchExcludedCategoryPaths;
   static const String pendingIndexReconciliationSetting =
       'pending-hidden-index-reconciliation';
   static const String pendingVisibilityIndexSetting =
@@ -35,7 +51,17 @@ class HiddenLibraryStore {
   // תור נפרד: פעולה ב-[HiddenLibraryUpdateQueue.instance] ממתינה לכתיבות האלה.
   static final _markerWrites = HiddenLibraryUpdateQueue();
 
-  const HiddenLibraryStore();
+  final bool isSearchOnly;
+
+  const HiddenLibraryStore() : isSearchOnly = false;
+
+  /// רשימה נפרדת: אינה משנה את הספרייה, האיתור או נראות המפרשים.
+  const HiddenLibraryStore.searchOnly() : isSearchOnly = true;
+
+  String get _bookKeysSetting =>
+      isSearchOnly ? searchBookKeysSetting : bookKeysSetting;
+  String get _categoryPathsSetting =>
+      isSearchOnly ? searchCategoryPathsSetting : categoryPathsSetting;
 
   bool get hasPendingIndexReconciliation {
     try {
@@ -46,15 +72,15 @@ class HiddenLibraryStore {
     }
   }
 
-  Future<void> markIndexReconciliationPending() => Settings.setValue<bool>(
-    pendingIndexReconciliationSetting,
-    true,
-  );
+  Future<void> markIndexReconciliationPending() async {
+    await Settings.setValue<bool>(pendingIndexReconciliationSetting, true);
+    _indexChanges.add(null);
+  }
 
-  Future<void> clearPendingIndexReconciliation() => Settings.setValue<bool>(
-    pendingIndexReconciliationSetting,
-    false,
-  );
+  Future<void> clearPendingIndexReconciliation() async {
+    await Settings.setValue<bool>(pendingIndexReconciliationSetting, false);
+    _indexChanges.add(null);
+  }
 
   bool get hasPendingVisibilityIndex {
     try {
@@ -70,6 +96,7 @@ class HiddenLibraryStore {
     final revision = ++_visibilityRevision;
     await Settings.setValue<bool>(pendingVisibilityIndexSetting, true);
     _visibilityWorkInFlight.add(revision);
+    _indexChanges.add(null);
     return revision;
   });
 
@@ -77,11 +104,16 @@ class HiddenLibraryStore {
       _markerWrites.run(() async {
         if (!_visibilityWorkInFlight.remove(revision)) return;
         if (!success) _visibilityWorkFailed = true;
-        if (success &&
-            !_visibilityWorkFailed &&
-            _visibilityWorkInFlight.isEmpty &&
-            revision == _visibilityRevision) {
-          await Settings.setValue<bool>(pendingVisibilityIndexSetting, false);
+        try {
+          if (success &&
+              !_visibilityWorkFailed &&
+              _visibilityWorkInFlight.isEmpty &&
+              revision == _visibilityRevision) {
+            await Settings.setValue<bool>(pendingVisibilityIndexSetting, false);
+          }
+        } finally {
+          // כשל בניקוי הסמן משאיר חוב התאוששות, אך העבודה כבר אינה רצה.
+          _indexChanges.add(null);
         }
       });
 
@@ -89,6 +121,7 @@ class HiddenLibraryStore {
     ++_visibilityRevision;
     _visibilityWorkInFlight.clear();
     _visibilityWorkFailed = false;
+    _indexChanges.add(null);
   });
 
   Future<void> clearPendingVisibilityIndex(int revision) =>
@@ -99,27 +132,42 @@ class HiddenLibraryStore {
         }
         await Settings.setValue<bool>(pendingVisibilityIndexSetting, false);
         _visibilityWorkFailed = false;
+        _indexChanges.add(null);
       });
 
   HiddenLibrarySelection load() => HiddenLibrarySelection(
-    bookKeys: _readSet(bookKeysSetting),
-    categoryPaths: _readSet(categoryPathsSetting),
+    bookKeys: _readSet(_bookKeysSetting),
+    categoryPaths: _readSet(_categoryPathsSetting),
   );
+
+  /// רק האינדקס משתמש באיחוד. קוראי הנראות ממשיכים להשתמש ב-[load].
+  HiddenLibrarySelection loadForIndex() {
+    final selection = load();
+    final other = isSearchOnly
+        ? const HiddenLibraryStore().load()
+        : const HiddenLibraryStore.searchOnly().load();
+    return HiddenLibrarySelection(
+      bookKeys: {...selection.bookKeys, ...other.bookKeys},
+      categoryPaths: {...selection.categoryPaths, ...other.categoryPaths},
+    );
+  }
 
   Future<void> save(HiddenLibrarySelection selection) async {
     final before = load();
     try {
       await Settings.setValue<String>(
-        bookKeysSetting,
+        _bookKeysSetting,
         jsonEncode(selection.bookKeys.toList()..sort()),
       );
       await Settings.setValue<String>(
-        categoryPathsSetting,
+        _categoryPathsSetting,
         jsonEncode(selection.categoryPaths.toList()..sort()),
       );
     } finally {
       final actual = load();
-      if (actual != before) _changes.add(actual);
+      if (actual != before) {
+        (isSearchOnly ? _searchChanges : _changes).add(actual);
+      }
     }
   }
 

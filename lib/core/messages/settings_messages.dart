@@ -224,6 +224,10 @@ abstract class SettingsMessages {
       'עדכון אינדקס החיפוש לאחר שינוי ההסתרה לא הושלם';
   static const String hiddenBooksSelectionSaveFailed =
       'שמירת בחירות ההסתרה לא הושלמה';
+  static const String searchExclusionsSelectionSaveFailed =
+      'שמירת ההחרגות מחיפוש לא הושלמה; מוצגת הבחירה שנשמרה בפועל';
+  static const String searchExclusionsIndexUpdateFailed =
+      'עדכון אינדקס החיפוש לאחר שינוי ההחרגה לא הושלם';
 
   static String hiddenBooksImported(int matchedCount, int unmatchedCount) =>
       unmatchedCount == 0
