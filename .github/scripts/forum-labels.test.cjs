@@ -95,6 +95,11 @@ test('forum marker cannot use app-only labels', async () => {
   assert.deepEqual((await run(ev({ author: 'OtzariaBot', body: '<!-- forum-labels: from-forum, crash -->' }))).labels, ['from-forum']);
 });
 
+test('each bot can use only its own marker namespace', async () => {
+  assert.equal((await run(ev({ author: 'OtzariaBot', body: '<!-- app-labels: from-app, bug -->' }))).labels, null);
+  assert.equal((await run(ev({ author: 'otzaria-bot[bot]', body: '<!-- forum-labels: from-forum -->' }))).labels, null);
+});
+
 test('random user, or a non-bot actor, is rejected', async () => {
   assert.equal((await run(ev({ author: 'random-user', body: PRIVILEGED }))).labels, null);
   assert.equal((await run(ev({ author: 'OtzariaBot', sender: 'random-user', body: PRIVILEGED }))).labels, null);

@@ -25,7 +25,10 @@ jobs:
         with:
           script: |
             // Accounts allowed to request labels via the marker (forum bridge user and the site's GitHub App).
-            const TRUSTED_AUTHORS = new Set(['otzariabot', 'otzaria-bot[bot]']);
+            const MARKER_KIND_BY_AUTHOR = new Map([
+              ['otzariabot', 'forum'],
+              ['otzaria-bot[bot]', 'app'],
+            ]);
             // Categorization labels only. Everything else in the marker is ignored.
             const ALLOWED = {
               forum: new Set(['from-forum']),
@@ -40,7 +43,8 @@ jobs:
             const sender = String(payload.sender?.login || '').toLowerCase();
             if (payload.action !== 'opened') return core.info(`ignored: action ${payload.action}`);
             if (issue.pull_request) return core.info('ignored: pull request');
-            if (!TRUSTED_AUTHORS.has(author) || sender !== author) {
+            const expectedKind = MARKER_KIND_BY_AUTHOR.get(author);
+            if (!expectedKind || sender !== author) {
               return core.notice(`ignored: marker from untrusted author/actor (${author || '?'} / ${sender || '?'})`);
             }
             const body = issue.body || '';
@@ -48,6 +52,7 @@ jobs:
             const markers = [...body.matchAll(/<!--\s*(forum|app)-labels:([^>]*)-->/g)];
             if (markers.length !== 1) return core.info(`ignored: ${markers.length} label markers (need exactly 1)`);
             const [, kind, list] = markers[0];
+            if (kind !== expectedKind) return core.info(`ignored: ${author} cannot request ${kind} labels`);
             const requested = list.split(',').map((s) => s.trim()).filter(Boolean);
             const labels = [...new Set(requested.filter((l) => ALLOWED[kind].has(l)))].slice(0, 10);
             const rejected = requested.filter((l) => !ALLOWED[kind].has(l));
