@@ -3,6 +3,7 @@ import 'package:otzaria/data/data_providers/book_composite_key.dart';
 import 'package:otzaria/data/data_providers/library_provider.dart';
 import 'package:otzaria/data/data_providers/library_provider_manager.dart';
 import 'package:otzaria/models/book_source.dart';
+import 'package:otzaria/models/books.dart';
 
 class _Provider implements LibraryProvider {
   final requestedTitles = <String>[];
@@ -98,6 +99,99 @@ void main() {
       );
 
       expect(manager.getProviderForBook('שות דברי חיים'), isNull);
+    });
+  });
+
+  group('responsa title chain (#5950)', () {
+    const oldTitle = 'מהרם לובלין';
+    const intermediateTitle = 'מהר״ם לובלין';
+    const currentTitle = 'שו״ת מהר״ם לובלין';
+
+    _Provider seed(String title, {int bookId = 6292}) {
+      final provider = _Provider();
+      final key = _key(title, 7);
+      manager.seedMappingsForTesting(
+        mapping: {key: provider},
+        providers: [provider],
+        bookIds: {key: bookId},
+      );
+      return provider;
+    }
+
+    test('both earlier titles load the current official content', () async {
+      final provider = seed(currentTitle);
+      for (final title in [oldTitle, intermediateTitle]) {
+        expect(await manager.getBookText(title), 'טקסט');
+        expect(
+          manager.catalogTitleFor(
+            title,
+            source: BookSource.official,
+            bookId: 6292,
+          ),
+          currentTitle,
+        );
+      }
+      expect(provider.requestedTitles, [currentTitle, currentTitle]);
+    });
+
+    test('saved book metadata survives the title upgrade', () async {
+      final provider = seed(currentTitle);
+      for (final title in [oldTitle, intermediateTitle]) {
+        final saved = TextBook(
+          id: 6292,
+          title: title,
+          categoryId: 7,
+          author: 'רבי מאיר מלובלין',
+        );
+        final restored = TextBook.fromJson(saved.toJson()).withCatalogTitle();
+        expect(restored.title, currentTitle);
+        expect(restored.id, 6292);
+        expect(restored.categoryId, 7);
+        expect(restored.author, saved.author);
+        expect(restored.source, BookSource.official);
+        expect(await restored.text, 'טקסט');
+      }
+      expect(provider.requestedTitles, [currentTitle, currentTitle]);
+    });
+
+    test('intermediate catalogs and replacement catalogs both work', () async {
+      final intermediate = seed(intermediateTitle);
+      expect(await manager.getBookText(oldTitle), 'טקסט');
+      expect(intermediate.requestedTitles, [intermediateTitle]);
+      final current = seed(currentTitle);
+      expect(await manager.getBookText(oldTitle), 'טקסט');
+      expect(await manager.getBookText(intermediateTitle), 'טקסט');
+      expect(current.requestedTitles, [currentTitle, currentTitle]);
+    });
+
+    test('wrong ID or source cannot retarget a saved book', () {
+      seed(currentTitle, bookId: 6293);
+      expect(manager.getProviderForBook(oldTitle), isNull);
+      seed(currentTitle);
+      for (final source in [
+        BookSource.user,
+        BookSource.attached('same-title'),
+      ]) {
+        final saved = TextBook(id: 6292, title: oldTitle, source: source);
+        expect(saved.withCatalogTitle(), same(saved));
+      }
+      final wrongId = TextBook(id: 6293, title: intermediateTitle);
+      expect(wrongId.withCatalogTitle(), same(wrongId));
+    });
+
+    test('a reused old title keeps its exact provider', () async {
+      final current = _Provider();
+      final exact = _Provider();
+      final currentKey = _key(currentTitle, 7);
+      final exactKey = _key(oldTitle, 8);
+      manager.seedMappingsForTesting(
+        mapping: {currentKey: current, exactKey: exact},
+        providers: [current, exact],
+        bookIds: {currentKey: 6292, exactKey: 9000},
+      );
+      expect(await manager.getBookText(oldTitle), 'טקסט');
+      expect(exact.requestedTitles, [oldTitle]);
+      expect(current.requestedTitles, isEmpty);
     });
   });
 }

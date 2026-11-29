@@ -552,6 +552,110 @@ void main() {
         );
       });
     });
+
+    group('responsa title chain (#5950)', () {
+      const oldTitle = 'מהרם לובלין';
+      const intermediateTitle = 'מהר״ם לובלין';
+      const currentTitle = 'שו״ת מהר״ם לובלין';
+
+      setUp(() async {
+        await insertBookFor(repo: seforimRepo, title: currentTitle);
+        await seforimRepo.executeRawQuery('UPDATE book SET id = 6292');
+      });
+
+      Future<ResolvedDbBookRecord?> resolve(
+        String title, {
+        String? fileType,
+      }) => BookDatabaseResolver.resolveBookInCandidates(
+        title: title,
+        fileType: fileType,
+        candidates: [
+          ResolvedBookRepositoryCandidate(
+            repository: seforimRepo,
+            source: BookSource.official,
+          ),
+          ResolvedBookRepositoryCandidate(
+            repository: userBooksRepo,
+            source: BookSource.user,
+          ),
+        ],
+      );
+
+      test('both saved titles reach the same official book', () async {
+        for (final title in [oldTitle, intermediateTitle, currentTitle]) {
+          final record = await resolve(title);
+          expect(record?.book.id, 6292);
+          expect(record?.book.title, currentTitle);
+          expect(record?.source, BookSource.official);
+          expect(record?.repository, same(seforimRepo));
+        }
+      });
+
+      test('intermediate catalogs still open the earlier title', () async {
+        await seforimRepo.executeRawQuery(
+          "UPDATE book SET title = '$intermediateTitle' WHERE id = 6292",
+        );
+        expect((await resolve(oldTitle))?.book.title, intermediateTitle);
+        expect((await resolve(intermediateTitle))?.book.id, 6292);
+        await seforimRepo.executeRawQuery(
+          "UPDATE book SET title = '$currentTitle' WHERE id = 6292",
+        );
+        expect((await resolve(oldTitle))?.book.title, currentTitle);
+        expect((await resolve(intermediateTitle))?.book.title, currentTitle);
+      });
+
+      test('the target title under a different ID is not an alias', () async {
+        await seforimRepo.executeRawQuery('UPDATE book SET id = 6293');
+        expect(await resolve(oldTitle), isNull);
+        expect(await resolve(intermediateTitle), isNull);
+      });
+
+      test('the expected ID with an unrelated title is not an alias', () async {
+        await seforimRepo.executeRawQuery(
+          "UPDATE book SET title = 'ספר אחר' WHERE id = 6292",
+        );
+        expect(await resolve(oldTitle), isNull);
+        expect(await resolve(intermediateTitle), isNull);
+      });
+
+      for (final source in [BookSource.user, BookSource.attached('fixture')]) {
+        test('an alias does not retarget a $source candidate', () async {
+          final record = await BookDatabaseResolver.resolveLegacyOfficialBook(
+            oldTitle,
+            [
+              ResolvedBookRepositoryCandidate(
+                repository: seforimRepo,
+                source: source,
+              ),
+            ],
+          );
+          expect(record, isNull);
+        });
+      }
+
+      test('an exact personal book keeps the earlier title', () async {
+        await insertBookFor(repo: userBooksRepo, title: oldTitle);
+        final record = await resolve(oldTitle);
+        expect(record?.book.title, oldTitle);
+        expect(record?.source, BookSource.user);
+      });
+
+      test('a reused intermediate title belongs to its exact book', () async {
+        await insertBookFor(
+          repo: seforimRepo,
+          title: intermediateTitle,
+          categoryTitle: 'another category',
+        );
+        final record = await resolve(intermediateTitle);
+        expect(record?.book.title, intermediateTitle);
+        expect(record?.book.id, isNot(6292));
+      });
+
+      test('text aliases do not replace a saved PDF request', () async {
+        expect(await resolve(oldTitle, fileType: 'pdf'), isNull);
+        expect(await resolve(intermediateTitle, fileType: 'pdf'), isNull);
+      });
+    });
   });
 
   group('BookDatabaseResolver — integration (resolveBook / resolveBookById)', () {
