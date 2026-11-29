@@ -39,14 +39,43 @@ class CommentaryPanelToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gap = SizedBox(
-      width: AppDensity.of(context).spacing(AppTokens.spaceMD),
-    );
+    final gap = AppDensity.of(context).spacing(AppTokens.spaceMD);
     final theme = Theme.of(context);
     final desktopCompact =
         theme.extension<AppMenuMetrics>()?.compactMenus == true;
     const action = OtzariaSearchActionSize.slim;
     final style = theme.iconButtonTheme.style ?? const ButtonStyle();
+    final buttons = <Widget>[
+      CommentatorsFilterButton(onPressed: onOpenFilter),
+      if (onToggleAllExpanded != null) ...[
+        IconButton(
+          icon: Icon(
+            allExpanded
+                ? FluentIcons.arrow_collapse_all_24_regular
+                : FluentIcons.arrow_expand_all_24_regular,
+          ),
+          tooltip: allExpanded ? 'כווץ את כל המפרשים' : 'הרחב את כל המפרשים',
+          onPressed: onToggleAllExpanded,
+        ),
+      ],
+      if (onOpenInNewTab != null) ...[
+        IconButton(
+          icon: const Icon(FluentIcons.open_24_regular),
+          tooltip: openInNewTabTooltip,
+          onPressed: onOpenInNewTab,
+        ),
+      ],
+      IconButton(
+        icon: const Icon(FluentIcons.arrow_down_24_regular),
+        tooltip: context.settingsText('המפרש הבא'),
+        onPressed: onNextCommentator,
+      ),
+      IconButton(
+        icon: const Icon(FluentIcons.search_24_regular),
+        tooltip: 'חיפוש',
+        onPressed: onOpenSearch,
+      ),
+    ];
     return IconButtonTheme(
       data: IconButtonThemeData(
         // מצומצם בדסקטופ: כפתור ואייקון בגודל כפתורי שורת החיפוש. במגע בלי שינוי.
@@ -60,53 +89,41 @@ class CommentaryPanelToolbar extends StatelessWidget {
               )
             : style,
       ),
-      // גובה השורה כשדה החיפוש המצומצם, כדי שפתיחת החיפוש לא תזיז את הרשימה.
-      child: SizedBox(
-        height: desktopCompact ? AppInputTokens.compactHeight : null,
-        child: Center(
-          heightFactor: 1,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CommentatorsFilterButton(onPressed: onOpenFilter),
-              if (onToggleAllExpanded != null) ...[
-                Flexible(child: gap),
-                IconButton(
-                  icon: Icon(
-                    allExpanded
-                        ? FluentIcons.arrow_collapse_all_24_regular
-                        : FluentIcons.arrow_expand_all_24_regular,
-                  ),
-                  tooltip: allExpanded
-                      ? 'כווץ את כל המפרשים'
-                      : 'הרחב את כל המפרשים',
-                  onPressed: onToggleAllExpanded,
-                ),
-              ],
-              if (onOpenInNewTab != null) ...[
-                Flexible(child: gap),
-                IconButton(
-                  icon: const Icon(FluentIcons.open_24_regular),
-                  tooltip: openInNewTabTooltip,
-                  onPressed: onOpenInNewTab,
-                ),
-              ],
-              Flexible(child: gap),
-              IconButton(
-                icon: const Icon(FluentIcons.arrow_down_24_regular),
-                tooltip: context.settingsText('המפרש הבא'),
-                onPressed: onNextCommentator,
-              ),
-              Flexible(child: gap),
-              IconButton(
-                icon: const Icon(FluentIcons.search_24_regular),
-                tooltip: 'חיפוש',
-                onPressed: onOpenSearch,
-              ),
-            ],
-          ),
-        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final targetWidth = desktopCompact
+              ? action.button
+              : AppDensity.minTapTarget(context);
+          // כשגם בלי רווחים אין מקום לכל הכפתורים, עוברים לשורה נוספת
+          // במקום להקטין יעד לחיצה או להסתיר פעולה בקצה החלונית.
+          final needsWrap = constraints.maxWidth < buttons.length * targetWidth;
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: desktopCompact ? AppInputTokens.compactHeight : 0,
+            ),
+            child: Center(
+              heightFactor: 1,
+              child: needsWrap
+                  ? Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: gap,
+                      runSpacing: gap,
+                      children: buttons,
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var i = 0; i < buttons.length; i++) ...[
+                          if (i > 0) Flexible(child: SizedBox(width: gap)),
+                          buttons[i],
+                        ],
+                      ],
+                    ),
+            ),
+          );
+        },
       ),
     );
   }
