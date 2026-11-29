@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 12:13:10 UTC",
+  "as_of_utc": "2026-11-29 12:31:33 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
   "managed_prs": [
@@ -2865,16 +2865,20 @@
       "number": 163,
       "title": "fix(sefaria): סדר מספור התשובות והפסקאות ברדב״ז חלק ה",
       "url": "https://github.com/Otzaria/SeforimLibrary/pull/163",
-      "head": "e104ba58ae1e1236d78201d30b4e88f866ec8105",
+      "head": "0e80f5397077b77fc541b70d09750c6adccd6fd3",
       "branch": "codex/fix-6106-radbaz-number-order",
       "base": "otzaria",
-      "state": "open",
+      "state": "closed",
       "draft": false,
-      "merged": false,
-      "mergeable": false,
-      "checks": 6,
+      "merged": true,
+      "mergeable": null,
+      "checks": null,
       "pending": [
-        "Resolve metadata conflict with current main and validate resulting head."
+        {
+          "id": 46262090617,
+          "name": "CI - Tests",
+          "status": "in_progress"
+        }
       ],
       "bad": [],
       "related_issues": [
@@ -2903,8 +2907,33 @@
         }
       ],
       "unmapped": [],
-      "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb",
-      "mergeable_state": "dirty"
+      "baseSha": "cceeaf1ca60a009386bb0a65f90f03b5609a5c71",
+      "mergeable_state": "unstable",
+      "conflict_repair": {
+        "head": "e77049d5178059b409b832093ef2e32c101299ba",
+        "parents": [
+          "e104ba58ae1e1236d78201d30b4e88f866ec8105",
+          "823629e3c2438087acdea80848780fa43068914a"
+        ],
+        "peer_review": "worker_a checked Tur/Radbaz mappings",
+        "feature_identity": "Five new feature file blobs preserved.",
+        "validation": "Fresh CI pending; keep Draft."
+      },
+      "merge_commit": "5e1945856c573989fecde0838367214ef699d98e",
+      "closed_at": "2026-11-29T12:25:26Z",
+      "post_merge_validation": {
+        "previous_tested_head": "e77049d5178059b409b832093ef2e32c101299ba",
+        "previous_tests": {
+          "passed": 1933,
+          "failed": 0,
+          "skipped": 1
+        },
+        "merged_head": "0e80f5397077b77fc541b70d09750c6adccd6fd3",
+        "maintainer_delta": "Supports answer number adjacent to word(1598), captures inserted whitespace in source map, reduces allocations for ordinary anchors; adds both anchor-side regressions.",
+        "review": "Worker C read delta; preserves original-source and identity mapping.",
+        "current_ci": "Two current-head workflows in progress; do not attribute e770 green checks to0e80.",
+        "maintainer_evidence": "Maintainer reports local600-paragraph validation; attributed to maintainer, not own execution."
+      }
     },
     {
       "repo": "Otzaria/otzaria",
@@ -3399,7 +3428,21 @@
         "merged_head": "f69551a4bd9aecffe460a7fc03038d9a9cb433c8",
         "checked_by": "worker_c",
         "feature_identity": "Three new feature file blobs identical. SefariaDirectImporter equals new base6b5d24c6 plus original feature call; no functional feature delta.",
-        "current_ci": "Current-head allTests completed:1905 passed,0failed,1skipped; full workflow closeout pending owner confirmation."
+        "current_ci": {
+          "head": "f69551a4bd9aecffe460a7fc03038d9a9cb433c8",
+          "runs": [
+            46259981410,
+            46259981437
+          ],
+          "status": "Both current-head workflows passed",
+          "actual_tests": {
+            "passed": 1905,
+            "failed": 0,
+            "skipped": 1,
+            "classes": 248
+          },
+          "verified_by": "worker_c"
+        }
       }
     },
     {
@@ -3563,17 +3606,22 @@
       "number": 6268,
       "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
       "url": "https://github.com/Otzaria/otzaria/pull/6268",
-      "head": "9a000fc8c4189232f24e3f187d242e047e4ace65",
+      "head": "dc94e5ce9ba76227b7f1cc5d1651f075bcf9b92a",
       "branch": "codex/2892-heading-section-links",
       "base": "dev",
-      "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+      "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
       "state": "open",
       "draft": true,
       "merged": false,
       "checks": null,
       "pending": [
         {
-          "id": 46259449773,
+          "id": 46262238520,
+          "name": "Reporting QA",
+          "status": "in_progress"
+        },
+        {
+          "id": 46262238510,
           "name": "Flutter Tests",
           "status": "in_progress"
         }
@@ -3582,7 +3630,11 @@
       "related_issues": [
         2892
       ],
-      "validation_pending_head": "9a000fc8c4189232f24e3f187d242e047e4ace65"
+      "validation_pending_head": "ef29eaaf2d334db1943c28a73df5b1732001914a",
+      "mergeable": true,
+      "mergeable_state": "unstable",
+      "merge_commit": "d326d4c5fbf6f0a330f288562901046784c265ee",
+      "closed_at": null
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -3650,44 +3702,24 @@
       "number": 6273,
       "title": "מפרשים מתחת: מעבר למפרש שנבחר בתפריט הפסקה (#1172)",
       "url": "https://github.com/Otzaria/otzaria/pull/6273",
-      "head": "74a35aceec89c75648eff43fadfd1547abe6b72c",
+      "head": "7db9496a64e47da62c5ab4895acd18f1611db53e",
       "branch": "codex/fix-1172-below-commentary-menu-scroll-20261129",
       "base": "dev",
-      "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+      "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
       "state": "open",
       "draft": true,
       "merged": false,
       "checks": null,
       "pending": [
         {
-          "id": 46260692426,
+          "id": 46262464964,
           "name": "Reporting QA",
-          "status": "queued"
+          "status": "in_progress"
         },
         {
-          "id": 46260692425,
-          "name": "Goldens Guard",
-          "status": "queued"
-        },
-        {
-          "id": 46260692422,
-          "name": "Lockfile Guard",
-          "status": "queued"
-        },
-        {
-          "id": 46260692421,
+          "id": 46262464943,
           "name": "Flutter Tests",
-          "status": "pending"
-        },
-        {
-          "id": 46260692413,
-          "name": "UI Baseline Guard",
-          "status": "queued"
-        },
-        {
-          "id": 46260689704,
-          "name": "PR labels",
-          "status": "queued"
+          "status": "in_progress"
         }
       ],
       "bad": [],
@@ -3696,7 +3728,39 @@
       ],
       "review": "Worker B peer review clean; coordination with6268 heading target in progress.",
       "validation": "18 new widget scenarios written; no local execution claimed.",
-      "validation_pending_head": "285e1a1e165d40aff9dd31d89dceea7389c0819d"
+      "validation_pending_head": "285e1a1e165d40aff9dd31d89dceea7389c0819d",
+      "mergeable": true,
+      "mergeable_state": "unstable"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6278,
+      "title": "מסדים ניידים: שחזור שורש זמני וסנכרון מפרט התוספים (#6158)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6278",
+      "head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+      "branch": "codex/6158-portable-retry-and-spec",
+      "base": "dev",
+      "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "checks": null,
+      "pending": [
+        {
+          "id": 46261113834,
+          "name": "Flutter Tests",
+          "status": "in_progress"
+        }
+      ],
+      "bad": [],
+      "related_issues": [
+        6158
+      ],
+      "followup_for": 6265,
+      "scope": "One-line knownRoots persistence-retry correction, one regression, and one generated-spec blocked key. Three files. C peer review clean.",
+      "validation": "New regression not run locally; CI required.",
+      "mergeable": true,
+      "mergeable_state": "unstable"
     }
   ],
   "initial_issue_snapshot": [
@@ -10368,8 +10432,9 @@
       "issue": 6158,
       "scope": "Replacement for closed6200; portable attached-library relocation and recovery.",
       "remaining": "Research comment7242334357 explicitly leaves nonportable installations and a standalone USB move with unchanged app root.6265 only detects portable root transitions. Follow-up candidate: user chooses replacement location while retaining database identity/preferences; separate volume identity automation optional. Physical reporter configuration/reproduction unverified; issue remains partial.",
-      "status": "draft_ci_repair",
-      "evidence": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357"
+      "status": "merged_with_followup6278",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357",
+      "followup_pr": 6278
     }
   ],
   "deferred_explicit_product": [
@@ -10423,7 +10488,8 @@
           6264
         ],
         "status": "Preflight5/5; not final blocked classification."
-      }
+      },
+      "last_reported_commit": "c16d39d5ea85abbe53f39ae342fc965952f67d62"
     },
     "worker_a": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-a-recovery-20261129-095232/docs/issue-evidence/batch-20261129",
@@ -10440,37 +10506,44 @@
       "path": "docs/issue-evidence/worker-c-20261129/recovery.json",
       "blob": "df6fa167fe1f4aabb8a4cc371fd996a1e8f9c8de",
       "fetched_at": "2026-11-29 10:09:10 UTC",
-      "last_reported_commit": "d0c878798f1dd48db1abeb3ca128b6d244e6341f"
+      "last_reported_commit": "3c2f2a4c31cf4f75a0ce0ec0bd48fd657b58b9a1"
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 12:13:10 UTC",
-    "managed_total": 43,
-    "open_ready": 30,
-    "open_draft": 2,
-    "merged": 7,
+    "as_of": "2026-11-29 12:31:33 UTC",
+    "managed_total": 44,
+    "open_ready": 29,
+    "open_draft": 3,
+    "merged": 8,
     "closed_without_merge": 4,
     "pending": [
       {
         "repo": "Otzaria/SeforimLibrary",
         "number": 163,
-        "head": "e104ba58ae1e1236d78201d30b4e88f866ec8105",
-        "draft": false,
-        "reason": "Merge conflict"
+        "head": "0e80f5397077b77fc541b70d09750c6adccd6fd3",
+        "state": "closed",
+        "reason": "Validate new maintainer functionality after merge"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6268,
-        "head": "9a000fc8c4189232f24e3f187d242e047e4ace65",
-        "draft": true,
-        "reason": "CI pending"
+        "head": "dc94e5ce9ba76227b7f1cc5d1651f075bcf9b92a",
+        "state": "open",
+        "reason": "Current-head CI pending"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6273,
-        "head": "74a35aceec89c75648eff43fadfd1547abe6b72c",
-        "draft": true,
-        "reason": "CI pending"
+        "head": "7db9496a64e47da62c5ab4895acd18f1611db53e",
+        "state": "open",
+        "reason": "Current-head CI pending"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6278,
+        "head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+        "state": "open",
+        "reason": "Current-head CI pending"
       }
     ],
     "no_configured_checks": [
@@ -10747,27 +10820,27 @@
     }
   },
   "environment_health_check": {
-    "time": "2026-11-29 10:54:58 UTC",
-    "error": "No usable execution environment is available. Wait for an environment to become available before using this tool."
+    "as_of": "2026-11-29 12:27:40 UTC",
+    "result": "No usable execution environment is available. Wait for an environment to become available before using this tool."
   },
   "active_work": {
     "worker_a": {
       "issue": 1172,
-      "status": "6273 current74a35ace combines6268 parent9a000fc8 while base dev;34 scenarios in CI. Preparing6112;1690 source integration audit pending."
+      "status": "6273 current7db9496a includes6268 dc94 and6278 cb99; shared engine aliases plus own nullable-test guard fixed under review. CI46262464943 running.6112 WIP f2106b02 (10 production+4 test files) before full review/run."
     },
     "worker_b": {
       "issue": 6158,
-      "status": "6265 externally merged at1d747e90/341c5b72. Preparing three-file follow-up for confirmed knownRoots retry edge and stale generated plugin spec.6011 remains next."
+      "status": "6278 cb99 current Analyze fully passed; remaining Windows/shards pending in46261113834.6011 WIP b9485fc2 includes supporting cb99 ancestry and seven feature files unchanged.6158 explicit rebind remains next."
     },
     "worker_c": {
       "issue": 2892,
-      "status": "6268 fixture timing failure diagnosed: replace pumpEventQueue assumption with explicit nearest-start barrier and release gates in finally, no production change. A peer review planned;6273 will share fix.163 metadata conflict resolution prepared, not yet published."
+      "status": "6268 dc94 current CI46262238510 + Reporting46262238520 running after two engine namespace fixes.163 externally merged at0e80 with functional maintainer enhancements; current CI46262090617 pending, contract passed.6162/8 reviewed WIP7fbf3a45;2 hover previews preparing;9/10 await specific maintainer decision."
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
     "repo": "Otzaria/otzaria",
-    "as_of": "2026-11-29 12:05:38 UTC",
+    "as_of": "2026-11-29 12:29:55 UTC",
     "rows": [
       {
         "number": 6271,
@@ -10784,15 +10857,19 @@
       {
         "number": 6268,
         "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
-        "head": "9a000fc8c4189232f24e3f187d242e047e4ace65",
-        "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+        "head": "dc94e5ce9ba76227b7f1cc5d1651f075bcf9b92a",
+        "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
         "files": [
+          "docs/plugin-sdk/spec.json",
+          "lib/core/portable_paths.dart",
           "lib/text_book/bloc/text_book_bloc.dart",
           "lib/text_book/bloc/text_book_event.dart",
           "lib/text_book/utils/commentators_context_menu.dart",
           "lib/text_book/utils/toc_section_range.dart",
           "lib/text_book/view/combined_view/combined_book_screen.dart",
           "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "test/attached_libraries/attached_library_portability_test.dart",
+          "test/plugins/bridge/plugin_semantic_bridge_test.dart",
           "test/text_book/bloc/heading_section_selection_test.dart",
           "test/text_book/utils/heading_section_links_test.dart",
           "test/text_book/utils/heading_section_range_test.dart",
@@ -10802,8 +10879,8 @@
       {
         "number": 6267,
         "title": "קורא טקסט: בחירת מיקום מתוכן העניינים דרך הכותרת (#2365)",
-        "head": "0359c1f72f8565962211894d63abe53610e4b32c",
-        "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+        "head": "5b3b3c6ff09f4f6d532219272330c59f079a1cfa",
+        "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
         "files": [
           "docs/screenshots/issue-2365/after.png",
           "docs/screenshots/issue-2365/before.png",
@@ -10815,35 +10892,6 @@
           "lib/text_book/view/widgets/text_book_toc_dialog.dart",
           "test/text_book/view/text_book_title_overflow_test.dart",
           "test/text_book/view/text_book_toc_dialog_test.dart"
-        ]
-      },
-      {
-        "number": 6265,
-        "title": "מסדים ניידים: העברת נתיבים לאחר החשיפה עם התאוששות עמידה",
-        "head": "1d747e90904a918ba559cdf8a30146643616c206",
-        "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
-        "files": [
-          "lib/attached_libraries/repository/attached_libraries_repository.dart",
-          "lib/attached_libraries/repository/attached_library_portability.dart",
-          "lib/attached_libraries/repository/attached_library_registry.dart",
-          "lib/attached_libraries/repository/external_link_repository.dart",
-          "lib/core/portable_paths.dart",
-          "lib/data/data_providers/database_library_provider.dart",
-          "lib/data/data_providers/hive_data_provider.dart",
-          "lib/main.dart",
-          "lib/plugins/services/plugin_settings_access_policy.dart",
-          "lib/settings/engine/app_settings_store.dart",
-          "lib/settings/engine/settings_repository.dart",
-          "lib/settings/services/backup_service.dart",
-          "lib/user_content_import/services/user_content_importer.dart",
-          "lib/user_content_import/services/user_sidecar_sync.dart",
-          "test/attached_libraries/attached_library_catalog_test.dart",
-          "test/attached_libraries/attached_library_portability_test.dart",
-          "test/core/attached_library_portable_drive_test.dart",
-          "test/core/portable_paths_test.dart",
-          "test/navigation/main_window_attached_book_reveal_test.dart",
-          "test/plugins/services/plugin_settings_access_policy_test.dart",
-          "test/settings/services/backup_service_test.dart"
         ]
       },
       {
@@ -12839,11 +12887,25 @@
       {
         "number": 6273,
         "title": "מפרשים מתחת: מעבר למפרש שנבחר בתפריט הפסקה (#1172)",
-        "head": "285e1a1e165d40aff9dd31d89dceea7389c0819d",
-        "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+        "head": "7db9496a64e47da62c5ab4895acd18f1611db53e",
+        "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
         "files": [
+          "docs/plugin-sdk/spec.json",
+          "lib/core/portable_paths.dart",
+          "lib/text_book/bloc/text_book_bloc.dart",
+          "lib/text_book/bloc/text_book_event.dart",
+          "lib/text_book/utils/commentators_context_menu.dart",
+          "lib/text_book/utils/toc_section_range.dart",
           "lib/text_book/view/combined_view/combined_book_screen.dart",
-          "test/text_book/view/combined_view/commentator_menu_below_scroll_test.dart"
+          "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "test/attached_libraries/attached_library_portability_test.dart",
+          "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+          "test/text_book/bloc/heading_section_selection_test.dart",
+          "test/text_book/utils/commentators_context_menu_source_test.dart",
+          "test/text_book/utils/heading_section_links_test.dart",
+          "test/text_book/utils/heading_section_range_test.dart",
+          "test/text_book/view/combined_view/commentator_menu_below_scroll_test.dart",
+          "test/text_book/view/heading_section_context_menu_test.dart"
         ]
       },
       {
@@ -12864,6 +12926,17 @@
           "test/library/view/library_multi_select_open_test.dart",
           "test/utils/navigation/book_open_coordinator_batch_test.dart",
           "test/utils/talmud_bavli_library_open_test.dart"
+        ]
+      },
+      {
+        "number": 6278,
+        "title": "מסדים ניידים: שחזור שורש זמני וסנכרון מפרט התוספים (#6158)",
+        "head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+        "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+        "files": [
+          "docs/plugin-sdk/spec.json",
+          "lib/core/portable_paths.dart",
+          "test/attached_libraries/attached_library_portability_test.dart"
         ]
       }
     ],
@@ -13375,5 +13448,25 @@
     ],
     "errors": [],
     "note": "Two bounded reads; unknown mergeability is not evidence of a conflict. Do not mutate branches merely to force computation."
+  },
+  "source5639_latest_probe": {
+    "as_of": "2026-11-29 12:24:05 UTC",
+    "attempt": "Read current main file metadata through contents URL after catalog integrations",
+    "result": "Tool transport closed; no current content/metadata obtained and no mutation. Do not infer that source changed or repeat large-file route."
+  },
+  "issue6162_current_split": {
+    "section8": {
+      "wip": "7fbf3a45",
+      "base_support": 6278,
+      "feature_blobs": 11,
+      "status": "Reviewed WIP preserved; awaits current PR CI before publication."
+    },
+    "section2": {
+      "status": "Preparing hover previews using existing boundaries/capture infrastructure; no new background tab load."
+    },
+    "sections9_and10": {
+      "status": "Explicit maintainer product decision requested; not a block on whole issue.",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6162#issuecomment-7255376450"
+    }
   }
 }
