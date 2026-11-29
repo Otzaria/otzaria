@@ -8,6 +8,8 @@ import 'package:otzaria/widgets/controls/segmented_control.dart';
 import 'package:otzaria_context_menu/otzaria_context_menu.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
 
+enum TextDisplayEditorVariant { full, nikudOnly }
+
 /// עורך פרופיל תצוגה. מסך ההגדרות משתמש ב-[tiles] (שורה לכל שדה), והחלונית
 /// בסרגל הספר ב-[popupTiles] (רשימה צפופה). שניהם משתמשים באותם פקדים —
 /// מתגים, ותג "כמו הניקוד" עם מתג לטעמי המקרא (DD-32).
@@ -95,6 +97,7 @@ abstract final class TextDisplayProfileEditor {
     bool includeTeamimSelector = true,
     HolyNameDisplay preferredHolyName = HolyNameDisplay.kufKuf,
     bool includeHolyNames = true,
+    TextDisplayEditorVariant variant = TextDisplayEditorVariant.full,
   }) {
     final t = context.settingsText;
     // אותם גדלים כמו בשאר התפריטים בתוכנה.
@@ -141,13 +144,16 @@ abstract final class TextDisplayProfileEditor {
       );
     }
 
+    final nikudRow = visibilityRow(
+      icon: OtzariaIcons.alef_niqqud_24_filled,
+      title: t('ניקוד'),
+      value: profile.nikud,
+      onValue: (v) => onChanged(profile.copyWith(nikud: v)),
+    );
+    if (variant == TextDisplayEditorVariant.nikudOnly) return [nikudRow];
+
     return [
-      visibilityRow(
-        icon: OtzariaIcons.alef_niqqud_24_filled,
-        title: t('ניקוד'),
-        value: profile.nikud,
-        onValue: (v) => onChanged(profile.copyWith(nikud: v)),
-      ),
+      nikudRow,
       if (includeTeamimSelector)
         Padding(
           padding: const EdgeInsetsDirectional.symmetric(

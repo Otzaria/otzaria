@@ -1902,6 +1902,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'תקלה': 'Bug',
     'תקלה בתוכנה': 'Software problem',
     'תקלה, קריסה, בעיית ביצועים או הצעה לשיפור': 'A bug, a crash, a performance problem or a suggestion',
+    'תרגום': 'Targum',
     'תרומה בנדרים+': 'Donation via Nedarim Plus',
     'תרמו מהונם ומזמנם': 'Generously Contributed Their Time and Resources',
     'תת-התיקיות של התיקייה הנבחרת ימוזגו לקטגוריות הראשיות לפי שם': 'Subfolders of the chosen folder merge into the main categories by name',

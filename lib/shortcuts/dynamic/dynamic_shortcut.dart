@@ -229,7 +229,9 @@ class DynamicShortcut {
       id: id,
       key: json['key'] is String ? json['key'] as String : '',
       kind: kind,
-      target: TextTarget.values.asNameMap()[json['target']] ?? TextTarget.body,
+      target: json['target'] == TextTarget.commentary.name
+          ? TextTarget.commentary
+          : TextTarget.body,
       change: change is Map
           ? DynamicDisplayChange.fromJson(Map<String, dynamic>.from(change))
           : const DynamicDisplayChange(),

@@ -23,6 +23,7 @@ import 'package:otzaria/text_book/view/page_shape/utils/commentary_anchor_links.
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_commentary_selection.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/commentary_sync_helper.dart';
+import 'package:otzaria/text_book/view/page_shape/utils/page_shape_text_target.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_workspace_scope.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_pane_sizes.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_notes_column.dart';
@@ -1959,6 +1960,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
 
   List<String>? _content;
   TextBook? _reportBook;
+  final _displayRole = PageShapeCommentaryDisplayRole();
   Object _commentaryRequest = Object();
   Timer? _loadRetry;
 
@@ -2162,6 +2164,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     );
     setState(() {
       _reportBook = book;
+      _displayRole.update(book, _relevantLinks);
       _content = content;
       _isLoading = false;
       _lastSyncedIndex = null;
@@ -2273,6 +2276,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     }
     setState(() {
       _reportBook = null;
+      _displayRole.update(null, const []);
       _content = column.content;
       _isLoading = false;
       _lastSyncedIndex = null;
@@ -2299,6 +2303,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
   void _replaceRelevantLinks(List<Link> links) {
     if (identical(_relevantLinks, links)) return;
     _relevantLinks = links;
+    _displayRole.update(_reportBook, links);
     _syncIndex = CommentarySyncIndex(links);
   }
 
@@ -2560,6 +2565,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
 
     setState(() {
       _reportBook = data.book;
+      _displayRole.update(data.book, _relevantLinks);
       _content = data.content;
       _isLoading = false;
       _lastSyncedIndex = null;
@@ -2573,6 +2579,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     _notifyCommentaryLoadFailed();
     setState(() {
       _reportBook = null;
+      _displayRole.update(null, const []);
       _content = null;
       _isLoading = false;
     });
@@ -2654,6 +2661,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
     _loadRetry?.cancel();
     final request = _commentaryRequest = Object();
     final commentatorName = widget.commentatorName;
+    _displayRole.update(null, const []);
     setState(() {
       _isLoading = true;
       _commentaryToc = null;
@@ -3048,6 +3056,7 @@ class _CommentaryPaneState extends State<_CommentaryPane> {
                     ? null
                     : _commentaryLabelForIndex,
                 reportBook: _reportBook,
+                commentaryDisplayTarget: _displayRole.target,
                 highlightedIndices: _highlightedIndices, // הדגשות מקומיות
                 onSwitchCommentator: _switchCommentator,
                 onOpenCommentaryPersonalNote: widget.onOpenPersonalNote,

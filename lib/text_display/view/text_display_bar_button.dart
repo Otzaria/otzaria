@@ -82,12 +82,14 @@ class TextDisplaySection {
   final TextDisplayProfile profile;
   final ValueChanged<TextDisplayProfile> onChanged;
   final bool includeTeamimSelector;
+  final TextDisplayEditorVariant variant;
 
   const TextDisplaySection({
     required this.title,
     required this.profile,
     required this.onChanged,
     this.includeTeamimSelector = true,
+    this.variant = TextDisplayEditorVariant.full,
   });
 }
 
@@ -162,13 +164,17 @@ class _TextDisplayPopupPanelState extends State<TextDisplayPopupPanel> {
 
   List<TextDisplaySection> get sections => widget.sections;
 
+  Iterable<TextDisplaySection> get _fullSections => sections.where(
+    (section) => section.variant == TextDisplayEditorVariant.full,
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final preferredHolyName = TextDisplayPopupPanel._preferredHolyName(
       context,
     );
-    final shared = sections.length > 1;
+    final shared = _fullSections.length > 1;
     // Esc סוגר את החלונית (הפוקוס עובר אליה כשהיא נפתחת).
     return Focus(
       focusNode: _focusNode,
@@ -245,16 +251,17 @@ class _TextDisplayPopupPanelState extends State<TextDisplayPopupPanel> {
               includeTeamimSelector: sections.first.includeTeamimSelector,
               preferredHolyName: preferredHolyName,
               includeHolyNames: !shared,
+              variant: sections.first.variant,
             ),
             if (shared)
               TextDisplayProfileEditor.holyNamesTile(
                 context,
                 subtitle: context.settingsText('בגוף הספר ובמפרשים'),
-                shown: sections.every(
+                shown: _fullSections.every(
                   (s) => TextDisplayProfileEditor.holyNamesShown(s.profile),
                 ),
                 onShown: (show) {
-                  for (final s in sections) {
+                  for (final s in _fullSections) {
                     s.onChanged(
                       TextDisplayProfileEditor.withHolyNames(
                         s.profile,
@@ -285,6 +292,7 @@ class _TextDisplayPopupPanelState extends State<TextDisplayPopupPanel> {
                   includeTeamimSelector: section.includeTeamimSelector,
                   preferredHolyName: preferredHolyName,
                   includeHolyNames: false,
+                  variant: section.variant,
                 ),
               if (_expanded.contains(i))
                 const SizedBox(height: AppTokens.spaceSM),
@@ -391,6 +399,7 @@ class TextBookDisplayPanel extends StatelessWidget {
   static String _titleOf(TextTarget target) => switch (target) {
     TextTarget.body => 'גוף הספר',
     TextTarget.commentary => 'מפרשים',
+    TextTarget.targum => 'תרגום',
   };
 
   void _apply(
@@ -417,12 +426,22 @@ class TextBookDisplayPanel extends StatelessWidget {
       builder: (context, state) {
         if (state is! TextBookLoaded) return const SizedBox.shrink();
         final settings = context.watch<SettingsBloc>().state;
+        final panelTargets = [
+          ...targets,
+          if (state.showPageShapeView &&
+              targets.contains(TextTarget.commentary) &&
+              !targets.contains(TextTarget.targum))
+            TextTarget.targum,
+        ];
         return TextDisplayPopupPanel(
           viewLabel: state.showPageShapeView ? 'צורת הדף' : 'תצוגה רגילה',
           sections: [
-            for (final target in targets)
+            for (final target in panelTargets)
               TextDisplaySection(
-                title: _titleOf(target),
+                title: context.settingsText(_titleOf(target)),
+                variant: target == TextTarget.targum
+                    ? TextDisplayEditorVariant.nikudOnly
+                    : TextDisplayEditorVariant.full,
                 profile: state.displayProfile(target: target),
                 onChanged: (next) => _apply(
                   context,

@@ -393,6 +393,7 @@ class SimpleTextViewer extends StatefulWidget {
   final ValueChanged<String?>?
   onOpenSearch; // callback לפתיחת חיפוש עם הטקסט הנבחר
   final TextBook? reportBook;
+  final TextTarget commentaryDisplayTarget;
 
   /// טור "הערות" של הספר הראשי: אינו ספר, ולכן אין לו הערות אישיות או טאב משלו.
   final bool isBookNotesColumn;
@@ -460,6 +461,7 @@ class SimpleTextViewer extends StatefulWidget {
     this.onOpenSidebarTab,
     this.onOpenSearch,
     this.reportBook,
+    this.commentaryDisplayTarget = TextTarget.commentary,
     this.isBookNotesColumn = false,
     this.sourceIndexForIndex,
     this.selectionSyncController,
@@ -1536,13 +1538,14 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       ..sort();
   }
 
-  /// היעד של הטור. טור מפרש אינו תנ"ך, ולכן חל עליו פרופיל המפרשים
-  /// ולא הפטור שהתנ"ך מקבל מהגדרת "הצג ניקוד בתנ"ך".
   TextTarget get _textTarget =>
       widget.isMainText ? TextTarget.body : TextTarget.commentary;
 
+  TextTarget get _profileTarget =>
+      widget.isMainText ? TextTarget.body : widget.commentaryDisplayTarget;
+
   TextDisplayProfile _displayProfile(TextBookLoaded state) =>
-      state.displayProfile(target: _textTarget);
+      state.displayProfile(target: _profileTarget);
 
   RenderSettings _selectionRenderSettings({
     required TextBookLoaded state,
@@ -2770,7 +2773,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
               text,
               profile ??
                   loaded.displayProfile(
-                    target: _textTarget,
+                    target: _profileTarget,
                     channel: TextChannel.copy,
                   ),
             )
@@ -2795,7 +2798,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     TextBookLoaded state,
     String? selectedText,
   ) => buildCopyAsMenuEntry(
-    base: state.displayProfile(target: _textTarget, channel: TextChannel.copy),
+    base: state.displayProfile(target: _profileTarget, channel: TextChannel.copy),
     selectedText: selectedText,
     onCopy: (profile) => _copyFormattedText(selectedText, false, profile),
   );
@@ -2883,7 +2886,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       final sourceWidget = widget;
       final source = _sourceSelection;
       final headerIndex = _sourceIndex(selectedIndex);
-      final copyTarget = _textTarget;
+      final copyTarget = _profileTarget;
       final protection = await _textProtection(textBookState);
       if (!mounted) return;
       final settingsState = context.read<SettingsBloc>().state;
@@ -2935,7 +2938,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     final lineStart = _selectionLineStart;
     final lineEnd = _selectionLineEnd;
     final source = _sourceSelection;
-    final copyTarget = _textTarget;
+    final copyTarget = _profileTarget;
     final headerIndex = _sourceIndex(selectedIndex);
     final segmentCount = selectionSegmentCount(
       start: lineStart,
