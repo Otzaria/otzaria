@@ -1,0 +1,125 @@
+{
+  "issue": 6011,
+  "head": "5e47dd8d841eaf949d768f7f0b11b66aa0b53482",
+  "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+  "asOf": "2026-11-29 11:53:29 UTC",
+  "prs": [
+    {
+      "number": 6268,
+      "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
+      "head": "e4bf1bd8bf376cc4420ca6dea7d4283ce89dc77f",
+      "branch": "codex/2892-heading-section-links",
+      "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+      "baseBranch": "dev",
+      "draft": true
+    },
+    {
+      "number": 6257,
+      "title": "קורא: דפדוף מיידי במסכי מגע (#6125)",
+      "head": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf",
+      "branch": "fix/6125-touch-reader-navigation-20261129",
+      "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "baseBranch": "dev",
+      "draft": false
+    },
+    {
+      "number": 6223,
+      "title": "מפרשים: בחירה בלעדית וניווט למפרש הבא (#6183)",
+      "head": "61c9a370d481ee153d973a00b7e841c698e26258",
+      "branch": "codex/fix-6183-select-one-commentary-20261129",
+      "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "baseBranch": "dev",
+      "draft": false
+    },
+    {
+      "number": 6213,
+      "title": "קורא הטקסט: הצגת מקור פעם אחת בתפריט הקישורים (#6076)",
+      "head": "7f4d44383a976e19727ec19a3654920aa59bc56b",
+      "branch": "codex/6076-deduplicate-source-menu",
+      "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "baseBranch": "dev",
+      "draft": false
+    },
+    {
+      "number": 6211,
+      "title": "מפרשים: אפשרות לבטל פתיחת כרטיסייה בלחיצה כפולה (#1301)",
+      "head": "89aa3a0252c8f9939dfffbfbd6c63fc4702d6968",
+      "branch": "codex/fix-1301-commentary-double-click-setting-20261129",
+      "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "baseBranch": "dev",
+      "draft": false
+    },
+    {
+      "number": 6210,
+      "title": "קורא הטקסט: איתור מראה מקום מתוך הבחירה",
+      "head": "0aa690353ec9995c2180822478d7d9128b7c44f3",
+      "branch": "codex/4018-reader-find-reference",
+      "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "baseBranch": "dev",
+      "draft": false
+    },
+    {
+      "number": 5740,
+      "title": "השלמת מערכת העיצוב: Responsive, מגע ועט, מקלדת, חלוניות, נגישות, מצב לילה, תוספים ו-CI",
+      "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+      "branch": "feat/ds-completion",
+      "base": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "baseBranch": "dev",
+      "draft": true
+    },
+    {
+      "number": 5691,
+      "title": "תיקון issue #4394 — אפשרות להציג את ציוני המפרשים כבדפוס",
+      "head": "c4efbed0e49fcf365e6387e70933a1936d1a53a7",
+      "branch": "feat/print-like-commentary-markers-4394",
+      "base": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "baseBranch": "dev",
+      "draft": true
+    },
+    {
+      "number": 5688,
+      "title": "תיקון issue #2835 — חץ לפתיחת המפרשים שמתחת לפסקה, ואפשרות לכבות פתיחה בלחיצה על הטקסט",
+      "head": "3cbbe111f391293a8bc0422a0f215d17f7be856e",
+      "branch": "feat/commentary-toggle-chevron-2835",
+      "base": "4fe1973a4ae098d03b6b3eb8b080b2b0915ee8d7",
+      "baseBranch": "dev",
+      "draft": true
+    },
+    {
+      "number": 5658,
+      "title": "תיקון issue #4993 — \"הצג את כל המפרשים\" ברשימת המפרשים הנוספים בספר מפרש",
+      "head": "38cb403281f00469b53f7921aeaadb2e64bf2405",
+      "branch": "feat/commentary-select-all-4993",
+      "base": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "baseBranch": "dev",
+      "draft": false
+    },
+    {
+      "number": 3036,
+      "title": "מרקר מובנה במקום תוסף המרקר",
+      "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
+      "branch": "feature/native-marker",
+      "base": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "baseBranch": "dev",
+      "draft": true
+    },
+    {
+      "number": 2788,
+      "title": "תנ\"ך בקריאה רציפה: «כמסורה» — פרק ופסוק בגליון, פרשה ועלייה בצד, פסקה בפתוחה",
+      "head": "cf9096007504d38de5e129a47f63f72991236157",
+      "branch": "MESORA",
+      "base": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "baseBranch": "dev",
+      "draft": true
+    }
+  ],
+  "inspection": "Read changed hunks for all listed shared reader/controller files. The new source-link resolver, source URI callbacks and decoration occupy separate functional regions. Adjacent imports need preserving both sides. Older broad PRs require normal integration/conflict resolution; no mechanical merge or combined branch test is claimed without executor.",
+  "details": {
+    "5658": "buildEntry/openAll; no change to sourceLinkForLine",
+    "6213": "buildSourceEntry callback/menu dedupe; sourceLinkForLine optional ambiguity check remains independent",
+    "6257": "reader viewport page controls; source mapping unchanged",
+    "6268": "TOC section query and parent line selection; preserves anchor callbacks",
+    "6273Wip": "WorkerA published4aa37195 afterward: commentary-card reveal/notifier lifecycle, reviewed separately; source URI handler unaffected",
+    "6162section8Wip": "WorkerC confirmed commentator-tab/PDF/TopBar/order helper only, no reader anchor changes"
+  }
+}

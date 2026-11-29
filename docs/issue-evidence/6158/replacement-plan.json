@@ -1,14 +1,14 @@
 {
   "task": "replacement-for-6158-after-closed-6200",
-  "status": "draft-ci-running",
-  "updatedAt": "2026-11-29 11:44:58 UTC",
+  "status": "draft_ci_fix_running",
+  "updatedAt": "2026-11-29 11:53:29 UTC",
   "issue": "https://github.com/Otzaria/otzaria/issues/6158",
   "priorPR": "https://github.com/Otzaria/otzaria/pull/6200",
   "blockingReview": "https://github.com/Otzaria/otzaria/pull/6200#issuecomment-7254293010",
   "replacementPR": "https://github.com/Otzaria/otzaria/pull/6265",
   "branch": "codex/6158-recover-portable-attached-paths",
-  "head": "066689c7a17d08ec5457d52c04ca9278bffb6bc9",
-  "tree": "5b4c17493f6cf6b92978fec50c2365802aec190a",
+  "head": "fce106fceac7682ecd4ddf074e7f33979a078b1b",
+  "tree": "ee3623ee6ed5a32bbc927df6c7e3236c3c19c361",
   "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
   "scope": "Portable root change only; Refs #6158, no independent volume discovery for installed app",
   "executor": "unavailable; no local test/format/analyze run claimed; original CI unchanged",
@@ -47,7 +47,7 @@
     "executed": "Full Analyze and Linux build passed on first headf6a9d0b7; finalhead066689c7 fullCI pending. Formatter/precommit hook NOT run; no browser context or dispatch API is available; no workflow change to force a trigger.",
     "flutterRun": 46256755373,
     "note": "Identify checks by workflow/suite/event and exact head, never by check-name alone; verify Windows test appears in executed job logs.",
-    "progress": {
+    "previousHead": {
       "head": "066689c7a17d08ec5457d52c04ca9278bffb6bc9",
       "flutterRun": 46256755373,
       "attempt": 2,
@@ -78,6 +78,21 @@
           "result": "realSQLitecatalog-defer/scan regression passed"
         }
       }
+    },
+    "current": {
+      "head": "fce106fceac7682ecd4ddf074e7f33979a078b1b",
+      "run": 46259247292,
+      "status": "running",
+      "local": "Not run; executor unavailable",
+      "fix": "One test file only. Explicit UI-queue contender before native reveal; frame pumping plus bounded real-I/O wait forwards errors/stacks, and statics restore in finally. Production unchanged.",
+      "failedPreviousTest": {
+        "job": 141327449757,
+        "test": "main_window_attached_book_reveal_test: attached source",
+        "symptom": "10min timeout in runAsync(await pending); fake-async migration queue continuations could not run",
+        "review": "Worker C independently verified the async dependency cycle in source"
+      },
+      "additionalPassedPreviousEvidence": "Windows real DB/drive relocation, rescan and opening passed at11:30:09 UTC on066689c7.",
+      "next": "Full original Windows andLinux exact-head CI required beforeReady"
     }
   },
   "next": [
@@ -88,5 +103,14 @@
   "completed": {
     "issue3775": "otzaria-library#1704 Ready on76a2821b all4workflowsgreen",
     "issue6250": "Ready on maintainer0ad72c0 after full attempt2; preserve automerge+run-ci"
+  },
+  "remainingScope": {
+    "issue": 6158,
+    "coveredBy6265": "Portable installation whose otzaria_data root moves; internal attached paths and verified external attached paths/folders on the same changed drive.",
+    "remaining": "An installed/nonportable application, or an unchanged portable root, with an independent removable drive whose letter changes. No root transition is recorded, so6265 deliberately does not discover/relink that volume.",
+    "evidence": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357",
+    "researchConfidence": "Static control flow confirmed (migrateIfMoved returns when !AppPaths.isPortable; root transition required). The reporter's exact installation mode and this independent-volume scenario were not physically reproduced in the original audit.",
+    "researchProposedHandling": "Explicit choose-new-location action preserving AttachedLibrary identity and preferences; volume identity is a separate option if automatic reconnection is required. Neither option was specified as an implemented or user-tested solution.",
+    "followup": "Keep6158 open/partial; first verify the remaining scenario against existing UI and avoid conflating installation mode with merely storing an exe onUSB. No new implementation scope added to6265."
   }
 }
