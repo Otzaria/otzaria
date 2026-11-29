@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29T18:17:00Z",
+  "recorded_at": "2026-11-29 18:26:27 UTC",
   "status": "6298 Ready after final-head CI; 5272 full-source/ID/link/version regression WIP under review; then functional 5639 option and 4453.",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -782,8 +782,8 @@
   },
   "active_next_pr": {
     "issue": 6020,
-    "head": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
-    "tree": "c40ecc87db9226cb81b7617aa103c3b5f249b6a8",
+    "head": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
+    "tree": "7944942a50aeab07ab7a819a2e6cb63b5f4a749e",
     "branch": "codex/6020-resolve-history-location-labels",
     "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
     "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
@@ -819,7 +819,7 @@
         "sha": "045f1f8707f8fe30c8348e2a9bcd5abe6b009e04"
       }
     ],
-    "status": "draft_ci_fix_published",
+    "status": "draft_ci_running_with_isolated_printing_support",
     "localExecution": false,
     "tests": "19 unit/repository + 13 widget cases authored; not executed locally.",
     "pr": 6310,
@@ -862,11 +862,29 @@
       ],
       "newTestRetries": 0,
       "pending": "Failed: shard2 job141432351801 cancelled after two10min printing fixture timeouts, second reentrant runAsync. Production/test printing blobs unchanged fromdev; investigation active, no rerun orReady."
+    },
+    "printingSupport": {
+      "head": "19e00a16531e7121cfbf146af42b7857e974dff3",
+      "tree": "d5933e455f776abeba4308c58ac77804c155974b",
+      "blob": "676b4863d3098d4750ca77bdde3942fc1d52dc93",
+      "path": "test/printing/printing_screen_export_profile_test.dart",
+      "branch": "codex/ci-printing-export-profile-wait-20261129",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "localExecution": false,
+      "review": "C static source/API/synchronization/teardown review clean on19e00; no local execution",
+      "ci": {
+        "featureHead": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
+        "run": 46294530671,
+        "status": "in_progress",
+        "attempt": 1,
+        "asOf": "2026-11-29 18:26:27 UTC",
+        "analysis": "Analyze and Linux build succeeded; all signing workflows succeeded; actual Windows/shards still running"
+      }
     }
   },
   "next_investigation": {
-    "head": "81eab4df29a933cc4d8d622c9e765643e81ef789",
-    "tree": "0c69b6c652d7326086672f91bbbae31ec73ad5e8",
+    "head": "598b9e6fde2716d18973a962571ccd3fa38e5bef",
+    "tree": "947c52fea948eab345a1fc6492d6f94f673f3526",
     "branch": "codex/wip-3855-desktop-top-navigation-20261129",
     "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
     "support": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
@@ -959,12 +977,30 @@
         "path": "test/navigation/desktop_top_navigation_title_bar_test.dart",
         "mode": "100644",
         "type": "blob",
-        "sha": "9e5d588e4981545e6852fae8399078b977ef114b"
+        "sha": "3d644fa4d69f61c3c4d4d79e7b36a77f658f27f2"
       }
     ],
-    "status": "implementation_and_tests_static_review_no_execution_no_pr",
+    "status": "production_and_fixture_static_reviews_clean_tests_unrun_no_pr",
     "localExecution": false,
-    "previous": "48fe4cd77fdcc5d891455d73b2a9cffce5f1ba65"
+    "previous": "81eab4df29a933cc4d8d622c9e765643e81ef789",
+    "cleanupReview": "C suggested Future.wait and finally disposing window changes; implemented",
+    "reviews": {
+      "B": "Production settings/main/titlebar/frame and settings/frame fixtures clean",
+      "C": "Production menu/tour and menu/titlebar fixtures clean; record mismatch and cleanup findings fixed in81e/598"
+    },
+    "overlapReviews": {
+      "pr5740": {
+        "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+        "review": "Read actual hunks in title bar, main window and settings engine. Changes concern dialog teardown, plugin theme/fullscreen wrapper and commentary pane default width. None edits top-navigation layout, callbacks, tour target handoff or the new preference. Existing whole-branch conflicts are not assessed; generated catalog additions require retention and regeneration.",
+        "localMergeExecution": false
+      },
+      "pr6319": {
+        "head": "d256b3f2515ccd7067669546e521734c315020f8",
+        "finding": "settings_repository hunk is the identical shared allKeys documentation support; settings_state adds textMaxWidthForBook after lineHeightForBook, disjoint from desktopNavigationOnTop state/event fields.",
+        "runtimeCombined": false
+      },
+      "pr6225": "Neighboring insertion sites in settings engine/state/design card: preserve both independent preferences when merging. Generated catalogs need both keys and regeneration."
+    }
   },
   "completed_since_previous_checkpoint": [
     {
@@ -2077,7 +2113,7 @@
   "active_ci_recovery": {
     "pr": 6310,
     "featureHead": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
-    "status": "printing_fixture_support_static_review",
+    "status": "printing_support_merged_original_ci_running",
     "support": {
       "head": "19e00a16531e7121cfbf146af42b7857e974dff3",
       "tree": "d5933e455f776abeba4308c58ac77804c155974b",
@@ -2086,8 +2122,15 @@
       "branch": "codex/ci-printing-export-profile-wait-20261129",
       "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "localExecution": false,
-      "review": "pending",
-      "ci": "not yet started"
+      "review": "C static source/API/synchronization/teardown review clean on19e00; no local execution",
+      "ci": {
+        "featureHead": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
+        "run": 46294530671,
+        "status": "in_progress",
+        "attempt": 1,
+        "asOf": "2026-11-29 18:26:27 UTC",
+        "analysis": "Analyze and Linux build succeeded; all signing workflows succeeded; actual Windows/shards still running"
+      }
     },
     "diagnosis": {
       "rootCause": "Widget fixture waits inside runAsync for work queued behind FakeAsync-owned preview continuations; code-level finding supported by first-PDF timeout and next-test reentrant-runAsync, not locally reproduced.",
@@ -2098,7 +2141,10 @@
       "fix": "Alternate real I/O turns with pump until actual PDF future completes; register unmount/drain/close teardown before mounting; keep PDF/Word assertions and global10min test timeout.",
       "regression": "Hold real PrintLayoutQueue from FakeAsync, release during runAsync, prove no continuation before pumping then successful queued export and empty tail.",
       "localExecution": false
-    }
+    },
+    "head": "01f96b1c37d0c01538ef9a4010db4d4294943f64",
+    "tree": "7944942a50aeab07ab7a819a2e6cb63b5f4a749e",
+    "preservedExternalPrSection": "Existing external local validation paragraph kept verbatim; not attributed to this agent."
   },
   "completed_1172": {
     "history": {
