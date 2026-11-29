@@ -1977,6 +1977,7 @@ class _LibraryBrowserState extends State<LibraryBrowser>
     }
     return BlocBuilder<SettingsBloc, SettingsState>(
       buildWhen: (p, c) =>
+          p.libraryViewMode != c.libraryViewMode ||
           p.libraryShowPreview != c.libraryShowPreview ||
           p.libraryShowPreviewShortWindow != c.libraryShowPreviewShortWindow,
       builder: (ctx, settingsState) {

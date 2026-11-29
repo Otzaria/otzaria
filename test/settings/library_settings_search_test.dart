@@ -12,4 +12,15 @@ void main() {
     expect(entry.cardId, 'library.android_storage');
     expect(entry.matchScore('כרטיס זיכרון'), greaterThan(0));
   });
+  test('bookshelf search points to the existing library display setting', () {
+    final entry = kGeneratedSettingsSearchEntries.singleWhere(
+      (entry) => entry.id == 'library.display.view_type',
+    );
+    expect(entry.tab, SettingsTab.library);
+    expect(entry.cardId, 'library.display');
+    for (final query in ['ארון ספרים', 'מדף', 'שדרה']) {
+      expect(entry.matchScore(query), greaterThan(0), reason: query);
+    }
+  });
+
 }

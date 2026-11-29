@@ -17,6 +17,8 @@ import 'package:otzaria/library/bloc/library_event.dart';
 import 'package:otzaria/library/bloc/library_state.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/view/library_browser.dart';
+import 'package:otzaria/library/view/grid_items.dart';
+import 'package:otzaria/library/view/widgets/book_spine_content.dart';
 import 'package:otzaria/library/view/otzar_book_dialog.dart';
 import 'package:otzaria/tabs/models/pdf_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
@@ -69,6 +71,8 @@ class _StubCalendarCubit extends Cubit<CalendarState> implements CalendarCubit {
 }
 
 class _Harness {
+  final settingsBloc = _MockSettingsBloc();
+  final settingsStates = StreamController<SettingsState>.broadcast();
   final libraryBloc = _MockLibraryBloc();
   final libraryStates = StreamController<LibraryState>.broadcast();
   final navigationBloc = _MockNavigationBloc();
@@ -91,7 +95,7 @@ Future<_Harness> _pumpBrowser(
 }) async {
   final h = _Harness();
   final library = Library(categories: [])..books.addAll(books);
-  final settingsBloc = _MockSettingsBloc();
+  final settingsBloc = h.settingsBloc;
   final libraryUpdateBloc = _MockLibraryUpdateBloc();
   final calendarCubit = _StubCalendarCubit(CalendarState.initial());
 
@@ -106,7 +110,7 @@ Future<_Harness> _pumpBrowser(
   );
   whenListen(
     settingsBloc,
-    const Stream<SettingsState>.empty(),
+    h.settingsStates.stream,
     initialState: SettingsState.initial().copyWith(
       libraryViewMode: viewMode,
       libraryShowPreview: previewEnabled,
@@ -139,6 +143,7 @@ Future<_Harness> _pumpBrowser(
     await tester.pumpWidget(const SizedBox.shrink());
     tester.view.reset();
     await h.libraryStates.close();
+    await h.settingsStates.close();
     await settingsBloc.close();
     await h.navigationBloc.close();
     await libraryUpdateBloc.close();
@@ -203,7 +208,37 @@ void main() {
     );
   });
 
-  for (final mode in ['list', 'grid']) {
+  testWidgets('changing presentation updates the same browser and book cards', (
+    tester,
+  ) async {
+    final books = [TextBook(title: 'ראשון'), TextBook(title: 'שני')];
+    final h = await _pumpBrowser(tester, books: books, viewMode: 'grid');
+    expect(find.byType(BookSpineContent), findsNothing);
+    expect(find.byType(BookGridItem), findsNWidgets(2));
+    final browserState = tester.state(find.byType(LibraryBrowser));
+
+    for (final mode in ['bookshelf', 'grid', 'list', 'bookshelf']) {
+      h.settingsStates.add(
+        h.settingsBloc.state.copyWith(libraryViewMode: mode),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.state(find.byType(LibraryBrowser)), same(browserState));
+      expect(
+        find.byType(BookSpineContent),
+        mode == 'bookshelf' ? findsNWidgets(2) : findsNothing,
+      );
+      if (mode != 'list') {
+        expect(
+          tester.widgetList<BookGridItem>(find.byType(BookGridItem))
+              .map((item) => item.book),
+          orderedEquals(books),
+        );
+      }
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  for (final mode in ['list', 'grid', 'bookshelf']) {
     group('פתיחת ספרים מרובים, תצוגת $mode (issue #2034)', () {
       late List<Book> books;
 
@@ -283,7 +318,7 @@ void main() {
         verifyNever(() => h.tabsBloc.add(any()));
       });
 
-      if (mode == 'grid') {
+      if (mode == 'grid' || mode == 'bookshelf') {
         for (final refocusBeforeDeselect in [false, true]) {
           testWidgets(
             'regression: keyboard focus after deselection still previews '
@@ -890,7 +925,7 @@ void main() {
           expect(find.text('ספר אחד נבחר'), findsOneWidget);
           verifyNever(() => h.tabsBloc.add(any()));
         },
-        skip: mode != 'grid',
+        skip: mode == 'list',
       );
 
       for (final previewEnabled in [false, true]) {

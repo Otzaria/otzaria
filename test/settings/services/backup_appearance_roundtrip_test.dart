@@ -154,4 +154,35 @@ void main() {
     expect(bloc.state.commentatorsFontFamily, commentaryFont);
     expect(requestedFonts, [textFont, commentaryFont, bottomFont]);
   });
+  test('bookshelf mode survives backup and cache reload', () async {
+    final repository = SettingsRepository();
+    expect(repository.readSettings()['libraryViewMode'], 'grid');
+    await repository.updateLibraryViewMode('bookshelf');
+    final backup = await BackupService.createBackup(
+      includeSettings: true,
+      includeBookmarks: false,
+      includeHistory: false,
+      includeNotes: false,
+      includeWorkspaces: false,
+      includeShamorZachor: false,
+      includePlugins: false,
+    );
+    expect(backup.skippedSections, isEmpty);
+    final data = jsonDecode(await File(backup.path).readAsString()) as Map;
+    expect(
+      (data['settings'] as Map)[SettingsRepository.keyLibraryViewMode],
+      'bookshelf',
+    );
+
+    await repository.updateLibraryViewMode('list');
+    final restored = await BackupService.restoreFromBackup(backup.path);
+    expect(restored.skippedSections, isEmpty);
+    await Hive.close();
+    await Settings.init(cacheProvider: HiveCache());
+    expect(
+      (await SettingsRepository().loadSettings())['libraryViewMode'],
+      'bookshelf',
+    );
+  });
+
 }
