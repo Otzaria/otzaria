@@ -242,7 +242,9 @@ Future<void> _withPanel(
     final seed = appearance == 'white'
         ? AppSeedColors.white
         : AppSeedColors.defaultLight;
-    final brightness = appearance == 'dark' ? Brightness.dark : Brightness.light;
+    final brightness = appearance == 'dark'
+        ? Brightness.dark
+        : Brightness.light;
     final controller = _UnusedWindow();
     await tester.pumpWidget(
       AppWindowScope(
