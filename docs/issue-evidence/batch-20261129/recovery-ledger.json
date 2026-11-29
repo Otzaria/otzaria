@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 20:24:13 UTC",
+  "as_of_utc": "2026-11-29 20:30:10 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -8223,7 +8223,162 @@
         "job": 141478996589,
         "actor": "yom-chadash",
         "attribution": "Triggered outside worker_b, not requested by root; do not attribute to our fix or infer cause",
-        "status": "Pending"
+        "status": "Success on external attempt2, same149head; actual build, plugin, Home-resume, PDF scenarios and contracts executed",
+        "source": "worker_b completed job evidence",
+        "initial_failure_cause": "Unknown: stderr archive was not extractable; no code-fix or diagnostic-support attribution"
+      },
+      "latest_flutter_job_observation": {
+        "as_of": "2026-11-29 20:26:12 UTC",
+        "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
+        "run": 46303954752,
+        "source": "worker_b actual completed jobs/logs",
+        "applicable_jobs_passed": 13,
+        "conditional_native_updater_skips": 2,
+        "feature_cases_first_attempt": 31,
+        "feature_case_jobs": [
+          {
+            "job": 141475808023,
+            "cases": 15,
+            "scope": "report dialog"
+          },
+          {
+            "job": 141475808034,
+            "cases": 13,
+            "scope": "context"
+          },
+          {
+            "job": 141475808143,
+            "cases": 3,
+            "scope": "PDF model"
+          }
+        ],
+        "remaining": "Android attempt2, Apple and installed-plugin resource scenarios; no Ready yet"
+      },
+      "current_head_workflows": {
+        "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
+        "as_of": "2026-11-29 20:30:10 UTC",
+        "runs": [
+          {
+            "id": 46303954896,
+            "name": "Windows WebView2 Smoke",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46303954837,
+            "name": "Installed plugin resource scenario",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46303954784,
+            "name": "Reporting QA",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46303954752,
+            "name": "Flutter Tests",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46303954751,
+            "name": "Signing Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46303954729,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46303954674,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46303954666,
+            "name": "UI Baseline Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46303954655,
+            "name": "Signing Real Artifacts Smoke",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46303954646,
+            "name": "Performance probe tools",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46303954637,
+            "name": "Signing Native Smoke",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46303954628,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 2,
+            "event": "pull_request"
+          },
+          {
+            "id": 46303954623,
+            "name": "Lockfile Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46303954598,
+            "name": "Goldens Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46303952569,
+            "name": "PR labels",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request_target"
+          }
+        ]
       }
     },
     {
@@ -8425,6 +8580,92 @@
         "source": "worker_a",
         "change": "External8-file update:7identical planned spec/formatter blobs, plus chip-test state retains searchResults. Preserve whole external commit; peer review and merge shared93e plus saved-scope fixture scroll.",
         "cancelled_run_note": "Old shard4 cancelled due head update; no timeout inference"
+      },
+      "current_head_workflows": {
+        "head": "c7e10a3acb70e486c16015833710327406b7c0b5",
+        "as_of": "2026-11-29 20:30:10 UTC",
+        "runs": [
+          {
+            "id": 46306081386,
+            "name": "UI Baseline Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306081362,
+            "name": "Lockfile Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306081354,
+            "name": "Signing Native Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306081330,
+            "name": "Reporting QA",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306081327,
+            "name": "Flutter Tests",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306081325,
+            "name": "Goldens Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306081310,
+            "name": "Signing Real Artifacts Smoke",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306081305,
+            "name": "Signing Guard",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306078074,
+            "name": "PR labels",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request_target"
+          }
+        ]
+      },
+      "new_head_runs": {
+        "head": "c7e10a3acb70e486c16015833710327406b7c0b5",
+        "flutter": 46306081327,
+        "qa": 46306081330,
+        "signing_guard": 46306081305,
+        "signing_native": 46306081354,
+        "signing_artifacts": 46306081310
       }
     },
     {
@@ -8432,7 +8673,7 @@
       "number": 6334,
       "title": "מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288)",
       "url": "https://github.com/Otzaria/otzaria/pull/6334",
-      "head": "9cadd9a67cc331ab787291cd4ef1f0eb18025118",
+      "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af",
       "branch": "codex/6288-touch-selection-wip-20261129",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -8468,6 +8709,101 @@
           "Exact formatter output4testfiles"
         ],
         "status": "Draft; combined production/fixture repair and peer review in progress"
+      },
+      "previous_heads": [
+        "9cadd9a67cc331ab787291cd4ef1f0eb18025118"
+      ],
+      "repair_update": {
+        "as_of": "2026-11-29 20:26:12 UTC",
+        "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af",
+        "source": "worker_c with root current metadata",
+        "change": "Long touch/stylus no longer becomes a delayed single tap that clears selection; timer cleanup, short-click/mouse/dispose controls. Required compactMenuMode and4exact formatter files included.",
+        "reviews": {
+          "fixture_format": "worker_a",
+          "gesture_change_and_controls": "worker_b"
+        },
+        "prepared_cases": 25,
+        "previous_cases_preserved": 20,
+        "added_controls": 5,
+        "status": "Draft; actual current-head CI required"
+      },
+      "current_head_workflows": {
+        "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af",
+        "as_of": "2026-11-29 20:30:10 UTC",
+        "runs": [
+          {
+            "id": 46306295187,
+            "name": "Signing Native Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306295181,
+            "name": "Signing Real Artifacts Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306295149,
+            "name": "UI Baseline Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306295124,
+            "name": "Reporting QA",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306295113,
+            "name": "Flutter Tests",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306295104,
+            "name": "Lockfile Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306295103,
+            "name": "Signing Guard",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306295082,
+            "name": "Goldens Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request"
+          },
+          {
+            "id": 46306290844,
+            "name": "PR labels",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1,
+            "event": "pull_request_target"
+          }
+        ]
       }
     }
   ],
@@ -15423,7 +15759,7 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 20:22:07 UTC",
+    "as_of": "2026-11-29 20:26:12 UTC",
     "managed_total": 63,
     "open_ready": 41,
     "open_draft": 3,
@@ -15443,7 +15779,7 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6334,
-        "head": "9cadd9a67cc331ab787291cd4ef1f0eb18025118"
+        "head": "a86f7dd8c966062845cb94b409b7d0e6d72860af"
       }
     ],
     "no_configured_checks": [
@@ -15818,18 +16154,26 @@
       "local_execution_claimed": false
     },
     "worker_b_6318": {
-      "head": "52b71c3f0da293eb0de986ed6d07823c09ecd611",
+      "head": "d8b5dab73264b36fa300c0032261b949a0de2ed0",
       "status": "WIP; no PR or local runtime claim",
       "tests_prepared": 19,
       "scope": "Separate per-tab sizes with independent clone/JSON/transfer; handle slider, zoom buttons and shortcuts; width6195 separate",
-      "review": "C lifecycle review requested",
+      "review": "Panel10 and3Zoom fixtures reviewed;2PageShape cases under A review",
       "local_execution_claimed": false,
       "head_prefix": "af7616b3",
       "files": 22,
       "issue": 6318,
       "owner": "worker_b",
-      "feature_files": 23,
-      "support_validation": "93e/4779 actual ancestors and20matching support blobs; e464 exact printing blob; f571 added as separate parent with2exact blobs."
+      "feature_files": 24,
+      "support_validation": "93e/4779 actual ancestors and20matching support blobs; e464 exact printing blob; f571 added as separate parent with2exact blobs.",
+      "new_cases_prepared": {
+        "model": 19,
+        "panel": 10,
+        "page_shape": 2,
+        "total": 31
+      },
+      "existing_zoom_cases_extended": true,
+      "external_overlap": "6289 pane snapshot and6294 TARGUM remain distinct; preserve both snapshot fields andisTargum kwargs during eventual integration; source delta review only, no combined merge/runtime claim"
     },
     "worker_a_3200": {
       "issue": 3200,
