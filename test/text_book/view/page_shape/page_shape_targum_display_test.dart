@@ -55,11 +55,17 @@ void main() {
     await Settings.init(cacheProvider: MemoryCacheProvider());
     LibraryProviderManager.instance.resetForTesting();
     addTearDown(() async {
-      await ErrorLogFile.flushPending();
-      await SqliteDataProvider.instance.dispose();
-      AppPaths.debugOverrideDataRootPath(null);
-      LibraryProviderManager.instance.resetForTesting();
-      await root.delete(recursive: true);
+      try {
+        try {
+          await ErrorLogFile.flushPending();
+        } finally {
+          await SqliteDataProvider.instance.dispose();
+        }
+      } finally {
+        AppPaths.debugOverrideDataRootPath(null);
+        LibraryProviderManager.instance.resetForTesting();
+        await root.delete(recursive: true);
+      }
     });
   });
 
@@ -279,15 +285,26 @@ Future<_Harness> _pumpReader(
     const NavigationState(currentScreen: Screen.reading),
   );
   addTearDown(() async {
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
-    await bloc.close();
-    await settings.close();
-    await notes.close();
-    await tabs.close();
-    await navigation.close();
-    tab.dispose();
-    await _finishDbReads(tester);
+    try {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    } finally {
+      try {
+        await Future.wait([
+          bloc.close(),
+          settings.close(),
+          notes.close(),
+          tabs.close(),
+          navigation.close(),
+        ]);
+      } finally {
+        try {
+          tab.dispose();
+        } finally {
+          await _finishDbReads(tester);
+        }
+      }
+    }
   });
   await tester.pumpWidget(
     MultiBlocProvider(
