@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 13:48:49 UTC",
+  "recorded_at": "2026-11-29 14:00:11 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -61,7 +61,7 @@
   ],
   "outcomes": {
     "1172": {
-      "status": "draft_current_head_ci_running",
+      "status": "draft_ci_shared_base_signing_failure",
       "evidence": "https://github.com/Otzaria/otzaria/issues/1172#issuecomment-7247392295",
       "finding": "4860 merged context-menu navigation for side commentary and page shape. Remaining explicit research gap is commentary below: callback null, need route to exact source-line card after build without changing selection, with same-commentator/two-paragraph regression. Optional separate jump action in filter list is different UI scope. Check overlap with 6223 before implementing.",
       "investigation": {
@@ -101,6 +101,23 @@
         "run": 46266386150,
         "passedNewCases": 34,
         "currentHeadCIIsSeparate": true
+      },
+      "current_head_signing_failure": {
+        "head": "66904674588106c1302c0648be95292b85349a39",
+        "run": 46269345593,
+        "job": 141366705992,
+        "platform": "Windows",
+        "totalTests": 155,
+        "failures": 4,
+        "errors": 11,
+        "skipped": 1,
+        "diagnostics": [
+          "OpenPgpProvider.initialize passes drive-letter GNUPGHOME to MSYS gpg; pubring path prepends current POSIX workdir to C:/Users/...",
+          "WorkflowWiringTest.test_native_signing_steps_parse_as_bash runs bare bash unlike passing script tests that use shutil.which absolute path; stdout not recorded in failure."
+        ],
+        "owner": "worker_c central support; worker_a supplied separate wiring diagnosis and reviewed proposal",
+        "next": "Preserve current Flutter/QA run; integrate reviewed common support after all current results are collected.",
+        "localExecution": false
       }
     },
     "1618": {
@@ -129,9 +146,17 @@
       "finding": "Research distinguishes expanding an arrow (no query change) from selecting a book/category (new scoped semantic search, may produce new ranking). Report never supplies query, target or distinction despite follow-up. No evidence to change retrieval policy."
     },
     "2553": {
-      "status": "needs_current_reproduction_after_existing_fix",
-      "evidence": "https://github.com/Otzaria/otzaria/issues/2553#issuecomment-6979181522",
-      "finding": "Updated research disproves old unconditional-spinner diagnosis: completed empty commentary load already returns EmptyState, spinner requires not loaded. Exact book, location and reader mode were requested but absent. Verify current branch before deciding whether any remaining bug exists."
+      "status": "existing_external_pr_for_additional_proven_path_original_report_unreproduced",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/pull/6271",
+        "https://github.com/Otzaria/otzaria/issues/2553#issuecomment-6979181522"
+      ],
+      "finding": "Open Draft PR6271 adds linksLoading to CommentaryListBase.buildWhen and two regression scenarios for unchanged links through loading→empty→loading. It deliberately uses Refs, because original Windows report still lacks book/location. Do not duplicate this implementation; awaiting its CI is owned by its author.",
+      "pr": 6271,
+      "url": "https://github.com/Otzaria/otzaria/pull/6271",
+      "head": "ff196252fc546439ec0384f67e66104e4fb8c4d9",
+      "coverage": "Read current PR body and exact production/test diff. No claim of independent execution or full reproduction of original issue.",
+      "next": "Preserve external work. Revisit only if new original-report reproduction identifies another uncovered defect."
     },
     "2817": {
       "status": "maintainer_deferred",
@@ -560,7 +585,27 @@
       "evidence": "https://github.com/Otzaria/otzaria/issues/5938#issuecomment-7242664994",
       "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
       "finding": "Live dialog still places EmptyLibraryError after target/storage components inside a scrollable body. Confirm already dispatches DownloadLibraryRequested and loading disables duplicate confirm. Visible-error regression can be constructed in a short dialog without knowing original network failure.",
-      "next": "Keep error/status visible on short dialog, test immediate/delayed failure and Enter/retry, preserve target/partials. Refs only unless actual private download failure is identified. Await UI runtime/screenshots."
+      "next": "After6112, implement focused error visibility and lifecycle regressions on a fresh live ownership/coverage check. Existing CI can validate; do not attribute original download failure without its log.",
+      "plan": {
+        "issue": 5938,
+        "scope": "Refs only: make existing download failure visible in a short setup dialog. Do not claim original network/download cause is proven.",
+        "base": "98c87d989a7f670a1c566982d101ebc3b867c188",
+        "paths": [
+          "lib/settings/dialogs/library_setup_dialog.dart",
+          "test/settings/dialogs/library_setup_dialog_test.dart"
+        ],
+        "confirmed": "Current error warning remains after TargetFolderSection and source/storage notices inside AppDialogFrame's scrollable child. Loading already replaces content with an indeterminate progress bar and disables confirmation.",
+        "candidate": "Move error warning to the beginning of selection content, give it a stable anchor and live-region semantics, and reveal it after an error state while guarding mounted/current state. Preserve selected action/target and existing retry behavior. No AppDialogFrame API expansion needed.",
+        "regressions": [
+          "Immediate failure after click in short dialog: error visible without manual scroll.",
+          "Delayed failure after loading/scroll: error revealed, loading status visible and confirmation disabled.",
+          "Enter triggers same path; retry uses original target without selecting again.",
+          "Stale scheduled error reveal cannot run after new loading, success or disposal.",
+          "Preserve existing permission/space/invalid-release error strings and partial download handling; no real download in widget tests."
+        ],
+        "limitations": "Implementation and tests not written/run yet. Actual private download log unavailable; no evidence of a no-op handler.",
+        "source": "https://github.com/Otzaria/otzaria/issues/5938#issuecomment-7242664994"
+      }
     },
     "5969": {
       "status": "related_fix_merged_but_report_coverage_unproven",
@@ -884,6 +929,25 @@
         "consumer": "generationName only",
         "execution": "JS CSV parse and source read only"
       }
+    },
+    "6277": {
+      "status": "needs_component_and_reproduction_details",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6277",
+      "live_state": "open",
+      "live_assignees": [],
+      "checked_at": "2026-11-29 13:55:33 UTC",
+      "finding": "Report names only a blank-page action in book editing, with no book, editor/plugin identity, or steps to reach it. Maintainer explicitly asks whether it belongs to a plugin and does not recognize a core blank-page action. The current TextCorrectionEditor was inspected and exposes replace/delete proposals, not an identified blank-page insertion flow.",
+      "next": "Need the editor/plugin name and exact click path or screenshot plus affected document. Do not assume deletion semantics or modify the native correction editor without matching the reported action.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6277#issuecomment-7255575591",
+        "https://github.com/Otzaria/otzaria/blob/98c87d989a7f670a1c566982d101ebc3b867c188/lib/text_book/view/text_correction_editor.dart"
+      ],
+      "coverage": {
+        "openOrgPrReferenceSearch": "6277",
+        "matches": 0,
+        "scope": "Titles/bodies only; not a proof that all PR comments were searched."
+      },
+      "codeSearchLimitation": "Unquoted connector search returned separate-word matches, so it is not used as proof that the phrase is absent repository-wide."
     }
   },
   "additional_queue": [
@@ -901,7 +965,7 @@
     "issue": 1172,
     "pr": "https://github.com/Otzaria/otzaria/pull/6273",
     "head": "66904674588106c1302c0648be95292b85349a39",
-    "status": "draft_current_head_ci_running",
+    "status": "draft_ci_shared_base_signing_failure",
     "import_fix": {
       "diagnostic": "6 compile/analyzer errors in new test due2missing imports; nullable label diagnostics cascade from unresolved AppContextMenuEntry",
       "productionChange": false,
@@ -1282,7 +1346,110 @@
         "head": "66904674588106c1302c0648be95292b85349a39"
       }
     ],
-    "next": "Complete actual current-head CI, read relevant test successes, then Ready;6112 remains remote WIP until this gate."
+    "next": "Complete actual current-head CI, read relevant test successes, then Ready;6112 remains remote WIP until this gate.",
+    "current_head_signing_failure": {
+      "head": "66904674588106c1302c0648be95292b85349a39",
+      "run": 46269345593,
+      "job": 141366705992,
+      "platform": "Windows",
+      "totalTests": 155,
+      "failures": 4,
+      "errors": 11,
+      "skipped": 1,
+      "diagnostics": [
+        "OpenPgpProvider.initialize passes drive-letter GNUPGHOME to MSYS gpg; pubring path prepends current POSIX workdir to C:/Users/...",
+        "WorkflowWiringTest.test_native_signing_steps_parse_as_bash runs bare bash unlike passing script tests that use shutil.which absolute path; stdout not recorded in failure."
+      ],
+      "owner": "worker_c central support; worker_a supplied separate wiring diagnosis and reviewed proposal",
+      "next": "Preserve current Flutter/QA run; integrate reviewed common support after all current results are collected.",
+      "localExecution": false
+    },
+    "current_head_flutter_jobs": [
+      {
+        "id": 141366494771,
+        "name": "Analyze",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141366494956,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141366690652,
+        "name": "Test (Windows)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141366690653,
+        "name": "Build (Linux)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141366690676,
+        "name": "Goldens (Windows)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141366690677,
+        "name": "Test (shard 3/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141366690698,
+        "name": "Test (shard 1/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141366690701,
+        "name": "Build (Windows)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141366690719,
+        "name": "Detect native changes",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141366690755,
+        "name": "Test (shard 2/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141366690769,
+        "name": "Test (shard 4/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141366690818,
+        "name": "Test (shard 0/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141368056296,
+        "name": "Native updater and download assistant (macOS)",
+        "status": "completed",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 141368056396,
+        "name": "Native updater and download assistant (Linux)",
+        "status": "completed",
+        "conclusion": "skipped"
+      }
+    ]
   },
   "additional_preflight": {
     "checked_at": "2026-11-29T12:56:42Z",
@@ -2316,5 +2483,24 @@
         "head": "58d569ab9a2897c966829ee7047d499c0a762804"
       }
     ]
+  },
+  "new_issue_6277": {
+    "status": "needs_component_and_reproduction_details",
+    "issue": "https://github.com/Otzaria/otzaria/issues/6277",
+    "live_state": "open",
+    "live_assignees": [],
+    "checked_at": "2026-11-29 13:55:33 UTC",
+    "finding": "Report names only a blank-page action in book editing, with no book, editor/plugin identity, or steps to reach it. Maintainer explicitly asks whether it belongs to a plugin and does not recognize a core blank-page action. The current TextCorrectionEditor was inspected and exposes replace/delete proposals, not an identified blank-page insertion flow.",
+    "next": "Need the editor/plugin name and exact click path or screenshot plus affected document. Do not assume deletion semantics or modify the native correction editor without matching the reported action.",
+    "evidence": [
+      "https://github.com/Otzaria/otzaria/issues/6277#issuecomment-7255575591",
+      "https://github.com/Otzaria/otzaria/blob/98c87d989a7f670a1c566982d101ebc3b867c188/lib/text_book/view/text_correction_editor.dart"
+    ],
+    "coverage": {
+      "openOrgPrReferenceSearch": "6277",
+      "matches": 0,
+      "scope": "Titles/bodies only; not a proof that all PR comments were searched."
+    },
+    "codeSearchLimitation": "Unquoted connector search returned separate-word matches, so it is not used as proof that the phrase is absent repository-wide."
   }
 }

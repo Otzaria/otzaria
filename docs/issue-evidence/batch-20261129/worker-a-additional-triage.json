@@ -656,5 +656,38 @@
       }
     },
     "statement": "generationName is the broad era, subGenerationName contains finer Geonim attribution;19 existing rows already distinguish them. Nine exact Saadia Gaon author rows remain broad Rishonim with empty subtype. Reader/sort changes require coordinated source-aware interpretation, not blind conversion of all broad-era rows."
-  }
+  },
+  "new_issue_6277": {
+    "status": "needs_component_and_reproduction_details",
+    "issue": "https://github.com/Otzaria/otzaria/issues/6277",
+    "live_state": "open",
+    "live_assignees": [],
+    "checked_at": "2026-11-29 13:55:33 UTC",
+    "finding": "Report names only a blank-page action in book editing, with no book, editor/plugin identity, or steps to reach it. Maintainer explicitly asks whether it belongs to a plugin and does not recognize a core blank-page action. The current TextCorrectionEditor was inspected and exposes replace/delete proposals, not an identified blank-page insertion flow.",
+    "next": "Need the editor/plugin name and exact click path or screenshot plus affected document. Do not assume deletion semantics or modify the native correction editor without matching the reported action.",
+    "evidence": [
+      "https://github.com/Otzaria/otzaria/issues/6277#issuecomment-7255575591",
+      "https://github.com/Otzaria/otzaria/blob/98c87d989a7f670a1c566982d101ebc3b867c188/lib/text_book/view/text_correction_editor.dart"
+    ],
+    "coverage": {
+      "openOrgPrReferenceSearch": "6277",
+      "matches": 0,
+      "scope": "Titles/bodies only; not a proof that all PR comments were searched."
+    },
+    "codeSearchLimitation": "Unquoted connector search returned separate-word matches, so it is not used as proof that the phrase is absent repository-wide."
+  },
+  "external_coverage_update_2553": {
+    "status": "existing_external_pr_for_additional_proven_path_original_report_unreproduced",
+    "evidence": [
+      "https://github.com/Otzaria/otzaria/pull/6271",
+      "https://github.com/Otzaria/otzaria/issues/2553#issuecomment-6979181522"
+    ],
+    "finding": "Open Draft PR6271 adds linksLoading to CommentaryListBase.buildWhen and two regression scenarios for unchanged links through loading→empty→loading. It deliberately uses Refs, because original Windows report still lacks book/location. Do not duplicate this implementation; awaiting its CI is owned by its author.",
+    "pr": 6271,
+    "url": "https://github.com/Otzaria/otzaria/pull/6271",
+    "head": "ff196252fc546439ec0384f67e66104e4fb8c4d9",
+    "coverage": "Read current PR body and exact production/test diff. No claim of independent execution or full reproduction of original issue.",
+    "next": "Preserve external work. Revisit only if new original-report reproduction identifies another uncovered defect."
+  },
+  "recorded_at": "2026-11-29 14:00:11 UTC"
 }

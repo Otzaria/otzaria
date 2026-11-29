@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 13:48:49 UTC",
+  "recorded_at": "2026-11-29 14:00:11 UTC",
   "status": "6027_ready_next_source_fix_in_ci",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -750,7 +750,7 @@
     "issue": 1172,
     "pr": "https://github.com/Otzaria/otzaria/pull/6273",
     "head": "66904674588106c1302c0648be95292b85349a39",
-    "status": "draft_current_head_ci_running",
+    "status": "draft_ci_shared_base_signing_failure",
     "import_fix": {
       "diagnostic": "6 compile/analyzer errors in new test due2missing imports; nullable label diagnostics cascade from unresolved AppContextMenuEntry",
       "productionChange": false,
@@ -1131,7 +1131,110 @@
         "head": "66904674588106c1302c0648be95292b85349a39"
       }
     ],
-    "next": "Complete actual current-head CI, read relevant test successes, then Ready;6112 remains remote WIP until this gate."
+    "next": "Complete actual current-head CI, read relevant test successes, then Ready;6112 remains remote WIP until this gate.",
+    "current_head_signing_failure": {
+      "head": "66904674588106c1302c0648be95292b85349a39",
+      "run": 46269345593,
+      "job": 141366705992,
+      "platform": "Windows",
+      "totalTests": 155,
+      "failures": 4,
+      "errors": 11,
+      "skipped": 1,
+      "diagnostics": [
+        "OpenPgpProvider.initialize passes drive-letter GNUPGHOME to MSYS gpg; pubring path prepends current POSIX workdir to C:/Users/...",
+        "WorkflowWiringTest.test_native_signing_steps_parse_as_bash runs bare bash unlike passing script tests that use shutil.which absolute path; stdout not recorded in failure."
+      ],
+      "owner": "worker_c central support; worker_a supplied separate wiring diagnosis and reviewed proposal",
+      "next": "Preserve current Flutter/QA run; integrate reviewed common support after all current results are collected.",
+      "localExecution": false
+    },
+    "current_head_flutter_jobs": [
+      {
+        "id": 141366494771,
+        "name": "Analyze",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141366494956,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141366690652,
+        "name": "Test (Windows)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141366690653,
+        "name": "Build (Linux)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141366690676,
+        "name": "Goldens (Windows)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141366690677,
+        "name": "Test (shard 3/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141366690698,
+        "name": "Test (shard 1/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141366690701,
+        "name": "Build (Windows)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141366690719,
+        "name": "Detect native changes",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141366690755,
+        "name": "Test (shard 2/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141366690769,
+        "name": "Test (shard 4/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141366690818,
+        "name": "Test (shard 0/5)",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 141368056296,
+        "name": "Native updater and download assistant (macOS)",
+        "status": "completed",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 141368056396,
+        "name": "Native updater and download assistant (Linux)",
+        "status": "completed",
+        "conclusion": "skipped"
+      }
+    ]
   },
   "next_investigation": {
     "issue": 6112,
@@ -2315,5 +2418,44 @@
         "head": "58d569ab9a2897c966829ee7047d499c0a762804"
       }
     ]
+  },
+  "prepared_later": {
+    "issue": 5938,
+    "scope": "Refs only: make existing download failure visible in a short setup dialog. Do not claim original network/download cause is proven.",
+    "base": "98c87d989a7f670a1c566982d101ebc3b867c188",
+    "paths": [
+      "lib/settings/dialogs/library_setup_dialog.dart",
+      "test/settings/dialogs/library_setup_dialog_test.dart"
+    ],
+    "confirmed": "Current error warning remains after TargetFolderSection and source/storage notices inside AppDialogFrame's scrollable child. Loading already replaces content with an indeterminate progress bar and disables confirmation.",
+    "candidate": "Move error warning to the beginning of selection content, give it a stable anchor and live-region semantics, and reveal it after an error state while guarding mounted/current state. Preserve selected action/target and existing retry behavior. No AppDialogFrame API expansion needed.",
+    "regressions": [
+      "Immediate failure after click in short dialog: error visible without manual scroll.",
+      "Delayed failure after loading/scroll: error revealed, loading status visible and confirmation disabled.",
+      "Enter triggers same path; retry uses original target without selecting again.",
+      "Stale scheduled error reveal cannot run after new loading, success or disposal.",
+      "Preserve existing permission/space/invalid-release error strings and partial download handling; no real download in widget tests."
+    ],
+    "limitations": "Implementation and tests not written/run yet. Actual private download log unavailable; no evidence of a no-op handler.",
+    "source": "https://github.com/Otzaria/otzaria/issues/5938#issuecomment-7242664994"
+  },
+  "new_issue_6277": {
+    "status": "needs_component_and_reproduction_details",
+    "issue": "https://github.com/Otzaria/otzaria/issues/6277",
+    "live_state": "open",
+    "live_assignees": [],
+    "checked_at": "2026-11-29 13:55:33 UTC",
+    "finding": "Report names only a blank-page action in book editing, with no book, editor/plugin identity, or steps to reach it. Maintainer explicitly asks whether it belongs to a plugin and does not recognize a core blank-page action. The current TextCorrectionEditor was inspected and exposes replace/delete proposals, not an identified blank-page insertion flow.",
+    "next": "Need the editor/plugin name and exact click path or screenshot plus affected document. Do not assume deletion semantics or modify the native correction editor without matching the reported action.",
+    "evidence": [
+      "https://github.com/Otzaria/otzaria/issues/6277#issuecomment-7255575591",
+      "https://github.com/Otzaria/otzaria/blob/98c87d989a7f670a1c566982d101ebc3b867c188/lib/text_book/view/text_correction_editor.dart"
+    ],
+    "coverage": {
+      "openOrgPrReferenceSearch": "6277",
+      "matches": 0,
+      "scope": "Titles/bodies only; not a proof that all PR comments were searched."
+    },
+    "codeSearchLimitation": "Unquoted connector search returned separate-word matches, so it is not used as proof that the phrase is absent repository-wide."
   }
 }
