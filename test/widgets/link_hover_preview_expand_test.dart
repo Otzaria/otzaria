@@ -372,20 +372,46 @@ void main() {
     expect(button.color, panel.color);
   });
 
+  Future<void> panTrackpad(
+    WidgetTester tester,
+    Offset cursor, {
+    Future<void> Function()? midway,
+  }) async {
+    final trackpad = TestPointer(2, PointerDeviceKind.trackpad);
+    await tester.sendEventToBinding(trackpad.panZoomStart(cursor));
+    for (var step = 1; step <= 6; step++) {
+      await tester.sendEventToBinding(
+        trackpad.panZoomUpdate(cursor, pan: Offset(0, -12.0 * step)),
+      );
+      await tester.pump();
+      if (step == 3 && midway != null) await midway();
+    }
+    await tester.sendEventToBinding(trackpad.panZoomEnd());
+    await pumpFrames(tester);
+  }
+
   group('ריחוף על קישור פותח חלונית נגללת (issue #6185)', () {
     for (final (name, seed, brightness) in [
       ('בהיר', AppSeedColors.defaultLight, Brightness.light),
       ('כהה', AppSeedColors.defaultDark, Brightness.dark),
       ('לבן', AppSeedColors.white, Brightness.light),
     ]) {
-      for (final (size, coveredAnchor, cursorBeforeLoad) in [
-        (const Size(800, 600), null, null),
-        (const Size(360, 320), null, null),
-        (const Size(800, 600), const Offset(400, 250), null),
-        (const Size(360, 320), const Offset(180, 230), null),
-        (const Size(800, 600), const Offset(400, 250), const Offset(410, 240)),
+      for (final (size, coveredAnchor, cursorBeforeLoad, readerAtEnd) in [
+        (const Size(800, 600), null, null, false),
+        (const Size(360, 320), null, null, false),
+        (const Size(800, 600), const Offset(400, 250), null, false),
+        (const Size(360, 320), const Offset(180, 230), null, false),
+        (
+          const Size(800, 600),
+          const Offset(400, 250),
+          const Offset(410, 240),
+          false,
+        ),
+        (const Size(800, 600), const Offset(400, 250), null, true),
       ]) {
-        final pointerScenario = cursorBeforeLoad != null
+        final pointerScenario = readerAtEnd
+            ? 'הקורא בקצה ללא גלילה'
+            : cursorBeforeLoad != null
             ? 'סמן שזז לפני הטעינה'
             : coveredAnchor != null
             ? 'עוגן מכוסה $coveredAnchor'
@@ -416,6 +442,17 @@ void main() {
           late BuildContext host;
           var zoomed = 0;
           var wheelSignals = 0;
+          final readerPanEvents = <PointerEvent>[];
+          final globalPanEvents = <PointerEvent>[];
+          void recordTrackpad(PointerEvent event) {
+            if (event.kind == PointerDeviceKind.trackpad) {
+              globalPanEvents.add(event);
+            }
+          }
+
+          final router = GestureBinding.instance.pointerRouter;
+          router.addGlobalRoute(recordTrackpad);
+          addTearDown(() => router.removeGlobalRoute(recordTrackpad));
           await tester.pumpWidget(
             BlocProvider<SettingsBloc>.value(
               value: settings,
@@ -439,12 +476,21 @@ void main() {
                     return Scaffold(
                       body: CtrlWheelZoom(
                         onZoom: (_) => zoomed++,
-                        child: SmoothWheelScroll(
-                          child: ListView.builder(
-                            controller: reader,
-                            itemExtent: 50,
-                            itemCount: 100,
-                            itemBuilder: (_, index) => Text('שורת הספר $index'),
+                        child: Listener(
+                          onPointerPanZoomStart: readerPanEvents.add,
+                          onPointerPanZoomUpdate: readerPanEvents.add,
+                          onPointerPanZoomEnd: readerPanEvents.add,
+                          child: SmoothWheelScroll(
+                            child: ListView.builder(
+                              controller: reader,
+                              physics: readerAtEnd
+                                  ? const NeverScrollableScrollPhysics()
+                                  : null,
+                              itemExtent: 50,
+                              itemCount: 100,
+                              itemBuilder: (_, index) =>
+                                  Text('שורת הספר $index'),
+                            ),
                           ),
                         ),
                       ),
@@ -457,6 +503,11 @@ void main() {
           var opened = 0;
           final anchor =
               coveredAnchor ?? Offset(size.width - 20, size.height - 20);
+          if (readerAtEnd) {
+            reader.jumpTo(reader.position.maxScrollExtent);
+            await tester.pump();
+          }
+          final initialReaderOffset = reader.offset;
           final pointer = TestPointer(1, PointerDeviceKind.mouse);
           await tester.sendEventToBinding(pointer.hover(anchor));
           LinkPreviewOverlay.show(
@@ -506,7 +557,28 @@ void main() {
           final position = tester.state<ScrollableState>(body).position;
           expect(position.maxScrollExtent, greaterThan(0));
           if (coveredAnchor != null) {
-            expect(panel.contains(cursorBeforeLoad ?? coveredAnchor), isTrue);
+            final cursor = cursorBeforeLoad ?? coveredAnchor;
+            expect(panel.contains(cursor), isTrue);
+            await panTrackpad(tester, cursor);
+            expect(position.pixels, 0, reason: 'הספר גלל ${reader.offset}');
+            expect(readerPanEvents, hasLength(8));
+            expect(readerPanEvents.first, isA<PointerPanZoomStartEvent>());
+            expect(readerPanEvents.last, isA<PointerPanZoomEndEvent>());
+            expect(globalPanEvents, hasLength(8));
+            if (readerAtEnd) {
+              expect(reader.offset, initialReaderOffset);
+              final bodyCenter = tester.getCenter(body);
+              await tester.sendEventToBinding(pointer.hover(bodyCenter));
+              await panTrackpad(tester, bodyCenter);
+              expect(position.pixels, greaterThan(0));
+              expect(reader.offset, initialReaderOffset);
+              expect(readerPanEvents, hasLength(8));
+              return;
+            }
+            expect(reader.offset, greaterThan(0));
+            reader.jumpTo(0);
+            await pumpFrames(tester);
+
             await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
             await tester.sendEventToBinding(
               pointer.scroll(const Offset(0, 50)),
@@ -526,6 +598,26 @@ void main() {
             expect(position.pixels, 0);
             reader.jumpTo(0);
             await pumpFrames(tester);
+            if (cursorBeforeLoad != null) {
+              late double offsetAtDismissal;
+              await panTrackpad(
+                tester,
+                cursor,
+                midway: () async {
+                  offsetAtDismissal = reader.offset;
+                  LinkPreviewOverlay.dismiss();
+                  await tester.pump();
+                  expect(find.byType(LinkHoverPreviewContent), findsNothing);
+                },
+              );
+              expect(offsetAtDismissal, greaterThan(0));
+              expect(reader.offset, greaterThan(offsetAtDismissal));
+              expect(readerPanEvents, hasLength(16));
+              expect(readerPanEvents.last, isA<PointerPanZoomEndEvent>());
+              expect(globalPanEvents, hasLength(16));
+              expect(tester.takeException(), isNull);
+              return;
+            }
           }
           final title = find.byIcon(FluentIcons.open_24_regular);
           final titleTop = tester.getTopLeft(title);

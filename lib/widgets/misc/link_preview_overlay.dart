@@ -354,6 +354,7 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
   static const Duration _hideDelay = Duration(milliseconds: 250);
 
   final GlobalKey _panelKey = GlobalKey();
+  late final _interaction = _LinkPreviewInteraction();
   Offset _offset = const Offset(_screenPadding, _screenPadding);
   bool _visible = false;
   Timer? _hideTimer;
@@ -553,13 +554,18 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
 
   Widget _pointerRegion(Widget child) {
     final readerOverlay = widget.wheelReaderOverlay;
-    return readerOverlay == null
-        ? IgnorePointer(ignoring: !_visible, child: child)
-        : _LinkPreviewPointerRegion(
-            ignoring: !_visible,
-            readerOverlay: readerOverlay,
-            child: child,
-          );
+    if (readerOverlay == null) {
+      return IgnorePointer(ignoring: !_visible, child: child);
+    }
+    return _LinkPreviewPointerRegion(
+      ignoring: !_visible,
+      readerOverlay: readerOverlay,
+      interaction: _interaction,
+      child: ScrollConfiguration(
+        behavior: _interaction.scrollBehavior(ScrollConfiguration.of(context)),
+        child: child,
+      ),
+    );
   }
 
   @override
@@ -643,20 +649,44 @@ class _LinkPreviewPanelState extends State<_LinkPreviewPanel> {
   }
 }
 
+class _LinkPreviewInteraction {
+  final _dragDevices = <PointerDeviceKind>{};
+  bool _trackpadAllowed = false;
+  bool engaged = false;
+
+  ScrollBehavior scrollBehavior(ScrollBehavior parent) {
+    _trackpadAllowed = parent.dragDevices.contains(PointerDeviceKind.trackpad);
+    _dragDevices
+      ..clear()
+      ..addAll(parent.dragDevices);
+    if (!engaged) _dragDevices.remove(PointerDeviceKind.trackpad);
+    return parent.copyWith(dragDevices: _dragDevices);
+  }
+
+  void engage() {
+    engaged = true;
+    // ה-recognizers קוראים את הקבוצה בתחילת המחווה, גם לפני הפריים הבא.
+    if (_trackpadAllowed) _dragDevices.add(PointerDeviceKind.trackpad);
+  }
+}
+
 class _LinkPreviewPointerRegion extends IgnorePointer {
   const _LinkPreviewPointerRegion({
     required super.ignoring,
     required super.child,
     required this.readerOverlay,
+    required this.interaction,
   });
 
   final OverlayState readerOverlay;
+  final _LinkPreviewInteraction interaction;
 
   @override
   _RenderLinkPreviewPointerRegion createRenderObject(BuildContext context) =>
       _RenderLinkPreviewPointerRegion(
         ignoring: ignoring,
         readerOverlay: readerOverlay,
+        interaction: interaction,
       );
 
   @override
@@ -665,7 +695,9 @@ class _LinkPreviewPointerRegion extends IgnorePointer {
     covariant _RenderLinkPreviewPointerRegion renderObject,
   ) {
     super.updateRenderObject(context, renderObject);
-    renderObject.readerOverlay = readerOverlay;
+    renderObject
+      ..readerOverlay = readerOverlay
+      ..interaction = interaction;
   }
 }
 
@@ -673,16 +705,18 @@ class _RenderLinkPreviewPointerRegion extends RenderIgnorePointer {
   _RenderLinkPreviewPointerRegion({
     required super.ignoring,
     required this.readerOverlay,
+    required this.interaction,
   });
 
   OverlayState readerOverlay;
-  bool _engaged = false;
+  _LinkPreviewInteraction interaction;
+  final _readerPanRoutes = <int, _ReaderHitTestResult>{};
   bool _routingToReader = false;
 
   @override
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     if (_routingToReader || ignoring || !size.contains(position)) return false;
-    if (!_engaged) result.add(BoxHitTestEntry(this, position));
+    if (!interaction.engaged) result.add(BoxHitTestEntry(this, position));
     return hitTestChildren(result, position: position);
   }
 
@@ -690,30 +724,65 @@ class _RenderLinkPreviewPointerRegion extends RenderIgnorePointer {
   void handleEvent(PointerEvent event, HitTestEntry entry) {
     if (event is PointerDownEvent ||
         (event is PointerHoverEvent && event.delta != Offset.zero)) {
-      _engaged = true;
+      interaction.engage();
+      return;
     }
-    if (_engaged || event is! PointerScrollEvent) return;
-    final overlay = readerOverlay.context.findRenderObject();
-    if (overlay is! RenderBox || !overlay.attached || !overlay.hasSize) return;
+    final binding = GestureBinding.instance;
+    final original = event.original ?? event;
+    if (event is PointerPanZoomUpdateEvent ||
+        event is PointerPanZoomEndEvent ||
+        event is PointerCancelEvent) {
+      final route = event is PointerPanZoomUpdateEvent
+          ? _readerPanRoutes[event.pointer]
+          : _readerPanRoutes.remove(event.pointer);
+      if (route != null) binding.dispatchEvent(original, route);
+      return;
+    }
+    if (interaction.engaged ||
+        (event is! PointerScrollEvent && event is! PointerPanZoomStartEvent)) {
+      return;
+    }
+    final readerHits = _hitTestReader(event.position);
+    if (readerHits == null) return;
+    if (event is PointerPanZoomStartEvent) {
+      _readerPanRoutes[event.pointer] = readerHits;
+    }
+    // הנתיב המשני מוגבל ל-overlay. ה-resolver וה-arena פועלים בנתיב המקורי.
+    binding.dispatchEvent(original, readerHits);
+    if (event is PointerScrollEvent) {
+      binding.pointerSignalResolver.register(
+        event,
+        (signal) => signal.respond(allowPlatformDefault: true),
+      );
+    }
+  }
 
-    final readerHits = BoxHitTestResult();
+  _ReaderHitTestResult? _hitTestReader(Offset position) {
+    final overlay = readerOverlay.context.findRenderObject();
+    if (overlay is! RenderBox || !overlay.attached || !overlay.hasSize) {
+      return null;
+    }
+
+    final readerHits = _ReaderHitTestResult();
     _routingToReader = true;
     try {
       readerHits.addWithPaintTransform(
         transform: overlay.getTransformTo(null),
-        position: event.position,
+        position: position,
         hitTest: (result, position) =>
             overlay.hitTest(result, position: position),
       );
     } finally {
       _routingToReader = false;
     }
-    // הנתיב המשני מוגבל ל-overlay. ה-resolver יכריע פעם אחת בנתיב המקורי.
-    final binding = GestureBinding.instance;
-    binding.dispatchEvent(event.original ?? event, readerHits);
-    binding.pointerSignalResolver.register(
-      event,
-      (signal) => signal.respond(allowPlatformDefault: true),
-    );
+    return readerHits;
   }
+}
+
+class _ReaderHitTestResult extends BoxHitTestResult {
+  @override
+  Iterable<HitTestEntry> get path => super.path.where((entry) {
+    final target = entry.target;
+    return target is! RenderObject || target.attached;
+  });
 }
