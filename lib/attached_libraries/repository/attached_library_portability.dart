@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show debugPrint, setEquals;
+import 'package:flutter/foundation.dart' show debugPrint, mapEquals, setEquals;
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_probe.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -18,7 +18,10 @@ class AttachedLibraryPortability {
   }) : _pathExists = pathExists ?? _exists;
 
   static AttachedLibraryPortability instance = AttachedLibraryPortability();
-  static const journalKey = 'attached-libraries-portable-migration';
+  static const journalKey =
+      SettingsRepository.keyAttachedLibraryPortableMigration;
+  static const _rootPrefix = 'root:';
+  static const _relocatedFields = ['path', 'origin', 'immutable'];
 
   final Future<bool> Function(String) _pathExists;
   final Duration ioTimeout;
@@ -32,24 +35,54 @@ class AttachedLibraryPortability {
 
   /// בזמן ההעברה אין לפתוח נתיב ישן או לפרש קטלוג מושהה כרשימה ריקה.
   bool get hasPending =>
-      _unrecordedMove != null ||
-      _needsPublication ||
-      Settings.isInitialized &&
-          (Settings.getValue<String>(journalKey)?.isNotEmpty ?? false);
+      _unrecordedMove != null || _needsPublication || _isPending(_savedState);
+
+  static String? get _savedState =>
+      Settings.isInitialized ? Settings.getValue<String>(journalKey) : null;
+
+  static bool _isPending(String? state) =>
+      state != null && state.isNotEmpty && !state.startsWith(_rootPrefix);
+
+  /// שורשים שנדרשים לשכתוב נתיבי ההפעלה לפני השלמת העברת המסדים.
+  Iterable<String> get knownRoots sync* {
+    final settled = _settledRoot(_savedState);
+    if (settled != null) yield settled;
+    final move = _readMove();
+    if (move != null) yield* move.roots;
+  }
+
+  static String? _settledRoot(String? state) =>
+      state != null && state.startsWith(_rootPrefix)
+      ? state.substring(_rootPrefix.length)
+      : null;
 
   /// שומר רק את המעבר; בדיקת קבצים וזהות המסדים נדחית עד חשיפת החלון.
-  Future<void> recordMove(String oldRoot, String newRoot) async {
-    if (_paths(oldRoot).equals(oldRoot, newRoot)) return;
-    final saved = _readSettings();
-    if (!hasPending &&
-        [saved.libraries, saved.folders].every(
-          (value) => value == null || value.isEmpty || value.trim() == '[]',
-        )) {
+  Future<void> recordMove(String? markerRoot, String newRoot) async {
+    final state = _savedState;
+    final saved = _readMove();
+    final destination =
+        saved?.nextRoot ?? saved?.newRoot ?? _settledRoot(state) ?? markerRoot;
+    if (destination == null ||
+        _paths(destination).equals(destination, newRoot)) {
+      if (_unrecordedMove != null) {
+        await _persistUnrecordedMove();
+      } else if (state == null || state.isEmpty) {
+        _unrecordedMove = _PortableMove(newRoot, newRoot);
+        await _settle(newRoot);
+        _unrecordedMove = null;
+      }
       return;
     }
     _unrecordedMove = _PortableMove(
-      _unrecordedMove?.oldRoot ?? oldRoot,
+      _unrecordedMove?.oldRoot ?? destination,
       newRoot,
+      intermediateRoots:
+          {
+              ...?_unrecordedMove?.intermediateRoots,
+              ?markerRoot,
+            }
+            ..remove(destination)
+            ..remove(newRoot),
     );
     await _persistUnrecordedMove();
   }
@@ -58,7 +91,9 @@ class AttachedLibraryPortability {
     final move = _unrecordedMove;
     if (move == null) return;
     final saved = _readMove();
-    await _writeMove(saved?.withDestination(move.newRoot) ?? move);
+    await _writeMove(
+      saved?.withDestination(move.newRoot, move.intermediateRoots) ?? move,
+    );
     _unrecordedMove = null;
   }
 
@@ -70,6 +105,7 @@ class AttachedLibraryPortability {
     if (!hasPending) return;
     _needsPublication = true;
     await _persistUnrecordedMove();
+    await Settings.flush();
     var move = _readMove();
     while (move != null) {
       if (move.before == null) {
@@ -80,29 +116,34 @@ class AttachedLibraryPortability {
       }
       final before = move.before!;
       final after = move.after!;
-      _checkCurrent(before, after);
-      if (_readSettings().libraries != after.libraries) {
-        await Settings.setValue<String?>(
-          SettingsRepository.keyAttachedLibraries,
-          after.libraries,
-        );
+      final current = _readSettings();
+      if (!_canApply(current, before, after)) {
+        move = await _reconcile(move, current, before, after);
+        continue;
       }
-      _checkCurrent(before, after);
-      if (_readSettings().folders != after.folders) {
-        await Settings.setValue<String?>(
-          SettingsRepository.keyAttachedLibraryFolders,
-          after.folders,
-        );
+      if (current.libraries != after.libraries) {
+        await _saveLibraries(after.libraries);
+      }
+      final updated = _readSettings();
+      if (!_canApply(updated, before, after)) continue;
+      if (updated.folders != after.folders) {
+        await _saveFolders(after.folders);
       }
       if (_readSettings() != after) {
         throw StateError('Attached library paths changed during relocation');
       }
+
+      await Settings.flush();
       _rememberPaths(before, after);
       final next = move.nextRoot;
-      move = next == null ? null : _PortableMove(move.newRoot, next);
+      if (next == null) {
+        await _settle(move.newRoot);
+        break;
+      }
+      move = move.unpreparedBetween(move.newRoot, next);
       await _writeMove(move);
     }
-    // גם כתיבת journal שהצליחה ואז זרקה משאירה את הקוראים מושהים עד לפרסום.
+    // גם כתיבה שהצליחה ואז זרקה משאירה את הקוראים מושהים עד לפרסום.
     publish();
     _needsPublication = false;
   }
@@ -116,7 +157,9 @@ class AttachedLibraryPortability {
 
   void _rememberPaths(_PathSettings before, _PathSettings after) {
     void remember(dynamic oldPath, dynamic newPath) {
-      if (oldPath is! String || newPath is! String || oldPath == newPath) return;
+      if (oldPath is! String || newPath is! String || oldPath == newPath) {
+        return;
+      }
       _redirectedPaths.updateAll(
         (_, target) => target == oldPath ? newPath : target,
       );
@@ -141,7 +184,8 @@ class AttachedLibraryPortability {
         if (slug is! String || rawAddedAt != null && rawAddedAt is! String) {
           continue;
         }
-        final addedAt = DateTime.tryParse(rawAddedAt as String? ?? '') ??
+        final addedAt =
+            DateTime.tryParse(rawAddedAt as String? ?? '') ??
             DateTime.fromMillisecondsSinceEpoch(0);
         _redirectedLibraries.updateAll(
           (key, target) =>
@@ -168,27 +212,142 @@ class AttachedLibraryPortability {
     ),
   );
 
-  static void _checkCurrent(_PathSettings before, _PathSettings after) {
-    final current = _readSettings();
-    if ((current.libraries != before.libraries &&
-            current.libraries != after.libraries) ||
-        (current.folders != before.folders && current.folders != after.folders)) {
-      throw StateError('Attached library paths changed outside relocation');
+  static Future<void> _saveLibraries(String? libraries) =>
+      Settings.setValue(SettingsRepository.keyAttachedLibraries, libraries);
+
+  static Future<void> _saveFolders(String? folders) =>
+      Settings.setValue(SettingsRepository.keyAttachedLibraryFolders, folders);
+
+  static bool _canApply(
+    _PathSettings current,
+    _PathSettings before,
+    _PathSettings after,
+  ) =>
+      (current.libraries == before.libraries ||
+          current.libraries == after.libraries) &&
+      (current.folders == before.folders || current.folders == after.folders);
+
+  /// עריכה מקבילה מבטלת את השדות שהעברנו, כדי להכין מעבר מהזוג העדכני.
+  Future<_PortableMove> _reconcile(
+    _PortableMove move,
+    _PathSettings current,
+    _PathSettings before,
+    _PathSettings after,
+  ) async {
+    final libraries = _revertLibraryPaths(
+      current.libraries,
+      before.libraries,
+      after.libraries,
+    );
+    final folders = _revertFolders(
+      current.folders,
+      before.folders,
+      after.folders,
+    );
+    if (libraries != current.libraries) await _saveLibraries(libraries);
+    if (_readSettings().folders == current.folders &&
+        folders != current.folders) {
+      await _saveFolders(folders);
     }
+    await Settings.flush();
+    final next = move.unpreparedBetween(
+      move.oldRoot,
+      move.nextRoot ?? move.newRoot,
+    );
+    await _writeMove(next);
+    return next;
+  }
+
+  static String? _revertLibraryPaths(
+    String? current,
+    String? before,
+    String? after,
+  ) {
+    if (before == after || current == before) return current;
+    if (current == after) return before;
+    final original = _list(before);
+    final moved = _list(after);
+    final entries = _list(current);
+    final changes = <String, (Map, Map)>{
+      for (var i = 0; i < original.length; i++)
+        if (original[i] case final Map previous)
+          if (moved[i] case final Map next)
+            if (next['path'] case final String path)
+              if (_relocatedFields.any(
+                (field) => previous[field] != next[field],
+              ))
+                path: (previous, next),
+    };
+    var changed = false;
+    for (final entry in entries.whereType<Map>()) {
+      final change = changes[entry['path']];
+      if (change == null) continue;
+      final (previous, next) = change;
+      if (entry['slug'] != next['slug'] ||
+          entry['addedAt'] != next['addedAt'] ||
+          !_sameFingerprint(entry['fingerprint'], next['fingerprint']) ||
+          entry['origin'] != next['origin']) {
+        continue;
+      }
+      for (final field in _relocatedFields) {
+        if (previous[field] == next[field] || entry[field] != next[field]) {
+          continue;
+        }
+        if (previous.containsKey(field)) {
+          entry[field] = previous[field];
+        } else {
+          entry.remove(field);
+        }
+        changed = true;
+      }
+    }
+    return changed ? jsonEncode(entries) : current;
+  }
+
+  static bool _sameFingerprint(Object? first, Object? second) =>
+      first == second ||
+      first is Map && second is Map && mapEquals(first, second);
+
+  static String? _revertFolders(
+    String? current,
+    String? before,
+    String? after,
+  ) {
+    if (before == after || current == before) return current;
+    if (current == after) return before;
+    final original = _list(before);
+    final moved = _list(after);
+    final folders = _list(current);
+    final changed = <String, String>{
+      for (var i = 0; i < original.length; i++)
+        if (original[i] case final String previous)
+          if (moved[i] case final String next)
+            if (previous != next &&
+                folders.contains(next) &&
+                !folders.contains(previous))
+              next: previous,
+    };
+    return changed.isEmpty
+        ? current
+        : jsonEncode([for (final folder in folders) changed[folder] ?? folder]);
   }
 
   static _PortableMove? _readMove() {
-    final raw = Settings.getValue<String>(journalKey);
-    return raw == null || raw.isEmpty
-        ? null
-        : _PortableMove.fromJson(jsonDecode(raw));
+    final state = _savedState;
+    return _isPending(state)
+        ? _PortableMove.fromJson(jsonDecode(state!))
+        : null;
   }
 
-  static Future<void> _writeMove(_PortableMove? move) =>
-      Settings.setValue<String?>(
-        journalKey,
-        move == null ? null : jsonEncode(move.toJson()),
-      );
+  static Future<void> _writeMove(_PortableMove move) =>
+      _saveState(jsonEncode(move.toJson()));
+
+  static Future<void> _settle(String root) => _saveState(_rootPrefix + root);
+
+  static Future<void> _saveState(String state) async {
+    await Settings.setValue(journalKey, state);
+    await Settings.flush();
+  }
 
   Future<_PathSettings> _prepare(
     _PathSettings saved,
@@ -380,6 +539,7 @@ class _PortableMove {
     this.oldRoot,
     this.newRoot, {
     this.nextRoot,
+    this.intermediateRoots = const {},
     this.before,
     this.after,
   });
@@ -387,8 +547,11 @@ class _PortableMove {
   final String oldRoot;
   final String newRoot;
   final String? nextRoot;
+  final Set<String> intermediateRoots;
   final _PathSettings? before;
   final _PathSettings? after;
+
+  Set<String> get roots => {oldRoot, newRoot, ?nextRoot, ...intermediateRoots};
 
   factory _PortableMove.fromJson(dynamic value) {
     if (value case {
@@ -400,17 +563,29 @@ class _PortableMove {
       if (next != null && next is! String) {
         throw const FormatException('Invalid next portable root');
       }
+      final intermediateRoots =
+          (value['intermediateRoots'] as List?)?.whereType<String>().toSet() ??
+          const <String>{};
       final before = value['before'];
       final after = value['after'];
       if (before == null && after == null) {
-        return _PortableMove(oldRoot, newRoot, nextRoot: next as String?);
+        return _PortableMove(
+          oldRoot,
+          newRoot,
+          nextRoot: next as String?,
+          intermediateRoots: intermediateRoots,
+        );
       }
       if (before case [final String? libraries, final String? folders]) {
-        if (after case [final String? nextLibraries, final String? nextFolders]) {
+        if (after case [
+          final String? nextLibraries,
+          final String? nextFolders,
+        ]) {
           return _PortableMove(
             oldRoot,
             newRoot,
             nextRoot: next as String?,
+            intermediateRoots: intermediateRoots,
             before: (libraries: libraries, folders: folders),
             after: (libraries: nextLibraries, folders: nextFolders),
           );
@@ -420,21 +595,41 @@ class _PortableMove {
     throw const FormatException('Invalid portable library migration journal');
   }
 
-  _PortableMove withDestination(String destination) => before == null
-      ? _PortableMove(oldRoot, destination)
-      : _PortableMove(
-          oldRoot,
-          newRoot,
-          nextRoot: destination == newRoot ? null : destination,
-          before: before,
-          after: after,
-        );
+  _PortableMove withDestination(
+    String destination,
+    Set<String> additionalRoots,
+  ) {
+    final known = {...roots, ...additionalRoots}
+      ..remove(oldRoot)
+      ..remove(destination);
+    if (before == null) {
+      return _PortableMove(oldRoot, destination, intermediateRoots: known);
+    }
+    return _PortableMove(
+      oldRoot,
+      newRoot,
+      nextRoot: destination == newRoot ? null : destination,
+      intermediateRoots: known..remove(newRoot),
+      before: before,
+      after: after,
+    );
+  }
+
+  _PortableMove unpreparedBetween(String source, String destination) =>
+      _PortableMove(
+        source,
+        destination,
+        intermediateRoots: roots
+          ..remove(source)
+          ..remove(destination),
+      );
 
   _PortableMove prepared(_PathSettings saved, _PathSettings moved) =>
       _PortableMove(
         oldRoot,
         newRoot,
         nextRoot: nextRoot,
+        intermediateRoots: intermediateRoots,
         before: saved,
         after: moved,
       );
@@ -444,6 +639,8 @@ class _PortableMove {
     'oldRoot': oldRoot,
     'newRoot': newRoot,
     if (nextRoot != null) 'nextRoot': nextRoot,
+    if (intermediateRoots.isNotEmpty)
+      'intermediateRoots': intermediateRoots.toList(),
     if (before != null) 'before': [before!.libraries, before!.folders],
     if (after != null) 'after': [after!.libraries, after!.folders],
   };

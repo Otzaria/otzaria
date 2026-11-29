@@ -16,11 +16,14 @@ import 'package:otzaria/attached_libraries/repository/attached_library_store.dar
 import 'package:otzaria/attached_libraries/repository/update/attached_update_file_swap.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/migration/database/journal_mode.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:path/path.dart' as p;
 
-typedef AttachedLibraryProbeFn =
-    Future<AttachedLibraryProbeResult> Function(String path);
+typedef AttachedLibraryProbeFn = Future<AttachedLibraryProbeResult> Function(
+  String path,
+);
 
 /// The new database did not pass the post-install checks.
 class AttachedUpdateVerificationFailed implements Exception {
@@ -139,6 +142,32 @@ class AttachedLibrariesRepository {
       AttachedLibraryPortability.instance.hasPending
       ? _serial(() async {})
       : Future.value();
+
+  /// מצלם את שתי הגדרות המסדים אחרי הכתיבות שכבר נכנסו לתור.
+  Future<({Object? libraries, Object? folders})> settingsForBackup() => _serial(
+    () async => (
+      libraries: Settings.getValue<Object?>(
+        SettingsRepository.keyAttachedLibraries,
+      ),
+      folders: Settings.getValue<Object?>(
+        SettingsRepository.keyAttachedLibraryFolders,
+      ),
+    ),
+  );
+
+  /// משחזר הגדרות מסדים אחרי סיום כל העברה שהתחילה בהתקנה הנוכחית.
+  Future<void> restoreAttachedSettings(Map<String, Object?> settings) =>
+      _serial(() async {
+        const librariesKey = SettingsRepository.keyAttachedLibraries;
+        const foldersKey = SettingsRepository.keyAttachedLibraryFolders;
+        for (final key in const [librariesKey, foldersKey]) {
+          if (settings.containsKey(key)) {
+            await Settings.setValue(key, settings[key]);
+          }
+        }
+        if (settings.containsKey(librariesKey)) await _store.forgetUpdatePins();
+        await _registry.reset();
+      });
 
   Future<void> _preparePortablePaths() async {
     final portability = AttachedLibraryPortability.instance;
@@ -268,7 +297,9 @@ class AttachedLibrariesRepository {
     ]);
     final libraries = _registry.libraries;
     for (final library in libraries) {
-      if (_inFolder(library, currentFolder)) await _registry.close(library.slug);
+      if (_inFolder(library, currentFolder)) {
+        await _registry.close(library.slug);
+      }
     }
     await _commit([
       for (final library in libraries)
