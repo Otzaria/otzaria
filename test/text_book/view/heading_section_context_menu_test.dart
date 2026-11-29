@@ -51,7 +51,8 @@ void main() {
         fixture.bloc.received.clear();
         await tester.tap(find.byType(AppContextMenuRegion).at(1));
         await tester.pump(const Duration(milliseconds: 350));
-        final selection = fixture.bloc.received.whereType<UpdateSelectedIndex>();
+        final selection = fixture.bloc.received
+            .whereType<UpdateSelectedIndex>();
         expect(selection.single.index, 1);
         expect(selection.single, isNot(isA<SelectHeadingSection>()));
       });
@@ -126,7 +127,9 @@ void main() {
       ) async {
         await _pump(tester, pageShape: pageShape, width: 360, textScale: 1.3);
         await _menu(tester, 0);
-        final center = tester.getCenter(find.byType(AppContextMenuRegion).first);
+        final center = tester.getCenter(
+          find.byType(AppContextMenuRegion).first,
+        );
         final gesture = await tester.createGesture(
           kind: PointerDeviceKind.mouse,
           buttons: kSecondaryButton,
@@ -302,7 +305,10 @@ AppContextMenuEntry _entry(List<AppContextMenuEntry> entries, String label) {
   throw StateError('לא נמצאה פעולה: $label');
 }
 
-AppContextMenuEntry? _findEntry(List<AppContextMenuEntry> entries, String label) {
+AppContextMenuEntry? _findEntry(
+  List<AppContextMenuEntry> entries,
+  String label,
+) {
   for (final entry in entries) {
     if (entry.label == label) return entry;
     final children = entry.children ?? entry.childrenBuilder?.call();

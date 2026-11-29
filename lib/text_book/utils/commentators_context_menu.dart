@@ -124,11 +124,13 @@ List<String> paragraphCommentators({
       onParagraph.add(getTitleFromPath(link.path2));
     }
   }
-  if (inline_notes.notesForLines(
-    content,
-    indices,
-    dbNotes: bookNotes,
-  ).isNotEmpty) {
+  if (inline_notes
+      .notesForLines(
+        content,
+        indices,
+        dbNotes: bookNotes,
+      )
+      .isNotEmpty) {
     onParagraph.add(kNotesCommentatorTitle);
   }
   return availableCommentators.where(onParagraph.contains).toList();

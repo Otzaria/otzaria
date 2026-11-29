@@ -128,50 +128,53 @@ void main() {
     expect(bloc.pendingLinkSelectionForTesting, isNull);
   });
 
-  test('החלפת בחירה במהלך עיבוד טווח מלא מחשבת את הקישורים הגלויים מחדש', () async {
-    final bloc = _bloc(_Repository());
-    addTearDown(bloc.close);
-    bloc.add(const SelectHeadingSection(0));
-    await _waitFor(() => _loaded(bloc).links.isNotEmpty);
-    final incoming = List.generate(
-      1000,
-      (i) => Link(
-        heRef: 'קישור $i',
-        index1: i.isEven ? 2 : 4003,
-        path2: 'מפרש $i',
-        index2: 1,
-        connectionType: 'commentary',
-      ),
-    );
-    final finished = bloc.stream.firstWhere(
-      (state) =>
-          state is TextBookLoaded &&
-          state.links.any((link) => link.path2 == incoming.last.path2),
-    );
-    bloc.add(UpdateLinks(incoming));
-    await Future<void>.delayed(Duration.zero);
+  test(
+    'החלפת בחירה במהלך עיבוד טווח מלא מחשבת את הקישורים הגלויים מחדש',
+    () async {
+      final bloc = _bloc(_Repository());
+      addTearDown(bloc.close);
+      bloc.add(const SelectHeadingSection(0));
+      await _waitFor(() => _loaded(bloc).links.isNotEmpty);
+      final incoming = List.generate(
+        1000,
+        (i) => Link(
+          heRef: 'קישור $i',
+          index1: i.isEven ? 2 : 4003,
+          path2: 'מפרש $i',
+          index2: 1,
+          connectionType: 'commentary',
+        ),
+      );
+      final finished = bloc.stream.firstWhere(
+        (state) =>
+            state is TextBookLoaded &&
+            state.links.any((link) => link.path2 == incoming.last.path2),
+      );
+      bloc.add(UpdateLinks(incoming));
+      await Future<void>.delayed(Duration.zero);
 
-    final changed = bloc.stream.firstWhere(
-      (state) =>
-          state is TextBookLoaded &&
-          state.selectedIndices.length == 1 &&
-          state.selectedIndex == 1,
-    );
-    bloc.add(const UpdateSelectedIndex(1));
-    final during = await changed.timeout(const Duration(seconds: 10));
-    expect(
-      (during as TextBookLoaded).links.any(
-        (link) => link.path2 == incoming.last.path2,
-      ),
-      isFalse,
-      reason: 'הבחירה חייבת להשתנות בזמן עיבוד הטווח, לפני ה־emit האחרון',
-    );
-    final result =
-        await finished.timeout(const Duration(seconds: 10)) as TextBookLoaded;
-    expect(result.selectedIndices, {1});
-    expect(result.visibleLinks, isNotEmpty);
-    expect(result.visibleLinks.every((link) => link.index1 == 2), isTrue);
-  });
+      final changed = bloc.stream.firstWhere(
+        (state) =>
+            state is TextBookLoaded &&
+            state.selectedIndices.length == 1 &&
+            state.selectedIndex == 1,
+      );
+      bloc.add(const UpdateSelectedIndex(1));
+      final during = await changed.timeout(const Duration(seconds: 10));
+      expect(
+        (during as TextBookLoaded).links.any(
+          (link) => link.path2 == incoming.last.path2,
+        ),
+        isFalse,
+        reason: 'הבחירה חייבת להשתנות בזמן עיבוד הטווח, לפני ה־emit האחרון',
+      );
+      final result =
+          await finished.timeout(const Duration(seconds: 10)) as TextBookLoaded;
+      expect(result.selectedIndices, {1});
+      expect(result.visibleLinks, isNotEmpty);
+      expect(result.visibleLinks.every((link) => link.index1 == 2), isTrue);
+    },
+  );
 }
 
 TextBookLoaded _loaded(TextBookBloc bloc) => bloc.state as TextBookLoaded;

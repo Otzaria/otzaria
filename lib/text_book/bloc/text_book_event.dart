@@ -219,7 +219,7 @@ class UpdateSelectedIndex extends TextBookSelectionEvent {
 
 /// בוחר את כל טווח הכותרת לצורך מפרשים וקישורים, בלי לשנות את עוגני המקור.
 class SelectHeadingSection extends UpdateSelectedIndex {
-  const SelectHeadingSection(int index) : super(index);
+  const SelectHeadingSection(int super.index);
 }
 
 /// בחירה מפורשת בתוצאת חיפוש; גם בחירה חוזרת באותה שורה היא ניווט חדש.

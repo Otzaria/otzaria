@@ -5,7 +5,7 @@ import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
-import 'package:otzaria/text_book/models/book_notes.dart';
+import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/text_book/utils/commentators_context_menu.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
