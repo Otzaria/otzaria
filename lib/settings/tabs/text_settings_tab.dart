@@ -143,8 +143,7 @@ class TextSettingsTab extends StatelessWidget {
     SettingsSearchEntry(
       id: 'text.nikud.display_mode',
       title: 'תצוגת הטקסט',
-      subtitle:
-          'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
+      subtitle: 'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
       tab: SettingsTab.text,
       cardId: 'text.nikud',
       keywords: [

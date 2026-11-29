@@ -790,8 +790,9 @@ class TextBookLoaded extends TextBookState {
           ? null
           : commentatorsFontSize ?? this.commentatorsFontSize,
       lineHeight: clearLineHeight ? null : lineHeight ?? this.lineHeight,
-      textMaxWidth:
-          clearTextMaxWidth ? null : textMaxWidth ?? this.textMaxWidth,
+      textMaxWidth: clearTextMaxWidth
+          ? null
+          : textMaxWidth ?? this.textMaxWidth,
       showLeftPane: showLeftPane ?? this.showLeftPane,
       showSplitView: showSplitView ?? this.showSplitView,
       showPageShapeView: showPageShapeView ?? this.showPageShapeView,

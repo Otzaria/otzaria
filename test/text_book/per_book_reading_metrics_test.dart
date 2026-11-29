@@ -263,19 +263,20 @@ void main() {
         ),
       );
       TextBookBloc bloc(String title) {
-        final b = TextBookBloc(
-          repository: _Repository(),
-          initialState: TextBookInitial.named(
-            TextBook(title: title),
-            0,
-            false,
-            const [],
-          ),
-        )..emit(
-            loaded(TextBook(title: title)).copyWith(
-              textMaxWidth: title == 'ספר א' ? bookTextMaxWidth : null,
-            ),
-          );
+        final b =
+            TextBookBloc(
+              repository: _Repository(),
+              initialState: TextBookInitial.named(
+                TextBook(title: title),
+                0,
+                false,
+                const [],
+              ),
+            )..emit(
+              loaded(TextBook(title: title)).copyWith(
+                textMaxWidth: title == 'ספר א' ? bookTextMaxWidth : null,
+              ),
+            );
         addTearDown(b.close);
         return b;
       }
@@ -338,7 +339,11 @@ void main() {
       // ונשמר לקובץ של ספר א, כך שייטען בפתיחה הבאה.
       Map<String, dynamic>? saved;
       // הכתיבה האמיתית לקובץ מתקדמת רק בזמן אמת, וההמשכים שלה רק ב-pump.
-      for (var i = 0; i < 60 && (i < 10 || saved?['textMaxWidth'] == null); i++) {
+      for (
+        var i = 0;
+        i < 60 && (i < 10 || saved?['textMaxWidth'] == null);
+        i++
+      ) {
         saved = await tester.runAsync<Map<String, dynamic>?>(() async {
           await Future<void>.delayed(const Duration(milliseconds: 20));
           return PerBookSettings.loadSettings(PerBookSettings.bookKey(a.book));
