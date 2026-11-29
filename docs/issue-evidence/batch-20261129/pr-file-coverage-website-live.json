@@ -1,8 +1,46 @@
 {
   "repo": "Otzaria/Otzaria_Website",
-  "as_of": "2026-11-29 19:05:45 UTC",
-  "full_inventory_as_of": "2026-11-29 19:03:17 UTC",
+  "as_of": "2026-11-29 19:49:34 UTC",
+  "full_inventory_as_of": "2026-11-29 19:48:59 UTC",
   "rows": [
+    {
+      "number": 334,
+      "title": "אימון מודל לספר (העלאת ספר, modelTraining): שמירת ה-PDF המקורי ורינדור תמונות האימון ממנו ב־300 DPI",
+      "head": "a7b89567289d6fcae8b68bcfe9afb0b008fdc5c0",
+      "baseSha": "9baea8bbb175799ac5c91cafa3f4e88089e83de8",
+      "files": [
+        ".env.example",
+        "docs/ocr-local-worker/TRAINING.md",
+        "src/app/api/admin/books/delete/route.js",
+        "src/app/api/admin/books/merge/route.js",
+        "src/app/api/admin/books/upload/route.js",
+        "src/app/api/user/upload/route.js",
+        "src/components/admin/training/ModelTrainingPanel.jsx",
+        "src/components/admin/training/ModelTrainingPanel.test.jsx",
+        "src/lib/bookSourcePdf.js",
+        "src/lib/bookSourcePdf.test.mjs",
+        "src/lib/bookSourcePdfStore.js",
+        "src/lib/ocr/modelTraining.int.test.js",
+        "src/lib/ocr/modelTraining.js",
+        "src/lib/ocr/modelTrainingDownload.pure.js",
+        "src/lib/pdfRendererRaw.js",
+        "src/lib/pdfRendererRaw.test.mjs",
+        "src/models/Book.js",
+        "src/models/OcrJob.js"
+      ],
+      "checked_at": "2026-11-29 19:49:34 UTC"
+    },
+    {
+      "number": 333,
+      "title": "מידע על ספרים: הכרה בקבוצת הגאונים ושימור תאימות CSV",
+      "head": "e46a874353ee0c1974df8520f3d2370ad5619f45",
+      "baseSha": "9baea8bbb175799ac5c91cafa3f4e88089e83de8",
+      "files": [
+        "src/lib/book-info-constants.js",
+        "src/lib/bookinfo/geonim.test.mjs"
+      ],
+      "checked_at": "2026-11-29 19:49:34 UTC"
+    },
     {
       "number": 332,
       "title": "תלויות (mongoose): עדכון ל-9.11.4 לפי npm audit (critical), עם בדיקות רגרסיה",
