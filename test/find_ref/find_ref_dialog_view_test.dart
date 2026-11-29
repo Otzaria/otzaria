@@ -743,13 +743,42 @@ void main() {
       await tester.pump(_pastDebounce);
       await tester.tap(_toggle('חלק קבוע'));
       await tester.pump(_pastDebounce);
-      expect(repo.queries.every((query) => query == 'שבת ב'), isTrue);
+      expect(repo.queries, ['שבת ב']);
       expect(FocusRepository().findRefSearchController.isFullQuery, isTrue);
 
       await tester.enterText(_variableField(), 'ג');
       await tester.pump(_pastDebounce);
       await tester.pump();
       expect(repo.queries.last, 'ברכות ג');
+    });
+
+    testWidgets('Enter במקור מלא ממתין נשמר כשהקידומת אינה משנה את השאילתה', (
+      tester,
+    ) async {
+      await _enableFixedPart();
+      final repo = _GatedRepository(
+        first: const [],
+        second: [_ref('שבת ב')],
+        waitForFirst: true,
+      );
+      addTearDown(() {
+        if (!repo.gate.isCompleted) repo.gate.complete();
+      });
+      await _pumpDialog(
+        tester,
+        repository: repo,
+        query: 'שבת ב',
+        queryFromLink: true,
+      );
+      await tester.pump(_pastDebounce);
+      await tester.showKeyboard(_variableField());
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.enterText(_fixedField(), 'ברכות');
+      await tester.pump(_pastDebounce);
+      repo.gate.complete();
+      await tester.pumpAndSettle();
+      expect(repo.calls, 1);
+      expect(FindRefRecentStore.load(), ['שבת ב']);
     });
 
     testWidgets('קישור מלא שנמסר בין פתיחות נשאר בלי החלק הקבוע', (

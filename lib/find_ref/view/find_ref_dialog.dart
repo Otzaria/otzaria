@@ -352,8 +352,11 @@ class _FindRefDialogState extends State<FindRefDialog> {
         );
 
   void _fixedPartChanged() {
+    final previous = _typedQuery.value;
     _onQueryTextChanged();
-    _dispatchSearch(_focus.findRefSearchController.text);
+    if (_typedQuery.value != previous) {
+      _dispatchSearch(_focus.findRefSearchController.text);
+    }
   }
 
   /// ההגדרה היא המקור היחיד: חלון אחר או קישור עשויים לשנות אותה בזמן
