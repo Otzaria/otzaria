@@ -229,6 +229,8 @@ AppContextMenuIconAction buildSearchAllBooksIconAction({
 /// The children of a paragraph's "קישורים" submenu: [openPaneEntry], when
 /// given, then one entry per link. While the links of the paragraph are
 /// still loading and none is known yet, a disabled "loading" entry.
+/// [displayedSourceLink] is already reachable through the direct source item;
+/// only that exact target, range and library are omitted from this submenu.
 List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
   required List<Link> links,
   required bool isLoading,
@@ -237,18 +239,25 @@ List<AppContextMenuEntry> buildParagraphLinksMenuChildren({
   required double maxFontSize,
   required void Function(Link link) onOpenLink,
   AppContextMenuEntry? openPaneEntry,
+  Link? displayedSourceLink,
 }) {
   if (links.isEmpty) {
     return isLoading
         ? const [AppContextMenuEntry(label: 'טוען קישורים…', enabled: false)]
         : const <AppContextMenuEntry>[];
   }
+  final sourceIdentity = displayedSourceLink?.contentIdentityKey;
+  final visibleLinks = sourceIdentity == null
+      ? links
+      : links
+            .where((link) => link.contentIdentityKey != sourceIdentity)
+            .toList();
   return [
     if (openPaneEntry != null) ...[
       openPaneEntry,
-      const AppContextMenuEntry.divider(),
+      if (visibleLinks.isNotEmpty) const AppContextMenuEntry.divider(),
     ],
-    for (final link in links)
+    for (final link in visibleLinks)
       buildLinkContextMenuEntry(
         link: link,
         removeNikud: removeNikud,
