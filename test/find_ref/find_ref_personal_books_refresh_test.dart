@@ -33,6 +33,15 @@ class _ObservedRepository extends FindRefRepository {
   final searches = <(String, bool)>[];
   Completer<void>? holdNextResult;
   Completer<void>? resultReady;
+  Completer<void>? requestStarted;
+
+  @override
+  void cancelPendingSearch() {
+    super.cancelPendingSearch();
+    final started = requestStarted;
+    requestStarted = null;
+    started?.complete();
+  }
 
   @override
   Future<List<DbReferenceResult>> findRefs(
@@ -252,19 +261,41 @@ void main() {
     () async {
       await search('בראשית');
       final shown = await search(query, includePersonalBooks: false);
-      bloc.add(const SearchRefRequested('בראשית', includePersonalBooks: true));
-      await pumpEventQueue();
+      final snapshot = pauseNextRead();
       addBook();
       final changed = repository.userBooksChanges.first;
       FindRefRepository.revalidateUserBooks();
-      await changed.timeout(const Duration(seconds: 5));
-      await pumpEventQueue();
+      try {
+        // Finish the real SQLite/worker I/O before starting the debounce.
+        // Otherwise a slow read can legitimately finish the personal search
+        // and replace the non-personal result this test intends to reuse.
+        await snapshot.ready.timeout(const Duration(seconds: 5));
 
-      bloc.add(const SearchRefRequested(query, includePersonalBooks: false));
-      await Future<void>.delayed(debounce);
+        final requested = repository.requestStarted = Completer<void>();
+        bloc.add(
+          const SearchRefRequested('בראשית', includePersonalBooks: true),
+        );
+        await requested.future.timeout(const Duration(seconds: 5));
 
-      expect(bloc.state, shown);
-      expect(repository.searches, [('בראשית', true), (query, false)]);
+        final refreshed = repository.requestStarted = Completer<void>();
+        snapshot.release();
+        await changed.timeout(const Duration(seconds: 5));
+        await refreshed.future.timeout(const Duration(seconds: 5));
+
+        // From the paused read through reuse, these barriers only drain
+        // microtasks. No event-queue pump or I/O can consume the debounce.
+        expect(bloc.state, same(shown));
+        expect(repository.searches, [('בראשית', true), (query, false)]);
+        final reused = repository.requestStarted = Completer<void>();
+        bloc.add(const SearchRefRequested(query, includePersonalBooks: false));
+        await reused.future.timeout(const Duration(seconds: 5));
+        await Future<void>.delayed(debounce);
+
+        expect(bloc.state, shown);
+        expect(repository.searches, [('בראשית', true), (query, false)]);
+      } finally {
+        snapshot.release();
+      }
     },
   );
 
