@@ -1,0 +1,49 @@
+{
+  "as_of": "2026-11-29T18:13:00Z",
+  "worker": "B",
+  "pr6311": {
+    "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+    "tree": "75d7231c3eddd940725f884c99d86e559e876214",
+    "flutter": 46291394855,
+    "reportingQa": 46291394912,
+    "checks": {
+      "total": 44,
+      "success": 39,
+      "skipped": 5,
+      "bad": 0
+    },
+    "repository": {
+      "job": 141435689902,
+      "passed": 16,
+      "firstAttempt": true
+    },
+    "ui": {
+      "job": 141435689933,
+      "passed": 17,
+      "firstAttempt": true
+    },
+    "scope": "GitHub Actions logs; no local execution claimed by worker B"
+  },
+  "ready6311": true,
+  "pr6319": {
+    "head": "d256b3f2515ccd7067669546e521734c315020f8",
+    "tree": "332983a51bf72616264b117d7e6fb64a405e3681",
+    "state": "draft-run-ci",
+    "issue": 6195,
+    "scope": "width only; Refs",
+    "localExecution": false
+  },
+  "wip4614": {
+    "branch": "codex/4614-link-target-report-wip",
+    "head": "cc6682510b1a3cbb96669cd7fe1fd1ae045cfb40",
+    "tree": "2420e347f27bc882f95aa56caff57bff34a339a0",
+    "sourceReview": "C reviewed first pair fix; readerPageNumber fix and20tests pending static review",
+    "tests": "13context+7PDF written; not run; dialog/draft tests pending",
+    "issueAssignedByWorkerAt": "2026-11-29T17:25:13Z"
+  },
+  "queue": [
+    6318,
+    4394
+  ],
+  "executor": "unavailable; no local test/format claims"
+}
