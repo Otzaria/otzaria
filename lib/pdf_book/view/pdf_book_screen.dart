@@ -1146,6 +1146,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
 
     final commentatorChildren = buildCommentatorsContextMenuChildren(
       sortOrder: context.read<SettingsBloc>().state.bookSortOrder,
+      selectOnlyLabel: context.settingsText('הצג רק מפרש אחד (נשמר לספר)'),
       getActiveCommentators: () => widget.tab.activeCommentators,
       availableCommentators: relevantCommentators,
       commentatorGroups: _commentatorGroups,

@@ -337,6 +337,61 @@ void main() {
       );
     });
 
+    testWidgets(
+      'בחירה בלעדית בצורת הדף מסנכרנת פסקה ושומרת את הטורים (#6183)',
+      (tester) async {
+        final bloc = _RecordingTextBookBloc(
+          _loadedState(
+            availableCommentators: const ['רש"י', 'רמב"ן'],
+            activeCommentators: const ['רש"י', 'רמב"ן'],
+            commentatorGroups: const [
+              CommentatorGroup(
+                title: 'ראשונים',
+                commentators: ['רש"י', 'רמב"ן'],
+              ),
+            ],
+            linksByLine: _commentaryLinks(const ['רש"י', 'רמב"ן']),
+          ),
+        );
+        addTearDown(bloc.close);
+        var opened = 0;
+        final picked = <(String, int)>[];
+        await pumpViewer(
+          tester,
+          textBookBloc: bloc,
+          viewer: SimpleTextViewer(
+            content: const ['שורה א'],
+            fontSize: 18,
+            openBookCallback: (_) {},
+            isMainText: true,
+            onOpenCommentatorsPane: () => opened++,
+            onCommentatorPicked: (title, line) => picked.add((title, line)),
+          ),
+        );
+        await openContextMenu(tester);
+        await tester.tap(find.text('מפרשים על פסקה זו'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('הצג רק מפרש אחד (נשמר לספר)'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('select-only-commentator:רמב"ן')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          bloc.received.whereType<UpdateCommentators>().single.commentators,
+          ['רמב"ן'],
+        );
+        expect(
+          bloc.received.where(
+            (e) => e is! UpdateCommentators && e is! UpdateSelectedIndex,
+          ),
+          isEmpty,
+        );
+        expect(opened, 1);
+        expect(picked, [('רמב"ן', 0)]);
+      },
+    );
+
     testWidgets('בלי callbacks — התפריט קיים אך בלי פריטי פתיחת החלונית', (
       tester,
     ) async {
