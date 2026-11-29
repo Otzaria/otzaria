@@ -207,7 +207,9 @@ void main() {
           protection: const BookProtection(level: 1),
         );
         tester
-            .state<SelectableRegionState>(find.bySubtype<SelectableRegion>().first)
+            .state<SelectableRegionState>(
+              find.bySubtype<SelectableRegion>().first,
+            )
             .selectAll();
         await tester.pump();
         final original = tester
@@ -287,7 +289,9 @@ void main() {
         final original = region.selectedText()!;
         final prepare = region.captureContent(original)!;
         tester
-            .state<SelectableRegionState>(find.bySubtype<SelectableRegion>().first)
+            .state<SelectableRegionState>(
+              find.bySubtype<SelectableRegion>().first,
+            )
             .selectAll();
         await tester.pump();
         expect(region.selectedText(), isNot(original));

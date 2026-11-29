@@ -109,9 +109,9 @@ class NativeDragSelectionScope extends InheritedWidget {
 
   final NativeDragSelectionController controller;
 
-  static NativeDragSelectionController? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<NativeDragSelectionScope>()
-          ?.controller;
+  static NativeDragSelectionController? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<NativeDragSelectionScope>()
+      ?.controller;
 
   @override
   bool updateShouldNotify(NativeDragSelectionScope oldWidget) =>

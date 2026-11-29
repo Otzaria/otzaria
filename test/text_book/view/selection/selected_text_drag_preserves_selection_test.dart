@@ -70,7 +70,8 @@ class _Harness {
             alignment: Alignment.topLeft,
             child: SelectedTextDragRegion(
               selectedText: () => selected,
-              captureContent: (value) => capture?.call(value) ??
+              captureContent: (value) =>
+                  capture?.call(value) ??
                   (capture == null
                       ? () async {
                           preparations++;
@@ -217,23 +218,27 @@ void main() {
     expect(host.preparations, 0);
   }, variant: windows);
 
-  testWidgets('double and triple click retain Flutter word/paragraph tracking', (
-    tester,
-  ) async {
-    final host = _Harness(tester);
-    await host.mount();
-    await host.selectAll();
-    await host.click();
-    expect(host.selected, anyOf(isNull, isEmpty));
-    await host.click();
-    expect(host.selected, 'beta');
-    expect(host.paragraph.selections, [
-      const TextSelection(baseOffset: 6, extentOffset: 10),
-    ]);
-    await host.click();
-    host.expectFullSelection();
-    expect(host.preparations, 0);
-  }, variant: windows);
+  testWidgets(
+    'double and triple click retain Flutter word/paragraph tracking',
+    (
+      tester,
+    ) async {
+      final host = _Harness(tester);
+      await host.mount();
+      await host.selectAll();
+      await host.click();
+      expect(host.selected, anyOf(isNull, isEmpty));
+      await host.click();
+      expect(host.selected, 'beta');
+      expect(host.paragraph.selections, [
+        const TextSelection(baseOffset: 6, extentOffset: 10),
+      ]);
+      await host.click();
+      host.expectFullSelection();
+      expect(host.preparations, 0);
+    },
+    variant: windows,
+  );
 
   testWidgets('shift click uses the live original selection anchor', (
     tester,
@@ -282,7 +287,9 @@ void main() {
     tester,
   ) async {
     final pending = Completer<SelectedTextDragContent?>();
-    final host = _Harness(tester)..capture = (_) => () => pending.future;
+    final host = _Harness(tester)
+      ..capture = (_) =>
+          () => pending.future;
     TestGesture? gesture;
     try {
       await host.mount();
@@ -337,54 +344,58 @@ void main() {
     expect(host.root.value.status, SelectionStatus.uncollapsed);
   }, variant: windows);
 
-  testWidgets('one retained range spans two independently rendered paragraphs', (
-    tester,
-  ) async {
-    final host = _Harness(tester);
-    await host.mount(multipleParagraphs: true);
-    host.region.selectAll();
-    await tester.pump();
-    final second = tester.renderObject<RenderParagraph>(
-      find.descendant(
-        of: find.byKey(_secondTextKey),
-        matching: find.byType(RichText),
-      ),
-    );
-    final firstRange = List<TextSelection>.of(host.paragraph.selections);
-    final secondRange = List<TextSelection>.of(second.selections);
-    final rootRange = host.root.getSelection();
-    final rectangles = List<Rect>.of(host.root.value.selectionRects);
-    expect(firstRange, [
-      TextSelection(baseOffset: 0, extentOffset: _text.length),
-    ]);
-    expect(secondRange, [
-      TextSelection(baseOffset: 0, extentOffset: _secondText.length),
-    ]);
-    expect(
-      rootRange,
-      SelectedContentRange(
-        startOffset: 0,
-        endOffset: _text.length + _secondText.length,
-      ),
-    );
-    expect(rectangles.length, greaterThanOrEqualTo(2));
+  testWidgets(
+    'one retained range spans two independently rendered paragraphs',
+    (
+      tester,
+    ) async {
+      final host = _Harness(tester);
+      await host.mount(multipleParagraphs: true);
+      host.region.selectAll();
+      await tester.pump();
+      final second = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.byKey(_secondTextKey),
+          matching: find.byType(RichText),
+        ),
+      );
+      final firstRange = List<TextSelection>.of(host.paragraph.selections);
+      final secondRange = List<TextSelection>.of(second.selections);
+      final rootRange = host.root.getSelection();
+      final rectangles = List<Rect>.of(host.root.value.selectionRects);
+      expect(firstRange, [
+        TextSelection(baseOffset: 0, extentOffset: _text.length),
+      ]);
+      expect(secondRange, [
+        TextSelection(baseOffset: 0, extentOffset: _secondText.length),
+      ]);
+      expect(
+        rootRange,
+        SelectedContentRange(
+          startOffset: 0,
+          endOffset: _text.length + _secondText.length,
+        ),
+      );
+      expect(rectangles.length, greaterThanOrEqualTo(2));
 
-    void expectRetained() {
-      expect(host.selected, '$_text$_secondText');
-      expect(host.paragraph.selections, firstRange);
-      expect(second.selections, secondRange);
-      expect(host.root.getSelection(), rootRange);
-      expect(host.root.value.selectionRects, rectangles);
-    }
+      void expectRetained() {
+        expect(host.selected, '$_text$_secondText');
+        expect(host.paragraph.selections, firstRange);
+        expect(second.selections, secondRange);
+        expect(host.root.getSelection(), rootRange);
+        expect(host.root.value.selectionRects, rectangles);
+      }
 
-    final gesture = await host.down();
-    expectRetained();
-    await gesture.moveBy(const Offset(2 * kTouchSlop, 0));
-    await tester.pump();
-    expect(host.preparations, 1);
-    expectRetained();
-    await gesture.up();
-    await tester.pump();
-    expectRetained();
-  }, variant: windows);
+      final gesture = await host.down();
+      expectRetained();
+      await gesture.moveBy(const Offset(2 * kTouchSlop, 0));
+      await tester.pump();
+      expect(host.preparations, 1);
+      expectRetained();
+      await gesture.up();
+      await tester.pump();
+      expectRetained();
+    },
+    variant: windows,
+  );
 }

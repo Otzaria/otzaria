@@ -36,8 +36,11 @@ import 'package:otzaria/widgets/misc/link_context_menu_entry.dart';
 import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/widgets/text/selection_copy_shortcuts.dart';
+
 import '../../../support/search_engine_test_init.dart';
+
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
+
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/activate_correction_paragraph.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';

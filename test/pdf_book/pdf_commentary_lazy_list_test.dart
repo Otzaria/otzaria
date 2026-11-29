@@ -737,8 +737,9 @@ class _ClipboardCapture {
   }
   final WidgetTester tester;
   String? text;
-  SelectableRegionState get region =>
-      tester.state<SelectableRegionState>(find.bySubtype<SelectableRegion>().first);
+  SelectableRegionState get region => tester.state<SelectableRegionState>(
+    find.bySubtype<SelectableRegion>().first,
+  );
   void selectAll() => region.selectAll();
   Future<void> copy() async {
     text = null;

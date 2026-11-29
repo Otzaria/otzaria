@@ -180,7 +180,9 @@ void main() {
     final note = find.textContaining(selection, findRichText: true).first;
     tester
         .widget<SelectionArea>(
-          find.ancestor(of: note, matching: find.bySubtype<SelectionArea>()).first,
+          find
+              .ancestor(of: note, matching: find.bySubtype<SelectionArea>())
+              .first,
         )
         .onSelectionChanged!(SelectedContent(plainText: selection));
     await tester.pump();
