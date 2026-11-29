@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 14:22:20 UTC",
+  "recorded_at": "2026-11-29 14:47:38 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -61,7 +61,7 @@
   ],
   "outcomes": {
     "1172": {
-      "status": "draft_ci_shared_base_signing_failure",
+      "status": "draft_current_head_ci_running_shared_format_only_failure",
       "evidence": "https://github.com/Otzaria/otzaria/issues/1172#issuecomment-7247392295",
       "finding": "4860 merged context-menu navigation for side commentary and page shape. Remaining explicit research gap is commentary below: callback null, need route to exact source-line card after build without changing selection, with same-commentator/two-paragraph regression. Optional separate jump action in filter list is different UI scope. Check overlap with 6223 before implementing.",
       "investigation": {
@@ -84,7 +84,7 @@
       },
       "outcome": "draft_ci_running",
       "pr": 6273,
-      "head": "66904674588106c1302c0648be95292b85349a39",
+      "head": "1518121620b8dd0e3306eb9fede913a5e81ee7fb",
       "url": "https://github.com/Otzaria/otzaria/pull/6273",
       "tests": {
         "authored": 34,
@@ -228,6 +228,24 @@
         "validation": "No local Dart/Python test execution or formatter. Existing CI proves before-state failures; actual corrected CI pending.",
         "scope": "Test-only fixture and contracts. Real signing CLI/modules with synthetic APK and SDK doubles; signed/unsigned and Windows publication requirements retained; no workflow change.",
         "integration": "To be integrated into shared support PR6290 by worker_c, along with worker_b's disjoint four test files and the reviewed signing changes."
+      },
+      "ci": {
+        "head": "1518121620b8dd0e3306eb9fede913a5e81ee7fb",
+        "checked_at": "2026-11-29 14:47:38 UTC",
+        "flutterRun": 46273233428,
+        "reporting": {
+          "run": 46273233556,
+          "job": 141379350819,
+          "result": "failure",
+          "reason": "Only exact formatter output for installer_scripts_test.dart,release_packaging_test.dart,android_release_workflow_test.dart; worker_c preparing common correction."
+        },
+        "signing": {
+          "guard": 46273233433,
+          "native": 46273233519,
+          "realArtifacts": 46273233522,
+          "result": "all success"
+        },
+        "localExecution": false
       }
     },
     "1618": {
@@ -690,7 +708,7 @@
       "next": "Compare exact failing card on actual selected database and its text-source counterpart; do not guess PDF or delete links."
     },
     "5938": {
-      "status": "viable_download_error_visibility_fix",
+      "status": "wip_production_saved_tests_pending",
       "issue": "https://github.com/Otzaria/otzaria/issues/5938",
       "evidence": "https://github.com/Otzaria/otzaria/issues/5938#issuecomment-7242664994",
       "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -715,6 +733,36 @@
         ],
         "limitations": "Implementation and tests not written/run yet. Actual private download log unavailable; no evidence of a no-op handler.",
         "source": "https://github.com/Otzaria/otzaria/issues/5938#issuecomment-7242664994"
+      },
+      "candidate": {
+        "issue": 5938,
+        "scope": "Refs only: make existing download failure visible in a short setup dialog. Do not claim original network/download cause is proven.",
+        "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "paths": [
+          "lib/settings/dialogs/library_setup_dialog.dart",
+          "test/settings/dialogs/library_setup_dialog_test.dart"
+        ],
+        "confirmed": "Current error warning remains after TargetFolderSection and source/storage notices inside AppDialogFrame's scrollable child. Loading already replaces content with an indeterminate progress bar and disables confirmation.",
+        "candidate": "Move error warning to the beginning of selection content, give it a stable anchor and live-region semantics, and reveal it after an error state while guarding mounted/current state. Preserve selected action/target and existing retry behavior. No AppDialogFrame API expansion needed.",
+        "regressions": [
+          "Immediate failure after click in short dialog: error visible without manual scroll.",
+          "Delayed failure after loading/scroll: error revealed, loading status visible and confirmation disabled.",
+          "Enter triggers same path; retry uses original target without selecting again.",
+          "Stale scheduled error reveal cannot run after new loading, success or disposal.",
+          "Preserve existing permission/space/invalid-release error strings and partial download handling; no real download in widget tests."
+        ],
+        "limitations": "Presentation-only production candidate is backed up remotely; regression tests and peer review not yet completed. No local runtime/formatter/UI verification; private original download logs unavailable.",
+        "source": "https://github.com/Otzaria/otzaria/issues/5938#issuecomment-7242664994",
+        "head": "b4d9716d79987cc06043464be44097ced60f8375",
+        "tree": "1531974e95db3dcfbc8045f6469d55f264a0e86b",
+        "branch": "codex/wip-5938-library-setup-errors-20261129",
+        "files": [
+          "lib/settings/dialogs/library_setup_dialog.dart"
+        ],
+        "tests": "not yet written or run",
+        "pr": null,
+        "status": "production_candidate_backed_up_no_pr_tests_pending",
+        "overlap": "Only5740 in rootmap14:03; inspected hunks concern dialog-teardown helper and button priority, disjoint from error warning candidate."
       }
     },
     "5969": {
@@ -803,14 +851,27 @@
       "finding": "Issue body only 'לא עובד'. Existing maintainer request asks searched word, expected inflection, exact option (grammatical/general prefix/suffix), observed output; no answer as of live fetch. No reproducible input/output pair; no speculative matching change."
     },
     "6112": {
-      "status": "wip_backed_up_no_pr",
+      "status": "external_assignee_and_existing_pr_do_not_duplicate",
       "issue": "https://github.com/Otzaria/otzaria/issues/6112",
       "evidence": "https://github.com/Otzaria/otzaria/issues/6112#issuecomment-7242493929",
       "scope": "page-shape TARGUM-only nikud override, default inherits commentary profile; preserve source, other commentaries, main text and copy profile. Existing TextDisplayPatch layer; choose smallest preference representation after code read, no name heuristics.",
       "remaining": "Prepared with32newscenarios and clean peer reviews; publish after6273 is Ready, using existing CI for execution. Executor unavailable is documented, not a blocker to authoring.",
       "head": "8827723e7a1457e230e498fc4a56630c581fa7e1",
       "tree": "7f862ff1f3ac88fdf7a4053edc07285c3d82fbde",
-      "branch": "codex/wip-6112-targum-nikud-20261129"
+      "branch": "codex/wip-6112-targum-nikud-20261129",
+      "external": {
+        "assignee": "Y-PLONI",
+        "assigned_at": "2026-11-29T12:42:04Z",
+        "timeline_event": 37610382680,
+        "pr": 6294,
+        "url": "https://github.com/Otzaria/otzaria/pull/6294",
+        "head": "4fac7fe3b49a154923a22f4574cfcf9f019bbd4d",
+        "evidence": "Issue live assignee and timeline; external PR explicitly Fixes6112 and implements separate Targum nikud. External claimed tests not independently verified."
+      },
+      "preserved_wip": {
+        "head": "8827723e7a1457e230e498fc4a56630c581fa7e1",
+        "branch": "codex/wip-6112-targum-nikud-20261129"
+      }
     },
     "6157": {
       "status": "existing_pr_for_proven_scope_remaining_needs_reproduction",
@@ -1074,8 +1135,8 @@
   "active_next_pr": {
     "issue": 1172,
     "pr": "https://github.com/Otzaria/otzaria/pull/6273",
-    "head": "66904674588106c1302c0648be95292b85349a39",
-    "status": "draft_ci_shared_base_signing_failure",
+    "head": "1518121620b8dd0e3306eb9fede913a5e81ee7fb",
+    "status": "draft_current_head_ci_running_shared_format_only_failure",
     "import_fix": {
       "diagnostic": "6 compile/analyzer errors in new test due2missing imports; nullable label diagnostics cascade from unresolved AppContextMenuEntry",
       "productionChange": false,
@@ -1088,11 +1149,11 @@
       ]
     },
     "original_ci_analyze_failure": 141333505385,
-    "tree": "6e05dae61b10cf07272c592cb3b680508d250f3e",
+    "tree": "abacb5f8614a07a4172b7c4f246545ce0aaf63b5",
     "integration": {
-      "head": "66904674588106c1302c0648be95292b85349a39",
-      "base": "7b3787f0d4db1519df6ab4332ffb1f43039e85bb",
-      "tree": "6e05dae61b10cf07272c592cb3b680508d250f3e",
+      "head": "1518121620b8dd0e3306eb9fede913a5e81ee7fb",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "tree": "abacb5f8614a07a4172b7c4f246545ce0aaf63b5",
       "branch": "codex/fix-1172-below-commentary-menu-scroll-20261129",
       "reviews": {
         "head": "74a35aceec89c75648eff43fadfd1547abe6b72c",
@@ -1107,8 +1168,8 @@
       "local_execution": false,
       "published": true,
       "dependencyHead": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
-      "currentDev": "8a7c1acb2643548542b4e0ec1f00b8e0180280b3",
-      "ciRun": 46269345620,
+      "currentDev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "ciRun": 46273233428,
       "runCiGate": "success",
       "overlap": "Root refreshed 67 open PR files at12:05:38UTC; commentators_context_menu.dart touched only by dependency6268. Prior combined hunks reviewed.",
       "files": 22,
@@ -1118,19 +1179,11 @@
       "baseOverlapWithBranch": [],
       "dependencies": [
         {
-          "pr": 6268,
-          "head": "8d30c18f58599f95c750d7d1ff5b6af120e5e84a"
-        },
-        {
-          "pr": 6278,
-          "head": "dca4cd1925d70b2916a6046373d7be50bb09dd65"
-        },
-        {
           "pr": 6290,
-          "head": "cb0cc5a38daa976f9a26193b30dddd8307fe605d"
+          "head": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7"
         }
       ],
-      "review": "Exact two formatter blobs and SigningGuard script previously peer-reviewed; reader density/menu baseline deltas read before integration.",
+      "review": "Worker C reviewed both reader hunks preserving dev6213 sourceEntry/displayedSourceLink. Nine exact upstream hunks; inverse returned original3files. All18 common support files retained identical.",
       "baseReview": {
         "base": "8a7c1acb2643548542b4e0ec1f00b8e0180280b3",
         "ancestorInOwnHead": "7b3787f0d4db1519df6ab4332ffb1f43039e85bb",
@@ -1139,8 +1192,8 @@
         "instructionsChanged": false
       },
       "current_head_verified_draft_run_ci": true,
-      "reportingRun": 46269345585,
-      "signingGuardRun": 46269345593
+      "reportingRun": 46273233556,
+      "signingGuardRun": 46273233433
     },
     "ci_fixes": {
       "shared_spec": "6278 cb99f1a4",
@@ -1393,88 +1446,86 @@
     },
     "current_head_workflows": [
       {
-        "id": 46269345585,
-        "name": "Reporting QA",
-        "status": "queued",
-        "conclusion": null,
-        "head": "66904674588106c1302c0648be95292b85349a39"
-      },
-      {
-        "id": 46269345604,
+        "id": 46273233429,
         "name": "Goldens Guard",
-        "status": "queued",
-        "conclusion": null,
-        "head": "66904674588106c1302c0648be95292b85349a39"
+        "status": "completed",
+        "conclusion": "success",
+        "head": "1518121620b8dd0e3306eb9fede913a5e81ee7fb"
       },
       {
-        "id": 46269345620,
-        "name": "Flutter Tests",
-        "status": "queued",
-        "conclusion": null,
-        "head": "66904674588106c1302c0648be95292b85349a39"
-      },
-      {
-        "id": 46269345628,
-        "name": "Signing Real Artifacts Smoke",
-        "status": "queued",
-        "conclusion": null,
-        "head": "66904674588106c1302c0648be95292b85349a39"
-      },
-      {
-        "id": 46269345666,
+        "id": 46273233378,
         "name": "Lockfile Guard",
-        "status": "queued",
-        "conclusion": null,
-        "head": "66904674588106c1302c0648be95292b85349a39"
+        "status": "completed",
+        "conclusion": "success",
+        "head": "1518121620b8dd0e3306eb9fede913a5e81ee7fb"
       },
       {
-        "id": 46269345593,
-        "name": "Signing Guard",
-        "status": "queued",
-        "conclusion": null,
-        "head": "66904674588106c1302c0648be95292b85349a39"
-      },
-      {
-        "id": 46269345612,
+        "id": 46273233459,
         "name": "UI Baseline Guard",
-        "status": "queued",
-        "conclusion": null,
-        "head": "66904674588106c1302c0648be95292b85349a39"
+        "status": "completed",
+        "conclusion": "success",
+        "head": "1518121620b8dd0e3306eb9fede913a5e81ee7fb"
       },
       {
-        "id": 46269345819,
+        "id": 46273233433,
+        "name": "Signing Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "1518121620b8dd0e3306eb9fede913a5e81ee7fb"
+      },
+      {
+        "id": 46273233519,
         "name": "Signing Native Smoke",
-        "status": "queued",
-        "conclusion": null,
-        "head": "66904674588106c1302c0648be95292b85349a39"
+        "status": "completed",
+        "conclusion": "success",
+        "head": "1518121620b8dd0e3306eb9fede913a5e81ee7fb"
       },
       {
-        "id": 46269345761,
-        "name": "PR labels",
-        "status": "queued",
+        "id": 46273233522,
+        "name": "Signing Real Artifacts Smoke",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "1518121620b8dd0e3306eb9fede913a5e81ee7fb"
+      },
+      {
+        "id": 46273233428,
+        "name": "Flutter Tests",
+        "status": "in_progress",
         "conclusion": null,
-        "head": "66904674588106c1302c0648be95292b85349a39"
+        "head": "1518121620b8dd0e3306eb9fede913a5e81ee7fb"
+      },
+      {
+        "id": 46273233974,
+        "name": "PR labels",
+        "status": "completed",
+        "conclusion": "success",
+        "head": "1518121620b8dd0e3306eb9fede913a5e81ee7fb"
+      },
+      {
+        "id": 46273233556,
+        "name": "Reporting QA",
+        "status": "completed",
+        "conclusion": "failure",
+        "head": "1518121620b8dd0e3306eb9fede913a5e81ee7fb"
       }
     ],
-    "next": "Integrate reviewed common support from PR6290, preserving new dev changes; run full CI on final head before Ready.",
-    "current_head_signing_failure": {
-      "head": "66904674588106c1302c0648be95292b85349a39",
-      "run": 46269345593,
-      "job": 141366705992,
-      "platform": "Windows",
-      "totalTests": 155,
-      "failures": 4,
-      "errors": 11,
-      "skipped": 1,
-      "diagnostics": [
-        "OpenPgpProvider.initialize passes drive-letter GNUPGHOME to MSYS gpg; pubring path prepends current POSIX workdir to C:/Users/...",
-        "WorkflowWiringTest.test_native_signing_steps_parse_as_bash runs bare bash unlike passing script tests that use shutil.which absolute path; stdout not recorded in failure."
+    "next": "Collect final Flutter results and integrate worker_c's reviewed shared formatter/contract correction; no Ready before final-head actual CI.",
+    "release_contract_repair": {
+      "commit": "c3f4da7244c41ab30e15c6828606cc8916f82dcf",
+      "tree": "c0b2d2a00f524ded5e29e072d6747bdf69956bfc",
+      "branch": "codex/ci-release-signing-contracts-a-20261129",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "paths": [
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart"
       ],
-      "owner": "worker_c central support; worker_a supplied separate wiring diagnosis and reviewed proposal",
-      "next": "Preserve current Flutter/QA run; integrate reviewed common support after all current results are collected.",
-      "localExecution": false
+      "review": "Worker C reviewed c3f4da72 clean; included as parent of shared6290/2a578 and final-head1518.",
+      "validation": "No local Dart/Python test execution or formatter. Existing CI proves before-state failures; actual corrected CI pending.",
+      "scope": "Test-only fixture and contracts. Real signing CLI/modules with synthetic APK and SDK doubles; signed/unsigned and Windows publication requirements retained; no workflow change.",
+      "integration": "Integrated via shared support6290/2a578; current-head actual CI pending."
     },
-    "current_head_flutter_jobs": {
+    "previous_head_flutter_jobs": {
       "head": "66904674588106c1302c0648be95292b85349a39",
       "run": 46269345620,
       "conclusion": "failure",
@@ -1569,20 +1620,105 @@
       ],
       "classification": "17 failures in existing installer/release contracts after signing workflow changes; feature-specific 25 widget and 9 cache/source cases passed in the original CI files. Shared signing support remains pending; no claim of a green PR."
     },
-    "release_contract_repair": {
-      "commit": "c3f4da7244c41ab30e15c6828606cc8916f82dcf",
-      "tree": "c0b2d2a00f524ded5e29e072d6747bdf69956bfc",
-      "branch": "codex/ci-release-signing-contracts-a-20261129",
-      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-      "paths": [
-        "test/release/android_release_workflow_test.dart",
-        "test/release/release_draft_workflow_test.dart",
-        "test/installer/download_assistant_macos_workflow_test.dart"
+    "previous_head_signing_failure": {
+      "head": "66904674588106c1302c0648be95292b85349a39",
+      "run": 46269345593,
+      "job": 141366705992,
+      "platform": "Windows",
+      "totalTests": 155,
+      "failures": 4,
+      "errors": 11,
+      "skipped": 1,
+      "diagnostics": [
+        "OpenPgpProvider.initialize passes drive-letter GNUPGHOME to MSYS gpg; pubring path prepends current POSIX workdir to C:/Users/...",
+        "WorkflowWiringTest.test_native_signing_steps_parse_as_bash runs bare bash unlike passing script tests that use shutil.which absolute path; stdout not recorded in failure."
       ],
-      "review": "worker_c requested; pending",
-      "validation": "No local Dart/Python test execution or formatter. Existing CI proves before-state failures; actual corrected CI pending.",
-      "scope": "Test-only fixture and contracts. Real signing CLI/modules with synthetic APK and SDK doubles; signed/unsigned and Windows publication requirements retained; no workflow change.",
-      "integration": "To be integrated into shared support PR6290 by worker_c, along with worker_b's disjoint four test files and the reviewed signing changes."
+      "owner": "worker_c central support; worker_a supplied separate wiring diagnosis and reviewed proposal",
+      "next": "Preserve current Flutter/QA run; integrate reviewed common support after all current results are collected.",
+      "localExecution": false
+    },
+    "previous_head_workflows": [
+      {
+        "id": 46269345585,
+        "name": "Reporting QA",
+        "status": "queued",
+        "conclusion": null,
+        "head": "66904674588106c1302c0648be95292b85349a39"
+      },
+      {
+        "id": 46269345604,
+        "name": "Goldens Guard",
+        "status": "queued",
+        "conclusion": null,
+        "head": "66904674588106c1302c0648be95292b85349a39"
+      },
+      {
+        "id": 46269345620,
+        "name": "Flutter Tests",
+        "status": "queued",
+        "conclusion": null,
+        "head": "66904674588106c1302c0648be95292b85349a39"
+      },
+      {
+        "id": 46269345628,
+        "name": "Signing Real Artifacts Smoke",
+        "status": "queued",
+        "conclusion": null,
+        "head": "66904674588106c1302c0648be95292b85349a39"
+      },
+      {
+        "id": 46269345666,
+        "name": "Lockfile Guard",
+        "status": "queued",
+        "conclusion": null,
+        "head": "66904674588106c1302c0648be95292b85349a39"
+      },
+      {
+        "id": 46269345593,
+        "name": "Signing Guard",
+        "status": "queued",
+        "conclusion": null,
+        "head": "66904674588106c1302c0648be95292b85349a39"
+      },
+      {
+        "id": 46269345612,
+        "name": "UI Baseline Guard",
+        "status": "queued",
+        "conclusion": null,
+        "head": "66904674588106c1302c0648be95292b85349a39"
+      },
+      {
+        "id": 46269345819,
+        "name": "Signing Native Smoke",
+        "status": "queued",
+        "conclusion": null,
+        "head": "66904674588106c1302c0648be95292b85349a39"
+      },
+      {
+        "id": 46269345761,
+        "name": "PR labels",
+        "status": "queued",
+        "conclusion": null,
+        "head": "66904674588106c1302c0648be95292b85349a39"
+      }
+    ],
+    "current_head_ci": {
+      "head": "1518121620b8dd0e3306eb9fede913a5e81ee7fb",
+      "checked_at": "2026-11-29 14:47:38 UTC",
+      "flutterRun": 46273233428,
+      "reporting": {
+        "run": 46273233556,
+        "job": 141379350819,
+        "result": "failure",
+        "reason": "Only exact formatter output for installer_scripts_test.dart,release_packaging_test.dart,android_release_workflow_test.dart; worker_c preparing common correction."
+      },
+      "signing": {
+        "guard": 46273233433,
+        "native": 46273233519,
+        "realArtifacts": 46273233522,
+        "result": "all success"
+      },
+      "localExecution": false
     }
   },
   "additional_preflight": {
@@ -2475,5 +2611,378 @@
       "scope": "Titles/bodies only; not a proof that all PR comments were searched."
     },
     "codeSearchLimitation": "Unquoted connector search returned separate-word matches, so it is not used as proof that the phrase is absent repository-wide."
+  },
+  "active_ci_recovery": {
+    "pr": 6210,
+    "assigned_by": "root",
+    "old_head": "0aa690353ec9995c2180822478d7d9128b7c44f3",
+    "status": "converted_to_draft_candidate_peer_review_pending",
+    "candidate": {
+      "head": "b6e260d208be1715b59c7b78691b3240e58599a9",
+      "tree": "3ba98a93a32e7ca9517a79324d49668a68a37550",
+      "branch": "codex/ci-6210-base-recovery-20261129",
+      "base": {
+        "sha": "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7",
+        "tree": "aa8e64c9ef84baef0da9f9ec6d0120ea69feec4d",
+        "dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf"
+      },
+      "entries": [
+        {
+          "path": "lib/settings/l10n/settings_catalogs.g.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "eaa6ac7ece20acd698e6fe4a1217ab0c27025a3c"
+        },
+        {
+          "path": "lib/settings/l10n/settings_en.arb",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "e224e43a261d2c497bfdd5321fb3180586702699"
+        },
+        {
+          "path": "lib/text_book/utils/reader_menu_entries.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "bf0f68f994a81645ff0493382f84d2e2747cd9fa"
+        },
+        {
+          "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "85737f053c20f9039e45aae03cb8436c4208084a"
+        },
+        {
+          "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "fd82ed569af57cbc58d7c37ede4c0e6b604a9567"
+        },
+        {
+          "path": "test/text_book/utils/reader_find_reference_entry_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ca454c5bceed77dfa7303d0b89d40229fa79df84"
+        },
+        {
+          "path": "test/text_book/view/combined_view/combined_view_context_menu_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "7998a82e2c63666dc97e64b935c8e6afdfe20ec2"
+        },
+        {
+          "path": "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "487daf6f31075d38b3274a52a6dff35be3ce0195"
+        },
+        {
+          "path": "test/text_book/view/reader_find_reference_menu_test.dart",
+          "mode": "100644",
+          "type": "blob",
+          "sha": "ee327b04c20eb7dd87ba06883c458bb386cf2166"
+        }
+      ],
+      "parents": [
+        "0aa690353ec9995c2180822478d7d9128b7c44f3",
+        "2a5786ae0f597ca6b845ec5f273faf2fea12a8a7"
+      ],
+      "status": "awaiting peer review and final support head; PR ref unchanged"
+    },
+    "proof": [
+      {
+        "path": "lib/settings/l10n/settings_catalogs.g.dart",
+        "status": "insert original feature entry before current tools-sort entry",
+        "hunks": 1,
+        "inverse": true,
+        "arbChanged": [
+          "אתר מראה מקום"
+        ],
+        "arbRemoved": []
+      },
+      {
+        "path": "lib/settings/l10n/settings_en.arb",
+        "status": "exact hunks applied",
+        "hunks": 1,
+        "inverse": true
+      },
+      {
+        "path": "lib/text_book/utils/reader_menu_entries.dart",
+        "status": "exact hunks applied",
+        "hunks": 2,
+        "inverse": true
+      },
+      {
+        "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "status": "exact hunks applied",
+        "hunks": 1,
+        "inverse": true
+      },
+      {
+        "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "status": "exact hunks applied",
+        "hunks": 1,
+        "inverse": true
+      },
+      {
+        "path": "test/text_book/utils/reader_find_reference_entry_test.dart",
+        "status": "unchanged new test blob",
+        "sha": "ca454c5bceed77dfa7303d0b89d40229fa79df84"
+      },
+      {
+        "path": "test/text_book/view/combined_view/combined_view_context_menu_test.dart",
+        "status": "exact hunks applied",
+        "hunks": 2,
+        "inverse": true
+      },
+      {
+        "path": "test/text_book/view/page_shape/simple_text_viewer_menu_entries_test.dart",
+        "status": "exact hunks applied",
+        "hunks": 2,
+        "inverse": true
+      },
+      {
+        "path": "test/text_book/view/reader_find_reference_menu_test.dart",
+        "status": "unchanged new test blob",
+        "sha": "ee327b04c20eb7dd87ba06883c458bb386cf2166"
+      }
+    ],
+    "local_execution": false,
+    "next": "Keep PR ref unchanged until B review and common support final head; preserve current source menu from6213 and tools-sort translations, then original CI."
+  },
+  "prepared_next": {
+    "issue": 6112,
+    "status": "preserved_wip_no_pr_external_assignee_and_pr",
+    "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+    "head": "8827723e7a1457e230e498fc4a56630c581fa7e1",
+    "tree": "7f862ff1f3ac88fdf7a4053edc07285c3d82fbde",
+    "branch": "codex/wip-6112-targum-nikud-20261129",
+    "production_paths": [
+      "lib/text_display/models/text_display_slot.dart",
+      "lib/text_display/view/text_display_profile_editor.dart",
+      "lib/text_display/view/text_display_bar_button.dart",
+      "lib/shortcuts/dynamic/dynamic_shortcut.dart",
+      "lib/settings/tabs/text_display_settings_section.dart",
+      "lib/text_book/view/page_shape/simple_text_viewer.dart",
+      "lib/text_book/view/page_shape/utils/page_shape_text_target.dart",
+      "lib/text_book/view/page_shape/page_shape_screen.dart",
+      "lib/settings/l10n/settings_en.arb",
+      "lib/settings/l10n/settings_catalogs.g.dart"
+    ],
+    "test_paths": [
+      "test/text_display/text_display_profile_test.dart",
+      "test/text_display/targum_text_display_test.dart",
+      "test/text_book/utils/targum_per_book_display_test.dart",
+      "test/text_display/text_book_display_panel_test.dart",
+      "test/text_book/view/page_shape/simple_text_viewer_dynamic_copy_test.dart",
+      "test/text_book/view/page_shape/page_shape_targum_display_test.dart"
+    ],
+    "local_execution": false,
+    "peer_review": "B production and C reader/copy fixtures clean; 32 authored new scenarios, no local execution",
+    "scope": "per-book/tab page-shape Targum nikud using inherited TextDisplayPatch; generic shortcut targets preserved; copy channel precedence preserved",
+    "reviews": {
+      "production": {
+        "head": "f2106b02321b77bbce97f3b65c17ceb41435b1ff",
+        "reviewer": "worker_b",
+        "result": "clean, source identity + hierarchy + copy channels + shortcuts"
+      },
+      "fixtures": {
+        "head": "57d9847e6ef342dda99acb4787c6ecde3caa388e",
+        "reviewer": "worker_c",
+        "result": "clean after finally cleanup correction; imports/types/provider/FakeAsync checked"
+      },
+      "local_execution": false
+    },
+    "authored_new_scenarios": 32,
+    "overlap_review": {
+      "recorded_at": "2026-11-29 12:35:06 UTC map + subsequent hunks",
+      "no_other_prs": [
+        "lib/text_display/models/text_display_slot.dart",
+        "lib/text_display/view/text_display_bar_button.dart",
+        "lib/text_book/view/page_shape/utils/page_shape_text_target.dart"
+      ],
+      "reviewed": [
+        5740,
+        5691,
+        5676,
+        3442,
+        6268,
+        6273,
+        6257,
+        6223,
+        6213,
+        6210,
+        5658,
+        3036,
+        2788
+      ],
+      "semantic_conflicts": [
+        {
+          "pr": 3036,
+          "path": "lib/text_book/view/page_shape/page_shape_screen.dart",
+          "detail": "Replaces two _reportBook assignments with _setReportBook(book), enriching id. Reconcile by classifying final _reportBook after setter. Must retain onBookLoaded and _reportBookId logic; no local merge-tree claim."
+        }
+      ],
+      "l10n": "Known shared files; retain both entries and regenerate catalog. Need targeted Targum key check before publish.",
+      "local_merge_tree": false,
+      "closed_prior_pr": {
+        "pr": 6211,
+        "reason": "Maintainer closed as unreasonable; not merged and feature absent in live dev."
+      }
+    },
+    "l10n_key_check": [
+      {
+        "pr": 6257,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6254,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6251,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6244,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6225,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6224,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6223,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6220,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6216,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6215,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6212,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6211,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6210,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6208,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6207,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6206,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6205,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6204,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5740,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5691,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5688,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5646,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5644,
+        "keyChanges": 0
+      },
+      {
+        "pr": 4790,
+        "keyChanges": 0
+      },
+      {
+        "pr": 3036,
+        "keyChanges": 0
+      },
+      {
+        "pr": 2788,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6276,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5676,
+        "keyChanges": 0,
+        "reason": "head56420a95 removed ARB/catalog changes; refreshed filenames"
+      }
+    ],
+    "external_owner": {
+      "assignee": "Y-PLONI",
+      "assigned_at": "2026-11-29T12:42:04Z",
+      "timeline_event": 37610382680,
+      "pr": 6294,
+      "url": "https://github.com/Otzaria/otzaria/pull/6294",
+      "head": "4fac7fe3b49a154923a22f4574cfcf9f019bbd4d",
+      "evidence": "Issue live assignee and timeline; external PR explicitly Fixes6112 and implements separate Targum nikud. External claimed tests not independently verified."
+    },
+    "next": "Do not publish duplicate; WIP remains archived."
+  },
+  "prepared_later": {
+    "issue": 5938,
+    "scope": "Refs only: make existing download failure visible in a short setup dialog. Do not claim original network/download cause is proven.",
+    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "paths": [
+      "lib/settings/dialogs/library_setup_dialog.dart",
+      "test/settings/dialogs/library_setup_dialog_test.dart"
+    ],
+    "confirmed": "Current error warning remains after TargetFolderSection and source/storage notices inside AppDialogFrame's scrollable child. Loading already replaces content with an indeterminate progress bar and disables confirmation.",
+    "candidate": "Move error warning to the beginning of selection content, give it a stable anchor and live-region semantics, and reveal it after an error state while guarding mounted/current state. Preserve selected action/target and existing retry behavior. No AppDialogFrame API expansion needed.",
+    "regressions": [
+      "Immediate failure after click in short dialog: error visible without manual scroll.",
+      "Delayed failure after loading/scroll: error revealed, loading status visible and confirmation disabled.",
+      "Enter triggers same path; retry uses original target without selecting again.",
+      "Stale scheduled error reveal cannot run after new loading, success or disposal.",
+      "Preserve existing permission/space/invalid-release error strings and partial download handling; no real download in widget tests."
+    ],
+    "limitations": "Presentation-only production candidate is backed up remotely; regression tests and peer review not yet completed. No local runtime/formatter/UI verification; private original download logs unavailable.",
+    "source": "https://github.com/Otzaria/otzaria/issues/5938#issuecomment-7242664994",
+    "head": "b4d9716d79987cc06043464be44097ced60f8375",
+    "tree": "1531974e95db3dcfbc8045f6469d55f264a0e86b",
+    "branch": "codex/wip-5938-library-setup-errors-20261129",
+    "files": [
+      "lib/settings/dialogs/library_setup_dialog.dart"
+    ],
+    "tests": "not yet written or run",
+    "pr": null,
+    "status": "production_candidate_backed_up_no_pr_tests_pending",
+    "overlap": "Only5740 in rootmap14:03; inspected hunks concern dialog-teardown helper and button priority, disjoint from error warning candidate."
   }
 }
