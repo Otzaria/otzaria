@@ -138,7 +138,7 @@ $ICON_PLIST
 EOF
 plutil -lint "$APP/Contents/Info.plist"
 
-codesign --force --sign - "$APP"
+codesign --force --sign "${MACOS_SIGNING_IDENTITY:--}" ${MACOS_SIGNING_KEYCHAIN:+--keychain "$MACOS_SIGNING_KEYCHAIN"} --timestamp=none "$APP"
 codesign --verify --verbose "$APP"
 
 (cd "$OUT_DIR" && ditto -c -k --keepParent "$APP_NAME.app" "$ZIP_NAME")
