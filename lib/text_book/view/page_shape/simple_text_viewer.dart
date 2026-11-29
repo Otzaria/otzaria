@@ -2450,6 +2450,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     }
 
     return buildCommentatorsContextMenuChildren(
+      selectOnlyLabel: context.settingsText('הצג רק מפרש אחד (נשמר לספר)'),
       getActiveCommentators: () => state.activeCommentators,
       availableCommentators: paragraphCommentators(
         availableCommentators: state.availableCommentators,

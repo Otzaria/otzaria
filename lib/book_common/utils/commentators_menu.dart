@@ -23,8 +23,10 @@ bool shouldShowSelectCommentatorsEntry({
 }
 
 /// מוסר את הבחירה המלאה; [isAdding] מציין שכדאי לפתוח את חלונית המפרשים.
-typedef CommentatorsSelectionChanged =
-    void Function(List<String> commentators, {required bool isAdding});
+typedef CommentatorsSelectionChanged = void Function(
+  List<String> commentators, {
+  required bool isAdding,
+});
 
 /// בונה תפריט למפרשי הפסקה או העמוד; הקבוצות מסוננות למפרשים הזמינים.
 /// [getActiveCommentators] נקרא גם בלחיצה, כדי לשמר בחירה שנטענה אחרי הפתיחה.
@@ -38,6 +40,7 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
   VoidCallback? onSelectMultiple,
   ValueChanged<String>? onCommentatorPicked,
   bool linksLoading = false,
+  String selectOnlyLabel = 'הצג רק מפרש אחד (נשמר לספר)',
   String showAllLabel = 'הצג את כל המפרשים על פסקה זו',
   bool keepPaneEntriesWithoutCommentators = false,
 }) {
@@ -129,6 +132,24 @@ List<AppContextMenuEntry> buildCommentatorsContextMenuChildren({
       },
     ),
   ];
+
+  entries.add(
+    AppContextMenuEntry(
+      label: selectOnlyLabel,
+      children: [
+        for (final title in availableSet)
+          AppContextMenuEntry(
+            key: ValueKey('select-only-commentator:$title'),
+            label: title,
+            isSelected: activeSet.length == 1 && activeSet.contains(title),
+            onTap: () {
+              onCommentatorsChanged([title], isAdding: true);
+              onCommentatorPicked?.call(title);
+            },
+          ),
+      ],
+    ),
+  );
 
   // הקבוצות מגיעות מה-BLoC כשהן כבר ממוינות לפי דורות; מפריד מתווסף רק לפני
   // קבוצה שיש בה מפרשים, כדי שקבוצה ריקה באמצע לא תדביק שתי קבוצות זו לזו.

@@ -1911,5 +1911,7 @@
   "נבחרו {count} תוספים": "{count} plugins selected",
   "אין תוספים לבחירה": "No plugins to choose from",
   "בקבוצה: {name}": "In group: {name}",
-  "מוסתר מלוח הכלים": "Hidden from the tools panel"
+  "מוסתר מלוח הכלים": "Hidden from the tools panel",
+  "הצג רק מפרש אחד (נשמר לספר)": "Show only one commentator (saved for this book)",
+  "המפרש הבא": "Next commentator"
 }
