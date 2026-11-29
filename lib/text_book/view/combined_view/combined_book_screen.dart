@@ -1002,7 +1002,9 @@ class _CombinedViewState extends State<CombinedView> {
     if (state.selectedIndex == line && state.selectedIndices.contains(line)) {
       if (!_commentaryRevealSelectionObserved) {
         _commentaryRevealSelectionObserved = true;
-        _scheduleCommentaryPosition(line);
+        if (_anchorScrollTargetNotifier.value?.lineIndex != line) {
+          _scheduleCommentaryPosition(line);
+        }
       }
     } else if (_commentaryRevealSelectionObserved) {
       _cancelCommentaryReveal();
@@ -1460,17 +1462,22 @@ class _CombinedViewState extends State<CombinedView> {
               }
             : null,
         onCommentatorsChanged: (commentators, {required isAdding}) {
+          _cancelCommentaryReveal();
           _selectParagraphForContextMenu(paragraphIndex);
           context.read<TextBookBloc>().add(UpdateCommentators(commentators));
           _openCommentatorsPane(isAdding: isAdding);
         },
-        onCommentatorPicked: widget.showCommentaryAsExpansionTiles
-            ? null
-            : (title) => widget.onCommentaryPaneScrollRequested?.call(
-                title,
-                null,
-                paragraphIndex,
-              ),
+        onCommentatorPicked: (title) {
+          if (widget.showCommentaryAsExpansionTiles) {
+            _revealCommentaryCardBelow(paragraphIndex, commentator: title);
+          } else {
+            widget.onCommentaryPaneScrollRequested?.call(
+              title,
+              null,
+              paragraphIndex,
+            );
+          }
+        },
       );
     }
 
@@ -3165,6 +3172,7 @@ class _CombinedViewState extends State<CombinedView> {
       _cancelCommentaryRevealFor(widget.tab.lines);
 
   void _cancelCommentaryRevealFor(LineScrollController lines) {
+    _anchorScrollTargetNotifier.value = null;
     if (_commentaryRevealLine == null) return;
     _commentaryRevealGeneration++;
     _commentaryRevealLine = null;
@@ -3176,7 +3184,8 @@ class _CombinedViewState extends State<CombinedView> {
     controller?.stickTarget = null;
   }
 
-  void _revealCommentaryCardBelow(int line) {
+  void _revealCommentaryCardBelow(int line, {String? commentator}) {
+    if (!mounted || _disposed) return;
     final scroll = widget.tab.lines.itemController.scrollController;
     final atEnd =
         scroll != null &&
@@ -3189,7 +3198,34 @@ class _CombinedViewState extends State<CombinedView> {
       widget.tab.lines.itemController.listController?.stickTarget =
           const StickTarget.bottom();
     }
+    if (commentator != null) {
+      _anchorScrollTargetNotifier.value = (
+        lineIndex: line,
+        title: commentator,
+        linkKey: null,
+      );
+    }
     _onTextBookState(_textBookBloc.state);
+  }
+
+  void _onCommentaryScrollTargetHandled(_CommentaryScrollTarget target) {
+    if (_anchorScrollTargetNotifier.value != target) return;
+    _anchorScrollTargetNotifier.value = null;
+    if (target.linkKey != null) return;
+    final state = _textBookBloc.state;
+    if (state is TextBookLoaded &&
+        state.selectedIndices.contains(target.lineIndex) &&
+        hasCommentariesForLine(
+          activeCommentators: [target.title],
+          content: state.content,
+          linksByLine: state.linksByLine,
+          index: target.lineIndex,
+          bookNotes: state.bookNotes,
+        )) {
+      _revealCommentaryCardBelow(target.lineIndex);
+    } else {
+      _cancelCommentaryReveal();
+    }
   }
 
   void _scheduleCommentaryPosition(int line) {
@@ -3354,6 +3390,7 @@ class _CombinedViewState extends State<CombinedView> {
                 selectionSyncController: widget.selectionSyncController,
                 searchText: state.searchText,
                 scrollTargetListenable: _anchorScrollTargetNotifier,
+                onScrollTargetHandled: _onCommentaryScrollTargetHandled,
                 onOpenPersonalNote: widget.onOpenCommentaryPersonalNote,
               ),
             ),
@@ -3554,6 +3591,7 @@ class _CommentaryCard extends StatefulWidget {
   final SelectionSyncController? selectionSyncController;
   final String searchText;
   final ValueListenable<_CommentaryScrollTarget?> scrollTargetListenable;
+  final ValueChanged<_CommentaryScrollTarget> onScrollTargetHandled;
   final void Function(Link link, int lineNumber)? onOpenPersonalNote;
 
   const _CommentaryCard({
@@ -3565,6 +3603,7 @@ class _CommentaryCard extends StatefulWidget {
     this.selectionSyncController,
     this.searchText = '',
     required this.scrollTargetListenable,
+    required this.onScrollTargetHandled,
     this.onOpenPersonalNote,
   });
 
@@ -3587,11 +3626,14 @@ class _CommentaryCardState extends State<_CommentaryCard> {
         )) {
       return;
     }
-    _commentaryKey.currentState?.scrollToCommentator(
+    final commentary = _commentaryKey.currentState;
+    if (commentary == null) return;
+    commentary.scrollToCommentator(
       target.title,
       linkKey: target.linkKey,
       sourceLine: target.lineIndex,
     );
+    widget.onScrollTargetHandled(target);
   }
 
   @override
@@ -3607,13 +3649,7 @@ class _CommentaryCardState extends State<_CommentaryCard> {
           targetLineIndex: initialTarget.lineIndex,
         )) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _commentaryKey.currentState?.scrollToCommentator(
-            initialTarget.title,
-            linkKey: initialTarget.linkKey,
-            sourceLine: initialTarget.lineIndex,
-          );
-        }
+        if (mounted) _onScrollTargetChanged();
       });
     }
   }
