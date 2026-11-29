@@ -1,7 +1,7 @@
-import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
 import 'dart:collection';
 import 'dart:math' as math;
 
+import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_default_commentators.dart';
 import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
 import 'package:flutter/material.dart';

@@ -1,6 +1,6 @@
-import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
 import 'dart:async';
 
+import 'package:otzaria/book_common/view/tab_commentary_font_size_scope.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/book_common/view/commentators_tab_top_bar.dart';
 import 'package:otzaria/book_common/view/commentary_search_pane.dart';
