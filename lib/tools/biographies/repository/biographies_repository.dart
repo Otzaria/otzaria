@@ -10,6 +10,7 @@ import 'package:otzaria/tools/biographies/data/author_biography_links.dart';
 import 'package:otzaria/tools/biographies/data/biographies_codec.dart';
 import 'package:otzaria/tools/biographies/models/biographies_bundle.dart';
 import 'package:otzaria/tools/biographies/models/biography.dart';
+import 'package:otzaria/tools/biographies/models/catalog_author.dart';
 import 'package:path/path.dart' as p;
 
 /// Data layer of the biographies tool.
@@ -30,7 +31,7 @@ class BiographiesRepository {
   final Future<List<Book>> Function() _libraryBooks;
 
   Future<BiographiesBundle>? _loading;
-  Future<Map<String, String>>? _bundledAuthorLinks;
+  Future<AuthorBiographyCatalog>? _bundledAuthorLinks;
 
   BiographiesRepository({
     Future<String> Function()? updatedPathProvider,
@@ -56,11 +57,51 @@ class BiographiesRepository {
   Future<Map<String, Biography>> forCatalogAuthors(
     Iterable<String> names,
   ) async {
-    final links = await _loadAuthorLinks();
+    final links = (await _loadAuthorLinks()).biographyIds;
     final ids = {
       for (final name in names)
         if (links[name] case final String id) name: id,
     };
+    return _resolveBiographies(ids);
+  }
+
+  /// Official catalog names are matched exactly, with no title/name guessing.
+  /// Display-only records remain useful without a downloaded biography bundle.
+  Future<List<CatalogAuthor>> detailsForCatalogAuthors(
+    Iterable<String> names,
+  ) async {
+    final catalog = await _loadAuthorLinks();
+    final requestedNames = names.toSet();
+    var biographies = <String, Biography>{};
+    try {
+      biographies = await _resolveBiographies({
+        for (final name in requestedNames)
+          if (catalog.biographyIds[name] case final String id) name: id,
+      });
+    } catch (e) {
+      debugPrint('[Biographies] author biography unavailable: $e');
+    }
+    final authors = <String, CatalogAuthor>{};
+    for (final name in requestedNames) {
+      final biography = biographies[name];
+      final display = catalog.displayDetails[name];
+      if (biography == null && display == null) continue;
+      final author = CatalogAuthor(
+        catalogName: name,
+        biography: biography,
+        display: display,
+      );
+      final previous = authors[author.identity];
+      if (previous == null || (previous.display == null && display != null)) {
+        authors[author.identity] = author;
+      }
+    }
+    return List.unmodifiable(authors.values);
+  }
+
+  Future<Map<String, Biography>> _resolveBiographies(
+    Map<String, String> ids,
+  ) async {
     if (ids.isEmpty) return const {};
     final requestedIds = ids.values.toSet();
     final entries = {
@@ -95,12 +136,12 @@ class BiographiesRepository {
     return null;
   }
 
-  Future<Map<String, String>> _loadAuthorLinks() async {
+  Future<AuthorBiographyCatalog> _loadAuthorLinks() async {
     try {
       final path = await _updatedPathProvider();
       final file = File(p.join(p.dirname(path), AuthorBiographyLinks.fileName));
       if (await file.exists()) {
-        return AuthorBiographyLinks.decode(await file.readAsString());
+        return AuthorBiographyLinks.decodeCatalog(await file.readAsString());
       }
     } catch (e) {
       debugPrint('[Biographies] downloaded author mapping unreadable: $e');
@@ -108,16 +149,16 @@ class BiographiesRepository {
     return _bundledAuthorLinks ??= _loadBundledAuthorLinks();
   }
 
-  Future<Map<String, String>> _loadBundledAuthorLinks() async {
+  Future<AuthorBiographyCatalog> _loadBundledAuthorLinks() async {
     try {
       final data = await _loadAsset(AuthorBiographyLinks.assetKey);
-      return AuthorBiographyLinks.decode(
+      return AuthorBiographyLinks.decodeCatalog(
         utf8.decode(
           data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
         ),
       );
     } catch (_) {
-      return const {};
+      return const AuthorBiographyCatalog();
     }
   }
 
