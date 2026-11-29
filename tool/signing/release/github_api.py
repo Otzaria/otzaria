@@ -11,9 +11,16 @@ from ..common.provider import SigningError
 
 
 class GitHub:
-    def __init__(self, repository: str, release_id: str):
+    def __init__(self, repository: str, release_id: str, retry_budget: float = 120.0, retry_delay: float = 10.0,
+                 sleep=time.sleep):
         self.repository = repository
         self.release_id = release_id
+        # One shared budget for ALL attestation lookups of a release: a freshly created attestation can
+        # take a moment to be listed, but a missing one (or a repository without the feature) must not
+        # cost minutes per asset.
+        self._retry_left = retry_budget
+        self._retry_delay = retry_delay
+        self._sleep = sleep
 
     def _gh(self, args: Sequence[str], check: bool = True) -> subprocess.CompletedProcess:
         return subprocess.run(["gh", *args], capture_output=True, check=False)
@@ -30,16 +37,17 @@ class GitHub:
             raise SigningError(f"cannot download {asset['name']}: " + result.stderr.decode("utf-8", "replace").strip())
         destination.write_bytes(result.stdout)
 
-    def attestations(self, sha256: str, attempts: int = 6, delay: float = 10.0) -> list[dict]:
-        """Bundles for a digest. A just-created attestation can take a moment to be listed."""
+    def attestations(self, sha256: str) -> list[dict]:
+        """In-toto statements for a digest, retrying only while the shared budget lasts."""
         from .gate import statements_from_api_response
 
-        for attempt in range(attempts):
+        while True:
             result = self._gh(["api", f"repos/{self.repository}/attestations/sha256:{sha256}"])
             if result.returncode == 0:
                 statements = statements_from_api_response(json.loads(result.stdout or b"{}"))
                 if statements:
                     return statements
-            if attempt + 1 < attempts:
-                time.sleep(delay)
-        return []
+            if self._retry_left < self._retry_delay:
+                return []
+            self._retry_left -= self._retry_delay
+            self._sleep(self._retry_delay)
