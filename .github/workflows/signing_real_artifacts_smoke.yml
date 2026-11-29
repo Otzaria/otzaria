@@ -221,10 +221,11 @@ jobs:
           cp -R "$APP" .real/adhoc.app
           bash tool/signing/macos/sign_app.sh .real/adhoc.app - macos/Runner/Release.entitlements
           VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements bash tool/signing/macos/verify_app.sh .real/adhoc.app
+      - name: Import the TEST identity (its variables reach the next steps)
+        run: bash tool/signing/macos/import_identity.sh "$TEST_SHA256"
       - name: Self-signed identity on the real bundle
         run: |
           set -euo pipefail
-          bash tool/signing/macos/import_identity.sh "$TEST_SHA256"
           cp -R "$APP" .real/signed.app
           bash tool/signing/macos/sign_app.sh .real/signed.app "$MACOS_SIGNING_IDENTITY" macos/Runner/Release.entitlements
           VERIFY_ENTITLEMENTS_FILE=macos/Runner/Release.entitlements bash tool/signing/macos/verify_app.sh .real/signed.app "$TEST_SHA256"
