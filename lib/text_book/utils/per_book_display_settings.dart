@@ -29,6 +29,7 @@ Future<void> savePerBookDisplaySettings(
   double? fontSize,
   double? commentatorsFontSize,
   double? lineHeight,
+  double? textMaxWidth,
   bool? showSplitView,
   bool? removeNikud,
   bool? removePunctuation,
@@ -59,6 +60,7 @@ Future<void> savePerBookDisplaySettings(
   if (fontSize == null &&
       commentatorsFontSize == null &&
       lineHeight == null &&
+      textMaxWidth == null &&
       showSplitView == null &&
       continuousReadingMode == null) {
     return;
@@ -75,6 +77,7 @@ Future<void> savePerBookDisplaySettings(
     double? newFontSize = existingSettings?.fontSize;
     double? newCommentatorsFontSize = existingSettings?.commentatorsFontSize;
     double? newLineHeight = existingSettings?.lineHeight;
+    double? newTextMaxWidth = existingSettings?.textMaxWidth;
     bool? newCommentatorsBelow = existingSettings?.commentatorsBelow;
     bool? newContinuousReadingMode = existingSettings?.continuousReadingMode;
 
@@ -89,6 +92,12 @@ Future<void> savePerBookDisplaySettings(
     }
     if (lineHeight != null) {
       newLineHeight = lineHeight == settings.lineHeight ? null : lineHeight;
+    }
+
+    if (textMaxWidth != null) {
+      newTextMaxWidth = textMaxWidth == settings.textMaxWidth
+          ? null
+          : textMaxWidth;
     }
 
     if (showSplitView != null) {
@@ -109,6 +118,7 @@ Future<void> savePerBookDisplaySettings(
       fontSize: newFontSize,
       commentatorsFontSize: newCommentatorsFontSize,
       lineHeight: newLineHeight,
+      textMaxWidth: newTextMaxWidth,
       commentatorsBelow: newCommentatorsBelow,
       continuousReadingMode: newContinuousReadingMode,
       displayLayer: existingSettings?.effectiveDisplayLayer,
@@ -180,6 +190,7 @@ Future<void> persistPerBookDisplayPatch({
       fontSize: existingSettings?.fontSize,
       commentatorsFontSize: existingSettings?.commentatorsFontSize,
       lineHeight: existingSettings?.lineHeight,
+      textMaxWidth: existingSettings?.textMaxWidth,
       commentatorsBelow: existingSettings?.commentatorsBelow,
       continuousReadingMode: existingSettings?.continuousReadingMode,
       displayLayer: layer,
@@ -195,6 +206,7 @@ TextBookPerBookSettings _withDisplayFields(
   required double? fontSize,
   required double? commentatorsFontSize,
   required double? lineHeight,
+  required double? textMaxWidth,
   required bool? commentatorsBelow,
   required bool? continuousReadingMode,
   required TextDisplayLayer? displayLayer,
@@ -203,6 +215,7 @@ TextBookPerBookSettings _withDisplayFields(
     fontSize: fontSize,
     commentatorsFontSize: commentatorsFontSize,
     lineHeight: lineHeight,
+    textMaxWidth: textMaxWidth,
     commentatorsBelow: commentatorsBelow,
     displayLayer: (displayLayer == null || displayLayer.isEmpty)
         ? null
@@ -230,6 +243,7 @@ Future<void> clearPerBookDisplayLayer(Book book) async {
       fontSize: existing.fontSize,
       commentatorsFontSize: existing.commentatorsFontSize,
       lineHeight: existing.lineHeight,
+      textMaxWidth: existing.textMaxWidth,
       commentatorsBelow: existing.commentatorsBelow,
       continuousReadingMode: existing.continuousReadingMode,
       displayLayer: null,

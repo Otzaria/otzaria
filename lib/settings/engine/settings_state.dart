@@ -228,6 +228,10 @@ class SettingsState extends Equatable {
   double lineHeightForBook(double? bookValue) =>
       (enablePerBookSettings ? bookValue : null) ?? lineHeight;
 
+  /// רוחב הטקסט בפועל, לפי מצב השמירה לכל ספר; 0 נשאר רוחב מלא.
+  double textMaxWidthForBook(double? bookValue) =>
+      (enablePerBookSettings ? bookValue : null) ?? textMaxWidth;
+
   /// גודל גופן המפרשים בפועל, לפי מצב השמירה לכל ספר.
   double commentatorsFontSizeForBook(double? bookValue) =>
       (enablePerBookSettings ? bookValue : null) ?? commentatorsFontSize;

@@ -2552,7 +2552,7 @@ class _CombinedViewState extends State<CombinedView> {
           fontFamily: bloc.state.fontFamily,
           fontBold: bloc.state.fontBold,
           lineHeight: bloc.state.lineHeightForBook(state.lineHeight),
-          textMaxWidth: bloc.state.textMaxWidth,
+          textMaxWidth: bloc.state.textMaxWidthForBook(state.textMaxWidth),
         ),
       );
       final setting = metrics.textMaxWidth;
@@ -2991,7 +2991,9 @@ class _CombinedViewState extends State<CombinedView> {
                           final textMaxWidth = widget.isPreviewMode
                               ? 0.0
                               : resolveTextColumnMaxWidth(
-                                  setting: settingsState.textMaxWidth,
+                                  setting: settingsState.textMaxWidthForBook(
+                                    state.textMaxWidth,
+                                  ),
                                   availableWidth: constraints.maxWidth,
                                 );
                           final lineContext = _readerLineContext(
@@ -3113,6 +3115,7 @@ class _CombinedViewState extends State<CombinedView> {
           for (final lineIndex in itemLines)
             SelectionContainer.disabled(
               child: _inTextColumn(
+                state,
                 LaazCommentarySubBlock.forLine(
                   rashiBookTitle: state.book.title,
                   rashiLineIndex: lineIndex + 1,
@@ -3125,7 +3128,10 @@ class _CombinedViewState extends State<CombinedView> {
             widget.showCommentaryAsExpansionTiles &&
             isSelected &&
             _hasCommentaries(state, selectedLineIndex))
-          _inTextColumn(_buildCommentaryCard(state, selectedLineIndex)),
+          _inTextColumn(
+            state,
+            _buildCommentaryCard(state, selectedLineIndex),
+          ),
       ],
     );
 
@@ -3269,13 +3275,13 @@ class _CombinedViewState extends State<CombinedView> {
   }
 
   /// מציב את [child] ברוחב עמודת הטקסט, כמו שורות הספר.
-  Widget _inTextColumn(Widget child) => LayoutBuilder(
+  Widget _inTextColumn(TextBookLoaded state, Widget child) => LayoutBuilder(
     builder: (context, constraints) => BlocBuilder<SettingsBloc, SettingsState>(
       builder: (context, settingsState) {
         final width = widget.isPreviewMode
             ? 0.0
             : resolveTextColumnMaxWidth(
-                setting: settingsState.textMaxWidth,
+                setting: settingsState.textMaxWidthForBook(state.textMaxWidth),
                 availableWidth: constraints.maxWidth,
               );
         return width > 0
@@ -3296,7 +3302,9 @@ class _CombinedViewState extends State<CombinedView> {
               final textMaxWidth = widget.isPreviewMode
                   ? 0.0
                   : resolveTextColumnMaxWidth(
-                      setting: settingsState.textMaxWidth,
+                      setting: settingsState.textMaxWidthForBook(
+                        state.textMaxWidth,
+                      ),
                       availableWidth: constraints.maxWidth,
                     );
               final text = _sectionHeadingsText(state, settingsState, headings);
