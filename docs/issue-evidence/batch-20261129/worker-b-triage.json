@@ -1,0 +1,251 @@
+{
+  "worker": "B",
+  "asOf": "2026-11-29",
+  "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+  "environment": "Unavailable; read-only remote preflight. No new PR or runtime validation.",
+  "queue": [
+    6195,
+    6185,
+    6169,
+    6152,
+    6102,
+    6078,
+    6069,
+    6046,
+    6033,
+    6019,
+    6013,
+    6007,
+    6002,
+    5987,
+    5951,
+    5927,
+    5919,
+    5907,
+    5891,
+    5863,
+    5781,
+    5698,
+    5525,
+    5322,
+    5216,
+    5038,
+    4986,
+    4932,
+    4901,
+    4888,
+    4614,
+    4560,
+    4465,
+    4451,
+    4383,
+    4327,
+    4250,
+    4165,
+    4035,
+    4003,
+    3775,
+    3580,
+    3472,
+    3433,
+    3195,
+    2962,
+    2858,
+    2832,
+    2786,
+    2542,
+    2467,
+    2366,
+    2167,
+    1636,
+    1617,
+    593
+  ],
+  "checked": [
+    {
+      "number": 6195,
+      "status": "pending-width-investigation",
+      "reason": "Copy-format persistence explicitly rejected by maintainer; width separately permitted for engineering assessment by parent. Existing nullable per-book reading metrics can carry width with inheritance and existing rendering only.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6195#issuecomment-7247934137"
+      ],
+      "next": "After6011: test nullable width, per-book callback, JSON/migration/reset, global fallback; Refs only."
+    },
+    {
+      "number": 6185,
+      "status": "covered-by-open-pr",
+      "pr": 6231,
+      "head": "104b038d88b7d96b7f66d0f145709a09e643e470",
+      "reason": "Open maintainer PR matches accepted bounded420 preview with internal scroll/fixedheader; issue stillopen/unassigned at lastcheck.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/pull/6231",
+        "https://github.com/Otzaria/otzaria/issues/6185#issuecomment-7247346846"
+      ]
+    },
+    {
+      "number": 6169,
+      "status": "concrete-part-covered-rest-needs-reproducer",
+      "pr": 6230,
+      "head": "78102d81fb29157f7cee14b6ee7a1d2eb79ed72d",
+      "reason": "PR6230 fixes closed heading label with same-line body in TocParser. Word conversion claim lacks originalDOCX/TXT/version; PR correctlyRefs only.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/pull/6230",
+        "https://github.com/Otzaria/otzaria/issues/6169#issuecomment-7246322170"
+      ]
+    },
+    {
+      "number": 6152,
+      "status": "implemented-current-code-needs-reproducer-for-reported-absence",
+      "reason": "Live open/unassigned. dev f8e84f contains CommentarySearchPane counter, empty-state and edge buttons; both text/PDF tabs connect same total/current/controller notifiers to search body and pane. Existing tests explicitly cover1/3,2/3,new3 count,Enter andreset. No duplicate counter warranted; reported screen/build/query unspecified.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6152#issuecomment-7242370852",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/book_common/view/commentary_search_pane.dart",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/test/book_common/view/commentary_search_pane_test.dart"
+      ],
+      "validation": "Read code, wiring, tests; no runtime due environment unavailable. Not claiming reporter-specific resolution."
+    },
+    {
+      "number": 6102,
+      "status": "active-developer-undertaking",
+      "reason": "YMP112 identified max_custom fallback, offered to fix engine+highlight, palmoni5 explicitly accepted. Live issue remainsopen/unassigned; app+engine openPR lists contain no6102PR, but undertaking is explicit and recent. Current refactor still has max_custom fallback and regression missing_custom_spacing_entry_gets_max_custom_value, so do not call fixed.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6102#issuecomment-7200889114",
+        "https://github.com/Otzaria/otzaria/issues/6102#issuecomment-7200940956",
+        "https://github.com/Otzaria/otzaria_search_engine/blob/refactor/rust/src/hebrew_query.rs"
+      ],
+      "next": "Respect explicit undertaking; no duplicate PR. Reassess only if handoff/no longer active is evident."
+    },
+    {
+      "number": 6078,
+      "status": "needs-runtime-reproducer",
+      "reason": "Live open/unassigned; audit verifies realMA/Taz source links and separate sync indexes. Current code checks attached/content/link and resets state when pane reloads; no definite staticfault found. Missing siman/seif and short sequence including manual scrolling/selection prevents matching actualtarget/lastSyncedIndex failure; re-add recovery alone does not isolate rootcause.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6078#issuecomment-7242516212",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/text_book/view/page_shape/page_shape_screen.dart"
+      ],
+      "next": "When runtimeavailable try bounded sync/selection sequence and capture mainline/target/lastSyncedIndex/isAttached; do not change dataset or initialload as guessedfix."
+    },
+    {
+      "number": 6069,
+      "status": "candidate-anchor-labels-for-overlapping-notes",
+      "reason": "Current per-range note IDs already filter disjoint anchors. PersonalNotesListView still renders only content plus dividers; overlapping notes lack anchor context. The reporter explicitly accepted showing each note's short anchor text as an alternative. A bounded UI addition can address this remaining ambiguity without changing source matching.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6069#issuecomment-7214279807",
+        "https://github.com/Otzaria/otzaria/issues/6069#issuecomment-7242559417",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/personal_notes/widgets/personal_note_content_view.dart"
+      ],
+      "next": "Add anchor context for multiple previewed notes, preserve actual per-ID filtering and unanchored compatibility; test both readers, disjoint and overlapping ranges, whole-line note, legacy and special IDs. Use Refs if original loss of IDs cannot be reproduced."
+    },
+    {
+      "number": 6046,
+      "status": "candidate-verified-legacy-migration",
+      "reason": "Current code cleans only app-owned legacy model directories; unmarked known historical bundles remain. Bounded migration can verify known asset identity/manifest before ownership+deletion after newmodelsuccess. Need historical artifact evidence, not deletion by foldername. PR4790 migratesPardes+ownedcleanup but doesnotcoverunmarkedbundles;6094isvectors.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6046#issuecomment-7242495550",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/semantic_search/repository/semantic_data_ownership.dart",
+        "https://github.com/Otzaria/otzaria/pull/4790"
+      ],
+      "next": "Audit released model manifests/hash catalog, identify onlyfullyknownlegacyassets, preserve foreign/failed/cancelled installs, add migration/lockedfiletests."
+    },
+    {
+      "number": 6033,
+      "status": "existing-scope-contract-optional-global-action",
+      "reason": "Current toolbar explicitly localtab orperbook; footerstates scope and ApplyDisplayPatch neverchangesglobal policy. Userdescribesdifferentbook, notreopen same. No demonstratedpersistencebug. A separateexplicit allbooksaction could exposeglobalpolicy withoutalteringlocalcontract.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6033#issuecomment-7242596480",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/text_display/view/text_display_bar_button.dart"
+      ],
+      "next": "Consider focused navigation/action toglobaldisplaysettings if useful, Refs scope. Do notsilentlyturnlocalhide global; verify same-tab/reopen separately."
+    },
+    {
+      "number": 6019,
+      "status": "implemented-current-code",
+      "reason": "Live dev code confirms delayed mouse-only hover expansion with overlay and unchanged reserved width; pinning remains a separate preference. Current hover tests cover RTL/LTR, heading/close clicks, re-entry, drag and context menu. No new implementation warranted; reporter build remains unknown.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6019#issuecomment-7242592111",
+        "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/navigation/view/reading_tabs_side_panel.dart"
+      ],
+      "next": "When runtime returns, run existing hover suite if needed; do not claim reporter-specific resolution."
+    },
+    {
+      "number": 6013,
+      "status": "candidate-targeted-reproduction",
+      "reason": "ExactphysicalT/HebrewAlef shortcut casecanbeexpressedwidgettest; existingguardshouldignoreplaincharacterswithinTextInputClient. Researchdoesnotprovefailure; donotbanletters orduplicateguard beforetrace.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6013#issuecomment-7242561793"
+      ],
+      "next": "Actualcommentarysearchwidget+globalshortcutmanager, HebrewcharacterphysicalT inside/outsideinput, repeat/Ctrl/F3/TextField/Quill. Ifpassrecordcovered,iffailfixspecificbypass."
+    },
+    {
+      "number": 6007,
+      "status": "missing-authoritative-source-content",
+      "reason": "Auditbytecomparedall501linesbetweenpublicbookandv41DB; missingsectionsalreadyupstreaminput. Mustfindcompleteauthorizedsourcebeforecontentgeneration; addingUIorskeletonheadingsnotfix. Liveopen/unassigned,nodataPRreferencein14library/6generatoropenPRs.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6007#issuecomment-7242592766"
+      ],
+      "next": "VerifycurrentpublicsourceandRambam siteaccess; ifsourceavailable implementconversion/completeness+correctlinks. Keepthree synchronizedsectionsfeatureseparate, notauto-skip bysize."
+    },
+    {
+      "number": 6002,
+      "status": "candidate-chronological-sort-substantial",
+      "reason": "Notblockedmerelyforfeature size. Authorclarifieddeath date preferred; currentgroups/baseposition nothistoricalorder. Needsharedauthor-bookchronologykey+stableunknownfallback andexplicitchoice forcommentary/library. ExistingseparatorsdontjustifycosmeticPRalone.",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6002#issuecomment-7242593210",
+        "https://github.com/Otzaria/otzaria/issues/6002#issuecomment-7242947426"
+      ],
+      "next": "Auditbiographydatecoverage/multipleauthors, preservebasecommentarypriority ordocumentmode, designsharedresolverwithunknownperiodfallback;coordinateC6162generationnavigation ifsharedmetadata."
+    }
+  ],
+  "relatedPRInventory": {
+    "app": 65,
+    "library": 14,
+    "generator": 6,
+    "sefariaExport": 0,
+    "searchEngine": 0
+  },
+  "pending": [
+    5987,
+    5951,
+    5927,
+    5919,
+    5907,
+    5891,
+    5863,
+    5781,
+    5698,
+    5525,
+    5322,
+    5216,
+    5038,
+    4986,
+    4932,
+    4901,
+    4888,
+    4614,
+    4560,
+    4465,
+    4451,
+    4383,
+    4327,
+    4250,
+    4165,
+    4035,
+    4003,
+    3775,
+    3580,
+    3472,
+    3433,
+    3195,
+    2962,
+    2858,
+    2832,
+    2786,
+    2542,
+    2467,
+    2366,
+    2167,
+    1636,
+    1617,
+    593
+  ]
+}
