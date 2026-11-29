@@ -121,8 +121,9 @@ jobs:
             echo "INSTALLED_PROBE_REPORTS=$root/host"
             echo "INSTALLED_PROBE_STORE_SOURCE=$RUNNER_TEMP/installed-plugin-linux-source"
             echo "INSTALLED_PROBE_MACHINE_ID=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-linux-${{ matrix.arch }}-bookworm-xvfb"
-            echo "RUSTUP_HOME=$RUNNER_TEMP/otzaria-rustup"
-            echo "CARGO_HOME=$RUNNER_TEMP/otzaria-cargo"
+            # Native hooks recover these sibling homes after environment filtering.
+            echo "RUSTUP_HOME=$RUNNER_TEMP/otzaria-rust/.rustup"
+            echo "CARGO_HOME=$RUNNER_TEMP/otzaria-rust/.cargo"
             echo "PERF_POSIX_ROOT=$RUNNER_TEMP/perf-posix-linux"
           } >> "$GITHUB_ENV"
           cat /etc/os-release > "$root/os-release.txt"
