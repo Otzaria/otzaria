@@ -1,0 +1,5031 @@
+{
+  "version": 1,
+  "as_of_utc": "2026-11-29 09:49:23 UTC",
+  "project": "Otzaria issue repair and CI recovery",
+  "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
+  "managed_prs": [
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6225,
+      "title": "פתיחת ספרים: העדפה לכרטיסייה חדשה עם מקום עצמאי (#6182)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6225",
+      "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
+      "branch": "codex/fix-6182-open-new-book-instance-20261129",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6224,
+      "title": "איתור מקורות: שמירת חלק קבוע בין חיפושים (#3197)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6224",
+      "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
+      "branch": "codex/3197-fixed-reference-prefix",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6223,
+      "title": "מפרשים: בחירה בלעדית וניווט למפרש הבא (#6183)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6223",
+      "head": "61c9a370d481ee153d973a00b7e841c698e26258",
+      "branch": "codex/fix-6183-select-one-commentary-20261129",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6222,
+      "title": "חיפוש: עדכון אינדקס מתוך אזהרת שינוי תוכן (#6157)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6222",
+      "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
+      "branch": "codex/update-index-from-warning-6157",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6221,
+      "title": "קורא PDF: מעבר להתאמה הבאה ב־Enter בשדה החיפוש (#5478)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6221",
+      "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
+      "branch": "codex/5478-pdf-search-enter",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6220,
+      "title": "מפרשים: ברירת מחדל לפתיחת החלונית לכל ספר (#5400)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6220",
+      "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
+      "branch": "codex/fix-5400-per-book-commentary-default-20261129",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6217,
+      "title": "מתקין הספרייה: ניקוי תיקיות חילוץ לאחר כשל (#5619)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6217",
+      "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
+      "branch": "codex/clean-installer-staging-5619",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6216,
+      "title": "חיפוש מתקדם: הסבר לחיפוש צורות ניקוד (#4904)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6216",
+      "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
+      "branch": "codex/4904-nikud-search-help",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6215,
+      "title": "ניווט: ברירות מחדל נפרדות לספרי טקסט ולקובצי PDF",
+      "url": "https://github.com/Otzaria/otzaria/pull/6215",
+      "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
+      "branch": "codex/fix-pdf-navigation-defaults-20261129",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6214,
+      "title": "קורא הטקסט: קיבוץ קישורים לפי בסיס, מובאות וקישורים נוספים (#6029)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6214",
+      "head": "605f38b8c0830856e5570d38befe51080d4e2049",
+      "branch": "codex/6029-group-paragraph-links",
+      "base": "codex/6076-deduplicate-source-menu",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6213,
+      "title": "קורא הטקסט: הצגת מקור פעם אחת בתפריט הקישורים (#6076)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6213",
+      "head": "7f4d44383a976e19727ec19a3654920aa59bc56b",
+      "branch": "codex/6076-deduplicate-source-menu",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6212,
+      "title": "ספרים אישיים: פתיחת קובץ המקור ביישום ברירת המחדל (#3826)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6212",
+      "head": "110befba42b58814127caf681cb4acea1f7b2f93",
+      "branch": "codex/open-personal-source-3826",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6211,
+      "title": "מפרשים: אפשרות לבטל פתיחת כרטיסייה בלחיצה כפולה (#1301)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6211",
+      "head": "89aa3a0252c8f9939dfffbfbd6c63fc4702d6968",
+      "branch": "codex/fix-1301-commentary-double-click-setting-20261129",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6210,
+      "title": "קורא הטקסט: איתור מראה מקום מתוך הבחירה",
+      "url": "https://github.com/Otzaria/otzaria/pull/6210",
+      "head": "0aa690353ec9995c2180822478d7d9128b7c44f3",
+      "branch": "codex/4018-reader-find-reference",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6209,
+      "title": "ספרים אישיים: פעולת רענון בתפריט הקורא (#1535)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6209",
+      "head": "524633126ccbfa7d676ddc8bed16d0533829e1f2",
+      "branch": "codex/refresh-personal-book-1535",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6208,
+      "title": "תיקון: ברירות מחדל נפרדות לחיפוש בספר ולחיפוש הכללי",
+      "url": "https://github.com/Otzaria/otzaria/pull/6208",
+      "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
+      "branch": "codex/6047-in-book-search-defaults",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6207,
+      "title": "חיפוש חכם: הצגת תיקיות המודל והנתונים ופתיחתן (#6031)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6207",
+      "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
+      "branch": "codex/fix-6031-semantic-data-folders-20261129",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6206,
+      "title": "כלים: מיון א–ב עם שימור הסדר האישי (#6154)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6206",
+      "head": "83baad543e7d69d619524842d2084ab2a549a54f",
+      "branch": "codex/fix-6154-tools-alphabetical-sort-20261129",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6205,
+      "title": "הוספת קיצור לחזרה לכרטיסייה האחרונה שנצפתה (#3918)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6205",
+      "head": "63e47b5da148eba210c58f10a91e93794de61908",
+      "branch": "codex/last-viewed-tab-3918",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6204,
+      "title": "העתקה: כותרת בלבד וסוגריים סביב המיקום",
+      "url": "https://github.com/Otzaria/otzaria/pull/6204",
+      "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
+      "branch": "codex/3382-copy-path-only",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6203,
+      "title": "כלים: הצגת תיאור התוסף בריחוף ממושך",
+      "url": "https://github.com/Otzaria/otzaria/pull/6203",
+      "head": "02c6867a209b2143efbda54ac0462568181a5e17",
+      "branch": "codex/fix-6000-plugin-description-tooltip-20261129",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6202,
+      "title": "פתיחת קישור: בחירת שורת היעד בקורא ובטקסט חלופי (#6097)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6202",
+      "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
+      "branch": "codex/fix-link-target-selection-6097",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6201,
+      "title": "הערות אישיות: מניעת שינוי עיצוב מקיצורי מקלדת במצב תצוגה (#6108)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6201",
+      "head": "f4e96b6326182f6d83b69c362eb20fab43bd485d",
+      "branch": "codex/6108-read-only-note-shortcuts",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6200,
+      "title": "מסדים ניידים: שחזור קישורים לאחר החלפת אות הכונן (#6158)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6200",
+      "head": "f15d1098cb39c45b4b4c9b47f26ef7b381ebe927",
+      "branch": "codex/fix-attached-portable-drive-6158",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6199,
+      "title": "תיקון #6145 — גלילת תוספים במגע גם ב-Windows, סידור בלחיצה ארוכה",
+      "url": "https://github.com/Otzaria/otzaria/pull/6199",
+      "head": "db41d0a4e9441a111655c005a297eff4a348005f",
+      "branch": "codex/fix-6145-touch-tool-reorder-20261129",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria-library",
+      "number": 1690,
+      "title": "בבא בתרא: תיאור קצר מאושר במקום המשך לא שלם",
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1690",
+      "head": "0e8e6404fa553c1169cf81135e6d54e13daea10f",
+      "branch": "codex/bava-batra-description-5826",
+      "base": "main",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/flutter-quill",
+      "number": 1,
+      "title": "תיקון קיצורי מקלדת שמשנים עורך לקריאה בלבד (#6108)",
+      "url": "https://github.com/Otzaria/flutter-quill/pull/1",
+      "head": "b6642877fec85ad7674fa4212648fee945353554",
+      "branch": "codex/6108-read-only-keyboard",
+      "base": "codex/pr5625-repair",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6243,
+      "title": "שמירת בחירת טקסט בעת מעבר בין כרטיסיות",
+      "url": "https://github.com/Otzaria/otzaria/pull/6243",
+      "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
+      "branch": "codex/6160-preserve-background-selection",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6244,
+      "title": "ספרייה: פתיחת טיוטת דיווח על ספר או על הספרייה (#4891)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6244",
+      "head": "78e6722bf1f21c33c2b31431ae6b5b9a81cd3032",
+      "branch": "codex/fix-4891-library-report-20261129",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/SeforimLibrary",
+      "number": 163,
+      "title": "fix(sefaria): סדר מספור התשובות והפסקאות ברדב״ז חלק ה",
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/163",
+      "head": "e104ba58ae1e1236d78201d30b4e88f866ec8105",
+      "branch": "codex/fix-6106-radbaz-number-order",
+      "base": "otzaria",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6249,
+      "title": "בדיקות צורת הדף: השלמת אתחול המסד לפני סיום הבדיקה",
+      "url": "https://github.com/Otzaria/otzaria/pull/6249",
+      "head": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
+      "branch": "codex/ci-page-shape-async-drain-20261129",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6250,
+      "title": "קישור לטקסט מסומן: הדגשת כל טווח הבחירה (#6173)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6250",
+      "head": "c4b769df8da0a238b201baf123fc827686c6c6e5",
+      "branch": "codex/6173-highlight-selection-range",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6251,
+      "title": "איתור וחיפוש: דיווח מתוך השאילתה ועזרה בתחביר (#6162, סעיפים 3/7)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6251",
+      "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+      "branch": "codex/fix-6162-locator-report-help",
+      "base": "dev",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6254,
+      "title": "הגדרות: הסבר על אחסון האינדקס לספרים אישיים (#6129)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6254",
+      "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
+      "branch": "codex/fix-6129-index-storage-explanation-20261129",
+      "base": "dev",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true
+    }
+  ],
+  "initial_issue_snapshot": [
+    {
+      "number": 6196,
+      "title": "[דיווח מהתוכנה] יש לחצן להצגת ההמשך בחלונית פאפאפ של מפרש אפילו שמוסתר רק שלוש אותיות",
+      "url": "https://github.com/Otzaria/otzaria/issues/6196",
+      "updated_at": "2026-11-29T00:10:36Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6195,
+      "title": "[דיווח מהתוכנה] לא נשמרים הגדרות לפי ספר",
+      "url": "https://github.com/Otzaria/otzaria/issues/6195",
+      "updated_at": "2026-11-29T00:11:04Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6194,
+      "title": "[דיווח מהתוכנה] אייקון קצת לא ראוי",
+      "url": "https://github.com/Otzaria/otzaria/issues/6194",
+      "updated_at": "2026-11-29T07:27:20Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6192,
+      "title": "[דיווח מהתוכנה] שמות הספרים עלו למעלה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6192",
+      "updated_at": "2026-11-28T22:13:39Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6185,
+      "title": "[דיווח מהתוכנה] פתיחת חלונית הקישורים עם גלילה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6185",
+      "updated_at": "2026-11-29T07:19:19Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6183,
+      "title": "[דיווח מהתוכנה] הצעת ייעול לחלונית המפרשים בצד: שתהיה אפשרות לפתוח מפרש אחד על ידי לחיצה בלחצן ימני כמו בבר אילן",
+      "url": "https://github.com/Otzaria/otzaria/issues/6183",
+      "updated_at": "2026-11-28T21:43:50Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6182,
+      "title": "[דיווח מהתוכנה] א\"א לפתוח ספר פעמיים",
+      "url": "https://github.com/Otzaria/otzaria/issues/6182",
+      "updated_at": "2026-11-28T21:46:18Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6174,
+      "title": "[דיווח מהתוכנה] כאשר הש\"ס PDF מוגדל א\"א לגרור עם האצבעות לכרטיסייה הסמוכה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6174",
+      "updated_at": "2026-11-29T00:20:55Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6173,
+      "title": "[דיווח מהתוכנה] קישור עם הדגשה לא מדגיש יותר ממשפט אחד",
+      "url": "https://github.com/Otzaria/otzaria/issues/6173",
+      "updated_at": "2026-11-28T21:47:56Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6170,
+      "title": "[דיווח מהתוכנה] ספר פלפולא חריפתא",
+      "url": "https://github.com/Otzaria/otzaria/issues/6170",
+      "updated_at": "2026-11-28T21:50:10Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6169,
+      "title": "[דיווח מהתוכנה] כותרת 4 לוקחת איתה את כל הטקסט שאחריה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6169",
+      "updated_at": "2026-11-28T21:51:19Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6162,
+      "title": "[דיווח מהתוכנה] באגים/הצעות",
+      "url": "https://github.com/Otzaria/otzaria/issues/6162",
+      "updated_at": "2026-11-28T17:14:20Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6161,
+      "title": "[דיווח מהתוכנה] חלונות",
+      "url": "https://github.com/Otzaria/otzaria/issues/6161",
+      "updated_at": "2026-11-28T17:14:38Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6160,
+      "title": "[דיווח מהתוכנה] טקסט נבחר ברקע",
+      "url": "https://github.com/Otzaria/otzaria/issues/6160",
+      "updated_at": "2026-11-28T17:14:46Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6158,
+      "title": "[דיווח מהתוכנה] צירוף מסדים מדיסק נשלף",
+      "url": "https://github.com/Otzaria/otzaria/issues/6158",
+      "updated_at": "2026-11-28T17:15:21Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6157,
+      "title": "[דיווח מהתוכנה] תוכן הספר השתנה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6157",
+      "updated_at": "2026-11-28T23:19:47Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6155,
+      "title": "[דיווח מהתוכנה] היסטורית חלונית הניווט",
+      "url": "https://github.com/Otzaria/otzaria/issues/6155",
+      "updated_at": "2026-11-29T00:18:55Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6154,
+      "title": "[דיווח מהתוכנה] סדר התוספים",
+      "url": "https://github.com/Otzaria/otzaria/issues/6154",
+      "updated_at": "2026-11-28T17:16:47Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6152,
+      "title": "[דיווח מהתוכנה] מיספור תוצאות בכרטיסית המפרשים",
+      "url": "https://github.com/Otzaria/otzaria/issues/6152",
+      "updated_at": "2026-11-28T17:19:30Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6150,
+      "title": "[דיווח מהתוכנה] חלונית ניווט בתצוגת ספר",
+      "url": "https://github.com/Otzaria/otzaria/issues/6150",
+      "updated_at": "2026-11-28T17:21:26Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6145,
+      "title": "[דיווח מהתוכנה] גלילת כלים במגע",
+      "url": "https://github.com/Otzaria/otzaria/issues/6145",
+      "updated_at": "2026-11-28T16:48:08Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6129,
+      "title": "[דיווח מהתוכנה] נפח האינדקס במחשב",
+      "url": "https://github.com/Otzaria/otzaria/issues/6129",
+      "updated_at": "2026-11-28T16:48:09Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6118,
+      "title": "[דיווח מהתוכנה] רווח גדול בחלון",
+      "url": "https://github.com/Otzaria/otzaria/issues/6118",
+      "updated_at": "2026-11-28T18:02:22Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6112,
+      "title": "נקודות בתרגום",
+      "url": "https://github.com/Otzaria/otzaria/issues/6112",
+      "updated_at": "2026-11-28T16:45:54Z",
+      "comments": 5,
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "number": 6108,
+      "title": "[דיווח מהתוכנה] הטקסט של הערות אישיות נערך בלי מצב עריכה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6108",
+      "updated_at": "2026-11-29T00:58:38Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6106,
+      "title": "[דיווח מהתוכנה] ספריה: שו\"ת הרדב\"ז ח\"ה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6106",
+      "updated_at": "2026-11-28T17:46:57Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6102,
+      "title": "[דיווח מהתוכנה] חיםוש במרחק מילים",
+      "url": "https://github.com/Otzaria/otzaria/issues/6102",
+      "updated_at": "2026-11-26T18:52:11Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6097,
+      "title": "[דיווח מהתוכנה] פתיחת קישור במיקום מדוייק",
+      "url": "https://github.com/Otzaria/otzaria/issues/6097",
+      "updated_at": "2026-11-28T16:45:57Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6080,
+      "title": "[דיווח מהתוכנה] לא עובד תומאה מקדימה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6080",
+      "updated_at": "2026-11-28T16:47:31Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6079,
+      "title": "[דיווח מהתוכנה] חיפוש עם קידומת או סיום דקדוקי",
+      "url": "https://github.com/Otzaria/otzaria/issues/6079",
+      "updated_at": "2026-11-26T17:23:33Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6078,
+      "title": "[דיווח מהתוכנה] צורת הדף לא עובד בכל המפרשים",
+      "url": "https://github.com/Otzaria/otzaria/issues/6078",
+      "updated_at": "2026-11-28T18:15:27Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6077,
+      "title": "[דיווח מהתוכנה] המפרשים לא מוצגים בחלונית הצד",
+      "url": "https://github.com/Otzaria/otzaria/issues/6077",
+      "updated_at": "2026-11-28T18:09:31Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6076,
+      "title": "[דיווח מהתוכנה] מקור וקישור זהים",
+      "url": "https://github.com/Otzaria/otzaria/issues/6076",
+      "updated_at": "2026-11-28T16:45:58Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6075,
+      "title": "[דיווח מהתוכנה] שולחן ערוך מקושר לטור לא באותו סימן",
+      "url": "https://github.com/Otzaria/otzaria/issues/6075",
+      "updated_at": "2026-11-28T17:19:44Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6069,
+      "title": "[דיווח מהתוכנה] שני הערות על פסוק אחד.",
+      "url": "https://github.com/Otzaria/otzaria/issues/6069",
+      "updated_at": "2026-11-28T16:50:57Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6050,
+      "title": "[דיווח מהתוכנה] למה בפאנל המפרשים יש כותרת לפני כל קטע?",
+      "url": "https://github.com/Otzaria/otzaria/issues/6050",
+      "updated_at": "2026-11-28T16:46:00Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6049,
+      "title": "[דיווח מהתוכנה] חסר קטע",
+      "url": "https://github.com/Otzaria/otzaria/issues/6049",
+      "updated_at": "2026-11-28T17:46:56Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6047,
+      "title": "[דיווח מהתוכנה] ברירת מחדל שונה לחיפוש בתוך הספר",
+      "url": "https://github.com/Otzaria/otzaria/issues/6047",
+      "updated_at": "2026-11-28T16:50:59Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6046,
+      "title": "[דיווח מהתוכנה] Leftover semantic search files",
+      "url": "https://github.com/Otzaria/otzaria/issues/6046",
+      "updated_at": "2026-11-28T16:46:02Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6045,
+      "title": "[דיווח מהתוכנה] Leftover Files",
+      "url": "https://github.com/Otzaria/otzaria/issues/6045",
+      "updated_at": "2026-11-28T16:53:24Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6043,
+      "title": "[דיווח מהתוכנה] הגדרות רוחב לצורת הדף",
+      "url": "https://github.com/Otzaria/otzaria/issues/6043",
+      "updated_at": "2026-11-28T16:51:01Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6033,
+      "title": "[דיווח מהתוכנה] סימני המפרשים בספרים",
+      "url": "https://github.com/Otzaria/otzaria/issues/6033",
+      "updated_at": "2026-11-28T16:54:39Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6031,
+      "title": "[דיווח מהתוכנה] מקום קבצי חיפוש חכם",
+      "url": "https://github.com/Otzaria/otzaria/issues/6031",
+      "updated_at": "2026-11-28T16:53:26Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6030,
+      "title": "[דיווח מהתוכנה] קישור מהבית יוסף - לשלחן ערוך",
+      "url": "https://github.com/Otzaria/otzaria/issues/6030",
+      "updated_at": "2026-11-28T18:05:48Z",
+      "comments": 3,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6029,
+      "title": "[דיווח מהתוכנה] חלוקת סוג הקשרים",
+      "url": "https://github.com/Otzaria/otzaria/issues/6029",
+      "updated_at": "2026-11-28T18:09:21Z",
+      "comments": 4,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6027,
+      "title": "הצעת ייעול | ציון פרשה בחיפוש",
+      "url": "https://github.com/Otzaria/otzaria/issues/6027",
+      "updated_at": "2026-11-28T18:13:28Z",
+      "comments": 1,
+      "labels": [
+        "from-forum"
+      ]
+    },
+    {
+      "number": 6020,
+      "title": "[דיווח מהתוכנה] לא מופיע כותרות בהסטוריה בשיטות קמאי",
+      "url": "https://github.com/Otzaria/otzaria/issues/6020",
+      "updated_at": "2026-11-28T17:38:46Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6019,
+      "title": "[דיווח מהתוכנה] הרחבת הכרטיסיות במצב צד",
+      "url": "https://github.com/Otzaria/otzaria/issues/6019",
+      "updated_at": "2026-11-28T16:53:29Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6016,
+      "title": "הצעת ייעול | גיוס המונים אוצריא",
+      "url": "https://github.com/Otzaria/otzaria/issues/6016",
+      "updated_at": "2026-11-28T16:38:05Z",
+      "comments": 2,
+      "labels": [
+        "from-forum"
+      ]
+    },
+    {
+      "number": 6014,
+      "title": "[דיווח מהתוכנה] תשובה ללשאלה דיווח #3234",
+      "url": "https://github.com/Otzaria/otzaria/issues/6014",
+      "updated_at": "2026-11-28T17:22:36Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6013,
+      "title": "[דיווח מהתוכנה] הקלדת אות המשמשת לקיצור",
+      "url": "https://github.com/Otzaria/otzaria/issues/6013",
+      "updated_at": "2026-11-28T16:51:08Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6011,
+      "title": "[דיווח מהתוכנה] קישור בין מפרשים לגוף הספר",
+      "url": "https://github.com/Otzaria/otzaria/issues/6011",
+      "updated_at": "2026-11-28T18:13:29Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6010,
+      "title": "[דיווח מהתוכנה] Still cant downlaod library",
+      "url": "https://github.com/Otzaria/otzaria/issues/6010",
+      "updated_at": "2026-11-28T16:54:21Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6009,
+      "title": "[דיווח מהתוכנה] כשעוברים בתוך תצוגת מפרשים אין אפשרות לעבור לעמוד הבא",
+      "url": "https://github.com/Otzaria/otzaria/issues/6009",
+      "updated_at": "2026-11-26T08:44:34Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6007,
+      "title": "[דיווח מהתוכנה] ספר שקל הקודש להגרח\"ק - חסרים חלקים נרחבים",
+      "url": "https://github.com/Otzaria/otzaria/issues/6007",
+      "updated_at": "2026-11-28T17:46:58Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6006,
+      "title": "[דיווח מהתוכנה] חסר בספר שיטה מקובצת על כתובות",
+      "url": "https://github.com/Otzaria/otzaria/issues/6006",
+      "updated_at": "2026-11-28T17:39:07Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6005,
+      "title": "[דיווח מהתוכנה] בספר שו\"ת מהריט חסר חלק ב' אבן העזר",
+      "url": "https://github.com/Otzaria/otzaria/issues/6005",
+      "updated_at": "2026-11-28T17:56:04Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6002,
+      "title": "הצגת מפרשים כסדר הדורות - ב'מפרשים' ובחלון הספרייה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6002",
+      "updated_at": "2026-11-28T17:21:01Z",
+      "comments": 2,
+      "labels": []
+    },
+    {
+      "number": 6001,
+      "title": "[דיווח מהתוכנה] סמן ההקלדה לא נמצא בתוך התיבה",
+      "url": "https://github.com/Otzaria/otzaria/issues/6001",
+      "updated_at": "2026-11-28T16:54:26Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 6000,
+      "title": "[דיווח מהתוכנה] תיאור תוסף",
+      "url": "https://github.com/Otzaria/otzaria/issues/6000",
+      "updated_at": "2026-11-28T16:53:55Z",
+      "comments": 3,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5999,
+      "title": "[דיווח מהתוכנה] חלון לבן - בהמשך ל5468",
+      "url": "https://github.com/Otzaria/otzaria/issues/5999",
+      "updated_at": "2026-11-28T16:53:36Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5990,
+      "title": "[דיווח מהתוכנה] מעבר בין כותרת גבוהות",
+      "url": "https://github.com/Otzaria/otzaria/issues/5990",
+      "updated_at": "2026-11-28T16:59:05Z",
+      "comments": 3,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5987,
+      "title": "[דיווח מהתוכנה] בפרק לא בספר ירמיהו, מופיעה הפס האחרון מהפרק הקודם \"בעת ההיא\" במקום להתחיל בפס \"כהאמר יקוק מצא חן במדבר עם...\"",
+      "url": "https://github.com/Otzaria/otzaria/issues/5987",
+      "updated_at": "2026-11-28T17:56:05Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5984,
+      "title": "[קריסה] 0xc0000409 ucrtbase.dll+0xa527e",
+      "url": "https://github.com/Otzaria/otzaria/issues/5984",
+      "updated_at": "2026-11-28T17:51:35Z",
+      "comments": 4,
+      "labels": [
+        "from-app",
+        "crash",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5969,
+      "title": "[דיווח מהתוכנה] חיפוש",
+      "url": "https://github.com/Otzaria/otzaria/issues/5969",
+      "updated_at": "2026-11-24T18:51:47Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5951,
+      "title": "[דיווח מהתוכנה] איתור פנימי במפרשים לא עובד בקובץ וורד אישי",
+      "url": "https://github.com/Otzaria/otzaria/issues/5951",
+      "updated_at": "2026-11-24T19:13:53Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5950,
+      "title": "[דיווח מהתוכנה] שו\"ת מהר\"ם לובלין",
+      "url": "https://github.com/Otzaria/otzaria/issues/5950",
+      "updated_at": "2026-11-28T16:59:11Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5938,
+      "title": "[דיווח מהתוכנה] לא מצליח להוריד ספרייה",
+      "url": "https://github.com/Otzaria/otzaria/issues/5938",
+      "updated_at": "2026-11-28T16:59:12Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5927,
+      "title": "[דיווח מהתוכנה] הקישורים מהסעיפים בטור לשו\"ע לא נכונים",
+      "url": "https://github.com/Otzaria/otzaria/issues/5927",
+      "updated_at": "2026-11-28T17:39:08Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5926,
+      "title": "[דיווח מהתוכנה] שגיאה באינדקס",
+      "url": "https://github.com/Otzaria/otzaria/issues/5926",
+      "updated_at": "2026-11-28T16:59:01Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5922,
+      "title": "[דיווח מהתוכנה] המפרשים על הדף לא עולים",
+      "url": "https://github.com/Otzaria/otzaria/issues/5922",
+      "updated_at": "2026-11-28T18:09:32Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5919,
+      "title": "[דיווח מהתוכנה] בעיה /באג בתוכנת החיפוש",
+      "url": "https://github.com/Otzaria/otzaria/issues/5919",
+      "updated_at": "2026-11-28T18:15:29Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5917,
+      "title": "[דיווח מהתוכנה] התוספים לא נפתחים",
+      "url": "https://github.com/Otzaria/otzaria/issues/5917",
+      "updated_at": "2026-11-24T07:11:08Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5908,
+      "title": "[דיווח מהתוכנה] טעות בצורת הדף על משנה ברורה",
+      "url": "https://github.com/Otzaria/otzaria/issues/5908",
+      "updated_at": "2026-11-28T18:15:30Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5907,
+      "title": "[דיווח מהתוכנה] ספרים ראשיים לא מופיעים בחיפוש",
+      "url": "https://github.com/Otzaria/otzaria/issues/5907",
+      "updated_at": "2026-11-28T18:11:42Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5903,
+      "title": "[דיווח מהתוכנה] חיפוש לא מוצא כלום",
+      "url": "https://github.com/Otzaria/otzaria/issues/5903",
+      "updated_at": "2026-11-28T18:52:23Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5902,
+      "title": "[דיווח מהתוכנה] תצוגת מפרשים",
+      "url": "https://github.com/Otzaria/otzaria/issues/5902",
+      "updated_at": "2026-11-28T22:23:31Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "performance",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5891,
+      "title": "באג בדיווח על ספרים שיש בהם הערות",
+      "url": "https://github.com/Otzaria/otzaria/issues/5891",
+      "updated_at": "2026-11-28T18:32:27Z",
+      "comments": 1,
+      "labels": []
+    },
+    {
+      "number": 5887,
+      "title": "[דיווח מהתוכנה] גלילת עכבר מהירה מדאי",
+      "url": "https://github.com/Otzaria/otzaria/issues/5887",
+      "updated_at": "2026-11-28T18:29:14Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5882,
+      "title": "[דיווח מהתוכנה] חסר טעמי המקרא (כמו שיש בתחילת החומש)",
+      "url": "https://github.com/Otzaria/otzaria/issues/5882",
+      "updated_at": "2026-11-24T18:57:32Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5863,
+      "title": "[דיווח מהתוכנה] חיפוש חכם",
+      "url": "https://github.com/Otzaria/otzaria/issues/5863",
+      "updated_at": "2026-11-28T18:34:34Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5826,
+      "title": "[דיווח מהתוכנה] תיאור תלמוד בבלי בבא בתרא PDF",
+      "url": "https://github.com/Otzaria/otzaria/issues/5826",
+      "updated_at": "2026-11-28T21:40:25Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5804,
+      "title": "[דיווח מהתוכנה] ברוב המסכתות של גמ' חברותא לא מופיע הביאור של החברותא בצד.",
+      "url": "https://github.com/Otzaria/otzaria/issues/5804",
+      "updated_at": "2026-11-28T18:39:24Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5799,
+      "title": "[דיווח מהתוכנה] חיפוש טקסט מודגש",
+      "url": "https://github.com/Otzaria/otzaria/issues/5799",
+      "updated_at": "2026-11-22T17:36:59Z",
+      "comments": 0,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5781,
+      "title": "[דיווח מהתוכנה] הצעת שיפור מסך רץ",
+      "url": "https://github.com/Otzaria/otzaria/issues/5781",
+      "updated_at": "2026-11-28T23:02:27Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5760,
+      "title": "[דיווח מהתוכנה] שמות של נשים באודות הספרים",
+      "url": "https://github.com/Otzaria/otzaria/issues/5760",
+      "updated_at": "2026-11-28T18:39:25Z",
+      "comments": 5,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5750,
+      "title": "[דיווח מהתוכנה] הורדת חיפוש נסיוני",
+      "url": "https://github.com/Otzaria/otzaria/issues/5750",
+      "updated_at": "2026-11-24T19:08:13Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5698,
+      "title": "[דיווח מהתוכנה] אנא בחר טקסט להעתקה",
+      "url": "https://github.com/Otzaria/otzaria/issues/5698",
+      "updated_at": "2026-11-28T19:01:51Z",
+      "comments": 6,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5639,
+      "title": "[דיווח מהתוכנה] סינון תוצאות כפולות לא תופס את כולם",
+      "url": "https://github.com/Otzaria/otzaria/issues/5639",
+      "updated_at": "2026-11-28T19:08:55Z",
+      "comments": 4,
+      "labels": [
+        "bug",
+        "search",
+        "from-app",
+        "platform:linux"
+      ]
+    },
+    {
+      "number": 5619,
+      "title": "[דיווח מהתוכנה] תפיסת נפח מוגזמת",
+      "url": "https://github.com/Otzaria/otzaria/issues/5619",
+      "updated_at": "2026-11-28T19:13:41Z",
+      "comments": 9,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5595,
+      "title": "כלים סמנטיים בתוספים: התמונה הכוללת",
+      "url": "https://github.com/Otzaria/otzaria/issues/5595",
+      "updated_at": "2026-11-22T16:19:58Z",
+      "comments": 1,
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "number": 5525,
+      "title": "[דיווח מהתוכנה] Smart search suggestion",
+      "url": "https://github.com/Otzaria/otzaria/issues/5525",
+      "updated_at": "2026-11-19T03:53:10Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5518,
+      "title": "[דיווח מהתוכנה] סימניה בתוך הספר - כמו באוצר החכמה",
+      "url": "https://github.com/Otzaria/otzaria/issues/5518",
+      "updated_at": "2026-11-28T23:04:30Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5478,
+      "title": "[דיווח מהתוכנה] כשעושים חיפוש במסמך הוא נותן את האזור בו התוצאה ולא מסמן את התוצאה",
+      "url": "https://github.com/Otzaria/otzaria/issues/5478",
+      "updated_at": "2026-11-28T19:38:40Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5400,
+      "title": "[דיווח מהתוכנה] פתיחת מפרשים רק בתלמוד בבלי",
+      "url": "https://github.com/Otzaria/otzaria/issues/5400",
+      "updated_at": "2026-11-28T23:05:38Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5323,
+      "title": "[דיווח מהתוכנה] קו אוצריא",
+      "url": "https://github.com/Otzaria/otzaria/issues/5323",
+      "updated_at": "2026-11-28T19:37:18Z",
+      "comments": 5,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5322,
+      "title": "[דיווח מהתוכנה] ספר שבות יצחק",
+      "url": "https://github.com/Otzaria/otzaria/issues/5322",
+      "updated_at": "2026-11-23T10:28:37Z",
+      "comments": 3,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5303,
+      "title": "[דיווח מהתוכנה] העתקת גרשיים",
+      "url": "https://github.com/Otzaria/otzaria/issues/5303",
+      "updated_at": "2026-11-28T19:44:33Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5272,
+      "title": "[דיווח מהתוכנה] ישנם טעויות רבות במאגר",
+      "url": "https://github.com/Otzaria/otzaria/issues/5272",
+      "updated_at": "2026-11-28T17:53:15Z",
+      "comments": 9,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5216,
+      "title": "CI: בדיקות לא יציבות",
+      "url": "https://github.com/Otzaria/otzaria/issues/5216",
+      "updated_at": "2026-11-29T07:54:22Z",
+      "comments": 25,
+      "labels": [
+        "flaky-ci"
+      ]
+    },
+    {
+      "number": 5163,
+      "title": "[דיווח מהתוכנה] 'העתקה לאיתור'",
+      "url": "https://github.com/Otzaria/otzaria/issues/5163",
+      "updated_at": "2026-11-28T19:57:45Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5133,
+      "title": "[דיווח מהתוכנה] מסך שחור אחר הדבקת תמונה שהומרה לטקסט",
+      "url": "https://github.com/Otzaria/otzaria/issues/5133",
+      "updated_at": "2026-11-28T19:50:32Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5044,
+      "title": "[דיווח מהתוכנה] תוספים לא עובדים.",
+      "url": "https://github.com/Otzaria/otzaria/issues/5044",
+      "updated_at": "2026-11-28T19:58:26Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 5038,
+      "title": "[דיווח מהתוכנה] החיפוש - אינדקס לא עובד לי,",
+      "url": "https://github.com/Otzaria/otzaria/issues/5038",
+      "updated_at": "2026-11-16T19:39:51Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "search",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4996,
+      "title": "[דיווח מהתוכנה] נוסחאות",
+      "url": "https://github.com/Otzaria/otzaria/issues/4996",
+      "updated_at": "2026-11-28T20:00:17Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4991,
+      "title": "[דיווח מהתוכנה] חילוק ספר פרי מגדים לשני ספרים",
+      "url": "https://github.com/Otzaria/otzaria/issues/4991",
+      "updated_at": "2026-11-12T21:44:30Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4986,
+      "title": "[דיווח מהתוכנה] שגיאת קובץ לא נמצא",
+      "url": "https://github.com/Otzaria/otzaria/issues/4986",
+      "updated_at": "2026-11-28T20:09:21Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:android"
+      ]
+    },
+    {
+      "number": 4948,
+      "title": "[דיווח מהתוכנה] חיפוש חכם לא מתעדכן",
+      "url": "https://github.com/Otzaria/otzaria/issues/4948",
+      "updated_at": "2026-11-28T20:08:25Z",
+      "comments": 7,
+      "labels": [
+        "bug",
+        "search",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4941,
+      "title": "[דיווח מהתוכנה] שגיאה בהורדת הספריה",
+      "url": "https://github.com/Otzaria/otzaria/issues/4941",
+      "updated_at": "2026-11-28T19:50:34Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4932,
+      "title": "[דיווח מהתוכנה] תקלה בהורדת עדכון",
+      "url": "https://github.com/Otzaria/otzaria/issues/4932",
+      "updated_at": "2026-11-28T20:15:04Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4928,
+      "title": "[דיווח מהתוכנה] מסמך של קישורים לספרים, מתעדכן.",
+      "url": "https://github.com/Otzaria/otzaria/issues/4928",
+      "updated_at": "2026-11-28T19:51:25Z",
+      "comments": 4,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4922,
+      "title": "[דיווח מהתוכנה] טעויות בביוגרפיות על רבי יעקב ישראל פוזן",
+      "url": "https://github.com/Otzaria/otzaria/issues/4922",
+      "updated_at": "2026-11-28T22:23:29Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "performance",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4904,
+      "title": "[דיווח מהתוכנה] חיפוש מילים מנוקדות",
+      "url": "https://github.com/Otzaria/otzaria/issues/4904",
+      "updated_at": "2026-11-28T23:04:31Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4901,
+      "title": "[דיווח מהתוכנה] קטע אחד שחלק מהלקמן מודגשים וחלק לא, וכן בלעיל",
+      "url": "https://github.com/Otzaria/otzaria/issues/4901",
+      "updated_at": "2026-11-28T20:47:13Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4900,
+      "title": "[דיווח מהתוכנה] ציטוט עם המילה 'לעיל' שלא מסומן",
+      "url": "https://github.com/Otzaria/otzaria/issues/4900",
+      "updated_at": "2026-11-28T20:30:04Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4899,
+      "title": "[דיווח מהתוכנה] ציטוטים שלא מקושרים",
+      "url": "https://github.com/Otzaria/otzaria/issues/4899",
+      "updated_at": "2026-11-28T20:27:42Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4891,
+      "title": "[דיווח מהתוכנה] בעיות בספרייה",
+      "url": "https://github.com/Otzaria/otzaria/issues/4891",
+      "updated_at": "2026-11-28T20:12:17Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4859,
+      "title": "[דיווח מהתוכנה] הצגת מפרשים בעמוד שגוי",
+      "url": "https://github.com/Otzaria/otzaria/issues/4859",
+      "updated_at": "2026-11-11T11:39:28Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4763,
+      "title": "[דיווח מהתוכנה] לימוד שוע משנב",
+      "url": "https://github.com/Otzaria/otzaria/issues/4763",
+      "updated_at": "2026-11-28T23:05:40Z",
+      "comments": 3,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4614,
+      "title": "[דיווח מהתוכנה] דיוק קישורים",
+      "url": "https://github.com/Otzaria/otzaria/issues/4614",
+      "updated_at": "2026-11-28T23:04:32Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4610,
+      "title": "[דיווח מהתוכנה] תקלה בתוספים - לא נפתחים בתוכנה.",
+      "url": "https://github.com/Otzaria/otzaria/issues/4610",
+      "updated_at": "2026-11-28T20:39:39Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4601,
+      "title": "[דיווח מהתוכנה] שו\"ת הרשב\"א חלק א",
+      "url": "https://github.com/Otzaria/otzaria/issues/4601",
+      "updated_at": "2026-11-28T21:02:59Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4560,
+      "title": "בקשה | שיפור לשונית המפרשים",
+      "url": "https://github.com/Otzaria/otzaria/issues/4560",
+      "updated_at": "2026-11-28T20:39:41Z",
+      "comments": 4,
+      "labels": [
+        "from-forum"
+      ]
+    },
+    {
+      "number": 4529,
+      "title": "[דיווח מהתוכנה] חסר ברמב\"ן חולין nדף ק עד סוף המסכת",
+      "url": "https://github.com/Otzaria/otzaria/issues/4529",
+      "updated_at": "2026-11-28T21:03:06Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4498,
+      "title": "[דיווח מהתוכנה] חיפוש בתוך ספר איטי",
+      "url": "https://github.com/Otzaria/otzaria/issues/4498",
+      "updated_at": "2026-11-28T21:09:28Z",
+      "comments": 6,
+      "labels": [
+        "bug",
+        "search",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4465,
+      "title": "[דיווח מהתוכנה] תוספים לא נפתחים",
+      "url": "https://github.com/Otzaria/otzaria/issues/4465",
+      "updated_at": "2026-11-24T13:34:32Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4457,
+      "title": "[דיווח מהתוכנה] חיפוש מוגבל לכותרות",
+      "url": "https://github.com/Otzaria/otzaria/issues/4457",
+      "updated_at": "2026-11-28T23:05:42Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4453,
+      "title": "[דיווח מהתוכנה] אפשרות להוספת כותרות בחלונית הניווט",
+      "url": "https://github.com/Otzaria/otzaria/issues/4453",
+      "updated_at": "2026-11-28T23:05:45Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4451,
+      "title": "[דיווח מהתוכנה] הדגשה תפתח אוטומט את הלחצן הימני",
+      "url": "https://github.com/Otzaria/otzaria/issues/4451",
+      "updated_at": "2026-11-28T23:09:35Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4450,
+      "title": "[דיווח מהתוכנה] הוספת תגיות להערות האישיות",
+      "url": "https://github.com/Otzaria/otzaria/issues/4450",
+      "updated_at": "2026-11-28T23:05:44Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4449,
+      "title": "[דיווח מהתוכנה] עיצוב הספרייה בדמות ארון ספרים",
+      "url": "https://github.com/Otzaria/otzaria/issues/4449",
+      "updated_at": "2026-11-07T19:08:24Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4383,
+      "title": "[דיווח מהתוכנה] ספר כפול",
+      "url": "https://github.com/Otzaria/otzaria/issues/4383",
+      "updated_at": "2026-11-28T20:52:45Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4363,
+      "title": "עיצוב פתיחות ומבואות בגוף הספרים",
+      "url": "https://github.com/Otzaria/otzaria/issues/4363",
+      "updated_at": "2026-11-26T18:46:07Z",
+      "comments": 1,
+      "labels": []
+    },
+    {
+      "number": 4346,
+      "title": "[דיווח מהתוכנה] search in pdfs",
+      "url": "https://github.com/Otzaria/otzaria/issues/4346",
+      "updated_at": "2026-11-16T19:39:47Z",
+      "comments": 3,
+      "labels": [
+        "search",
+        "from-app",
+        "suggestion",
+        "platform:windows",
+        "PDF"
+      ]
+    },
+    {
+      "number": 4327,
+      "title": "מפרשים אישים במקום רגילים בצורת הדף",
+      "url": "https://github.com/Otzaria/otzaria/issues/4327",
+      "updated_at": "2026-11-28T20:52:46Z",
+      "comments": 1,
+      "labels": [
+        "from-forum"
+      ]
+    },
+    {
+      "number": 4278,
+      "title": "כמה באגים",
+      "url": "https://github.com/Otzaria/otzaria/issues/4278",
+      "updated_at": "2026-11-28T21:55:41Z",
+      "comments": 3,
+      "labels": [
+        "from-forum"
+      ]
+    },
+    {
+      "number": 4262,
+      "title": "[דיווח מהתוכנה] המסך קופץ לצד שמאל",
+      "url": "https://github.com/Otzaria/otzaria/issues/4262",
+      "updated_at": "2026-11-19T08:24:34Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4250,
+      "title": "[דיווח מהתוכנה] קישורים",
+      "url": "https://github.com/Otzaria/otzaria/issues/4250",
+      "updated_at": "2026-11-05T12:55:53Z",
+      "comments": 0,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4207,
+      "title": "[דיווח מהתוכנה] כרטיסיות בצד - התיאור הקופץ נבלע",
+      "url": "https://github.com/Otzaria/otzaria/issues/4207",
+      "updated_at": "2026-11-24T13:34:25Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4172,
+      "title": "[דיווח מהתוכנה] רישום יותר נכון על 'דרשות ודרושים'",
+      "url": "https://github.com/Otzaria/otzaria/issues/4172",
+      "updated_at": "2026-11-11T14:09:01Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4165,
+      "title": "[דיווח מהתוכנה] הוספת אופציה לשיתוף כל שולחן ההעבודה בקישור",
+      "url": "https://github.com/Otzaria/otzaria/issues/4165",
+      "updated_at": "2026-11-04T18:42:16Z",
+      "comments": 0,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4131,
+      "title": "[דיווח מהתוכנה] לא מצליח לפתוח תצוגת PDF",
+      "url": "https://github.com/Otzaria/otzaria/issues/4131",
+      "updated_at": "2026-11-28T22:03:00Z",
+      "comments": 5,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4130,
+      "title": "[דיווח מהתוכנה] גלילה מהיה מדי",
+      "url": "https://github.com/Otzaria/otzaria/issues/4130",
+      "updated_at": "2026-11-24T13:34:11Z",
+      "comments": 4,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4035,
+      "title": "[דיווח מהתוכנה] לחצן ימני לפתיחת כרטסיה חדשה",
+      "url": "https://github.com/Otzaria/otzaria/issues/4035",
+      "updated_at": "2026-11-28T23:05:46Z",
+      "comments": 3,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4032,
+      "title": "[דיווח מהתוכנה] הספרים לא נפתחים",
+      "url": "https://github.com/Otzaria/otzaria/issues/4032",
+      "updated_at": "2026-11-24T13:43:51Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4023,
+      "title": "[דיווח מהתוכנה] בחירת קטע לא מראה את כל המפרשים על הקטע בצד",
+      "url": "https://github.com/Otzaria/otzaria/issues/4023",
+      "updated_at": "2026-11-28T21:12:25Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4018,
+      "title": "[דיווח מהתוכנה] הוספת תכונה בלחצן ימני בעיון",
+      "url": "https://github.com/Otzaria/otzaria/issues/4018",
+      "updated_at": "2026-11-03T18:01:24Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 4003,
+      "title": "[דיווח מהתוכנה] הסתרת ספרים",
+      "url": "https://github.com/Otzaria/otzaria/issues/4003",
+      "updated_at": "2026-11-26T18:51:18Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3970,
+      "title": "[דיווח מהתוכנה] ניווט בתצוגת ספר בPDF",
+      "url": "https://github.com/Otzaria/otzaria/issues/3970",
+      "updated_at": "2026-11-03T17:46:02Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3949,
+      "title": "[דיווח מהתוכנה] חזרה לעמוד קודם על ידי הוזזת העמוד הקיים עם שני אצבעות",
+      "url": "https://github.com/Otzaria/otzaria/issues/3949",
+      "updated_at": "2026-11-03T17:40:39Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3918,
+      "title": "[דיווח מהתוכנה] חזרה לטאב אחרון",
+      "url": "https://github.com/Otzaria/otzaria/issues/3918",
+      "updated_at": "2026-11-28T23:09:26Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3855,
+      "title": "[דיווח מהתוכנה] להעביר את לחצני התוכנה למעלה",
+      "url": "https://github.com/Otzaria/otzaria/issues/3855",
+      "updated_at": "2026-11-03T17:30:30Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3826,
+      "title": "[דיווח מהתוכנה] פתח בוורד",
+      "url": "https://github.com/Otzaria/otzaria/issues/3826",
+      "updated_at": "2026-11-03T17:22:35Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3778,
+      "title": "[דיווח מהתוכנה] הוספת כפתור X סגירת חלונית מקדימה",
+      "url": "https://github.com/Otzaria/otzaria/issues/3778",
+      "updated_at": "2026-11-03T17:12:03Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3775,
+      "title": "[דיווח מהתוכנה] לא מקושרים המפרשים לריחוף",
+      "url": "https://github.com/Otzaria/otzaria/issues/3775",
+      "updated_at": "2026-11-28T21:12:21Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3723,
+      "title": "[דיווח מהתוכנה] חיפוש שם ה' בחיפוש חכם.",
+      "url": "https://github.com/Otzaria/otzaria/issues/3723",
+      "updated_at": "2026-11-28T21:59:08Z",
+      "comments": 7,
+      "labels": [
+        "bug",
+        "search",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3671,
+      "title": "[דיווח מהתוכנה] העתקת תוצאות חיפוש",
+      "url": "https://github.com/Otzaria/otzaria/issues/3671",
+      "updated_at": "2026-11-03T16:49:17Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3580,
+      "title": "[דיווח מהתוכנה] חיפוש לוקח הרבה זמן",
+      "url": "https://github.com/Otzaria/otzaria/issues/3580",
+      "updated_at": "2026-11-24T13:33:42Z",
+      "comments": 4,
+      "labels": [
+        "bug",
+        "search",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3577,
+      "title": "[דיווח מהתוכנה] קמץ בגופן אחר מעורב תוך הפסוק",
+      "url": "https://github.com/Otzaria/otzaria/issues/3577",
+      "updated_at": "2026-11-28T22:23:04Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3500,
+      "title": "[דיווח מהתוכנה] באג קיצור מקשים חזר",
+      "url": "https://github.com/Otzaria/otzaria/issues/3500",
+      "updated_at": "2026-11-28T22:01:48Z",
+      "comments": 4,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3472,
+      "title": "באג | באג בפתיחת ספרי אוצר החכמה",
+      "url": "https://github.com/Otzaria/otzaria/issues/3472",
+      "updated_at": "2026-11-28T22:32:35Z",
+      "comments": 3,
+      "labels": [
+        "from-forum"
+      ]
+    },
+    {
+      "number": 3454,
+      "title": "[דיווח מהתוכנה] בעיה באינדקס",
+      "url": "https://github.com/Otzaria/otzaria/issues/3454",
+      "updated_at": "2026-11-03T15:57:21Z",
+      "comments": 1,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3435,
+      "title": "[דיווח מהתוכנה] קיצור מקשים שלא עובד חלק",
+      "url": "https://github.com/Otzaria/otzaria/issues/3435",
+      "updated_at": "2026-11-24T13:33:34Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3433,
+      "title": "[דיווח מהתוכנה] חוסר התמצאות בקיצורי המקשים ובזבוז זמן ונוחות על כך",
+      "url": "https://github.com/Otzaria/otzaria/issues/3433",
+      "updated_at": "2026-11-03T15:51:16Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3387,
+      "title": "[דיווח מהתוכנה] סרגל צד",
+      "url": "https://github.com/Otzaria/otzaria/issues/3387",
+      "updated_at": "2026-11-03T15:34:31Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3382,
+      "title": "[דיווח מהתוכנה] בהגדות, אין אפשרות - בהעתקה, שיהיה לפני הטקסט שמועתק, כותרת בלבד",
+      "url": "https://github.com/Otzaria/otzaria/issues/3382",
+      "updated_at": "2026-11-03T15:30:58Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3327,
+      "title": "[דיווח מהתוכנה] עדכונים במייל",
+      "url": "https://github.com/Otzaria/otzaria/issues/3327",
+      "updated_at": "2026-11-03T15:19:44Z",
+      "comments": 3,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 3200,
+      "title": "יצוא לPDF במצב סייפר - ללא סיסמא",
+      "url": "https://github.com/Otzaria/otzaria/issues/3200",
+      "updated_at": "2026-11-18T17:05:15Z",
+      "comments": 2,
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "number": 3197,
+      "title": "הצעת שיפור! מילה קבועה באיתור, קיים בבר אילן",
+      "url": "https://github.com/Otzaria/otzaria/issues/3197",
+      "updated_at": "2026-11-26T18:49:24Z",
+      "comments": 2,
+      "labels": []
+    },
+    {
+      "number": 3195,
+      "title": "API לתוספים",
+      "url": "https://github.com/Otzaria/otzaria/issues/3195",
+      "updated_at": "2026-11-03T15:30:59Z",
+      "comments": 4,
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "number": 3046,
+      "title": "[דיווח מהתוכנה] איתור מקום",
+      "url": "https://github.com/Otzaria/otzaria/issues/3046",
+      "updated_at": "2026-11-03T14:34:26Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2996,
+      "title": "שיפור תגובתיות החיפוש בזמן אינדוקס ותקצוב זיכרון ההכנה",
+      "url": "https://github.com/Otzaria/otzaria/issues/2996",
+      "updated_at": "2026-11-20T07:34:55Z",
+      "comments": 3,
+      "labels": []
+    },
+    {
+      "number": 2965,
+      "title": "הצעת ייעול | שיפור נח מאוד בהצגת הפרשנים",
+      "url": "https://github.com/Otzaria/otzaria/issues/2965",
+      "updated_at": "2026-11-03T14:26:11Z",
+      "comments": 2,
+      "labels": [
+        "from-forum"
+      ]
+    },
+    {
+      "number": 2962,
+      "title": "בעיה אחרי הפעלה מחדש",
+      "url": "https://github.com/Otzaria/otzaria/issues/2962",
+      "updated_at": "2026-11-28T22:17:43Z",
+      "comments": 2,
+      "labels": [
+        "from-forum"
+      ]
+    },
+    {
+      "number": 2892,
+      "title": "קישור כל הקישורים השייכים לעמוד - גם אל השורה של הכותרת",
+      "url": "https://github.com/Otzaria/otzaria/issues/2892",
+      "updated_at": "2026-11-03T14:20:46Z",
+      "comments": 1,
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "number": 2877,
+      "title": "מיון תוכן ההגדרות בין החיבור למחבר והצגתו בחלונית הספר",
+      "url": "https://github.com/Otzaria/otzaria/issues/2877",
+      "updated_at": "2026-11-28T22:50:35Z",
+      "comments": 8,
+      "labels": []
+    },
+    {
+      "number": 2858,
+      "title": "[דיווח מהתוכנה] אפשרות להצגת הספרים הפתוחים בעיון גם למטה",
+      "url": "https://github.com/Otzaria/otzaria/issues/2858",
+      "updated_at": "2026-11-03T14:18:58Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2856,
+      "title": "[דיווח מהתוכנה] סינון בספריה לפי מחבר או קטגוריה",
+      "url": "https://github.com/Otzaria/otzaria/issues/2856",
+      "updated_at": "2026-11-28T23:17:06Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2846,
+      "title": "[דיווח מהתוכנה] פתיחת וורד דרך התוכנה",
+      "url": "https://github.com/Otzaria/otzaria/issues/2846",
+      "updated_at": "2026-11-03T14:14:00Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2832,
+      "title": "[דיווח מהתוכנה] חמורה פתאום טוען שאין תוצאות",
+      "url": "https://github.com/Otzaria/otzaria/issues/2832",
+      "updated_at": "2026-11-28T22:17:44Z",
+      "comments": 5,
+      "labels": [
+        "bug",
+        "search",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2830,
+      "title": "[דיווח מהתוכנה] שמירת בחירות קבוצות ספרים לחיפוש בעתיד",
+      "url": "https://github.com/Otzaria/otzaria/issues/2830",
+      "updated_at": "2026-11-03T14:06:50Z",
+      "comments": 3,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2817,
+      "title": "הצעת ייעול | כרטיסיית הניווט",
+      "url": "https://github.com/Otzaria/otzaria/issues/2817",
+      "updated_at": "2026-11-26T18:51:56Z",
+      "comments": 4,
+      "labels": [
+        "from-forum"
+      ]
+    },
+    {
+      "number": 2786,
+      "title": "הצעה: ספרי התנ\"ך בצורתם המסורתית בקורא — לפי התוסף «מקרא כמסורה»",
+      "url": "https://github.com/Otzaria/otzaria/issues/2786",
+      "updated_at": "2026-11-03T14:03:14Z",
+      "comments": 3,
+      "labels": []
+    },
+    {
+      "number": 2737,
+      "title": "[דיווח מהתוכנה] בזכור ושמור במשניות אין חלוקה לכל משנה בפני עצמה",
+      "url": "https://github.com/Otzaria/otzaria/issues/2737",
+      "updated_at": "2026-11-28T22:11:32Z",
+      "comments": 4,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2553,
+      "title": "[דיווח מהתוכנה] כרטיסיית מפרשים",
+      "url": "https://github.com/Otzaria/otzaria/issues/2553",
+      "updated_at": "2026-11-19T09:00:32Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2548,
+      "title": "[דיווח מהתוכנה] כותרת בהעתקה",
+      "url": "https://github.com/Otzaria/otzaria/issues/2548",
+      "updated_at": "2026-11-03T13:43:00Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2542,
+      "title": "[דיווח מהתוכנה] הצעה ליצור אופציה לשינוי קנה מידה של תצוגה",
+      "url": "https://github.com/Otzaria/otzaria/issues/2542",
+      "updated_at": "2026-11-03T13:41:20Z",
+      "comments": 1,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2509,
+      "title": "[דיווח מהתוכנה] חיפוש חכם [שתי באגים]",
+      "url": "https://github.com/Otzaria/otzaria/issues/2509",
+      "updated_at": "2026-11-28T22:46:43Z",
+      "comments": 5,
+      "labels": [
+        "bug",
+        "search",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2493,
+      "title": "[דיווח מהתוכנה] בחיפוש חכם פתיחת עץ הספרים גורם להוספת תוצאות שגויות",
+      "url": "https://github.com/Otzaria/otzaria/issues/2493",
+      "updated_at": "2026-11-24T13:43:44Z",
+      "comments": 3,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2467,
+      "title": "חיפוש חכם: הנתונים הקודמים לא נמחקים אחרי התקנת סט וקטורים חדש",
+      "url": "https://github.com/Otzaria/otzaria/issues/2467",
+      "updated_at": "2026-11-28T22:47:52Z",
+      "comments": 7,
+      "labels": [
+        "search",
+        "from-forum"
+      ]
+    },
+    {
+      "number": 2445,
+      "title": "[דיווח מהתוכנה] אפשרות סינון תוצאות",
+      "url": "https://github.com/Otzaria/otzaria/issues/2445",
+      "updated_at": "2026-11-03T13:22:01Z",
+      "comments": 2,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2438,
+      "title": "[דיווח מהתוכנה] אוצריא לשני משתמשים",
+      "url": "https://github.com/Otzaria/otzaria/issues/2438",
+      "updated_at": "2026-11-03T13:21:53Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2366,
+      "title": "[דיווח מהתוכנה] סימון מקורות האוטמאטי",
+      "url": "https://github.com/Otzaria/otzaria/issues/2366",
+      "updated_at": "2026-11-28T22:53:23Z",
+      "comments": 6,
+      "labels": [
+        "bug",
+        "from-app",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2365,
+      "title": "[דיווח מהתוכנה] שינוי סימן בקלות",
+      "url": "https://github.com/Otzaria/otzaria/issues/2365",
+      "updated_at": "2026-11-28T23:22:11Z",
+      "comments": 2,
+      "labels": [
+        "from-app",
+        "suggestion",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2172,
+      "title": "דפדוף בתוצאות חיפוש בסרגל הימיני",
+      "url": "https://github.com/Otzaria/otzaria/issues/2172",
+      "updated_at": "2026-11-03T13:04:25Z",
+      "comments": 1,
+      "labels": [
+        "from-forum"
+      ]
+    },
+    {
+      "number": 2167,
+      "title": "[דיווח מהתוכנה] חיפוש בהערות אישיות",
+      "url": "https://github.com/Otzaria/otzaria/issues/2167",
+      "updated_at": "2026-11-20T04:53:18Z",
+      "comments": 5,
+      "labels": [
+        "from-app",
+        "performance",
+        "platform:windows"
+      ]
+    },
+    {
+      "number": 2083,
+      "title": "SDK לתוספים: פריסת zstd (fs.extractZstd), התקדמות וביטול להורדה, קישור לכרטיס מסדים בהגדרות",
+      "url": "https://github.com/Otzaria/otzaria/issues/2083",
+      "updated_at": "2026-11-03T12:59:29Z",
+      "comments": 3,
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "number": 1692,
+      "title": "הצעה: לסדר את הארכיטקטורה של אוצריא בהדרגה",
+      "url": "https://github.com/Otzaria/otzaria/issues/1692",
+      "updated_at": "2026-11-24T09:01:55Z",
+      "comments": 13,
+      "labels": []
+    },
+    {
+      "number": 1636,
+      "title": "הצעת ייעול | מיקום מקף",
+      "url": "https://github.com/Otzaria/otzaria/issues/1636",
+      "updated_at": "2026-11-03T12:49:06Z",
+      "comments": 2,
+      "labels": [
+        "from-forum"
+      ]
+    },
+    {
+      "number": 1620,
+      "title": "הצעת ייעול | הוספת סימן זעיר לפיסקה שיש בה קישורים",
+      "url": "https://github.com/Otzaria/otzaria/issues/1620",
+      "updated_at": "2026-11-03T12:47:30Z",
+      "comments": 5,
+      "labels": [
+        "enhancement",
+        "from-forum"
+      ]
+    },
+    {
+      "number": 1618,
+      "title": "בקשה | הדפסת תוצאות חיפוש",
+      "url": "https://github.com/Otzaria/otzaria/issues/1618",
+      "updated_at": "2026-11-03T12:46:27Z",
+      "comments": 2,
+      "labels": [
+        "enhancement",
+        "from-forum"
+      ]
+    },
+    {
+      "number": 1617,
+      "title": "הצעת ייעול | סימניה על הדף",
+      "url": "https://github.com/Otzaria/otzaria/issues/1617",
+      "updated_at": "2026-11-03T12:45:02Z",
+      "comments": 2,
+      "labels": [
+        "enhancement",
+        "from-forum"
+      ]
+    },
+    {
+      "number": 1535,
+      "title": "הצעת ייעול | לחצן רענון לספר פתוח",
+      "url": "https://github.com/Otzaria/otzaria/issues/1535",
+      "updated_at": "2026-11-28T23:22:47Z",
+      "comments": 3,
+      "labels": [
+        "enhancement",
+        "from-forum"
+      ]
+    },
+    {
+      "number": 1478,
+      "title": "כמות לא נורמלית של הגדרות מיותרות לגמרי!!!",
+      "url": "https://github.com/Otzaria/otzaria/issues/1478",
+      "updated_at": "2026-11-03T12:38:53Z",
+      "comments": 8,
+      "labels": []
+    },
+    {
+      "number": 1301,
+      "title": "הצעה לשיפור: אפשרות לבטל לחיצה כפולה על מפרש",
+      "url": "https://github.com/Otzaria/otzaria/issues/1301",
+      "updated_at": "2026-11-03T12:37:19Z",
+      "comments": 1,
+      "labels": [
+        "enhancement"
+      ]
+    },
+    {
+      "number": 1172,
+      "title": "הצעת ייעול: קפיצה ישירה למפרש מתוך רשימת בחירת המפרשים",
+      "url": "https://github.com/Otzaria/otzaria/issues/1172",
+      "updated_at": "2026-11-28T23:22:54Z",
+      "comments": 2,
+      "labels": [
+        "enhancement",
+        "from-forum"
+      ]
+    },
+    {
+      "number": 593,
+      "title": "יומן עריכות ויקי",
+      "url": "https://github.com/Otzaria/otzaria/issues/593",
+      "updated_at": "2026-11-05T14:22:26Z",
+      "comments": 18,
+      "labels": [
+        "wiki-log"
+      ]
+    },
+    {
+      "number": 6218,
+      "url": "https://github.com/Otzaria/otzaria/issues/6218"
+    },
+    {
+      "number": 6219,
+      "url": "https://github.com/Otzaria/otzaria/issues/6219"
+    },
+    {
+      "number": 6226,
+      "url": "https://github.com/Otzaria/otzaria/issues/6226"
+    },
+    {
+      "number": 6227,
+      "url": "https://github.com/Otzaria/otzaria/issues/6227"
+    },
+    {
+      "number": 6228,
+      "url": "https://github.com/Otzaria/otzaria/issues/6228"
+    },
+    {
+      "number": 4888,
+      "url": "https://github.com/Otzaria/otzaria/issues/4888"
+    },
+    {
+      "number": 5593,
+      "url": "https://github.com/Otzaria/otzaria/issues/5593"
+    },
+    {
+      "number": 6107,
+      "url": "https://github.com/Otzaria/otzaria/issues/6107"
+    },
+    {
+      "number": 6125,
+      "url": "https://github.com/Otzaria/otzaria/issues/6125"
+    },
+    {
+      "number": 6012,
+      "url": "https://github.com/Otzaria/otzaria/issues/6012"
+    }
+  ],
+  "remaining_queues": {
+    "worker_a": [
+      {
+        "number": 6196,
+        "title": "[דיווח מהתוכנה] יש לחצן להצגת ההמשך בחלונית פאפאפ של מפרש אפילו שמוסתר רק שלוש אותיות",
+        "url": "https://github.com/Otzaria/otzaria/issues/6196",
+        "updated_at": "2026-11-29T00:10:36Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6192,
+        "title": "[דיווח מהתוכנה] שמות הספרים עלו למעלה",
+        "url": "https://github.com/Otzaria/otzaria/issues/6192",
+        "updated_at": "2026-11-28T22:13:39Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6170,
+        "title": "[דיווח מהתוכנה] ספר פלפולא חריפתא",
+        "url": "https://github.com/Otzaria/otzaria/issues/6170",
+        "updated_at": "2026-11-28T21:50:10Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6161,
+        "title": "[דיווח מהתוכנה] חלונות",
+        "url": "https://github.com/Otzaria/otzaria/issues/6161",
+        "updated_at": "2026-11-28T17:14:38Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6112,
+        "title": "נקודות בתרגום",
+        "url": "https://github.com/Otzaria/otzaria/issues/6112",
+        "updated_at": "2026-11-28T16:45:54Z",
+        "comments": 5,
+        "labels": [
+          "enhancement"
+        ]
+      },
+      {
+        "number": 6079,
+        "title": "[דיווח מהתוכנה] חיפוש עם קידומת או סיום דקדוקי",
+        "url": "https://github.com/Otzaria/otzaria/issues/6079",
+        "updated_at": "2026-11-26T17:23:33Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6075,
+        "title": "[דיווח מהתוכנה] שולחן ערוך מקושר לטור לא באותו סימן",
+        "url": "https://github.com/Otzaria/otzaria/issues/6075",
+        "updated_at": "2026-11-28T17:19:44Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6049,
+        "title": "[דיווח מהתוכנה] חסר קטע",
+        "url": "https://github.com/Otzaria/otzaria/issues/6049",
+        "updated_at": "2026-11-28T17:46:56Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6043,
+        "title": "[דיווח מהתוכנה] הגדרות רוחב לצורת הדף",
+        "url": "https://github.com/Otzaria/otzaria/issues/6043",
+        "updated_at": "2026-11-28T16:51:01Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6020,
+        "title": "[דיווח מהתוכנה] לא מופיע כותרות בהסטוריה בשיטות קמאי",
+        "url": "https://github.com/Otzaria/otzaria/issues/6020",
+        "updated_at": "2026-11-28T17:38:46Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6014,
+        "title": "[דיווח מהתוכנה] תשובה ללשאלה דיווח #3234",
+        "url": "https://github.com/Otzaria/otzaria/issues/6014",
+        "updated_at": "2026-11-28T17:22:36Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6009,
+        "title": "[דיווח מהתוכנה] כשעוברים בתוך תצוגת מפרשים אין אפשרות לעבור לעמוד הבא",
+        "url": "https://github.com/Otzaria/otzaria/issues/6009",
+        "updated_at": "2026-11-26T08:44:34Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6005,
+        "title": "[דיווח מהתוכנה] בספר שו\"ת מהריט חסר חלק ב' אבן העזר",
+        "url": "https://github.com/Otzaria/otzaria/issues/6005",
+        "updated_at": "2026-11-28T17:56:04Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5999,
+        "title": "[דיווח מהתוכנה] חלון לבן - בהמשך ל5468",
+        "url": "https://github.com/Otzaria/otzaria/issues/5999",
+        "updated_at": "2026-11-28T16:53:36Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5969,
+        "title": "[דיווח מהתוכנה] חיפוש",
+        "url": "https://github.com/Otzaria/otzaria/issues/5969",
+        "updated_at": "2026-11-24T18:51:47Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5938,
+        "title": "[דיווח מהתוכנה] לא מצליח להוריד ספרייה",
+        "url": "https://github.com/Otzaria/otzaria/issues/5938",
+        "updated_at": "2026-11-28T16:59:12Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5922,
+        "title": "[דיווח מהתוכנה] המפרשים על הדף לא עולים",
+        "url": "https://github.com/Otzaria/otzaria/issues/5922",
+        "updated_at": "2026-11-28T18:09:32Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5908,
+        "title": "[דיווח מהתוכנה] טעות בצורת הדף על משנה ברורה",
+        "url": "https://github.com/Otzaria/otzaria/issues/5908",
+        "updated_at": "2026-11-28T18:15:30Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5902,
+        "title": "[דיווח מהתוכנה] תצוגת מפרשים",
+        "url": "https://github.com/Otzaria/otzaria/issues/5902",
+        "updated_at": "2026-11-28T22:23:31Z",
+        "comments": 2,
+        "labels": [
+          "from-app",
+          "performance",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5882,
+        "title": "[דיווח מהתוכנה] חסר טעמי המקרא (כמו שיש בתחילת החומש)",
+        "url": "https://github.com/Otzaria/otzaria/issues/5882",
+        "updated_at": "2026-11-24T18:57:32Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5799,
+        "title": "[דיווח מהתוכנה] חיפוש טקסט מודגש",
+        "url": "https://github.com/Otzaria/otzaria/issues/5799",
+        "updated_at": "2026-11-22T17:36:59Z",
+        "comments": 0,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5750,
+        "title": "[דיווח מהתוכנה] הורדת חיפוש נסיוני",
+        "url": "https://github.com/Otzaria/otzaria/issues/5750",
+        "updated_at": "2026-11-24T19:08:13Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5593,
+        "url": "https://github.com/Otzaria/otzaria/issues/5593"
+      },
+      {
+        "number": 5323,
+        "title": "[דיווח מהתוכנה] קו אוצריא",
+        "url": "https://github.com/Otzaria/otzaria/issues/5323",
+        "updated_at": "2026-11-28T19:37:18Z",
+        "comments": 5,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5272,
+        "title": "[דיווח מהתוכנה] ישנם טעויות רבות במאגר",
+        "url": "https://github.com/Otzaria/otzaria/issues/5272",
+        "updated_at": "2026-11-28T17:53:15Z",
+        "comments": 9,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5044,
+        "title": "[דיווח מהתוכנה] תוספים לא עובדים.",
+        "url": "https://github.com/Otzaria/otzaria/issues/5044",
+        "updated_at": "2026-11-28T19:58:26Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4991,
+        "title": "[דיווח מהתוכנה] חילוק ספר פרי מגדים לשני ספרים",
+        "url": "https://github.com/Otzaria/otzaria/issues/4991",
+        "updated_at": "2026-11-12T21:44:30Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4941,
+        "title": "[דיווח מהתוכנה] שגיאה בהורדת הספריה",
+        "url": "https://github.com/Otzaria/otzaria/issues/4941",
+        "updated_at": "2026-11-28T19:50:34Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4922,
+        "title": "[דיווח מהתוכנה] טעויות בביוגרפיות על רבי יעקב ישראל פוזן",
+        "url": "https://github.com/Otzaria/otzaria/issues/4922",
+        "updated_at": "2026-11-28T22:23:29Z",
+        "comments": 2,
+        "labels": [
+          "from-app",
+          "performance",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4899,
+        "title": "[דיווח מהתוכנה] ציטוטים שלא מקושרים",
+        "url": "https://github.com/Otzaria/otzaria/issues/4899",
+        "updated_at": "2026-11-28T20:27:42Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4763,
+        "title": "[דיווח מהתוכנה] לימוד שוע משנב",
+        "url": "https://github.com/Otzaria/otzaria/issues/4763",
+        "updated_at": "2026-11-28T23:05:40Z",
+        "comments": 3,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4601,
+        "title": "[דיווח מהתוכנה] שו\"ת הרשב\"א חלק א",
+        "url": "https://github.com/Otzaria/otzaria/issues/4601",
+        "updated_at": "2026-11-28T21:02:59Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4498,
+        "title": "[דיווח מהתוכנה] חיפוש בתוך ספר איטי",
+        "url": "https://github.com/Otzaria/otzaria/issues/4498",
+        "updated_at": "2026-11-28T21:09:28Z",
+        "comments": 6,
+        "labels": [
+          "bug",
+          "search",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4453,
+        "title": "[דיווח מהתוכנה] אפשרות להוספת כותרות בחלונית הניווט",
+        "url": "https://github.com/Otzaria/otzaria/issues/4453",
+        "updated_at": "2026-11-28T23:05:45Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4449,
+        "title": "[דיווח מהתוכנה] עיצוב הספרייה בדמות ארון ספרים",
+        "url": "https://github.com/Otzaria/otzaria/issues/4449",
+        "updated_at": "2026-11-07T19:08:24Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4346,
+        "title": "[דיווח מהתוכנה] search in pdfs",
+        "url": "https://github.com/Otzaria/otzaria/issues/4346",
+        "updated_at": "2026-11-16T19:39:47Z",
+        "comments": 3,
+        "labels": [
+          "search",
+          "from-app",
+          "suggestion",
+          "platform:windows",
+          "PDF"
+        ]
+      },
+      {
+        "number": 4262,
+        "title": "[דיווח מהתוכנה] המסך קופץ לצד שמאל",
+        "url": "https://github.com/Otzaria/otzaria/issues/4262",
+        "updated_at": "2026-11-19T08:24:34Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4172,
+        "title": "[דיווח מהתוכנה] רישום יותר נכון על 'דרשות ודרושים'",
+        "url": "https://github.com/Otzaria/otzaria/issues/4172",
+        "updated_at": "2026-11-11T14:09:01Z",
+        "comments": 2,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4130,
+        "title": "[דיווח מהתוכנה] גלילה מהיה מדי",
+        "url": "https://github.com/Otzaria/otzaria/issues/4130",
+        "updated_at": "2026-11-24T13:34:11Z",
+        "comments": 4,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4023,
+        "title": "[דיווח מהתוכנה] בחירת קטע לא מראה את כל המפרשים על הקטע בצד",
+        "url": "https://github.com/Otzaria/otzaria/issues/4023",
+        "updated_at": "2026-11-28T21:12:25Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 3855,
+        "title": "[דיווח מהתוכנה] להעביר את לחצני התוכנה למעלה",
+        "url": "https://github.com/Otzaria/otzaria/issues/3855",
+        "updated_at": "2026-11-03T17:30:30Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 3671,
+        "title": "[דיווח מהתוכנה] העתקת תוצאות חיפוש",
+        "url": "https://github.com/Otzaria/otzaria/issues/3671",
+        "updated_at": "2026-11-03T16:49:17Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 3500,
+        "title": "[דיווח מהתוכנה] באג קיצור מקשים חזר",
+        "url": "https://github.com/Otzaria/otzaria/issues/3500",
+        "updated_at": "2026-11-28T22:01:48Z",
+        "comments": 4,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 3435,
+        "title": "[דיווח מהתוכנה] קיצור מקשים שלא עובד חלק",
+        "url": "https://github.com/Otzaria/otzaria/issues/3435",
+        "updated_at": "2026-11-24T13:33:34Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 3200,
+        "title": "יצוא לPDF במצב סייפר - ללא סיסמא",
+        "url": "https://github.com/Otzaria/otzaria/issues/3200",
+        "updated_at": "2026-11-18T17:05:15Z",
+        "comments": 2,
+        "labels": [
+          "enhancement"
+        ]
+      },
+      {
+        "number": 2965,
+        "title": "הצעת ייעול | שיפור נח מאוד בהצגת הפרשנים",
+        "url": "https://github.com/Otzaria/otzaria/issues/2965",
+        "updated_at": "2026-11-03T14:26:11Z",
+        "comments": 2,
+        "labels": [
+          "from-forum"
+        ]
+      },
+      {
+        "number": 2877,
+        "title": "מיון תוכן ההגדרות בין החיבור למחבר והצגתו בחלונית הספר",
+        "url": "https://github.com/Otzaria/otzaria/issues/2877",
+        "updated_at": "2026-11-28T22:50:35Z",
+        "comments": 8,
+        "labels": []
+      },
+      {
+        "number": 2846,
+        "title": "[דיווח מהתוכנה] פתיחת וורד דרך התוכנה",
+        "url": "https://github.com/Otzaria/otzaria/issues/2846",
+        "updated_at": "2026-11-03T14:14:00Z",
+        "comments": 2,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 2817,
+        "title": "הצעת ייעול | כרטיסיית הניווט",
+        "url": "https://github.com/Otzaria/otzaria/issues/2817",
+        "updated_at": "2026-11-26T18:51:56Z",
+        "comments": 4,
+        "labels": [
+          "from-forum"
+        ]
+      },
+      {
+        "number": 2553,
+        "title": "[דיווח מהתוכנה] כרטיסיית מפרשים",
+        "url": "https://github.com/Otzaria/otzaria/issues/2553",
+        "updated_at": "2026-11-19T09:00:32Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 2493,
+        "title": "[דיווח מהתוכנה] בחיפוש חכם פתיחת עץ הספרים גורם להוספת תוצאות שגויות",
+        "url": "https://github.com/Otzaria/otzaria/issues/2493",
+        "updated_at": "2026-11-24T13:43:44Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 2438,
+        "title": "[דיווח מהתוכנה] אוצריא לשני משתמשים",
+        "url": "https://github.com/Otzaria/otzaria/issues/2438",
+        "updated_at": "2026-11-03T13:21:53Z",
+        "comments": 2,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 2172,
+        "title": "דפדוף בתוצאות חיפוש בסרגל הימיני",
+        "url": "https://github.com/Otzaria/otzaria/issues/2172",
+        "updated_at": "2026-11-03T13:04:25Z",
+        "comments": 1,
+        "labels": [
+          "from-forum"
+        ]
+      },
+      {
+        "number": 1692,
+        "title": "הצעה: לסדר את הארכיטקטורה של אוצריא בהדרגה",
+        "url": "https://github.com/Otzaria/otzaria/issues/1692",
+        "updated_at": "2026-11-24T09:01:55Z",
+        "comments": 13,
+        "labels": []
+      },
+      {
+        "number": 1618,
+        "title": "בקשה | הדפסת תוצאות חיפוש",
+        "url": "https://github.com/Otzaria/otzaria/issues/1618",
+        "updated_at": "2026-11-03T12:46:27Z",
+        "comments": 2,
+        "labels": [
+          "enhancement",
+          "from-forum"
+        ]
+      },
+      {
+        "number": 1172,
+        "title": "הצעת ייעול: קפיצה ישירה למפרש מתוך רשימת בחירת המפרשים",
+        "url": "https://github.com/Otzaria/otzaria/issues/1172",
+        "updated_at": "2026-11-28T23:22:54Z",
+        "comments": 2,
+        "labels": [
+          "enhancement",
+          "from-forum"
+        ]
+      }
+    ],
+    "worker_b": [
+      {
+        "number": 6195,
+        "title": "[דיווח מהתוכנה] לא נשמרים הגדרות לפי ספר",
+        "url": "https://github.com/Otzaria/otzaria/issues/6195",
+        "updated_at": "2026-11-29T00:11:04Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6185,
+        "title": "[דיווח מהתוכנה] פתיחת חלונית הקישורים עם גלילה",
+        "url": "https://github.com/Otzaria/otzaria/issues/6185",
+        "updated_at": "2026-11-29T07:19:19Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6169,
+        "title": "[דיווח מהתוכנה] כותרת 4 לוקחת איתה את כל הטקסט שאחריה",
+        "url": "https://github.com/Otzaria/otzaria/issues/6169",
+        "updated_at": "2026-11-28T21:51:19Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6152,
+        "title": "[דיווח מהתוכנה] מיספור תוצאות בכרטיסית המפרשים",
+        "url": "https://github.com/Otzaria/otzaria/issues/6152",
+        "updated_at": "2026-11-28T17:19:30Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6102,
+        "title": "[דיווח מהתוכנה] חיםוש במרחק מילים",
+        "url": "https://github.com/Otzaria/otzaria/issues/6102",
+        "updated_at": "2026-11-26T18:52:11Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6078,
+        "title": "[דיווח מהתוכנה] צורת הדף לא עובד בכל המפרשים",
+        "url": "https://github.com/Otzaria/otzaria/issues/6078",
+        "updated_at": "2026-11-28T18:15:27Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6069,
+        "title": "[דיווח מהתוכנה] שני הערות על פסוק אחד.",
+        "url": "https://github.com/Otzaria/otzaria/issues/6069",
+        "updated_at": "2026-11-28T16:50:57Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6046,
+        "title": "[דיווח מהתוכנה] Leftover semantic search files",
+        "url": "https://github.com/Otzaria/otzaria/issues/6046",
+        "updated_at": "2026-11-28T16:46:02Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6033,
+        "title": "[דיווח מהתוכנה] סימני המפרשים בספרים",
+        "url": "https://github.com/Otzaria/otzaria/issues/6033",
+        "updated_at": "2026-11-28T16:54:39Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6019,
+        "title": "[דיווח מהתוכנה] הרחבת הכרטיסיות במצב צד",
+        "url": "https://github.com/Otzaria/otzaria/issues/6019",
+        "updated_at": "2026-11-28T16:53:29Z",
+        "comments": 2,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6013,
+        "title": "[דיווח מהתוכנה] הקלדת אות המשמשת לקיצור",
+        "url": "https://github.com/Otzaria/otzaria/issues/6013",
+        "updated_at": "2026-11-28T16:51:08Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6007,
+        "title": "[דיווח מהתוכנה] ספר שקל הקודש להגרח\"ק - חסרים חלקים נרחבים",
+        "url": "https://github.com/Otzaria/otzaria/issues/6007",
+        "updated_at": "2026-11-28T17:46:58Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6002,
+        "title": "הצגת מפרשים כסדר הדורות - ב'מפרשים' ובחלון הספרייה",
+        "url": "https://github.com/Otzaria/otzaria/issues/6002",
+        "updated_at": "2026-11-28T17:21:01Z",
+        "comments": 2,
+        "labels": []
+      },
+      {
+        "number": 5987,
+        "title": "[דיווח מהתוכנה] בפרק לא בספר ירמיהו, מופיעה הפס האחרון מהפרק הקודם \"בעת ההיא\" במקום להתחיל בפס \"כהאמר יקוק מצא חן במדבר עם...\"",
+        "url": "https://github.com/Otzaria/otzaria/issues/5987",
+        "updated_at": "2026-11-28T17:56:05Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5951,
+        "title": "[דיווח מהתוכנה] איתור פנימי במפרשים לא עובד בקובץ וורד אישי",
+        "url": "https://github.com/Otzaria/otzaria/issues/5951",
+        "updated_at": "2026-11-24T19:13:53Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5927,
+        "title": "[דיווח מהתוכנה] הקישורים מהסעיפים בטור לשו\"ע לא נכונים",
+        "url": "https://github.com/Otzaria/otzaria/issues/5927",
+        "updated_at": "2026-11-28T17:39:08Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5919,
+        "title": "[דיווח מהתוכנה] בעיה /באג בתוכנת החיפוש",
+        "url": "https://github.com/Otzaria/otzaria/issues/5919",
+        "updated_at": "2026-11-28T18:15:29Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5907,
+        "title": "[דיווח מהתוכנה] ספרים ראשיים לא מופיעים בחיפוש",
+        "url": "https://github.com/Otzaria/otzaria/issues/5907",
+        "updated_at": "2026-11-28T18:11:42Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5891,
+        "title": "באג בדיווח על ספרים שיש בהם הערות",
+        "url": "https://github.com/Otzaria/otzaria/issues/5891",
+        "updated_at": "2026-11-28T18:32:27Z",
+        "comments": 1,
+        "labels": []
+      },
+      {
+        "number": 5863,
+        "title": "[דיווח מהתוכנה] חיפוש חכם",
+        "url": "https://github.com/Otzaria/otzaria/issues/5863",
+        "updated_at": "2026-11-28T18:34:34Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5781,
+        "title": "[דיווח מהתוכנה] הצעת שיפור מסך רץ",
+        "url": "https://github.com/Otzaria/otzaria/issues/5781",
+        "updated_at": "2026-11-28T23:02:27Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5698,
+        "title": "[דיווח מהתוכנה] אנא בחר טקסט להעתקה",
+        "url": "https://github.com/Otzaria/otzaria/issues/5698",
+        "updated_at": "2026-11-28T19:01:51Z",
+        "comments": 6,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5525,
+        "title": "[דיווח מהתוכנה] Smart search suggestion",
+        "url": "https://github.com/Otzaria/otzaria/issues/5525",
+        "updated_at": "2026-11-19T03:53:10Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5322,
+        "title": "[דיווח מהתוכנה] ספר שבות יצחק",
+        "url": "https://github.com/Otzaria/otzaria/issues/5322",
+        "updated_at": "2026-11-23T10:28:37Z",
+        "comments": 3,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5216,
+        "title": "CI: בדיקות לא יציבות",
+        "url": "https://github.com/Otzaria/otzaria/issues/5216",
+        "updated_at": "2026-11-29T07:54:22Z",
+        "comments": 25,
+        "labels": [
+          "flaky-ci"
+        ]
+      },
+      {
+        "number": 5038,
+        "title": "[דיווח מהתוכנה] החיפוש - אינדקס לא עובד לי,",
+        "url": "https://github.com/Otzaria/otzaria/issues/5038",
+        "updated_at": "2026-11-16T19:39:51Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "search",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4986,
+        "title": "[דיווח מהתוכנה] שגיאת קובץ לא נמצא",
+        "url": "https://github.com/Otzaria/otzaria/issues/4986",
+        "updated_at": "2026-11-28T20:09:21Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:android"
+        ]
+      },
+      {
+        "number": 4932,
+        "title": "[דיווח מהתוכנה] תקלה בהורדת עדכון",
+        "url": "https://github.com/Otzaria/otzaria/issues/4932",
+        "updated_at": "2026-11-28T20:15:04Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4901,
+        "title": "[דיווח מהתוכנה] קטע אחד שחלק מהלקמן מודגשים וחלק לא, וכן בלעיל",
+        "url": "https://github.com/Otzaria/otzaria/issues/4901",
+        "updated_at": "2026-11-28T20:47:13Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4888,
+        "url": "https://github.com/Otzaria/otzaria/issues/4888"
+      },
+      {
+        "number": 4614,
+        "title": "[דיווח מהתוכנה] דיוק קישורים",
+        "url": "https://github.com/Otzaria/otzaria/issues/4614",
+        "updated_at": "2026-11-28T23:04:32Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4560,
+        "title": "בקשה | שיפור לשונית המפרשים",
+        "url": "https://github.com/Otzaria/otzaria/issues/4560",
+        "updated_at": "2026-11-28T20:39:41Z",
+        "comments": 4,
+        "labels": [
+          "from-forum"
+        ]
+      },
+      {
+        "number": 4465,
+        "title": "[דיווח מהתוכנה] תוספים לא נפתחים",
+        "url": "https://github.com/Otzaria/otzaria/issues/4465",
+        "updated_at": "2026-11-24T13:34:32Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4451,
+        "title": "[דיווח מהתוכנה] הדגשה תפתח אוטומט את הלחצן הימני",
+        "url": "https://github.com/Otzaria/otzaria/issues/4451",
+        "updated_at": "2026-11-28T23:09:35Z",
+        "comments": 2,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4383,
+        "title": "[דיווח מהתוכנה] ספר כפול",
+        "url": "https://github.com/Otzaria/otzaria/issues/4383",
+        "updated_at": "2026-11-28T20:52:45Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4327,
+        "title": "מפרשים אישים במקום רגילים בצורת הדף",
+        "url": "https://github.com/Otzaria/otzaria/issues/4327",
+        "updated_at": "2026-11-28T20:52:46Z",
+        "comments": 1,
+        "labels": [
+          "from-forum"
+        ]
+      },
+      {
+        "number": 4250,
+        "title": "[דיווח מהתוכנה] קישורים",
+        "url": "https://github.com/Otzaria/otzaria/issues/4250",
+        "updated_at": "2026-11-05T12:55:53Z",
+        "comments": 0,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4165,
+        "title": "[דיווח מהתוכנה] הוספת אופציה לשיתוף כל שולחן ההעבודה בקישור",
+        "url": "https://github.com/Otzaria/otzaria/issues/4165",
+        "updated_at": "2026-11-04T18:42:16Z",
+        "comments": 0,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4035,
+        "title": "[דיווח מהתוכנה] לחצן ימני לפתיחת כרטסיה חדשה",
+        "url": "https://github.com/Otzaria/otzaria/issues/4035",
+        "updated_at": "2026-11-28T23:05:46Z",
+        "comments": 3,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4003,
+        "title": "[דיווח מהתוכנה] הסתרת ספרים",
+        "url": "https://github.com/Otzaria/otzaria/issues/4003",
+        "updated_at": "2026-11-26T18:51:18Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 3775,
+        "title": "[דיווח מהתוכנה] לא מקושרים המפרשים לריחוף",
+        "url": "https://github.com/Otzaria/otzaria/issues/3775",
+        "updated_at": "2026-11-28T21:12:21Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 3580,
+        "title": "[דיווח מהתוכנה] חיפוש לוקח הרבה זמן",
+        "url": "https://github.com/Otzaria/otzaria/issues/3580",
+        "updated_at": "2026-11-24T13:33:42Z",
+        "comments": 4,
+        "labels": [
+          "bug",
+          "search",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 3472,
+        "title": "באג | באג בפתיחת ספרי אוצר החכמה",
+        "url": "https://github.com/Otzaria/otzaria/issues/3472",
+        "updated_at": "2026-11-28T22:32:35Z",
+        "comments": 3,
+        "labels": [
+          "from-forum"
+        ]
+      },
+      {
+        "number": 3433,
+        "title": "[דיווח מהתוכנה] חוסר התמצאות בקיצורי המקשים ובזבוז זמן ונוחות על כך",
+        "url": "https://github.com/Otzaria/otzaria/issues/3433",
+        "updated_at": "2026-11-03T15:51:16Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 3195,
+        "title": "API לתוספים",
+        "url": "https://github.com/Otzaria/otzaria/issues/3195",
+        "updated_at": "2026-11-03T15:30:59Z",
+        "comments": 4,
+        "labels": [
+          "enhancement"
+        ]
+      },
+      {
+        "number": 2962,
+        "title": "בעיה אחרי הפעלה מחדש",
+        "url": "https://github.com/Otzaria/otzaria/issues/2962",
+        "updated_at": "2026-11-28T22:17:43Z",
+        "comments": 2,
+        "labels": [
+          "from-forum"
+        ]
+      },
+      {
+        "number": 2858,
+        "title": "[דיווח מהתוכנה] אפשרות להצגת הספרים הפתוחים בעיון גם למטה",
+        "url": "https://github.com/Otzaria/otzaria/issues/2858",
+        "updated_at": "2026-11-03T14:18:58Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 2832,
+        "title": "[דיווח מהתוכנה] חמורה פתאום טוען שאין תוצאות",
+        "url": "https://github.com/Otzaria/otzaria/issues/2832",
+        "updated_at": "2026-11-28T22:17:44Z",
+        "comments": 5,
+        "labels": [
+          "bug",
+          "search",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 2786,
+        "title": "הצעה: ספרי התנ\"ך בצורתם המסורתית בקורא — לפי התוסף «מקרא כמסורה»",
+        "url": "https://github.com/Otzaria/otzaria/issues/2786",
+        "updated_at": "2026-11-03T14:03:14Z",
+        "comments": 3,
+        "labels": []
+      },
+      {
+        "number": 2542,
+        "title": "[דיווח מהתוכנה] הצעה ליצור אופציה לשינוי קנה מידה של תצוגה",
+        "url": "https://github.com/Otzaria/otzaria/issues/2542",
+        "updated_at": "2026-11-03T13:41:20Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 2467,
+        "title": "חיפוש חכם: הנתונים הקודמים לא נמחקים אחרי התקנת סט וקטורים חדש",
+        "url": "https://github.com/Otzaria/otzaria/issues/2467",
+        "updated_at": "2026-11-28T22:47:52Z",
+        "comments": 7,
+        "labels": [
+          "search",
+          "from-forum"
+        ]
+      },
+      {
+        "number": 2366,
+        "title": "[דיווח מהתוכנה] סימון מקורות האוטמאטי",
+        "url": "https://github.com/Otzaria/otzaria/issues/2366",
+        "updated_at": "2026-11-28T22:53:23Z",
+        "comments": 6,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 2167,
+        "title": "[דיווח מהתוכנה] חיפוש בהערות אישיות",
+        "url": "https://github.com/Otzaria/otzaria/issues/2167",
+        "updated_at": "2026-11-20T04:53:18Z",
+        "comments": 5,
+        "labels": [
+          "from-app",
+          "performance",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 1636,
+        "title": "הצעת ייעול | מיקום מקף",
+        "url": "https://github.com/Otzaria/otzaria/issues/1636",
+        "updated_at": "2026-11-03T12:49:06Z",
+        "comments": 2,
+        "labels": [
+          "from-forum"
+        ]
+      },
+      {
+        "number": 1617,
+        "title": "הצעת ייעול | סימניה על הדף",
+        "url": "https://github.com/Otzaria/otzaria/issues/1617",
+        "updated_at": "2026-11-03T12:45:02Z",
+        "comments": 2,
+        "labels": [
+          "enhancement",
+          "from-forum"
+        ]
+      },
+      {
+        "number": 593,
+        "title": "יומן עריכות ויקי",
+        "url": "https://github.com/Otzaria/otzaria/issues/593",
+        "updated_at": "2026-11-05T14:22:26Z",
+        "comments": 18,
+        "labels": [
+          "wiki-log"
+        ]
+      }
+    ],
+    "worker_c": [
+      {
+        "number": 6194,
+        "title": "[דיווח מהתוכנה] אייקון קצת לא ראוי",
+        "url": "https://github.com/Otzaria/otzaria/issues/6194",
+        "updated_at": "2026-11-29T07:27:20Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6174,
+        "title": "[דיווח מהתוכנה] כאשר הש\"ס PDF מוגדל א\"א לגרור עם האצבעות לכרטיסייה הסמוכה",
+        "url": "https://github.com/Otzaria/otzaria/issues/6174",
+        "updated_at": "2026-11-29T00:20:55Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6162,
+        "title": "[דיווח מהתוכנה] באגים/הצעות",
+        "url": "https://github.com/Otzaria/otzaria/issues/6162",
+        "updated_at": "2026-11-28T17:14:20Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6118,
+        "title": "[דיווח מהתוכנה] רווח גדול בחלון",
+        "url": "https://github.com/Otzaria/otzaria/issues/6118",
+        "updated_at": "2026-11-28T18:02:22Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6080,
+        "title": "[דיווח מהתוכנה] לא עובד תומאה מקדימה",
+        "url": "https://github.com/Otzaria/otzaria/issues/6080",
+        "updated_at": "2026-11-28T16:47:31Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6077,
+        "title": "[דיווח מהתוכנה] המפרשים לא מוצגים בחלונית הצד",
+        "url": "https://github.com/Otzaria/otzaria/issues/6077",
+        "updated_at": "2026-11-28T18:09:31Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6050,
+        "title": "[דיווח מהתוכנה] למה בפאנל המפרשים יש כותרת לפני כל קטע?",
+        "url": "https://github.com/Otzaria/otzaria/issues/6050",
+        "updated_at": "2026-11-28T16:46:00Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6045,
+        "title": "[דיווח מהתוכנה] Leftover Files",
+        "url": "https://github.com/Otzaria/otzaria/issues/6045",
+        "updated_at": "2026-11-28T16:53:24Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6030,
+        "title": "[דיווח מהתוכנה] קישור מהבית יוסף - לשלחן ערוך",
+        "url": "https://github.com/Otzaria/otzaria/issues/6030",
+        "updated_at": "2026-11-28T18:05:48Z",
+        "comments": 3,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6016,
+        "title": "הצעת ייעול | גיוס המונים אוצריא",
+        "url": "https://github.com/Otzaria/otzaria/issues/6016",
+        "updated_at": "2026-11-28T16:38:05Z",
+        "comments": 2,
+        "labels": [
+          "from-forum"
+        ]
+      },
+      {
+        "number": 6010,
+        "title": "[דיווח מהתוכנה] Still cant downlaod library",
+        "url": "https://github.com/Otzaria/otzaria/issues/6010",
+        "updated_at": "2026-11-28T16:54:21Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6006,
+        "title": "[דיווח מהתוכנה] חסר בספר שיטה מקובצת על כתובות",
+        "url": "https://github.com/Otzaria/otzaria/issues/6006",
+        "updated_at": "2026-11-28T17:39:07Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 6001,
+        "title": "[דיווח מהתוכנה] סמן ההקלדה לא נמצא בתוך התיבה",
+        "url": "https://github.com/Otzaria/otzaria/issues/6001",
+        "updated_at": "2026-11-28T16:54:26Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5984,
+        "title": "[קריסה] 0xc0000409 ucrtbase.dll+0xa527e",
+        "url": "https://github.com/Otzaria/otzaria/issues/5984",
+        "updated_at": "2026-11-28T17:51:35Z",
+        "comments": 4,
+        "labels": [
+          "from-app",
+          "crash",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5950,
+        "title": "[דיווח מהתוכנה] שו\"ת מהר\"ם לובלין",
+        "url": "https://github.com/Otzaria/otzaria/issues/5950",
+        "updated_at": "2026-11-28T16:59:11Z",
+        "comments": 2,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5926,
+        "title": "[דיווח מהתוכנה] שגיאה באינדקס",
+        "url": "https://github.com/Otzaria/otzaria/issues/5926",
+        "updated_at": "2026-11-28T16:59:01Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5917,
+        "title": "[דיווח מהתוכנה] התוספים לא נפתחים",
+        "url": "https://github.com/Otzaria/otzaria/issues/5917",
+        "updated_at": "2026-11-24T07:11:08Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5903,
+        "title": "[דיווח מהתוכנה] חיפוש לא מוצא כלום",
+        "url": "https://github.com/Otzaria/otzaria/issues/5903",
+        "updated_at": "2026-11-28T18:52:23Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5887,
+        "title": "[דיווח מהתוכנה] גלילת עכבר מהירה מדאי",
+        "url": "https://github.com/Otzaria/otzaria/issues/5887",
+        "updated_at": "2026-11-28T18:29:14Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5804,
+        "title": "[דיווח מהתוכנה] ברוב המסכתות של גמ' חברותא לא מופיע הביאור של החברותא בצד.",
+        "url": "https://github.com/Otzaria/otzaria/issues/5804",
+        "updated_at": "2026-11-28T18:39:24Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5760,
+        "title": "[דיווח מהתוכנה] שמות של נשים באודות הספרים",
+        "url": "https://github.com/Otzaria/otzaria/issues/5760",
+        "updated_at": "2026-11-28T18:39:25Z",
+        "comments": 5,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5595,
+        "title": "כלים סמנטיים בתוספים: התמונה הכוללת",
+        "url": "https://github.com/Otzaria/otzaria/issues/5595",
+        "updated_at": "2026-11-22T16:19:58Z",
+        "comments": 1,
+        "labels": [
+          "enhancement"
+        ]
+      },
+      {
+        "number": 5518,
+        "title": "[דיווח מהתוכנה] סימניה בתוך הספר - כמו באוצר החכמה",
+        "url": "https://github.com/Otzaria/otzaria/issues/5518",
+        "updated_at": "2026-11-28T23:04:30Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5303,
+        "title": "[דיווח מהתוכנה] העתקת גרשיים",
+        "url": "https://github.com/Otzaria/otzaria/issues/5303",
+        "updated_at": "2026-11-28T19:44:33Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 5133,
+        "title": "[דיווח מהתוכנה] מסך שחור אחר הדבקת תמונה שהומרה לטקסט",
+        "url": "https://github.com/Otzaria/otzaria/issues/5133",
+        "updated_at": "2026-11-28T19:50:32Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4996,
+        "title": "[דיווח מהתוכנה] נוסחאות",
+        "url": "https://github.com/Otzaria/otzaria/issues/4996",
+        "updated_at": "2026-11-28T20:00:17Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4948,
+        "title": "[דיווח מהתוכנה] חיפוש חכם לא מתעדכן",
+        "url": "https://github.com/Otzaria/otzaria/issues/4948",
+        "updated_at": "2026-11-28T20:08:25Z",
+        "comments": 7,
+        "labels": [
+          "bug",
+          "search",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4928,
+        "title": "[דיווח מהתוכנה] מסמך של קישורים לספרים, מתעדכן.",
+        "url": "https://github.com/Otzaria/otzaria/issues/4928",
+        "updated_at": "2026-11-28T19:51:25Z",
+        "comments": 4,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4900,
+        "title": "[דיווח מהתוכנה] ציטוט עם המילה 'לעיל' שלא מסומן",
+        "url": "https://github.com/Otzaria/otzaria/issues/4900",
+        "updated_at": "2026-11-28T20:30:04Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4859,
+        "title": "[דיווח מהתוכנה] הצגת מפרשים בעמוד שגוי",
+        "url": "https://github.com/Otzaria/otzaria/issues/4859",
+        "updated_at": "2026-11-11T11:39:28Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4610,
+        "title": "[דיווח מהתוכנה] תקלה בתוספים - לא נפתחים בתוכנה.",
+        "url": "https://github.com/Otzaria/otzaria/issues/4610",
+        "updated_at": "2026-11-28T20:39:39Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4529,
+        "title": "[דיווח מהתוכנה] חסר ברמב\"ן חולין nדף ק עד סוף המסכת",
+        "url": "https://github.com/Otzaria/otzaria/issues/4529",
+        "updated_at": "2026-11-28T21:03:06Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4457,
+        "title": "[דיווח מהתוכנה] חיפוש מוגבל לכותרות",
+        "url": "https://github.com/Otzaria/otzaria/issues/4457",
+        "updated_at": "2026-11-28T23:05:42Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4450,
+        "title": "[דיווח מהתוכנה] הוספת תגיות להערות האישיות",
+        "url": "https://github.com/Otzaria/otzaria/issues/4450",
+        "updated_at": "2026-11-28T23:05:44Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4363,
+        "title": "עיצוב פתיחות ומבואות בגוף הספרים",
+        "url": "https://github.com/Otzaria/otzaria/issues/4363",
+        "updated_at": "2026-11-26T18:46:07Z",
+        "comments": 1,
+        "labels": []
+      },
+      {
+        "number": 4278,
+        "title": "כמה באגים",
+        "url": "https://github.com/Otzaria/otzaria/issues/4278",
+        "updated_at": "2026-11-28T21:55:41Z",
+        "comments": 3,
+        "labels": [
+          "from-forum"
+        ]
+      },
+      {
+        "number": 4207,
+        "title": "[דיווח מהתוכנה] כרטיסיות בצד - התיאור הקופץ נבלע",
+        "url": "https://github.com/Otzaria/otzaria/issues/4207",
+        "updated_at": "2026-11-24T13:34:25Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4131,
+        "title": "[דיווח מהתוכנה] לא מצליח לפתוח תצוגת PDF",
+        "url": "https://github.com/Otzaria/otzaria/issues/4131",
+        "updated_at": "2026-11-28T22:03:00Z",
+        "comments": 5,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 4032,
+        "title": "[דיווח מהתוכנה] הספרים לא נפתחים",
+        "url": "https://github.com/Otzaria/otzaria/issues/4032",
+        "updated_at": "2026-11-24T13:43:51Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 3949,
+        "title": "[דיווח מהתוכנה] חזרה לעמוד קודם על ידי הוזזת העמוד הקיים עם שני אצבעות",
+        "url": "https://github.com/Otzaria/otzaria/issues/3949",
+        "updated_at": "2026-11-03T17:40:39Z",
+        "comments": 1,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 3723,
+        "title": "[דיווח מהתוכנה] חיפוש שם ה' בחיפוש חכם.",
+        "url": "https://github.com/Otzaria/otzaria/issues/3723",
+        "updated_at": "2026-11-28T21:59:08Z",
+        "comments": 7,
+        "labels": [
+          "bug",
+          "search",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 3577,
+        "title": "[דיווח מהתוכנה] קמץ בגופן אחר מעורב תוך הפסוק",
+        "url": "https://github.com/Otzaria/otzaria/issues/3577",
+        "updated_at": "2026-11-28T22:23:04Z",
+        "comments": 3,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 3454,
+        "title": "[דיווח מהתוכנה] בעיה באינדקס",
+        "url": "https://github.com/Otzaria/otzaria/issues/3454",
+        "updated_at": "2026-11-03T15:57:21Z",
+        "comments": 1,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 3327,
+        "title": "[דיווח מהתוכנה] עדכונים במייל",
+        "url": "https://github.com/Otzaria/otzaria/issues/3327",
+        "updated_at": "2026-11-03T15:19:44Z",
+        "comments": 3,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 2996,
+        "title": "שיפור תגובתיות החיפוש בזמן אינדוקס ותקצוב זיכרון ההכנה",
+        "url": "https://github.com/Otzaria/otzaria/issues/2996",
+        "updated_at": "2026-11-20T07:34:55Z",
+        "comments": 3,
+        "labels": []
+      },
+      {
+        "number": 2892,
+        "title": "קישור כל הקישורים השייכים לעמוד - גם אל השורה של הכותרת",
+        "url": "https://github.com/Otzaria/otzaria/issues/2892",
+        "updated_at": "2026-11-03T14:20:46Z",
+        "comments": 1,
+        "labels": [
+          "enhancement"
+        ]
+      },
+      {
+        "number": 2856,
+        "title": "[דיווח מהתוכנה] סינון בספריה לפי מחבר או קטגוריה",
+        "url": "https://github.com/Otzaria/otzaria/issues/2856",
+        "updated_at": "2026-11-28T23:17:06Z",
+        "comments": 2,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 2830,
+        "title": "[דיווח מהתוכנה] שמירת בחירות קבוצות ספרים לחיפוש בעתיד",
+        "url": "https://github.com/Otzaria/otzaria/issues/2830",
+        "updated_at": "2026-11-03T14:06:50Z",
+        "comments": 3,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 2737,
+        "title": "[דיווח מהתוכנה] בזכור ושמור במשניות אין חלוקה לכל משנה בפני עצמה",
+        "url": "https://github.com/Otzaria/otzaria/issues/2737",
+        "updated_at": "2026-11-28T22:11:32Z",
+        "comments": 4,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 2509,
+        "title": "[דיווח מהתוכנה] חיפוש חכם [שתי באגים]",
+        "url": "https://github.com/Otzaria/otzaria/issues/2509",
+        "updated_at": "2026-11-28T22:46:43Z",
+        "comments": 5,
+        "labels": [
+          "bug",
+          "search",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 2445,
+        "title": "[דיווח מהתוכנה] אפשרות סינון תוצאות",
+        "url": "https://github.com/Otzaria/otzaria/issues/2445",
+        "updated_at": "2026-11-03T13:22:01Z",
+        "comments": 2,
+        "labels": [
+          "bug",
+          "from-app",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 2365,
+        "title": "[דיווח מהתוכנה] שינוי סימן בקלות",
+        "url": "https://github.com/Otzaria/otzaria/issues/2365",
+        "updated_at": "2026-11-28T23:22:11Z",
+        "comments": 2,
+        "labels": [
+          "from-app",
+          "suggestion",
+          "platform:windows"
+        ]
+      },
+      {
+        "number": 2083,
+        "title": "SDK לתוספים: פריסת zstd (fs.extractZstd), התקדמות וביטול להורדה, קישור לכרטיס מסדים בהגדרות",
+        "url": "https://github.com/Otzaria/otzaria/issues/2083",
+        "updated_at": "2026-11-03T12:59:29Z",
+        "comments": 3,
+        "labels": [
+          "enhancement"
+        ]
+      },
+      {
+        "number": 1620,
+        "title": "הצעת ייעול | הוספת סימן זעיר לפיסקה שיש בה קישורים",
+        "url": "https://github.com/Otzaria/otzaria/issues/1620",
+        "updated_at": "2026-11-03T12:47:30Z",
+        "comments": 5,
+        "labels": [
+          "enhancement",
+          "from-forum"
+        ]
+      },
+      {
+        "number": 1478,
+        "title": "כמות לא נורמלית של הגדרות מיותרות לגמרי!!!",
+        "url": "https://github.com/Otzaria/otzaria/issues/1478",
+        "updated_at": "2026-11-03T12:38:53Z",
+        "comments": 8,
+        "labels": []
+      }
+    ]
+  },
+  "queue_outcomes": {
+    "worker_a": {
+      "6075": {
+        "status": "covered_by_open_source_pr",
+        "repo": "Otzaria/SeforimLibrary",
+        "pr": 159,
+        "head": "cf7cc0b1"
+      },
+      "6079": {
+        "status": "needs_reporter_reproducer",
+        "detail": "Exactword/form/option not supplied"
+      },
+      "6112": {
+        "status": "implementation_candidate",
+        "scope": "TARGUM vowel override inpage-shape withinheritance"
+      },
+      "6161": {
+        "status": "snap_already_merged_needs_reproduction",
+        "pr": 5224
+      },
+      "6170": {
+        "status": "partial_existing_classification_links_need_source_mapping",
+        "detail": "128BavaMetzia links require source mapping while preserving736IDs"
+      },
+      "6192": {
+        "status": "needs_visual_reproduction"
+      },
+      "6196": {
+        "status": "needs_visual_reproduction"
+      }
+    },
+    "worker_b": {
+      "6169": {
+        "status": "partial_existing_pr_needs_source_files",
+        "pr": 6230
+      },
+      "6185": {
+        "status": "covered_by_open_pr",
+        "pr": 6231
+      },
+      "6195": {
+        "status": "pending_width_investigation",
+        "scope": "Width only; copy format explicitly declined"
+      }
+    },
+    "worker_c": {
+      "6162": {
+        "status": "partial_pr_ready_remaining_work",
+        "pr": 6251,
+        "scope": "3/7 ready;8localunverified;2/9queued;other subitems remain as recorded"
+      },
+      "6174": {
+        "status": "existing_policy_maintainer_prefers",
+        "comment": "7248049564"
+      },
+      "6194": {
+        "status": "active_contributor_product_decision",
+        "comment": "7252482676"
+      }
+    }
+  },
+  "workflow": {
+    "agents": [
+      "worker_a",
+      "worker_b",
+      "worker_c"
+    ],
+    "select": "Open unassigned issues; recheck current ownership and existing PR coverage before work.",
+    "publish": "Focused PRs with actual validation, full current-head CI before Ready; no merges.",
+    "shared_ci_support": {
+      "pr": 6249,
+      "commit": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
+      "state": "Ready; fullCIpassed",
+      "affected_pr": 6244,
+      "affected_head": "78e6722bf1f21c33c2b31431ae6b5b9a81cd3032",
+      "proof": "9tests explicitly verified in bothCI runs; controlled before/after reproduced and resolved pending initialization across test FakeAsync zones."
+    }
+  },
+  "pending_local": {
+    "worker_a": {
+      "issue": 6027,
+      "status": "45data/unit and18UI tests passed; Bpeerreviewclean.121file isolated suite result unavailable when execution disconnected.",
+      "previous_checkout": "worker-a-6027",
+      "backup": "Pending exact recovery"
+    },
+    "worker_b": {
+      "issue": 6011,
+      "branch": "codex/6011-wip-recovery-20261129",
+      "commit": "6aab962bc2364a0710fe6d268d4854c4f638d4ee",
+      "tree": "7903900f32d6e1751e23d50a3c9c43feb263e8df",
+      "status": "5production files restored viaAPI;4existing blob prefixes verified,81line helper reconstructed from complete read; original tests/PNGs not backed up; noPR",
+      "manifest": "https://github.com/Otzaria/otzaria/blob/codex/evidence-6011-recovery/docs/issue-evidence/6011/recovery.json",
+      "validation": "Originaldev reproduces combined-main harness failure;11files via separateentrypoints were queued with no observed result. Needrestoretests/PNGs andvalidateoriginal isolation."
+    },
+    "worker_c": {
+      "issue": 6162,
+      "scope": "Subitem8 Go-to andgeneration sorting",
+      "status": "Local implementation/review andbaseline regressions; last validation incomplete when execution disconnected. NoPR.",
+      "previous_checkout": "worker-c-6162-nav",
+      "remaining_subitems": [
+        2,
+        8,
+        9
+      ]
+    }
+  },
+  "publication_blocked": {
+    "issue": 5639,
+    "repo": "Otzaria/otzaria-library",
+    "branch": "codex/ksk-pesachim-typo-5639",
+    "remote_head": "a22d9f959e99036480cdc10285c7f8d609dd695b",
+    "status": "Only TSV is remote; noPR. Source upload blocked by tooling.",
+    "path": "KSK/ספרים/אוצריא/תלמוד בבלי/ראשונים/קובץ שיטות קמאי/סדר מועד/קובץ שיטות קמאי על פסחים.txt",
+    "expected_blob": "02645b924fee3972ef9b9817dbe01b1dbce1637c",
+    "expected_tree": "3a7df9ea3d12eef348a8f5c866a56cb76a7a8e77",
+    "expected_sha256": "dd144e9842d92300622cb89ec61f48c619c8186de7004b90129f6d0d467ca5d6",
+    "size": 21908604,
+    "change": "Delete exactly oneASCII s at byte7456616 /line8096; preserve25330newlines.",
+    "validation": "11helper checks and signednative7.5.3 before[1,4]/after[5] dedup proof; recoveredblob/tree exactlymatched tested artifact.",
+    "blocker": "Connector16MiB body limit;gitpush lacks configured authentication;browser22MBupload timedout despite bounded settings. No further identical upload retries."
+  },
+  "partial_prs": [
+    {
+      "issue": 1535,
+      "pr": 6209,
+      "remaining": "Official-library replacement refresh beyond personalbook refresh"
+    },
+    {
+      "issue": 6029,
+      "pr": 6214,
+      "remaining": "Citation-direction aspects beyondgroup headers"
+    },
+    {
+      "issue": 5619,
+      "pr": 6217,
+      "remaining": "Historical cache/remainingstorage beyond current installer staging cleanup"
+    },
+    {
+      "issue": 5478,
+      "pr": 6221,
+      "remaining": "Originalhighlight complaint beyondEnter-searchfix"
+    },
+    {
+      "issue": 6157,
+      "pr": 6222,
+      "remaining": "Underlying warning correctness beyond update-index action"
+    },
+    {
+      "issue": 5826,
+      "repo": "Otzaria/otzaria-library",
+      "pr": 1690,
+      "remaining": "Scope beyond specific BavaBatra source description"
+    },
+    {
+      "issue": 6129,
+      "pr": 6254,
+      "remaining": "Storage-leak allegation beyond clear storage explanations/settings alternatives"
+    },
+    {
+      "issue": 6162,
+      "pr": 6251,
+      "remaining": "Subitems otherthan3/7"
+    }
+  ],
+  "deferred_explicit_product": [
+    6150,
+    6155,
+    5990,
+    3778
+  ],
+  "changed_ownership": {
+    "4888": "Y-PLONI",
+    "5593": "Y-PLONI",
+    "6012": "Y-PLONI",
+    "6107": "Y-PLONI",
+    "6125": "Y-PLONI",
+    "6228": "palmoni5"
+  },
+  "closed_externally": [
+    6218,
+    6219,
+    6226,
+    6227
+  ],
+  "restore_environment": {
+    "app_base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+    "flutter": "3.47.9",
+    "dart": "3.13.7",
+    "flutter_sha": "c197ca5199e9ee5661e865596c9c07294dfab51c",
+    "java": "25.0.5.1+2",
+    "native_engine": "7.5.3",
+    "native_engine_sha256": "1dd0c6e68a35fb466e58d68ad5dfea10a7ffda8d3ea696db76a9a80ccc89dec0",
+    "local_test_guidance": "Locked dependency graph and required native engine; oneentrypoint per originaltestfile with originaltestExecutable. Do not combine unrelated main functions into oneisolate. Original repositoryCI remains unmodified.",
+    "first_step": "Recover unpushed localchanges andtests if oldworkspace becomes accessible, before further test runs."
+  }
+}
