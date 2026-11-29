@@ -60,7 +60,9 @@ class PersonalNotesUserBookKeys {
     final version = await _catalogVersion();
     final versionNumber = int.tryParse(version);
     if (versionNumber != null && versionNumber < 40) return;
-    final marker = '$version|${await _database.userBookKeysGeneration()}';
+    final marker =
+        '$version|${await _database.userBookKeysGeneration()}|'
+        '$officialBookTitleRenamesRevision';
     if (await _database.metaValue(_renamedTitlesMetaKey) == marker) return;
 
     final books = library.getIndexableBooks();
@@ -88,7 +90,12 @@ class PersonalNotesUserBookKeys {
       final rename = officialBookTitleRenames[key];
       if (rename == null) continue;
       final official = officialById[rename.id];
-      if (official == null || official.title != rename.title) {
+      if (official == null ||
+          !isOfficialBookTitleRename(
+            oldTitle: key,
+            bookId: official.id!,
+            currentTitle: official.title,
+          )) {
         complete = false;
         continue;
       }
