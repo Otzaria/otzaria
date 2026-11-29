@@ -746,6 +746,11 @@ class _PdfBookScreenState extends State<PdfBookScreen>
           // אם חלונית הצד סגורה, החזר focus ל-PDF
           _pdfViewFocusNode.requestFocus();
         }
+      } else if (_leftPaneTabController!.index == 3 &&
+          !_leftPaneTabController!.indexIsChanging &&
+          widget.tab.showLeftPane.value) {
+        // TabBarView may build the bookmarks field only after the animation.
+        _focusActiveLeftPaneSearchField();
       }
     };
     _leftPaneTabController!.addListener(_leftPaneTabControllerListener);
