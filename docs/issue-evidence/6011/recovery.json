@@ -1,7 +1,7 @@
 {
   "issue": 6011,
   "repository": "Otzaria/otzaria",
-  "status": "restored-production-and-tests-awaiting-ci",
+  "status": "restored_reviewed_remote_wip_waiting6278_ci",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
   "productionCommit": "6aab962bc2364a0710fe6d268d4854c4f638d4ee",
   "productionTree": "7903900f32d6e1751e23d50a3c9c43feb263e8df",
@@ -249,8 +249,8 @@
   },
   "restoredAttempt": {
     "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-    "head": "b9485fc2384fc8295d9b289f4086b64191d43e9e",
-    "tree": "258d6b8ba2ad755205050af151887180925f48bb",
+    "head": "ad1a0f9bc8be5c0582ad86efa8901758a5af7962",
+    "tree": "0d105bc8ae4008331e4229641791af8346172318",
     "branch": "codex/6011-section-source-links",
     "updatedAt": "2026-11-29 12:17:59 UTC",
     "paths": [
@@ -272,7 +272,7 @@
         "tests": 28
       }
     ],
-    "validation": "Not run locally: executor unavailable. OriginalCI will execute restored test files in normal separate isolates afterPR6278Ready. Interrupted historical session is not current success evidence.",
+    "validation": "API compare support head→WIP is ahead with exact support merge base and only seven feature files. Feature source and tests unchanged; no local or CI execution of restored 45 tests yet.",
     "peerReview": "Worker C read production and restored tests at4f9a6c18: no production/identity issue; recommended mount-failure cleanup, implemented in27800ebc. Pointer fixture expanded in5e47dd8d to both readers x three themes x widths360/720 x text scale1.3.",
     "support": "Current dev341c includes6250/6249/6265. Merge preserves6278 support ancestry; source/tests unchanged from reviewed5e47 tree. Only7files differ fromcb99.",
     "screenshots": "Old PNGs lost with executor. No new screenshots or local formatter/pre-commit execution claimed.",
@@ -314,6 +314,9 @@
         "before": null,
         "after": null
       }
-    ]
+    ],
+    "supportHead": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
+    "supportPR": 6278,
+    "supportCI": "https://github.com/Otzaria/otzaria/actions/runs/46263481119"
   }
 }

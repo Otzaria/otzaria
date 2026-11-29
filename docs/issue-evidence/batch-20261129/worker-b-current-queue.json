@@ -19,7 +19,7 @@
   {
     "issue": 6011,
     "kind": "issue",
-    "head": "b9485fc2384fc8295d9b289f4086b64191d43e9e",
+    "head": "ad1a0f9bc8be5c0582ad86efa8901758a5af7962",
     "branch": "codex/6011-section-source-links",
     "status": "restored_reviewed_unrun_waiting6278",
     "priority": 2
@@ -73,8 +73,10 @@
     "issue": 1535,
     "kind": "partial_issue_follow_up",
     "scope": "Remaining reported refresh scope beyond personal-library reader refresh covered by6209",
-    "status": "research_and_coverage_review_queued",
-    "priority": 5
+    "status": "closed_by_maintainer_explicit_no_button_F5_sufficient",
+    "priority": null,
+    "decision": "https://github.com/Otzaria/otzaria/issues/1535#issuecomment-7255973295",
+    "priorPr": 6209
   },
   {
     "issue": 5619,

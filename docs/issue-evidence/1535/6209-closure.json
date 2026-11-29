@@ -1,0 +1,28 @@
+{
+  "issue": 1535,
+  "pr": 6209,
+  "status": "closed_by_maintainer_product_decision_no_new_pr",
+  "prClosedAt": "2026-11-29T12:39:55Z",
+  "issueClosedAt": "2026-11-29T12:39:44Z",
+  "actor": "Y-PLONI",
+  "stateReason": "completed",
+  "comment": {
+    "url": "https://github.com/Otzaria/otzaria/issues/1535#issuecomment-7255973295",
+    "body": "יושם עם F5, אין צורך בכפתור."
+  },
+  "originalHead": "524633126ccbfa7d676ddc8bed16d0533829e1f2",
+  "merged": false,
+  "dev": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+  "devSourceCheck": {
+    "path": "lib/text_book/view/text_book_screen.dart",
+    "absentSymbols": [
+      "bool _isRefreshingPersonalBook",
+      "Future<void> _refreshPersonalBook",
+      "tooltip: context.settingsText('רענון ספר אישי')"
+    ]
+  },
+  "reviewComments": [],
+  "reviews": [],
+  "issueCommentsContainResearchForOfficialRefresh": true,
+  "outcome": "Existing personal-book F5 retained; maintainer explicitly declined separate button and closed issue. No evidence of the 6209 patch landing elsewhere, and no new implementation or reopening."
+}
