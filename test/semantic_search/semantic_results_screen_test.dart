@@ -940,7 +940,6 @@ void main() {
     SemanticDwellBinding.resetForTesting();
   });
 
-
   ValueNotifier<double> previewLayoutWidth(
     WidgetTester tester,
     double width,

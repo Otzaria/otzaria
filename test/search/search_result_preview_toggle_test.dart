@@ -157,13 +157,6 @@ void main() {
     expect(find.text('בחר תוצאה לתצוגה מקדימה'), findsOneWidget);
   }
 
-  /// לחיצה אחת + המתנה לחלוף חלון הלחיצה הכפולה (אחרת ה-onTap לא יורה)
-  /// ולפתרון האסינכרוני של זיהוי הספר.
-  Future<void> singleTap(WidgetTester tester, Finder finder) async {
-    await tester.tap(finder, warnIfMissed: false);
-    await finishPreview(tester);
-  }
-
   Future<void> finishPreview(WidgetTester tester) async {
     for (var i = 0; i < 6; i++) {
       await tester.runAsync(
@@ -171,6 +164,13 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 100));
     }
+  }
+
+  /// לחיצה אחת + המתנה לחלוף חלון הלחיצה הכפולה (אחרת ה-onTap לא יורה)
+  /// ולפתרון האסינכרוני של זיהוי הספר.
+  Future<void> singleTap(WidgetTester tester, Finder finder) async {
+    await tester.tap(finder, warnIfMissed: false);
+    await finishPreview(tester);
   }
 
   testWidgets('לחיצה אחת פותחת תצוגה מקדימה בלי לפתוח טאב', (tester) async {
