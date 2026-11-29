@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 12:10:19 UTC",
+  "recorded_at": "2026-11-29 12:31:57 UTC",
   "status": "6027_ready_next_source_fix_in_ci",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -550,12 +550,42 @@
     "workflows": 11,
     "full_ci": "success"
   },
-  "prepared_next": [],
+  "prepared_next": {
+    "issue": 6112,
+    "status": "wip_backed_up_no_pr",
+    "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+    "head": "65ba93202b5056b4b0aa04bc556e273e02510be9",
+    "tree": "a55b07180070ba28ac13a56d2f239b1579ca67f2",
+    "branch": "codex/wip-6112-targum-nikud-20261129",
+    "production_paths": [
+      "lib/text_display/models/text_display_slot.dart",
+      "lib/text_display/view/text_display_profile_editor.dart",
+      "lib/text_display/view/text_display_bar_button.dart",
+      "lib/shortcuts/dynamic/dynamic_shortcut.dart",
+      "lib/settings/tabs/text_display_settings_section.dart",
+      "lib/text_book/view/page_shape/simple_text_viewer.dart",
+      "lib/text_book/view/page_shape/utils/page_shape_text_target.dart",
+      "lib/text_book/view/page_shape/page_shape_screen.dart",
+      "lib/settings/l10n/settings_en.arb",
+      "lib/settings/l10n/settings_catalogs.g.dart"
+    ],
+    "test_paths": [
+      "test/text_display/text_display_profile_test.dart",
+      "test/text_display/targum_text_display_test.dart",
+      "test/text_book/utils/targum_per_book_display_test.dart",
+      "test/text_display/text_book_display_panel_test.dart",
+      "test/text_book/view/page_shape/simple_text_viewer_dynamic_copy_test.dart",
+      "test/text_book/view/page_shape/page_shape_targum_display_test.dart"
+    ],
+    "local_execution": false,
+    "peer_review": "B production and C new reader/copy fixtures pending",
+    "scope": "per-book/tab page-shape Targum nikud using inherited TextDisplayPatch; generic shortcut targets preserved; copy channel precedence preserved"
+  },
   "active_next_pr": {
     "issue": 1172,
     "pr": "https://github.com/Otzaria/otzaria/pull/6273",
-    "head": "74a35aceec89c75648eff43fadfd1547abe6b72c",
-    "status": "draft_combined_ci_running",
+    "head": "7db9496a64e47da62c5ab4895acd18f1611db53e",
+    "status": "draft_ci_running",
     "import_fix": {
       "diagnostic": "6 compile/analyzer errors in new test due2missing imports; nullable label diagnostics cascade from unresolved AppContextMenuEntry",
       "productionChange": false,
@@ -568,11 +598,11 @@
       ]
     },
     "original_ci_analyze_failure": 141333505385,
-    "tree": "ddf16dcbf6aac50717c55ea658a67b8064fd716f",
+    "tree": "df8994c205d7b269dbe12fbc21f54401f9b31b0e",
     "integration": {
-      "head": "74a35aceec89c75648eff43fadfd1547abe6b72c",
+      "head": "7db9496a64e47da62c5ab4895acd18f1611db53e",
       "base": "dev",
-      "tree": "ddf16dcbf6aac50717c55ea658a67b8064fd716f",
+      "tree": "df8994c205d7b269dbe12fbc21f54401f9b31b0e",
       "branch": "codex/wip-1172-heading-integration-20261129",
       "reviews": {
         "head": "74a35aceec89c75648eff43fadfd1547abe6b72c",
@@ -586,11 +616,19 @@
       },
       "local_execution": false,
       "published": true,
-      "dependencyHead": "9a000fc8c4189232f24e3f187d242e047e4ace65",
+      "dependencyHead": "dc94e5ce9ba76227b7f1cc5d1651f075bcf9b92a",
       "currentDev": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-      "ciRun": 46260692421,
+      "ciRun": 46262464943,
       "runCiGate": "success",
       "overlap": "Root refreshed 67 open PR files at12:05:38UTC; commentators_context_menu.dart touched only by dependency6268. Prior combined hunks reviewed."
+    },
+    "ci_fixes": {
+      "shared_spec": "6278 cb99f1a4",
+      "shared_wait_barrier": "6268 6b8c2374",
+      "shared_test_aliases": "6268 dc94e5ce",
+      "own_test_nullable_index": "7db9496a; local guarded inherited field; B reviewed",
+      "failing_prior_analyze_job": 141342710442,
+      "production_changed_since_review": false
     }
   },
   "next_investigation": {
