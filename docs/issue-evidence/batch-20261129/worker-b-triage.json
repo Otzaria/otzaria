@@ -1,6 +1,6 @@
 {
   "worker": "worker_b",
-  "asOf": "2026-11-29T10:21:18.313Z",
+  "asOf": "2026-11-29T10:30:07.975Z",
   "repository": "Otzaria/otzaria",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
   "executionStatus": "local executor unavailable; all56 remote preflight complete. Manager authorized API implementation and existing CI for suitable focused changes; no local uncompleted test run is counted as success.",
@@ -658,7 +658,7 @@
     },
     {
       "number": 3775,
-      "status": "implemented-draft-ci-pending",
+      "status": "implemented-ready-ci-green",
       "repository": "Otzaria/otzaria-library",
       "reason": "Research tracks all39 missing footnote anchors to malformed source nesting. Live source still has 39 malformed note headers; body markers/links exist and v41 preserves all note content. Fix source39 wrappers, not app-wide sup handling or database flags. No overlapping library/application PR found.",
       "evidence": [
@@ -667,7 +667,7 @@
         "https://github.com/Otzaria/otzaria-library/pull/1704"
       ],
       "sourceBlob": "dffbff0f72f3f50f01f10db09a81a7d5d61f2ad3",
-      "next": "Follow the exact-head library CI and inspect the six real-source regression results, then mark PR1704 ready; no full DB/importer/GUI validation claimed.",
+      "next": "Ready for maintainer review. Source correction validated by all applicable library workflows; full regenerated DB/GUI not run.",
       "liveIssue": {
         "state": "open",
         "assignees": [],
@@ -678,7 +678,45 @@
         "number": 1704,
         "url": "https://github.com/Otzaria/otzaria-library/pull/1704",
         "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
-        "draft": true
+        "draft": false,
+        "ci": [
+          {
+            "workflow": "Validate Sefaria-shadowed books",
+            "workflowId": 381095252,
+            "event": "pull_request",
+            "id": 46251853199,
+            "conclusion": "success",
+            "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+            "url": "https://github.com/Otzaria/otzaria-library/actions/runs/46251853199"
+          },
+          {
+            "workflow": "Validate long lines",
+            "workflowId": 388826114,
+            "event": "pull_request",
+            "id": 46251853200,
+            "conclusion": "success",
+            "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+            "url": "https://github.com/Otzaria/otzaria-library/actions/runs/46251853200"
+          },
+          {
+            "workflow": "Python tests",
+            "workflowId": 353332551,
+            "event": "pull_request",
+            "id": 46251853295,
+            "conclusion": "success",
+            "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+            "url": "https://github.com/Otzaria/otzaria-library/actions/runs/46251853295"
+          },
+          {
+            "workflow": "Validate ForDB book names",
+            "workflowId": 296417746,
+            "event": "pull_request",
+            "id": 46251853223,
+            "conclusion": "success",
+            "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+            "url": "https://github.com/Otzaria/otzaria-library/actions/runs/46251853223"
+          }
+        ]
       }
     },
     {

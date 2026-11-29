@@ -92,7 +92,7 @@
     41
   ],
   "tagStackAfterBadLines": [],
-  "caveat": "In-memory source checks only; Python regression and repository workflows awaiting CI. No Kotlin importer, DB generation or GUI validation.",
+  "caveat": "All four applicable workflows passed on the exact PR head; no full regenerated DB/Kotlin importer/GUI validation was performed.",
   "overlap": {
     "openPullRequests": 14,
     "sharedFiles": []
@@ -102,7 +102,45 @@
     "number": 1704,
     "url": "https://github.com/Otzaria/otzaria-library/pull/1704",
     "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
-    "draft": true
+    "draft": false,
+    "ci": [
+      {
+        "workflow": "Validate Sefaria-shadowed books",
+        "workflowId": 381095252,
+        "event": "pull_request",
+        "id": 46251853199,
+        "conclusion": "success",
+        "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+        "url": "https://github.com/Otzaria/otzaria-library/actions/runs/46251853199"
+      },
+      {
+        "workflow": "Validate long lines",
+        "workflowId": 388826114,
+        "event": "pull_request",
+        "id": 46251853200,
+        "conclusion": "success",
+        "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+        "url": "https://github.com/Otzaria/otzaria-library/actions/runs/46251853200"
+      },
+      {
+        "workflow": "Python tests",
+        "workflowId": 353332551,
+        "event": "pull_request",
+        "id": 46251853295,
+        "conclusion": "success",
+        "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+        "url": "https://github.com/Otzaria/otzaria-library/actions/runs/46251853295"
+      },
+      {
+        "workflow": "Validate ForDB book names",
+        "workflowId": 296417746,
+        "event": "pull_request",
+        "id": 46251853223,
+        "conclusion": "success",
+        "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+        "url": "https://github.com/Otzaria/otzaria-library/actions/runs/46251853223"
+      }
+    ]
   },
   "peerReview": {
     "worker": "C",
@@ -111,36 +149,48 @@
   },
   "workflows": [
     {
-      "id": 46251853295,
-      "name": "Python tests",
-      "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
-      "status": "queued",
-      "conclusion": null,
-      "url": "https://github.com/Otzaria/otzaria-library/actions/runs/46251853295"
-    },
-    {
-      "id": 46251853223,
-      "name": "Validate ForDB book names",
-      "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
-      "status": "queued",
-      "conclusion": null,
-      "url": "https://github.com/Otzaria/otzaria-library/actions/runs/46251853223"
-    },
-    {
+      "workflow": "Validate Sefaria-shadowed books",
+      "workflowId": 381095252,
+      "event": "pull_request",
       "id": 46251853199,
-      "name": "Validate Sefaria-shadowed books",
+      "conclusion": "success",
       "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
-      "status": "queued",
-      "conclusion": null,
       "url": "https://github.com/Otzaria/otzaria-library/actions/runs/46251853199"
     },
     {
+      "workflow": "Validate long lines",
+      "workflowId": 388826114,
+      "event": "pull_request",
       "id": 46251853200,
-      "name": "Validate long lines",
+      "conclusion": "success",
       "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
-      "status": "queued",
-      "conclusion": null,
       "url": "https://github.com/Otzaria/otzaria-library/actions/runs/46251853200"
+    },
+    {
+      "workflow": "Python tests",
+      "workflowId": 353332551,
+      "event": "pull_request",
+      "id": 46251853295,
+      "conclusion": "success",
+      "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+      "url": "https://github.com/Otzaria/otzaria-library/actions/runs/46251853295"
+    },
+    {
+      "workflow": "Validate ForDB book names",
+      "workflowId": 296417746,
+      "event": "pull_request",
+      "id": 46251853223,
+      "conclusion": "success",
+      "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+      "url": "https://github.com/Otzaria/otzaria-library/actions/runs/46251853223"
     }
-  ]
+  ],
+  "python": {
+    "job": 141311631777,
+    "newTests": 6,
+    "newTestsAllPassed": true,
+    "rootTests": 80,
+    "rootTestsSkipped": 1,
+    "negativeControl": "All39 malformed source note lines rejected by original validator"
+  }
 }
