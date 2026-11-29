@@ -112,6 +112,81 @@ void main() {
   });
 
   group('CopyUtils.formatTextWithHeaders — שילוב עם הנתיב שנגזר', () {
+    const pathOnlyFormats = {
+      'same_line_after_brackets': 'טקסט (דף כה.)',
+      'same_line_after_no_brackets': 'טקסט דף כה.',
+      'same_line_before_brackets': '(דף כה.) טקסט',
+      'same_line_before_no_brackets': 'דף כה. טקסט',
+      'separate_line_after': 'טקסט\nדף כה.',
+      'separate_line_before': 'דף כה.\nטקסט',
+      'same_line_after_path_brackets': 'טקסט (דף כה.)',
+      'same_line_before_path_brackets': '(דף כה.) טקסט',
+    };
+    for (final format in pathOnlyFormats.entries) {
+      test('path_only משתמש בפורמט ${format.key} בלי שם הספר', () {
+        expect(
+          CopyUtils.formatTextWithHeaders(
+            originalText: 'טקסט',
+            copyWithHeaders: 'path_only',
+            copyHeaderFormat: format.key,
+            bookName: 'ברכות',
+            currentPath: 'דף כה.',
+          ),
+          format.value,
+        );
+      });
+    }
+
+    for (final path in ['', '  ']) {
+      test('path_only ללא מיקום משאיר את הטקסט בלי כותרת: "$path"', () {
+        for (final format in pathOnlyFormats.keys) {
+          expect(
+            CopyUtils.formatTextWithHeaders(
+              originalText: '<b>טקסט</b> ',
+              copyWithHeaders: 'path_only',
+              copyHeaderFormat: format,
+              bookName: 'ברכות',
+              currentPath: path,
+            ),
+            '<b>טקסט</b> ',
+          );
+        }
+      });
+    }
+
+    for (final before in [false, true]) {
+      final format = before
+          ? 'same_line_before_path_brackets'
+          : 'same_line_after_path_brackets';
+      for (final path in ['פרק א, סעיף ב', '', '  ']) {
+        test('שם הספר מחוץ לסוגריים עם פורמט $format ונתיב "$path"', () {
+          final header = path.trim().isEmpty ? 'ספר' : 'ספר (פרק א, סעיף ב)';
+          expect(
+            CopyUtils.formatTextWithHeaders(
+              originalText: 'טקסט',
+              copyWithHeaders: 'book_and_path',
+              copyHeaderFormat: format,
+              bookName: 'ספר',
+              currentPath: path,
+            ),
+            before ? '$header טקסט' : 'טקסט $header',
+          );
+        });
+      }
+      test('שם הספר בלבד אינו מוקף בסוגריים בפורמט $format', () {
+        expect(
+          CopyUtils.formatTextWithHeaders(
+            originalText: 'טקסט',
+            copyWithHeaders: 'book_name',
+            copyHeaderFormat: format,
+            bookName: 'ספר',
+            currentPath: 'פרק א',
+          ),
+          before ? 'ספר טקסט' : 'טקסט ספר',
+        );
+      });
+    }
+
     test('book_and_path עם נתיב ריק נופל לשם הספר בלבד', () {
       expect(
         CopyUtils.formatTextWithHeaders(

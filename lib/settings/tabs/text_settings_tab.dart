@@ -214,6 +214,7 @@ class TextSettingsTab extends StatelessWidget {
         'ללא',
         'שם הספר',
         'שם וכותרת',
+        'כותרת בלבד',
         'נתיב',
       ],
     ),
@@ -498,6 +499,13 @@ class TextSettingsTab extends StatelessWidget {
               subtitle: context.settingsText('הטקסט יועתק עם שם הספר בלבד'),
             ),
             SegmentOption(
+              value: 'path_only',
+              label: context.settingsText('כותרת בלבד'),
+              subtitle: context.settingsText(
+                'הטקסט יועתק עם נתיב הטקסט בלבד, ללא שם הספר',
+              ),
+            ),
+            SegmentOption(
               value: 'book_and_path',
               label: context.settingsText('שם וכותרת'),
               subtitle: context.settingsText(
@@ -531,6 +539,13 @@ class TextSettingsTab extends StatelessWidget {
                 ),
               ),
               AppMenuEntry(
+                value: 'same_line_after_path_brackets',
+                label: context.settingsText('אותה שורה אחרי (סוגריים למיקום)'),
+                subtitle: context.settingsText(
+                  'הכותרת תופיע אחרי הטקסט, עם סוגריים סביב המיקום בלבד',
+                ),
+              ),
+              AppMenuEntry(
                 value: 'same_line_before_brackets',
                 label: context.settingsText('אותה שורה לפני (עם סוגריים)'),
                 subtitle: context.settingsText(
@@ -542,6 +557,13 @@ class TextSettingsTab extends StatelessWidget {
                 label: context.settingsText('אותה שורה לפני (בלי סוגריים)'),
                 subtitle: context.settingsText(
                   'הכותרת תופיע באותה שורה לפני הטקסט (בלי סוגריים)',
+                ),
+              ),
+              AppMenuEntry(
+                value: 'same_line_before_path_brackets',
+                label: context.settingsText('אותה שורה לפני (סוגריים למיקום)'),
+                subtitle: context.settingsText(
+                  'הכותרת תופיע לפני הטקסט, עם סוגריים סביב המיקום בלבד',
                 ),
               ),
               AppMenuEntry(

@@ -52,6 +52,40 @@ void main() {
       expect(text.plainText, 'ספר בדיקה, פרק א\nבראשית ברא');
     });
 
+    for (final mode in ['path_only', 'book_and_path']) {
+      test('copies $mode consistently as plain text and HTML', () async {
+        final text = await buildParagraphCopyText(
+          processedText: '<b>בראשית</b> ברא',
+          index: 1,
+          copyWithHeaders: mode,
+          copyHeaderFormat: 'same_line_before_path_brackets',
+          headerBook: TextBook(title: 'ספר בדיקה'),
+          bookContent: const ['<h2>פרק א</h2>', '<b>בראשית</b> ברא'],
+        );
+
+        final header = mode == 'path_only' ? '(פרק א)' : 'ספר בדיקה (פרק א)';
+        expect(text.plainText, '$header בראשית ברא');
+        expect(text.htmlText, '$header <b>בראשית</b> ברא');
+      });
+    }
+
+    test(
+      'path only without a heading does not fall back to the book',
+      () async {
+        final text = await buildParagraphCopyText(
+          processedText: '<b>בראשית</b> ברא',
+          index: 0,
+          copyWithHeaders: 'path_only',
+          copyHeaderFormat: 'same_line_before_brackets',
+          headerBook: TextBook(title: 'ספר בדיקה'),
+          bookContent: const ['<b>בראשית</b> ברא'],
+        );
+
+        expect(text.plainText, 'בראשית ברא');
+        expect(text.htmlText, '<b>בראשית</b> ברא');
+      },
+    );
+
     test(
       'partial paragraphs preserve loaded headings and add missing parents',
       () async {

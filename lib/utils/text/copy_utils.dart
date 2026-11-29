@@ -212,12 +212,22 @@ class CopyUtils {
       return originalText.trimRight();
     }
 
+    final bracketsAroundPath =
+        copyHeaderFormat == 'same_line_before_path_brackets' ||
+        copyHeaderFormat == 'same_line_after_path_brackets';
+    final path = bracketsAroundPath ? currentPath.trim() : currentPath;
+    final pathHeader = bracketsAroundPath && path.isNotEmpty ? '($path)' : path;
     String header;
 
     if (copyWithHeaders == 'book_name') {
       header = bookName;
+    } else if (copyWithHeaders == 'path_only') {
+      header = pathHeader;
     } else if (copyWithHeaders == 'book_and_path') {
-      header = currentPath.isNotEmpty ? '$bookName, $currentPath' : bookName;
+      final separator = bracketsAroundPath ? ' ' : ', ';
+      header = pathHeader.isNotEmpty
+          ? '$bookName$separator$pathHeader'
+          : bookName;
     } else {
       return originalText;
     }
@@ -232,12 +242,14 @@ class CopyUtils {
         result = '${originalText.trim()} (${header.trim()})';
         break;
       case 'same_line_after_no_brackets':
+      case 'same_line_after_path_brackets':
         result = '${originalText.trim()} ${header.trim()}';
         break;
       case 'same_line_before_brackets':
         result = '(${header.trim()}) ${originalText.trim()}';
         break;
       case 'same_line_before_no_brackets':
+      case 'same_line_before_path_brackets':
         result = '${header.trim()} ${originalText.trim()}';
         break;
       case 'separate_line_after':
