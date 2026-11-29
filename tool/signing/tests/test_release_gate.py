@@ -458,6 +458,39 @@ class PureChecksTest(unittest.TestCase):
             self.assertEqual(G.load_split_manifests([directory], recorded), {}, "edited after it was recorded and attested")
             self.assertEqual(G.load_split_manifests([directory], {}), {}, "a manifest the record does not list")
 
+    def policy_check(self, *args, mode="report"):
+        import contextlib
+        import io
+
+        base = ["policy-check", "--event", "workflow_dispatch", "--ref", "refs/heads/dev", "--create-release", "true",
+                "--windows", "true", "--macos", "true", "--linux", "true", "--release", "true", "--mode", mode]
+        # later flags win: argparse keeps the last occurrence
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = release_cli.main(base + list(args))
+        return code, out.getvalue()
+
+    def test_the_policy_check_command_over_the_production_and_test_settings(self):
+        official = ["--repository", REPO]
+        cases = (
+            # (description, extra args, mode, expected exit code, text that must appear)
+            ("official release, every secret, authorised ref", official, "enforce", 0, "ok"),
+            ("a branch that may not release: blocks even in report mode", official + ["--ref", "refs/heads/feature-x"], "report", 1, "BLOCKED"),
+            ("one secret group missing: a warning in report mode", official + ["--windows", "false"], "report", 0, "ok"),
+            ("one secret group missing: blocks in enforce mode", official + ["--windows", "false"], "enforce", 1, "BLOCKED"),
+            ("the test signing environment in the official repository", official + ["--signing-environment", "test"], "report", 1, "BLOCKED"),
+            ("a validation run may not create a release", official + ["--validation", "true", "--signing-environment", "test"], "report", 1, "BLOCKED"),
+            ("a validation run may not use the production environment", ["--repository", REPO, "--validation", "true", "--create-release", "false"], "report", 1, "BLOCKED"),
+            ("a validation run from any branch in the official repository",
+             official + ["--validation", "true", "--signing-environment", "test", "--create-release", "false", "--ref", "refs/heads/feature-x"], "report", 0, "ok"),
+            ("a fork may use the test environment", ["--repository", "someone/fork", "--signing-environment", "test"], "report", 0, "ok"),
+        )
+        for description, args, mode, code, text in cases:
+            with self.subTest(description):
+                got, out = self.policy_check(*args, mode=mode)
+                self.assertEqual(got, code, out)
+                self.assertIn(text, out.splitlines()[-1])
+
     def test_decide_escapes_annotation_injection(self):
         evil = G.Finding("x", "100% bad\n::error::forged line\r")
         allowed, lines = G.decide([evil], "enforce")
