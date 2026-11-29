@@ -62,16 +62,15 @@ const String kSemanticWarmUpFacet = '/תנ״ך';
 
 /// הורדת קובץ עם resume ואימות SHA-256, כמו
 /// [CompanionAssetsService.downloadVerifiedFile].
-typedef SemanticFileDownloader =
-    Future<void> Function({
-      required String url,
-      required String destPath,
-      required String resumeIdentity,
-      int? expectedSize,
-      String? expectedSha256,
-      void Function(int received, int? total)? onProgress,
-      bool Function()? isCancelled,
-    });
+typedef SemanticFileDownloader = Future<void> Function({
+  required String url,
+  required String destPath,
+  required String resumeIdentity,
+  int? expectedSize,
+  String? expectedSha256,
+  void Function(int received, int? total)? onProgress,
+  bool Function()? isCancelled,
+});
 
 /// מחזור החיים של החיפוש הסמנטי: זמינות, הורדה והתקנה, פתיחה עצלה וחיפוש.
 ///
@@ -289,6 +288,9 @@ class SemanticSearchRepository {
     final chosen = _settings.quantization;
     return _modelReleases[chosen] != null ? chosen : SemanticQuantization.int8;
   }
+
+  /// נתיבי המודל הפעיל והווקטורים, מאותו מקור שמשמש את המנוע.
+  Future<SemanticPaths> dataPaths() => _paths();
 
   /// טקסט רישיון המודל שהורד, או `null` כשהמודל לא הורד.
   Future<String?> readModelLicense() async {
