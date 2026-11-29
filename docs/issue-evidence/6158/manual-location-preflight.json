@@ -1,7 +1,7 @@
 {
   "issue": 6158,
   "kind": "explicit_location_follow_up",
-  "asOf": "2026-11-29 12:02:17 UTC",
+  "asOf": "2026-11-29 12:25:05 UTC",
   "status": "read_only_preflight_after6011",
   "research": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357",
   "findings": [
@@ -15,6 +15,23 @@
   "notDone": [
     "No implementation",
     "No physical USB test",
-    "No complete identity-validation or mode transition design yet"
+    "Prepared journal representation and interleaving with root-move recovery still require a concrete reviewed design before code"
+  ],
+  "base": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
+  "designConstraints": [
+    "Standalone external linked database: explicit file picker, resolve current identity (path/slug/addedAt) inside repository serial queue, verify candidate metadata/fingerprint before changing anything, preserve all user fields and pins.",
+    "Watched folder: relocate folder origin and member paths together. Capture expected member identities before picker, revalidate live membership inside queue, verify every corresponding candidate; do not remap one member while leaving its old watched-folder origin.",
+    "Use existing bounded probe after explicit user action; no new startup work, no global string/drive replacement, no filesystem rename/delete/copy in the relink action.",
+    "Reusing the existing prepared before/after recovery protocol is preferable to two separate writes. Do not encode selected DB/folder paths as portable app roots; root bookkeeping must preserve actual app-data root and handle a pending manual operation across a later portable move.",
+    "Publish catalog/registry and clear content caches only after durable completion; release old cached database/engine handles with the existing registry lifecycle. Queued old selections must continue to map only to their original identity.",
+    "Keep managed copy-mode records on their managed-storage route. They cannot simply be repointed externally while retaining ownership/update semantics.",
+    "Strict original fingerprint and metadata proof is sufficient for the reported drive-letter change, where the file itself is unchanged. Supporting arbitrary copied/updated databases with changed fingerprints is a separate identity problem and is not promised."
+  ],
+  "testsProposed": [
+    "Real SQLite standalone file and watched-folder relocation with same slug/book IDs; existing open/read/rescan uses new path while hidden/priority/placement/addedAt/update pins remain unchanged.",
+    "Wrong filename/slug/fingerprint/capabilities/version, duplicate target, missing candidate and partial folder membership fail without any settings mutation.",
+    "Fault injection before/after journal and each pair write, restart/retry and marker/root changes; catalog never treats pending data as removed.",
+    "Delayed picker/probe while membership or selected row changes, old path reused by different addedAt, stale selection with removed target; no mutation of a different library.",
+    "User cancellation and window disposal after picker leave state unchanged; library/folder menu and keyboard actions follow existing components/localization."
   ]
 }

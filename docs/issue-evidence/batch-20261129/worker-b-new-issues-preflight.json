@@ -1,7 +1,7 @@
 {
   "worker": "worker_b",
-  "asOf": "2026-11-29 12:02:17 UTC",
-  "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+  "asOf": "2026-11-29 12:23:51 UTC",
+  "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
   "scope": "Read-only preflight of newly assigned issues; no implementation or PR",
   "issues": [
     {
@@ -39,15 +39,24 @@
       "issue": 6263,
       "state": "open",
       "assignees": [],
-      "outcome": "concrete_api_payload_candidate",
+      "outcome": "root_cause_identified_pending_live_coverage_and_implementation",
       "evidence": [
-        "https://github.com/Otzaria/otzaria/issues/6263"
+        "https://github.com/Otzaria/otzaria/issues/6263",
+        "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/tabs/models/text_tab.dart",
+        "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/text_book/bloc/text_book_bloc.dart",
+        "https://github.com/Otzaria/otzaria/blob/341c5b72d17f6aeed8d6b264d189d78af4776bac/lib/plugins/utils/reader_location_resolver.dart"
       ],
-      "note": "No research comments. Toolbar payload currentId=null. Traced buildReaderPluginActions→resolveReaderLocation→_snapshotFor which reads tab.book.id without re-resolving metadata. Need trace creation/loaded-book identity and existing PR coverage before implementation; do not substitute a title for numeric ID.",
+      "note": "On dev341c5b72 TextBookTab.book is final and can retain id=null. TextBookBloc._onUpdateResolvedBookId enriches only current TextBookLoaded.book via copyWith. ReaderLocationResolver reads tab.bloc.state for selectedIndex/currentRef but _snapshotFor still uses tab.book for currentId and bookUid. Therefore an enriched loaded reader can continue sending null currentId and stale UID. No local runtime reproduction or fix has been executed.",
       "files": [
         "lib/plugins/utils/reader_plugin_toolbar_actions.dart",
         "lib/plugins/utils/reader_location_resolver.dart",
         "lib/plugins/models/plugin_book_identity.dart"
+      ],
+      "testsProposed": [
+        "Initial tab book with null id, loaded state enriched to real id; preserve notifier/currentTitle/TOC resolution branches.",
+        "Verify currentId and bookUid come from the same resolved book identity; initial/loading and genuine no-id books remain valid.",
+        "Toolbar action payload and current_ref_changed reuse shared resolver; confirm existing PDF and selected-line behavior.",
+        "Keep normal test-file isolation and close fake blocs/tabs; no extra database lookup in toolbar callback."
       ]
     },
     {

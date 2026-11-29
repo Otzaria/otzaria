@@ -1,0 +1,20 @@
+{
+  "issue": 6195,
+  "status": "width_only_preflight_not_blocked",
+  "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+  "maintainerScope": "Copy-format per book explicitly rejected in7247934137; parent authorized focused text-width extension.",
+  "findings": [
+    "Current CombinedView consumes SettingsState.textMaxWidth directly for text, headings, inline commentary width and scroll extent estimates.",
+    "TextBookPerBookSettings has font/line/display/profile and page-shape column widths but no textMaxWidth override.",
+    "savePerBookDisplaySettings already gates on enablePerBookSettings and atomically prunes values equal to current global defaults while preserving unrelated fields.",
+    "Use nullable textMaxWidth per book plus effective global fallback; update both paint constraints and ReadingExtentEstimation styleKey so scrolling estimates stay consistent.",
+    "Preserve preview width=0 and do not conflate page-shape commentator column width with main continuous reader width.",
+    "General settings page should remain global; reading control needs scoped save behavior when per-book settings are enabled. Existing setting control call sites still need mapping."
+  ],
+  "next": [
+    "Live issue/PR coverage recheck before implementation.",
+    "Map width control event path and loading/close lifecycle; follow existing per-book setting disabled/reset inheritance behavior.",
+    "Coordinate per_book_display_settings/service changes with A6112 and pending6220/5400 before publication."
+  ],
+  "validation": "Read-only source diagnosis; no code or test run."
+}
