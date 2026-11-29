@@ -165,10 +165,26 @@ class SearchRepository {
     }
   }
 
+  /// לוכד את דור האינדקס לפני חיפוש שמדפדף בכמה קריאות נפרדות.
+  Future<String> searchSnapshot() async {
+    final engine = await _engine();
+    if (engine is! SearchSnapshotEngineOperations) {
+      throw const SearchSnapshotChanged();
+    }
+    return (engine as SearchSnapshotEngineOperations).searchSnapshot();
+  }
+
   /// חיפוש חכם בסדר הספר, בלי חיתוך לפי דירוג סמנטי.
   Future<List<SearchResult>> searchSmartLexical(
     SearchEngineRequest request,
-  ) async => (await _engine()).searchSmartLexical(request);
+  ) async {
+    final engine = await _engine();
+    final expected = request.expectedSnapshot;
+    if (expected != null) await _verifySnapshot(engine, expected);
+    final results = await engine.searchSmartLexical(request);
+    if (expected != null) await _verifySnapshot(engine, expected);
+    return results;
+  }
 
   /// Performs a combined search + count in a single engine pass.
   /// Returns total hit count alongside paged results, without streaming.
