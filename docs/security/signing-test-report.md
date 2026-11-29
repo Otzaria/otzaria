@@ -94,6 +94,7 @@
 | Signing Install macOS (arm64 + Intel) | ✅ | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46285626189 |
 | Signing Linux Install (ריצה ראשונה: `git` חסר בקונטיינר Fedora, הכשיל את הבדיקות; תוקן) | ❌ | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46285631465 |
 | Signing Linux Install (אחרי התיקון) | ✅ | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46286437778 |
+| Signing Linux Install על חבילות שנבנו מ-`upstream/dev` (RPM שמראה את הפגמים ותיקון הסינון, DEB תקין, FULL) | ✅ | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46287981514 |
 | Signing Android Verify | ✅ | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46285641557 |
 
 הבדיקות המקומיות של האזור (Python, מ-`tool/`): ראו סעיף "בדיקות מקומיות" ב-`reconciliation/native.md`.

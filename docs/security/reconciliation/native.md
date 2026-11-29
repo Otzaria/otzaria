@@ -42,7 +42,7 @@
 | Android: AAB | אין אימות | — | `aab_verify.py`, מפתח העלאה מול מפתח חתימה של Google, Attestation ל-AAB | לא | שלי | `test_android_aab.py` (29), `signing_android_verify` |
 | Android: עדכון על אמולטור | לא נבדק | — | אותו מפתח שומר נתונים, מפתח אחר נדחה | — | שלי. **בדיקה עם מפתח test אינה הוכחה לעדכון במפתח הייצור** | ריצה אמיתית |
 
-## 3. הוכחות (ריצות אמיתיות, מאגר הניסוי, ענף `pr6-native-1`/`pr6-native-2`)
+## 3. הוכחות (ריצות אמיתיות, מאגר הניסוי, ענפים `pr6-native-1..3`)
 
 | Workflow | תוצאה | ריצה |
 |---|---|---|
@@ -52,6 +52,8 @@
 | Signing Install macOS (`macos-latest` arm64, `macos-15-intel`, חבילת עדכון) | הצליח | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46285626189 |
 | Signing Linux Install, ריצה ראשונה | **נכשלה**: `git` חסר בקונטיינר ה-Fedora (`new_openpgp_keys.sh` של dev דורש אותו מאז ההקשחה; ההפקה נכשלה בשקט והכשילה את כל בדיקות החתימה והמשך) | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46285631465 |
 | Signing Linux Install אחרי התיקון (Fedora, Ubuntu, Debian × x86_64+aarch64, FULL, מסייעים, החלפה אטומית, בדיקות Dart) | הצליח (`ALL CHECKS PASSED`) | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46286437778 |
+| Signing Linux Install על חבילות שנבנו מ-`upstream/dev` הנוכחי (`source_run=46285809900`; RPM, DEB, FULL; x86_64 + aarch64) | הצליח; ה-RPM של dev **נושא את הפגמים** (הוכחה בסעיף 5.1) ותיקון הסינון מוכח | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46287981514 |
+| Build, Release and Announce של `upstream/dev` (`build_linux` בלבד, ללא שחרור; מקור החבילות) | הצליח (אחרי תיקון `permissions`; ללא התיקון: `startup_failure`, ריצה 46285660791) | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46285809900 |
 | Signing Android Verify (Python עם JDK, AAB, FULL רב-כרכי, אמולטור API 34) | הצליח | https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46285641557 |
 
 פרטים מהרצות (שורות מהלוגים):
@@ -88,9 +90,19 @@ Gatekeeper חוסם את A ואת B באותה צורה, בלי הודעה חמ�
 * **x64 + ARM64**, FULL (מבנה + החלפה אטומית + גלגול לאחור), מסייע ההורדה (בנייה, C test-suite, tarball שפורסם): הצליחו (ריצה 46286437778).
 * **שינוי בדרישות הבדיקה:** `new_openpgp_keys.sh` של `dev` דורש `git` (מסרב לכתוב לתוך עץ git). `check_rpm_package.sh` מתקין `git` וכשל ביצירת מפתחות עוצר מיד (`exit 2`) במקום להכשיל עשרות בדיקות בשרשרת.
 
-### 5.1 חבילה שנבנתה מ-`upstream/dev` הנוכחי
+### 5.1 חבילות שנבנו מ-`upstream/dev` הנוכחי (ולא רק החבילה המפורסמת)
 
-(ממולא אחרי ריצת הבנייה 46285809900; ראו סעיף 7.)
+`upstream/dev` המדויק (+ שורת `permissions` אחת, סעיף 7 ב-`workflow-requests-native.md`) הורץ במאגר הניסוי, `build_linux` בלבד, x86_64 ו-aarch64, בלי חתימה ובלי שחרור:
+https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46285809900 (`create_release=false`). את הארטיפקטים `otzaria-linux-{deb,rpm}[-arm64]` שלה התקנתי בקונטיינרים נקיים
+(קלט `source_run` החדש של `signing_install_linux.yml`): https://github.com/mmichaelush/otzaria-signing-validation/actions/runs/46287981514 (הצליח).
+
+| חבילה מ-`dev` | ממצא | מסקנה |
+|---|---|---|
+| RPM x86_64 ו-aarch64 | `provides its own private libraries (229 capabilities)`, `requires its own private libraries (123 capabilities)`, `libcurl.so.4(CURL_OPENSSL_4)(64bit)`, חסר `libGLESv2.so.2()(64bit)`; ב-Fedora 42: `nothing provides libcurl.so.4(CURL_OPENSSL_4)(64bit) needed by otzaria-0.9.98+99803-99803.x86_64` | **הממצא עדיין קיים ב-`dev` הנוכחי** ו-`dnf` מסרב להתקין. אותו payload אחרי `patch_rpm_spec.sh` (בקונטיינר הבנייה, `rpm 4.18` על `debian:bookworm`): `no private library in Provides or Requires, no CURL_OPENSSL requirement`, `ALL CHECKS PASSED` |
+| DEB x86_64 ו-aarch64 (Ubuntu 24.04, Debian bookworm) | `ALL CHECKS PASSED` ללא `KNOWN DEFECT` | **תוקן ב-`dev`** (`021e0eed0`, `aea658eab`); אין צורך בתיקון נוסף |
+| FULL (מבנה, החלפה אטומית, גלגול לאחור), x86_64 ו-aarch64 | `ALL CHECKS PASSED` | תקין |
+
+חתימת RPM במפתח test מאומתת עם המפתח הציבורי בלבד ב-rpmdb ריק (`rpm -K`), ובשלילה: מפתח אחר, בית שהשתנה, חבילה לא חתומה ו-`dnf` עם `localpkg_gpgcheck=1`: כולם נדחים.
 
 ## 6. Android
 
@@ -99,7 +111,32 @@ Gatekeeper חוסם את A ואת B באותה צורה, בלי הודעה חמ�
 **בדיקת מפתח test אינה הוכחה שעדכון במפתח הייצור יעבוד**; את זה יכול לבדוק רק בעל המפתח (`OWNER-ACTIONS.md`).
 שינוי בתוך האזור: `deploy-google-play.yml` קובע `SIGNING_ENVIRONMENT: production` בשלב האימות (משתנה מאגר אינו מחליף זהות מורשית בהפצה ל-Play).
 
-## 7. מה לא הורץ / לא הושלם
+## 7. בדיקות מקומיות (Python, מתוך `tool/`)
+
+הורצו על עץ ניסוי: ענף `pr6/native` + גרסאות ה-snapshot של 20 הקבצים שבבעלות סוכנים אחרים וקיימים בהם סימוני התנגשות (`cli.py`, `policy.py`, ה-workflows וכו'), כי בלעדיהם אי אפשר לייבא את הבדיקות.
+**זה אינו עץ הסופי של האיחוד:** הרצה חוזרת נדרשת אחרי שהסוכנים האחרים סיימו.
+
+| מודול | שורת התוצאה |
+|---|---|
+| `test_windows_components` (עם `continue-on-error` שהוסר משלבי הקיבוע, כבקשה) | `Ran 38 tests in 77.433s` / `OK` |
+| `test_windows_components` על ה-workflow של ה-snapshot (עם `continue-on-error` על הקיבוע) | `Ran 38 tests in 45.735s` / `FAILED (failures=1)`: `test_a_failed_staging_of_a_pinned_tool_fails_the_job` (זו הבדיקה שנכשלת לפני ועוברת אחרי) |
+| `test_macos_wiring` | `Ran 13 tests in 5.803s` / `OK` |
+| `test_apple_developer_id` | `Ran 35 tests in 4.092s` / `OK (skipped=8)` (8 דורשים bash+python3 תקין: לא רצו ב-Windows) |
+| `test_android_aab` | `Ran 29 tests in 0.030s` / `OK (skipped=11)` |
+| `test_android_full_bundle` | `Ran 15 tests in 0.223s` / `OK (skipped=3)` |
+| `test_android_workflows` | `Ran 6 tests in 1.155s` / `OK` |
+| `test_android_and_cli` | `Ran 17 tests in 0.095s` / `OK (skipped=1)` |
+| `test_linux_android_ci_files` | `Ran 9 tests in 0.142s` / `OK (skipped=1)` |
+| `test_linux_release_coverage` | `Ran 11 tests in 0.020s` / `OK` |
+| `test_rpm_spec_filters` | `Ran 10 tests in 8.867s` / `OK` |
+| `test_workflow_scripts_syntax` | `Ran 3 tests in 118.741s` / `OK` |
+| `test_provider_swap` | `Ran 9 tests in 0.021s` / `OK (skipped=4)` |
+
+בדיקות שנכשלו לפני התיקון ועברו אחריו: `VerifyEntitlementsBehaviourTest` (5, חדשות; הבדיקה הישנה שחיפשה `plutil` בטקסט נכשלה על `verify_app.sh` של ypl ולכן הוחלפה בבדיקה התנהגותית, לא הוחלשה),
+`test_temporary_trust_is_refused_outside_a_ci_runner` ו-`test_temporary_trust_is_refused_for_a_certificate_that_is_not_authorized` (נכשלו על `verify_signatures.ps1` של ה-snapshot), `test_a_failed_staging_of_a_pinned_tool_fails_the_job`.
+`bash -n` על 19 סקריפטי shell של האזור, ו-Parser של PowerShell על 9 סקריפטי `.ps1`: 0 שגיאות.
+
+## 8. מה לא הורץ / לא הושלם
 
 * ריצה מלאה של `build-and-announce.yml` המשולב: ה-workflow עדיין עם סימוני התנגשות (בעלות סוכן השער). הבקשות במסמך `workflow-requests-native.md`.
 * Developer ID / notarization מול Apple, מפתחות ייצור, עדכון Android במפתח הייצור: חסם אנושי.
