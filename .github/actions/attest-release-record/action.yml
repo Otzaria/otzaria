@@ -1,0 +1,40 @@
+name: Attest the uploaded release assets
+description: >-
+  Creates GitHub Artifact Attestations (SLSA build provenance) for the FINAL release
+  assets a job uploaded, taken from its upload record (uploaded-assets.json: name and
+  SHA-256 of every uploaded file, split parts included). Nothing is downloaded again.
+  The calling job needs `id-token: write` and `attestations: write`.
+inputs:
+  records:
+    description: Directories holding uploaded-assets.json records, one per line.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: List the attestation subjects
+      id: subjects
+      shell: bash
+      env:
+        RECORDS: ${{ inputs.records }}
+      run: |
+        set -euo pipefail
+        py=$(command -v python3 || command -v python || true)
+        if [ -z "$py" ] && [ "$(id -u)" = 0 ] && command -v apt-get >/dev/null; then
+          apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3 >/dev/null
+          py=python3
+        fi
+        [ -n "$py" ] || { echo "::error::python is not available to list the attestation subjects"; exit 1; }
+        # bash 3.2 on macOS has no mapfile
+        dirs=()
+        while IFS= read -r dir; do [ -z "$dir" ] || dirs+=("$dir"); done <<<"$RECORDS"
+        "$py" tool/signing/release/cli.py attest-subjects --records "${dirs[@]}" --out "$RUNNER_TEMP/attest-subjects.txt"
+        if [ -s "$RUNNER_TEMP/attest-subjects.txt" ]; then
+          echo "present=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    # actions/attest v4.2.2, pinned to the audited commit (tags can move).
+    - name: Attest build provenance
+      if: steps.subjects.outputs.present == 'true'
+      uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+      with:
+        subject-checksums: ${{ runner.temp }}/attest-subjects.txt
