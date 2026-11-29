@@ -41,6 +41,10 @@ DisableWelcomePage=no
 DisableProgramGroupPage=yes
 DisableReadyPage=no
 PrivilegesRequired=lowest
+#ifdef SignInstaller
+; Authenticode: ISCC /Sotzariasign=... defines the tool (tool/signing/windows/sign_file.ps1).
+SignTool=otzariasign
+#endif
 OutputDir=.\
 ; שם הנכס חייב להישאר ASCII: GitHub מוחק תווים שאינם [A-Za-z0-9._-] משם נכס
 ; שמועלה. הזיהוי העברי מגיע ממאפייני הקובץ שלמטה.

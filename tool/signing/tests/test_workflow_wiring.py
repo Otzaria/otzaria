@@ -1,0 +1,215 @@
+"""Static guards on how the release workflow uses the signing tooling.
+
+Text based on purpose (PyYAML is not guaranteed on every runner). They fail when
+someone later adds an unsigned ISCC call, leaves a certificate imported without
+cleanup, puts a signing secret in a script body, or marks a signing step
+continue-on-error.
+"""
+import re
+import shutil
+import subprocess
+import textwrap
+import unittest
+from pathlib import Path
+
+WORKFLOW = Path(__file__).resolve().parents[3] / ".github" / "workflows" / "build-and-announce.yml"
+SIGNING_SECRETS = re.compile(
+    r"secrets\.(WINDOWS_SIGNING_\w+|MACOS_SIGNING_\w+|LINUX_RPM_SIGNING_\w+|RELEASE_GPG_\w+)"
+)
+
+
+def jobs(text):
+    """{job name: text of its block}."""
+    matches = list(re.finditer(r"^  ([a-z_0-9]+):\s*$", text, re.M))
+    out = {}
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        out[match.group(1)] = text[match.start():end]
+    return out
+
+
+def steps(job_text):
+    """[(name, text)] of the steps of a job block."""
+    parts = re.split(r"^      - name: ", job_text, flags=re.M)[1:]
+    return [(part.split("\n", 1)[0].strip(), part) for part in parts]
+
+
+class WorkflowWiringTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.text = WORKFLOW.read_text(encoding="utf-8")
+        cls.jobs = jobs(cls.text)
+
+    def test_every_iscc_call_goes_through_the_signing_arguments(self):
+        calls = [l for l in self.text.splitlines() if '"$env:ISCC"' in l and "&" in l]
+        self.assertGreaterEqual(len(calls), 5)
+        for line in calls:
+            self.assertIn("inno_args.ps1", line, line)
+
+    def test_jobs_that_sign_define_their_switch(self):
+        for switch in ("SIGN_WINDOWS", "SIGN_MACOS", "SIGN_LINUX"):
+            for name, block in self.jobs.items():
+                if f"env.{switch}" in block:
+                    self.assertTrue(re.search(rf"^      {switch}: ", block, re.M), f"{name} lacks {switch}")
+
+    def test_every_imported_identity_is_removed_with_always(self):
+        for name, block in self.jobs.items():
+            for imp, rem in (
+                ("Import the Windows signing certificate", "remove_certificate.ps1"),
+                ("Import the macOS signing identity", "remove_identity.sh"),
+            ):
+                if imp in block:
+                    removal = [t for n, t in steps(block) if rem in t]
+                    self.assertTrue(removal, f"{name}: {imp} without a removal step")
+                    self.assertIn("if: always()", removal[0], name)
+
+    def test_signing_secrets_are_only_mapped_into_env_never_in_scripts(self):
+        for number, line in enumerate(self.text.splitlines(), 1):
+            if SIGNING_SECRETS.search(line):
+                self.assertTrue(re.search(r"^[A-Z_0-9]+: \$\{\{ .* \}\}$", line.strip()), f"line {number}: {line.strip()}")
+
+    def test_signing_and_verification_steps_never_continue_on_error(self):
+        pattern = re.compile(r"sign|verify|signature|signing identity|signing certificate", re.I)
+        checked = 0
+        for name, block in self.jobs.items():
+            for step_name, body in steps(block):
+                if pattern.search(step_name) and ("tool/signing" in body or "SIGN_" in body):
+                    checked += 1
+                    header = body.split("        run:", 1)[0]
+                    self.assertNotIn("continue-on-error", header, f"{name}: {step_name}")
+        self.assertGreaterEqual(checked, 12)
+
+    def test_windows_signing_happens_before_the_zip_and_the_manifest(self):
+        for job, arch, zip_step, full in (
+            ("build_windows", "x64", "Zip Windows build", "Build Inno Setup installer"),
+            ("build_windows_arm64", "ARM64", "Zip Windows ARM64 build", "Build Inno Setup FULL installer (ARM64)"),
+        ):
+            order = [n for n, _ in steps(self.jobs[job])]
+            sign = order.index(f"Sign the Windows binaries ({arch})")
+            for step in ("Build differential updater helper", "Stamp installed release", "Stage zstd for small updates"):
+                self.assertLess(order.index(f"{step} ({arch})"), sign)
+            for step in (zip_step, full, f"Generate application file manifest ({arch})"):
+                self.assertLess(sign, order.index(step))
+        x64 = dict(steps(self.jobs["build_windows"]))
+        self.assertNotIn("Compress-Archive", x64["Stage zstd for small updates (x64)"])
+        self.assertIn(r"build\windows\x64\runner\Release\*", x64["Zip Windows build"])
+
+    def test_the_patched_engine_is_excluded_from_signing(self):
+        for name in ("build_windows", "build_windows_arm64"):
+            for step_name, body in steps(self.jobs[name]):
+                if step_name.startswith("Sign the Windows binaries"):
+                    self.assertIn("-Exclude flutter_windows.dll", body)
+
+    def test_macos_signs_before_manifest_dmg_and_zip(self):
+        order = [n for n, _ in steps(self.jobs["build_macos"])]
+        resign = order.index("Re-sign and verify the app bundle")
+        for later in ("Generate application file manifest (macOS)", "Create DMG installer", "Create macOS update zip"):
+            self.assertLess(resign, order.index(later), later)
+        self.assertLess(order.index("Create DMG installer"), order.index("Sign the DMG"))
+
+    @unittest.skipUnless(shutil.which("bash"), "bash is unavailable")
+    def test_native_signing_steps_parse_as_bash(self):
+        for job, step in (
+            ("build_macos", "Import the macOS signing identity"),
+            ("build_linux", "Sign the RPM package"),
+        ):
+            body = dict(steps(self.jobs[job]))[step]
+            run = body.split("        run: |\n", 1)[1]
+            shell_lines = []
+            for line in run.splitlines():
+                if line and not line.startswith("          "):
+                    break
+                shell_lines.append(line)
+            result = subprocess.run(["bash", "-n"], input=textwrap.dedent("\n".join(shell_lines)),
+                                    text=True, capture_output=True, check=False)
+            self.assertEqual(result.returncode, 0, f"{step}: {result.stderr}")
+
+    def test_native_and_real_artifact_smoke_obey_the_ci_gate(self):
+        for name in ("signing_native_smoke.yml", "signing_real_artifacts_smoke.yml"):
+            blocks = jobs(WORKFLOW.with_name(name).read_text(encoding="utf-8"))
+            self.assertIn("uses: ./.github/workflows/ci_gate.yml", blocks["gate"])
+            for job in ("windows", "macos", "linux", "android"):
+                self.assertIn("needs: gate", blocks[job])
+                self.assertIn("if: needs.gate.outputs.run == 'true'", blocks[job])
+
+    def test_rpm_is_signed_before_anything_reads_it_back(self):
+        order = [n for n, _ in steps(self.jobs["build_linux"])]
+        self.assertLess(order.index("Build and Patch Linux RPM package"), order.index("Sign the RPM package"))
+        self.assertLess(order.index("Sign the RPM package"), order.index("Find and prepare Linux packages"))
+
+    def test_android_is_verified_before_upload_and_packing(self):
+        order = [n for n, _ in steps(self.jobs["build_android"])]
+        self.assertLess(order.index("Verify the APK signature"), order.index("Upload apk"))
+        full = [n for n, _ in steps(self.jobs["build_android_full"])]
+        self.assertLess(full.index("Verify the downloaded APK signature"), full.index("Create Android FULL bundle"))
+        body = dict(steps(self.jobs["build_android_full"]))["Create Android FULL bundle"]
+        self.assertIn("verify-android-zip", body)
+
+    ATTEST_JOBS = {
+        "build_library_assets", "build_windows", "build_windows_arm64", "build_windows_installer", "build_linux",
+        "build_android", "build_android_full", "build_macos", "update_packages_windows", "update_packages_linux",
+        "update_packages_macos",
+    }
+
+    def test_oidc_and_attestation_permissions_are_per_job_and_only_where_needed(self):
+        self.assertEqual(len(re.findall(r"^permissions:", self.text, re.M)), 1)  # workflow level unchanged
+        top = self.text.split("jobs:", 1)[0]
+        self.assertNotIn("id-token", top)
+        with_oidc = {n for n, b in self.jobs.items() if "id-token: write" in b}
+        self.assertEqual(with_oidc, self.ATTEST_JOBS | {"create_release"})
+        for name in with_oidc:
+            block = self.jobs[name]
+            self.assertIn("attestations: write", block, name)
+            self.assertIn("contents: write", block, name)  # job-level permissions replace the inherited ones
+
+    def test_every_uploading_job_attests_its_record(self):
+        for name in self.ATTEST_JOBS:
+            block = self.jobs[name]
+            self.assertIn("tool/release/upload_release_assets.sh", block, name)
+            attest = [t for n, t in steps(block) if n == "Attest the uploaded release assets"]
+            self.assertEqual(len(attest), 1, name)
+            self.assertIn("records: release-record", attest[0])
+            self.assertIn("needs.prepare_release.outputs.sign_release == 'true'", attest[0])
+            self.assertNotIn("continue-on-error", attest[0], name)
+            order = [n for n, _ in steps(block)]
+            self.assertLess(order.index("Attest the uploaded release assets"), order.index("Upload release record"), name)
+
+    def test_optional_update_attestations_require_an_upload_and_block_signed_failures(self):
+        publish = self.jobs["create_release"].split("    outputs:", 1)[0]
+        self.assertIn("needs.prepare_release.outputs.sign_release != 'true' ||", publish)
+        for name in ("update_packages_windows", "update_packages_linux", "update_packages_macos"):
+            self.assertIn(f"needs.{name}.result == 'success'", publish)
+            job_steps = dict(steps(self.jobs[name]))
+            upload = next(body for step_name, body in job_steps.items()
+                          if step_name.startswith("Publish differential update packages"))
+            self.assertIn("continue-on-error: ${{ needs.prepare_release.outputs.sign_release != 'true' }}", upload)
+            self.assertLess(upload.index("exit 0"), upload.index('echo "uploaded=true"'))
+            self.assertLess(upload.index("upload_release_assets.sh"), upload.index('echo "uploaded=true"'))
+            self.assertIn("steps.publish_updates.outputs.uploaded == 'true'",
+                          job_steps["Attest the uploaded release assets"])
+
+    def test_attest_action_is_pinned_to_a_commit(self):
+        action = (WORKFLOW.parents[1] / "actions" / "attest-release-record" / "action.yml").read_text(encoding="utf-8")
+        match = re.search(r"uses: actions/attest@([0-9a-f]{40})\s*$", action, re.M)
+        self.assertTrue(match, "actions/attest must be pinned to a full commit SHA")
+        self.assertNotIn("continue-on-error", action)
+        self.assertIn("subject-checksums", action)
+        self.assertIn("if: steps.subjects.outputs.present == 'true'", action)
+
+    def test_release_signing_happens_after_the_manifest_and_before_publishing(self):
+        order = [n for n, _ in steps(self.jobs["create_release"])]
+        sign = order.index("Sign the release manifests and publish the verification files")
+        self.assertLess(order.index("Upload the release manifest"), sign)
+        self.assertLess(sign, order.index("Attest the signed manifests and verification files"))
+        self.assertLess(sign, order.index("Publish the release"))
+        body = dict(steps(self.jobs["create_release"]))["Sign the release manifests and publish the verification files"]
+        # SHA256SUMS is built after the other signature files are uploaded, so it covers them
+        self.assertLess(body.index("--only manifest"), body.index("--only sums"))
+        self.assertLess(body.index("signing-record-1"), body.index("--only sums"))
+        self.assertIn('sign --fingerprint-out "$fingerprint_file"', body)
+        self.assertEqual(body.count('--fingerprint "$fingerprint"'), 2)
+        self.assertIn("check-draft", body)
+        self.assertNotIn("continue-on-error", body.split("run:", 1)[0])
+
+if __name__ == "__main__":
+    unittest.main()
