@@ -57,11 +57,6 @@ void main() {
       final bloc = TabsBloc(repository: _FakeTabsRepository());
       addTearDown(bloc.close);
       final tabs = [_tab('א'), _tab('ב')];
-      addTearDown(() {
-        for (final t in tabs) {
-          t.dispose();
-        }
-      });
       bloc.emit(TabsState(tabs: List.of(tabs), currentTabIndex: 0));
 
       final outer = PageController(initialPage: 1);
@@ -137,11 +132,6 @@ void main() {
       final bloc = TabsBloc(repository: _FakeTabsRepository());
       addTearDown(bloc.close);
       final tabs = [_tab('א'), _tab('ב')];
-      addTearDown(() {
-        for (final t in tabs) {
-          t.dispose();
-        }
-      });
       bloc.emit(TabsState(tabs: List.of(tabs), currentTabIndex: 0));
 
       final outer = PageController(initialPage: 0);
@@ -214,7 +204,10 @@ PdfCommentatorsTab _tab(String title) {
   sourceTab.currentTitle.value = 'פרק א';
   sourceTab.currentTextLineNumber = 1;
   sourceTab.currentTextLineNumberEnd = 9;
-  return PdfCommentatorsTab(sourceTab: sourceTab);
+  return PdfCommentatorsTab(
+    sourceTab: sourceTab,
+    disposeSourceTabOnDispose: true,
+  );
 }
 
 class _FakeTabsRepository implements TabsRepository {
