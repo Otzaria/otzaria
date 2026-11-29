@@ -21,8 +21,9 @@ sign_args=(--force --sign "$identity" --timestamp=none)
 if [ -n "${MACOS_SIGNING_KEYCHAIN:-}" ] && [ "$identity" != "-" ]; then
   sign_args+=(--keychain "$MACOS_SIGNING_KEYCHAIN")
 fi
-# Keep what Xcode already put on a nested binary (entitlements, flags, requirements).
-preserve=(--preserve-metadata=entitlements,requirements,flags)
+# Keep what Xcode put on a nested binary (entitlements, flags). The designated requirement is NOT kept:
+# an old one names the previous certificate and would make the new signature invalid.
+preserve=(--preserve-metadata=entitlements,flags)
 
 depth() { awk -F/ '{print NF}' <<<"$1"; }
 signed=0
