@@ -1,0 +1,17 @@
+{
+  "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d",
+  "commit": "f4bdfd8e353acaed169c5227c33b07343750d637",
+  "blob": "3cb56ba37a82a7c379397164e64c37629cb4a82d",
+  "run": 46313532358,
+  "job": 141505228988,
+  "path": "test/plugins/storage/plugin_system_database_groups_test.dart",
+  "passed": 26,
+  "failed": 0,
+  "skipped": 0,
+  "attempt": 1,
+  "case_started": "2026-11-29T21:49:22.2525480Z",
+  "target_passed_at": "2026-11-29T21:49:22.9974977Z",
+  "last_passed_at": "2026-11-29T21:49:23.3885258Z",
+  "shard_summary": "6478 passed,27 skipped; no retry",
+  "scope": "Only this fixture and shared support; final 6341 head pending."
+}
