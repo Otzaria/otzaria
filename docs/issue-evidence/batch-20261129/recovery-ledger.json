@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 13:20:17 UTC",
+  "as_of_utc": "2026-11-29 13:48:01 UTC",
   "project": "Otzaria issue repair and CI recovery",
-  "execution_status": "Local execution environment unavailable; published GitHub changes remain available. No unavailable test session is counted as passed.",
+  "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
     {
       "repo": "Otzaria/otzaria",
@@ -1009,7 +1009,7 @@
       "head": "605f38b8c0830856e5570d38befe51080d4e2049",
       "branch": "codex/6029-group-paragraph-links",
       "base": "codex/6076-deduplicate-source-menu",
-      "state": "open",
+      "state": "closed",
       "draft": false,
       "merged": false,
       "mergeable": true,
@@ -1103,7 +1103,16 @@
       ],
       "unmapped": [],
       "baseSha": "7f4d44383a976e19727ec19a3654920aa59bc56b",
-      "mergeable_state": "clean"
+      "mergeable_state": "clean",
+      "merge_commit": "e47374f6b7fd41d7e42e8d8ee5cc30a470741cc3",
+      "closed_at": "2026-11-29T13:10:11Z",
+      "closure": {
+        "integrated": false,
+        "reason": "Semantic defect: SOURCE includes quotations/reverse citations and did not establish structural base. Maintainer declined grouping until trustworthy source/direction contract. Issue6029 remains open.",
+        "source": "https://github.com/Otzaria/otzaria/pull/6214#issuecomment-7256338867",
+        "followup_owner": "worker_c",
+        "related_6011": "Narrowed to producer-proven explicit base_provenance2 and unambiguous target; negative controls required."
+      }
     },
     {
       "repo": "Otzaria/otzaria",
@@ -3635,7 +3644,7 @@
       "number": 6268,
       "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
       "url": "https://github.com/Otzaria/otzaria/pull/6268",
-      "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
+      "head": "8d30c18f58599f95c750d7d1ff5b6af120e5e84a",
       "branch": "codex/2892-heading-section-links",
       "base": "dev",
       "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
@@ -3643,27 +3652,34 @@
       "draft": true,
       "merged": false,
       "checks": null,
-      "pending": [
-        {
-          "id": 46266265981,
-          "name": "Reporting QA",
-          "status": "in_progress"
-        },
-        {
-          "id": 46266265974,
-          "name": "Flutter Tests",
-          "status": "in_progress"
-        }
-      ],
+      "pending": [],
       "bad": [],
       "related_issues": [
         2892
       ],
-      "validation_pending_head": "ef29eaaf2d334db1943c28a73df5b1732001914a",
+      "validation_pending_head": "8d30c18f58599f95c750d7d1ff5b6af120e5e84a",
       "mergeable": true,
       "mergeable_state": "unstable",
       "merge_commit": "6c2e58a799a97bf552bec2b96e590c7c4ca5ae1e",
-      "closed_at": null
+      "closed_at": null,
+      "previous_heads": [
+        {
+          "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
+          "recorded_at": "2026-11-29 13:47:30 UTC"
+        }
+      ],
+      "validation": {
+        "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4",
+        "flutter_run": 46266265974,
+        "flutter": "All real jobs passed",
+        "feature_tests": 39,
+        "semantic_plugin_tests": 19,
+        "activation_tests": 17,
+        "reporting_run": 46266265981,
+        "reporting": "846 tests+1skip passed; only two inherited formatting hunks failed",
+        "retry_note": "Existing semantic_compact_pardes_test failed once; all7 file tests passed built-in automatic retry. No manual rerun or assertion change.",
+        "local_execution_claimed": false
+      }
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -3756,7 +3772,19 @@
         1172
       ],
       "review": "Worker B peer review clean; coordination with6268 heading target in progress.",
-      "validation": "18 new widget scenarios written; no local execution claimed.",
+      "validation": {
+        "head": "1eba334eb304a078e45a40e0e01d66f6e22a0f8b",
+        "flutter_run": 46266386150,
+        "flutter": "All real jobs passed including Windows and5shards",
+        "new_tests": {
+          "widgets": 25,
+          "source_cache": 9,
+          "total": 34
+        },
+        "reporting_run": 46266386161,
+        "reporting": "846 tests+1skip passed; inherited two formatting hunks failed; final dependency integration pending",
+        "local_execution_claimed": false
+      },
       "validation_pending_head": "285e1a1e165d40aff9dd31d89dceea7389c0819d",
       "mergeable": true,
       "mergeable_state": "unstable",
@@ -3767,27 +3795,21 @@
       "number": 6278,
       "title": "מסדים ניידים: שחזור שורש זמני וסנכרון מפרט התוספים (#6158)",
       "url": "https://github.com/Otzaria/otzaria/pull/6278",
-      "head": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
+      "head": "08e0fa9af15d73a2c8d1e37a1aabbefb3c4c4f73",
       "branch": "codex/6158-portable-retry-and-spec",
       "base": "dev",
-      "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+      "baseSha": "7b3787f0d4db1519df6ab4332ffb1f43039e85bb",
       "state": "open",
       "draft": true,
       "merged": false,
       "checks": null,
-      "pending": [
-        {
-          "id": 46266137037,
-          "name": "Flutter Tests",
-          "status": "in_progress"
-        }
-      ],
+      "pending": [],
       "bad": [],
       "related_issues": [
         6158
       ],
       "followup_for": 6265,
-      "scope": "One-line knownRoots persistence-retry correction, one regression, and one generated-spec blocked key. Three files. C peer review clean.",
+      "scope": "Portable-root retry regression and generated-spec sync, plus concrete ExternalActivationService startup/disposal race fix and native DB/engine lifecycle cleanup uncovered by Windows CI.",
       "validation": "New regression not run locally; CI required.",
       "mergeable": true,
       "mergeable_state": "unstable",
@@ -3802,13 +3824,32 @@
         ]
       },
       "ci_repair": {
-        "prior_head": "cb99f1a4837c0b22a03bd9e325d6f39550205889",
-        "current_head": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
         "peer_review": "worker_c",
-        "changes": "Close PluginSystemDatabase opened by CalendarCubit after unmount, process zero timer during close, preserve propagated errors and10-second bound. allKeys asserts the one intended operational-journal exclusion. No workflow changes.",
-        "scope": "Test cleanup and contract corrections only; original three-file feature/spec fix preserved."
+        "validated_head": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
+        "validated_flutter_run": 46266137037,
+        "actual_windows": {
+          "passed": 3748,
+          "skipped": 5,
+          "reveal_cases": 3,
+          "temp_root_deletion": "passed"
+        },
+        "activation_tests": 17,
+        "new_activation_regressions": 3,
+        "formatter_only_head": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
+        "current_blocker": "Signing Guard shared baseline Windows MSYS password-path failure; support6290. All final-head gates required."
       },
-      "merge_commit": "53fe4aad39f110ba91106a79c9e4c649619e4d30"
+      "merge_commit": "53fe4aad39f110ba91106a79c9e4c649619e4d30",
+      "previous_heads": [
+        {
+          "head": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7",
+          "recorded_at": "2026-11-29 13:47:30 UTC"
+        },
+        {
+          "head": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
+          "recorded_at": "2026-11-29 13:48:01 UTC"
+        }
+      ],
+      "validation_pending_head": "08e0fa9af15d73a2c8d1e37a1aabbefb3c4c4f73"
     },
     {
       "repo": "Otzaria/otzaria-library",
@@ -3854,6 +3895,92 @@
         "local_execution_claimed": false
       },
       "merge_commit": "23a090e00927a22d0f461bb3d4592b7f5e80679d"
+    },
+    {
+      "repo": "Otzaria/otzaria-library",
+      "number": 1716,
+      "related_issues": [
+        6235
+      ],
+      "owner": "worker_a",
+      "scope": "Exactly two book_moves.csv rows: Raavad3129 and Chafetz Chaim287 move into מדרש/הלכה/ספרא. Base Sifra unchanged. C peer review clean.",
+      "validation": {
+        "head": "58d569ab9a2897c966829ee7047d499c0a762804",
+        "runs": [
+          46267663886,
+          46267663806
+        ],
+        "result": "Both actual workflows/checks passed; Ready verified by owner and fresh root metadata",
+        "python_passed": 315,
+        "python_skipped": 2,
+        "fordb_validator_tests": 216,
+        "download_tests": 19,
+        "metadata_locks": 6623,
+        "consumer": "Actual native consumer created destination and applied both moves preserving identities",
+        "local_execution_claimed": false
+      },
+      "checks": null,
+      "pending": [],
+      "bad": [],
+      "title": "קטלוג: העברת פירושי ראב״ד וחפץ חיים לתיקיית ספרא (#6235)",
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1716",
+      "head": "58d569ab9a2897c966829ee7047d499c0a762804",
+      "branch": "codex/fix-6235-sifra-commentary-category-20261129",
+      "base": "main",
+      "baseSha": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
+      "state": "open",
+      "draft": false,
+      "merged": false
+    },
+    {
+      "repo": "Otzaria/otzaria-library",
+      "number": 1722,
+      "related_issues": [
+        5760
+      ],
+      "owner": "worker_c",
+      "scope": "One credit cell changes names order only; preserves both contributors and attribution. Refs5760; no removal claim. A peer review clean;431 records parsed.",
+      "validation": {
+        "head": "4285952891425a561c02e55710205e860bd786a2",
+        "result": "Original repository CI pending",
+        "local_execution_claimed": false
+      },
+      "checks": null,
+      "pending": [],
+      "bad": [],
+      "title": "קרדיט: סדר שמות ההקלדה במסעי היר״ח ומאמריו (#5760)",
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1722",
+      "head": "4285952891425a561c02e55710205e860bd786a2",
+      "branch": "codex/5760-book-credit-order",
+      "base": "main",
+      "baseSha": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
+      "state": "open",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6290,
+      "related_issues": [],
+      "owner": "worker_c",
+      "scope": "One shell-script fix: OpenSSL password input through stdin with shell redirection instead of file:MSYS path. Preserves all merged signing hardening; no credential/environment, workflow, permissions or test weakening. A peer review clean.",
+      "validation": {
+        "head": "cb0cc5a38daa976f9a26193b30dddd8307fe605d",
+        "result": "Windows/Linux/macOS Signing Guard and applicable CI pending",
+        "local_execution_claimed": false
+      },
+      "checks": null,
+      "pending": [],
+      "bad": [],
+      "title": "חתימה: תיקון יצירת זהות macOS ב־Git Bash על Windows",
+      "url": "https://github.com/Otzaria/otzaria/pull/6290",
+      "head": "cb0cc5a38daa976f9a26193b30dddd8307fe605d",
+      "branch": "codex/ci-signing-macos-password-stdin",
+      "base": "dev",
+      "baseSha": "7b3787f0d4db1519df6ab4332ffb1f43039e85bb",
+      "state": "open",
+      "draft": true,
+      "merged": false
     }
   ],
   "initial_issue_snapshot": [
@@ -10585,7 +10712,7 @@
         ],
         "status": "Preflight5/5; not final blocked classification."
       },
-      "last_reported_commit": "2a7345ea"
+      "last_reported_commit": "00a204df"
     },
     "worker_a": {
       "directory": "https://github.com/Otzaria/otzaria/tree/codex/evidence-worker-a-recovery-20261129-095232/docs/issue-evidence/batch-20261129",
@@ -10632,17 +10759,17 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-29 13:20:17 UTC",
-    "managed_total": 45,
+    "as_of": "2026-11-29 13:47:30 UTC",
+    "managed_total": 48,
     "open_ready": 28,
-    "open_draft": 3,
+    "open_draft": 5,
     "merged": 8,
-    "closed_without_merge": 6,
+    "closed_without_merge": 7,
     "pending": [
       {
         "repo": "Otzaria/otzaria",
         "number": 6268,
-        "head": "af3efc5bd48a8a0d004f445e3a718f21a97581e4"
+        "head": "8d30c18f58599f95c750d7d1ff5b6af120e5e84a"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -10652,7 +10779,17 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6278,
-        "head": "4432ed7bcbf8b5d553362284c9efb3d7d2fab8a7"
+        "head": "dca4cd1925d70b2916a6046373d7be50bb09dd65"
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "number": 1722,
+        "head": "4285952891425a561c02e55710205e860bd786a2"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6290,
+        "head": "cb0cc5a38daa976f9a26193b30dddd8307fe605d"
       }
     ],
     "no_configured_checks": [
@@ -10664,7 +10801,7 @@
       }
     ],
     "integrated_via_rebase_and_manual_close": 3,
-    "closed_without_integration": 3,
+    "closed_without_integration": 4,
     "closed_by_product_decision": 2
   },
   "outside_queue_outcomes": {
@@ -10934,23 +11071,14 @@
     "result": "No usable execution environment is available. Wait for an environment to become available before using this tool."
   },
   "active_work": {
-    "worker_a": {
-      "issue": 1172,
-      "status": "6273 1eba334e: anchor-before-mount fix plus fixture and exact format corrections reviewed, C af3 dependency included, CI46266386150 running.1707 Ready.6112 reviewed WIP waits6273Ready; investigating independent data6235.6237 classified cross-layer candidate rather than automatic block."
-    },
-    "worker_b": {
-      "issue": 6158,
-      "status": "6278 4432ed7b: real ExternalActivation start/dispose lifecycle correction, shared dispose Future,3regressions, explicit Tantivy cleanup in fixture; C review clean, CI46266137037 running.6011 WIP next."
-    },
-    "worker_c": {
-      "issue": 2892,
-      "status": "6268 af3efc5b contains B4432 lifecycle/cleanup and exact semantic-test formatter patch; CI46266265974+Reporting46266265981 running. Prior ab4 had all39feature+19plugin tests pass byname, Flutter allgreen; current-head revalidation required. May prepare independent data candidate after6162WIP checkpoint."
-    }
+    "worker_a": "6273 final shared-dependency integration;6112 reviewed WIP next;1716 Ready",
+    "worker_b": "6278 final base/signing integration;6011 provenance2 WIP aebb4963 peer-reviewed next",
+    "worker_c": "6290 shared Signing Guard fix;6268 final validation;1722 data CI;6162/8 WIP next"
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
     "repo": "Otzaria/otzaria",
-    "as_of": "2026-11-29 13:09:09 UTC",
+    "as_of": "2026-11-29 13:40:11 UTC",
     "rows": [
       {
         "number": 6271,
@@ -10967,10 +11095,11 @@
       {
         "number": 6268,
         "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
-        "head": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
+        "head": "8d30c18f58599f95c750d7d1ff5b6af120e5e84a",
         "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
         "files": [
           "docs/plugin-sdk/spec.json",
+          "lib/app_scope/external_activation_service.dart",
           "lib/core/portable_paths.dart",
           "lib/settings/engine/settings_repository.dart",
           "lib/text_book/bloc/text_book_bloc.dart",
@@ -10979,6 +11108,7 @@
           "lib/text_book/utils/toc_section_range.dart",
           "lib/text_book/view/combined_view/combined_book_screen.dart",
           "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "test/app_scope/external_activation_service_test.dart",
           "test/attached_libraries/attached_library_portability_test.dart",
           "test/navigation/main_window_attached_book_reveal_test.dart",
           "test/plugins/bridge/plugin_semantic_bridge_test.dart",
@@ -11456,44 +11586,6 @@
         ]
       },
       {
-        "number": 6247,
-        "title": "חתימה דיגיטלית (1/5): תשתית חתימה, ניהול מפתחות ומיפוי תוצרים",
-        "head": "5e61becb06e4638ba1d0b549453902e2daa002d6",
-        "baseSha": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
-        "files": [
-          ".github/workflows/signing_guard.yml",
-          ".github/workflows/signing_key_expiry.yml",
-          "CODE_SIGNING_POLICY.md",
-          "docs/security/certificate-migration.md",
-          "docs/security/code-signing.md",
-          "docs/security/incident-response.md",
-          "docs/security/key-management.md",
-          "docs/security/release-verification.md",
-          "docs/security/signing-coverage.md",
-          "tool/signing/__init__.py",
-          "tool/signing/common/__init__.py",
-          "tool/signing/common/key_expiry.py",
-          "tool/signing/common/keyring.py",
-          "tool/signing/common/policy.py",
-          "tool/signing/common/provider.py",
-          "tool/signing/common/secret_guard.py",
-          "tool/signing/keys/README.md",
-          "tool/signing/keys/keyring.json",
-          "tool/signing/policy.json",
-          "tool/signing/providers/__init__.py",
-          "tool/signing/providers/existing_keystore.py",
-          "tool/signing/scripts/new_macos_identity.sh",
-          "tool/signing/scripts/new_openpgp_keys.sh",
-          "tool/signing/scripts/new_windows_certificate.ps1",
-          "tool/signing/tests/__init__.py",
-          "tool/signing/tests/test_existing_keystore.py",
-          "tool/signing/tests/test_hardening.py",
-          "tool/signing/tests/test_key_scripts.py",
-          "tool/signing/tests/test_policy_and_provider.py",
-          "tool/signing/tests/test_secret_guard_and_expiry.py"
-        ]
-      },
-      {
         "number": 6244,
         "title": "ספרייה: פתיחת טיוטת דיווח על ספר או על הספרייה (#4891)",
         "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
@@ -11517,18 +11609,6 @@
           "lib/tabs/reading_screen.dart",
           "lib/widgets/misc/keep_selection_focus_node.dart",
           "test/tabs/reading_screen_text_input_focus_test.dart"
-        ]
-      },
-      {
-        "number": 6239,
-        "title": "תוויות: forum-labels רק מהבוט ורק תוויות סיווג, ותיקון התווית בתבנית הבאג",
-        "head": "5fd3edcc436e3c8ed76823005e8e4a18ed264550",
-        "baseSha": "330d74e84e3d5d66b67013049ee93f4ac6148028",
-        "files": [
-          ".github/ISSUE_TEMPLATE/bug-report---.md",
-          ".github/scripts/forum-labels.test.cjs",
-          ".github/workflows/ci-automation-tests.yml",
-          ".github/workflows/forum-labels.yml"
         ]
       },
       {
@@ -11721,16 +11801,6 @@
         ]
       },
       {
-        "number": 6214,
-        "title": "קורא הטקסט: קיבוץ קישורים לפי בסיס, מובאות וקישורים נוספים (#6029)",
-        "head": "605f38b8c0830856e5570d38befe51080d4e2049",
-        "baseSha": "7f4d44383a976e19727ec19a3654920aa59bc56b",
-        "files": [
-          "lib/text_book/utils/reader_menu_entries.dart",
-          "test/text_book/utils/paragraph_link_groups_test.dart"
-        ]
-      },
-      {
         "number": 6213,
         "title": "קורא הטקסט: הצגת מקור פעם אחת בתפריט הקישורים (#6076)",
         "head": "7f4d44383a976e19727ec19a3654920aa59bc56b",
@@ -11897,53 +11967,6 @@
           "lib/settings/widgets/plugin_reorder_draggable.dart",
           "test/settings/panels/tools_management_panel_test.dart",
           "test/settings/widgets/plugin_reorder_draggable_test.dart"
-        ]
-      },
-      {
-        "number": 6189,
-        "title": "קורא: תמונה מוטמעת מזוהה מראש גם כש-alt קודם ל-src",
-        "head": "b214f7fb57734fb00319f93b6d179b02fe37f4c0",
-        "baseSha": "48c441b8c442928c5709eb7502eb42b1da281798",
-        "files": [
-          "lib/widgets/smart_text/inline_html_tokenizer.dart",
-          "test/widgets/smart_text/inline_html_tokenizer_test.dart"
-        ]
-      },
-      {
-        "number": 6186,
-        "title": "תפריט הקשר במקלדת, צפיפות מפרשים, נעילת מסד בעדכון ספרייה וקישורי כתבי הקודש",
-        "head": "bbfd748e771d93f0565987c832b9032f622e8d45",
-        "baseSha": "48c441b8c442928c5709eb7502eb42b1da281798",
-        "files": [
-          "lib/book_common/view/commentary_panel_toolbar.dart",
-          "lib/core/external_uri_router.dart",
-          "lib/core/messages/library_messages.dart",
-          "lib/find_ref/view/find_ref_dialog.dart",
-          "lib/library/view/library_browser.dart",
-          "lib/library_update/bloc/library_update_bloc.dart",
-          "lib/library_update/repository/library_update_repository.dart",
-          "lib/library_update/services/library_db_locks.dart",
-          "lib/pdf_book/view/pdf_commentary_panel.dart",
-          "lib/text_book/view/commentary_list_base.dart",
-          "lib/text_book/view/commentary_list_items.dart",
-          "lib/theme/app_density.dart",
-          "lib/widgets/commentary/links_list_view.dart",
-          "lib/widgets/misc/app_context_menu.dart",
-          "packages/otzaria_context_menu/lib/src/context_menu_entries.dart",
-          "packages/otzaria_context_menu/lib/src/context_menu_region.dart",
-          "packages/otzaria_context_menu/lib/src/context_menu_rows.dart",
-          "packages/otzaria_context_menu/lib/src/lazy_submenu_button.dart",
-          "packages/otzaria_context_menu/lib/src/menu_keyboard.dart",
-          "packages/otzaria_context_menu/test/menu_keyboard_test.dart",
-          "test/core/external_uri_router_test.dart",
-          "test/find_ref/find_ref_dialog_view_test.dart",
-          "test/library_update/library_update_bloc_test.dart",
-          "test/library_update/library_update_repository_test.dart",
-          "test/text_book/view/commentary_list_compact_toolbar_test.dart",
-          "test/text_book/view/commentary_panel_compact_spacing_test.dart",
-          "test/widgets/app_context_menu_keyboard_test.dart",
-          "test/widgets/commentary/links_list_view_compact_density_test.dart",
-          "tool/ui_lint/baseline.json"
         ]
       },
       {
@@ -12501,47 +12524,6 @@
         ]
       },
       {
-        "number": 5691,
-        "title": "תיקון issue #4394 — אפשרות להציג את ציוני המפרשים כבדפוס",
-        "head": "c4efbed0e49fcf365e6387e70933a1936d1a53a7",
-        "baseSha": "b68601ad509f02b9e6e74595db482cd6430c9abe",
-        "files": [
-          "lib/book_common/utils/link_anchor_markers.dart",
-          "lib/book_common/utils/link_anchor_variants.dart",
-          "lib/settings/l10n/settings_catalogs.g.dart",
-          "lib/settings/l10n/settings_en.arb",
-          "lib/settings/tabs/text_display_settings_section.dart",
-          "lib/text_book/bloc/text_book_bloc.dart",
-          "lib/text_book/view/combined_view/combined_book_screen.dart",
-          "lib/text_book/view/commentary_list_items.dart",
-          "lib/text_book/view/page_shape/simple_text_viewer.dart",
-          "lib/text_display/models/text_display_profile.dart",
-          "lib/text_display/text_display_resolver.dart",
-          "lib/text_display/view/text_display_profile_editor.dart",
-          "test/book_common/utils/link_anchor_variants_test.dart",
-          "test/book_common/utils/print_like_anchor_markers_test.dart",
-          "test/widgets/smart_text/anchor_marker_display_contract_test.dart"
-        ]
-      },
-      {
-        "number": 5688,
-        "title": "תיקון issue #2835 — חץ לפתיחת המפרשים שמתחת לפסקה, ואפשרות לכבות פתיחה בלחיצה על הטקסט",
-        "head": "3cbbe111f391293a8bc0422a0f215d17f7be856e",
-        "baseSha": "4fe1973a4ae098d03b6b3eb8b080b2b0915ee8d7",
-        "files": [
-          "lib/settings/engine/settings_bloc.dart",
-          "lib/settings/engine/settings_event.dart",
-          "lib/settings/engine/settings_repository.dart",
-          "lib/settings/engine/settings_state.dart",
-          "lib/settings/l10n/settings_catalogs.g.dart",
-          "lib/settings/l10n/settings_en.arb",
-          "lib/settings/tabs/design_settings_tab.dart",
-          "lib/text_book/view/combined_view/combined_book_screen.dart",
-          "test/text_book/view/combined_view/commentary_toggle_chevron_test.dart",
-          "test/unit/mocks/mock_settings_repository.mocks.dart"
-        ]
-      },
-      {
         "number": 5676,
         "title": "תיקון issue #4389 — הסתרת \"ציוני המפרשים\" מסתירה גם את ציוני הערות השוליים",
         "head": "56420a954756b84a7fdf710f2f7a9f9b459bb9c4",
@@ -12966,10 +12948,11 @@
       {
         "number": 6273,
         "title": "מפרשים מתחת: מעבר למפרש שנבחר בתפריט הפסקה (#1172)",
-        "head": "c888dd6beba13dd4566e2f39d7f78ab94e981594",
+        "head": "1eba334eb304a078e45a40e0e01d66f6e22a0f8b",
         "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
         "files": [
           "docs/plugin-sdk/spec.json",
+          "lib/app_scope/external_activation_service.dart",
           "lib/core/portable_paths.dart",
           "lib/settings/engine/settings_repository.dart",
           "lib/text_book/bloc/text_book_bloc.dart",
@@ -12978,6 +12961,7 @@
           "lib/text_book/utils/toc_section_range.dart",
           "lib/text_book/view/combined_view/combined_book_screen.dart",
           "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "test/app_scope/external_activation_service_test.dart",
           "test/attached_libraries/attached_library_portability_test.dart",
           "test/navigation/main_window_attached_book_reveal_test.dart",
           "test/plugins/bridge/plugin_semantic_bridge_test.dart",
@@ -12993,8 +12977,8 @@
       {
         "number": 6276,
         "title": "ספרייה: פתיחת ספר בכרטיסייה חדשה ברקע (#4035)",
-        "head": "a9db4f36f8a03f12d8b7b67704c54f03d9d0d9b1",
-        "baseSha": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+        "head": "8bf47a0cdeb00f018a1de26a2336066694728938",
+        "baseSha": "0fc91695d390228dda7ce59f07a1f3144c5a4c17",
         "files": [
           "docs/screenshots/issue-4035/after-grid.png",
           "docs/screenshots/issue-4035/after-list.png",
@@ -13005,6 +12989,7 @@
           "lib/settings/l10n/settings_en.arb",
           "lib/utils/navigation/book_open_coordinator.dart",
           "lib/utils/navigation/talmud_bavli_open_format.dart",
+          "test/library/view/library_book_plugin_menu_test.dart",
           "test/library/view/library_multi_select_open_test.dart",
           "test/utils/navigation/book_open_coordinator_batch_test.dart",
           "test/utils/talmud_bavli_library_open_test.dart"
@@ -13013,12 +12998,14 @@
       {
         "number": 6278,
         "title": "מסדים ניידים: שחזור שורש זמני וסנכרון מפרט התוספים (#6158)",
-        "head": "c7f082408f1a59c47b8314d19c4d2db109053fb4",
+        "head": "dca4cd1925d70b2916a6046373d7be50bb09dd65",
         "baseSha": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
         "files": [
           "docs/plugin-sdk/spec.json",
+          "lib/app_scope/external_activation_service.dart",
           "lib/core/portable_paths.dart",
           "lib/settings/engine/settings_repository.dart",
+          "test/app_scope/external_activation_service_test.dart",
           "test/attached_libraries/attached_library_portability_test.dart",
           "test/navigation/main_window_attached_book_reveal_test.dart",
           "test/settings/engine/settings_repository_all_keys_test.dart"
@@ -13099,6 +13086,25 @@
           "test/settings/panels/hidden_books_panel_test.dart",
           "test/settings/services/backup_service_test.dart",
           "test/settings/tabs/search_exclusions_visual_test.dart"
+        ]
+      },
+      {
+        "number": 6289,
+        "title": "קורא: שחזור מצב חלונית המפרשים לכל כרטיסייה (#4560)",
+        "head": "ed99bb5314344977f0465b55e1d9766eb2a6ced1",
+        "baseSha": "4fcdcf90bf24924629bdc79cd6cc9f1e5364357e",
+        "files": [
+          "docs/screenshots/issue-4560/after.png",
+          "docs/screenshots/issue-4560/before.png",
+          "lib/tabs/models/text_tab.dart",
+          "lib/text_book/view/splited_view/splited_view_screen.dart",
+          "lib/text_book/view/strategies/split_view_strategy.dart",
+          "lib/text_book/view/strategies/text_book_view_strategy.dart",
+          "lib/text_book/view/text_book_scaffold.dart",
+          "lib/text_book/view/text_book_screen.dart",
+          "test/tabs/models/reading_snapshot_test.dart",
+          "test/text_book/view/splited_view_commentary_restore_test.dart",
+          "test/text_book/view/text_book_screen_actions_test.dart"
         ]
       }
     ],
