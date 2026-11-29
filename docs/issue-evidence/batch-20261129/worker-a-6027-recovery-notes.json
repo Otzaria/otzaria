@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 23:19:48 UTC",
+  "recorded_at": "2026-11-29 23:39:53 UTC",
   "status": "6298 Ready after final-head CI; 5272 full-source/ID/link/version regression WIP under review; then functional 5639 option and 4453.",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -4967,7 +4967,7 @@
     "pr": 6347,
     "url": "https://github.com/Otzaria/otzaria/pull/6347",
     "state": "open",
-    "draft": true,
+    "draft": false,
     "merged": false,
     "mergeable": true,
     "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -4975,7 +4975,7 @@
     "labels": [
       "run-ci"
     ],
-    "updated_at": "2026-11-29 22:06:39 UTC",
+    "updated_at": "2026-11-29T23:20:59Z",
     "featureFiles": [
       {
         "path": "lib/settings/services/safer_pdf_export_repository.dart",
@@ -5271,7 +5271,7 @@
         "Other hunks reviewed; generated catalogs require preservation/regeneration when combined."
       ]
     },
-    "next": "Retain Draft until the explicit maintainer merge-tree and visual/manual requirements are satisfied or updated.",
+    "next": "Await maintainer review; no merge authorized.",
     "ciRepair": {
       "firstHead": "f81fb80ce32174b866bfde8478a2ec41cc4fbc20",
       "status": "published_fix_then_external_test_only_update_preserved",
@@ -5331,8 +5331,8 @@
         "id": 46315721342,
         "name": "Apple native smoke (WebView and installed PDF)",
         "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
-        "status": "pending",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 46315721321,
@@ -5352,8 +5352,8 @@
         "id": 46315721317,
         "name": "Signing Guard",
         "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
-        "status": "in_progress",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 46315721333,
@@ -5366,64 +5366,64 @@
         "id": 46315721468,
         "name": "Signing Native Smoke",
         "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
-        "status": "queued",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 46315721360,
         "name": "Signing Real Artifacts Smoke",
         "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
-        "status": "queued",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 46315721417,
         "name": "Reporting QA",
         "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
-        "status": "in_progress",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 46315721341,
         "name": "Installed plugin resource scenario",
         "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
-        "status": "queued",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 46315721343,
         "name": "Installed plugin resource scenario (Linux WPE)",
         "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
-        "status": "queued",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 46315721332,
         "name": "Flutter Tests",
         "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
-        "status": "queued",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 46315721377,
         "name": "PDF file export (Windows and macOS)",
         "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
-        "status": "in_progress",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 46315721402,
         "name": "Windows WebView2 Smoke",
         "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
-        "status": "queued",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 46315721337,
         "name": "Installed plugin Android lifecycle and PDF runtime",
         "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
-        "status": "queued",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 46315718878,
@@ -5433,7 +5433,7 @@
         "conclusion": "success"
       }
     ],
-    "status": "draft_ci_green_explicit_qa_hold",
+    "status": "ready_ci_green_external_qa_evidence",
     "preparedCases": 74,
     "review": "C reviewed external async/UiSnack cleanup clean; A checked FilePicker platform and Darwin channel signatures at pinned defe2a7000 source. No local run.",
     "passedCurrentHead": [
@@ -5587,16 +5587,12 @@
         "skipped": 1,
         "formatChanged": 0
       },
-      "pending": {
-        "workflow": 46315721342,
-        "job": 141513447400,
-        "name": "Native Apple app / macos"
-      },
+      "pending": null,
       "localExecution": false
     },
     "finalCI": {
       "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
-      "status": "draft_ci_green_explicit_qa_hold",
+      "status": "ready_ci_green_external_qa_evidence",
       "verifiedAt": "2026-11-29 23:19:48 UTC",
       "workflows": 15,
       "checkRuns": {
@@ -5627,8 +5623,18 @@
           2788
         ],
         "visual": "Before/after screenshots or manual UI validation",
-        "satisfied": false
+        "satisfied": true,
+        "satisfiedBy": "External QA body: five git merge-tree comparisons and manual review of six Flutter dialog renders."
       }
+    },
+    "externalQA": {
+      "source": "https://github.com/Otzaria/otzaria/pull/6347",
+      "reportedAt": "2026-11-29T23:20:59Z",
+      "sourceHead": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+      "attribution": "Externally supplied PR body; not executed by worker A or root.",
+      "readyEvent": 37641196226,
+      "readyAt": "2026-11-29T23:20:59Z",
+      "section": "### השלמת שער QA לפני Ready\n\nהושלמו הדרישות בתגובת [QA של המתחזק](https://github.com/Otzaria/otzaria/pull/6347#issuecomment-7262988862) על `2501d1f9f4b9d41f37472ea6d4d4d60665c935e4`, ללא שינוי נוסף בקוד.\n\n#### בדיקות מיזוג מול הראשים החיים\n\nהורץ `git merge-tree --write-tree` עם בסיס משותף מאומת לכל ענף, וגם מול בסיס התמיכה `342bcc36` כדי להבחין בין התנגשות התכונה לבין התנגשות שכבר קיימת בבסיס.\n\n| PR וראש שנבדק | תוצאה והטיפול הנדרש בשילוב |\n| --- | --- |\n| #6282 — `53d025ce15e793e947739d274bdf22a0e0fe3b18` | שני קבצים בקונפליקט; אחד כבר מתנגש בבסיס. ההתנגשות החדשה היא בתנאי השחזור ב־`backup_service.dart`: לשמר את דילוג `isNonSettingKey`, את החרגת `keyProtectedModePdfExportFolders` ואת ביטול הרשאות ה־PDF לפני שינוי hash. לצד זאת יש לשמר את שחזור הספריות המצורפות והרענון שמוסיף #6282, ולא להחזיר את דילוג הספריות של הבסיס. |\n| #6220 — `81166ce401cfc3b09c2e8689f7a2756aa01c939b` | התנגשות אחת חדשה ב־`settings_messages.dart`: לשמור יחד את `perBookSettingsSaveError` ואת `saferPdfFoldersFailed`; אלו קבועות שונות. |\n| #5740 — `08880e14e2c7bc7937e4bc5b66c2a94369f670c3` | 25 קבצים מתנגשים, אותם 25 גם מול בסיס התמיכה. אין קובץ קונפליקט חדש עקב תכונת תיקיות ה־PDF. השילוב הרחב עדיין דורש פתרון של התנגשויות הבסיס ושימור קטלוגי התרגום. |\n| #3036 — `b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af` | 30 קבצים מתנגשים, אותם 30 גם מול בסיס התמיכה. אין קובץ קונפליקט חדש עקב התכונה; אין כאן טענה שהענפים הרחבים כבר שולבו ונבדקו יחד. |\n| #2788 — `e69610553b363666bd3f1df94f4bee74586406e2` | מיזוג מכני נקי; עץ תוצאה `4493747932e284fbbd76ab85b835c38745ee1e66`. |\n\n#### אימות חזותי מפורש\n\nבוצעה בדיקה חזותית ידנית של שישה רינדורים של **קוד הדיאלוג מן הראש המפורסם**, ברוחבים 360×800 ו־1440×800, בעברית RTL, קנה מידה 1.3, ובערכות בהיר/כהה/לבן. הרינדורים נוצרו ב־Flutter עם גופני האפליקציה מתוך fixture הפריסה הקיים; לא שונה קוד ייצור. נבדקו הכותרת, טקסט ההסבר, נתיב ארוך בכיוון LTR עם קיטוע מתוכנן לשתי שורות, כפתור ביטול האישור ושתי פעולות התחתית. בכל שש התמונות התוכן קריא, הפעולות בתוך גבולות החלון, ואין חפיפה או גלישה. שש בדיקות הפריסה/סגירה ששימשו ללכידה עברו; ה־fixture הזמני הוסר ועץ העבודה חזר נקי.\n\nזהו אימות חזותי של חלונית Flutter, ולא טענה להרצה ידנית של בורר המערכת בכל מערכת הפעלה או להשוואת תמונות לגרסה הקודמת. חוזי בורר המערכת, אישור/ביטול, marker, מקלדת ו־mounted נבדקו בנפרד בבדיקות האינטראקציה וב־CI המתועדים לעיל.\n\nבאימות האחרון כל **15 ה־workflows** הושלמו בהצלחה. 60 ה־check-runs כוללים 57 הצלחות ושלושה דילוגים מותנים צפויים; אין בדיקה כושלת או ממתינה. הראש נקרא שוב לפני המעבר לסקירה.\n"
     }
   },
   "engine_6351": {
@@ -5660,5 +5666,43 @@
       }
     },
     "next": "Engine write authorization is required before publication and execution in its existing CI. Continue other eligible issues."
+  },
+  "active_4449": {
+    "issue": 4449,
+    "branch": "codex/wip-4449-library-bookshelf",
+    "head": "137ae394177366fe1762fecd571263627e8de340",
+    "baseSupport": "f4bdfd8e353acaed169c5227c33b07343750d637",
+    "tree": "e5b5afbfac02fe69d2b6fa7fb79511676dce7250",
+    "status": "wip_backed_up_reviews_in_progress_no_pr",
+    "paths": [
+      "lib/library/view/grid_items.dart",
+      "lib/library/view/library_browser.dart",
+      "lib/library/view/widgets/book_spine_content.dart",
+      "lib/settings/l10n/settings_catalogs.g.dart",
+      "lib/settings/l10n/settings_en.arb",
+      "lib/settings/panels/library_settings_panel.dart",
+      "test/library/view/library_bookshelf_layout_test.dart",
+      "test/library/view/library_bookshelf_test.dart",
+      "test/library/view/library_multi_select_open_test.dart",
+      "test/settings/library_settings_search_test.dart",
+      "test/settings/panels/library_settings_panel_test.dart",
+      "test/settings/services/backup_appearance_roundtrip_test.dart"
+    ],
+    "scope": "Optional bookshelf mode in existing libraryViewMode setting; AppCard/source/actions/preview/selection retained, rotated book title and separate category/book grid columns.",
+    "preparedTests": "7 new grid geometry cases;17 new widget cases;3 settings/persistence/search cases;1 same-browser mode-change regression; existing multi-select/open regression matrix extended to bookshelf.",
+    "reviews": {
+      "B": "Settings panel and3catalog keys clean static review on d5e876a6;3settings tests pending.",
+      "C": "Geometry/RTL/anchors clean; identified stale inner BlocBuilder mode. Fixed in137ae394 with same-browser regression. Fixtures/delta pending."
+    },
+    "execution": "No local Flutter/Dart/formatter or manual UI execution. Existing CI will validate after Draft.",
+    "ownership": {
+      "account": "yom-chadash",
+      "claimedAt": "2026-11-29T23:17:19Z"
+    }
+  },
+  "additional_preflight6364": {
+    "issue": 6364,
+    "status": "queued_after_4449_publication",
+    "reason": "New download failure; inspect specific stage and existing coverage before duplicate fix."
   }
 }
