@@ -1,7 +1,9 @@
 import 'package:otzaria/data/book_identity.dart';
+
 import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:io';
+
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -20,6 +22,7 @@ import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/models/library_match_filter.dart';
 import 'package:otzaria/library/models/library_navigation_history.dart';
+import 'package:otzaria/library/models/library_search_scope.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/migration/sync/file_sync_service.dart';
@@ -63,6 +66,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         searchQuery: null,
         clearAuthorFilter: true,
         selectedTopics: null,
+        searchScope: const LibrarySearchScope(),
         changedHebrewBooksPath: changedHebrewBooksPath,
       ),
     );
@@ -105,6 +109,8 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     on<SelectTopics>(_onSelectTopics);
     on<SelectMatchFilters>(_onSelectMatchFilters);
     on<ShowAuthorBooks>(_onShowAuthorBooks);
+    on<SelectSearchAuthor>(_onSelectSearchAuthor);
+    on<SelectSearchCategory>(_onSelectSearchCategory);
     on<UpdateSearchQuery>(_onUpdateSearchQuery);
     on<SelectBookForPreview>(_onSelectBookForPreview);
     on<SelectCategoryForPreview>(_onSelectCategoryForPreview);
@@ -698,6 +704,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         searchQuery: null,
         searchResults: null,
         clearAuthorFilter: true,
+        searchScope: const LibrarySearchScope(),
         isSearching: false,
         selectedTopics: null,
         previewCategory: category,
@@ -754,6 +761,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         searchQuery: null,
         searchResults: null,
         clearAuthorFilter: true,
+        searchScope: const LibrarySearchScope(),
         isSearching: false,
         selectedTopics: null,
         previewCategory: parent,
@@ -768,6 +776,9 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     emit(
       state.copyWith(
         searchQuery: event.query,
+        searchScope: event.query.trim().isEmpty
+            ? const LibrarySearchScope()
+            : null,
         selectedMatchFilters: event.query == state.searchQuery
             ? null
             : const {},
@@ -788,6 +799,9 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         state.copyWith(
           searchResults: null,
           clearAuthorFilter: true,
+          searchScope: (state.searchQuery?.trim().isEmpty ?? true)
+              ? const LibrarySearchScope()
+              : null,
           isSearching: false,
           previewCategory: state.searchResults == null
               ? null
@@ -904,7 +918,13 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
     final library = state.library;
     _searchGeneration++;
     if (author.isEmpty || library == null) {
-      emit(state.copyWith(clearAuthorFilter: true, isSearching: false));
+      emit(
+        state.copyWith(
+          clearAuthorFilter: true,
+          searchScope: const LibrarySearchScope(),
+          isSearching: false,
+        ),
+      );
       return;
     }
     final books = _booksByAuthor(library, author);
@@ -914,6 +934,7 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         searchResults: books,
         searchCategoryResults: const [],
         authorFilter: author,
+        searchScope: const LibrarySearchScope(),
         selectedTopics: const [],
         selectedMatchFilters: const {},
         isSearching: false,
@@ -931,6 +952,29 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         ),
       )
       .toList();
+
+  void _onSelectSearchAuthor(
+    SelectSearchAuthor event,
+    Emitter<LibraryState> emit,
+  ) => _emitSearchScope(emit, state.searchScope.withAuthor(event.author));
+
+  void _onSelectSearchCategory(
+    SelectSearchCategory event,
+    Emitter<LibraryState> emit,
+  ) => _emitSearchScope(emit, state.searchScope.withCategory(event.category));
+
+  void _emitSearchScope(
+    Emitter<LibraryState> emit,
+    LibrarySearchScope scope,
+  ) => _emitSearchPreview(
+    emit,
+    state.copyWith(
+      searchScope: scope,
+      searchResults: state.searchResults,
+      searchCategoryResults: state.searchCategoryResults,
+    ),
+    keepPreview: true,
+  );
 
   void _onSelectTopics(
     SelectTopics event,
@@ -994,11 +1038,15 @@ class LibraryBloc extends Bloc<LibraryEvent, LibraryState> {
         searchCategoryResults: next.searchCategoryResults,
         previewBook: preview,
         clearPreviewBook:
-            results != null &&
-            previous != null &&
-            preview == null &&
-            (next.selectedMatchFilters.isNotEmpty ||
-                (next.selectedTopics?.isNotEmpty ?? false)),
+            (results != null &&
+                previous != null &&
+                preview == null &&
+                (next.searchScope.isActive ||
+                    next.selectedMatchFilters.isNotEmpty ||
+                    (next.selectedTopics?.isNotEmpty ?? false))) ||
+            (preview == null &&
+                next.previewCategory != null &&
+                !next.searchScope.matchesCategory(next.previewCategory!)),
       ),
     );
   }

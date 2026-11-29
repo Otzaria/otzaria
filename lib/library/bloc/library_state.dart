@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/library/models/library_match_filter.dart';
+import 'package:otzaria/library/models/library_search_scope.dart';
 
 class LibraryState extends Equatable {
   final Library? library;
@@ -21,6 +22,7 @@ class LibraryState extends Equatable {
 
   /// המחבר שספריו מוצגים במקום תוצאות החיפוש ([ShowAuthorBooks]).
   final String? authorFilter;
+  final LibrarySearchScope searchScope;
   final List<String>? selectedTopics;
   final Set<LibraryMatchFilter> selectedMatchFilters;
   final Book? previewBook;
@@ -63,6 +65,7 @@ class LibraryState extends Equatable {
     this.searchMatchKinds,
     this.searchQuery,
     this.authorFilter,
+    this.searchScope = const LibrarySearchScope(),
     this.selectedTopics,
     this.selectedMatchFilters = const {},
     this.previewBook,
@@ -79,6 +82,7 @@ class LibraryState extends Equatable {
 
   /// התאמה לסינון הפעיל בתוצאות, בתצוגה המקדימה ובפתיחה מהמקלדת.
   bool matchesSearchBook(Book book) {
+    if (!searchScope.matchesBook(book)) return false;
     if (!LibraryMatchFilter.showsBook(
       selectedMatchFilters,
       searchMatchKinds?[book] ?? 0,
@@ -295,6 +299,7 @@ class LibraryState extends Equatable {
     String? searchQuery,
     String? authorFilter,
     bool clearAuthorFilter = false,
+    LibrarySearchScope? searchScope,
     List<String>? selectedTopics,
     Set<LibraryMatchFilter>? selectedMatchFilters,
     Book? previewBook,
@@ -327,6 +332,7 @@ class LibraryState extends Equatable {
           ? null
           : authorFilter ?? this.authorFilter,
       selectedTopics: selectedTopics ?? this.selectedTopics,
+      searchScope: searchScope ?? this.searchScope,
       selectedMatchFilters: selectedMatchFilters ?? this.selectedMatchFilters,
       previewBook: clearPreviewBook || previewCategory != null
           ? null
@@ -356,6 +362,7 @@ class LibraryState extends Equatable {
     searchMatchKinds,
     searchQuery,
     authorFilter,
+    searchScope,
     selectedTopics,
     selectedMatchFilters,
     previewBook,
