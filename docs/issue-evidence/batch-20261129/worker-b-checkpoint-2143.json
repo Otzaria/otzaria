@@ -1,0 +1,238 @@
+{
+  "saved_at": "2026-11-29 21:42:06 UTC",
+  "previous_checkpoint": "docs/issue-evidence/batch-20261129/worker-b-checkpoint-2107.json",
+  "executor": "unavailable; no repeated probe and no claim of local execution",
+  "completed_recent": [
+    {
+      "pr": 6326,
+      "issue": 4614,
+      "status": "Ready",
+      "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+      "checked_at": "2026-11-29 21:36:28 UTC",
+      "workflowCount": 15,
+      "checks": 64,
+      "success": 61,
+      "skipped": [
+        {
+          "name": "Native updater and download assistant (Linux)",
+          "suite": 125267566996
+        },
+        {
+          "name": "Native updater and download assistant (macOS)",
+          "suite": 125267566996
+        },
+        {
+          "name": "Rerun gated workflows",
+          "suite": 125267562186
+        }
+      ],
+      "tests": [
+        {
+          "count": 15,
+          "path": "test/reports/link_target_report_dialog_test.dart",
+          "job": 141491942265
+        },
+        {
+          "count": 13,
+          "path": "test/text_book/utils/link_target_report_context_test.dart",
+          "job": 141491942244
+        },
+        {
+          "count": 3,
+          "path": "test/pdf_book/pdf_link_report_source_test.dart",
+          "job": 141491942246
+        }
+      ],
+      "diagnostics": {
+        "android": 4,
+        "ios": 4
+      },
+      "runs": [
+        {
+          "id": 46309323593,
+          "name": "Signing Guard",
+          "event": "pull_request",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46309323498,
+          "name": "Lockfile Guard",
+          "event": "pull_request",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46309323639,
+          "name": "Goldens Guard",
+          "event": "pull_request",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46309323533,
+          "name": "UI Baseline Guard",
+          "event": "pull_request",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46309323523,
+          "name": "Signing Real Artifacts Smoke",
+          "event": "pull_request",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46309323489,
+          "name": "Signing Native Smoke",
+          "event": "pull_request",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46309323495,
+          "name": "Reporting QA",
+          "event": "pull_request",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46309323626,
+          "name": "Installed plugin Android lifecycle and PDF runtime",
+          "event": "pull_request",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46309323502,
+          "name": "Windows WebView2 Smoke",
+          "event": "pull_request",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46309323504,
+          "name": "Performance probe tools",
+          "event": "pull_request",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46309323563,
+          "name": "Flutter Tests",
+          "event": "pull_request",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46309323462,
+          "name": "Installed plugin resource scenario",
+          "event": "pull_request",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46309323448,
+          "name": "Apple native smoke (WebView and installed PDF)",
+          "event": "pull_request",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46309323612,
+          "name": "Installed plugin resource scenario (Linux WPE)",
+          "event": "pull_request",
+          "attempt": 1,
+          "conclusion": "success"
+        },
+        {
+          "id": 46309321947,
+          "name": "PR labels",
+          "event": "pull_request_target",
+          "attempt": 1,
+          "conclusion": "success"
+        }
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6326",
+      "limitation": "Earlier iOS timeout cause remains unknown; diagnostic-only changes."
+    }
+  ],
+  "active": [
+    {
+      "pr": 6341,
+      "issue": 6318,
+      "status": "Draft; six test-only fixes published; fresh CI required",
+      "head": "b7b7030e5239ad278f30a6ff86b87009f6b4447d",
+      "preserved_external_head": "fbf885e1c112493b8fd7c0bd363163c51a401a8b",
+      "reviewer": "worker_c",
+      "fixes": [
+        {
+          "commit": "38197cec1a44f2e5173fb44b31976253967bb2f4",
+          "scope": "single TabsBloc ownership in 4 fixtures; keep unowned replacement cleanup; all 91 existing expectations unchanged"
+        },
+        {
+          "commit": "0c8c0fc2a31ddb27f205b8054cc7c8a8138b3e2b",
+          "scope": "persist a real multiple-commentator selection and assert live selectedCommentatorsOverride"
+        },
+        {
+          "commit": "f4bdfd8e353acaed169c5227c33b07343750d637",
+          "scope": "test-only onDone barriers for plugin reload/groups, controlled SQLite reload pause, strict cleanup unchanged"
+        }
+      ],
+      "local_execution": false
+    }
+  ],
+  "wip": [
+    {
+      "issue": 4250,
+      "head": "08e9f7423aa15c56dbf51364c3203c510fb41432",
+      "branch": "codex/4250-link-suggestions-wip",
+      "scope": "official main text selection -> existing free-text report/drafts/queue; explicit blank proposed target; frozen source; no automatic link modification",
+      "production_files": 7,
+      "tests": "not yet written",
+      "review": "worker_a reading production",
+      "assignee": "yom-chadash",
+      "claimed_at": "2026-11-29 21:05:27 UTC",
+      "pr": null
+    }
+  ],
+  "independent_support": [
+    {
+      "head": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
+      "branch": "codex/ci-shared-diagnostics-20261129",
+      "parents": [
+        "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+        "aa5ad894296557574e5f8a92bb90ddc40b5f80a6",
+        "d5e7ddb6e6a54df6ecdbc87444c676eda9e90f25"
+      ],
+      "files_vs_dev": 27,
+      "identity_review": "root independently verified 23+2+2 exact blobs; no feature",
+      "validation": "8 diagnostic tests passed on a701630b; not a separate run of this support head"
+    },
+    {
+      "head": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "branch": "codex/ci-plugin-groups-handler-drain-20261129",
+      "parent": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
+      "files": 1,
+      "reviewer": "worker_c",
+      "validation": "static only; included in current 6341 CI"
+    }
+  ],
+  "next": [
+    "finish exact-head CI6341",
+    "complete4250 tests/review/live coverage and Draft",
+    "6033",
+    "6046",
+    "4394",
+    "6158 folders follow-up",
+    "5619/6129 evidence-based measurement",
+    "6342/6343 plugin preflight"
+  ],
+  "coverage_notes": [
+    "5781 external6336 requires scope verification before future work",
+    "1535 closed by maintainer as completed via F5; no button alternative",
+    "root21:37:29 map97 heads: no open PR overlaps plugin_system_database_groups_test.dart"
+  ],
+  "unchanged_queue_reference": "previous checkpoint and parent recovery-ledger"
+}
