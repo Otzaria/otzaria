@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 10:21:45 UTC",
+  "recorded_at": "2026-11-29 10:40:50 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -60,6 +60,153 @@
     1172
   ],
   "outcomes": {
+    "1172": {
+      "status": "partially_covered_narrow_followup_candidate",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/1172#issuecomment-7247392295",
+      "finding": "4860 merged context-menu navigation for side commentary and page shape. Remaining explicit research gap is commentary below: callback null, need route to exact source-line card after build without changing selection, with same-commentator/two-paragraph regression. Optional separate jump action in filter list is different UI scope. Check overlap with 6223 before implementing."
+    },
+    "1618": {
+      "status": "maintainer_product_decision_pending",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/1618#issuecomment-6604145099",
+      "finding": "Maintainer deferred decision until after v1, no later approval. Export/print scope must define loaded versus all paginated matches, preserve query/filter/order and per-book printing protection. Do not present state.results as complete search export."
+    },
+    "1692": {
+      "status": "partially_completed_refactor_with_existing_contributor_ownership",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/1692#issuecomment-7033426001",
+      "finding": "Calendar separation, lockfile guard, shared in-book search settings/engine calls and commentary components already done; remaining wholeWord/carriedInQuery transition duplication may permit focused follow-up. Latest maintainer directly asks original contributor for progress; large file split under DD-30 and active database/provider PRs need coordination. Do not claim umbrella fixed or repeat completed refactors."
+    },
+    "2172": {
+      "status": "awaiting_measured_reproduction",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/2172#issuecomment-6604559236",
+      "finding": "Original forum clarifies navigation eventually happens after minutes; arrows update selection/scroll without rerunning search. Exact book/type, query/mode and whether highlight or scrolling stalls remain absent. Need diagnostic trace to identify blocking operation; do not add speculative debounces or delays."
+    },
+    "2438": {
+      "status": "requires_sync_product_contract",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/2438#issuecomment-6604950033",
+      "finding": "Existing import intentionally skips common workspace ids and cross-device general preferences; not continuous multi-user sync. Need clarify same person/multiple Windows accounts/devices versus sharing among people, shared data, version/conflict policy and machine-local paths. Do not overwrite import semantics to impersonate synchronization."
+    },
+    "2493": {
+      "status": "awaiting_concrete_query_and_click_target",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/2493#issuecomment-7133249279",
+      "finding": "Research distinguishes expanding an arrow (no query change) from selecting a book/category (new scoped semantic search, may produce new ranking). Report never supplies query, target or distinction despite follow-up. No evidence to change retrieval policy."
+    },
+    "2553": {
+      "status": "needs_current_reproduction_after_existing_fix",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/2553#issuecomment-6979181522",
+      "finding": "Updated research disproves old unconditional-spinner diagnosis: completed empty commentary load already returns EmptyState, spinner requires not loaded. Exact book, location and reader mode were requested but absent. Verify current branch before deciding whether any remaining bug exists."
+    },
+    "2817": {
+      "status": "maintainer_deferred",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/2817#issuecomment-7200933414",
+      "finding": "Latest maintainer response on 26 November explicitly says not now to the concrete TOC new-tab/window proposal. Do not implement despite technically defined AddTab/WindowOpener paths."
+    },
+    "2846": {
+      "status": "candidate_requires_plugin_and_file_open_contract",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/2846#issuecomment-6606098203",
+      "finding": "Existing host file picker/openBookFile token permission is not Windows DOCX association routing. Feature needs manifest supported extensions, explicit user handler choice, host-to-plugin open-document event, token reuse, cold/running app routing, and actual plugin implementation; no concrete failure in current path identified."
+    },
+    "2877": {
+      "status": "candidate_requires_curated_data_location_and_identity_mapping",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/2877#issuecomment-7247020873",
+      "finding": "New editor clarification says an existing full curated author list used by the plugin השמועה ממקורה contains names, father, aliases, blessings and years. Biography support already merged via 5259, but catalog names differ. Need locate that real dataset and explicit identity mapping; do not generate names or conflate author label with biography."
+    },
+    "2965": {
+      "status": "maintainer_deferred",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/2965#issuecomment-6335513900",
+      "finding": "Maintainer explicitly says not to implement now; research repeats deferral. No change to hover-preview policy or new PR."
+    },
+    "3200": {
+      "status": "research_admin_authorized_safer_pdf_export",
+      "issue": "https://github.com/Otzaria/otzaria/issues/3200",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/3200#issuecomment-6606991680",
+        "https://github.com/Otzaria/otzaria/issues/3200#issuecomment-6985670552"
+      ],
+      "finding": "Existing password protects both printing save and OS picker. Requested USBexport can use explicitadmin-enabled approved destinations and internal/direct writer while preserving default protection/bookexport restrictions.",
+      "next": "Inspect current Saferpolicy/authorizedroots/removable-drive API and overlap. Design optinadminpolicy + canonicalpath/symlink/disconnect/cancel tests; never remove password check globally. Printbasket remains separate. Not skipped for size."
+    },
+    "3435": {
+      "status": "blocked_word_focus_plugin_keyboard_reproduction",
+      "issue": "https://github.com/Otzaria/otzaria/issues/3435",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/3435#issuecomment-6608538394",
+        "https://github.com/Otzaria/otzaria/issues/3435#issuecomment-7133003690"
+      ],
+      "finding": "Word/Focus plugins are identified; Ctrl+digits bridge exists and prior54Nodecasespass. Exactpluginversion/editing-target/currentrecurrence unanswered aftertwo maintainerrequests. PluginpreventDefault ornativefocusremainhypotheses.",
+      "next": "Inspect named plugin code/version and trace realCtrl+digit before/afteroutsideclick. Do not override intentionallyhandledwebshortcuts globally."
+    },
+    "3500": {
+      "status": "blocked_intermittent_plugin_shortcut_trace",
+      "issue": "https://github.com/Otzaria/otzaria/issues/3500",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/3500#issuecomment-7246445322",
+      "finding": "Reporter already confirms personalbooks/plugins, clicking tabs did nothelp, no secondwindow. Current nativefocus bridge exists although3971closedunmerged; failure stage not identified. No text-reader initialization dependency.",
+      "next": "Need exact plugin/version and eventtrace keydown→hostshortcut→Flutter→routeguard on actualfailure. Do not ask alreadyanswered click/secondwindow questions or bypass modal guards."
+    },
+    "3671": {
+      "status": "research_complete_search_export_snapshot",
+      "issue": "https://github.com/Otzaria/otzaria/issues/3671",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/3671#issuecomment-6610036692",
+      "finding": "Copy-single exists; all-results requires complete paginated snapshot, not current state.results. Must include query/options/filter/order/grouping, cancellation and partial/truncated disclosure.",
+      "next": "Inspect live repository/engine snapshot API and plugins; define streaming TXT/copy collector with stable identity and >onepage regression, preserving copyformat. Not skipped for size."
+    },
+    "3855": {
+      "status": "research_optional_desktop_top_navigation",
+      "issue": "https://github.com/Otzaria/otzaria/issues/3855",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/3855#issuecomment-6610960717",
+      "finding": "Requested optional top navigation can reuse _onNavTap but must preserve active marker, pinnedtools, overflow and window drag region; verticaltabs currently coexist withrail. No reproducedbugclaim.",
+      "next": "Read current titlebar/mainwindow/design DD and5740 overlap; implement optional setting with zero side-rail width, focus/state and narrow overflow tests if still absent. Not skipped for size."
+    },
+    "4023": {
+      "status": "viable_exact_source_link_range_correction",
+      "issue": "https://github.com/Otzaria/otzaria/issues/4023",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/4023#issuecomment-7245849064",
+      "finding": "Pinned source links4.csv row82157 incorrectly maps RambanShabbat141b:2 toShabbat141b:16. Exact intended target141b:28–142a:1 and two actuallineindices3624/3626 verified in research. App already reads link_coverage.",
+      "next": "Inspect generator source-correction contract/currentPRs; guard exact source pair/type, replace with range, verify real import endpoints/coverage across heading, inverse lookup and unchanged paragraphIDs. No renderer widening or text move."
+    },
+    "4130": {
+      "status": "blocked_missing_scroll_input_reproduction",
+      "issue": "https://github.com/Otzaria/otzaria/issues/4130",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4130#issuecomment-6632141260",
+        "https://github.com/Otzaria/otzaria/issues/4130#issuecomment-7133018220"
+      ],
+      "finding": "Prior measured comparison did not reproduce wheel-distance regression; known touchpad-over-scrollbar fix already present. Track click/drag/held-arrow are different established paths. Two maintainer clarification requests unanswered.",
+      "next": "Need actual input/device/location/book/view and priorversion before choosing handler; do not change scroll distance globally."
+    },
+    "4172": {
+      "status": "viable_editor_approved_category_description",
+      "issue": "https://github.com/Otzaria/otzaria/issues/4172",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/4172#issuecomment-6798038883",
+      "finding": "Editor explicitly specifies new description for דרשות ודרושים: דרשות ודרושים על סדר המקרא. Current source and owning repo/coverage still need verification.",
+      "next": "Find authoritative category metadata and persistent generation input; compare current wording and existing PRs, preserve identity/order."
+    },
+    "4262": {
+      "status": "blocked_missing_shift_target_and_keyboard_input",
+      "issue": "https://github.com/Otzaria/otzaria/issues/4262",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/4262#issuecomment-7003791661",
+      "finding": "Report says lower navigation/search-result movement jumps left but does not identify whole window/text/commentary pane or key. Maintainer already requested exact moved region, keys and self-recovery; no answer. Private report not accessible here.",
+      "next": "Use existing private diagnostic report with authorized access or exact reproducer; no speculative focus/scroll fix."
+    },
+    "4346": {
+      "status": "research_external_hebrewbooks_search_provider",
+      "issue": "https://github.com/Otzaria/otzaria/issues/4346",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/4346#issuecomment-6927092522",
+      "finding": "Existing provider plugin API can merge external results, but framework alone does not prove requested search across online HebrewBooks exists. Local downloaded folder catalog is a different capability.",
+      "next": "Inspect actual HebrewBooks provider/plugin implementation, permissions, enabled state and remote query contract; do not declare request solved merely by generic provider support."
+    },
+    "4449": {
+      "status": "research_optional_bookshelf_view",
+      "issue": "https://github.com/Otzaria/otzaria/issues/4449",
+      "finding": "Concrete optional bookshelf/spines view requested, perhaps Bavli first; maintainer says interesting, no technical audit. Do not replace existing default grid.",
+      "next": "Inspect library view mode architecture and approved design tokens; define bounded optional spine layout and keyboard/accessibility path without new unapproved design constants. Not skipped for feature size."
+    },
+    "4453": {
+      "status": "viable_personal_bookmarks_navigation_tab",
+      "issue": "https://github.com/Otzaria/otzaria/issues/4453",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/4453#issuecomment-7247195819",
+      "finding": "Existing per-book BookmarkView and editable descriptions provide records; missing reader navigation tab. Reuse exact identity and ensure embedded action does not pop parent route. New hierarchical personal TOC is separate.",
+      "next": "Inspect tab controller/focus and BookmarkView navigation callback; create narrow tab if current code still lacks it, with same-title books and reload/narrow tests."
+    },
     "4498": {
       "status": "known_query_requires_post_fix_performance_measurement",
       "issue": "https://github.com/Otzaria/otzaria/issues/4498",
