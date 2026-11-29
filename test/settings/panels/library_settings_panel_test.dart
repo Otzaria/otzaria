@@ -94,7 +94,6 @@ void main() {
   Future<void> setHebrewBooksPath(String path) =>
       Settings.setValue<String>(SettingsRepository.keyHebrewBooksPath, path);
 
-
   testWidgets('bookshelf is optional and persists through the existing setting', (
     tester,
   ) async {

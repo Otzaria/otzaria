@@ -22,5 +22,4 @@ void main() {
       expect(entry.matchScore(query), greaterThan(0), reason: query);
     }
   });
-
 }
