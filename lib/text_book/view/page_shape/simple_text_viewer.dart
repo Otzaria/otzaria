@@ -2319,7 +2319,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
           AppContextMenuEntry(
             label: 'הדפסת הבחירה',
             icon: FluentIcons.print_24_regular,
-            onTap: () => showSelectedTextPrintingScreen(context, printSelection),
+            onTap: () =>
+                showSelectedTextPrintingScreen(context, printSelection),
           ),
         );
       }

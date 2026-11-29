@@ -9,10 +9,11 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_print.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 
-String _plain(SelectedTextPrintRequest request) =>
-    html_parser.parseFragment(request.html).text!
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+String _plain(SelectedTextPrintRequest request) => html_parser
+    .parseFragment(request.html)
+    .text!
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
 
 SelectedTextPrintRequest? _capture(
   TextBookLoaded state,
@@ -149,43 +150,48 @@ void main() {
       expect(request.profile.removeNikud, isTrue);
       expect(request.profile.removePunctuation, isTrue);
       expect(
-        state.displayProfile(
-          target: TextTarget.body,
-          channel: TextChannel.copy,
-        ).removeNikud,
+        state
+            .displayProfile(
+              target: TextTarget.body,
+              channel: TextChannel.copy,
+            )
+            .removeNikud,
         isFalse,
       );
       expect(_plain(request), 'אָב,');
     });
   }
 
-  test('marker filtering uses the export channel and retains selected headings', () {
-    const shown = 'heading\none (א) two';
-    final markerAt = shown.indexOf('(א)');
-    final source = SourceSelection.strip(
-      shownText: shown,
-      lines: [
-        (
-          text: shown,
-          blockPrefixLength: 'heading\n'.length,
-          markers: [(markerAt, markerAt + 3)],
-          structural: [(0, 'heading\n'.length)],
+  test(
+    'marker filtering uses the export channel and retains selected headings',
+    () {
+      const shown = 'heading\none (א) two';
+      final markerAt = shown.indexOf('(א)');
+      final source = SourceSelection.strip(
+        shownText: shown,
+        lines: [
+          (
+            text: shown,
+            blockPrefixLength: 'heading\n'.length,
+            markers: [(markerAt, markerAt + 3)],
+            structural: [(0, 'heading\n'.length)],
+          ),
+        ],
+        startColumn: 0,
+      );
+      expect(source, isNotNull);
+      final request = _capture(
+        _state(
+          ['one two'],
+          export: const TextDisplayPatch(anchorMarkers: MarkVisibility.hide),
         ),
-      ],
-      startColumn: 0,
-    );
-    expect(source, isNotNull);
-    final request = _capture(
-      _state(
-        ['one two'],
-        export: const TextDisplayPatch(anchorMarkers: MarkVisibility.hide),
-      ),
-      shown,
-      source: source,
-    )!;
-    expect(_plain(request), 'heading one two');
-    expect(request.html, isNot(contains('(א)')));
-  });
+        shown,
+        source: source,
+      )!;
+      expect(_plain(request), 'heading one two');
+      expect(request.html, isNot(contains('(א)')));
+    },
+  );
 
   test('a selection consisting only of a hidden marker offers no action', () {
     final source = SourceSelection.strip(
@@ -246,7 +252,9 @@ void main() {
   });
 
   test('unknown or invalid source ranges fail closed for protected books', () {
-    final state = _state(['chosen'], protection: const BookProtection(level: 99));
+    final state = _state([
+      'chosen',
+    ], protection: const BookProtection(level: 99));
     for (final range in <(int?, int?)>[
       (null, null),
       (0, null),
@@ -264,25 +272,37 @@ void main() {
     }
   });
 
-  test('unrestricted books may print exact text without inferred source bounds', () {
-    final request = _capture(
-      _state(['source']),
-      'chosen',
-      start: null,
-      end: null,
-    )!;
-    expect(_plain(request), 'chosen');
-    expect(request.denialMessage, isNull);
-  });
+  test(
+    'unrestricted books may print exact text without inferred source bounds',
+    () {
+      final request = _capture(
+        _state(['source']),
+        'chosen',
+        start: null,
+        end: null,
+      )!;
+      expect(_plain(request), 'chosen');
+      expect(request.denialMessage, isNull);
+    },
+  );
 
-  test('the original export restrictions and publisher banner are retained', () {
-    const protection = BookProtection(level: 2, bannerText: 'publisher credit');
-    final request = _capture(_state(['chosen'], protection: protection), 'chosen')!;
-    expect(request.protection, same(protection));
-    expect(request.protection.allowsEditableExport, isFalse);
-    expect(request.protection.allowsPdfExport, isFalse);
-    expect(request.protection.bannerText, 'publisher credit');
-  });
+  test(
+    'the original export restrictions and publisher banner are retained',
+    () {
+      const protection = BookProtection(
+        level: 2,
+        bannerText: 'publisher credit',
+      );
+      final request = _capture(
+        _state(['chosen'], protection: protection),
+        'chosen',
+      )!;
+      expect(request.protection, same(protection));
+      expect(request.protection.allowsEditableExport, isFalse);
+      expect(request.protection.allowsPdfExport, isFalse);
+      expect(request.protection.bannerText, 'publisher credit');
+    },
+  );
 }
 
 TextBookLoaded _state(
