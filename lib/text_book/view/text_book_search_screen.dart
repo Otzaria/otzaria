@@ -1,10 +1,13 @@
 import 'dart:async';
+
 import 'package:otzaria/plugins/view/plugin_search_field_actions.dart';
 import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
 import 'package:otzaria/search/view/in_book_snippet_style.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
+
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
@@ -118,6 +121,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
   final _regexSnippetHighlighter = UserRegexSnippetHighlighter();
   bool _resultsTruncated = false;
   bool _isSearching = false;
+  String _searchRequestText = '';
 
   /// הודעת שגיאה אחרונה בחיפוש (כשל מנוע/FFI). ראו doc ב-[SearchPaneBase].
   String? _searchErrorMessage;
@@ -476,7 +480,8 @@ class TextBookSearchViewState extends State<TextBookSearchView>
   Future<void> _searchTextUpdated() async {
     final requestId = ++_activeSearchRequestId;
     _engineSearch.cancel();
-    final searchable = _searchableQuery(searchTextController.text);
+    _searchRequestText = searchTextController.text;
+    final searchable = _searchableQuery(_searchRequestText);
     if (searchable == null) {
       setState(() {
         searchResults = [];
@@ -887,6 +892,14 @@ class TextBookSearchViewState extends State<TextBookSearchView>
     } else {
       unawaited(navigation);
     }
+  }
+
+  /// מדפדף בקיצור מקלדת, אחרי שתוצאות השאילתה שבשדה מוכנות.
+  void moveBetweenResults(int offset) {
+    if (_isSearching || _searchRequestText != searchTextController.text) {
+      return;
+    }
+    _moveBetweenResults(offset);
   }
 
   void _moveBetweenResults(int offset) {

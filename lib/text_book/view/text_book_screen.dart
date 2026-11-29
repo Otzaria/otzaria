@@ -238,6 +238,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
   // בדיקת הכותרות החלופיות מסתיימת אחרי הבנייה ומשנה את מספר הלשוניות; בלי
   // מפתח גלובלי לשונית החיפוש נבנית מאפס ומה שהוקלד בה עד אז אובד (issue #1263).
   final GlobalKey _searchTabKey = GlobalKey();
+  final _searchViewKey = GlobalKey<TextBookSearchViewState>();
   Object? _searchViewInputs;
   TextBookSearchView? _searchView;
   TocViewer? _tocView;
@@ -1069,6 +1070,8 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
                     state,
                     widget.tab,
                     openSearchFromToolbar: _openSearchFromToolbar,
+                    moveBetweenSearchResults: (offset) =>
+                        _searchViewKey.currentState?.moveBetweenResults(offset),
                     onPrint: () => handlePrintPress(state),
                     openNotesForCurrentView: () =>
                         _openPersonalNotesForCurrentView(state),
@@ -2601,6 +2604,7 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
     if (_searchViewInputs == inputs) return _searchView!;
     _searchViewInputs = inputs;
     return _searchView = TextBookSearchView(
+      key: _searchViewKey,
       focusNode: textSearchFocusNode,
       contentLoader: () async =>
           splitContentLines(await repository.getBookContent(book)),
@@ -2738,6 +2742,7 @@ bool _handleGlobalKeyEvent(
   TextBookLoaded state,
   TextBookTab tab, {
   required VoidCallback openSearchFromToolbar,
+  required void Function(int offset) moveBetweenSearchResults,
   required VoidCallback onPrint,
   required VoidCallback openNotesForCurrentView,
   required bool isNotesPanelOpen,
@@ -2759,6 +2764,11 @@ bool _handleGlobalKeyEvent(
       ShortcutValidator.getShortcutValue(
         ShortcutValidator.currentWindowSearchKey,
       ) ??
+      '';
+  final findNextShortcut =
+      ShortcutValidator.getShortcutValue(ShortcutValidator.findNextKey) ?? '';
+  final findPreviousShortcut =
+      ShortcutValidator.getShortcutValue(ShortcutValidator.findPreviousKey) ??
       '';
   final printShortcut =
       ShortcutValidator.getShortcutValue(ShortcutValidator.printKey) ?? '';
@@ -2798,6 +2808,19 @@ bool _handleGlobalKeyEvent(
   // חיפוש בספר
   if (ShortcutHelper.matchesShortcut(event, searchInBookShortcut)) {
     openSearchFromToolbar();
+    return true;
+  }
+
+  final searchResultStep =
+      ShortcutHelper.matchesShortcut(event, findNextShortcut)
+      ? 1
+      : ShortcutHelper.matchesShortcut(event, findPreviousShortcut)
+      ? -1
+      : 0;
+  if (searchResultStep != 0 &&
+      AppWindowKeys.isActiveWindow(context) &&
+      identical(context.read<TabsBloc>().state.activePane, tab)) {
+    moveBetweenSearchResults(searchResultStep);
     return true;
   }
 
