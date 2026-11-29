@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 12:31:57 UTC",
+  "recorded_at": "2026-11-29 12:46:14 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -744,7 +744,7 @@
   "active_next_pr": {
     "issue": 1172,
     "pr": "https://github.com/Otzaria/otzaria/pull/6273",
-    "head": "7db9496a64e47da62c5ab4895acd18f1611db53e",
+    "head": "c888dd6beba13dd4566e2f39d7f78ab94e981594",
     "status": "draft_ci_running",
     "import_fix": {
       "diagnostic": "6 compile/analyzer errors in new test due2missing imports; nullable label diagnostics cascade from unresolved AppContextMenuEntry",
@@ -758,11 +758,11 @@
       ]
     },
     "original_ci_analyze_failure": 141333505385,
-    "tree": "df8994c205d7b269dbe12fbc21f54401f9b31b0e",
+    "tree": "00191f4a088a2b0a79a95939da6337b0e452853d",
     "integration": {
-      "head": "7db9496a64e47da62c5ab4895acd18f1611db53e",
+      "head": "c888dd6beba13dd4566e2f39d7f78ab94e981594",
       "base": "dev",
-      "tree": "df8994c205d7b269dbe12fbc21f54401f9b31b0e",
+      "tree": "00191f4a088a2b0a79a95939da6337b0e452853d",
       "branch": "codex/wip-1172-heading-integration-20261129",
       "reviews": {
         "head": "74a35aceec89c75648eff43fadfd1547abe6b72c",
@@ -776,9 +776,9 @@
       },
       "local_execution": false,
       "published": true,
-      "dependencyHead": "dc94e5ce9ba76227b7f1cc5d1651f075bcf9b92a",
+      "dependencyHead": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
       "currentDev": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-      "ciRun": 46262464943,
+      "ciRun": 46263590004,
       "runCiGate": "success",
       "overlap": "Root refreshed 67 open PR files at12:05:38UTC; commentators_context_menu.dart touched only by dependency6268. Prior combined hunks reviewed."
     },
@@ -788,7 +788,8 @@
       "shared_test_aliases": "6268 dc94e5ce",
       "own_test_nullable_index": "7db9496a; local guarded inherited field; B reviewed",
       "failing_prior_analyze_job": 141342710442,
-      "production_changed_since_review": false
+      "production_changed_since_review": false,
+      "backup_journal_and_windows_cleanup": "6278 c7f08240 via6268 ab4b6caa; own4 blobs unchanged"
     }
   }
 }

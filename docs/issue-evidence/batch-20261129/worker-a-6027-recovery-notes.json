@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 12:31:57 UTC",
+  "recorded_at": "2026-11-29 12:46:14 UTC",
   "status": "6027_ready_next_source_fix_in_ci",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -554,8 +554,8 @@
     "issue": 6112,
     "status": "wip_backed_up_no_pr",
     "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-    "head": "65ba93202b5056b4b0aa04bc556e273e02510be9",
-    "tree": "a55b07180070ba28ac13a56d2f239b1579ca67f2",
+    "head": "8827723e7a1457e230e498fc4a56630c581fa7e1",
+    "tree": "7f862ff1f3ac88fdf7a4053edc07285c3d82fbde",
     "branch": "codex/wip-6112-targum-nikud-20261129",
     "production_paths": [
       "lib/text_display/models/text_display_slot.dart",
@@ -579,12 +579,174 @@
     ],
     "local_execution": false,
     "peer_review": "B production and C new reader/copy fixtures pending",
-    "scope": "per-book/tab page-shape Targum nikud using inherited TextDisplayPatch; generic shortcut targets preserved; copy channel precedence preserved"
+    "scope": "per-book/tab page-shape Targum nikud using inherited TextDisplayPatch; generic shortcut targets preserved; copy channel precedence preserved",
+    "reviews": {
+      "production": {
+        "head": "f2106b02321b77bbce97f3b65c17ceb41435b1ff",
+        "reviewer": "worker_b",
+        "result": "clean, source identity + hierarchy + copy channels + shortcuts"
+      },
+      "fixtures": {
+        "head": "57d9847e6ef342dda99acb4787c6ecde3caa388e",
+        "reviewer": "worker_c",
+        "result": "clean after finally cleanup correction; imports/types/provider/FakeAsync checked"
+      },
+      "local_execution": false
+    },
+    "authored_new_scenarios": 32,
+    "overlap_review": {
+      "recorded_at": "2026-11-29 12:35:06 UTC map + subsequent hunks",
+      "no_other_prs": [
+        "lib/text_display/models/text_display_slot.dart",
+        "lib/text_display/view/text_display_bar_button.dart",
+        "lib/text_book/view/page_shape/utils/page_shape_text_target.dart"
+      ],
+      "reviewed": [
+        5740,
+        5691,
+        5676,
+        3442,
+        6268,
+        6273,
+        6257,
+        6223,
+        6213,
+        6211,
+        6210,
+        5658,
+        3036,
+        2788
+      ],
+      "semantic_conflicts": [
+        {
+          "pr": 3036,
+          "path": "lib/text_book/view/page_shape/page_shape_screen.dart",
+          "detail": "Replaces two _reportBook assignments with _setReportBook(book), enriching id. Reconcile by classifying final _reportBook after setter. Must retain onBookLoaded and _reportBookId logic; no local merge-tree claim."
+        }
+      ],
+      "l10n": "Known shared files; retain both entries and regenerate catalog. Need targeted Targum key check before publish.",
+      "local_merge_tree": false
+    },
+    "l10n_key_check": [
+      {
+        "pr": 6257,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6254,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6251,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6244,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6225,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6224,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6223,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6220,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6216,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6215,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6212,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6211,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6210,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6208,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6207,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6206,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6205,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6204,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5740,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5691,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5688,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5646,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5644,
+        "keyChanges": 0
+      },
+      {
+        "pr": 4790,
+        "keyChanges": 0
+      },
+      {
+        "pr": 3036,
+        "keyChanges": 0
+      },
+      {
+        "pr": 2788,
+        "keyChanges": 0
+      },
+      {
+        "pr": 6276,
+        "keyChanges": 0
+      },
+      {
+        "pr": 5676,
+        "keyChanges": 0,
+        "reason": "head56420a95 removed ARB/catalog changes; refreshed filenames"
+      }
+    ]
   },
   "active_next_pr": {
     "issue": 1172,
     "pr": "https://github.com/Otzaria/otzaria/pull/6273",
-    "head": "7db9496a64e47da62c5ab4895acd18f1611db53e",
+    "head": "c888dd6beba13dd4566e2f39d7f78ab94e981594",
     "status": "draft_ci_running",
     "import_fix": {
       "diagnostic": "6 compile/analyzer errors in new test due2missing imports; nullable label diagnostics cascade from unresolved AppContextMenuEntry",
@@ -598,11 +760,11 @@
       ]
     },
     "original_ci_analyze_failure": 141333505385,
-    "tree": "df8994c205d7b269dbe12fbc21f54401f9b31b0e",
+    "tree": "00191f4a088a2b0a79a95939da6337b0e452853d",
     "integration": {
-      "head": "7db9496a64e47da62c5ab4895acd18f1611db53e",
+      "head": "c888dd6beba13dd4566e2f39d7f78ab94e981594",
       "base": "dev",
-      "tree": "df8994c205d7b269dbe12fbc21f54401f9b31b0e",
+      "tree": "00191f4a088a2b0a79a95939da6337b0e452853d",
       "branch": "codex/wip-1172-heading-integration-20261129",
       "reviews": {
         "head": "74a35aceec89c75648eff43fadfd1547abe6b72c",
@@ -616,9 +778,9 @@
       },
       "local_execution": false,
       "published": true,
-      "dependencyHead": "dc94e5ce9ba76227b7f1cc5d1651f075bcf9b92a",
+      "dependencyHead": "ab4b6caaa3b62c3601c34a99733b0405c468fb75",
       "currentDev": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
-      "ciRun": 46262464943,
+      "ciRun": 46263590004,
       "runCiGate": "success",
       "overlap": "Root refreshed 67 open PR files at12:05:38UTC; commentators_context_menu.dart touched only by dependency6268. Prior combined hunks reviewed."
     },
@@ -628,7 +790,8 @@
       "shared_test_aliases": "6268 dc94e5ce",
       "own_test_nullable_index": "7db9496a; local guarded inherited field; B reviewed",
       "failing_prior_analyze_job": 141342710442,
-      "production_changed_since_review": false
+      "production_changed_since_review": false,
+      "backup_journal_and_windows_cleanup": "6278 c7f08240 via6268 ab4b6caa; own4 blobs unchanged"
     }
   },
   "next_investigation": {
@@ -870,6 +1033,63 @@
     "importerDelta": {
       "onlyEarlierMerged165": true,
       "description": "Known cross-reference map rename/comments plus exact Boaz Tahorot 6:1→6:7 entry from #165; all #4023 logic unchanged"
+    }
+  },
+  "external_1690_integration": {
+    "pr": "https://github.com/Otzaria/otzaria-library/pull/1690",
+    "status": "closed_unmerged_applied_by_maintainer_rebase",
+    "original_head": "0e8e6404fa553c1169cf81135e6d54e13daea10f",
+    "applied_commit": "f4caaccaa5e279d896355008bcfa97fffa4621c0",
+    "verified_main": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
+    "comment": "https://github.com/Otzaria/otzaria-library/pull/1690#issuecomment-7255453340",
+    "feature_matches": true,
+    "remaining": "Broad Bavli/Yerushalmi/Tosefta descriptions; follow-up assigned after6112",
+    "local_execution": false,
+    "verification_pending": null,
+    "csv_blob_identical": true,
+    "csv_blob": "b77d4a17b28de0f52b09fb5cc85e7d206b7e27e3",
+    "csvRow": "\"תלמוד בבלי>סדר נזיקין\",\"בבא בתרא\",\"\",\"מסכת בבא בתרא עוסקת בדיני שכנים, מקח וממכר, ירושה ושטרות.\",\"\",\"מסכת בבא בתרא עוסקת בדיני שכנים, מקח וממכר, ירושה ושטרות.\"",
+    "lockRows": [
+      "sefaria_short\tבבא בתרא\tמסכת בבא בתרא עוסקת בדיני שכנים, מקח וממכר, ירושה ושטרות.\tOtzaria/otzaria#5826; לפי המשפט הקצר במשנה והבהרת עורך הקטלוג",
+      "sefaria_long\tבבא בתרא\tמסכת בבא בתרא עוסקת בדיני שכנים, מקח וממכר, ירושה ושטרות.\tOtzaria/otzaria#5826; לפי המשפט הקצר במשנה והבהרת עורך הקטלוג"
+    ]
+  },
+  "external_6211_closure": {
+    "pr": "https://github.com/Otzaria/otzaria/pull/6211",
+    "head": "89aa3a0252c8f9939dfffbfbd6c63fc4702d6968",
+    "status": "closed_unmerged_maintainer_product_decision",
+    "closedAt": "2026-11-29T12:42:09Z",
+    "actor": "Y-PLONI",
+    "dev": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+    "featurePresentInDev": false,
+    "reviewComments": 0,
+    "reopenAttempt": false,
+    "reasonComment": "https://github.com/Otzaria/otzaria/issues/1301#issuecomment-7256001430",
+    "reason": "Maintainer: לא סביר. סוגר. Invites reporter to reopen only if they disagree."
+  },
+  "prepared_followup": {
+    "issue": 5826,
+    "repository": "Otzaria/otzaria-library",
+    "branch": "codex/wip-5826-tractate-descriptions-20261129",
+    "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
+    "tree": "ed6c2e9db6f99bf888d5c80cd511acd1d7fdcfa8",
+    "status": "wip_no_pr_peer_review_pending",
+    "proof": {
+      "base": "cbed8b2a056abb6d8694931c6ed018762e30ee2e",
+      "records": 8292,
+      "targets": 170,
+      "changedRows": 169,
+      "changedCells": 338,
+      "unchangedTarget": "בבא בתרא already applied via1690",
+      "locks_updated": 13,
+      "locks_added": 325,
+      "locked_target_values": 340,
+      "before_rejected_target_values": 338,
+      "after_matching_target_values": 340,
+      "idempotent": true,
+      "unchanged_non_target_bytes": true,
+      "validation": "JavaScript data parsing and comparison; no local Python/importer/GUI execution",
+      "runtimeGate": ".github/workflows/validate-fordb-book-names.yml"
     }
   }
 }
