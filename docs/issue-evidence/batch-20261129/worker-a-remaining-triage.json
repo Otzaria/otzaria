@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 11:45:08 UTC",
+  "recorded_at": "2026-11-29 12:10:19 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -262,7 +262,7 @@
       "next": "Need actual input/device/location/book/view and priorversion before choosing handler; do not change scroll distance globally."
     },
     "4172": {
-      "status": "ready_for_review",
+      "status": "applied_after_rebase_pr_closed",
       "issue": "https://github.com/Otzaria/otzaria/issues/4172",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4172#issuecomment-6798038883",
       "finding": "The authoritative row in ForDB/sefaria_category_changes.csv has been verified. Exactly heShortDescNew and heDescNew change to the editor-approved text: דרשות ודרושים על סדר המקרא. Runtime parser confirmed; all other 1,249 data rows/fields unchanged.",
@@ -299,27 +299,19 @@
       },
       "peer": "worker_c clean, independent full CSV parsing and approved editor wording",
       "pr": "https://github.com/Otzaria/otzaria-library/pull/1705",
-      "outcome": "ready_for_review",
+      "outcome": "applied_after_rebase_pr_closed",
       "completion": {
-        "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
-        "ready": true,
-        "workflows": 2,
-        "checks": 2,
-        "python": {
-          "total": 311,
-          "skipped": 2,
-          "failed": 0
-        },
-        "validator": {
-          "selfTests": 216,
-          "contractTests": 19,
-          "locks": 6621,
-          "runtimeRelease": "v41-20261126162443"
-        },
-        "runs": [
-          46257213585,
-          46257214187
-        ]
+        "issue": 4172,
+        "pr": 1705,
+        "repository": "Otzaria/otzaria-library",
+        "prState": "closed",
+        "githubMergedFlag": false,
+        "appliedToMain": true,
+        "integratedCommit": "19b4ba48d0c8d6940a2bed72458c2100e17fd830",
+        "maintainerComment": "https://github.com/Otzaria/otzaria-library/pull/1705#issuecomment-7255452638",
+        "liveContent": "Both approved category-description cells present on main",
+        "originalHead": "06e87e36e971efc50004a07b2d06df1044647bd2",
+        "ciScope": "Earlier CI verified original head only; maintainer reports new-chain CI, not independently claimed here"
       },
       "updated_at": "2026-11-29 11:45:08 UTC"
     },
@@ -676,6 +668,84 @@
       "status": "awaiting_visual_reproduction",
       "evidence": "https://github.com/Otzaria/otzaria/issues/6196#issuecomment-7247928421",
       "finding": "LinkHoverPreviewContent currently clips measured four-line height and adds ellipsis iff full height exceeds it. Issue asks >=one more line, maintainer asks reasoning; report image inaccessible via web tool. Need actual rendered boundary before choosing threshold, no production change yet."
+    },
+    "6233": {
+      "status": "needs_editorial_structure_rule",
+      "finding": "Request proposes flattening selected author folders, with a conditional fallback for Maharal commentary placement. Live onlycomment is maintainer ping; no chosen hierarchy rule or accepted book list.",
+      "next": "Read current category mappings and overlap with6235/6236 before any change; do not flatten the catalog under an unchosen policy.",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6233",
+      "live_state": "open",
+      "live_assignees": [],
+      "comments": [
+        "https://github.com/Otzaria/otzaria/issues/6233#issuecomment-7252899726"
+      ],
+      "checked_at": "2026-11-29 12:02:08 UTC"
+    },
+    "6234": {
+      "status": "needs_editorial_title_rule",
+      "finding": "Request asks whether definite article ה should be standardized across traditional work names; no approved replacement names or mechanical typo identified.",
+      "next": "Preserve titles/IDs until an editorial naming rule and exact corrections are specified.",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6234",
+      "live_state": "open",
+      "live_assignees": [],
+      "comments": [
+        "https://github.com/Otzaria/otzaria/issues/6234#issuecomment-7252915366"
+      ],
+      "checked_at": "2026-11-29 12:02:08 UTC"
+    },
+    "6235": {
+      "status": "viable_category_parent_correction",
+      "finding": "Concrete request moves Raavad-on-Sifra and Chafetz-Chaim-on-Sifra under Sifra, not a global ordering change. Only maintainer ping, no prior code audit.",
+      "next": "Inspect exact ForDB category/book mappings and existing Sifra subtree; consider one scoped metadata PR together with6236 if same mapping defect.",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6235",
+      "live_state": "open",
+      "live_assignees": [],
+      "comments": [
+        "https://github.com/Otzaria/otzaria/issues/6235#issuecomment-7252897656"
+      ],
+      "checked_at": "2026-11-29 12:02:08 UTC"
+    },
+    "6236": {
+      "status": "viable_category_parent_correction_needs_exact_books",
+      "finding": "Concrete request moves the two Pirkei-de-Rabbi-Eliezer commentaries under that work. Exact titles need verification against current category records; no prior code audit.",
+      "next": "Identify two current records and current parent hierarchy before grouping with6235.",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6236",
+      "live_state": "open",
+      "live_assignees": [],
+      "comments": [
+        "https://github.com/Otzaria/otzaria/issues/6236#issuecomment-7252878123"
+      ],
+      "checked_at": "2026-11-29 12:02:08 UTC"
+    },
+    "6237": {
+      "status": "needs_split_sort_and_period_investigation",
+      "finding": "Two requests: explain/change ordering in Jewish-thought Rishonim and classify Emunot-ve-Deot under Geonim. No accepted ordering rule or era-category policy.",
+      "next": "Inspect actual current sorting and metadata; distinguish reproducible wrong category from a new grouping preference.",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6237",
+      "live_state": "open",
+      "live_assignees": [],
+      "comments": [
+        "https://github.com/Otzaria/otzaria/issues/6237#issuecomment-7252875423"
+      ],
+      "checked_at": "2026-11-29 12:02:08 UTC"
     }
+  },
+  "additional_queue": [
+    6233,
+    6234,
+    6235,
+    6236,
+    6237
+  ],
+  "followup_queue": [
+    5826,
+    6157
+  ],
+  "active_next_pr": {
+    "issue": 1172,
+    "pr": 6273,
+    "head": "74a35aceec89c75648eff43fadfd1547abe6b72c",
+    "ciRun": 46260692421,
+    "status": "draft"
   }
 }

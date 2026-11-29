@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 11:45:08 UTC",
+  "recorded_at": "2026-11-29 12:10:19 UTC",
   "status": "6027_ready_next_source_fix_in_ci",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -554,60 +554,58 @@
   "active_next_pr": {
     "issue": 1172,
     "pr": "https://github.com/Otzaria/otzaria/pull/6273",
-    "head": "4aa3719501519d832253838142d93badbe842213",
-    "tree": "861f2985d4436dbc91a30db3ce55f5d796d32a1e",
-    "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
-    "status": "draft_ci_running",
-    "peer": "worker_b clean",
-    "authored_widget_scenarios": 18,
-    "local_execution": false,
-    "overlap": {
-      "verified_at": "2026-11-29 11:44 UTC",
-      "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
-      "head": "4aa3719501519d832253838142d93badbe842213",
-      "prNumbers": [
-        6268,
-        6257,
-        6223,
-        6213,
-        6210,
-        5740,
-        5691,
-        5688,
-        5658,
-        3036,
-        2788
+    "head": "74a35aceec89c75648eff43fadfd1547abe6b72c",
+    "status": "draft_combined_ci_running",
+    "import_fix": {
+      "diagnostic": "6 compile/analyzer errors in new test due2missing imports; nullable label diagnostics cascade from unresolved AppContextMenuEntry",
+      "productionChange": false,
+      "paths": [
+        "test/text_book/view/combined_view/commentator_menu_below_scroll_test.dart"
       ],
-      "method": "Read live PR file diffs/patches; no local git merge-tree available",
-      "directSameMechanism": [],
-      "semanticIntegration": [
-        {
-          "pr": 6268,
-          "note": "Heading selection can cover child paragraphs but still passes heading index; when combined, route the picked commentator to a matching child source card. Ordinary paragraph tests do not cover this combined feature."
-        }
-      ],
-      "sharedNearby": [
-        6223,
-        6213,
-        6210,
-        3036
-      ],
-      "adjacentFunction": [
-        5688
-      ],
-      "otherHunks": [
-        6257,
-        5740,
-        5691,
-        5658,
-        2788
-      ],
-      "peerReview": "worker_b clean on 4aa37195; worker_c confirmed #6268 boundary"
+      "imports": [
+        "models/commentary_scroll_request.dart",
+        "widgets/misc/app_menu_exports.dart"
+      ]
+    },
+    "original_ci_analyze_failure": 141333505385,
+    "tree": "ddf16dcbf6aac50717c55ea658a67b8064fd716f",
+    "integration": {
+      "head": "74a35aceec89c75648eff43fadfd1547abe6b72c",
+      "base": "dev",
+      "tree": "ddf16dcbf6aac50717c55ea658a67b8064fd716f",
+      "branch": "codex/wip-1172-heading-integration-20261129",
+      "reviews": {
+        "head": "74a35aceec89c75648eff43fadfd1547abe6b72c",
+        "worker_b": "clean: both test files, imports, fake selection range, commentary/reference contract, async teardown",
+        "worker_c": "clean: source map,notes,primary vs target,offscreen mounting; current positioned_sliver_list source0.2.5 uses layout correction, no ScrollStart in jump",
+        "local_execution": false
+      },
+      "authored_tests": {
+        "widget": 25,
+        "cache_and_source": 9
+      },
+      "local_execution": false,
+      "published": true,
+      "dependencyHead": "9a000fc8c4189232f24e3f187d242e047e4ace65",
+      "currentDev": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+      "ciRun": 46260692421,
+      "runCiGate": "success",
+      "overlap": "Root refreshed 67 open PR files at12:05:38UTC; commentators_context_menu.dart touched only by dependency6268. Prior combined hunks reviewed."
     }
   },
   "next_investigation": {
     "issue": 6112,
-    "status": "candidate_preflight_already_done_next_source_review_pending"
+    "base": "07b578aceef3bab02403b9c2e2e2770e556e8e09",
+    "choice": "per-book/tab TextDisplayPatch using existing save-display policy; default inherit commentary",
+    "status": "read_only_preparation_during_6273_ci",
+    "concerns": [
+      "metadata link-type vs mixed column content",
+      "copy-specific overrides precede display-only targum",
+      "do not expose new display target to generic command targets",
+      "enum exhaustive switches and serialization"
+    ],
+    "filesRead": 15,
+    "localExecution": false
   },
   "completed_since_previous_checkpoint": [
     {
@@ -630,7 +628,21 @@
       "runs": [
         46257213585,
         46257214187
-      ]
+      ],
+      "current_status": "applied_after_rebase_pr_closed_unmerged",
+      "application": {
+        "issue": 4172,
+        "pr": 1705,
+        "repository": "Otzaria/otzaria-library",
+        "prState": "closed",
+        "githubMergedFlag": false,
+        "appliedToMain": true,
+        "integratedCommit": "19b4ba48d0c8d6940a2bed72458c2100e17fd830",
+        "maintainerComment": "https://github.com/Otzaria/otzaria-library/pull/1705#issuecomment-7255452638",
+        "liveContent": "Both approved category-description cells present on main",
+        "originalHead": "06e87e36e971efc50004a07b2d06df1044647bd2",
+        "ciScope": "Earlier CI verified original head only; maintainer reports new-chain CI, not independently claimed here"
+      }
     },
     {
       "issue": 4023,
@@ -715,7 +727,111 @@
           "2026-11-29T11:32:44.2595224Z Artifact test-reports has been successfully uploaded! Final size is 1308841 bytes. Artifact ID is 15308761018",
           "2026-11-29T11:32:44.2599533Z Artifact download URL: https://github.com/Otzaria/SeforimLibrary/actions/runs/46257512955/artifacts/15308761018"
         ]
+      },
+      "current_status": "merged_by_maintainer",
+      "sourceProof": {
+        "original": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
+        "maintainer": "932fa60da9cb5988602be7d72226b9a070ac050f",
+        "merged": "823629e3c2438087acdea80848780fa43068914a",
+        "files": [
+          {
+            "path": "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinksImporter.kt",
+            "identical": false,
+            "beforeChars": 80751,
+            "afterChars": 80899
+          },
+          {
+            "path": "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinkSourceCorrections.kt",
+            "identical": true,
+            "beforeChars": 2916,
+            "afterChars": 2916
+          },
+          {
+            "path": "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinkSourceCorrectionsTest.kt",
+            "identical": true,
+            "beforeChars": 21500,
+            "afterChars": 21500
+          }
+        ],
+        "oldCIAttributedToNewHead": false,
+        "importerDelta": {
+          "onlyEarlierMerged165": true,
+          "description": "Known cross-reference map rename/comments plus exact Boaz Tahorot 6:1→6:7 entry from #165; all #4023 logic unchanged"
+        }
       }
     }
-  ]
+  ],
+  "external_merged_164": {
+    "head": "34bcc730dca99624690125153f401d723cd97530",
+    "merge": "74667de684c7a17066220508df3e91e35458bdc5",
+    "source_comparison": [
+      {
+        "path": ".github/scripts/library_announce/yemot.py",
+        "same": true,
+        "oldLength": 5446,
+        "newLength": 5446
+      },
+      {
+        "path": ".github/scripts/library_announce/test_library_update_announce.py",
+        "same": true,
+        "oldLength": 66218,
+        "newLength": 66218
+      }
+    ],
+    "ci_claim": "Earlier CI applies to6758ee7d; no additional execution claimed on maintainer head."
+  },
+  "external_1705_integration": {
+    "issue": 4172,
+    "pr": 1705,
+    "repository": "Otzaria/otzaria-library",
+    "prState": "closed",
+    "githubMergedFlag": false,
+    "appliedToMain": true,
+    "integratedCommit": "19b4ba48d0c8d6940a2bed72458c2100e17fd830",
+    "maintainerComment": "https://github.com/Otzaria/otzaria-library/pull/1705#issuecomment-7255452638",
+    "liveContent": "Both approved category-description cells present on main",
+    "originalHead": "06e87e36e971efc50004a07b2d06df1044647bd2",
+    "ciScope": "Earlier CI verified original head only; maintainer reports new-chain CI, not independently claimed here"
+  },
+  "additional_queue": [
+    6233,
+    6234,
+    6235,
+    6236,
+    6237
+  ],
+  "followup_queue": [
+    5826,
+    6157
+  ],
+  "external_merged_167": {
+    "original": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
+    "maintainer": "932fa60da9cb5988602be7d72226b9a070ac050f",
+    "merged": "823629e3c2438087acdea80848780fa43068914a",
+    "files": [
+      {
+        "path": "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinksImporter.kt",
+        "identical": false,
+        "beforeChars": 80751,
+        "afterChars": 80899
+      },
+      {
+        "path": "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinkSourceCorrections.kt",
+        "identical": true,
+        "beforeChars": 2916,
+        "afterChars": 2916
+      },
+      {
+        "path": "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinkSourceCorrectionsTest.kt",
+        "identical": true,
+        "beforeChars": 21500,
+        "afterChars": 21500
+      }
+    ],
+    "oldCIAttributedToNewHead": false,
+    "importerDelta": {
+      "onlyEarlierMerged165": true,
+      "description": "Known cross-reference map rename/comments plus exact Boaz Tahorot 6:1→6:7 entry from #165; all #4023 logic unchanged"
+    }
+  }
 }
