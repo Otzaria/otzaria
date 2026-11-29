@@ -196,6 +196,41 @@ class WorkflowWiringTest(unittest.TestCase):
         self.assertIn("subject-checksums", action)
         self.assertIn("if: steps.subjects.outputs.present == 'true'", action)
 
+    def test_the_signing_policy_runs_first_so_a_failure_stops_every_downstream_job(self):
+        order = [n for n, _ in steps(self.jobs["bump_version"])]
+        self.assertLess(order.index("Check the signing policy for this run"), order.index("Resolve the library release for this run"))
+        body = dict(steps(self.jobs["bump_version"]))["Check the signing policy for this run"]
+        self.assertNotIn("continue-on-error", body.split("run:", 1)[0])
+        self.assertNotIn("${{", body.split("run:", 1)[1])  # values reach the script through env only
+        # every job that gates on the build stack depends on bump_version
+        for name in ("build_windows", "build_linux", "build_android", "build_macos", "prepare_release"):
+            self.assertIn("bump_version", self.jobs[name].split("steps:", 1)[0], name)
+
+    def test_the_gate_runs_after_attestation_and_before_publishing(self):
+        order = [n for n, _ in steps(self.jobs["create_release"])]
+        gate = order.index("Release verification gate")
+        self.assertLess(order.index("Attest the signed manifests and verification files"), gate)
+        self.assertLess(gate, order.index("Publish the release"))
+        for between in order[gate + 1:order.index("Publish the release")]:
+            self.assertNotIn("upload", between.lower(), "nothing may be uploaded after the gate")
+        body = dict(steps(self.jobs["create_release"]))["Release verification gate"]
+        self.assertNotIn("continue-on-error", body.split("run:", 1)[0])
+        self.assertNotIn("${{", body.split("run:", 1)[1])
+
+    def test_draft_only_runs_gate_without_publishing(self):
+        publish = dict(steps(self.jobs["create_release"]))["Publish the release"]
+        self.assertIn('if: "!inputs.draft_only"', publish)
+        self.assertIn("is_latest: ${{ steps.publish.outputs.is_latest }}", self.jobs["create_release"])
+        self.assertIn("fetch-depth: 2", self.jobs["create_release"])
+
+    def test_environment_opt_in_covers_secret_checks_and_signing(self):
+        for name in ("bump_version", "prepare_release", "build_windows", "build_windows_arm64",
+                     "build_windows_installer", "build_macos", "build_linux", "create_release"):
+            with self.subTest(job=name):
+                header = self.jobs[name].split("    steps:", 1)[0]
+                self.assertIn("vars.SIGNING_USE_PRODUCTION_ENVIRONMENT == 'true'", header)
+                self.assertIn("'production-signing' || ''", header)
+
     def test_release_signing_happens_after_the_manifest_and_before_publishing(self):
         order = [n for n, _ in steps(self.jobs["create_release"])]
         sign = order.index("Sign the release manifests and publish the verification files")

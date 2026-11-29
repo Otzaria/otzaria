@@ -17,8 +17,8 @@ PLATFORMS = ("windows", "macos", "linux", "android", "release_manifest")
 # Providers the pipeline knows today, per platform. A future provider is added
 # here together with its implementation (docs/security/certificate-migration.md).
 KNOWN_PROVIDERS = {
-    "windows": {"self_signed", "trusted_cloud", "trusted_local"},
-    "macos": {"self_signed", "apple_developer_id"},
+    "windows": {"self_signed"},
+    "macos": {"self_signed"},
     "linux": {"openpgp"},
     "android": {"existing_keystore"},
     "release_manifest": {"openpgp"},

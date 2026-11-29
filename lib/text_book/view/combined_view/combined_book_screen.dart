@@ -1418,6 +1418,29 @@ class _CombinedViewState extends State<CombinedView> {
       _prefetchParagraphCommentators(state, paragraphIndex);
     }
 
+    final sourceLink = _siblingController.sourceLinkForLine(
+      state.linksByLine,
+      paragraphIndex + 1,
+      queriedLinks: _paragraphCommentatorsCache.referenceLinks(
+        state.book,
+        paragraphIndex,
+      ),
+    );
+    Link? displayedSourceLink;
+    final sourceEntry = _siblingController.buildSourceEntry(
+      sourceLink: sourceLink,
+      pendingLinks: sourceLink == null
+          ? _paragraphCommentatorsCache.pendingReferenceLinks(
+              state.book,
+              paragraphIndex,
+            )
+          : null,
+      displayProfile: state.commentaryDisplayProfile,
+      maxFontSize: widget.textSize,
+      onNavigate: (link) => openLinkTarget(link, _openTab),
+      onSourceResolved: (link) => displayedSourceLink = link,
+    );
+
     List<Link> currentParagraphLinks() =>
         buildCombinedViewContextMenuLinksForParagraph(
           linksByLine: state.linksByLine,
@@ -1511,6 +1534,7 @@ class _CombinedViewState extends State<CombinedView> {
       );
       return buildParagraphLinksMenuChildren(
         links: currentParagraphLinks(),
+        displayedSourceLink: displayedSourceLink,
         isLoading: _paragraphCommentatorsCache.isLoading(
           state.book,
           paragraphIndex,
@@ -1603,26 +1627,6 @@ class _CombinedViewState extends State<CombinedView> {
         childrenRefreshStream: _paragraphCommentatorsCache.changes,
       ),
       ...() {
-        final sourceLink = _siblingController.sourceLinkForLine(
-          state.linksByLine,
-          paragraphIndex + 1,
-          queriedLinks: _paragraphCommentatorsCache.referenceLinks(
-            state.book,
-            paragraphIndex,
-          ),
-        );
-        final sourceEntry = _siblingController.buildSourceEntry(
-          sourceLink: sourceLink,
-          pendingLinks: sourceLink == null
-              ? _paragraphCommentatorsCache.pendingReferenceLinks(
-                  state.book,
-                  paragraphIndex,
-                )
-              : null,
-          displayProfile: state.commentaryDisplayProfile,
-          maxFontSize: widget.textSize,
-          onNavigate: (link) => openLinkTarget(link, _openTab),
-        );
         final entry = _siblingController.buildEntry(
           lineIndex: paragraphIndex,
           sourceLink: sourceLink,

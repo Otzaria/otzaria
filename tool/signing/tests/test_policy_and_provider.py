@@ -61,11 +61,13 @@ class PolicyTest(unittest.TestCase):
         self.assertIn("enforcement.mode", str(ctx.exception))
         self.assertIn("freebsd", str(ctx.exception))
 
-    def test_future_commercial_providers_validate(self):
-        policy = self._policy()
-        policy["signing"]["windows"]["provider"] = "trusted_cloud"
-        policy["signing"]["macos"]["provider"] = "apple_developer_id"
-        validate_policy(policy)
+    def test_commercial_providers_require_a_workflow_implementation(self):
+        for platform, provider in (("windows", "trusted_cloud"), ("windows", "trusted_local"),
+                                   ("macos", "apple_developer_id")):
+            policy = self._policy()
+            policy["signing"][platform]["provider"] = provider
+            with self.assertRaisesRegex(SigningError, f"signing.{platform}.provider"):
+                validate_policy(policy)
 
 
 class FakeProvider(SigningProvider):

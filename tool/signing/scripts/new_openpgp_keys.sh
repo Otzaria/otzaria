@@ -4,6 +4,7 @@
 # that goes into GitHub as RELEASE_GPG_PRIVATE_SUBKEY).
 #
 # usage: new_openpgp_keys.sh --out DIR (--test | --production --passphrase-file FILE)
+#                            [--purpose release-manifest|linux-rpm]
 #                            [--primary-expiry 5y] [--subkey-expiry 1y]
 #
 #   --test         throw-away key, empty passphrase, uid marked "(TEST)". Never
@@ -11,19 +12,21 @@
 #   --production   requires a passphrase file. Run on an offline, trusted
 #                  machine, by the key owner, never inside CI or an AI session.
 #
-# DIR must be new and OUTSIDE any git checkout.
+# DIR must be new and outside any git checkout.
 # Nothing secret is printed. Written to DIR:
-#   otzaria-release-signing-key.asc   public key (publish)
+#   <public key file>                 public key (publish): otzaria-release-signing-key.asc,
+#                                     or otzaria-linux-rpm-signing-key.asc with --purpose linux-rpm
 #   release-signing-subkey.secret.asc secret SUBKEY only  -> GitHub secret
 #   primary-key.secret.asc            primary secret key  -> encrypted offline backup
 #   revocation-certificate.asc        keep separately from the primary key
 #   fingerprints.txt, keyring-entry.json
 set -euo pipefail
 
-mode=""; out=""; passfile=""; primary_expiry="5y"; subkey_expiry="1y"
+mode=""; out=""; passfile=""; primary_expiry="5y"; subkey_expiry="1y"; purpose="release-manifest"
 while [ $# -gt 0 ]; do
   case "$1" in
     --out) out=${2:?}; shift 2 ;;
+    --purpose) purpose=${2:?}; shift 2 ;;
     --test|--production) [ -z "$mode" ] || { echo "choose exactly one mode" >&2; exit 2; }; mode=${1#--}; shift ;;
     --passphrase-file) passfile=${2:?}; shift 2 ;;
     --primary-expiry) primary_expiry=${2:?}; shift 2 ;;
@@ -33,6 +36,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$mode" ] || { echo "choose --test or --production" >&2; exit 2; }
+case "$purpose" in
+  release-manifest) pubname="otzaria-release-signing-key.asc"; title="Release Signing" ;;
+  linux-rpm) pubname="otzaria-linux-rpm-signing-key.asc"; title="Linux Package Signing" ;;
+  *) echo "--purpose must be release-manifest or linux-rpm" >&2; exit 2 ;;
+esac
 [ -n "$out" ] || { echo "--out DIR is required" >&2; exit 2; }
 if [ "$mode" = production ]; then
   if [ ! -f "$passfile" ] || ! password=$(head -n 1 <"$passfile" | tr -d '\r\n') || [ -z "$password" ]; then
@@ -60,11 +68,11 @@ cleanup() { gpgconf --homedir "$home" --kill all >/dev/null 2>&1 || true; rm -rf
 trap cleanup EXIT
 
 if [ "$mode" = test ]; then
-  : >"$home/pass"; label="Otzaria Release Signing (TEST)"
+  : >"$home/pass"; label="Otzaria $title (TEST)"
 else
   printf '%s' "$password" >"$home/pass"
   unset password
-  label="Otzaria Release Signing"
+  label="Otzaria $title"
 fi
 chmod 600 "$home/pass"
 G=(gpg --homedir "$home" --batch --yes --pinentry-mode loopback --passphrase-file "$home/pass")
@@ -77,7 +85,7 @@ primary=$("${G[@]}" --list-keys --with-colons | awk -F: '$1=="fpr"{print $10; ex
 subkey=$("${G[@]}" --list-keys --with-colons | awk -F: '$1=="sub"{s=1} s&&$1=="fpr"{print $10; exit}')
 [ -n "$primary" ] && [ -n "$subkey" ] || { echo "could not read the generated fingerprints" >&2; exit 1; }
 
-"${G[@]}" --armor --export "$primary" >"$out/otzaria-release-signing-key.asc"
+"${G[@]}" --armor --export "$primary" >"$out/$pubname"
 "${G[@]}" --armor --export-secret-subkeys "$subkey!" >"$out/release-signing-subkey.secret.asc"
 "${G[@]}" --armor --export-secret-keys "$primary" >"$out/primary-key.secret.asc"
 printf 'y\n0\nRevocation certificate created at key generation\n\ny\n' |
@@ -96,14 +104,14 @@ notafter=$(python3 -c 'import sys,datetime; print(datetime.datetime.fromtimestam
 } >"$out/fingerprints.txt"
 cat >"$out/keyring-entry.json" <<EOF
 {
-  "id": "release-signing-$(date -u +%Y)${mode:+-$mode}",
-  "purpose": "release-manifest",
+  "id": "$purpose-$(date -u +%Y)-$mode-${primary:0:12}",
+  "purpose": "$purpose",
   "fingerprint": "$primary",
   "signingSubkeyFingerprint": "$subkey",
   "notAfter": "$notafter",
   "status": "active",
   "environment": "$mode",
-  "file": "otzaria-release-signing-key.asc"
+  "file": "$pubname"
 }
 EOF
 echo "Key set written to $out"
