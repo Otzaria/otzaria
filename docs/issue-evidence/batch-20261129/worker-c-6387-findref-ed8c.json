@@ -1,0 +1,33 @@
+{
+  "candidate": {
+    "sha": "ed8c582511a42196dcf8376d41251f41d57c82cd",
+    "tree": "50aa766039ac7380c8486d0e2575e98b21118ece",
+    "parent": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+    "support": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
+    "path": "test/find_ref/find_ref_personal_books_test.dart",
+    "blob": "158ba619bdddb8d7cb2ac1460e0fa63865689e24",
+    "published": false,
+    "hold": "Wait for current a095 reader10 and QA results before publishing; combine further proved failures if any."
+  },
+  "identity": {
+    "base_current_exact_text_equal": true,
+    "current": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+    "base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+    "support": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
+    "tested": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+    "support_tested_exact_text_equal": true,
+    "git_blob": "158ba619bdddb8d7cb2ac1460e0fa63865689e24"
+  },
+  "previous_ci": {
+    "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+    "run": 46356908025,
+    "job": 141643186417,
+    "blob": "158ba619bdddb8d7cb2ac1460e0fa63865689e24",
+    "passed": 30,
+    "failures": [],
+    "deadline": [
+      "2026-11-30T05:09:58.9314922Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker קריאת קטלוג שחרגה מהזמן אינה משביתה את הספרים האישיים"
+    ],
+    "scope": "Actual canonical support file evidence; does not prove6387"
+  }
+}
