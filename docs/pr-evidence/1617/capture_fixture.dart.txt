@@ -1,0 +1,303 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+// ignore: depend_on_referenced_packages
+import 'package:material_ui/material_ui.dart' as mui;
+import 'package:otzaria/models/books.dart';
+import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/pdf_book/bloc/pdf_book_bloc.dart';
+import 'package:otzaria/pdf_book/bloc/pdf_book_state.dart';
+import 'package:otzaria/pdf_book/view/pdf_book_screen.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_bloc.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
+import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/services/per_book_settings_service.dart';
+import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+import 'package:otzaria/tabs/bloc/tabs_state.dart';
+import 'package:otzaria/tabs/models/pdf_tab.dart';
+import 'package:otzaria/tabs/tabs_repository.dart';
+import 'package:otzaria/tour/bloc/tour_cubit.dart';
+import 'package:pdf/pdf.dart' as pdf;
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdfrx/pdfrx.dart';
+
+import '../test/test_helpers/memory_cache_provider.dart';
+import '../test/test_helpers/stub_settings_bloc.dart';
+
+import '../test/support/golden_fonts.dart';
+
+final _captureKey = GlobalKey();
+late ThemeData _captureTheme;
+double _captureWidth = 1200;
+
+const _markerKey = ValueKey('pdf-reading-marker-handle');
+const _line = 'Reading this line still allows selecting its text.';
+
+class _TabsRepository implements TabsRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #loadTabs) return [];
+    if (invocation.memberName == #loadCurrentTabIndex) return 0;
+    return Future<void>.value();
+  }
+}
+
+Future<void> _frames(WidgetTester tester, [int count = 10]) async {
+  for (var i = 0; i < count; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+}
+
+Future<void> _until(WidgetTester tester, bool Function() ready) async {
+  for (var i = 0; i < 150 && !ready(); i++) {
+    await _frames(tester, 1);
+  }
+  expect(ready(), isTrue);
+}
+
+Future<void> _menuAction(WidgetTester tester, String label) async {
+  await tester.tap(find.byTooltip('עוד פעולות').first);
+  await tester.pumpAndSettle();
+  expect(find.text(label), findsOneWidget);
+  await tester.tap(find.text(label));
+  await _frames(tester);
+}
+
+PdfPageHitTestResult _hitAt(PdfViewerController controller, Offset global) =>
+    controller.getPdfPageHitTestResult(
+      controller.globalToDocument(global)!,
+      useDocumentLayoutCoordinates: true,
+    )!;
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadGoldenFonts);
+  const channel = MethodChannel('plugins.flutter.io/path_provider');
+  final originalModulePath = Pdfrx.pdfiumModulePath;
+  late Directory directory;
+  var bookSerial = 0;
+
+  setUp(() async {
+    await Settings.init(cacheProvider: MemoryCacheProvider());
+    directory = Directory.systemTemp.createTempSync('otzaria-reading-marker-');
+    bookSerial = 0;
+    final module = Platform.isWindows
+        ? 'pdfium.dll'
+        : Platform.isMacOS
+        ? 'libpdfium_dart.dylib'
+        : 'libpdfium.so';
+    Pdfrx.pdfiumModulePath = File(
+      'build/native_assets/${Platform.operatingSystem}/$module',
+    ).absolute.path;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (_) async => directory.path);
+  });
+
+  tearDown(() {
+    Pdfrx.pdfiumModulePath = originalModulePath;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+    directory.deleteSync(recursive: true);
+  });
+
+  Future<PdfBookTab> mount(
+    WidgetTester tester, {
+    bool bookView = false,
+    bool handMode = false,
+    int pageCount = 4,
+    bool rotateSecondPage = false,
+  }) async {
+    await Settings.setValue(
+      SettingsRepository.keyPdfBookViewByDefault,
+      bookView,
+    );
+    await Settings.setValue(SettingsRepository.keyPdfHandMode, handMode);
+    tester.view.physicalSize = Size(_captureWidth, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final file = File('${directory.path}/book-${++bookSerial}.pdf');
+    await tester.runAsync(() async {
+      await pdfrxFlutterInitialize();
+      final source = pw.Document();
+      for (var page = 1; page <= pageCount; page++) {
+        source.addPage(
+          pw.Page(
+            pageFormat: const pdf.PdfPageFormat(400, 500),
+            margin: const pw.EdgeInsets.all(30),
+            build: (_) => pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text('Page $page'),
+                pw.SizedBox(height: 35),
+                pw.Text(_line, style: const pw.TextStyle(fontSize: 12)),
+                pw.SizedBox(height: 100),
+                pw.Text('Temporary reading position'),
+              ],
+            ),
+          ),
+        );
+      }
+      if (rotateSecondPage) {
+        source.document.page(1)!.rotate = pdf.PdfPageRotation.rotate90;
+      }
+      await file.writeAsBytes(await source.save());
+    });
+    final tab = PdfBookTab(
+      book: PdfBook(title: 'סמן קריאה', path: file.path),
+      pageNumber: pageCount > 1 ? 2 : 1,
+      requiresStableLayout: true,
+    );
+    final tabs = TabsBloc(repository: _TabsRepository());
+    // ignore: invalid_use_of_visible_for_testing_member
+    tabs.emit(TabsState(tabs: [tab], currentTabIndex: 0));
+    final settings = StubSettingsBloc(
+      SettingsState.initial().copyWith(
+        enablePerBookSettings: false,
+        pdfBookViewByDefault: bookView,
+      ),
+    );
+    final tour = TourCubit();
+    addTearDown(tabs.close);
+    addTearDown(settings.close);
+    addTearDown(tour.close);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: _captureKey,
+        child: MaterialApp(
+          theme: _captureTheme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+          debugShowCheckedModeBanner: false,
+          localizationsDelegates: const [
+            mui.DefaultMaterialLocalizations.delegate,
+          ],
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<SettingsBloc>.value(value: settings),
+              BlocProvider<TabsBloc>.value(value: tabs),
+              BlocProvider<TourCubit>.value(value: tour),
+            ],
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: PdfBookScreen(key: ObjectKey(tab), tab: tab),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _until(tester, () {
+      final viewer = find.byType(PdfViewer);
+      return viewer.evaluate().isNotEmpty &&
+          tab.pdfViewerController.isReady &&
+          tester.element(viewer).read<PdfBookBloc>().state is PdfBookLoaded;
+    });
+    await _frames(tester, 20);
+    expect(
+      (tester.element(find.byType(PdfViewer)).read<PdfBookBloc>().state
+              as PdfBookLoaded)
+          .layoutMode
+          .isBookView,
+      bookView,
+    );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _frames(tester);
+      var settled = false;
+      final pending = PerBookSettings.settle().whenComplete(
+        () => settled = true,
+      );
+      await _until(tester, () => settled);
+      await pending;
+    });
+    return tab;
+  }
+
+  final phase = Platform.environment['OTZARIA_MARKER_CAPTURE_PHASE'];
+  assert(phase == 'before' || phase == 'after');
+  for (final bookView in [false, true]) {
+    for (final theme in [
+      ('light', AppSeedColors.defaultLight, Brightness.light),
+      ('dark', AppSeedColors.defaultDark, Brightness.dark),
+      ('white', AppSeedColors.white, Brightness.light),
+    ]) {
+      for (final width in [360.0, 1200.0]) {
+        final mode = bookView ? 'book' : 'normal';
+        testWidgets('$mode ${theme.$1} $width', (tester) async {
+          _captureWidth = width;
+          _captureTheme = AppThemeData.light(
+            AppThemeData.createColorScheme(theme.$2, theme.$3),
+            compactMenuMode: false,
+            variant: AppThemeVariant.ofSeed(theme.$2),
+          );
+          final tab = await mount(tester, bookView: bookView);
+          final marker = find.byKey(_markerKey);
+          expect(marker, findsNothing);
+          expect(
+            Directionality.of(tester.element(find.byType(PdfBookScreen))),
+            TextDirection.rtl,
+          );
+          if (phase == 'after') {
+            await _menuAction(tester, 'הצג סמן קריאה');
+            expect(marker.hitTestable(), findsOneWidget);
+            final matrix = tab.pdfViewerController.value.clone();
+            final before = tester.getCenter(marker);
+            final mouse = await tester.startGesture(
+              before,
+              kind: PointerDeviceKind.mouse,
+            );
+            await mouse.moveBy(const Offset(25, 20));
+            await tester.pump();
+            await mouse.up();
+            await _frames(tester);
+            expect(
+              (tester.getCenter(marker) - before - const Offset(25, 20))
+                  .distance,
+              lessThan(1),
+            );
+            expect(tab.pdfViewerController.value, matrix);
+            expect(
+              _hitAt(
+                tab.pdfViewerController,
+                tester.getCenter(marker),
+              ).page.pageNumber,
+              anyOf(2, 3),
+            );
+          }
+          await _frames(tester, 10);
+          expect(tester.takeException(), isNull);
+          final boundary = tester.renderObject<RenderRepaintBoundary>(
+            find.byKey(_captureKey),
+          );
+          await tester.runAsync(() async {
+            final image = await boundary.toImage(pixelRatio: 1);
+            try {
+              final data = await image.toByteData(
+                format: ui.ImageByteFormat.png,
+              );
+              final file = File(
+                'build/issue1617-visual/$phase-$mode-${theme.$1}-${width.toInt()}.png',
+              );
+              await file.parent.create(recursive: true);
+              await file.writeAsBytes(data!.buffer.asUint8List());
+            } finally {
+              image.dispose();
+            }
+          });
+        }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+      }
+    }
+  }
+}

@@ -56,6 +56,7 @@ import 'package:otzaria/services/commentary_service.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_bloc.dart';
 import 'package:otzaria/pdf_book/bloc/pdf_book_event.dart' as pdf_events;
 import 'package:otzaria/pdf_book/bloc/pdf_book_state.dart';
+import 'package:otzaria/pdf_book/models/pdf_reading_marker_anchor.dart';
 import 'package:otzaria/pdf_book/utils/pdf_spread_layout.dart';
 import 'package:otzaria/pdf_book/utils/pdf_render_scale.dart';
 import 'package:otzaria/pdf_book/utils/pdf_viewer_lifecycle_policy.dart';
@@ -69,6 +70,7 @@ import 'package:otzaria/pdf_book/utils/trackpad_fling.dart';
 import 'package:otzaria/pdf_book/utils/trackpad_pan_recognizer.dart';
 import 'package:otzaria/widgets/misc/app_cursors.dart';
 import 'package:otzaria/pdf_book/view/widgets/open_url_confirmation.dart';
+import 'package:otzaria/pdf_book/view/widgets/pdf_reading_marker.dart';
 import 'package:otzaria/pdf_book/view/page_turn_geometry.dart';
 import 'package:otzaria/pdf_book/view/pdf_page_number_display.dart';
 import 'package:otzaria/pdf_book/view/pdf_commentary_panel.dart';
@@ -244,6 +246,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     isActive: () => mounted && _isPdfVisible,
   );
   final GlobalKey _pdfViewportBoundaryKey = GlobalKey();
+  final _readingMarker = ValueNotifier<PdfReadingMarkerAnchor?>(null);
+  int _readingMarkerInteraction = 0;
   final _searchViewKey = GlobalKey<PdfBookSearchViewState>();
   final GlobalKey<AppContextMenuRegionState> _pdfContextMenuKey = GlobalKey();
   final PersonalNotesRepository _personalNotesRepository =
@@ -1500,7 +1504,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         _buildBookViewStackDecoration(context, size),
         if (_isChoosingPersonalNotePoint) _buildPersonalNotePointPrompt(),
       ],
-      pageOverlaysBuilder: _buildPersonalNoteMarkers,
+      pageOverlaysBuilder: _buildPdfPageOverlays,
       loadingBannerBuilder: (context, bytesDownloaded, totalBytes) => Center(
         child: CircularProgressIndicator(
           value: totalBytes != null ? bytesDownloaded / totalBytes : null,
@@ -1525,13 +1529,16 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       onDocumentChanged: (document) async {
         _personalNoteViewerReady = false;
         _pdfDocumentSession++;
+        final hadReadingMarker = _readingMarker.value != null;
+        _readingMarkerInteraction++;
+        _readingMarker.value = null;
         _openingNavPaneSizeDelegate.cancel();
         _pdfNoteNavigationGeneration++;
         _focusedPersonalNoteAnchor = null;
         final wasChoosingPoint = _isChoosingPersonalNotePoint;
         _isChoosingPersonalNotePoint = false;
         _noteToReanchor = null;
-        if (wasChoosingPoint) {
+        if (wasChoosingPoint || hadReadingMarker) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) setState(() {});
           });
@@ -3971,6 +3978,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   @override
   void dispose() {
     _navPeek.dispose();
+    _readingMarker.dispose();
     _pdfNotesLoadGeneration++;
     _pdfNoteNavigationGeneration++;
     _pdfDocumentSession++;
@@ -4308,6 +4316,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   }
 
   void _releaseImagesWhileHidden() {
+    // Preserve the point, but never resume a pointer sequence from a hidden tab.
+    _readingMarkerInteraction++;
     _pdfTextSelectionActions.cancel();
     _pdfTextSelectionActions.releaseSelectedTextSnapshot();
     _trackpadFling.stop();
@@ -4336,6 +4346,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
     final previous = _lastObservedLayoutMode;
     _lastObservedLayoutMode = mode;
     if (shouldRecomputeLineRangeOnLayoutModeChange(previous, mode)) {
+      _readingMarkerInteraction++;
       _stopHorizontalScroll();
       _pageTurnController.stop(canceled: false);
       _abortInteractivePageTurn();
@@ -5710,6 +5721,31 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               : null,
         ),
       ),
+      (
+        35,
+        ActionButtonData.simple(
+          icon: FluentIcons.location_24_regular,
+          tooltip: context.settingsText(
+            _readingMarker.value == null
+                ? 'הצג סמן קריאה'
+                : 'העבר סמן קריאה לכאן',
+          ),
+          onPressed: pdfController.isReady && !_isChoosingPersonalNotePoint
+              ? _placeReadingMarker
+              : null,
+          compact: isCompact,
+        ),
+      ),
+      if (_readingMarker.value != null)
+        (
+          36,
+          ActionButtonData.simple(
+            icon: FluentIcons.dismiss_24_regular,
+            tooltip: context.settingsText('הסר סמן קריאה'),
+            onPressed: _removeReadingMarker,
+            compact: isCompact,
+          ),
+        ),
       if (!widget.isInCombinedView &&
           context.read<SettingsBloc>().state.enablePerBookSettings)
         (
@@ -6216,6 +6252,89 @@ class _PdfBookScreenState extends State<PdfBookScreen>
       ),
     ),
   );
+
+  void _placeReadingMarker() {
+    if (!mounted || !_isPdfVisible || _isChoosingPersonalNotePoint) return;
+    final layout = pdfReadyLayoutOrNull(pdfController);
+    if (layout == null) return;
+    final visible = pdfController.visibleRect;
+    final pages = _pdfNotePageLookup.visiblePages(
+      layout,
+      visible,
+      spread: _isBookViewModeActive()
+          ? _spreadPageRangeFor(
+              _lockedSpreadStartPage ??
+                  pdfController.pageNumber ??
+                  widget.tab.pageNumber,
+            )
+          : null,
+    );
+    PdfReadingMarkerAnchor? next;
+    var nearest = double.infinity;
+    for (final number in pages) {
+      final page = pdfController.pages[number - 1];
+      if (!page.isLoaded) continue;
+      final pageRect = layout.pageLayouts[number - 1];
+      final shown = pageRect.intersect(visible);
+      if (shown.isEmpty) continue;
+      final containsCenter = shown.contains(visible.center);
+      final distance = containsCenter
+          ? -1.0
+          : (shown.center - visible.center).distanceSquared;
+      if (distance >= nearest) continue;
+      nearest = distance;
+      next = PdfReadingMarkerAnchor.fromDocumentPoint(
+        containsCenter ? visible.center : shown.center,
+        page: page,
+        pageRect: pageRect,
+      );
+    }
+    if (next == null) return;
+    setState(() {
+      _readingMarkerInteraction++;
+      _readingMarker.value = next;
+    });
+  }
+
+  void _removeReadingMarker() {
+    if (!mounted || _readingMarker.value == null) return;
+    setState(() {
+      _readingMarkerInteraction++;
+      _readingMarker.value = null;
+    });
+  }
+
+  List<Widget> _buildPdfPageOverlays(
+    BuildContext context,
+    Rect pageRect,
+    PdfPage page,
+  ) {
+    final interaction = _readingMarkerInteraction;
+    final session = _pdfDocumentSession;
+    bool active() =>
+        mounted &&
+        interaction == _readingMarkerInteraction &&
+        session == _pdfDocumentSession &&
+        _isPdfVisible &&
+        !_isChoosingPersonalNotePoint;
+    return [
+      ..._buildPersonalNoteMarkers(context, pageRect, page),
+      if (page.isLoaded &&
+          _readingMarker.value?.pageNumber == page.pageNumber &&
+          active())
+        PdfReadingMarker(
+          key: ValueKey('pdf-reading-marker-$interaction-$session'),
+          controller: pdfController,
+          page: page,
+          pageRect: pageRect,
+          anchor: _readingMarker,
+          isActive: active,
+          onDismiss: () {
+            if (active()) _removeReadingMarker();
+          },
+        ),
+    ];
+  }
 
   List<Widget> _buildPersonalNoteMarkers(
     BuildContext context,

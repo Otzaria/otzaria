@@ -1,0 +1,170 @@
+{
+  "issue": 1617,
+  "created_at": "2026-11-30T15:40:43.745376+00:00",
+  "baseline": {
+    "base_commit": "c2d6cc5ccffdb3a403f9191ff23c3a5276a90a47",
+    "path": "lib/pdf_book/view/pdf_book_screen.dart",
+    "base_sha256": "a59254c11c40a80fc9304c230354d222c21b3857dd4cabd8bab16a35e5b4ade4",
+    "product_sha256": "b6a030d39a05993dc3b6495822e0b9ed11ec8e8fb601d52b770507778cc27db9",
+    "restored_sha256": "b6a030d39a05993dc3b6495822e0b9ed11ec8e8fb601d52b770507778cc27db9"
+  },
+  "host": "macOS",
+  "flutter": "3.47.9 c197ca5199",
+  "target_platform": "windows",
+  "direction": "RTL",
+  "text_scale": 1.3,
+  "viewports": [
+    [
+      360,
+      800
+    ],
+    [
+      1200,
+      800
+    ]
+  ],
+  "themes": [
+    "default light",
+    "default dark",
+    "white"
+  ],
+  "readers": [
+    "normal",
+    "book view"
+  ],
+  "fonts": {
+    "ui": "bundled Rubik registered as Segoe UI by loadGoldenFonts",
+    "icons": "bundled icon fonts",
+    "pdf": "generated native four-page PDF with Helvetica text"
+  },
+  "interaction": "show reading marker from More, then drag its handle by 25x20 logical pixels",
+  "assertions": {
+    "before": "actual baseline screen has no reading marker",
+    "after": "marker visible, native page hit confirmed, requested drag distance, viewer matrix unchanged"
+  },
+  "limits": "Actual PdfBookScreen and native PDF renderer in widget tests; not a complete desktop app or physical Windows hardware. Captures show appearance; functional tests separately prove anchoring, selection, navigation and lifetime.",
+  "isolated_data_profile": "test/flutter_test_config.dart assigns a temporary AppPaths.debugProfileDataRootPath for each capture test file",
+  "reproduce": "Copy capture_fixture.dart.txt to test/_issue1617_visual_capture_test.dart, so test/flutter_test_config.dart isolates the data profile. Set OTZARIA_MARKER_CAPTURE_PHASE to before or after, then run flutter test --no-pub --concurrency=1 test/_issue1617_visual_capture_test.dart. Before requires the recorded baseline PdfBookScreen; restore the product source byte-for-byte afterward. Remove the temporary test copy when done.",
+  "images": [
+    {
+      "path": "before-normal-light-360.png",
+      "sha256": "7dadc0c38536e8f7ca525592343baa27995271ae8ab35172c782f447a35b88c7",
+      "bytes": 25269
+    },
+    {
+      "path": "before-normal-light-1200.png",
+      "sha256": "19837b535ad83dcadd3eb39df44f8898651ae8d2a3130a0b636d1d925f9d4beb",
+      "bytes": 48457
+    },
+    {
+      "path": "before-normal-dark-360.png",
+      "sha256": "fae3a05c197b201db9fbae78d0ca14463e67d3fa830618a436c8b8ae77b78700",
+      "bytes": 24872
+    },
+    {
+      "path": "before-normal-dark-1200.png",
+      "sha256": "0e361bc04dddd78275e666eec4b25f6b881d581f9b83c86206afd61e116834ad",
+      "bytes": 48527
+    },
+    {
+      "path": "before-normal-white-360.png",
+      "sha256": "369186dbdfeb1882bf037a187da12d85a5275302bc1dbc9af14b9182e97c537e",
+      "bytes": 24946
+    },
+    {
+      "path": "before-normal-white-1200.png",
+      "sha256": "9b0055ccd6701595bf763e619c636fed1b6839a82b1b91c42965375cb0f68084",
+      "bytes": 47981
+    },
+    {
+      "path": "before-book-light-360.png",
+      "sha256": "eb1fff868440c08741f4112ef913a58c8b6d1ffabefe86c96c493e70bae847d5",
+      "bytes": 13790
+    },
+    {
+      "path": "before-book-light-1200.png",
+      "sha256": "266ca3adc58c2389a9ef1c240eeee6d179c2c2649e97b4aba424c0c2a4c3a663",
+      "bytes": 49836
+    },
+    {
+      "path": "before-book-dark-360.png",
+      "sha256": "82775978186c78c946cb841ea447fbe69a22126f278f91997193cba3de7cd97e",
+      "bytes": 13412
+    },
+    {
+      "path": "before-book-dark-1200.png",
+      "sha256": "dcc84a35b2d631d13b85b85d8a75e7eb256a3aa551ef8ae3097d5db16e9a3c1b",
+      "bytes": 49766
+    },
+    {
+      "path": "before-book-white-360.png",
+      "sha256": "a82be1e4ebb35d5b671b95995bd6d9847e6fd5a0eb3efb72af00105c0ee27667",
+      "bytes": 13493
+    },
+    {
+      "path": "before-book-white-1200.png",
+      "sha256": "73ba558455601cc7b879f489f29d74f6b684b93214ad118356e9a9d1da32ff1a",
+      "bytes": 49544
+    },
+    {
+      "path": "after-normal-light-360.png",
+      "sha256": "6afe6ff465b9ac65a7931b5a5e515019d52f98ab4180eae2e689ffa29b80992d",
+      "bytes": 33746
+    },
+    {
+      "path": "after-normal-light-1200.png",
+      "sha256": "4f5fba9c1c6fa7995f2c78bd1f3b939237d47794c3ec98664fb3ed016be0f4c6",
+      "bytes": 59485
+    },
+    {
+      "path": "after-normal-dark-360.png",
+      "sha256": "69323d35e52ee59b48432634b317c48667793712fc97ab60e4606f1ac64bc8d8",
+      "bytes": 33722
+    },
+    {
+      "path": "after-normal-dark-1200.png",
+      "sha256": "316ab089fc860a548f8b472d1680fbeaba7f53ce7771b87533aa042aee742333",
+      "bytes": 59638
+    },
+    {
+      "path": "after-normal-white-360.png",
+      "sha256": "08703158ee0da36d5e49d0296e366873c6e824ae53bab8f0b69c29b67bd7db2a",
+      "bytes": 32960
+    },
+    {
+      "path": "after-normal-white-1200.png",
+      "sha256": "a496d55a6771860845e496b9d1161374542a8a9c1b5cb1b56cb2d4a06c575d55",
+      "bytes": 58310
+    },
+    {
+      "path": "after-book-light-360.png",
+      "sha256": "04b7dd50fd5bf9fb01316b0f6521078b8afa5df3ebe1c1609fa1b40db9d5886a",
+      "bytes": 23735
+    },
+    {
+      "path": "after-book-light-1200.png",
+      "sha256": "f2b47ff5b70b0f856028eb46cd9d132ee6eeffead811e08e647c5adb12f3118e",
+      "bytes": 61572
+    },
+    {
+      "path": "after-book-dark-360.png",
+      "sha256": "2eadb0ed4100abd88469055ae67c323b7e67fdb1ec094b098137f7ba5b055ddd",
+      "bytes": 23507
+    },
+    {
+      "path": "after-book-dark-1200.png",
+      "sha256": "a8f433646188a42e925560b4e0b5a6fd4d92f6461bb369485884216fe77af8a9",
+      "bytes": 61567
+    },
+    {
+      "path": "after-book-white-360.png",
+      "sha256": "41cc0f652a206ddc2bde838e3cf3c1948e6c3063a3c988ea6e2e8dab119435db",
+      "bytes": 22705
+    },
+    {
+      "path": "after-book-white-1200.png",
+      "sha256": "7ffc07115d25b41c2338f20cfc32b6da6ebf5fb8e0a2de45b9fecad2344c5061",
+      "bytes": 60422
+    }
+  ]
+}
