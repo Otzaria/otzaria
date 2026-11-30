@@ -33,12 +33,51 @@
   "validation": {
     "preparedCases": 9,
     "localRun": false,
-    "formatter": false,
-    "analyze": false,
+    "formatter": true,
+    "analyze": true,
     "reason": "exec-server transport disconnected and runtime unavailable",
-    "CI": "Draft + run-ci; results pending",
+    "CI": "Final-head Flutter success; platform gates still pending",
     "localExecution": false,
-    "finalHeadCi": "pending"
+    "finalHeadCi": "flutter_success_platforms_pending",
+    "proof": {
+      "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
+      "flutterRun": 46351459326,
+      "flutterJobs": 15,
+      "flutterConclusion": "success",
+      "featureJob": 141625767983,
+      "featureCases": 9,
+      "firstPass": true,
+      "builtinRetry": false,
+      "namedCases": [
+        "2026-11-30T04:17:30.1808769Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: בניית הקטלוג לבדה זורעת את BooksCache בכל הספרים",
+        "2026-11-30T04:17:30.4037909Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: warmUp במקביל לבניית הקטלוג קורא את טבלת book פעם אחת (warmUp ראשון)",
+        "2026-11-30T04:17:30.4643831Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: warmUp במקביל לבניית הקטלוג קורא את טבלת book פעם אחת (הקטלוג ראשון)",
+        "2026-11-30T04:17:30.5352391Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: קטלוג שמתחיל אחרי warmUp שהסתיים קורא נתונים עדכניים",
+        "2026-11-30T04:17:30.6063699Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: warmUp לבדו (בלי קטלוג) טוען את הקאש",
+        "2026-11-30T04:17:30.6874462Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: תור קריאות זמניות מלא: warmUp נופל ל-FindRef ולא נשאר ריק",
+        "2026-11-30T04:17:30.7577106Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: clear במהלך הקריאה המשותפת פוסל את הזריעה מהקטלוג",
+        "2026-11-30T04:17:30.8558077Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: closeForExternalWrite משהה גם את ה-worker, ו-reopen מחזיר אותו",
+        "2026-11-30T04:17:31.2976422Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: ניתוב ה-TOC בפתיחת ספר ספר seforim.db נקרא דרך ה-isolate; ספר משתמש לא"
+      ],
+      "summary": "6018 passed, 37 skipped",
+      "analyzeJob": 141625733870,
+      "format": {
+        "files": 17,
+        "changed": 0,
+        "flutter": "3.47.9",
+        "scope": "Exact PR diff vs event base 678; includes shared cache fixture"
+      },
+      "ciTreeIdentity": {
+        "checkout": "d73ad222aed619d38f272064670b7c5172cfe635",
+        "tree": "dfa7cb4e187ff39b6a0545ca1e6edab8854f235a",
+        "method": "GitHub Git commit API confirms checkout tree equals PR tree; no git merge-tree execution"
+      },
+      "remaining": [
+        "Installed plugin resource Windows/Linux WPE",
+        "Apple native smoke",
+        "Fresh final checks/head/comments before Ready"
+      ]
+    }
   },
   "overlap": {
     "source": "root full120-PR filename inventory",
@@ -46,7 +85,7 @@
     "actualNewMergeTree": false,
     "reason": "runtime unavailable"
   },
-  "next": "Require actual general formatter, all 9 fixture cases and full CI on 9288 before Ready.",
+  "next": "Await remaining platform gates before Ready or propagating cache support",
   "ciFirstHead": {
     "sha": "a4b114f6b8ca2c2fb9d1e2ad78eeb1707fb0369b",
     "failedJobs": [
@@ -81,14 +120,15 @@
   "manualReruns": 0,
   "formatGate": {
     "workflow": ".github/workflows/flutter_tests.yml",
-    "blob": "b41d809ebe95fad5f64bd7b66beb3eb2d56d36e3",
-    "scope": "One fixture in Analyze after pinned Flutter3.47.9 setup",
+    "blob": "abd6877eef65b13be9fde0a96585575072bfaa34",
+    "scope": "All changed non-vendored Dart files relative to the validated PR event base",
     "commands": [
-      "dart format test/data_providers/books_cache_catalog_seed_test.dart",
-      "git diff --exit-code -- test/data_providers/books_cache_catalog_seed_test.dart"
+      "NUL-separated git diff over ACMRT Dart paths",
+      "dart format on exact ./-prefixed selected paths",
+      "git --literal-pathspecs diff --exit-code -- selected paths"
     ],
     "peerReview": "C clean; exact workflow-only compare",
-    "actualExecution": "Pending final-head CI; not yet claimed",
+    "actualExecution": "Passed on final head9288 in Analyze job141625733870:17 files,0 changed; no local execution",
     "overlap": {
       "pr": 5740,
       "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
@@ -129,6 +169,14 @@
       "correction": "cf9f80687728b9fd3698b4e83d8ee4ccc14b29c2",
       "correctedBlob": "0eb7a78bcf172816d13308b2be9af5035b938f97"
     },
-    "finalHeadStatus": "pending"
+    "finalHeadStatus": "formatter_and_analyze_passed",
+    "previousFocusedGate": {
+      "blob": "b41d809ebe95fad5f64bd7b66beb3eb2d56d36e3",
+      "scope": "One fixture in Analyze after pinned Flutter3.47.9 setup",
+      "commands": [
+        "dart format test/data_providers/books_cache_catalog_seed_test.dart",
+        "git diff --exit-code -- test/data_providers/books_cache_catalog_seed_test.dart"
+      ]
+    }
   }
 }
