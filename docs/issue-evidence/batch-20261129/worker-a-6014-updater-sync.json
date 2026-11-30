@@ -1,9 +1,9 @@
 {
   "issue": "Otzaria/otzaria#6014",
-  "recordedAt": "2026-11-30T04:51:00Z",
+  "recordedAt": "2026-11-30T05:12:01Z",
   "repository": "Otzaria/Otzaria_Offline_update",
   "base": "057cce8a04295346b59cc0fbe834a1d65eed1fcc",
-  "status": "draft_published_ci_queued_local_gate_open",
+  "status": "draft_ci_fixture_fix_published_local_gate_open",
   "ownership": {
     "login": "yom-chadash",
     "claimedBy": "worker_a",
@@ -53,6 +53,17 @@
       "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
       "path": "launcher_app/test/error_reports_test.dart",
       "result": "worker_c clean: all five controllers dispose even if hide/unmount/pump/join throws; assertions/timeouts unchanged"
+    },
+    "ciCorrections": {
+      "worker_c": {
+        "head": "76042a3dcb22aa6830a7884f90c98c0fe93bf1a6",
+        "result": "clean: existing snackbar 7s fake-clock lifetime; real ListView ensureVisible + hitTestable; nested finally kept"
+      },
+      "worker_b": {
+        "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "result": "clean: join resumed.plugins.refreshInstalled loading in finally before shared teardown; assertions unchanged"
+      },
+      "execution": "No local execution; ordinary CI reruns from head push."
     }
   },
   "validation": {
@@ -60,16 +71,33 @@
     "localExecuted": false,
     "repoInstructions": "AGENTS.md §3 requires local format/analyze and focused tests and explicitly does not defer these to CI. The source and meaningful regressions will be prepared and reviewed; this requirement remains an explicit execution gap.",
     "toolchain": "Updater CI pins Flutter 3.47.2; main application Flutter 3.47.9 cannot be attributed to this repository.",
-    "performed": "Source inspection only; no downloads, collection, sending, installations or execution.",
-    "publicationDecision": "Task authorization permits Draft publication for existing CI; AGENTS §3 local execution requirement remains explicit and open, not replaced or bypassed. No workflow, hooks or toolchain changes."
+    "performed": "Actual first-head CI read and diagnosed; no local execution or real operational collection/upload/download/install.",
+    "publicationDecision": "Task authorization permits Draft publication for existing CI; AGENTS §3 local execution requirement remains explicit and open, not replaced or bypassed. No workflow, hooks or toolchain changes.",
+    "ciFirst": {
+      "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+      "run": 46355753948,
+      "analyzeJob": 141639332456,
+      "testJob": 141639332574,
+      "launcherPackageSummary": {
+        "passed": 3390,
+        "skipped": 256,
+        "failedGroups": 3
+      },
+      "failures": [
+        "5 undefined UiSnack.hide calls prevented error_reports_test compilation",
+        "Home plugins tile outside 1000x672 viewport after new content",
+        "Restart fixture disposed resumed session before unawaited plugin _load completion"
+      ],
+      "finalHeadExecutionPending": true
+    }
   },
   "next": [
-    "Read actual CI jobs/logs on exact head and diagnose any concrete failure",
-    "Complete AGENTS §3 local Flutter 3.47.2 formatting/analyze/focused tests when runtime is available",
-    "Keep Draft pending local requirement and all CI/QA gates"
+    "Read CI46357897943 actual jobs/logs on c4d681f8; verify named feature cases and all package gates",
+    "Keep AGENTS §3 local requirement open until actual locked-toolchain local validation is available",
+    "Preserve Draft and explicit Refs6014 partial scope"
   ],
   "branch": "codex/wip-6014-explicit-synchronization",
-  "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+  "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
   "files": [
     "launcher_app/lib/src/services/after_launcher_update_store.dart",
     "launcher_app/lib/src/shell/session_prompts.dart",
@@ -85,17 +113,66 @@
     "launcher_app/test/after_launcher_sync_store_test.dart",
     "launcher_app/test/app_session_test.dart",
     "launcher_app/test/error_reports_test.dart",
-    "launcher_app/test/home_synchronize_all_test.dart"
+    "launcher_app/test/home_synchronize_all_test.dart",
+    "launcher_app/test/app_shell_test.dart"
   ],
   "tests": {
     "preparedTotal": 43,
-    "executed": 0,
     "breakdown": {
       "continuationStore": 11,
       "appSessionNewCases": 14,
       "existingEnumLoopAdditionalCase": 1,
       "uploadFlow": 5,
       "homeUi": 12
+    },
+    "localExecuted": 0,
+    "interpretation": "42 newly written test cases plus one added enum-loop instantiation; exact final passing names still require final-head CI, not inferred from source counts.",
+    "firstCiNamedCases": {
+      "store": [
+        "combined continuation is bound to the same machine and account",
+        "combined continuation is consumed without running on machine-b|account-a",
+        "combined continuation is consumed without running on machine-a|account-b",
+        "combined marker with invalid machine identity null is refused",
+        "combined marker with invalid machine identity  is refused",
+        "combined marker with invalid machine identity 17 is refused",
+        "legacy download does not require or resolve a machine identity",
+        "legacy updateHere does not require or resolve a machine identity",
+        "combined intent expires with the existing ten-minute bound",
+        "unavailable identity never creates or resumes combined intent",
+        "empty identity does not create a combined marker"
+      ],
+      "orchestration": [
+        "selected downloads finish before one outbox upload; settings stay unchanged",
+        "one-step semantic choice respects SemanticDownloadPreference.ask without saving consent",
+        "one-step semantic choice respects SemanticDownloadPreference.never without saving consent",
+        "no selected downloads still sends the existing outbox without collecting",
+        "normal report action keeps the large-batch confirmation",
+        "a second click cannot start another synchronization",
+        "cancelling downloads stops the remaining combined action",
+        "Stop during report sending reaches the real controller and stays cancelled",
+        "cancellation while checking the updater prevents install and upload",
+        "cancel while saving restart intent removes a late marker and never installs",
+        "self-update records same-machine intent before restart and resumes once",
+        "self-update records same-machine intent before restart and resumes once [E]",
+        "manual-restart platform continues in this process without another prompt",
+        "read-only, initial-scope and active report work refuse the action",
+        "a failed upload releases the one-step guard without masking the error"
+      ],
+      "home": [
+        "visible sync disclosure and action: AppLanguage.hebrew 360.0 1.0",
+        "visible sync disclosure and action: AppLanguage.hebrew 360.0 1.3",
+        "visible sync disclosure and action: AppLanguage.hebrew 1000.0 1.0",
+        "visible sync disclosure and action: AppLanguage.hebrew 1000.0 1.3",
+        "welcome keeps the same explicit sync action: AppLanguage.hebrew",
+        "visible sync disclosure and action: AppLanguage.english 360.0 1.0",
+        "visible sync disclosure and action: AppLanguage.english 360.0 1.3",
+        "visible sync disclosure and action: AppLanguage.english 1000.0 1.0",
+        "visible sync disclosure and action: AppLanguage.english 1000.0 1.3",
+        "welcome keeps the same explicit sync action: AppLanguage.english",
+        "unavailable sync remains disabled",
+        "running sync exposes cancellation and cannot start again"
+      ],
+      "enum": []
     }
   },
   "pr": {
@@ -103,8 +180,8 @@
     "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
     "draft": true,
     "mergeable": true,
-    "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
-    "ciRun": 46355753948,
+    "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
+    "ciRun": 46357897943,
     "ciStatus": "queued"
   }
 }
