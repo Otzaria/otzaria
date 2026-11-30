@@ -1,0 +1,143 @@
+{
+  "recordedAt": "2026-11-30T04:42:44Z",
+  "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
+  "pr": 6378,
+  "flutterRun": 46351464187,
+  "flutterJobs": 15,
+  "flutterConclusion": "success",
+  "featureCases": 49,
+  "newSchemaCases": 14,
+  "featureJob": 141625785089,
+  "firstPass": true,
+  "builtinRetry": false,
+  "logs": [
+    {
+      "job": 141625785089,
+      "featureCount": 49,
+      "feature": [
+        "2026-11-30T04:14:08.2206269Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: missing book.heRef keeps legacy usable and split strict: false",
+        "2026-11-30T04:14:08.2285401Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: missing book.heRef keeps legacy usable and split strict: true",
+        "2026-11-30T04:14:08.2368128Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: missing book.totalLines keeps legacy usable and split strict: false",
+        "2026-11-30T04:14:08.2419540Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: missing book.totalLines keeps legacy usable and split strict: true",
+        "2026-11-30T04:14:08.2510374Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: missing source.name keeps legacy usable and split strict: false",
+        "2026-11-30T04:14:08.2579496Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: missing source.name keeps legacy usable and split strict: true",
+        "2026-11-30T04:14:08.2700278Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: missing line.lineIndex keeps legacy usable and split strict: false",
+        "2026-11-30T04:14:08.2766618Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: missing line.lineIndex keeps legacy usable and split strict: true",
+        "2026-11-30T04:14:08.2865936Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: missing book_version.versionTitle keeps legacy usable and split strict: false",
+        "2026-11-30T04:14:08.2976592Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: missing book_version.versionTitle keeps legacy usable and split strict: true",
+        "2026-11-30T04:14:08.3070403Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: missing source.null keeps legacy usable and split strict: false",
+        "2026-11-30T04:14:08.3133544Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: missing source.null keeps legacy usable and split strict: true",
+        "2026-11-30T04:14:08.3196585Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: advertised split without a metadata value is rejected",
+        "2026-11-30T04:14:08.3396791Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: legacy catalog without split metadata still restores verified locations",
+        "2026-11-30T04:14:08.3505599Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: old index 0 reaches the same line ID in the correct dense book",
+        "2026-11-30T04:14:08.3568823Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: old index 1 reaches the same line ID in the correct dense book",
+        "2026-11-30T04:14:08.3632639Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: old index 2 reaches the same line ID in the correct dense book",
+        "2026-11-30T04:14:08.3710836Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: old index 3 reaches the same line ID in the correct dense book",
+        "2026-11-30T04:14:08.3761416Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: old index 4 reaches the same line ID in the correct dense book",
+        "2026-11-30T04:14:08.3810842Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: old index 5 reaches the same line ID in the correct dense book",
+        "2026-11-30T04:14:08.3859344Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: old index 6 reaches the same line ID in the correct dense book",
+        "2026-11-30T04:14:08.3912747Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: old index 7 reaches the same line ID in the correct dense book",
+        "2026-11-30T04:14:08.3989395Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: old index 8 reaches the same line ID in the correct dense book",
+        "2026-11-30T04:14:08.4076758Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: old index 9 reaches the same line ID in the correct dense book",
+        "2026-11-30T04:14:08.4148581Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: all line-based highlights and only this part of both stacks are moved",
+        "2026-11-30T04:14:08.4204831Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: a range or explicit pinpoint crossing into another book is not misapplied",
+        "2026-11-30T04:14:08.4259949Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: user is outside this exact catalog migration",
+        "2026-11-30T04:14:08.4326093Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: attached is outside this exact catalog migration",
+        "2026-11-30T04:14:08.4397447Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: external is outside this exact catalog migration",
+        "2026-11-30T04:14:08.4457952Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: file is outside this exact catalog migration",
+        "2026-11-30T04:14:08.4503759Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: version is outside this exact catalog migration",
+        "2026-11-30T04:14:08.4547640Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: id is outside this exact catalog migration",
+        "2026-11-30T04:14:08.4597638Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: title is outside this exact catalog migration",
+        "2026-11-30T04:14:08.4646411Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: pdf is outside this exact catalog migration",
+        "2026-11-30T04:14:08.4726177Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: search is outside this exact catalog migration",
+        "2026-11-30T04:14:08.4769471Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: out-of-range is outside this exact catalog migration",
+        "2026-11-30T04:14:08.4854333Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: unchanged part 3 rolls back with every original navigation anchor",
+        "2026-11-30T04:14:08.4936275Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: unchanged part 8 rolls back with every original navigation anchor",
+        "2026-11-30T04:14:08.5049798Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: navigation after splitting survives rollback without a stale before-image",
+        "2026-11-30T04:14:08.5142461Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: a same-title legacy catalog with different line identities cannot restore a backup",
+        "2026-11-30T04:14:08.5209310Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: a mismatched split hash is rejected before exposing the catalog",
+        "2026-11-30T04:14:08.5275573Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: a mismatched split order is rejected before exposing the catalog",
+        "2026-11-30T04:14:08.5319197Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: a mismatched split title is rejected before exposing the catalog",
+        "2026-11-30T04:14:08.5360963Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: a mismatched split source is rejected before exposing the catalog",
+        "2026-11-30T04:14:08.5427072Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: a mismatched split boundary is rejected before exposing the catalog",
+        "2026-11-30T04:14:08.6073901Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: tab restore and clone retain edition, anchors, search ranges and recovery",
+        "2026-11-30T04:14:08.6316520Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: live catalog refresh replaces only affected tabs and also reverses newer positions",
+        "2026-11-30T04:14:08.6535313Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: bookmark/history 3 keeps label, slot and original anchors across a live split",
+        "2026-11-30T04:14:08.6706504Z ✅ /home/runner/work/otzaria/otzaria/test/data/repository/peri_megadim_location_registry_test.dart: bookmark/history 8 keeps label, slot and original anchors across a live split"
+      ],
+      "totals": [
+        "2026-11-30T04:24:43.1456998Z 🎉 6047 tests passed, 23 skipped."
+      ],
+      "heRefErrors": [],
+      "failedGroups": []
+    },
+    {
+      "job": 141625785091,
+      "featureCount": 0,
+      "feature": [],
+      "totals": [
+        "2026-11-30T04:37:55.7454035Z 🎉 6375 tests passed, 35 skipped."
+      ],
+      "heRefErrors": [],
+      "failedGroups": []
+    },
+    {
+      "job": 141625785105,
+      "featureCount": 0,
+      "feature": [],
+      "totals": [
+        "2026-11-30T04:29:07.3532628Z 🎉 6918 tests passed, 18 skipped."
+      ],
+      "heRefErrors": [],
+      "failedGroups": []
+    },
+    {
+      "job": 141625785108,
+      "featureCount": 0,
+      "feature": [],
+      "totals": [
+        "2026-11-30T04:24:40.0626677Z 🎉 5972 tests passed, 34 skipped."
+      ],
+      "heRefErrors": [],
+      "failedGroups": []
+    },
+    {
+      "job": 141625785150,
+      "featureCount": 0,
+      "feature": [],
+      "totals": [
+        "2026-11-30T04:30:28.1425821Z 🎉 6507 tests passed, 28 skipped."
+      ],
+      "heRefErrors": [],
+      "failedGroups": []
+    },
+    {
+      "job": 141625785023,
+      "featureCount": 0,
+      "feature": [],
+      "totals": [
+        "2026-11-30T04:33:40.3745723Z 🎉 3763 tests passed, 7 skipped.\r",
+        "2026-11-30T04:33:55.1684594Z 🎉 5 tests passed.\r"
+      ],
+      "heRefErrors": [],
+      "failedGroups": []
+    }
+  ],
+  "analyzeJob": 141625749284,
+  "format": {
+    "flutter": "3.47.9",
+    "files": 26,
+    "changed": 0,
+    "includes": [
+      "lib/data/repository/peri_megadim_location_registry.dart",
+      "test/data/repository/peri_megadim_location_registry_test.dart"
+    ]
+  },
+  "ciTreeIdentity": {
+    "checkout": "122e68bb91e62fd67f98cbe0ccce6138a1916ba2",
+    "tree": "12fea3fb6d6cd24adfee7ac76409c2dc3f7237cb",
+    "method": "GitHub Git commit API confirms checkout tree equals PR tree; not git merge-tree"
+  },
+  "remaining": "Platform gates and fresh final state/head/comments",
+  "localRun": false
+}
