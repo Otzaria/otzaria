@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria_search_engine",
-  "as_of": "2026-11-30 02:43:57 UTC",
+  "as_of": "2026-11-30 03:31 UTC",
   "full_inventory_as_of": "2026-11-30 02:43:57 UTC",
   "rows": [
     {
@@ -162,15 +162,16 @@
     {
       "number": 107,
       "title": "חיפוש: תקציב הרחבות לפי הספרים שנבחרו (#5903)",
-      "head": "3745f13d9a64495f5fa2a7acbd2389d7a8f9a173",
-      "baseSha": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
+      "head": "4321d7788ff328b277c50b81c82ba4fd50415311",
+      "baseSha": "5970e176f0ac76b31cdcbaf913e73febd8cfdb01",
       "files": [
         "rust/src/api/search_concurrency_tests.rs",
         "rust/src/api/search_engine.rs",
         "rust/src/api/search_engine_tests.rs",
+        "rust/src/bold_search_tests.rs",
         "rust/src/term_automaton.rs"
       ],
-      "checked_at": "2026-11-30 02:43:57 UTC"
+      "checked_at": "2026-11-30 03:31 UTC"
     }
   ],
   "errors": []
