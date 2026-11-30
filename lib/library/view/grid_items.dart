@@ -243,50 +243,6 @@ Color _iconBadgeColor(BuildContext context, bool cardSelected) => cardSelected
     ? AppSurfaces.card(context)
     : Theme.of(context).colorScheme.secondaryContainer;
 
-/// הרווח בין שם הקטגוריה (או נתיב האב) לתיאור הקצר שלה.
-const double _kCategoryDescriptionGap = 4;
-
-/// כמה שורות של תיאור קצר נכנסות בכרטיס קטגוריה (0 עד 2). הגובה של הכרטיס
-/// קבוע, ולכן התיאור מוצג רק בשורות שנשארות אחרי הכותרת (עד שתי שורות) ונתיב
-/// האב; בכרטיס צר שבו שם ארוך תופס את המקום, התיאור לא מוצג והוא נשאר
-/// בריחוף על לחצן המידע.
-int _categoryDescriptionLines(
-  BuildContext context,
-  Category category, {
-  required double maxWidth,
-  required double maxHeight,
-  required bool hasParentPath,
-}) {
-  const maxLines = 2;
-  if (category.shortDescription.trim().isEmpty) return 0;
-  if (!maxHeight.isFinite) return maxLines;
-  final theme = Theme.of(context);
-  final textScaler = MediaQuery.textScalerOf(context);
-  final direction = Directionality.of(context);
-  double heightOf(String text, TextStyle? style, int lines) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: direction,
-      textScaler: textScaler,
-      maxLines: lines,
-    )..layout(maxWidth: maxWidth.isFinite ? maxWidth : double.infinity);
-    final height = painter.height;
-    painter.dispose();
-    return height;
-  }
-
-  final bodySmall = theme.textTheme.bodySmall;
-  final lineHeight = heightOf('א', bodySmall, 1);
-  var used = heightOf(
-    category.title,
-    LibraryItemTitle.styleOf(context, true),
-    2,
-  );
-  if (hasParentPath) used += 3 + lineHeight;
-  final free = maxHeight - used - _kCategoryDescriptionGap;
-  return (free / lineHeight).floor().clamp(0, maxLines);
-}
-
 class CategoryGridItem extends StatelessWidget {
   final Category category;
   final VoidCallback onCategoryClickCallback;
@@ -346,51 +302,26 @@ class CategoryGridItem extends StatelessWidget {
           // שומר על סדר אייקונים משמאל וטקסט מימין בתוך ממשק RTL.
           children: [
             Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final hasParentPath =
-                      parentPath != null && parentPath!.isNotEmpty;
-                  final descriptionLines = _categoryDescriptionLines(
-                    context,
-                    category,
-                    maxWidth: constraints.maxWidth,
-                    maxHeight: constraints.maxHeight,
-                    hasParentPath: hasParentPath,
-                  );
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      LibraryItemTitle(
-                        text: category.title,
-                        isFolder: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  LibraryItemTitle(
+                    text: category.title,
+                    isFolder: true,
+                  ),
+                  if (parentPath != null && parentPath!.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    LibraryOverflowTooltipText(
+                      text: parentPath!,
+                      maxLines: 1,
+                      textAlign: TextAlign.start,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.secondary,
                       ),
-                      if (hasParentPath) ...[
-                        const SizedBox(height: 3),
-                        LibraryOverflowTooltipText(
-                          text: parentPath!,
-                          maxLines: 1,
-                          textAlign: TextAlign.start,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: cs.secondary,
-                          ),
-                        ),
-                      ],
-                      if (descriptionLines > 0) ...[
-                        const SizedBox(height: _kCategoryDescriptionGap),
-                        Text(
-                          category.shortDescription.trim(),
-                          maxLines: descriptionLines,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.start,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ],
-                  );
-                },
+                    ),
+                  ],
+                ],
               ),
             ),
             const SizedBox(width: 18),
@@ -695,9 +626,10 @@ class _BookGridTextColumn extends StatelessWidget {
     final authorStyle = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSecondaryContainer,
     );
-    final descriptionStyle = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    // זמני: התיאור הקצר הוסר מגוף הכרטיס. להחזרה — בטלו את ההערות כאן ולהלן.
+    // final descriptionStyle = theme.textTheme.bodySmall?.copyWith(
+    //   color: theme.colorScheme.onSurfaceVariant,
+    // );
     final topicsStyle = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.secondary,
     );
@@ -720,15 +652,15 @@ class _BookGridTextColumn extends StatelessWidget {
 
         final authorMaxLines = titleOverflow ? 1 : 2;
         final hasAuthor = (book.author ?? '').isNotEmpty;
-        final shortDescription = truncateBookCardDescription(
-          book.heShortDesc ?? '',
-        );
-        final hasShortDescription = shortDescription.isNotEmpty;
-        final descriptionMaxLines = constraints.maxHeight < 100
-            ? 1
-            : titleOverflow
-            ? 2
-            : 3;
+        // final shortDescription = truncateBookCardDescription(
+        //   book.heShortDesc ?? '',
+        // );
+        // final hasShortDescription = shortDescription.isNotEmpty;
+        // final descriptionMaxLines = constraints.maxHeight < 100
+        //     ? 1
+        //     : titleOverflow
+        //     ? 2
+        //     : 3;
         // בתוצאות חיפוש מוצג נתיב הקטגוריות — הוא שמסביר למשתמש למה הספר
         // הותאם, ובספרים אישיים שם הספר יושב עליו ולא על הקובץ.
         final pathText = (book.categoryPath ?? '').trim().isNotEmpty
@@ -741,8 +673,7 @@ class _BookGridTextColumn extends StatelessWidget {
             ? 1
             : constraints.maxHeight < 140 ||
                   hasAuthor ||
-                  titleOverflow ||
-                  hasShortDescription
+                  titleOverflow // || hasShortDescription
             ? 2
             : 3;
 
@@ -766,18 +697,18 @@ class _BookGridTextColumn extends StatelessWidget {
                 style: authorStyle,
               ),
             ],
-            if (hasShortDescription) ...[
-              const SizedBox(height: 4),
-              Flexible(
-                child: Text(
-                  shortDescription,
-                  maxLines: descriptionMaxLines,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.start,
-                  style: descriptionStyle,
-                ),
-              ),
-            ],
+            // if (hasShortDescription) ...[
+            //   const SizedBox(height: 4),
+            //   Flexible(
+            //     child: Text(
+            //       shortDescription,
+            //       maxLines: descriptionMaxLines,
+            //       overflow: TextOverflow.ellipsis,
+            //       textAlign: TextAlign.start,
+            //       style: descriptionStyle,
+            //     ),
+            //   ),
+            // ],
             if (hasTopics) ...[
               const Spacer(),
               LibraryOverflowTooltipText(

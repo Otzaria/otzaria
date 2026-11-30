@@ -95,14 +95,31 @@ class SettingsCard extends StatelessWidget {
 
 // ── Helpers לטיפוגרפיה אחידה ──────────────────────────────────────────────────
 
-/// כותרת שורת הגדרה: עד שתי שורות ובכל מסכי ההגדרות, כדי שבחלון צר ובהגדלת
-/// טקסט היא לא תיקטע ב"..." אחרי מילה אחת.
-Widget _settingTitle(String text) => Text(
-  text,
-  style: AppTextStyles.settingTitle,
-  maxLines: 2,
-  overflow: TextOverflow.ellipsis,
-);
+/// כותרת שורת הגדרה: שורה אחת כרגיל; עד שתי שורות רק בחלון צר או בטקסט
+/// מוגדל, כדי שלא תיקטע ב"..." אחרי מילה אחת.
+Widget _settingTitle(String text) => _SettingTitle(text);
+
+class _SettingTitle extends StatelessWidget {
+  const _SettingTitle(this.text);
+
+  final String text;
+
+  /// מתחת לרוחב הזה (חלון צר) מותר לכותרת לעבור לשתי שורות.
+  static const double _narrowWidth = 600;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final scaled = media.textScaler.scale(14) / 14 > 1.05;
+    final twoLines = media.size.width < _narrowWidth || scaled;
+    return Text(
+      text,
+      style: AppTextStyles.settingTitle,
+      maxLines: twoLines ? 2 : 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
 
 Widget _settingSubtitle(String text, {Color? color, bool ltr = false}) => Text(
   text,
