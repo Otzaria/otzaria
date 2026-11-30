@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of": "2026-11-30 05:09:16 UTC",
+  "as_of": "2026-11-30 05:17:40 UTC",
   "purpose": "Compact current checkpoint. Full history is in recovery-ledger.json; no missing evidence is implied complete.",
   "root_ledger": {
     "branch": "codex/evidence-recovery-20261129-094923",
@@ -18,7 +18,7 @@
   "active": {
     "worker_a": "6378 and6381 Ready after all current-head CI; repair updater358 Analyze and widget failures, local AGENTS gate remains",
     "worker_b": "6385/71b actual59 cases+Analyze+QA passed, await fullCI;6388/de166 actual formatter+30 existing cases+fullCI pending; peer-review358",
-    "worker_c": "6387/0b8 reviewed exactCIformatter patch+Analyze fixes, actual69cases/currentCI pending; peer-review358"
+    "worker_c": "6387/e4b: two reviewed fixture corrections;69feature cases+2existing busy cases preserved; current CI pending"
   },
   "drafts": [
     {
@@ -224,7 +224,7 @@
     {
       "repo": "Otzaria/otzaria",
       "number": 6387,
-      "head": "0b8ff934823732f1db0de361b1ada2aead849282",
+      "head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
       "url": "https://github.com/Otzaria/otzaria/pull/6387",
       "gate": [
         "Current-head first CI and actual69cases; QA verification"
@@ -233,7 +233,7 @@
     {
       "repo": "Otzaria/Otzaria_Offline_update",
       "number": 358,
-      "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+      "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
       "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
       "gate": {
         "source": "AGENTS.md section3",
@@ -943,7 +943,7 @@
   "next": [
     "Repair updater358 CI without claiming local validation; keep local AGENTS gate explicit",
     "Verify6385/71b full currentCI then Ready if clear",
-    "Verify6387/0b8 69 cases+formatter+fullCI",
+    "Verify6387/e4b 69 cases+formatter+fullCI",
     "Verify6388/de166 formatter+30cases+fullCI",
     "Preserve five explicit app review holds"
   ],
@@ -1792,7 +1792,7 @@
     {
       "repo": "Otzaria/otzaria",
       "number": 6387,
-      "head": "0b8ff934823732f1db0de361b1ada2aead849282",
+      "head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
       "url": "https://github.com/Otzaria/otzaria/pull/6387",
       "state": "open",
       "draft": true,
@@ -1801,7 +1801,7 @@
     {
       "repo": "Otzaria/Otzaria_Offline_update",
       "number": 358,
-      "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+      "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
       "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
       "state": "open",
       "draft": true,
@@ -2171,15 +2171,33 @@
     "partial_issue": "Phone andunreproducedpersonalbook problem excluded; useRefs notfullclosure claim",
     "constraints": "Updater AGENTS section3 requires localtests; updaterCIpinsFlutter3.47.2, notmainapp3.47.9; preserve actualreportstop cancellation",
     "code_or_pr_created": true,
-    "pr": 358,
+    "pr": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
     "repo": "Otzaria/Otzaria_Offline_update",
-    "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee"
+    "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
+    "files": 16,
+    "prepared_cases": {
+      "new_cases": 42,
+      "additional_existing_enum_parameter": 1,
+      "total_scenarios": 43
+    },
+    "ci_run": 46357897943,
+    "local_gate": "Required by updater AGENTS; unavailable, not replaced by CI",
+    "current_ci": "Fixture repairs submitted; await current run"
   },
   "shared_findref": {
     "pr": 6388,
     "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
     "scope": "Singlefixture deadline race repair",
-    "status": "Draft; full current-head CI including changed-Dart formatter+30 cases pending; Reporting QA not triggered for this scope"
+    "status": "Draft; full current-head CI including changed-Dart formatter+30 cases pending; Reporting QA not triggered for this scope",
+    "formatter": {
+      "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+      "job": 141643098281,
+      "at": "2026-11-30T05:05:26Z",
+      "files": 17,
+      "changed": 0,
+      "analyze": "No issues,95.2s",
+      "cases_status": "pending"
+    }
   },
   "recent_ready_6378": {
     "by": "worker_a",
