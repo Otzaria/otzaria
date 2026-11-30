@@ -1,0 +1,1481 @@
+{
+  "candidate": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+  "inventory_as_of": "2026-11-30 02:18:50 UTC",
+  "checked_at": "2026-11-30T02:51:34.858911+00:00",
+  "command": "git merge-tree --write-tree candidate peerHead; merge-base computed from refetched depth-128 graph",
+  "rows": [
+    {
+      "number": 6348,
+      "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+      "merge_base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+      "exit_code": 0,
+      "tree": "97ebd16dd05f3458a93ece50c5a6372b95f27f94",
+      "conflicts": []
+    },
+    {
+      "number": 6347,
+      "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+      "merge_base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+      "exit_code": 1,
+      "tree": "55127cde45594deb3c1b8947b849810f977b9434",
+      "conflicts": [
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6344,
+      "head": "87504c24c41f1d5d18596cedef0290f339e26d37",
+      "merge_base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "exit_code": 0,
+      "tree": "ef16c5fce7ea10e4f56f1d86071b66e3251e3781",
+      "conflicts": []
+    },
+    {
+      "number": 6341,
+      "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+      "merge_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "exit_code": 0,
+      "tree": "15c233ec97047e27f269b36caf6ff9a02a89788c",
+      "conflicts": []
+    },
+    {
+      "number": 6338,
+      "head": "00ea39ff30fdeb3c881cf17b6355635085cc911a",
+      "merge_base": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "exit_code": 0,
+      "tree": "5319cefad9f5ac70c837c42cc1afb7a1a65e2522",
+      "conflicts": []
+    },
+    {
+      "number": 6337,
+      "head": "ed6309cabaab7a6708ece206d60a3058103ef9ad",
+      "merge_base": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "exit_code": 0,
+      "tree": "de0c46ef33afd680abd77c6440681c5c4051cd71",
+      "conflicts": []
+    },
+    {
+      "number": 6336,
+      "head": "3cc1df7582abd88e8967e6def82391054a48c566",
+      "merge_base": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "exit_code": 0,
+      "tree": "f8d67b73e24d73d353119b0751ee6175540ad2de",
+      "conflicts": []
+    },
+    {
+      "number": 6334,
+      "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+      "merge_base": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "exit_code": 0,
+      "tree": "cf1ed0770b5012c27032941908a64f8e5b749337",
+      "conflicts": []
+    },
+    {
+      "number": 6333,
+      "head": "94d66a451692734bc421b70deb818d060600dbe5",
+      "merge_base": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "exit_code": 0,
+      "tree": "672608a8c9fd15b5b29b90d7644b2d70a5185563",
+      "conflicts": []
+    },
+    {
+      "number": 6332,
+      "head": "04c43b30fc68eda1b5eab3faeb1696d273dc31e4",
+      "merge_base": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "exit_code": 0,
+      "tree": "e0abd771e5ca1b233ede8b85ba92894509ae8623",
+      "conflicts": []
+    },
+    {
+      "number": 6330,
+      "head": "3aaabbdb1ab69480eef7d7a7151ce1ea68a34055",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "0ba4e6998b0d8ffe2f9c7613bae868f42ebacbbb",
+      "conflicts": []
+    },
+    {
+      "number": 6329,
+      "head": "9c10673f000d76c800504d66a979ae6b3ff75767",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "0ba13743680298b842df220d31adbef78fe68e0d",
+      "conflicts": []
+    },
+    {
+      "number": 6326,
+      "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+      "merge_base": "d5e7ddb6e6a54df6ecdbc87444c676eda9e90f25",
+      "exit_code": 0,
+      "tree": "fa9b37cb74412c138af772a52512b754e53fbcf8",
+      "conflicts": []
+    },
+    {
+      "number": 6325,
+      "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+      "merge_base": "e464da68852c41ddd78efb40a78596de821b0427",
+      "exit_code": 1,
+      "tree": "2e44e8e287fc2b2770f878b43c95f79d48d6019a",
+      "conflicts": [
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6324,
+      "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
+      "merge_base": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "exit_code": 1,
+      "tree": "209a35d1c5c3d92bee503a56a79f58a223504026",
+      "conflicts": [
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6323,
+      "head": "18d14df841b9db20046f33f6a8a3c48d904418de",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "96ab0cbf46dcfa62456f508ffce3d5898b4894c9",
+      "conflicts": []
+    },
+    {
+      "number": 6322,
+      "head": "7376103f798b8f50b87b3099fdeea45d8748c38e",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "bfc99f56f304dc7b931fd5cccb7de91b483168bd",
+      "conflicts": []
+    },
+    {
+      "number": 6320,
+      "head": "810a849b973ed2a805ab008b1e3e09cce59a1784",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "f16829ffba313a526c9feab32d7d67783c7c90e2",
+      "conflicts": []
+    },
+    {
+      "number": 6319,
+      "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
+      "merge_base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "exit_code": 0,
+      "tree": "fcb13804d2dc25ba7bfcee724fdb5e4dce058b8c",
+      "conflicts": []
+    },
+    {
+      "number": 6316,
+      "head": "d76aaab6a240b4e6cd18225f8432acf55e945df0",
+      "merge_base": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+      "exit_code": 0,
+      "tree": "38714fc012e9648bfc7fea8cefbd544710278b44",
+      "conflicts": []
+    },
+    {
+      "number": 6315,
+      "head": "843437a58b46925a6f43fabf7f71077d814eab35",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "996e108da923ccd91c1f39a0244be475e0553255",
+      "conflicts": []
+    },
+    {
+      "number": 6314,
+      "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+      "merge_base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "exit_code": 0,
+      "tree": "638aedcfaf3afd4f3599c7ef735c6f56e98dd296",
+      "conflicts": []
+    },
+    {
+      "number": 6313,
+      "head": "eea440abedf3e6fd276926e424c66543347506f5",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "6ca7eaca546efe731ff98323bdc7381ec23b1a15",
+      "conflicts": []
+    },
+    {
+      "number": 6312,
+      "head": "2f69586afbfc7c9f58868a27cc188c4565d37d81",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "e8e0da887bac1b80dee9458638a0b7bab8e53c45",
+      "conflicts": []
+    },
+    {
+      "number": 6311,
+      "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+      "merge_base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "exit_code": 0,
+      "tree": "6d7381130e5f53b5703074e96f1bfb303b5f8d7b",
+      "conflicts": []
+    },
+    {
+      "number": 6310,
+      "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+      "merge_base": "19e00a16531e7121cfbf146af42b7857e974dff3",
+      "exit_code": 0,
+      "tree": "e7160e93c244891c5c8b37363a246a858fe79ff1",
+      "conflicts": []
+    },
+    {
+      "number": 6309,
+      "head": "11f16e1e26fa7d9354c76a0dc1ce986b40b275ae",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "e2490809f7eb97575f0c49487c3f0e7ac494ad74",
+      "conflicts": []
+    },
+    {
+      "number": 6307,
+      "head": "9b4ba35553d084a763b0d0346fb7fe603e426b07",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "4334bf6c9f4bc6a3b87c3d6842deb43a8cd3d7c8",
+      "conflicts": []
+    },
+    {
+      "number": 6306,
+      "head": "0c30adac9ba5ecf7dcf7322cd61b5ebc972fb0c2",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "38f9d88d6c13f62ff4ed14d83b0ebab73c9b0c5b",
+      "conflicts": []
+    },
+    {
+      "number": 6305,
+      "head": "5e7209cbad2592bdb40c6cb45085739d88948481",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "fb9db3cbff4e922a1e91b2e02107b783ebb99767",
+      "conflicts": []
+    },
+    {
+      "number": 6304,
+      "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+      "merge_base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "exit_code": 1,
+      "tree": "54063c1ab06a9a49fd401cc90789bb5f06b0177f",
+      "conflicts": [
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6302,
+      "head": "324c03416df6913d8ec1142b7e40f9eed78668c0",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "abc58489802605129095dcf9950c3d8855e994cc",
+      "conflicts": []
+    },
+    {
+      "number": 6301,
+      "head": "ff43eeb598a6013562f5da4dcf8c65568c9c8b30",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "fdb7468c6e61d1a1aacab31ffe0f41d61a9c0cce",
+      "conflicts": []
+    },
+    {
+      "number": 6300,
+      "head": "75cc84b3516faf6dbe338cc2c64ac023f7813472",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "f842b8835fbbee35a6590009cef148a06ab2b746",
+      "conflicts": []
+    },
+    {
+      "number": 6299,
+      "head": "bb3fd2106a03fdb373942e44eaef7a79c6be71cb",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "dac15a08baafd4e5f8f58b1de93c2b4709f1080d",
+      "conflicts": []
+    },
+    {
+      "number": 6298,
+      "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
+      "merge_base": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+      "exit_code": 0,
+      "tree": "d7f3fd03d3f983bf6e3476841ea2e12e6287514f",
+      "conflicts": []
+    },
+    {
+      "number": 6297,
+      "head": "1a0fc408c2705f51012c1f46968379f1748a81f5",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "1f8aba08676e0bac58581f76379714363842e1bf",
+      "conflicts": []
+    },
+    {
+      "number": 6296,
+      "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+      "merge_base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "exit_code": 0,
+      "tree": "466f695f5a4ac9601134e428c486aa50f21f4e60",
+      "conflicts": []
+    },
+    {
+      "number": 6295,
+      "head": "a2a106ff074563f4b79f418d2ad0602f9a28203f",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "31f1249fd9ad8ffdfa9fee943c80393cbb75413f",
+      "conflicts": []
+    },
+    {
+      "number": 6294,
+      "head": "2df2c07eca2aa385cf8954b5359ef7b04ba77ff1",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "7055994aed4b91af67d6f0288d2faa871510e686",
+      "conflicts": []
+    },
+    {
+      "number": 6290,
+      "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
+      "merge_base": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "exit_code": 0,
+      "tree": "6b105eb63caaaf70511a6ddac06deaaa7bbf4c80",
+      "conflicts": []
+    },
+    {
+      "number": 6289,
+      "head": "cd4d37f8530b19e87ff8c503418e5be3a2c51f48",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "40e0e40943eb3f61a1c0923f23c5788502a200b8",
+      "conflicts": []
+    },
+    {
+      "number": 6283,
+      "head": "11880bc36c801f7928a33d202ef2dbff55c735c1",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 1,
+      "tree": "f2b20e0063dc2ec7dedc05d0bc379648ec41cb28",
+      "conflicts": [
+        "lib/settings/l10n/settings_catalogs.g.dart"
+      ]
+    },
+    {
+      "number": 6282,
+      "head": "53d025ce15e793e947739d274bdf22a0e0fe3b18",
+      "merge_base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+      "exit_code": 1,
+      "tree": "48822f5295277f851ae49df5ec3393f2ee7875c4",
+      "conflicts": [
+        "test/navigation/main_window_attached_book_reveal_test.dart"
+      ]
+    },
+    {
+      "number": 6281,
+      "head": "2bdd22a97b7467c426fc98032b8406b62ede06e9",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "2712a65811be3dc56b5c20ea6539fb8b13e6fbc5",
+      "conflicts": []
+    },
+    {
+      "number": 6278,
+      "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "f1f95395091a9b618231da47703f8aa6048d4ab4",
+      "conflicts": []
+    },
+    {
+      "number": 6276,
+      "head": "c37174aed1bf5134c54d9f64493453db1e6cf4fe",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 1,
+      "tree": "2ee6b981508ea55e3f8a7189eb1f1c560868475c",
+      "conflicts": [
+        "test/library/view/library_multi_select_open_test.dart"
+      ]
+    },
+    {
+      "number": 6273,
+      "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "840b1ecd290dd78f49ef60aca360138597dad83a",
+      "conflicts": []
+    },
+    {
+      "number": 6271,
+      "head": "e48b72ba5ca457c46737ad850ae06d1c56b29ec0",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "72e7e99f506777bef61cd857d4b6f7aab2e35953",
+      "conflicts": []
+    },
+    {
+      "number": 6268,
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "4028f805571c6515564306176a8dfb7e56952bb4",
+      "conflicts": []
+    },
+    {
+      "number": 6267,
+      "head": "fc739bc3d0f3dba50e5179b668a2c3cb0730ca1f",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "bdd194c0188af88b0c41a8418f8bf9ac12806023",
+      "conflicts": []
+    },
+    {
+      "number": 6257,
+      "head": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf",
+      "merge_base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "exit_code": 0,
+      "tree": "45d03c0813051b11f4a6c7c52caf4a401497f6f8",
+      "conflicts": []
+    },
+    {
+      "number": 6254,
+      "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
+      "merge_base": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
+      "exit_code": 0,
+      "tree": "1b15bfc59cd2568992d5ccb1494a067812e81b7c",
+      "conflicts": []
+    },
+    {
+      "number": 6251,
+      "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+      "merge_base": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
+      "exit_code": 0,
+      "tree": "116590a17ae5a1a66c15bfef89647c14e650f77a",
+      "conflicts": []
+    },
+    {
+      "number": 6244,
+      "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
+      "merge_base": "adc66516073e2e2c85b8cb9cf78a07feb8bed2fa",
+      "exit_code": 0,
+      "tree": "39bf360c57319edb18100495609b50804cf9bea3",
+      "conflicts": []
+    },
+    {
+      "number": 6225,
+      "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
+      "merge_base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "exit_code": 0,
+      "tree": "b643df151b7f0defc788a8376bf11dead0575373",
+      "conflicts": []
+    },
+    {
+      "number": 6224,
+      "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
+      "merge_base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "exit_code": 0,
+      "tree": "5bab280c9cd84f98accf3cfe96cd657dde54ef07",
+      "conflicts": []
+    },
+    {
+      "number": 6223,
+      "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 1,
+      "tree": "6ce02862fb7095eb2928d97d71b755ccf6e3ee0d",
+      "conflicts": [
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6220,
+      "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
+      "merge_base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "exit_code": 0,
+      "tree": "869e7d02f761baf0b5039da0cb14f19735a50d08",
+      "conflicts": []
+    },
+    {
+      "number": 6216,
+      "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
+      "merge_base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "exit_code": 0,
+      "tree": "e5701d31c85788ecff2a20bbb837cb9ea987e4e5",
+      "conflicts": []
+    },
+    {
+      "number": 6215,
+      "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
+      "merge_base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "exit_code": 0,
+      "tree": "5c37384cd14b094979b833ab54637dc97cc1cb00",
+      "conflicts": []
+    },
+    {
+      "number": 6212,
+      "head": "110befba42b58814127caf681cb4acea1f7b2f93",
+      "merge_base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "exit_code": 0,
+      "tree": "77edaa2327b7424d415b9c825f3e3b71666d7c13",
+      "conflicts": []
+    },
+    {
+      "number": 6210,
+      "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "f170d6a7ebe4befc6545612275e50a8378131577",
+      "conflicts": []
+    },
+    {
+      "number": 6208,
+      "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
+      "merge_base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "exit_code": 0,
+      "tree": "99c467417fe972ee17f8d340de227b5585c89750",
+      "conflicts": []
+    },
+    {
+      "number": 6207,
+      "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
+      "merge_base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "exit_code": 1,
+      "tree": "568504f4b4ba767eb31c41ebbed592f74257b11d",
+      "conflicts": [
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6205,
+      "head": "63e47b5da148eba210c58f10a91e93794de61908",
+      "merge_base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "exit_code": 0,
+      "tree": "fc9d33ec6274009942272e1011a5dbfb24611949",
+      "conflicts": []
+    },
+    {
+      "number": 6204,
+      "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
+      "merge_base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "exit_code": 0,
+      "tree": "f7c91507eca0ceb5ceb8680f81e03e0be12fed2e",
+      "conflicts": []
+    },
+    {
+      "number": 5740,
+      "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+      "merge_base": "bb17ae33688cf550dc5903f41d209c9da168a3ba",
+      "exit_code": 1,
+      "tree": "cf2f81470eaecaf23d5cb913984b3084f776cd70",
+      "conflicts": [
+        "lib/library/view/category_preview_panel.dart",
+        "lib/library_update/changes_notes/library_changes_dialog.dart",
+        "lib/pdf_book/bloc/pdf_book_bloc.dart",
+        "lib/pdf_book/view/pdf_book_screen.dart",
+        "lib/pdf_book/view/pdf_commentary_panel.dart",
+        "lib/pdf_book/view/pdf_commentators_tab_screen.dart",
+        "lib/plugins/services/plugin_host_shortcuts.dart",
+        "lib/semantic_search/view/semantic_search_results_screen.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb",
+        "lib/settings/panels/tools_management_panel.dart",
+        "lib/text_book/view/commentary_list_base.dart",
+        "lib/text_book/view/commentary_list_items.dart",
+        "lib/text_book/view/commentators_tab_screen.dart",
+        "lib/text_book/view/text_book_screen.dart",
+        "lib/utils/ui/reading_left_pane_policy.dart",
+        "lib/widgets/commentary/links_list_view.dart",
+        "lib/widgets/layout/adaptive_side_pane.dart",
+        "lib/widgets/misc/app_selection_area.dart",
+        "lib/widgets/navigation/app_top_bar.dart",
+        "packages/otzaria_context_menu/lib/src/context_menu_region.dart",
+        "packages/otzaria_context_menu/lib/src/context_menu_rows.dart",
+        "test/library/view/category_preview_panel_test.dart",
+        "test/pdf_book/pdf_commentators_tab_screen_test.dart",
+        "test/pdf_book/pdf_pane_resize_rest_test.dart"
+      ]
+    },
+    {
+      "number": 5646,
+      "head": "193073d48677c89368c7cd3ede63094fd56ccd5a",
+      "merge_base": "b35e997a81595ae47337e09894ce99149425c401",
+      "exit_code": 0,
+      "tree": "1a40e968e29167433af9e29ac99bdc17dea6b37e",
+      "conflicts": []
+    },
+    {
+      "number": 5644,
+      "head": "6562ab71cb07ff1a49b3ad828e6ab8c0019b67bd",
+      "merge_base": "7f2b6c4ec126891c863c21503afce514b03200ab",
+      "exit_code": 0,
+      "tree": "2e5fac53ffd0a45282153f407a1ae99a32851281",
+      "conflicts": []
+    },
+    {
+      "number": 4790,
+      "head": "d95a4c740343785dd02af26d7d98a5830b3c64ac",
+      "merge_base": "b68601ad509f02b9e6e74595db482cd6430c9abe",
+      "exit_code": 1,
+      "tree": "3a6b10512b35e2d63f9ceee11e58fc4bae2c014c",
+      "conflicts": [
+        "lib/semantic_search/bloc/semantic_search_bloc.dart",
+        "lib/semantic_search/bloc/semantic_search_event.dart",
+        "lib/semantic_search/bloc/semantic_search_state.dart",
+        "lib/semantic_search/repository/semantic_search_repository.dart",
+        "lib/settings/panels/semantic_data_panel.dart",
+        "packages/super_native_extensions/cargokit/build_tool/pubspec.lock",
+        "packages/super_native_extensions/cargokit/build_tool/pubspec.yaml"
+      ]
+    },
+    {
+      "number": 3036,
+      "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
+      "merge_base": "457e0532337a6346ee77cf223567cd37e67f24ed",
+      "exit_code": 1,
+      "tree": "a7972ab7eb55bf2750124d53a9e0beb61c65a234",
+      "conflicts": [
+        "lib/core/sqlite_memory_release.dart",
+        "lib/core/windowing/correction_storage_move.dart",
+        "lib/core/windowing/window_bus_host.dart",
+        "lib/pdf_book/view/pdf_book_screen.dart",
+        "lib/personal_notes/services/personal_notes_import_export_service.dart",
+        "lib/personal_notes/widgets/commentary_notes_section.dart",
+        "lib/personal_notes/widgets/personal_note_editor_dialog.dart",
+        "lib/plugins/view/plugin_highlight_frame_overlay.dart",
+        "lib/printing/print_content_models.dart",
+        "lib/printing/view/printing_screen.dart",
+        "lib/printing/word_export_service.dart",
+        "lib/settings/dialogs/change_location_dialog.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb",
+        "lib/settings/services/backup_service.dart",
+        "lib/settings/tabs/system_settings_tab.dart",
+        "lib/settings/tabs/tools_settings_tab.dart",
+        "lib/text_book/utils/reader_plugin_menu_entries.dart",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/commentary_list_base.dart",
+        "lib/text_book/view/page_shape/page_shape_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "lib/text_book/view/reader_line/reader_line_spec.dart",
+        "lib/text_book/view/tabbed_commentary_panel.dart",
+        "lib/text_book/view/text_book_screen.dart",
+        "lib/widgets/commentary/commentary_content.dart",
+        "lib/widgets/misc/app_popup_menu.dart",
+        "lib/widgets/smart_text/smart_text_widget.dart",
+        "test/personal_notes/widgets/commentary_notes_section_test.dart",
+        "test/settings/services/backup_service_test.dart"
+      ]
+    },
+    {
+      "number": 2788,
+      "head": "e69610553b363666bd3f1df94f4bee74586406e2",
+      "merge_base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "exit_code": 0,
+      "tree": "210e3820fb333925dff1f0752d7d10c9387f19c3",
+      "conflicts": []
+    },
+    {
+      "number": 6355,
+      "head": "fa362e01d78f0b60f17efac56e6eb7faa5dee327",
+      "merge_base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "exit_code": 0,
+      "tree": "747d50a226209780d663026692b270509502fbd4",
+      "conflicts": []
+    },
+    {
+      "number": 6352,
+      "head": "f94233b0dcd8e56b5f59cd6932a6fa05306e8209",
+      "merge_base": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "exit_code": 0,
+      "tree": "71d003eac404b9b51ad763c72fa5a30c40bb8104",
+      "conflicts": []
+    },
+    {
+      "number": 6356,
+      "head": "9be8cd229b2460e3f72e2a6be1d0bc41945f9859",
+      "merge_base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "exit_code": 0,
+      "tree": "eb68e170b729ce11ad8279965526ebd9a429790a",
+      "conflicts": []
+    },
+    {
+      "number": 6358,
+      "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+      "merge_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "exit_code": 1,
+      "tree": "07909312018ab337fc685e6851bc63225a5da778",
+      "conflicts": [
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6359,
+      "head": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "merge_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "exit_code": 1,
+      "tree": "ca7652ac261f7f41d480963c2b97d47bb72ac84e",
+      "conflicts": [
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6360,
+      "head": "0c5adc0c78002828145879ce3ae11582cf0a8a14",
+      "merge_base": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "exit_code": 0,
+      "tree": "eba6d50a5ca7f3def564d312daffbbcd3e3d1e26",
+      "conflicts": []
+    },
+    {
+      "number": 6361,
+      "head": "850d547d2854160daeffd18b5d1978355a38610c",
+      "merge_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "exit_code": 0,
+      "tree": "0e5d2863624e6429cd3cbd991944c9834136862a",
+      "conflicts": []
+    },
+    {
+      "number": 6368,
+      "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
+      "merge_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "exit_code": 1,
+      "tree": "7b0fe4838ebf9e42c21f0ac16891c1bf4011f867",
+      "conflicts": [
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6369,
+      "head": "9e0487accb847c905f6a9d7e6b3835f499b13b1a",
+      "merge_base": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "exit_code": 0,
+      "tree": "28ea4816acb1a2c8cdd929df1ee2beb0621dd8f9",
+      "conflicts": []
+    },
+    {
+      "number": 6366,
+      "head": "77d36bf281d044132327c09945aeba8fa89702d3",
+      "merge_base": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+      "exit_code": 0,
+      "tree": "2d065a7edd0006dbdd028e3d779135dbda6b3783",
+      "conflicts": []
+    },
+    {
+      "number": 6365,
+      "head": "5c4b0f67c7055437291ebe5184b4a0d6cbf51f4f",
+      "merge_base": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+      "exit_code": 0,
+      "tree": "f7c350ca3cf7aca62b80c51eceb765893c1afa3e",
+      "conflicts": []
+    },
+    {
+      "number": 6363,
+      "head": "45f984b366fb6f0f217f58322357091cdc8b84f4",
+      "merge_base": "f571a5e93806ed4715e2df907a43a04f400abed2",
+      "exit_code": 0,
+      "tree": "dab81aa24954bcb88cb698e91ce24533187fa5d6",
+      "conflicts": []
+    },
+    {
+      "number": 6370,
+      "head": "e2f4f8871e829a3ab70286c6f4d176fe92589df8",
+      "merge_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "exit_code": 0,
+      "tree": "376bfeeadb7e01873eadaff46659893e6420212a",
+      "conflicts": []
+    },
+    {
+      "number": 6372,
+      "head": "c57d360fac30fff4730ad9c08ba4d38d14490599",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "bfa9c37e3cf13b20be30e0bd53366273e2062863",
+      "conflicts": []
+    },
+    {
+      "number": 6373,
+      "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+      "merge_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "exit_code": 1,
+      "tree": "1bf7120f90ce1654d1b6f09f76f026840f3396c5",
+      "conflicts": [
+        "lib/settings/l10n/settings_en.arb"
+      ]
+    },
+    {
+      "number": 6374,
+      "head": "8b44716e9c2880d55c4c08c9c8dd350e4afac1ea",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "fe300ec983857985724a586648b24a69abf0ff14",
+      "conflicts": []
+    },
+    {
+      "number": 6375,
+      "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+      "merge_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "exit_code": 0,
+      "tree": "ebe2d2a6c8877efd2451c1ef6ff8c7f487adb8b3",
+      "conflicts": []
+    },
+    {
+      "number": 6376,
+      "head": "c9ee6e282c3647e6f4385b772458aedabb26c7f9",
+      "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "exit_code": 0,
+      "tree": "e8f595efc00a3d94931374d789e4a57fa18b2d44",
+      "conflicts": []
+    }
+  ],
+  "summary": {
+    "clean": 75,
+    "conflicted": 16,
+    "errors": 0,
+    "overlapping_prs": 91
+  },
+  "integrations": [
+    {
+      "commit": "f133f9bfc51330d578492c81a5b3dbd11c72ca17",
+      "tree": "2d065a7edd0006dbdd028e3d779135dbda6b3783",
+      "candidate": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+      "peer": "77d36bf281d044132327c09945aeba8fa89702d3",
+      "scope": "full automatically merged pair, local only",
+      "checked_at": "2026-11-30T03:01:18.332368+00:00",
+      "working_base": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+      "patch_sha256": "db817e4311946c30228a84720cff6289b9ee40c72212ed3f15e9cc9a1e472ca6",
+      "verified_changed_blobs": 68,
+      "verification": "All changed/deleted working files match the complete merge-tree; base worktree was clean before applying the binary patch.",
+      "result": {
+        "passed": 187,
+        "skipped": 1,
+        "failed": 0,
+        "exit_code": 0
+      },
+      "log": "/tmp/worker-a-6371-integration-6366-verified.log",
+      "log_sha256": "f9cefef5f77eec454c21492b85141e1bef1c399f53aa919b19f16095cf12e4cf",
+      "skip_note": "Existing list-mode Ctrl+Enter test is skipped by its fixture; bookshelf tests and new background-open variants passed."
+    },
+    {
+      "commit": "fe2e12fa27476a982868bbb372791e605c6cee30",
+      "tree": "eba6d50a5ca7f3def564d312daffbbcd3e3d1e26",
+      "candidate": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+      "peer": "0c5adc0c78002828145879ce3ae11582cf0a8a14",
+      "scope": "full automatically merged pair, local only",
+      "checked_at": "2026-11-30T03:03:10.139246+00:00",
+      "working_base": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+      "patch_sha256": "afe766adad9df776517037b3f787f2707b27135a65ebc0a35d05d5dee2c31bd8",
+      "verified_changed_blobs": 44,
+      "result": {
+        "passed": 69,
+        "skipped": 0,
+        "failed": 0,
+        "exit_code": 0
+      },
+      "log": "/tmp/worker-a-6371-integration-6360-verified.log",
+      "log_sha256": "6a49da8ac0fd93161957349c7330fd0440dc01a71021fad02f779ead84913567"
+    },
+    {
+      "commit": "10cb1f06a2b25a532f10152728b5fce6c1a8fb12",
+      "tree": "70a823e6df3c9a8f08429ce913e6b9ec4fe71c03",
+      "candidate": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+      "peer": "c37174aed1bf5134c54d9f64493453db1e6cf4fe",
+      "resolved_file": "test/library/view/library_multi_select_open_test.dart",
+      "blob": "e1da8091da204c285ae794382eab2391957047d0",
+      "scope": "full pair; one fixture conflict joined preserving same-browser test and background-open tests, extended to bookshelf",
+      "checked_at": "2026-11-30T03:04:45.044803+00:00",
+      "working_base": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+      "patch_sha256": "56f76a6da8919b7681447ab7a18844f1846ed4512c692ae762d8e936083c8328",
+      "verified_changed_blobs": 16,
+      "result": {
+        "passed": 188,
+        "skipped": 1,
+        "failed": 0,
+        "exit_code": 0
+      },
+      "log": "/tmp/worker-a-6371-integration-6276-verified.log",
+      "peer_review": "worker_c: joined fixture block preserves all modes, background opens and existing ownership; source review only",
+      "log_sha256": "6cd56fb07f48039cda1fc5beb7a43de2666309dd86229b8497ccfbfe566ce3c6",
+      "skip_note": "Existing list-mode Ctrl+Enter test is skipped by its fixture; bookshelf tests and new background-open variants passed."
+    },
+    {
+      "tree": "e911449033d4ca427c6e39a0ac4ed181be20e631",
+      "candidate": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+      "peer": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+      "scope": "Only the automatically merged grid_items and its three peer test files on the bookshelf head; the whole PR5740 still has 25 unchanged baseline conflicts and is not represented as integrated.",
+      "paths": [
+        "lib/library/view/grid_items.dart",
+        "test/library/view/category_card_short_description_test.dart",
+        "test/library/view/grid_items_short_description_test.dart",
+        "test/library/view/grid_items_test.dart"
+      ],
+      "checked_at": "2026-11-30T03:06:24.659614+00:00",
+      "working_base": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+      "patch_sha256": "7cd1f2130ebefde9271f98a02515219b9bcdcd9f508e92cdc60273e92a662f3a",
+      "verified_changed_blobs": 4,
+      "result": {
+        "passed": 71,
+        "skipped": 0,
+        "failed": 0,
+        "exit_code": 0
+      },
+      "log": "/tmp/worker-a-6371-integration-5740-scoped.log",
+      "log_sha256": "8fa0e092c202fef2cde117d2be920102af21ca38a37a1c9895338c496cb9968a"
+    }
+  ],
+  "visual_evidence_commit": "5151570de3a3383b50ca9de3f13054cc80434150",
+  "visual_evidence_path": "docs/issue-evidence/batch-20261129/worker-a-6371-visual/manifest.json",
+  "initial_setup_attempt": {
+    "result": "Not integration evidence",
+    "reason": "Local fetch from the partial audit repository failed because lazy-fetching blobs is disabled by upload-pack; the following shell command ran on f4b and three requested feature files were absent.",
+    "fix": "Applied the complete binary merge patch to a clean084 checkout and verified every changed/deleted blob against the exact merge-tree before each successful run.",
+    "source_changed": false
+  },
+  "limits": [
+    "5740 is only a scoped grid-items integration: its whole PR still has25 unchanged baseline conflicts. Both direct library source files merged structurally without new conflicts.",
+    "No managed PR head was changed to perform these local checks.",
+    "Snapshots are actual Linux Flutter renderings with a desktop target override, not native Windows app screenshots."
+  ],
+  "review": {
+    "6276_fixture": "worker_c clean source review; both background branches and same-Browser preserved",
+    "visual": "worker_c independently inspected360/light and1440/white before/after pairs; worker_a inspected the other after variants and selected before pairs"
+  },
+  "featureCI": {
+    "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+    "run": 46332046833,
+    "attempt": 1,
+    "total": 28,
+    "jobs": [
+      {
+        "job": 141563908177,
+        "name": "Test (shard 4/5)",
+        "passCount": 8,
+        "passed": [
+          "test/library/view/library_bookshelf_layout_test.dart: books start on a fresh row after a partial category row",
+          "test/library/view/library_bookshelf_layout_test.dart: each band keeps its own width and direction: rtl=false",
+          "test/library/view/library_bookshelf_layout_test.dart: each band keeps its own width and direction: rtl=true",
+          "test/library/view/library_bookshelf_layout_test.dart: visible index bounds use book columns after the category band",
+          "test/library/view/library_bookshelf_layout_test.dart: scroll extent ends at the last actual category or book",
+          "test/library/view/library_bookshelf_layout_test.dart: without categories the first book row starts at zero",
+          "test/library/view/library_bookshelf_layout_test.dart: omitted book column count preserves the existing two-band layout",
+          "test/settings/panels/library_settings_panel_test.dart: bookshelf is optional and persists through the existing setting"
+        ],
+        "failures": []
+      },
+      {
+        "job": 141563908216,
+        "name": "Test (shard 0/5)",
+        "passCount": 18,
+        "passed": [
+          "test/library/view/library_bookshelf_test.dart: spines fit 360.0 / 1.0 / light with readable metadata",
+          "test/library/view/library_bookshelf_test.dart: spines fit 360.0 / 1.0 / dark with readable metadata",
+          "test/library/view/library_bookshelf_test.dart: spines fit 360.0 / 1.0 / white with readable metadata",
+          "test/library/view/library_bookshelf_test.dart: spines fit 360.0 / 1.3 / light with readable metadata",
+          "test/library/view/library_bookshelf_test.dart: spines fit 360.0 / 1.3 / dark with readable metadata",
+          "test/library/view/library_bookshelf_test.dart: spines fit 360.0 / 1.3 / white with readable metadata",
+          "test/library/view/library_bookshelf_test.dart: spines fit 1440.0 / 1.0 / light with readable metadata",
+          "test/library/view/library_bookshelf_test.dart: spines fit 1440.0 / 1.0 / dark with readable metadata",
+          "test/library/view/library_bookshelf_test.dart: spines fit 1440.0 / 1.0 / white with readable metadata",
+          "test/library/view/library_bookshelf_test.dart: spines fit 1440.0 / 1.3 / light with readable metadata",
+          "test/library/view/library_bookshelf_test.dart: spines fit 1440.0 / 1.3 / dark with readable metadata",
+          "test/library/view/library_bookshelf_test.dart: spines fit 1440.0 / 1.3 / white with readable metadata",
+          "test/library/view/library_bookshelf_test.dart: mode change preserves focus and band navigation: TextDirection.rtl",
+          "test/library/view/library_bookshelf_test.dart: spine actions stay outside rotation at the screen edge: TextDirection.rtl",
+          "test/library/view/library_bookshelf_test.dart: mode change preserves focus and band navigation: TextDirection.ltr",
+          "test/library/view/library_bookshelf_test.dart: spine actions stay outside rotation at the screen edge: TextDirection.ltr",
+          "test/library/view/library_bookshelf_test.dart: focused spine is kept alive and revealed after scrolling away",
+          "test/library/view/library_multi_select_open_test.dart: changing presentation updates the same browser and book cards"
+        ],
+        "failures": []
+      },
+      {
+        "job": 141563908233,
+        "name": "Test (shard 3/5)",
+        "passCount": 1,
+        "passed": [
+          "test/settings/services/backup_appearance_roundtrip_test.dart: bookshelf mode survives backup and cache reload"
+        ],
+        "failures": []
+      },
+      {
+        "job": 141563908239,
+        "name": "Test (shard 2/5)",
+        "passCount": 1,
+        "passed": [
+          "test/settings/library_settings_search_test.dart: bookshelf search points to the existing library display setting"
+        ],
+        "failures": []
+      }
+    ]
+  },
+  "finalChecks": [
+    {
+      "id": 141569452399,
+      "name": "CI result",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141565179449,
+      "name": "Actual installed PDF / iOS Simulator / debug",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141565179426,
+      "name": "Native Apple app / macos",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141564766925,
+      "name": "Fail-closed Apple report contract tests",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141564751728,
+      "name": "Actual app / Linux WPE x64 / profile",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141564751603,
+      "name": "Actual app / Linux WPE arm64 / profile",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141564605001,
+      "name": "Native updater and download assistant (macOS)",
+      "conclusion": "skipped",
+      "status": "completed"
+    },
+    {
+      "id": 141564604668,
+      "name": "Native updater and download assistant (Linux)",
+      "conclusion": "skipped",
+      "status": "completed"
+    },
+    {
+      "id": 141563967936,
+      "name": "unit tests (ubuntu-latest)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563967923,
+      "name": "unit tests (macos-latest)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563967921,
+      "name": "unit tests (windows-latest)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563967843,
+      "name": "policy, keyring and key expiry",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563949335,
+      "name": "gate / run-ci label",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563947281,
+      "name": "gate / run-ci label",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563933142,
+      "name": "Actual plugins and PDF / Android emulator / debug",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563933121,
+      "name": "Host negatives and push control contracts",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563924708,
+      "name": "Linux RPM (bookworm x64 (as the release build))",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563924706,
+      "name": "Linux RPM (bookworm arm64 (as the release build))",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563924683,
+      "name": "Linux RPM (ubuntu host)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563924679,
+      "name": "Windows (windows-11-arm)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563924678,
+      "name": "Android APK",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563924676,
+      "name": "macOS",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563924670,
+      "name": "Windows (windows-latest)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563915093,
+      "name": "Windows app measurements (pdf-reader, framework, profile)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563915069,
+      "name": "Windows app measurements (pdf-book-view, framework, profile)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563915045,
+      "name": "Windows app measurements (pdf-multi-window, framework, release)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563915035,
+      "name": "Windows app measurements (pdf-multi-window, framework, profile)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563914930,
+      "name": "Sampler contracts (no performance thresholds)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563914911,
+      "name": "Live WebView2 resource scenario (profile)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563912358,
+      "name": "Reporting forms, storage and visual QA (Linux)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563910545,
+      "name": "published RPM signed in the release build container",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563910539,
+      "name": "published macOS app bundle",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563910531,
+      "name": "published APK verifies against the production keyring",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563910529,
+      "name": "published Windows install tree",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563908674,
+      "name": "Actual app / windows x64 / profile",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563908637,
+      "name": "Actual app / windows arm64 / profile",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563908255,
+      "name": "Detect native changes",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563908239,
+      "name": "Test (shard 2/5)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563908233,
+      "name": "Test (shard 3/5)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563908230,
+      "name": "Test (shard 1/5)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563908216,
+      "name": "Test (shard 0/5)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563908177,
+      "name": "Test (shard 4/5)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563908168,
+      "name": "Build (Linux)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563908157,
+      "name": "Build (Windows)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563908156,
+      "name": "Test (Windows)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563908142,
+      "name": "Goldens (Windows)",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563883872,
+      "name": "gate / run-ci label",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563883566,
+      "name": "no private keys in the tree or in the pull request history",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563883119,
+      "name": "gate / run-ci label",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563881367,
+      "name": "gate / run-ci label",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563881282,
+      "name": "gate / run-ci label",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563881272,
+      "name": "gate / run-ci label",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563881218,
+      "name": "gate / run-ci label",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563881090,
+      "name": "ui_lint baseline growth",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563881018,
+      "name": "hosted package metadata is coherent",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563880899,
+      "name": "gate / run-ci label",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563880866,
+      "name": "Golden image changes",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563880786,
+      "name": "gate / run-ci label",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563880779,
+      "name": "pubspec.lock changes",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563880619,
+      "name": "Analyze",
+      "conclusion": "success",
+      "status": "completed"
+    },
+    {
+      "id": 141563877612,
+      "name": "Rerun gated workflows",
+      "conclusion": "skipped",
+      "status": "completed"
+    },
+    {
+      "id": 141563876503,
+      "name": "Drop labels on push",
+      "conclusion": "success",
+      "status": "completed"
+    }
+  ],
+  "finalRuns": [
+    {
+      "id": 46332046942,
+      "name": "Installed plugin Android lifecycle and PDF runtime",
+      "conclusion": "success",
+      "status": "completed",
+      "attempt": 1
+    },
+    {
+      "id": 46332046833,
+      "name": "Flutter Tests",
+      "conclusion": "success",
+      "status": "completed",
+      "attempt": 1
+    },
+    {
+      "id": 46332046929,
+      "name": "Signing Guard",
+      "conclusion": "success",
+      "status": "completed",
+      "attempt": 1
+    },
+    {
+      "id": 46332046994,
+      "name": "Performance probe tools",
+      "conclusion": "success",
+      "status": "completed",
+      "attempt": 1
+    },
+    {
+      "id": 46332047006,
+      "name": "Reporting QA",
+      "conclusion": "success",
+      "status": "completed",
+      "attempt": 1
+    },
+    {
+      "id": 46332046855,
+      "name": "Goldens Guard",
+      "conclusion": "success",
+      "status": "completed",
+      "attempt": 1
+    },
+    {
+      "id": 46332046852,
+      "name": "Lockfile Guard",
+      "conclusion": "success",
+      "status": "completed",
+      "attempt": 1
+    },
+    {
+      "id": 46332046844,
+      "name": "UI Baseline Guard",
+      "conclusion": "success",
+      "status": "completed",
+      "attempt": 1
+    },
+    {
+      "id": 46332046896,
+      "name": "Signing Native Smoke",
+      "conclusion": "success",
+      "status": "completed",
+      "attempt": 1
+    },
+    {
+      "id": 46332046841,
+      "name": "Installed plugin resource scenario",
+      "conclusion": "success",
+      "status": "completed",
+      "attempt": 1
+    },
+    {
+      "id": 46332047108,
+      "name": "Installed plugin resource scenario (Linux WPE)",
+      "conclusion": "success",
+      "status": "completed",
+      "attempt": 1
+    },
+    {
+      "id": 46332046886,
+      "name": "Signing Real Artifacts Smoke",
+      "conclusion": "success",
+      "status": "completed",
+      "attempt": 1
+    },
+    {
+      "id": 46332046848,
+      "name": "Apple native smoke (WebView and installed PDF)",
+      "conclusion": "success",
+      "status": "completed",
+      "attempt": 1
+    },
+    {
+      "id": 46332044586,
+      "name": "PR labels",
+      "conclusion": "success",
+      "status": "completed",
+      "attempt": 1
+    }
+  ]
+}
