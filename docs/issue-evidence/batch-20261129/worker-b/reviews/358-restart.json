@@ -1,0 +1,23 @@
+{
+  "updatedAt": "2026-11-30 05:16:42 UTC",
+  "repository": "Otzaria/Otzaria_Offline_update",
+  "pr": 358,
+  "reviewedHead": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+  "failure": {
+    "run": 46355753948,
+    "job": 141639332574,
+    "test": "self-update records same-machine intent before restart and resumes once",
+    "stack": "PluginsModuleController._load:415 -> AppSession._startAfterFrame:521 -> start:505 -> waitFor:169 -> test:1994"
+  },
+  "diagnosis": "The initial ready() session never starts background loads. resumed.start() launches plugins.load unawaited, while startup-local readiness does not join it with autoCheckUpdates=false. The selected sync has syncPlugins=false; outbox confirmation can precede load completion, then teardown disposes the controller. refreshInstalled() joins the existing _loading future before further work.",
+  "proposedBoundary": "Await resumed.plugins.refreshInstalled() in the resumed section's finally before shared teardown.",
+  "reviewedFix": {
+    "commit": "c4d681f8d30f1440300f1bf2556131d36a039726",
+    "parent": "76042a3dcb22aa6830a7884f90c98c0fe93bf1a6",
+    "path": "launcher_app/test/app_session_test.dart",
+    "blob": "12c6f6648c43f579ab90a69a438563a327221cee",
+    "result": "clean; original marker/one-confirmation/completed-state assertions retained; no timeout or production change"
+  },
+  "run": false,
+  "editsByWorkerB": false
+}

@@ -1,0 +1,70 @@
+{
+  "updatedAt": "2026-11-30 05:16:42 UTC",
+  "commit": "44a7b9f7596c4b38e82c3f72d72820db6c3a295d",
+  "tree": "c6e1f9ef85bfc1a0b7262e1c91fc642c8cabe95d",
+  "parent": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+  "branch": "codex/ci-library-replace-worker-deadline-20261130",
+  "path": "test/empty_library/library_replace_worker_busy_test.dart",
+  "blob": "1dd8c015124ada266e68f00e9db5261a5181708c",
+  "sourceFailure": {
+    "pr": 6387,
+    "head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+    "run": 46355840790,
+    "job": 141641281945,
+    "at": "2026-11-30T05:02:58.1519260Z",
+    "case": "השגיאה שנזרקת כשהתור מלא מוצגת בייבוא ובעדכון בלי טקסט חריגה גולמי",
+    "sequence": [
+      "intended initial resume timeout",
+      "unintended second suspend timeout",
+      "uncaught DbReadWorkerNotReleased at SqliteDataProvider.closeForExternalWrite:309"
+    ]
+  },
+  "identity": [
+    {
+      "path": "test/empty_library/library_replace_worker_busy_test.dart",
+      "headBlob": "d6f1780e798c8cfcbfc84e9cdf7255f6f2a850ba",
+      "baseBlob": "d6f1780e798c8cfcbfc84e9cdf7255f6f2a850ba"
+    },
+    {
+      "path": "lib/data/data_providers/sqlite_data_provider.dart",
+      "headBlob": "6afad6fd01270324f99bab4ccfb127e0325d12d6",
+      "baseBlob": "6afad6fd01270324f99bab4ccfb127e0325d12d6"
+    },
+    {
+      "path": "lib/data/data_providers/db_read_worker.dart",
+      "headBlob": "6dec74528e2f415616c390257eb6fa6950a3c7d1",
+      "baseBlob": "6dec74528e2f415616c390257eb6fa6950a3c7d1"
+    }
+  ],
+  "cause": "The intentionally injected 10ms lifecycle deadline remained active through positive recovery controls. The first close was caught, so the uncaught close failure came from the second positive close. Restore the preexisting production duration after release, before positive controls.",
+  "delta": {
+    "path": "test/empty_library/library_replace_worker_busy_test.dart",
+    "base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+    "oldBlob": "d6f1780e798c8cfcbfc84e9cdf7255f6f2a850ba",
+    "newBlob": "1dd8c015124ada266e68f00e9db5261a5181708c",
+    "teardownBefore": "  tearDown(() async {\n    DbReadWorker.lifecycleCommandTimeout = previousLifecycleTimeout;\n    EmptyLibraryBloc.tempRootOverride = null;\n    await DbReadWorker.resumeAfterExternalWrite();\n    DbReadWorker.disposeForTesting();\n    try {\n      await tempDir.delete(recursive: true);\n    } on FileSystemException {\n      // ב-Windows שחרור ה-handle אחרי kill אינו מיידי; ה-temp אינו הנבדק.\n    }\n  });",
+    "teardownAfter": "  tearDown(() async {\n    DbReadWorker.lifecycleCommandTimeout = previousLifecycleTimeout;\n    EmptyLibraryBloc.tempRootOverride = null;\n    try {\n      await DbReadWorker.resumeAfterExternalWrite();\n    } finally {\n      try {\n        DbReadWorker.disposeForTesting();\n      } finally {\n        try {\n          await tempDir.delete(recursive: true);\n        } on FileSystemException {\n          // ב-Windows שחרור ה-handle אחרי kill אינו מיידי; ה-temp אינו הנבדק.\n        }\n      }\n    }\n  });",
+    "releaseBefore": "      } finally {\n        full.release.send(null);\n      }",
+    "releaseAfter": "      } finally {\n        full.release.send(null);\n        // The short deadline only bounds recovery while the read is held.\n        // Healthy lifecycle acknowledgements use the original budget.\n        DbReadWorker.lifecycleCommandTimeout = previousLifecycleTimeout;\n        await full.result;\n      }"
+  },
+  "unchanged": [
+    "all original assertions",
+    "two test cases",
+    "10-second signal waits",
+    "60-second test timeouts",
+    "production code and timeout defaults"
+  ],
+  "review": {
+    "agent": "worker_c",
+    "result": "clean source review of full fixtures, diff, _waitForLifecycle and default4s; no local run"
+  },
+  "integration": {
+    "owner": "worker_c",
+    "pr": 6387,
+    "head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
+    "supportParentIncluded": true,
+    "actualCI": "pending"
+  },
+  "ownPR": false,
+  "changesTo6385Or6388": false
+}
