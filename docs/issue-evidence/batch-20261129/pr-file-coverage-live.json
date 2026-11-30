@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-30 05:57:52 UTC",
+  "as_of": "2026-11-30 06:12:34 UTC",
   "rows": [
     {
       "number": 6348,
@@ -5210,6 +5210,63 @@
         "tool/tests/test_reporting_qa_changed_dart_files.py"
       ],
       "checked_at": "2026-11-30 05:21:05 UTC"
+    },
+    {
+      "number": 6390,
+      "title": "מפרט ה-SDK של התוספים: הפקה מחדש (spec.json מיושן ב-dev)",
+      "head": "f74d5ab237ec606c42fb678ed705f2c96b2fce97",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "checked_at": "2026-11-30 06:12:34 UTC"
+    },
+    {
+      "number": 6391,
+      "title": "תיקון הצגת הכותרת והמפרשים לפי העמוד הדומיננטי ב־PDF",
+      "head": "81cc19c3ec3cecdf40d2553538949e4a696e846a",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        ".github/workflows/reporting_qa.yml",
+        "docs/plugin-sdk/spec.json",
+        "docs/pr-evidence/4859/after-dark-1600.png",
+        "docs/pr-evidence/4859/after-dark-360.png",
+        "docs/pr-evidence/4859/after-light-1600.png",
+        "docs/pr-evidence/4859/after-light-360.png",
+        "docs/pr-evidence/4859/after-white-1600.png",
+        "docs/pr-evidence/4859/after-white-360.png",
+        "docs/pr-evidence/4859/before-dark-1600.png",
+        "docs/pr-evidence/4859/before-dark-360.png",
+        "docs/pr-evidence/4859/before-light-1600.png",
+        "docs/pr-evidence/4859/before-light-360.png",
+        "docs/pr-evidence/4859/before-white-1600.png",
+        "docs/pr-evidence/4859/before-white-360.png",
+        "docs/pr-evidence/4859/capture-manifest.json",
+        "lib/app_scope/external_activation_service.dart",
+        "lib/pdf_book/utils/pdf_rendering_policy.dart",
+        "lib/pdf_book/utils/pdf_spread_layout.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "test/app_scope/external_activation_service_test.dart",
+        "test/installer/download_assistant_linux_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart",
+        "test/installer/installer_scripts_test.dart",
+        "test/installer/release_packaging_test.dart",
+        "test/navigation/main_window_attached_book_reveal_test.dart",
+        "test/pdf_book/pdf_continuous_current_page_test.dart",
+        "test/pdf_book/pdf_page_keys_test.dart",
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/release/update_packages_workflow_test.dart",
+        "test/settings/engine/settings_repository_all_keys_test.dart",
+        "tool/reporting_qa_changed_dart_files.sh",
+        "tool/signing/providers/openpgp.py",
+        "tool/signing/scripts/new_macos_identity.sh",
+        "tool/signing/tests/test_openpgp_paths.py",
+        "tool/signing/tests/test_release_signing.py",
+        "tool/signing/tests/test_workflow_wiring.py",
+        "tool/tests/test_reporting_qa_changed_dart_files.py"
+      ],
+      "checked_at": "2026-11-30 06:12:34 UTC"
     }
   ],
   "errors": [],
