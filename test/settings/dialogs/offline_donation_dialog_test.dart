@@ -72,7 +72,7 @@ void main() {
       expect(find.text('תרומה בנדרים+'), findsOneWidget);
       expect(find.text('ניתן לתרום מכל מכשיר בנדרים+'), findsOneWidget);
       expect(find.text('קרן צרכי הרבים - קרנות'), findsOneWidget);
-      expect(find.text('7001976'), findsOneWidget);
+      expect(find.text('7019807'), findsOneWidget);
       expect(find.text('אוצריא - מאגר תורני חינמי (146)'), findsOneWidget);
       expect(find.text(donationUrl), findsOneWidget);
       expect(find.text('העתק פרטים'), findsOneWidget);
@@ -83,6 +83,8 @@ void main() {
       useConnectivity(offlineMode: false, hasNetwork: false);
 
       await tapDonate(tester);
+      await tester.ensureVisible(find.text(donationUrl));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(donationUrl));
       await tester.pumpAndSettle();
 
@@ -97,7 +99,7 @@ void main() {
       await tapDonate(tester);
 
       expect(find.text('תרומה בנדרים+'), findsOneWidget);
-      expect(find.text('7001976'), findsOneWidget);
+      expect(find.text('7019807'), findsOneWidget);
     });
 
     testWidgets('עם חיבור לאינטרנט — נפתח דף התרומה בלי חלונית', (
@@ -109,6 +111,40 @@ void main() {
 
       expect(find.text('תרומה בנדרים+'), findsNothing);
       expect(launcher.launched, [donationUrl]);
+    });
+
+    testWidgets('כפתור "פרטי תרומה" פותח את החלונית גם אונליין', (
+      tester,
+    ) async {
+      useConnectivity(offlineMode: false, hasNetwork: true);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: AboutSettingsTab())),
+      );
+      final detailsButton = find.text('פרטי תרומה');
+      await tester.ensureVisible(detailsButton);
+      await tester.pumpAndSettle();
+      await tester.tap(detailsButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('תרומה בנדרים+'), findsOneWidget);
+      expect(launcher.launched, isEmpty);
+    });
+
+    testWidgets('מספר הטלפון מוצג משמאל לימין ולחיצה פותחת tel:', (
+      tester,
+    ) async {
+      useConnectivity(offlineMode: false, hasNetwork: false);
+
+      await tapDonate(tester);
+
+      final phone = tester.widget<Text>(find.text('03-7630585'));
+      expect(phone.textDirection, TextDirection.ltr);
+      expect(find.text('7019807'), findsOneWidget);
+
+      await tester.tap(find.text('03-7630585'));
+      await tester.pumpAndSettle();
+      expect(launcher.launched, ['tel:03-7630585']);
     });
 
     testWidgets('בדיקת רשת חדשה מונעת פתיחת דפדפן אחרי נפילת חיבור', (

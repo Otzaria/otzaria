@@ -13,8 +13,30 @@ import 'package:url_launcher/url_launcher.dart';
 const String kNedarimDonationUrl = 'https://nedar.im/ezOd';
 
 const String _fundName = 'קרן צרכי הרבים - קרנות';
-const String _fundNumber = '7001976';
+const String _fundNumber = '7019807';
 const String _fundCategory = 'אוצריא - מאגר תורני חינמי (146)';
+
+/// מספר הטלפון לתרומות ולהודעות.
+const String kDonationPhoneNumber = '03-7630585';
+
+/// בכשל בפתיחת החייגן (למשל במחשב בלי חייגן) מעתיק את המספר ללוח.
+Future<void> _callDonationPhone() async {
+  try {
+    final launched = await launchUrl(
+      Uri(scheme: 'tel', path: kDonationPhoneNumber),
+    );
+    if (launched) return;
+  } catch (e) {
+    debugPrint('Could not launch tel: $e');
+  }
+  try {
+    await Clipboard.setData(const ClipboardData(text: kDonationPhoneNumber));
+    UiSnack.show(CommonMessages.textCopied);
+  } catch (e) {
+    debugPrint('Could not copy donation phone: $e');
+    UiSnack.showError(CommonMessages.clipboardCopyError);
+  }
+}
 
 /// בלי canLaunchUrl — באנדרואיד 11+ הוא מחזיר false ל-https ומשתיק את הפתיחה.
 Future<void> _launchDonationPage() async {
@@ -53,6 +75,7 @@ class _DonationInstructions extends StatelessWidget {
       '${context.settingsText('שם הקופה:')} $_fundName',
       '${context.settingsText('מספר קופה:')} $_fundNumber',
       '${context.settingsText('קטגוריה:')} $_fundCategory',
+      '${context.settingsText('טלפון לתרומות ולהודעות')}: $kDonationPhoneNumber',
       kNedarimDonationUrl,
     ].join('\n');
     try {
@@ -96,6 +119,36 @@ class _DonationInstructions extends StatelessWidget {
                     icon: FluentIcons.folder_24_regular,
                     title: context.settingsText('קטגוריה:'),
                     value: _fundCategory,
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppTokens.spaceMD),
+              DetailsCard(
+                title: context.settingsText('תרומה בטלפון'),
+                icon: FluentIcons.call_24_regular,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppTokens.spaceSM + 1,
+                    ),
+                    child: Row(
+                      children: [
+                        Text(context.settingsText('טלפון לתרומות ולהודעות')),
+                        const SizedBox(width: AppTokens.spaceSM),
+                        InkWell(
+                          onTap: _callDonationPhone,
+                          child: Text(
+                            kDonationPhoneNumber,
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(
+                              fontSize: AppTokens.fontMD,
+                              color: Theme.of(context).colorScheme.primary,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
