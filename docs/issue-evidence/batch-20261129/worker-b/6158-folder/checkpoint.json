@@ -8985,11 +8985,11 @@
             "head_sha": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
             "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141639695538",
             "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46355357065/job/141639695538",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "created_at": "2026-11-30T04:51:27Z",
             "started_at": "2026-11-30T05:04:05Z",
-            "completed_at": null,
+            "completed_at": "2026-11-30T05:27:21Z",
             "name": "Native Apple app / macos",
             "steps": [
               {
@@ -9098,59 +9098,67 @@
               },
               {
                 "name": "Measure the actual PDF reader with the POSIX profile runner",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "number": 14,
                 "started_at": "2026-11-30T05:22:11Z",
-                "completed_at": null
+                "completed_at": "2026-11-30T05:27:12Z"
               },
               {
                 "name": "Preserve POSIX reader measurements and partial failures",
-                "status": "pending",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "number": 15,
-                "started_at": null,
-                "completed_at": null
+                "started_at": "2026-11-30T05:27:12Z",
+                "completed_at": "2026-11-30T05:27:14Z"
               },
               {
                 "name": "Cleanup only the Simulator created by this job",
-                "status": "pending",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "skipped",
                 "number": 16,
-                "started_at": null,
-                "completed_at": null
+                "started_at": "2026-11-30T05:27:14Z",
+                "completed_at": "2026-11-30T05:27:14Z"
               },
               {
                 "name": "Preserve full raw and partial evidence",
-                "status": "pending",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "number": 17,
-                "started_at": null,
-                "completed_at": null
+                "started_at": "2026-11-30T05:27:14Z",
+                "completed_at": "2026-11-30T05:27:16Z"
               },
               {
                 "name": "Post Run actions/setup-python@v7.1.0",
-                "status": "pending",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "number": 32,
-                "started_at": null,
-                "completed_at": null
+                "started_at": "2026-11-30T05:27:16Z",
+                "completed_at": "2026-11-30T05:27:16Z"
               },
               {
                 "name": "Post Run subosito/flutter-action@v2",
-                "status": "pending",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "number": 33,
-                "started_at": null,
-                "completed_at": null
+                "started_at": "2026-11-30T05:27:16Z",
+                "completed_at": "2026-11-30T05:27:16Z"
               },
               {
                 "name": "Post Run actions/checkout@v7.0.1",
-                "status": "pending",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "number": 34,
-                "started_at": null,
-                "completed_at": null
+                "started_at": "2026-11-30T05:27:16Z",
+                "completed_at": "2026-11-30T05:27:17Z"
+              },
+              {
+                "name": "Complete job",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 35,
+                "started_at": "2026-11-30T05:27:17Z",
+                "completed_at": "2026-11-30T05:27:19Z"
               }
             ],
             "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141639695538",
@@ -9173,21 +9181,102 @@
             "head_sha": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
             "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141639695631",
             "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46355357065/job/141639695631",
-            "status": "queued",
+            "status": "in_progress",
             "conclusion": null,
             "created_at": "2026-11-30T04:51:27Z",
-            "started_at": "2026-11-30T04:51:27Z",
+            "started_at": "2026-11-30T05:25:22Z",
             "completed_at": null,
             "name": "Actual installed PDF / iOS Simulator / debug",
-            "steps": [],
+            "steps": [
+              {
+                "name": "Set up job",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 1,
+                "started_at": "2026-11-30T05:25:24Z",
+                "completed_at": "2026-11-30T05:25:26Z"
+              },
+              {
+                "name": "Run actions/checkout@v7.0.1",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 2,
+                "started_at": "2026-11-30T05:25:26Z",
+                "completed_at": "2026-11-30T05:25:33Z"
+              },
+              {
+                "name": "Run subosito/flutter-action@v2",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 3,
+                "started_at": "2026-11-30T05:25:33Z",
+                "completed_at": "2026-11-30T05:26:49Z"
+              },
+              {
+                "name": "Run dtolnay/rust-toolchain@stable",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 4,
+                "started_at": "2026-11-30T05:26:49Z",
+                "completed_at": "2026-11-30T05:26:56Z"
+              },
+              {
+                "name": "Resolve locked dependencies and verify PDF contracts",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 5,
+                "started_at": "2026-11-30T05:26:56Z",
+                "completed_at": "2026-11-30T05:30:32Z"
+              },
+              {
+                "name": "Run actual PDF app and verify Simulator bundle provenance",
+                "status": "in_progress",
+                "conclusion": null,
+                "number": 6,
+                "started_at": "2026-11-30T05:30:32Z",
+                "completed_at": null
+              },
+              {
+                "name": "Cleanup only the PDF Simulator created by this job",
+                "status": "pending",
+                "conclusion": null,
+                "number": 7,
+                "started_at": null,
+                "completed_at": null
+              },
+              {
+                "name": "Preserve PDF reports, native artifacts and partial failures",
+                "status": "pending",
+                "conclusion": null,
+                "number": 8,
+                "started_at": null,
+                "completed_at": null
+              },
+              {
+                "name": "Post Run subosito/flutter-action@v2",
+                "status": "pending",
+                "conclusion": null,
+                "number": 15,
+                "started_at": null,
+                "completed_at": null
+              },
+              {
+                "name": "Post Run actions/checkout@v7.0.1",
+                "status": "pending",
+                "conclusion": null,
+                "number": 16,
+                "started_at": null,
+                "completed_at": null
+              }
+            ],
             "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141639695631",
             "labels": [
               "macos-latest"
             ],
-            "runner_id": 0,
-            "runner_name": "",
+            "runner_id": 1000213202,
+            "runner_name": "GitHub Actions 1000213202",
             "runner_group_id": 0,
-            "runner_group_name": ""
+            "runner_group_name": "GitHub Actions"
           }
         ]
       },
@@ -11047,7 +11136,61 @@
         ]
       }
     },
-    "platformJobsObservedAt": "2026-11-30T05:14:11Z"
+    "platformJobsObservedAt": "2026-11-30T05:14:11Z",
+    "nativeProofs": {
+      "macos": {
+        "run": 46355357065,
+        "job": 141639695538,
+        "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+        "completed_at": "2026-11-30T05:27:21Z",
+        "summary": [
+          "2026-11-30T05:15:35.9977420Z   Python3_ROOT_DIR: /Users/runner/hostedtoolcache/Python/3.15.2/arm64\n2026-11-30T05:15:35.9977840Z   WEBVIEW_PROBE_REPORTS: /Users/runner/work/_temp/apple-webview-reports\n2026-11-30T05:15:35.9978500Z   PERF_POSIX_ROOT: /Users/runner/work/_temp/perf-posix-macos\n2026-11-30T05:15:35.9978820Z ##[endgroup]\n2026-11-30T05:15:36.4238120Z {\n2026-11-30T05:15:36.4239470Z   \"status\": \"passed\",\n2026-11-30T05:15:36.4240230Z   \"scope\": \"synthetic native WKWebView only\",\n2026-11-30T05:15:36.4240990Z   \"passedPhases\": 15,\n2026-11-30T05:15:36.4241700Z   \"unsupportedPhases\": 1,\n2026-11-30T05:15:36.4242440Z   \"notRunPhases\": 3,\n2026-11-30T05:15:36.4243010Z   \"platform\": \"macos\",\n2026-11-30T05:15:36.4243770Z   \"mode\": \"profile\",\n2026-11-30T05:15:36.4244440Z   \"commit\": \"f00bd099b1daab7ebfbfe368abe394f120a2a563\",\n2026-11-30T05:15:36.4245770Z   \"fixtureSha256\": \"ab8ec496ec5fe55ff49b92d3205d56e619b9d26918b3c3e3af1a3d8f81e836c7\",\n2026-11-30T05:15:36.4246810Z   \"limitations\": [\n2026-11-30T05:15:36.4247830Z     \"Synthetic InAppWebViews, not the plugin dispatcher, SDK or an installed plugin.\",\n2026-11-30T05:15:36.4249180Z     \"Offstage 1x1 models app background hosting; it is still a WebView.\",\n2026-11-30T05:15:36.4250510Z     \"Widget removal is not native disposal acknowledgement or proof of process exit.\",\n2026-11-30T05:15:36.4251930Z     \"Fixture JSON byte counts exclude platform codecs and all other bridge traffic.\",\n2026-11-30T05:15:36.4253220Z     \"Flutter FrameTiming is not WebView paint timing or input-to-photon latency.\",\n2026-11-30T05:15:36.4254520Z     \"Boundary process samples are outside action latency and frame-batch draining.\",\n2026-11-30T05:15:36.4255890Z     \"No WebView calls during idle windows. Endpoint reads intentionally wake pages.\",\n2026-11-30T05:15:36.4258730Z     \"No cold filesystem/engine claim; environment setup and host creation are separate.\"",
+          "2026-11-30T05:22:10.9921230Z   Python3_ROOT_DIR: /Users/runner/hostedtoolcache/Python/3.15.2/arm64\n2026-11-30T05:22:10.9921640Z   WEBVIEW_PROBE_REPORTS: /Users/runner/work/_temp/apple-webview-reports\n2026-11-30T05:22:10.9922070Z   PERF_POSIX_ROOT: /Users/runner/work/_temp/perf-posix-macos\n2026-11-30T05:22:10.9922360Z ##[endgroup]\n2026-11-30T05:22:11.5994360Z {\n2026-11-30T05:22:11.5995100Z   \"status\": \"passed\",\n2026-11-30T05:22:11.5996070Z   \"platform\": \"macos\",\n2026-11-30T05:22:11.5996610Z   \"buildMode\": \"profile\",\n2026-11-30T05:22:11.5998930Z   \"commit\": \"f00bd099b1daab7ebfbfe368abe394f120a2a563\",\n2026-11-30T05:22:11.5999690Z   \"runId\": \"38267-1796016037997912\",\n2026-11-30T05:22:11.6000390Z   \"pdfSteps\": [\n2026-11-30T05:22:11.6001620Z     \"view\",\n2026-11-30T05:22:11.6002770Z     \"concurrentWork\",\n2026-11-30T05:22:11.6003450Z     \"cancelAndRecover\",\n2026-11-30T05:22:11.6004730Z     \"reopen\",\n2026-11-30T05:22:11.6005690Z     \"loadedModules\",\n2026-11-30T05:22:11.6039370Z     \"teardown\",\n2026-11-30T05:22:11.6039920Z     \"desktopLifecycle\",\n2026-11-30T05:22:11.6040450Z     \"repeatedLifecycle\"\n2026-11-30T05:22:11.6040940Z   ],\n2026-11-30T05:22:11.6041380Z   \"bundledFiles\": [\n2026-11-30T05:22:11.6041990Z     {\n2026-11-30T05:22:11.6044520Z       \"path\": \"/Users/runner/work/otzaria/otzaria/build/macos/Build/Products/Profile/אוצריא.app/Contents/MacOS/אוצריא\",",
+          "2026-11-30T05:22:26.7743350Z Ran 50 tests in 14.631s\n2026-11-30T05:22:26.7743810Z \n2026-11-30T05:22:26.7743910Z OK (skipped=1)\n2026-11-30T05:26:09.3427930Z Results: /Users/runner/work/_temp/perf-posix-macos/framework-run\n2026-11-30T05:26:09.4855730Z {\n2026-11-30T05:26:09.4857190Z   \"status\": \"passed\",\n2026-11-30T05:26:09.4857710Z   \"platform\": \"macos\",\n2026-11-30T05:26:09.4858200Z   \"commit\": \"f00bd099b1daab7ebfbfe368abe394f120a2a563\",\n2026-11-30T05:26:09.4858950Z   \"fixtureId\": \"synthetic-v4-pdf-cases:b5a0ff3d92b2ef26fba687a2f07f76bd58c8e8d6615ca40e311e23fc4812cec1\",\n2026-11-30T05:26:09.4859770Z   \"bindingMode\": \"framework\",\n2026-11-30T05:26:09.4860280Z   \"pdfSha256\": \"1cf676791adda4b67a29a952df8cba2c909cd788ac174109e54cd533a0b82dac\",\n2026-11-30T05:26:09.4860940Z   \"pdfReaderCase\": {\n2026-11-30T05:26:09.4861450Z     \"schemaVersion\": 1,\n2026-11-30T05:26:09.4861720Z     \"source\": {\n2026-11-30T05:26:09.4862190Z       \"kind\": \"generated\",\n2026-11-30T05:26:09.4862740Z       \"pageCount\": 600,\n2026-11-30T05:26:09.4863190Z       \"mixedPageSizes\": true\n2026-11-30T05:26:09.4863490Z     },\n2026-11-30T05:26:09.4863980Z     \"navigation\": {\n2026-11-30T05:26:09.4864240Z       \"initialPage\": 1,\n2026-11-30T05:26:09.4864600Z       \"forwardPage\": 450,\n2026-11-30T05:26:09.4865040Z       \"backwardPage\": 60,\n2026-11-30T05:26:09.4865270Z       \"zoomFactor\": 2,",
+          "2026-11-30T05:26:09.4898980Z   \"scope\": \"owned-root-process-only\",\n2026-11-30T05:26:09.4899380Z   \"comparison\": \"not performed; one functional smoke launch\"\n2026-11-30T05:26:09.4900800Z }\n2026-11-30T05:27:11.3859680Z Results: /Users/runner/work/_temp/perf-posix-macos/multi-window-run\n2026-11-30T05:27:12.2369340Z {\n2026-11-30T05:27:12.2371200Z   \"status\": \"passed\",\n2026-11-30T05:27:12.2374700Z   \"commit\": \"f00bd099b1daab7ebfbfe368abe394f120a2a563\",\n2026-11-30T05:27:12.2376470Z   \"platform\": \"macos\",\n2026-11-30T05:27:12.2377650Z   \"buildMode\": \"profile\",\n2026-11-30T05:27:12.2379510Z   \"bindingMode\": \"framework\",\n2026-11-30T05:27:12.2381410Z   \"fixtureId\": \"synthetic-v4-pdf-cases:b1fb1baa6095850ea72f9c8a1e4abcd84c289db881960c4340219b4f2662c9b6\",\n2026-11-30T05:27:12.2383680Z   \"sourceSha256\": \"5631ea3fa04ccf80b71a75961720cd41af35ba991724e72f6fef9fab1fd1d867\",\n2026-11-30T05:27:12.2386610Z   \"engineIdentity\": {\n2026-11-30T05:27:12.2387700Z     \"schemaVersion\": 1,\n2026-11-30T05:27:12.2388890Z     \"platform\": \"macos\",\n2026-11-30T05:27:12.2389890Z     \"buildMode\": \"profile\",\n2026-11-30T05:27:12.2391490Z     \"binaryName\": \"FlutterMacOS\",\n2026-11-30T05:27:12.2392160Z     \"bytes\": 46839088,\n2026-11-30T05:27:12.2393120Z     \"bundleSha256\": \"8903546553356e7b9bacaa3f9914f5a1ffda8df7fd84242496de935bccda78ba\"\n2026-11-30T05:27:12.2393690Z   },\n2026-11-30T05:27:12.2394130Z   \"steps\": [\n2026-11-30T05:27:12.2394390Z     \"open\",\n2026-11-30T05:27:12.2395470Z     \"concurrentWork\",",
+          "2026-11-30T05:27:12.2521310Z       0,\n2026-11-30T05:27:12.2522100Z       1\n2026-11-30T05:27:12.2522620Z     ]\n2026-11-30T05:27:12.2522990Z   },\n2026-11-30T05:27:12.2523280Z   \"teardown\": {\n2026-11-30T05:27:12.2523910Z     \"status\": \"passed\",\n2026-11-30T05:27:12.2524200Z     \"primaryDocumentEventsClosed\": true,\n2026-11-30T05:27:12.2524630Z     \"primaryNativeDisposeAwaited\": true,\n2026-11-30T05:27:12.2525230Z     \"ownedWindowsRemaining\": 0,\n2026-11-30T05:27:12.2525650Z     \"ownedDocumentsRemaining\": 0,\n2026-11-30T05:27:12.2526270Z     \"pendingOperations\": 0,\n2026-11-30T05:27:12.2526620Z     \"indexingActive\": false,\n2026-11-30T05:27:12.2527270Z     \"finalViewIds\": [\n2026-11-30T05:27:12.2527500Z       0\n2026-11-30T05:27:12.2527840Z     ],\n2026-11-30T05:27:12.2528260Z     \"durationUs\": 28950\n2026-11-30T05:27:12.2528860Z   },\n2026-11-30T05:27:12.2529190Z   \"limitations\": [\n2026-11-30T05:27:12.2529470Z     \"One functional smoke; no baseline comparison or performance threshold.\",\n2026-11-30T05:27:12.2530180Z     \"Final image is in the layer tree, not a GPU presentation timestamp.\",\n2026-11-30T05:27:12.2530730Z     \"Submitted operation intervals do not prove native parallel execution.\",\n2026-11-30T05:27:12.2531170Z     \"Physical sleep and a physical printer were not exercised.\"\n2026-11-30T05:27:12.2531640Z   ]"
+        ]
+      },
+      "windows": [
+        {
+          "job": 141638538150,
+          "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+          "lines": [
+            "2026-11-30T04:58:38.8978754Z Passed 384 Windows exit evidence assertions.\r",
+            "2026-11-30T05:14:19.2992815Z {\"report\": \"D:\\\\a\\\\_temp\\\\installed-plugin-probe\\\\host\\\\run-1afd8ce5\\\\report.json\", \"desktopLifecycle\": {\"status\": \"passed\", \"nativeTransitions\": [\"hide\", \"minimize\", \"resize\", \"switchSecondary\", \"switchPrimary\", \"memoryPressure\"], \"windowRestored\": true, \"secondaryNativeCloseCompleted\": true}, \"repeatedLifecycle\": {\"status\": \"passed\", \"completedCycles\": 50}}\r",
+            "2026-11-30T05:14:19.8244076Z   \"status\": \"passed\",\r"
+          ]
+        },
+        {
+          "job": 141638538220,
+          "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+          "lines": [
+            "2026-11-30T04:59:10.4944515Z Passed 384 Windows exit evidence assertions.\r",
+            "2026-11-30T05:15:45.8453932Z {\"report\": \"C:\\\\a\\\\_temp\\\\installed-plugin-probe\\\\host\\\\run-d8adcdff\\\\report.json\", \"desktopLifecycle\": {\"status\": \"passed\", \"nativeTransitions\": [\"hide\", \"minimize\", \"resize\", \"switchSecondary\", \"switchPrimary\", \"memoryPressure\"], \"windowRestored\": true, \"secondaryNativeCloseCompleted\": true}, \"repeatedLifecycle\": {\"status\": \"passed\", \"completedCycles\": 50}}\r",
+            "2026-11-30T05:15:46.4615899Z   \"status\": \"passed\",\r"
+          ]
+        }
+      ],
+      "linuxX64": {
+        "job": 141638604202,
+        "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+        "lines": [
+          "2026-11-30T05:15:45.3282353Z   \"status\": \"passed\",",
+          "2026-11-30T05:22:17.2221759Z   \"status\": \"passed\",",
+          "2026-11-30T05:22:17.8763680Z   \"status\": \"passed\",",
+          "2026-11-30T05:22:17.8780158Z     \"status\": \"passed\","
+        ]
+      }
+    },
+    "syntheticMergeIdentity": {
+      "sha": "f00bd099b1daab7ebfbfe368abe394f120a2a563",
+      "parents": [
+        "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "71b73a3cd464572ac4311dbd90dba2abbf9b4d57"
+      ],
+      "tree": "460cfcff29e9d11fce239f09742421d2ffc7f9bb",
+      "treeMatchesPrHead": true
+    }
   },
   "find_ref_disclosure": {
     "job": 141630649425,
@@ -11086,7 +11229,7 @@
       "doesNotChange6385": true
     }
   },
-  "checkpoint_at": "2026-11-30 05:24:59 UTC",
+  "checkpoint_at": "2026-11-30 05:37:25 UTC",
   "queue4451": {
     "disposition": "external active coverage",
     "pr": 6389,

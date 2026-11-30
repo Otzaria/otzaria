@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30 05:24:59 UTC",
+  "updatedAt": "2026-11-30 05:37:25 UTC",
   "pullRequest": 6388,
   "url": "https://github.com/Otzaria/otzaria/pull/6388",
-  "state": "Draft; actual CI pending",
+  "state": "Ready",
   "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
   "tree": "063fdee575de3788980ecf3c9036fe988614c2fb",
   "branch": "codex/ci-find-ref-catalog-deadline-20261130",
@@ -284,7 +284,7 @@
         "2026-11-30T05:09:58.9924427Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: אינדקס שנבנה בזמן שהחיפוש בוטל נשמר לחיפוש הבא"
       ],
       "shardSummary": "2026-11-30T05:22:21.2110796Z 6205 tests passed,28skipped",
-      "claimLimit": "Complete Flutter passed; other applicable workflows are not yet all complete."
+      "claimLimit": "All13applicable workflows on de166 succeeded; after Ready, Automerge was skipped. No local execution or Reporting QA claim."
     },
     "initialWorkflowSnapshot": [
       {
@@ -2234,6 +2234,14 @@
     },
     "currentWorkflows": [
       {
+        "id": 46360710470,
+        "name": "Automerge",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "status": "completed",
+        "conclusion": "skipped",
+        "attempt": 1
+      },
+      {
         "id": 46356908042,
         "name": "Installed plugin Android lifecycle and PDF runtime",
         "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
@@ -2242,27 +2250,11 @@
         "attempt": 1
       },
       {
-        "id": 46356908136,
-        "name": "Apple native smoke (WebView and installed PDF)",
-        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "status": "in_progress",
-        "conclusion": null,
-        "attempt": 1
-      },
-      {
         "id": 46356908026,
         "name": "Goldens Guard",
         "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
         "status": "completed",
         "conclusion": "success",
-        "attempt": 1
-      },
-      {
-        "id": 46356908083,
-        "name": "Signing Guard",
-        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "status": "queued",
-        "conclusion": null,
         "attempt": 1
       },
       {
@@ -2282,35 +2274,11 @@
         "attempt": 1
       },
       {
-        "id": 46356908148,
-        "name": "Signing Native Smoke",
-        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "status": "queued",
-        "conclusion": null,
-        "attempt": 1
-      },
-      {
-        "id": 46356908176,
-        "name": "Installed plugin resource scenario (Linux WPE)",
-        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "status": "in_progress",
-        "conclusion": null,
-        "attempt": 1
-      },
-      {
         "id": 46356907985,
         "name": "Signing Real Artifacts Smoke",
         "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
         "status": "completed",
         "conclusion": "success",
-        "attempt": 1
-      },
-      {
-        "id": 46356908078,
-        "name": "Installed plugin resource scenario",
-        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "status": "in_progress",
-        "conclusion": null,
         "attempt": 1
       },
       {
@@ -2330,6 +2298,46 @@
         "attempt": 1
       },
       {
+        "id": 46356908176,
+        "name": "Installed plugin resource scenario (Linux WPE)",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46356908148,
+        "name": "Signing Native Smoke",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46356908083,
+        "name": "Signing Guard",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46356908136,
+        "name": "Apple native smoke (WebView and installed PDF)",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46356908078,
+        "name": "Installed plugin resource scenario",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
         "id": 46356903005,
         "name": "PR labels",
         "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
@@ -2337,7 +2345,93 @@
         "conclusion": "success",
         "attempt": 1
       }
-    ]
+    ],
+    "finalChecks": {
+      "observedAt": "2026-11-30 05:37:25 UTC",
+      "total": 62,
+      "success": 59,
+      "expectedSkipped": 3,
+      "pending": 0,
+      "failed": 0,
+      "skippedNames": [
+        "Automerge #${{ matrix.pr }}",
+        "Find PRs to check",
+        "Rerun gated workflows"
+      ]
+    },
+    "actualPlatformReports": {
+      "apple": [
+        {
+          "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "run": 46356908136,
+          "job": 141644078104,
+          "passedReports": [
+            "2026-11-30T05:30:22.9674700Z [ +294 ms] Running 3 shutdown hooks\n2026-11-30T05:30:22.9675120Z [ +339 ms] Shutdown hooks complete\n2026-11-30T05:30:22.9736190Z [        ] exiting with code 0\n2026-11-30T05:30:34.1575810Z {\n2026-11-30T05:30:34.1605120Z   \"status\": \"passed\",\n2026-11-30T05:30:34.1620020Z   \"platform\": \"ios\",\n2026-11-30T05:30:34.1634320Z   \"buildMode\": \"debug\",\n2026-11-30T05:30:34.1638580Z   \"commit\": \"dcc278f83639f7571e43b0f1d7cb4dd433dd1e14\",\n2026-11-30T05:30:34.1639400Z   \"runId\": \"40655-1796016606737907\",\n2026-11-30T05:30:34.1641460Z   \"simulator\": {\n2026-11-30T05:30:34.1642460Z     \"schemaVersion\": 1,\n2026-11-30T05:30:34.1643770Z     \"campaign\": \"88f959fc8eb64b0c9d7d439700946bd6\",\n2026-11-30T05:30:34.1644750Z     \"name\": \"otzaria-pdf-88f959fc8eb64b0c9d7d439700946bd6\",\n2026-11-30T05:30:34.1646730Z     \"deviceTypeIdentifier\": \"com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro\",\n2026-11-30T05:30:34.1649510Z     \"runtimeIdentifier\": \"com.apple.CoreSimulator.SimRuntime.iOS-26-5\",\n2026-11-30T05:30:34.1654410Z     \"runtimeVersion\": \"26.5\",\n2026-11-30T05:30:34.1655250Z     \"runtimeBuild\": \"23F77\",\n2026-11-30T05:30:34.1655860Z     \"runtimeBundle\": \"/Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime\",\n2026-11-30T05:30:34.1665600Z     \"udid\": \"62091866-CC8F-488B-889C-A4AFFF66AB63\","
+          ],
+          "testSummaries": [
+            "2026-11-30T05:12:12.5980270Z 00:25 +97: All tests passed!",
+            "2026-11-30T05:30:22.9659600Z [  +38 ms] flutter: 00:11 +2: All tests passed!",
+            "2026-11-30T05:30:22.9661700Z [ +162 ms] All tests passed."
+          ]
+        },
+        {
+          "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "run": 46356908136,
+          "job": 141644078140,
+          "passedReports": [
+            "2026-11-30T05:23:45.0810490Z   WEBVIEW_PROBE_REPORTS: /Users/runner/work/_temp/apple-webview-reports\n2026-11-30T05:23:45.0810800Z   PERF_POSIX_ROOT: /Users/runner/work/_temp/perf-posix-macos\n2026-11-30T05:23:45.0811010Z ##[endgroup]\n2026-11-30T05:23:45.3339100Z {\n2026-11-30T05:23:45.3339460Z   \"status\": \"passed\",\n2026-11-30T05:23:45.3339710Z   \"scope\": \"synthetic native WKWebView only\",\n2026-11-30T05:23:45.3339930Z   \"passedPhases\": 15,\n2026-11-30T05:23:45.3340160Z   \"unsupportedPhases\": 1,\n2026-11-30T05:23:45.3340370Z   \"notRunPhases\": 3,\n2026-11-30T05:23:45.3340570Z   \"platform\": \"macos\",\n2026-11-30T05:23:45.3340720Z   \"mode\": \"profile\",\n2026-11-30T05:23:45.3341020Z   \"commit\": \"dcc278f83639f7571e43b0f1d7cb4dd433dd1e14\",\n2026-11-30T05:23:45.3341430Z   \"fixtureSha256\": \"ab8ec496ec5fe55ff49b92d3205d56e619b9d26918b3c3e3af1a3d8f81e836c7\",\n2026-11-30T05:23:45.3341760Z   \"limitations\": [\n2026-11-30T05:23:45.3342020Z     \"Synthetic InAppWebViews, not the plugin dispatcher, SDK or an installed plugin.\",\n2026-11-30T05:23:45.3342430Z     \"Offstage 1x1 models app background hosting; it is still a WebView.\",\n2026-11-30T05:23:45.3342800Z     \"Widget removal is not native disposal acknowledgement or proof of process exit.\",\n2026-11-30T05:23:45.3343180Z     \"Fixture JSON byte counts exclude platform codecs and all other bridge traffic.\",\n2026-11-30T05:23:45.3343570Z     \"Flutter FrameTiming is not WebView paint timing or input-to-photon latency.\",",
+            "2026-11-30T05:27:16.1072980Z   WEBVIEW_PROBE_REPORTS: /Users/runner/work/_temp/apple-webview-reports\n2026-11-30T05:27:16.1073280Z   PERF_POSIX_ROOT: /Users/runner/work/_temp/perf-posix-macos\n2026-11-30T05:27:16.1073480Z ##[endgroup]\n2026-11-30T05:27:16.3383410Z {\n2026-11-30T05:27:16.3383670Z   \"status\": \"passed\",\n2026-11-30T05:27:16.3383880Z   \"platform\": \"macos\",\n2026-11-30T05:27:16.3384050Z   \"buildMode\": \"profile\",\n2026-11-30T05:27:16.3384240Z   \"commit\": \"dcc278f83639f7571e43b0f1d7cb4dd433dd1e14\",\n2026-11-30T05:27:16.3384460Z   \"runId\": \"23783-1796016382463497\",\n2026-11-30T05:27:16.3384620Z   \"pdfSteps\": [\n2026-11-30T05:27:16.3384750Z     \"view\",\n2026-11-30T05:27:16.3384880Z     \"concurrentWork\",\n2026-11-30T05:27:16.3385020Z     \"cancelAndRecover\",\n2026-11-30T05:27:16.3385180Z     \"reopen\",\n2026-11-30T05:27:16.3385560Z     \"loadedModules\",\n2026-11-30T05:27:16.3385720Z     \"teardown\",\n2026-11-30T05:27:16.3385850Z     \"desktopLifecycle\",\n2026-11-30T05:27:16.3386000Z     \"repeatedLifecycle\"\n2026-11-30T05:27:16.3386120Z   ],",
+            "2026-11-30T05:27:29.4511910Z \n2026-11-30T05:27:29.4511980Z OK (skipped=1)\n2026-11-30T05:29:27.3709520Z Results: /Users/runner/work/_temp/perf-posix-macos/framework-run\n2026-11-30T05:29:27.6243620Z {\n2026-11-30T05:29:27.6243910Z   \"status\": \"passed\",\n2026-11-30T05:29:27.6244890Z   \"platform\": \"macos\",\n2026-11-30T05:29:27.6245160Z   \"commit\": \"dcc278f83639f7571e43b0f1d7cb4dd433dd1e14\",\n2026-11-30T05:29:27.6245750Z   \"fixtureId\": \"synthetic-v4-pdf-cases:b5a0ff3d92b2ef26fba687a2f07f76bd58c8e8d6615ca40e311e23fc4812cec1\",\n2026-11-30T05:29:27.6246200Z   \"bindingMode\": \"framework\",\n2026-11-30T05:29:27.6246650Z   \"pdfSha256\": \"1cf676791adda4b67a29a952df8cba2c909cd788ac174109e54cd533a0b82dac\",\n2026-11-30T05:29:27.6247100Z   \"pdfReaderCase\": {\n2026-11-30T05:29:27.6247280Z     \"schemaVersion\": 1,\n2026-11-30T05:29:27.6247510Z     \"source\": {\n2026-11-30T05:29:27.6247650Z       \"kind\": \"generated\",\n2026-11-30T05:29:27.6264700Z       \"pageCount\": 600,\n2026-11-30T05:29:27.6264890Z       \"mixedPageSizes\": true\n2026-11-30T05:29:27.6265030Z     },\n2026-11-30T05:29:27.6265130Z     \"navigation\": {\n2026-11-30T05:29:27.6265280Z       \"initialPage\": 1,",
+            "2026-11-30T05:29:27.6505140Z   \"comparison\": \"not performed; one functional smoke launch\"\n2026-11-30T05:29:27.6505350Z }\n2026-11-30T05:29:58.8557330Z Results: /Users/runner/work/_temp/perf-posix-macos/multi-window-run\n2026-11-30T05:29:59.1760000Z {\n2026-11-30T05:29:59.1760220Z   \"status\": \"passed\",\n2026-11-30T05:29:59.1760460Z   \"commit\": \"dcc278f83639f7571e43b0f1d7cb4dd433dd1e14\",\n2026-11-30T05:29:59.1760750Z   \"platform\": \"macos\",\n2026-11-30T05:29:59.1760930Z   \"buildMode\": \"profile\",\n2026-11-30T05:29:59.1761100Z   \"bindingMode\": \"framework\",\n2026-11-30T05:29:59.1761440Z   \"fixtureId\": \"synthetic-v4-pdf-cases:b1fb1baa6095850ea72f9c8a1e4abcd84c289db881960c4340219b4f2662c9b6\",\n2026-11-30T05:29:59.1761920Z   \"sourceSha256\": \"5631ea3fa04ccf80b71a75961720cd41af35ba991724e72f6fef9fab1fd1d867\",\n2026-11-30T05:29:59.1762680Z   \"engineIdentity\": {\n2026-11-30T05:29:59.1762820Z     \"schemaVersion\": 1,\n2026-11-30T05:29:59.1762970Z     \"platform\": \"macos\",\n2026-11-30T05:29:59.1763110Z     \"buildMode\": \"profile\",\n2026-11-30T05:29:59.1763270Z     \"binaryName\": \"FlutterMacOS\",\n2026-11-30T05:29:59.1763470Z     \"bytes\": 46839088,\n2026-11-30T05:29:59.1763790Z     \"bundleSha256\": \"8903546553356e7b9bacaa3f9914f5a1ffda8df7fd84242496de935bccda78ba\"\n2026-11-30T05:29:59.1764070Z   },",
+            "2026-11-30T05:29:59.1775970Z       1\n2026-11-30T05:29:59.1776070Z     ]\n2026-11-30T05:29:59.1776170Z   },\n2026-11-30T05:29:59.1776270Z   \"teardown\": {\n2026-11-30T05:29:59.1776400Z     \"status\": \"passed\",\n2026-11-30T05:29:59.1776560Z     \"primaryDocumentEventsClosed\": true,\n2026-11-30T05:29:59.1776760Z     \"primaryNativeDisposeAwaited\": true,\n2026-11-30T05:29:59.1776950Z     \"ownedWindowsRemaining\": 0,\n2026-11-30T05:29:59.1777120Z     \"ownedDocumentsRemaining\": 0,\n2026-11-30T05:29:59.1777280Z     \"pendingOperations\": 0,\n2026-11-30T05:29:59.1777440Z     \"indexingActive\": false,\n2026-11-30T05:29:59.1777600Z     \"finalViewIds\": [\n2026-11-30T05:29:59.1777730Z       0\n2026-11-30T05:29:59.1777830Z     ],\n2026-11-30T05:29:59.1777940Z     \"durationUs\": 22991\n2026-11-30T05:29:59.1778070Z   },\n2026-11-30T05:29:59.1778180Z   \"limitations\": [\n2026-11-30T05:29:59.1778400Z     \"One functional smoke; no baseline comparison or performance threshold.\",\n2026-11-30T05:29:59.1778740Z     \"Final image is in the layer tree, not a GPU presentation timestamp.\","
+          ],
+          "testSummaries": [
+            "2026-11-30T05:23:44.7943730Z flutter: 00:25 +2: All tests passed!",
+            "2026-11-30T05:23:44.8177740Z All tests passed.",
+            "2026-11-30T05:24:36.1142890Z 00:05 +79: All tests passed!",
+            "2026-11-30T05:27:15.9680700Z flutter: 00:53 +2: All tests passed!",
+            "2026-11-30T05:27:15.9928130Z All tests passed.",
+            "2026-11-30T05:27:29.4511750Z Ran 50 tests in 12.893s",
+            "2026-11-30T05:27:29.4511980Z OK (skipped=1)"
+          ]
+        }
+      ],
+      "windows": [
+        {
+          "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "run": 46356908078,
+          "job": 141643993545,
+          "lines": [
+            "2026-11-30T05:15:27.6345741Z 00:23 +131 ~1: All tests passed!\r",
+            "2026-11-30T05:16:55.4833175Z Passed 384 Windows exit evidence assertions.\r",
+            "2026-11-30T05:32:28.5291090Z 00:54 +2: All tests passed!\r",
+            "2026-11-30T05:32:29.7078446Z {\"report\": \"D:\\\\a\\\\_temp\\\\installed-plugin-probe\\\\host\\\\run-3b8f0848\\\\report.json\", \"desktopLifecycle\": {\"status\": \"passed\", \"nativeTransitions\": [\"hide\", \"minimize\", \"resize\", \"switchSecondary\", \"switchPrimary\", \"memoryPressure\"], \"windowRestored\": true, \"secondaryNativeCloseCompleted\": true}, \"repeatedLifecycle\": {\"status\": \"passed\", \"completedCycles\": 50}}\r",
+            "2026-11-30T05:32:30.2101829Z   \"status\": \"passed\",\r"
+          ]
+        },
+        {
+          "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "run": 46356908078,
+          "job": 141643993593,
+          "lines": [
+            "2026-11-30T05:15:17.7963434Z 00:26 +131 ~1: All tests passed!\r",
+            "2026-11-30T05:16:43.2241628Z Passed 384 Windows exit evidence assertions.\r",
+            "2026-11-30T05:33:50.8746178Z 00:48 +2: All tests passed!\r",
+            "2026-11-30T05:33:52.9179047Z {\"report\": \"C:\\\\a\\\\_temp\\\\installed-plugin-probe\\\\host\\\\run-567240d0\\\\report.json\", \"desktopLifecycle\": {\"status\": \"passed\", \"nativeTransitions\": [\"hide\", \"minimize\", \"resize\", \"switchSecondary\", \"switchPrimary\", \"memoryPressure\"], \"windowRestored\": true, \"secondaryNativeCloseCompleted\": true}, \"repeatedLifecycle\": {\"status\": \"passed\", \"completedCycles\": 50}}\r",
+            "2026-11-30T05:33:53.5010294Z   \"status\": \"passed\",\r"
+          ]
+        }
+      ]
+    },
+    "syntheticMergeIdentity": {
+      "sha": "dcc278f83639f7571e43b0f1d7cb4dd433dd1e14",
+      "parents": [
+        "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "de166b77b491d6517e77f4af4e6170e1f8073a3a"
+      ],
+      "tree": "063fdee575de3788980ecf3c9036fe988614c2fb",
+      "treeMatchesPrHead": true
+    }
   },
   "sourceEvidenceLines": [
     "2026-11-30T04:29:21.7777026Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: שמות הספרים האישיים מנורמלים פעם אחת בטעינה, לא בכל הקלדה",
@@ -2403,7 +2497,7 @@
     "2026-11-30T04:40:10.1445672Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker חיבור חדש לאותו תוכן אינו בונה את האינדקס מחדש",
     "2026-11-30T04:40:10.1557183Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: אינדקס שנבנה בזמן שהחיפוש בוטל נשמר לחיפוש הבא"
   ],
-  "body": "Refs #6385\n\n## הבעיה והראיה\n\nבדיקת פקיעת הזמן של קטלוג הספרים האישיים הניחה ש־Timer(Duration.zero) יופעל לפני תוצאת ה־worker. הטיימר נוצר רק אחרי הודעת _Started, אך בזמן שה־isolate הראשי מטפל בה ייתכן שכבר ממתינה בתור גם התוצאה. לכן אפס מילישניות אינו מחסום תזמון דטרמיניסטי.\n\nהכשל נצפה ב־#6385 על הראש e4de2acd37d5cca67ac760f6796034876b7b2f43, בריצת Flutter 46352484222, שארד 3/5, [job 141630649425](https://github.com/Otzaria/otzaria/actions/runs/46352484222/job/141630649425). ב־30 בנובמבר 2026, 04:29:25 UTC, הבדיקה ציפתה לרשימה ריקה וקיבלה את כותרת רש״י; ב־04:40:10 אותו מקרה עבר בניסיון החוזר האוטומטי. בקובץ היו 30 מקרים בכל ניסיון. זהו מעקב CI עצמאי; השינוי אינו נכלל בענף #6385.\n\n## השינוי\n\nתיקון FindRef עצמו מוגבל ל־test/find_ref/find_ref_personal_books_test.dart:\n\n- הקריאה הראשונה עטופה ב־Zone מקומי. כל טיימר נוצר ב־parent עם אותו משך ואותו callback; רק הטיימר בעל Duration.zero מקבל מיקרו־משימה שמקדימה את הודעת הפורט הבאה.\n- המיקרו־משימה מפעילה את callback פקיעת הזמן המקורי רק אם הטיימר עדיין פעיל, ומבטלת אותו קודם כדי לשמור על הפעלה יחידה ועל ביטול תקין.\n- הבדיקה דורשת פקיעה אחת, אותה תוצאת fallback ריקה, והיעדר אינדקס שפורסם בעקבות הקריאה שפקעה.\n- לאחר שחזור משך הזמן, החיפוש השני רץ מחוץ ל־Zone ודורש למצוא שוב את הספר. בקרת ההתאוששות נשמרת.\n\nאין שינוי לייצור, למשכי הזמן, לספירת המקרים או לציפיות הקיימות. מנגנון ה־timeout וה־worker האמיתי ממשיכים לפעול.\n\nבנוסף צורף שער formatter כללי ומסוקר מתוך קומיט התמיכה העצמאי 11d08a56861bf4e3b422f4223354c4b20103bd7b. הוא מפעיל את dart format על קובצי Dart שהשתנו ודורש diff ריק, כדי שגם הקובץ הזה ייבדק כאשר סביבת הביצוע המקומית אינה זמינה. קובץ workflow יחיד מועתק בשלמותו; אין ירושה של fixture #6381 או תכונה אחרת. ה־blob של בדיקת FindRef נשמר ללא שינוי.\n\n## סקירה ואימות\n\n- סקירת עמית של גבול ה־Zone, isActive/cancel, callback הייצור וההתאוששות הסתיימה ללא ממצא חוסם.\n- נקרא גם Timer.dart ב־Dart 3.13.7: הבנאי מקשר את ה־callback ל־Zone באמצעות bindCallbackGuarded.\n- אין הרצה מקומית של הדלתה: סביבת הביצוע אינה זמינה מאז 03:16 UTC. האימות שלהלן בוצע ב־GitHub Actions על הראש המדויק de166b77.\n- כל 30 מקרי הקובץ עברו בניסיון הראשון, לרבות פקיעת הזמן וההתאוששות. לא הופעלה הרצה חוזרת של הקובץ; 30 סמני הצלחה הופיעו פעם אחת, והסיכום של השארד הוא 6,205 עברו ו־28 דולגו.\n- שער הפורמט בדק 17 קובצי Dart ומצא 0 שינויים; Analyze הסתיים ללא בעיות. כל 15 עבודות Flutter הסתיימו בהצלחה.\n- יתר שערי הפלטפורמה עדיין בתהליך או בתור; ה־PR נשאר Draft עד סיומם ואימות הראש והדיון. Reporting QA אינו מופעל עבור היקף זה ואינו נספר כשער שעבר. תוצאות הכשל והניסיון החוזר בראש e4de הן ראיה היסטורית בלבד.\n\n| ראיה על de166b77 | ריצה ועבודה | מועד UTC, 30 בנובמבר 2026 |\n| --- | --- | --- |\n| 30 בדיקות FindRef, ניסיון ראשון | [Flutter 46356908025, shard 3/5, job 141643186417](https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186417) | 05:09:53.524–05:09:58.992; מקרה ה־deadline ב־05:09:58.931 |\n| formatter: 17 קבצים, 0 שינויים; Analyze: ללא בעיות, 95.2 שניות | [job 141643098281](https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643098281) | פורמט 05:05:26.218; Analyze 05:07:03.630 |\n| כל Flutter: הצלחה | [CI result, job 141650079293](https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141650079293) | 05:22:29 |\n\n## בסיס והיקף\n\nראש: de166b77b491d6517e77f4af4e6170e1f8073a3a. עץ: 063fdee575de3788980ecf3c9036fe988614c2fb.\n\nהורים: תיקון ה־fixture המבודד a1969b374550bb3225195a0a1dffb3968e1eaf22 על בסיס התמיכה המצטבר 8b29b295752ca0639e5f4d12cd909e4b2349d879, ושער הפורמט העצמאי 11d08a56861bf4e3b422f4223354c4b20103bd7b. מול a196 השתנה רק .github/workflows/flutter_tests.yml ל־blob abd6877eef65b13be9fde0a96585575072bfaa34. בדיקת FindRef נשארה blob158ba619bdddb8d7cb2ac1460e0fa63865689e24 (+24/−1 לעומת הבסיס).\n\nמול dev678ac7f יש 32 נתיבים: 30 נתיבי התמיכה זהים בדיוק ל־8b29, שער הפורמט זהה בדיוק ל־11d, ועוד הבדיקה הזו. הזהויות אומתו מול עץ GitHub המלא. אין ירושה של תכונת #6158 או תכונה אחרת מהענף שבו התגלה הכשל.\n\nבדיקת בעלות וכיסוי: מפת 129 ה־PRs שנבדקה ב־04:39:24 UTC אינה כוללת PR פתוח שמשנה את קובץ הבדיקה הזה. לפני הפרסום אומתו שוב dev, ראש הענף, דלתת הקומיט והיעדר PR קודם לענף.",
+  "body": "Refs #6385\n\n## הבעיה והראיה\n\nבדיקת פקיעת הזמן של קטלוג הספרים האישיים הניחה ש־Timer(Duration.zero) יופעל לפני תוצאת ה־worker. הטיימר נוצר רק אחרי הודעת _Started, אך בזמן שה־isolate הראשי מטפל בה ייתכן שכבר ממתינה בתור גם התוצאה. לכן אפס מילישניות אינו מחסום תזמון דטרמיניסטי.\n\nהכשל נצפה ב־#6385 על הראש e4de2acd37d5cca67ac760f6796034876b7b2f43, בריצת Flutter 46352484222, שארד 3/5, [job 141630649425](https://github.com/Otzaria/otzaria/actions/runs/46352484222/job/141630649425). ב־30 בנובמבר 2026, 04:29:25 UTC, הבדיקה ציפתה לרשימה ריקה וקיבלה את כותרת רש״י; ב־04:40:10 אותו מקרה עבר בניסיון החוזר האוטומטי. בקובץ היו 30 מקרים בכל ניסיון. זהו מעקב CI עצמאי; השינוי אינו נכלל בענף #6385.\n\n## השינוי\n\nתיקון FindRef עצמו מוגבל ל־test/find_ref/find_ref_personal_books_test.dart:\n\n- הקריאה הראשונה עטופה ב־Zone מקומי. כל טיימר נוצר ב־parent עם אותו משך ואותו callback; רק הטיימר בעל Duration.zero מקבל מיקרו־משימה שמקדימה את הודעת הפורט הבאה.\n- המיקרו־משימה מפעילה את callback פקיעת הזמן המקורי רק אם הטיימר עדיין פעיל, ומבטלת אותו קודם כדי לשמור על הפעלה יחידה ועל ביטול תקין.\n- הבדיקה דורשת פקיעה אחת, אותה תוצאת fallback ריקה, והיעדר אינדקס שפורסם בעקבות הקריאה שפקעה.\n- לאחר שחזור משך הזמן, החיפוש השני רץ מחוץ ל־Zone ודורש למצוא שוב את הספר. בקרת ההתאוששות נשמרת.\n\nאין שינוי לייצור, למשכי הזמן, לספירת המקרים או לציפיות הקיימות. מנגנון ה־timeout וה־worker האמיתי ממשיכים לפעול.\n\nבנוסף צורף שער formatter כללי ומסוקר מתוך קומיט התמיכה העצמאי 11d08a56861bf4e3b422f4223354c4b20103bd7b. הוא מפעיל את dart format על קובצי Dart שהשתנו ודורש diff ריק, כדי שגם הקובץ הזה ייבדק כאשר סביבת הביצוע המקומית אינה זמינה. קובץ workflow יחיד מועתק בשלמותו; אין ירושה של fixture #6381 או תכונה אחרת. ה־blob של בדיקת FindRef נשמר ללא שינוי.\n\n## סקירה ואימות\n\n- סקירת עמית של גבול ה־Zone, isActive/cancel, callback הייצור וההתאוששות הסתיימה ללא ממצא חוסם.\n- נקרא גם Timer.dart ב־Dart 3.13.7: הבנאי מקשר את ה־callback ל־Zone באמצעות bindCallbackGuarded.\n- אין הרצה מקומית של הדלתה: סביבת הביצוע אינה זמינה מאז 03:16 UTC. האימות שלהלן בוצע ב־GitHub Actions על הראש המדויק de166b77.\n- כל 30 מקרי הקובץ עברו בניסיון הראשון, לרבות פקיעת הזמן וההתאוששות. לא הופעלה הרצה חוזרת של הקובץ; 30 סמני הצלחה הופיעו פעם אחת, והסיכום של השארד הוא 6,205 עברו ו־28 דולגו.\n- שער הפורמט בדק 17 קובצי Dart ומצא 0 שינויים; Analyze הסתיים ללא בעיות. כל 15 עבודות Flutter הסתיימו בהצלחה.\n- באימות הסופי ב־05:35 UTC כל 13 ההרצות על de166 הסתיימו בהצלחה. כל 60 הבדיקות הושלמו: 59 הצלחות ודילוג צפוי אחד של Rerun gated workflows. אין בדיקה פעילה או כושלת. ראש הענף, בסיס dev, הדיון והסקירות אומתו שוב; לא נוספה הערת חסימה. Reporting QA אינו מופעל עבור היקף זה ואינו נספר כשער שעבר. תוצאות הכשל והניסיון החוזר בראש e4de הן ראיה היסטורית בלבד.\n\n| ראיה על de166b77 | ריצה ועבודה | מועד UTC, 30 בנובמבר 2026 |\n| --- | --- | --- |\n| 30 בדיקות FindRef, ניסיון ראשון | [Flutter 46356908025, shard 3/5, job 141643186417](https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186417) | 05:09:53.524–05:09:58.992; מקרה ה־deadline ב־05:09:58.931 |\n| formatter: 17 קבצים, 0 שינויים; Analyze: ללא בעיות, 95.2 שניות | [job 141643098281](https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643098281) | פורמט 05:05:26.218; Analyze 05:07:03.630 |\n| כל Flutter: הצלחה | [CI result, job 141650079293](https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141650079293) | 05:22:29 |\n\n## ראיית הפלטפורמות על הראש הסופי\n\n- [macOS, job 141644078140](https://github.com/Otzaria/otzaria/actions/runs/46356908136/job/141644078140) הסתיים בהצלחה ב־05:30:11 UTC; דו״חות היישום, קורא ה־PDF והחלונות מסומנים passed, ובניקוי נותרו אפס חלונות, מסמכים ופעולות ממתינות.\n- [iOS Simulator, job 141644078104](https://github.com/Otzaria/otzaria/actions/runs/46356908136/job/141644078104) הסתיים בהצלחה ב־05:30:48 UTC. שני תרחישי היישום עברו, ולאחריהם פורסם דו״ח PDF עם status=passed ופרטי ה־Simulator וה־bundle.\n- [Windows x64, job 141643993545](https://github.com/Otzaria/otzaria/actions/runs/46356908078/job/141643993545) ו־[Windows ARM64, job 141643993593](https://github.com/Otzaria/otzaria/actions/runs/46356908078/job/141643993593) הסתיימו בהצלחה ב־05:32:37 וב־05:34:14 בהתאמה. בכל ארכיטקטורה עברו 384 assertions של דוחות הסגירה ו־50 מחזורי lifecycle, עם דיווח היישום passed.\n- דו״חות Apple נושאים את קומיט המיזוג של CI, dcc278f83639f7571e43b0f1d7cb4dd433dd1e14. הוריו אומתו כ־dev678 ו־de166, ועצו זהה בדיוק לעץ הראש 063fdee575de3788980ecf3c9036fe988614c2fb. זו ראיית CI של היישומים; אין טענת בדיקה ידנית או חומרה פיזית.\n\n## בסיס והיקף\n\nראש: de166b77b491d6517e77f4af4e6170e1f8073a3a. עץ: 063fdee575de3788980ecf3c9036fe988614c2fb.\n\nהורים: תיקון ה־fixture המבודד a1969b374550bb3225195a0a1dffb3968e1eaf22 על בסיס התמיכה המצטבר 8b29b295752ca0639e5f4d12cd909e4b2349d879, ושער הפורמט העצמאי 11d08a56861bf4e3b422f4223354c4b20103bd7b. מול a196 השתנה רק .github/workflows/flutter_tests.yml ל־blob abd6877eef65b13be9fde0a96585575072bfaa34. בדיקת FindRef נשארה blob158ba619bdddb8d7cb2ac1460e0fa63865689e24 (+24/−1 לעומת הבסיס).\n\nמול dev678ac7f יש 32 נתיבים: 30 נתיבי התמיכה זהים בדיוק ל־8b29, שער הפורמט זהה בדיוק ל־11d, ועוד הבדיקה הזו. הזהויות אומתו מול עץ GitHub המלא. אין ירושה של תכונת #6158 או תכונה אחרת מהענף שבו התגלה הכשל.\n\nבדיקת בעלות וכיסוי: מפת 129 ה־PRs שנבדקה ב־04:39:24 UTC אינה כוללת PR פתוח שמשנה את קובץ הבדיקה הזה. לפני הפרסום אומתו שוב dev, ראש הענף, דלתת הקומיט והיעדר PR קודם לענף.",
   "historicalInitialHead": {
     "head": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
     "tree": "6aa4a620079f3ee10a0f8ec07c6653dd44f11876",
@@ -2533,5 +2627,23 @@
   "parents": [
     "a1969b374550bb3225195a0a1dffb3968e1eaf22",
     "11d08a56861bf4e3b422f4223354c4b20103bd7b"
-  ]
+  ],
+  "readyAt": "2026-11-30 05:36:23 UTC",
+  "finalReview": {
+    "observedAt": "2026-11-30 05:37:25 UTC",
+    "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+    "state": "open",
+    "draft": false,
+    "merged": false,
+    "mergeable": true,
+    "comments": 0,
+    "reviews": 0,
+    "reviewComments": 0,
+    "autoMergeEnabledByUs": false,
+    "checksBeforeReady": {
+      "total": 60,
+      "success": 59,
+      "expectedSkipped": 1
+    }
+  }
 }

@@ -66,5 +66,15 @@
     "actualCI": "pending"
   },
   "ownPR": false,
-  "changesTo6385Or6388": false
+  "changesTo6385Or6388": false,
+  "actualExecution": {
+    "head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
+    "run": 46358300675,
+    "job": 141647600738,
+    "caseLines": [
+      "2026-11-30T05:19:51.5093873Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/empty_library/library_replace_worker_busy_test.dart: הורדה מחדש כשתור הבקרה מלא: הודעה ברורה, בלי כתיבה, וניסיון חוזר מצליח",
+      "2026-11-30T05:19:51.5768150Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/empty_library/library_replace_worker_busy_test.dart: השגיאה שנזרקת כשהתור מלא מוצגת בייבוא ובעדכון בלי טקסט חריגה גולמי"
+    ],
+    "claimLimit": "Two file cases only. The overall run was later cancelled by a new head; not a full workflow success claim."
+  }
 }
