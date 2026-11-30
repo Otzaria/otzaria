@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "owner": "worker_c",
-  "as_of": "2026-11-30 04:27:19 UTC",
-  "prior_checkpoint_commit": "127416a6687c97bf68ee7acb00e577e49247aeea",
+  "as_of": "2026-11-30T04:30:31Z",
+  "prior_checkpoint_commit": "042231c8bf198be2c0b40a1c82c75d95548bcbb3",
   "runtime": {
     "flutter": "3.47.9",
     "dart": "3.13.7",
@@ -250,7 +250,7 @@
   "issue2737": {
     "issue": 2737,
     "url": "https://github.com/Otzaria/otzaria/issues/2737",
-    "state": "Complete remote implementation prepared for Draft PR; current source is preserved, not a reconstruction claim for lost local edits.",
+    "state": "Open Draft, unmerged, mergeable; run-ci label applied",
     "branch": "codex/wip-2737-mishnah-recovery-20261130",
     "head": "703cf29ef62780e0a0a84e9de1861ab03f2261c2",
     "tree": "60ecc79022cec33984c912b480e580b235ae93e6",
@@ -434,10 +434,10 @@
         "keyboard_delta": {
           "head": "703cf29ef62780e0a0a84e9de1861ab03f2261c2",
           "cases": 2,
-          "status": "Awaiting source review of only Escape/Enter-Cancel delta."
+          "status": "worker_a clean source review: same Focus.of contract as existing dialog tests; focus proven before Enter; unchanged record/mode and existing cleanup."
         }
       },
-      "ci": "Pending publication of Draft and run-ci label.",
+      "ci": "Draft #6387 opened and run-ci applied; actual jobs/tests pending.",
       "unavailable_checks": "No merge-tree, combined-tree tests or before/after rendering while executor unavailable. These are explicit limitations, not passing results."
     },
     "overlap": {
@@ -457,8 +457,7 @@
       "combined_tests_run": false
     },
     "remaining": [
-      "Complete review of two keyboard cases",
-      "Publish Draft with run-ci; inspect actual current-head jobs/logs",
+      "Inspect actual current-head jobs/logs for all 69 new cases and existing gates",
       "Apply only proven formatter/analyzer/test fixes, with source review",
       "Complete relevant integration/UI evidence when runtime is available; no fabricated execution"
     ],
@@ -754,6 +753,12 @@
         "Format/analyze and run meaningful targeted tests; inspect real before/after UI evidence",
         "Refresh current ownership/coverage, merge-tree relevant PR5740 hunks, peer review and publish Draft with exact untested/tested boundaries"
       ]
-    }
+    },
+    "pr": 6387,
+    "pr_url": "https://github.com/Otzaria/otzaria/pull/6387",
+    "draft": true,
+    "merged": false,
+    "mergeable": true,
+    "published_at": "2026-11-30T04:30:22Z"
   }
 }
