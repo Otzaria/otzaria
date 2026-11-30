@@ -470,6 +470,38 @@ void main() {
           tab.bookSplitRecovery!['original']['navigationHistory'],
           source['navigationHistory'],
         );
+        final splitTab =
+            jsonDecode(jsonEncode(tab.toJson())) as Map<String, dynamic>;
+        PeriMegadimLocationRegistry.current =
+            PeriMegadimLocationRegistry.fromDatabase(_database(split: false));
+        final restored = TextBookTab.fromJson(splitTab);
+        addTearDown(restored.dispose);
+        expect(restored.book.id, _sourceId);
+        expect(restored.book.title, periMegadimOriginalTitle);
+        expect(restored.index, index);
+        expect(
+          restored.readingAnchor,
+          ReadingAnchor.tryFromJson(_anchor(index)),
+        );
+        expect(restored.lines.historyToJson(), source['navigationHistory']);
+
+        final newerPosition = tab.index + 1;
+        final newer = TextBookTab.fromJson({
+          ...splitTab,
+          'initalIndex': newerPosition,
+          'readingAnchor': _anchor(newerPosition),
+        });
+        addTearDown(newer.dispose);
+        expect(newer.index, index + 1);
+        expect(
+          newer.readingAnchor,
+          ReadingAnchor.tryFromJson(_anchor(index + 1)),
+        );
+        expect(
+          newer.bookSplitRecovery!['original']['navigationHistory'],
+          source['navigationHistory'],
+        );
+        expect(newer.lines.historyToJson(), isNot(source['navigationHistory']));
       },
     );
   }
