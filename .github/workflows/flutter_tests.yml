@@ -220,7 +220,7 @@ jobs:
             format_paths+=("./$path")
           done
           dart format "${format_paths[@]}"
-          git diff --exit-code -- "${changed[@]}"
+          git --literal-pathspecs diff --exit-code -- "${changed[@]}"
 
       - name: Analyze
         run: flutter analyze
