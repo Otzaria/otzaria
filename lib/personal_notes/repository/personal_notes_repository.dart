@@ -15,11 +15,10 @@ import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
 import 'package:otzaria/personal_notes/utils/personal_notes_book_key.dart';
 import 'package:otzaria/utils/file/document_converter.dart';
 
-typedef PersonalNotesLoader =
-    Future<List<PersonalNote>> Function(
-      String bookId, {
-      int? categoryId,
-    });
+typedef PersonalNotesLoader = Future<List<PersonalNote>> Function(
+  String bookId, {
+  int? categoryId,
+});
 
 /// טוען הערות שמורות ללא קריאת תוכן הספר ויישוב מחדש של המיקומים.
 Future<List<PersonalNote>> loadStoredPersonalNotes(
@@ -71,6 +70,7 @@ class PersonalNotesRepository {
     required String content,
     required String contentPlain,
     required PersonalNoteContentFormat contentFormat,
+    List<String> tags = const [],
     String? selectedText,
     int? selectionColumn,
     String? sourceSelectedText,
@@ -92,6 +92,7 @@ class PersonalNotesRepository {
       content: content,
       contentPlain: contentPlain,
       contentFormat: contentFormat,
+      tags: tags,
       selectedText: selectedText,
       selectionColumn: selectionColumn,
       sourceSelectedText: sourceSelectedText,
@@ -111,6 +112,7 @@ class PersonalNotesRepository {
     required String content,
     required String contentPlain,
     required PersonalNoteContentFormat contentFormat,
+    List<String> tags = const [],
     String? selectedText,
     int? selectionColumn,
     String? sourceSelectedText,
@@ -132,6 +134,7 @@ class PersonalNotesRepository {
       content: content,
       contentPlain: contentPlain,
       contentFormat: contentFormat,
+      tags: tags,
       selectedText: selectedText,
       selectionColumn: selectionColumn,
       sourceSelectedText: sourceSelectedText,
@@ -150,6 +153,7 @@ class PersonalNotesRepository {
     required String content,
     required String contentPlain,
     required PersonalNoteContentFormat contentFormat,
+    List<String>? tags,
     int? categoryId,
   }) async {
     final bookContent = await _loadBookContent(bookId, categoryId: categoryId);
@@ -160,6 +164,7 @@ class PersonalNotesRepository {
       content: content,
       contentPlain: contentPlain,
       contentFormat: contentFormat,
+      tags: tags,
     );
   }
 
@@ -169,6 +174,7 @@ class PersonalNotesRepository {
     required String content,
     required String contentPlain,
     required PersonalNoteContentFormat contentFormat,
+    List<String>? tags,
     int? categoryId,
   }) async {
     final bookContent = await _loadBookContent(bookId, categoryId: categoryId);
@@ -179,6 +185,7 @@ class PersonalNotesRepository {
       content: content,
       contentPlain: contentPlain,
       contentFormat: contentFormat,
+      tags: tags,
     );
   }
 

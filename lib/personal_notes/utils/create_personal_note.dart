@@ -63,6 +63,7 @@ Future<void> createPersonalNote(
         pdfAnchor: pdfAnchor,
         initialContent: draft?.content ?? '',
         initialFormat: draft?.contentFormat ?? PersonalNoteContentFormat.plain,
+        initialTags: draft?.tags ?? const [],
       ),
     );
     return;
@@ -82,6 +83,7 @@ Future<void> createPersonalNote(
       initialContent: draft?.content ?? '',
       initialContentFormat:
           draft?.contentFormat ?? PersonalNoteContentFormat.plain,
+      initialTags: draft?.tags ?? const [],
       linkableNotes: bloc?.state.bookId == bookId
           ? [...bloc!.state.locatedNotes, ...bloc.state.missingNotes]
           : const [],
@@ -91,6 +93,7 @@ Future<void> createPersonalNote(
         content: result.content,
         contentPlain: result.contentPlain,
         contentFormat: result.contentFormat,
+        tags: result.tags,
         selectedText: selectedText,
         selectionColumn: selectionColumn,
         sourceSelectedText: sourceSelectedText,

@@ -8,8 +8,8 @@ import 'package:otzaria/personal_notes/widgets/personal_note_editor_dialog.dart'
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 
-/// סרגל העיצוב בעורך ההערות בשורה אחת: 10 כלים ו"עוד" ברוחב הדיאלוג, כל
-/// 12 בצפיפות קומפקטית, ובחלונית צרה עוד כלים עוברים לתפריט (q12 Q6).
+/// סרגל ההערה נשאר בשורה אחת גם עם פעולת התגיות: כלים שאינם נכנסים
+/// עוברים ל"עוד" לפי המדיניות המשותפת, בלי לאבד פעולות.
 const _all = [
   'מודגש',
   'נטוי',
@@ -23,6 +23,7 @@ const _all = [
   'רשימה ממוספרת',
   'ציטוט',
   'הוסף קישור',
+  'תגיות',
 ];
 const _more = 'עוד פעולות';
 
@@ -144,14 +145,14 @@ void main() {
         .setMockMethodCallHandler(pathProvider, (_) async => '/tmp');
   });
 
-  testWidgets('בדיאלוג (560): שורה אחת, 10 כלים ו"עוד" עם ציטוט וכותרת', (
+  testWidgets('בדיאלוג (560): שורה אחת, תגיות וכלי עיצוב נוספים ב"עוד"', (
     tester,
   ) async {
     await _pumpDialog(tester);
 
     expect(_visibleTools(tester), [
       for (final t in _all)
-        if (t != 'ציטוט' && t != 'כותרת') t,
+        if (t != 'ציטוט' && t != 'כותרת' && t != 'קו חוצה') t,
     ]);
     _expectOneRow(tester);
     // RTL: הכלי הראשון בימין, "עוד" בקצה השמאלי.
@@ -165,6 +166,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('כותרת'), findsOneWidget);
     expect(find.text('ציטוט'), findsOneWidget);
+    expect(find.text('קו חוצה'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('כותרת')).dy,
       lessThan(tester.getTopLeft(find.text('ציטוט')).dy),
@@ -172,17 +174,20 @@ void main() {
     );
   }, variant: _desktop);
 
-  testWidgets('בדיאלוג בצפיפות קומפקטית: כל 12 הכלים, בלי "עוד"', (
+  testWidgets('בדיאלוג בצפיפות קומפקטית: 13 הפעולות נגישות בשורה וב"עוד"', (
     tester,
   ) async {
     await _pumpDialog(tester, compact: true);
 
-    expect(_visibleTools(tester), _all);
-    expect(find.byTooltip(_more), findsNothing);
-    final rows = _toolbarButtons().evaluate().map(
-      (e) => tester.getRect(find.byWidget(e.widget)).center.dy,
-    );
-    expect(rows.toSet().length, 1);
+    expect(_visibleTools(tester), [
+      for (final t in _all)
+        if (t != 'ציטוט' && t != 'כותרת') t,
+    ]);
+    _expectOneRow(tester);
+    await tester.tap(find.byTooltip(_more).hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('כותרת'), findsOneWidget);
+    expect(find.text('ציטוט'), findsOneWidget);
   }, variant: _desktop);
 
   testWidgets('ברוחב צר עוד כלים עוברים ל"עוד", מהנדיר לנפוץ', (tester) async {
@@ -191,10 +196,10 @@ void main() {
     final visible = _visibleTools(tester);
     expect(visible, [
       'מודגש',
-      'קו תחתי',
       'הדגשה',
       'רשימה',
       'הוסף קישור',
+      'תגיות',
     ]);
     _expectOneRow(tester);
 
@@ -232,6 +237,36 @@ void main() {
       expect(find.byTooltip(t), findsOneWidget, reason: t);
     }
   });
+
+  testWidgets('פתיחה וסגירה של תגיות משמרות בחירה ועיצוב ומחזירות פוקוס', (
+    tester,
+  ) async {
+    final focus = FocusNode();
+    final controller = await _pumpBody(tester, width: 800, focusNode: focus);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+      focus.dispose();
+    });
+    _selectAll(controller);
+    final selection = controller.quillController.selection;
+    final original = controller.buildResult();
+    await tester.tap(find.byTooltip('תגיות'));
+    await tester.pumpAndSettle();
+    expect(controller.tagFocusNode.hasFocus, isTrue);
+    await tester.enterText(
+      find.byKey(const ValueKey('personal-note-new-tag')),
+      'לימוד',
+    );
+    await tester.tap(find.byTooltip('תגיות'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('personal-note-new-tag')), findsNothing);
+    expect(focus.hasFocus, isTrue);
+    expect(controller.quillController.selection, selection);
+    expect(controller.buildResult().content, original.content);
+    expect(controller.buildResult().tags, ['לימוד']);
+    expect(controller.quillController.hasUndo, isFalse);
+  }, variant: _desktop);
 
   testWidgets('כל כלי בסרגל מחיל את העיצוב שלו', (tester) async {
     final c = await _pumpBody(tester, width: 800);

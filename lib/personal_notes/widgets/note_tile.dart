@@ -9,6 +9,7 @@ import 'package:otzaria/personal_notes/widgets/inline_note_editor.dart';
 import 'package:otzaria/theme/app_motion.dart';
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
+import 'package:otzaria/widgets/layout/meta_chip.dart';
 
 class NoteTile extends StatefulWidget {
   final PersonalNote note;
@@ -54,6 +55,7 @@ class _NoteTileState extends State<NoteTile> {
   bool _isInlineEditing = false;
   String? _draftContent;
   PersonalNoteContentFormat? _draftFormat;
+  List<String>? _draftTags;
   final PersonalNoteDraftService _draftService = PersonalNoteDraftService();
   final ValueNotifier<int> _cancelRequest = ValueNotifier(0);
 
@@ -79,6 +81,7 @@ class _NoteTileState extends State<NoteTile> {
         oldWidget.note.updatedAt != widget.note.updatedAt) {
       _draftContent = null;
       _draftFormat = null;
+      _draftTags = null;
       _restoreDraftIfExists();
     }
   }
@@ -96,6 +99,7 @@ class _NoteTileState extends State<NoteTile> {
     setState(() {
       _draftContent = draft.content;
       _draftFormat = draft.contentFormat;
+      _draftTags = draft.tags;
       _isExpanded = true;
       _isInlineEditing = true;
     });
@@ -111,6 +115,7 @@ class _NoteTileState extends State<NoteTile> {
     setState(() {
       _draftContent = draft?.content;
       _draftFormat = draft?.contentFormat;
+      _draftTags = draft?.tags;
       _isExpanded = true;
       _isInlineEditing = true;
     });
@@ -131,6 +136,7 @@ class _NoteTileState extends State<NoteTile> {
     setState(() {
       _draftContent = null;
       _draftFormat = null;
+      _draftTags = null;
       _isInlineEditing = false;
     });
   }
@@ -157,6 +163,7 @@ class _NoteTileState extends State<NoteTile> {
           categoryId: widget.categoryId,
           initialContent: _draftContent ?? widget.note.content,
           initialFormat: _draftFormat ?? widget.note.contentFormat,
+          initialTags: _draftTags ?? widget.note.tags,
           draftNoteId: widget.note.id,
           linkableNotes: widget.linkableNotes,
           onSave: widget.onSave,
@@ -244,6 +251,15 @@ class _NoteTileState extends State<NoteTile> {
                 if (widget.subtitle != null) ...[
                   const SizedBox(height: 4),
                   widget.subtitle!,
+                ],
+                if (widget.note.tags.isNotEmpty) ...[
+                  const SizedBox(height: AppTokens.spaceXS),
+                  MetaChip(
+                    label: widget.note.tags.join(' · '),
+                    tooltip: widget.note.tags.join(' · '),
+                    icon: FluentIcons.tag_24_regular,
+                    size: MetaChipSize.small,
+                  ),
                 ],
               ],
             ),
