@@ -881,6 +881,21 @@ void main() {
           tester,
           'link-proposal-$language-proposed-link-compact',
         );
+        final email = find.byKey(const ValueKey('report-sender-email-field'));
+        await tester.ensureVisible(email);
+        await tester.pumpAndSettle();
+        expect(email.hitTestable(), findsOneWidget);
+        expect(
+          tester.getRect(email).bottom,
+          lessThanOrEqualTo(tester.getRect(_footerButtons().first).top),
+        );
+        await tester.tap(email);
+        await tester.pump();
+        final editable = tester.widget<EditableText>(
+          find.descendant(of: email, matching: find.byType(EditableText)),
+        );
+        expect(editable.focusNode.hasFocus, isTrue);
+        expect(editable.controller.text, 'reporter@example.com');
       },
       language: language,
       renderEvidence: true,
