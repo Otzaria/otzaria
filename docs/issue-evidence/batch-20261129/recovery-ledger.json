@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-30 05:45:30 UTC",
+  "as_of_utc": "2026-11-30 05:59:18 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "GitHub APIs and CI available; local executor unavailable since2026-11-30~03:16UTC, no repeated probes",
   "managed_prs": [
@@ -11944,7 +11944,7 @@
         ]
       },
       "pending": [
-        "First current-head CI,actual59cases andQA verification"
+        "Physical Windows nativefolder/removable-drive validation and actualmerge-tree per explicitQA7269807928"
       ],
       "bad": [],
       "latest_ci_observation": {
@@ -12088,12 +12088,34 @@
           "Actual git merge-tree overlap validation mentioned as outstanding",
           "Preserve Refs partialscope and Draft; do not close6158"
         ],
-        "completed": "59featurecases,Flutter,QA,Windows andmacOS passed; iOS running atobservation",
+        "completed": "Fullcurrenthead CI passed includingWindows/macOS/iOS and59featurecases",
         "not_performed": [
           "Physical Windows/removable drive validation",
           "Actual merge-tree for this new feature"
         ],
         "decision": "KeepDraft afterCI until explicit acceptance evidence is complete; no workflow expansion"
+      },
+      "current_ci_complete": {
+        "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+        "root_verified_at": "2026-11-30 05:51:44 UTC",
+        "workflows": {
+          "success": 14
+        },
+        "checks": {
+          "total": 62,
+          "success": 59,
+          "skipped": 3
+        },
+        "feature_cases": 59,
+        "evidence_commit": "1ba27a0b5a7f2955796193e4233c8aeb8ea0d2ca",
+        "ios": {
+          "job": 141639695631,
+          "completed": "2026-11-30T05:47:24Z",
+          "report": "passed",
+          "ci_merge": "f00bd099",
+          "tree_matches_head": true
+        },
+        "ready": false
       }
     },
     {
@@ -12101,7 +12123,7 @@
       "number": 6387,
       "title": "שמור וזכור: מעקב אופציונלי לפי משניות ושמירת סימונים קיימים",
       "url": "https://github.com/Otzaria/otzaria/pull/6387",
-      "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+      "head": "377d832bc2c94da0db89c20c023a617117478b65",
       "branch": "codex/wip-2737-mishnah-recovery-20261130",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -12115,7 +12137,7 @@
       ],
       "feature_files": 23,
       "support_files": 28,
-      "files": 52,
+      "files": 54,
       "support_base": "353f735094d199585ca7b37e251bcbeb161dc7d9",
       "scope": "Opt-in Mishnah-level study progress with versioned persistence, migration, retry/reload, backup and safe reader updates",
       "new_cases_prepared": 69,
@@ -12193,7 +12215,7 @@
         "status": "success",
         "source": "Worker C actualjob observation"
       },
-      "metadata_checked_at": "2026-11-30 05:25:21 UTC",
+      "metadata_checked_at": "2026-11-30 05:57:52 UTC",
       "fixture_repair": {
         "feature_cases_preserved": 69,
         "separate_busy_cases": 2,
@@ -12205,6 +12227,17 @@
         ],
         "support_commit": "44a7b9f7596c4b38e82c3f72d72820db6c3a295d",
         "current_execution": "Pending"
+      },
+      "final_support_composition": {
+        "feature_files": 23,
+        "support_files": 31,
+        "new_canonical_fixtures": [
+          "test/find_ref/find_ref_personal_books_test.dart",
+          "test/update/update_check_concurrency_test.dart"
+        ],
+        "update_fixture_commit": "f3074e46728c7aaa0d4fdb19df7893eaf7b1236e",
+        "update_fixture_blob": "d6c16d1a0504b023a3d3ac78225bf921134ea408",
+        "feature_code_and69cases_unchanged": true
       }
     },
     {
@@ -19563,6 +19596,32 @@
         "ci_complete": true,
         "reason": "AGENTS requires local package format/analyze/focused tests; not executed due unavailable environment",
         "source_url": "https://github.com/Otzaria/Otzaria_Offline_update/blob/main/AGENTS.md"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6385,
+        "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+        "ci_complete": true,
+        "reason": {
+          "type": "Explicit project QA before Ready",
+          "source_url": "https://github.com/Otzaria/otzaria/pull/6385#issuecomment-7269807928",
+          "author": "dudua99",
+          "association": "MEMBER",
+          "created_at": "2026-11-30T05:35:10Z",
+          "root_verified_at": "2026-11-30 05:43:00 UTC",
+          "requirements": [
+            "Full currenthead CI",
+            "Actual Windows native folder selection and removable-drive physical validation",
+            "Actual git merge-tree overlap validation mentioned as outstanding",
+            "Preserve Refs partialscope and Draft; do not close6158"
+          ],
+          "completed": "Fullcurrenthead CI passed includingWindows/macOS/iOS and59featurecases",
+          "not_performed": [
+            "Physical Windows/removable drive validation",
+            "Actual merge-tree for this new feature"
+          ],
+          "decision": "KeepDraft afterCI until explicit acceptance evidence is complete; no workflow expansion"
+        }
       }
     ],
     "active_ci_repair": [
@@ -19572,12 +19631,6 @@
       }
     ],
     "new_pr_ci_pending": [
-      {
-        "repo": "Otzaria/otzaria",
-        "number": 6385,
-        "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
-        "url": "https://github.com/Otzaria/otzaria/pull/6385"
-      },
       {
         "repo": "Otzaria/otzaria",
         "number": 6387,
@@ -20641,7 +20694,7 @@
       "claimed_at": "2026-11-30T02:31:00Z",
       "preflight": "Fresh open/unassigned,4comments read, semantic search and118PR filemap show no implementingPR. Only5740 overlaps screen/widgets.",
       "scope": "Shamor Zachor Mishnah-level progress as explicit option, chapters remain default; preserve progress, backup and version identity through idempotent migration",
-      "status": "Draft on a095: reviewed translation key correction after all known QA failures diagnosed;69feature+2busy cases preserved; full currentCI pending",
+      "status": "377d published, two reviewed canonical fixtures; feature code unchanged; verify full currentCI",
       "overlaps": [
         {
           "pr": 5740,
@@ -20694,7 +20747,7 @@
         "review": "A pending",
         "published": false
       },
-      "current_head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+      "current_head": "377d832bc2c94da0db89c20c023a617117478b65",
       "latest_failure_diagnosis": {
         "historical_head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
         "backup": "Final call tested local-wins while using default replace; change that call alone to merge, preserve earlier replace roundtrip and assertions",
@@ -20783,7 +20836,8 @@
           "outcome": "6filecases passed automaticretry; workerA diagnosing narrow cause"
         },
         "ready": false
-      }
+      },
+      "update_priority_fixture_evidence": "ab030e0b0e4789b47eaaf81aeb54d86c45693cb2"
     },
     "worker_a_shared_cache_ci": {
       "priority": "After6371Ready, before6351 validation",
@@ -20827,7 +20881,7 @@
       "prior_scope_boundary": "Existing6311 onlyfolderPath==null and explicitly leaves attached-folder flow separate",
       "ownership": "Existing team claim remains; no new claim required",
       "duplicate_check": "Fresh openPR search and6311source/body reviewed byB; no equivalentfolder flow",
-      "status": "6385 Draft on71b: new explicitphysical/overlap hold7269807928; fullCI completion still pendingiOS; notReady afterCI alone",
+      "status": "All14currenthead workflows passed; Draft retained solelyfor explicitphysicalWindows/removabledrive andoverlap QAhold",
       "local_execution_available": false,
       "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43",
       "branch": "codex/6158-folder-location-recovery",
@@ -20961,7 +21015,7 @@
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
     "repo": "Otzaria/otzaria",
-    "as_of": "2026-11-30 05:26:28 UTC",
+    "as_of": "2026-11-30 05:57:52 UTC",
     "rows": [
       {
         "number": 6348,
@@ -25944,7 +25998,7 @@
       {
         "number": 6387,
         "title": "שמור וזכור: מעקב אופציונלי לפי משניות ושמירת סימונים קיימים",
-        "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+        "head": "377d832bc2c94da0db89c20c023a617117478b65",
         "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
         "files": [
           "docs/plugin-sdk/spec.json",
@@ -25966,6 +26020,7 @@
           "test/app_scope/external_activation_service_test.dart",
           "test/empty_library/library_replace_worker_busy_test.dart",
           "test/find_ref/find_ref_personal_books_refresh_test.dart",
+          "test/find_ref/find_ref_personal_books_test.dart",
           "test/installer/download_assistant_linux_workflow_test.dart",
           "test/installer/download_assistant_macos_workflow_test.dart",
           "test/installer/installer_scripts_test.dart",
@@ -25988,6 +26043,7 @@
           "test/shamor_zachor/shamor_zachor_widget_test.dart",
           "test/text_book/view/reader_mishnah_progress_test.dart",
           "test/text_book/view/text_book_screen_actions_test.dart",
+          "test/update/update_check_concurrency_test.dart",
           "tool/perf_probe/run_installed_pdf_ios.py",
           "tool/perf_probe/run_installed_plugin_android.py",
           "tool/perf_probe/test_installed_pdf_ios.py",
@@ -26000,7 +26056,7 @@
           "tool/signing/tests/test_rpm_verification_status.py",
           "tool/signing/tests/test_workflow_wiring.py"
         ],
-        "checked_at": "2026-11-30 05:09:16 UTC"
+        "checked_at": "2026-11-30 05:57:52 UTC"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -36769,7 +36825,7 @@
     }
   },
   "current_status_snapshot": {
-    "as_of": "2026-11-30 05:38:02 UTC",
+    "as_of": "2026-11-30 05:59:18 UTC",
     "counts": {
       "managed": 83,
       "open_ready": 56,
@@ -37502,7 +37558,7 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6387,
-        "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+        "head": "377d832bc2c94da0db89c20c023a617117478b65",
         "url": "https://github.com/Otzaria/otzaria/pull/6387",
         "state": "open",
         "draft": true,
@@ -37530,15 +37586,12 @@
     "draft_ci_pending": [
       {
         "repo": "Otzaria/otzaria",
-        "number": 6385,
-        "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
-        "url": "https://github.com/Otzaria/otzaria/pull/6385"
-      },
-      {
-        "repo": "Otzaria/otzaria",
         "number": 6387,
-        "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
-        "url": "https://github.com/Otzaria/otzaria/pull/6387"
+        "head": "377d832bc2c94da0db89c20c023a617117478b65",
+        "url": "https://github.com/Otzaria/otzaria/pull/6387",
+        "state": "open",
+        "draft": true,
+        "merged": false
       }
     ],
     "explicit_holds": [
@@ -37654,6 +37707,32 @@
         "ci_complete": true,
         "reason": "AGENTS requires local package format/analyze/focused tests; not executed due unavailable environment",
         "source_url": "https://github.com/Otzaria/Otzaria_Offline_update/blob/main/AGENTS.md"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6385,
+        "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+        "ci_complete": true,
+        "reason": {
+          "type": "Explicit project QA before Ready",
+          "source_url": "https://github.com/Otzaria/otzaria/pull/6385#issuecomment-7269807928",
+          "author": "dudua99",
+          "association": "MEMBER",
+          "created_at": "2026-11-30T05:35:10Z",
+          "root_verified_at": "2026-11-30 05:43:00 UTC",
+          "requirements": [
+            "Full currenthead CI",
+            "Actual Windows native folder selection and removable-drive physical validation",
+            "Actual git merge-tree overlap validation mentioned as outstanding",
+            "Preserve Refs partialscope and Draft; do not close6158"
+          ],
+          "completed": "Fullcurrenthead CI passed includingWindows/macOS/iOS and59featurecases",
+          "not_performed": [
+            "Physical Windows/removable drive validation",
+            "Actual merge-tree for this new feature"
+          ],
+          "decision": "KeepDraft afterCI until explicit acceptance evidence is complete; no workflow expansion"
+        }
       }
     ],
     "local_execution_gate": {
@@ -37672,5 +37751,20 @@
     "actual_merge_tree": false,
     "combined_execution": false,
     "ready_pr_unchanged": true
+  },
+  "latest_repair_evidence": {
+    "as_of": "2026-11-30 05:59:18 UTC",
+    "worker_a": {
+      "updater_final": "bfdd58950412daf20ba872164244e18002888eea",
+      "update_priority_fixture": "abca206566e9224259bfb10002d0fdda49405d9a"
+    },
+    "worker_b": {
+      "completed_ci_6385": "1ba27a0b5a7f2955796193e4233c8aeb8ea0d2ca",
+      "ready_6388": "d4855704cbf1b9ed24ac5af31955f287e24290a9"
+    },
+    "worker_c": {
+      "current377d": "f61cdd012f890bbe8bc7591076dd6d531e5435a6",
+      "prior69cases": "91bc6ed84d94211b5fb9eb70f34d954d8478a752"
+    }
   }
 }
