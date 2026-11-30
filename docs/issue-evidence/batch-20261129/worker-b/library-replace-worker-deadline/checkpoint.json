@@ -76,5 +76,13 @@
       "2026-11-30T05:19:51.5768150Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/empty_library/library_replace_worker_busy_test.dart: השגיאה שנזרקת כשהתור מלא מוצגת בייבוא ובעדכון בלי טקסט חריגה גולמי"
     ],
     "claimLimit": "Two file cases only. The overall run was later cancelled by a new head; not a full workflow success claim."
+  },
+  "additionalOwnerReportedExecution": {
+    "reporter": "/root/worker_c",
+    "headPrefix": "a095",
+    "job": 141651197670,
+    "cases": 2,
+    "attempts": 1,
+    "claimLimit": "Reported by owner; worker_b independently verified the earlier e4b execution only."
   }
 }

@@ -19,5 +19,14 @@
     "result": "clean; original marker/one-confirmation/completed-state assertions retained; no timeout or production change"
   },
   "run": false,
-  "editsByWorkerB": false
+  "editsByWorkerB": false,
+  "ciOwnerReport": {
+    "reportedBy": "/root/worker_a",
+    "headPrefix": "4dddcc03",
+    "job": 141650080120,
+    "repository": "Otzaria/Otzaria_Offline_update",
+    "result": "launcher_app and all other packages passed; total coverage89.59%",
+    "localGate": "Draft retained for AGENTS-required local tests not executed",
+    "claimLimit": "CI result reported by owner; not independently reread by worker_b in this update."
+  }
 }

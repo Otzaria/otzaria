@@ -3243,7 +3243,7 @@
       "scope": "ARB whole-key comparison and generated catalog three-key patch; source only."
     }
   },
-  "body": "Refs #6158. המשך למסלול התיקיות שנותר במפורש מחוץ ל־#6311; #6278 מטפל בזיהוי שורש נייד ו־#6311 בבחירת קובץ בודד.\n\n## הצורך וההתנהגות\n\nכאשר תיקייה של מסדי ספרים מקושרים עוברת לכונן או לנתיב אחר, כל חברי התיקייה נשארים רשומים בנתיבים הישנים. הוספה מחדש עלולה לאבד את ההעדפות שנשמרו עבור הרשומות. PR זה מוסיף בתפריט התיקייה את **„בחר מיקום חדש”**: בוחרים את התיקייה שהועברה, והמסדים נשארים אותן רשומות, באותו סדר ועם אותן העדפות.\n\nהפעולה זמינה רק לתיקייה של מסדים מקושרים שזהותם ידועה. היא דורשת שהמיקום הישן אינו זמין, שהיעד אינו בשימוש של רשומה אחרת, ושהיעד מכיל בדיוק את אותה קבוצת קובצי DB גלויים וישירים. כל חבר נבדק לפי השם, slug, טביעת הקובץ, מספר הספרים, יכולות המסד והמטא־נתונים שכבר אומתו. קבצים מוסתרים, קבצים שאינם DB ותת־תיקיות נשארים מחוץ לקבוצת התיקייה לפי חוזה הסריקה הקיים.\n\nהבחירה מקפיאה את כל חברי התיקייה לפני פתיחת התפריט והבורר. הסרה, החלפה או שינוי של הקבוצה בזמן ההמתנה פוסלים את הפעולה. גם בחירה ישנה אחרי שימוש חוזר בנתיב המקורי אינה יכולה לעדכן את הקבוצה החדשה שנוצרה שם.\n\n## שמירה והתאוששות\n\n- התור הקיים סוגר את חיבורי כל החברים וקורא מחדש את הרשומות והיעד לפני השמירה.\n- יומן המעבר שומר את שני צילומי ההגדרות: רשימת המסדים ורשימת התיקיות. הרשומות מעודכנות תוך שימור ההעדפות, הסדר ושדות JSON שאינם מוכרים למימוש.\n- שני מפתחות ההגדרות נכתבים דרך פרוטוקול ההתאוששות הקיים. הקוראים נשארים מושהים עד ששתי הכתיבות ו־flush מסתיימים, ורק אז מתפרסם המיקום החדש. זו התחייבות לפרסום עקבי לקוראים, ולא טענה ששתי כתיבות האחסון הן טרנזקציה אחת.\n- כשל לפני הכתיבה, אחריה או ב־flush משאיר ניסיון חוזר והתאוששות מהיומן. אם היעד נעלם או הוחלף, השחזור מבטל רק את שדות המעבר ושומר עריכות אחרות ומחיקות; הוא אינו יוצר מחדש רשומה שהוסרה.\n- שורש האפליקציה נשמר בנפרד מנתיב התיקייה. מעבר שורש שמגיע במהלך השמירה נשמר להמשך ואינו הופך את תיקיית המסדים לשורש נייד.\n- התוצאה מופיעה בחלון שבו נפתחה הפעולה. הצלחה אינה מוצגת כסיכום ייבוא: הקבצים אינם מועתקים או מיובאים מחדש.\n\n## היקף, בסיס ותלות\n\nהדלתה החדשה היא **11 קבצים בלבד**: תשעה קובצי ייצור/תרגום ושני קובצי בדיקות. [השוואת התכונה לבסיס](https://github.com/Otzaria/otzaria/compare/045cb4fa33f1845a0df5f6aa33db669cc59d3663...71b73a3cd464572ac4311dbd90dba2abbf9b4d57).\n\nהבסיס `045cb4fa33f1845a0df5f6aa33db669cc59d3663` כולל את ראש #6311, `ca1ebaee2ec13d34cb2b9f476815924e9eed3366`, ואת תמיכת ה־CI העצמאית `8b29b295752ca0639e5f4d12cd909e4b2349d879`. כל **30 blobs התמיכה זהים** לבסיס הקנוני. אין כאן שינוי בענף #6311 או טענה שהוא כבר מוזג; ה־PR הזה תלוי במסלול הקובץ שנבדק שם. מול `dev@678ac7f834a16e253b24b07b9bdfdb9c443aaaaf` מוצגים **46 נתיבים** בגלל התלות והתמיכה המשותפות.\n\n## ממשק ועיצוב\n\nהמסך המושפע הוא רשימת המסדים המצורפים בהגדרות. הפעולה משתמשת ב־AppMenu ובבורר התיקיות הקיימים, עם הבעלות על חלון המקור. התוויות וההודעות עוברות דרך settingsText, SettingsMessages ו־UiSnack. נשמרים חוזי DD-03, DD-08 ו־DD-20 של הרכיבים הקיימים: מידות וסמלים, מקלדת ופוקוס, ותרגום כרום הממשק. אין שינוי ב־theme/widgets/ui_lint, ב־baseline או ב־goldens, ולא נוספה החרגת עיצוב.\n\n**צילומי לפני/אחרי ואימות ידני של בורר מערכת עדיין לא הופקו.** אין כאן טענה לבדיקת UI חזותית או להרצה native.\n\n## בדיקות וסקירה\n\nנכתבו **59 מקרים חדשים**:\n\n| קובץ | מקרים | החוזה הנבדק |\n|---|---:|---|\n| `attached_library_folder_location_test.dart` | 39 | SQLite וקבצים אמיתיים; זהות כל החברים ובחירה שגויה; שימור bytes, סדר, העדפות ושדות נוספים; שבע נקודות כשל; התאוששות ממופע חדש; סגירה/שינוי בזמן probe; מחיקה, החלפה, שימוש חוזר בנתיב, פרסום לאחר flush ושורש נייד |\n| `attached_library_folder_location_panel_test.dart` | 20 | שלוש ערכות נושא ברוחב 360 ו־1200 ו־RTL ×1.3; תרגום, Enter, ביטול, חלון המקור, busy, בחירה שהתיישנה בתפריט/בורר, פירוק וסגירת Bloc |\n\nבדיקות הבורר המדומה משתמשות במסלול Linux של גבול הקבצים; הן מסומנות במפורש לדילוג ב־Windows/macOS, שבהם העטיפה משתמשת בבורר native אחר. אין לייחס להן אימות של בורר המערכת בפלטפורמות האלה.\n\nA סקר את המאגר, מודל התוצאה, חיבורי הממשק ו־20 הבדיקות; C סקר את יומן ההתאוששות ו־39 בדיקות המאגר. תוקנו מסנן קבצים מוסתרים ושלוש נקודות ניקוי של fixtures, והדלתאות נסקרו. אלה **סקירות מקור בלבד**.\n\n### תוצאות הריצה הראשונה והתיקון הנוכחי\n\nעל `e4de2acd37d5cca67ac760f6796034876b7b2f43`:\n\n- כל **39 בדיקות המאגר החדשות עברו בניסיון הראשון**, ב־[שארד 0, job 141630649420](https://github.com/Otzaria/otzaria/actions/runs/46352484222/job/141630649420), בין 04:27:11 ל־04:27:20 UTC.\n- **18 מתוך 20 בדיקות הממשק עברו**; בשתי הנותרות הבדיקה חיפשה נתיב גולמי, בעוד `SettingsActionTile.path` מוסיף U+200E אחרי מפרידים לצורכי BiDi. [שארד 3](https://github.com/Otzaria/otzaria/actions/runs/46352484222/job/141630649425) הראה את אותו כשל גם בניסיון האוטומטי החוזר.\n- [Reporting QA, job 141631727902](https://github.com/Otzaria/otzaria/actions/runs/46352484418/job/141631727902) העביר 846 בדיקות עם דילוג אחד, ועוד שתי קבוצות של 4 ו־5 בדיקות. השער נכשל רק בעיצוב חמישה קובצי Dart; ה־patch המדויק מהלוג הוחל, וכל חמשת מזהי ה־blob תאמו לפלט.\n- Analyze דיווח רק על `unnecessary_brace_in_string_interps` בשורת `folder:${targetPath}`. אותה הערה עצרה גם את ארבע עבודות Windows/WPE ואת בדיקות חוזי Android לפני תרחישי האפליקציה שלהן. אין להסיק מכך כשל native נפרד.\n- ארבעת השארדים האחרים, בדיקות Windows, שתי הבניות ו־Goldens עברו. בשארד 3 הייתה גם בדיקת בסיס נפרדת, `find_ref_personal_books_test.dart:708`, שנכשלה בהנחת תזמון של timeout אפס ועברה בניסיון החוזר; אין כאן טענה שתוקנה.\n\nהראש הנוכחי `71b73a3cd464572ac4311dbd90dba2abbf9b4d57` כולל רק את תיקון ה־lint, פלט העיצוב, ותיקון finder ממוקד בבדיקות הממשק. ה־finder מחייב Text בכיוון LTR והשוואה של **כל הנתיב** לאחר הסרת LRM בלבד; נוספו גם בדיקות שהנתיב הנגדי אינו מוצג לפני השמירה, אחריה ובכשל. 59 המקרים וכל שאר הציפיות וה־timeouts נשמרו. A סקר את ה־lint ואת תיקון ה־finder, ו־C סקר את חמש דלתאות העיצוב.\n\nהריצה הראשונה של ה־workflows בוטלה וחודשה בידי אוטומציית התווית `run-ci`; `attempt 2` אינו הרצה ידנית של הצוות. אין הרצה מקומית מאז נפילת הסביבה ב־30 בנובמבר, 03:16 UTC. הקטלוג נוצר לפי אלגוריתם המחולל הקיים לאחר התאמת בסיס בתים מדויקת, אך מחולל Dart עצמו לא הורץ מקומית.\n\nה־PR נשאר **Draft** עד שה־CI המלא על **הראש המתוקן**, כולל Analyze, פורמט, כל 59 המקרים, הבניות ושערי הפלטפורמה הרלוונטיים, יושלם וייבדקו הלוגים בפועל. תוצאות e4de, #6311 ותמיכת ה־CI הן ראיות קודמות ואינן תוצאת הראש המתוקן.\n\n## בעלות וחפיפות\n\n#6158 פתוח ומוקצה לחשבון העבודה שלנו. מפת **126 PRs** שנרעננה ב־30 בנובמבר 2026, 04:18 UTC, ושאילתת כיסוי הבעיה לא מצאו מימוש נוסף של בחירת מיקום לתיקייה שלמה.\n\nל־55 PRs יש חפיפה עם קובצי התכונה. שמונת מפתחות התרגום החדשים נבדקו מול כל הראשים האלה, ללא התנגשות. שיטת הבדיקה היא קריאת המקור/ה־hunks והמפתחות; **git merge-tree והרצת עצי שילוב לא בוצעו בגלל היעדר executor**, ולכן אין כאן סיווג של „מיזוג נקי” שלא נבדק.\n\n- **#6311** הוא תלות מפורשת ואב קדמון: המסלול הבודד והבדיקות הישנות נשמרים.\n- **#6282** הוא PR הבוט שמציע ביטול של התשתית. הוא סותר את התלות במכוון; אין החלטת אדם לבצע את הביטול שהוחלה כאן.\n- **#5740 ו־#5644** חופפים בפאנל: שלוש הפונקציות `_showFolderMenu`, `_addFolder` ו־`_showMenu` זהות לבסיס ca1 בראשים שנבדקו. לא נמצאה בהן פעולת העברת תיקייה מתחרה. שילוב מכני עדיין לא נבדק.\n- **#6347, #6283 ו־#6220** חופפים ב־SettingsMessages ובקטלוגים; אין אצלם אף אחד משמונת השדות החדשים. שילוב מכני עדיין לא נבדק.\n- יתר החפיפות בקובצי התכונה הן קטלוגים בלבד: #2788, #3036, #4790, #5646, #6204, #6205, #6207, #6208, #6210, #6212, #6215, #6216, #6223, #6224, #6225, #6244, #6251, #6254, #6257, #6276, #6294, #6297, #6304, #6307, #6313, #6315, #6320, #6322, #6324, #6325, #6326, #6329, #6330, #6336, #6352, #6355, #6356, #6358, #6359, #6360, #6365, #6366, #6368, #6371, #6373, #6375, #6379, #6384. המפתחות נבדקו; שילוב מכני עדיין לא נבדק.\n- **43 PRs נוספים** חופפים רק בקבצים שכבר מגיעים מהבסיס או מתמיכת ה־CI, ללא חפיפה בדלתת התכונה: #6267, #6268, #6271, #6273, #6278, #6281, #6289, #6290, #6295, #6296, #6298, #6299, #6300, #6301, #6302, #6305, #6306, #6309, #6310, #6312, #6314, #6316, #6319, #6323, #6332, #6333, #6334, #6337, #6338, #6341, #6344, #6348, #6361, #6363, #6369, #6370, #6372, #6374, #6376, #6378, #6380, #6381, #6383. הם מובאים כאן במפורש כדי להבדיל חפיפת בסיס מחפיפת המימוש החדש; שילוב מכני עדיין לא נבדק.\n\nסיכוני הרגרסיה המרכזיים הם עדכון חלקי אחרי כשל, החלפת זהות במהלך I/O, פרסום מוקדם, חיבור שנותר פתוח ובחירה שמגיעה אחרי סגירת החלון. הבקרות החדשות שומרות את החוזים האלה; תוצאתן בפועל עדיין נדרשת.\n\n\n## אימות נוסף של הראש 71b73a3c — 30 בנובמבר, 05:14 UTC\n\n- כל 59 מקרי התכונה עברו על הראש הזה בניסיון הראשון: 39 בדיקות מאגר ב־[job 141638629094](https://github.com/Otzaria/otzaria/actions/runs/46355357133/job/141638629094), בין 04:53:22.965 ל־04:53:33.371 UTC; ו־20 בדיקות ממשק ב־[job 141638629048](https://github.com/Otzaria/otzaria/actions/runs/46355357133/job/141638629048), בין 04:54:12.891 ל־04:54:18.407 UTC. שני מקרי הנתיב באנגלית/חלון המקור שנכשלו קודם עברו כעת. לא הופעל retry באף אחד משני השארדים האלה.\n- Analyze עבר ללא בעיות ב־job 141638060004. Reporting QA עבר ב־job 141638601479: 846 בדיקות ועוד קבוצה של 4 וקבוצה של 5; דילוג צפוי אחד. formatter בדק 31 קבצים ולא שינה אף קובץ. ריצת Flutter 46355357133 כולה הושלמה בהצלחה, לרבות Windows ושתי הבניות.\n- בדיקות אלו הן בדיקות CI. הן אינן עדות להפעלת בורר תיקיות ידנית בכל מערכת; מקרי הבורר המסומנים לדילוג ב־Windows/macOS נשארו כאלה. אין הרצה מקומית מאז נפילת סביבת הביצוע.\n- ה־PR עדיין Draft: שערי הפלטפורמה הנותרים, לרבות Apple, WPE x64, תרחישי משאבים ב־Windows וחתימות macOS, עדיין רצים או בתור. אין לייחס להם הצלחה על סמך מעבר Flutter.\n- גם 30 בדיקות FindRef הקיימות עברו בשארד 3 על 71b. התיקון הדטרמיניסטי הנפרד ב־#6388 אינו כלול כאן, ולכן המעבר הזה אינו ראיית אימות שלו.\n",
+  "body": "Refs #6158. המשך למסלול התיקיות שנותר במפורש מחוץ ל־#6311; #6278 מטפל בזיהוי שורש נייד ו־#6311 בבחירת קובץ בודד.\n\n**מצב האימות, 30 בנובמבר 2026, 05:48 UTC:** כל 14 הרצות ה־CI עברו על הראש 71b73a3c, כולל 39 בדיקות repository ו־20 בדיקות UI בניסיון הראשון. ה־PR נשאר Draft בהתאם להערת הסקירה הדורשת אימות פיזי של בורר התיקיות ב־Windows/כונן נשלף. Refs נשמר; הדיווח אינו נסגר.\n\n## הצורך וההתנהגות\n\nכאשר תיקייה של מסדי ספרים מקושרים עוברת לכונן או לנתיב אחר, כל חברי התיקייה נשארים רשומים בנתיבים הישנים. הוספה מחדש עלולה לאבד את ההעדפות שנשמרו עבור הרשומות. PR זה מוסיף בתפריט התיקייה את **„בחר מיקום חדש”**: בוחרים את התיקייה שהועברה, והמסדים נשארים אותן רשומות, באותו סדר ועם אותן העדפות.\n\nהפעולה זמינה רק לתיקייה של מסדים מקושרים שזהותם ידועה. היא דורשת שהמיקום הישן אינו זמין, שהיעד אינו בשימוש של רשומה אחרת, ושהיעד מכיל בדיוק את אותה קבוצת קובצי DB גלויים וישירים. כל חבר נבדק לפי השם, slug, טביעת הקובץ, מספר הספרים, יכולות המסד והמטא־נתונים שכבר אומתו. קבצים מוסתרים, קבצים שאינם DB ותת־תיקיות נשארים מחוץ לקבוצת התיקייה לפי חוזה הסריקה הקיים.\n\nהבחירה מקפיאה את כל חברי התיקייה לפני פתיחת התפריט והבורר. הסרה, החלפה או שינוי של הקבוצה בזמן ההמתנה פוסלים את הפעולה. גם בחירה ישנה אחרי שימוש חוזר בנתיב המקורי אינה יכולה לעדכן את הקבוצה החדשה שנוצרה שם.\n\n## שמירה והתאוששות\n\n- התור הקיים סוגר את חיבורי כל החברים וקורא מחדש את הרשומות והיעד לפני השמירה.\n- יומן המעבר שומר את שני צילומי ההגדרות: רשימת המסדים ורשימת התיקיות. הרשומות מעודכנות תוך שימור ההעדפות, הסדר ושדות JSON שאינם מוכרים למימוש.\n- שני מפתחות ההגדרות נכתבים דרך פרוטוקול ההתאוששות הקיים. הקוראים נשארים מושהים עד ששתי הכתיבות ו־flush מסתיימים, ורק אז מתפרסם המיקום החדש. זו התחייבות לפרסום עקבי לקוראים, ולא טענה ששתי כתיבות האחסון הן טרנזקציה אחת.\n- כשל לפני הכתיבה, אחריה או ב־flush משאיר ניסיון חוזר והתאוששות מהיומן. אם היעד נעלם או הוחלף, השחזור מבטל רק את שדות המעבר ושומר עריכות אחרות ומחיקות; הוא אינו יוצר מחדש רשומה שהוסרה.\n- שורש האפליקציה נשמר בנפרד מנתיב התיקייה. מעבר שורש שמגיע במהלך השמירה נשמר להמשך ואינו הופך את תיקיית המסדים לשורש נייד.\n- התוצאה מופיעה בחלון שבו נפתחה הפעולה. הצלחה אינה מוצגת כסיכום ייבוא: הקבצים אינם מועתקים או מיובאים מחדש.\n\n## היקף, בסיס ותלות\n\nהדלתה החדשה היא **11 קבצים בלבד**: תשעה קובצי ייצור/תרגום ושני קובצי בדיקות. [השוואת התכונה לבסיס](https://github.com/Otzaria/otzaria/compare/045cb4fa33f1845a0df5f6aa33db669cc59d3663...71b73a3cd464572ac4311dbd90dba2abbf9b4d57).\n\nהבסיס `045cb4fa33f1845a0df5f6aa33db669cc59d3663` כולל את ראש #6311, `ca1ebaee2ec13d34cb2b9f476815924e9eed3366`, ואת תמיכת ה־CI העצמאית `8b29b295752ca0639e5f4d12cd909e4b2349d879`. כל **30 blobs התמיכה זהים** לבסיס הקנוני. אין כאן שינוי בענף #6311 או טענה שהוא כבר מוזג; ה־PR הזה תלוי במסלול הקובץ שנבדק שם. מול `dev@678ac7f834a16e253b24b07b9bdfdb9c443aaaaf` מוצגים **46 נתיבים** בגלל התלות והתמיכה המשותפות.\n\n## ממשק ועיצוב\n\nהמסך המושפע הוא רשימת המסדים המצורפים בהגדרות. הפעולה משתמשת ב־AppMenu ובבורר התיקיות הקיימים, עם הבעלות על חלון המקור. התוויות וההודעות עוברות דרך settingsText, SettingsMessages ו־UiSnack. נשמרים חוזי DD-03, DD-08 ו־DD-20 של הרכיבים הקיימים: מידות וסמלים, מקלדת ופוקוס, ותרגום כרום הממשק. אין שינוי ב־theme/widgets/ui_lint, ב־baseline או ב־goldens, ולא נוספה החרגת עיצוב.\n\n**צילומי לפני/אחרי ואימות ידני של בורר מערכת עדיין לא הופקו.** אין כאן טענה לבדיקת UI חזותית או להרצה native.\n\n## בדיקות וסקירה\n\nנכתבו **59 מקרים חדשים**:\n\n| קובץ | מקרים | החוזה הנבדק |\n|---|---:|---|\n| `attached_library_folder_location_test.dart` | 39 | SQLite וקבצים אמיתיים; זהות כל החברים ובחירה שגויה; שימור bytes, סדר, העדפות ושדות נוספים; שבע נקודות כשל; התאוששות ממופע חדש; סגירה/שינוי בזמן probe; מחיקה, החלפה, שימוש חוזר בנתיב, פרסום לאחר flush ושורש נייד |\n| `attached_library_folder_location_panel_test.dart` | 20 | שלוש ערכות נושא ברוחב 360 ו־1200 ו־RTL ×1.3; תרגום, Enter, ביטול, חלון המקור, busy, בחירה שהתיישנה בתפריט/בורר, פירוק וסגירת Bloc |\n\nבדיקות הבורר המדומה משתמשות במסלול Linux של גבול הקבצים; הן מסומנות במפורש לדילוג ב־Windows/macOS, שבהם העטיפה משתמשת בבורר native אחר. אין לייחס להן אימות של בורר המערכת בפלטפורמות האלה.\n\nA סקר את המאגר, מודל התוצאה, חיבורי הממשק ו־20 הבדיקות; C סקר את יומן ההתאוששות ו־39 בדיקות המאגר. תוקנו מסנן קבצים מוסתרים ושלוש נקודות ניקוי של fixtures, והדלתאות נסקרו. אלה **סקירות מקור בלבד**.\n\n### תוצאות הריצה הראשונה והתיקון הנוכחי\n\nעל `e4de2acd37d5cca67ac760f6796034876b7b2f43`:\n\n- כל **39 בדיקות המאגר החדשות עברו בניסיון הראשון**, ב־[שארד 0, job 141630649420](https://github.com/Otzaria/otzaria/actions/runs/46352484222/job/141630649420), בין 04:27:11 ל־04:27:20 UTC.\n- **18 מתוך 20 בדיקות הממשק עברו**; בשתי הנותרות הבדיקה חיפשה נתיב גולמי, בעוד `SettingsActionTile.path` מוסיף U+200E אחרי מפרידים לצורכי BiDi. [שארד 3](https://github.com/Otzaria/otzaria/actions/runs/46352484222/job/141630649425) הראה את אותו כשל גם בניסיון האוטומטי החוזר.\n- [Reporting QA, job 141631727902](https://github.com/Otzaria/otzaria/actions/runs/46352484418/job/141631727902) העביר 846 בדיקות עם דילוג אחד, ועוד שתי קבוצות של 4 ו־5 בדיקות. השער נכשל רק בעיצוב חמישה קובצי Dart; ה־patch המדויק מהלוג הוחל, וכל חמשת מזהי ה־blob תאמו לפלט.\n- Analyze דיווח רק על `unnecessary_brace_in_string_interps` בשורת `folder:${targetPath}`. אותה הערה עצרה גם את ארבע עבודות Windows/WPE ואת בדיקות חוזי Android לפני תרחישי האפליקציה שלהן. אין להסיק מכך כשל native נפרד.\n- ארבעת השארדים האחרים, בדיקות Windows, שתי הבניות ו־Goldens עברו. בשארד 3 הייתה גם בדיקת בסיס נפרדת, `find_ref_personal_books_test.dart:708`, שנכשלה בהנחת תזמון של timeout אפס ועברה בניסיון החוזר; אין כאן טענה שתוקנה.\n\nהראש הנוכחי `71b73a3cd464572ac4311dbd90dba2abbf9b4d57` כולל רק את תיקון ה־lint, פלט העיצוב, ותיקון finder ממוקד בבדיקות הממשק. ה־finder מחייב Text בכיוון LTR והשוואה של **כל הנתיב** לאחר הסרת LRM בלבד; נוספו גם בדיקות שהנתיב הנגדי אינו מוצג לפני השמירה, אחריה ובכשל. 59 המקרים וכל שאר הציפיות וה־timeouts נשמרו. A סקר את ה־lint ואת תיקון ה־finder, ו־C סקר את חמש דלתאות העיצוב.\n\nהריצה הראשונה של ה־workflows בוטלה וחודשה בידי אוטומציית התווית `run-ci`; `attempt 2` אינו הרצה ידנית של הצוות. אין הרצה מקומית מאז נפילת הסביבה ב־30 בנובמבר, 03:16 UTC. הקטלוג נוצר לפי אלגוריתם המחולל הקיים לאחר התאמת בסיס בתים מדויקת, אך מחולל Dart עצמו לא הורץ מקומית.\n\nה־PR נשאר **Draft** עד להשלמת ה־CI המלא על הראש המתוקן ולמילוי דרישת האימות הפיזי שבהערת הסקירה החדשה להלן. תוצאות e4de, #6311 ותמיכת ה־CI הן ראיות קודמות ואינן תוצאת הראש המתוקן.\n\n## בעלות וחפיפות\n\n#6158 פתוח ומוקצה לחשבון העבודה שלנו. מפת **126 PRs** שנרעננה ב־30 בנובמבר 2026, 04:18 UTC, ושאילתת כיסוי הבעיה לא מצאו מימוש נוסף של בחירת מיקום לתיקייה שלמה.\n\nל־55 PRs יש חפיפה עם קובצי התכונה. שמונת מפתחות התרגום החדשים נבדקו מול כל הראשים האלה, ללא התנגשות. שיטת הבדיקה היא קריאת המקור/ה־hunks והמפתחות; **git merge-tree והרצת עצי שילוב לא בוצעו בגלל היעדר executor**, ולכן אין כאן סיווג של „מיזוג נקי” שלא נבדק.\n\n- **#6311** הוא תלות מפורשת ואב קדמון: המסלול הבודד והבדיקות הישנות נשמרים.\n- **#6282** הוא PR הבוט שמציע ביטול של התשתית. הוא סותר את התלות במכוון; אין החלטת אדם לבצע את הביטול שהוחלה כאן.\n- **#5740 ו־#5644** חופפים בפאנל: שלוש הפונקציות `_showFolderMenu`, `_addFolder` ו־`_showMenu` זהות לבסיס ca1 בראשים שנבדקו. לא נמצאה בהן פעולת העברת תיקייה מתחרה. שילוב מכני עדיין לא נבדק.\n- **#6347, #6283 ו־#6220** חופפים ב־SettingsMessages ובקטלוגים; אין אצלם אף אחד משמונת השדות החדשים. שילוב מכני עדיין לא נבדק.\n- יתר החפיפות בקובצי התכונה הן קטלוגים בלבד: #2788, #3036, #4790, #5646, #6204, #6205, #6207, #6208, #6210, #6212, #6215, #6216, #6223, #6224, #6225, #6244, #6251, #6254, #6257, #6276, #6294, #6297, #6304, #6307, #6313, #6315, #6320, #6322, #6324, #6325, #6326, #6329, #6330, #6336, #6352, #6355, #6356, #6358, #6359, #6360, #6365, #6366, #6368, #6371, #6373, #6375, #6379, #6384. המפתחות נבדקו; שילוב מכני עדיין לא נבדק.\n- **43 PRs נוספים** חופפים רק בקבצים שכבר מגיעים מהבסיס או מתמיכת ה־CI, ללא חפיפה בדלתת התכונה: #6267, #6268, #6271, #6273, #6278, #6281, #6289, #6290, #6295, #6296, #6298, #6299, #6300, #6301, #6302, #6305, #6306, #6309, #6310, #6312, #6314, #6316, #6319, #6323, #6332, #6333, #6334, #6337, #6338, #6341, #6344, #6348, #6361, #6363, #6369, #6370, #6372, #6374, #6376, #6378, #6380, #6381, #6383. הם מובאים כאן במפורש כדי להבדיל חפיפת בסיס מחפיפת המימוש החדש; שילוב מכני עדיין לא נבדק.\n\nסיכוני הרגרסיה המרכזיים הם עדכון חלקי אחרי כשל, החלפת זהות במהלך I/O, פרסום מוקדם, חיבור שנותר פתוח ובחירה שמגיעה אחרי סגירת החלון. כל 59 הבקרות החדשות עברו ב־CI על הראש המתוקן, כמפורט להלן; אין בכך ראיה להפעלת בורר מערכת ידנית.\n\n\n## אימות נוסף של הראש 71b73a3c — 30 בנובמבר, 05:14 UTC\n\n- כל 59 מקרי התכונה עברו על הראש הזה בניסיון הראשון: 39 בדיקות מאגר ב־[job 141638629094](https://github.com/Otzaria/otzaria/actions/runs/46355357133/job/141638629094), בין 04:53:22.965 ל־04:53:33.371 UTC; ו־20 בדיקות ממשק ב־[job 141638629048](https://github.com/Otzaria/otzaria/actions/runs/46355357133/job/141638629048), בין 04:54:12.891 ל־04:54:18.407 UTC. שני מקרי הנתיב באנגלית/חלון המקור שנכשלו קודם עברו כעת. לא הופעל retry באף אחד משני השארדים האלה.\n- Analyze עבר ללא בעיות ב־job 141638060004. Reporting QA עבר ב־job 141638601479: 846 בדיקות ועוד קבוצה של 4 וקבוצה של 5; דילוג צפוי אחד. formatter בדק 31 קבצים ולא שינה אף קובץ. ריצת Flutter 46355357133 כולה הושלמה בהצלחה, לרבות Windows ושתי הבניות.\n- בדיקות אלו הן בדיקות CI. הן אינן עדות להפעלת בורר תיקיות ידנית בכל מערכת; מקרי הבורר המסומנים לדילוג ב־Windows/macOS נשארו כאלה. אין הרצה מקומית מאז נפילת סביבת הביצוע.\n- באימות הסופי ב־05:48 UTC כל 14 ההרצות על 71b73a3c הסתיימו בהצלחה. כל 62 הבדיקות הושלמו: 59 הצלחות ו־3 דילוגים צפויים (שתי עבודות native updater שלא נדרשו לפי Detect native changes, ו־Rerun gated workflows). אין שער פעיל או כושל. ה־PR נשאר Draft עד מילוי תנאי הסקירה הפיזי שלהלן.\n- גם 30 בדיקות FindRef הקיימות עברו בשארד 3 על 71b. התיקון הדטרמיניסטי הנפרד ב־#6388 אינו כלול כאן, ולכן המעבר הזה אינו ראיית אימות שלו.\n\n\n## דוחות הפלטפורמה הסופיים\n\n- [macOS, job 141639695538](https://github.com/Otzaria/otzaria/actions/runs/46355357065/job/141639695538) הסתיים בהצלחה ב־05:27:21 UTC. נקראו דוחות היישום, ה־PDF והחלונות עם status=passed; בניקוי הסופי נותרו אפס חלונות, מסמכים ופעולות ממתינות.\n- [iOS Simulator, job 141639695631](https://github.com/Otzaria/otzaria/actions/runs/46355357065/job/141639695631) הסתיים בהצלחה ב־05:47:24 UTC. שני מקרי היישום עברו ודוח ה־PDF מסומן passed עם פרטי ה־Simulator וה־bundle.\n- דוחות Apple נושאים את קומיט ה־CI ‏f00bd099b1daab7ebfbfe368abe394f120a2a563. הוריו אומתו כ־dev678 ו־71b, ועצו זהה לעץ הראש 460cfcff29e9d11fce239f09742421d2ffc7f9bb.\n- בתרחישי Windows על [x64](https://github.com/Otzaria/otzaria/actions/runs/46355356795/job/141638538150) ועל [ARM64](https://github.com/Otzaria/otzaria/actions/runs/46355356795/job/141638538220) עברו בכל ארכיטקטורה 384 assertions של דוחות הסגירה ו־50 מחזורי lifecycle. זו בדיקת היישום המותקן; הבורר הפיזי של תיקון זה לא הופעל בה.\n- בדיקת הדלתה של PR החיצוני #6389 על b245dd4b מצאה שאין התנגשות בין שלושת מפתחותיו לשמונת מפתחות התכונה כאן. נבדקו ה־ARB המלא והדלתה בקטלוג המחולל; אין טענת merge-tree.\n\n## תנאי סקירה שנותר — אימות פיזי\n\n[הערת QA מספר 7269807928](https://github.com/Otzaria/otzaria/pull/6385#issuecomment-7269807928), שפורסמה ב־30 בנובמבר 2026 ב־05:35:10 UTC, דורשת להשאיר Refs ו־Draft עד CI מלא ואימות פיזי של בחירת תיקייה native ב־Windows/כונן נשלף. ההערה מציינת גם ש־git merge-tree ממשי מול החפיפות לא בוצע.\n\nהאימות הפיזי ו־merge-tree עדיין לא בוצעו. אין סביבת ביצוע מקומית זמינה מאז 03:16 UTC, ובדיקות ה־CI המתועדות אינן מחליפות פעולה דרך בורר המערכת וכונן נשלף. אין סגירה של #6158; קישור Refs נשמר.\n\nהאימות שנותר צריך להיעשות על עותק ספרייה מבודד: לפתוח את בורר התיקיות האמיתי מחלון המקור, לבחור את התיקייה שהועברה לכונן נשלף, ולאמת שכל המסדים המזוהים נפתחים ושנשמרו הרשומות וההעדפות. יש לכלול גם ביטול ובחירת תיקייה שגויה ולוודא שלא פורסם עדכון. אלה צעדי קבלה מתוכננים בלבד, ללא טענת ביצוע.\n",
   "ci_checkpoint": {
     "observed_at": "2026-11-30T04:40:00Z",
     "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43",
@@ -3473,7 +3473,7 @@
   },
   "current_ci": {
     "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
-    "observedAt": "2026-11-30 04:59:57 UTC",
+    "observedAt": "2026-11-30 05:50:16 UTC",
     "workflows": [
       {
         "id": 46355357133,
@@ -3481,8 +3481,7 @@
         "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
         "status": "completed",
         "conclusion": "success",
-        "attempt": 1,
-        "updated_at": "2026-11-30T05:07:53Z"
+        "attempt": 1
       },
       {
         "id": 46355356779,
@@ -3490,8 +3489,7 @@
         "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
         "status": "completed",
         "conclusion": "success",
-        "attempt": 1,
-        "updated_at": "2026-11-30T04:46:57Z"
+        "attempt": 1
       },
       {
         "id": 46355356788,
@@ -3499,8 +3497,7 @@
         "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
         "status": "completed",
         "conclusion": "success",
-        "attempt": 1,
-        "updated_at": "2026-11-30T04:47:05Z"
+        "attempt": 1
       },
       {
         "id": 46355356724,
@@ -3508,8 +3505,7 @@
         "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
         "status": "completed",
         "conclusion": "success",
-        "attempt": 1,
-        "updated_at": "2026-11-30T04:47:57Z"
+        "attempt": 1
       },
       {
         "id": 46355356795,
@@ -3517,8 +3513,7 @@
         "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
         "status": "completed",
         "conclusion": "success",
-        "attempt": 1,
-        "updated_at": "2026-11-30T05:16:02Z"
+        "attempt": 1
       },
       {
         "id": 46355356718,
@@ -3526,8 +3521,7 @@
         "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
         "status": "completed",
         "conclusion": "success",
-        "attempt": 1,
-        "updated_at": "2026-11-30T05:16:35Z"
+        "attempt": 1
       },
       {
         "id": 46355356816,
@@ -3535,8 +3529,7 @@
         "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
         "status": "completed",
         "conclusion": "success",
-        "attempt": 1,
-        "updated_at": "2026-11-30T05:10:07Z"
+        "attempt": 1
       },
       {
         "id": 46355356792,
@@ -3544,8 +3537,7 @@
         "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
         "status": "completed",
         "conclusion": "success",
-        "attempt": 1,
-        "updated_at": "2026-11-30T05:02:20Z"
+        "attempt": 1
       },
       {
         "id": 46355356985,
@@ -3553,17 +3545,7 @@
         "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
         "status": "completed",
         "conclusion": "success",
-        "attempt": 1,
-        "updated_at": "2026-11-30T04:55:42Z"
-      },
-      {
-        "id": 46355357065,
-        "name": "Apple native smoke (WebView and installed PDF)",
-        "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
-        "status": "queued",
-        "conclusion": null,
-        "attempt": 1,
-        "updated_at": "2026-11-30T04:51:28Z"
+        "attempt": 1
       },
       {
         "id": 46355356803,
@@ -3571,8 +3553,7 @@
         "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
         "status": "completed",
         "conclusion": "success",
-        "attempt": 1,
-        "updated_at": "2026-11-30T04:55:35Z"
+        "attempt": 1
       },
       {
         "id": 46355356716,
@@ -3580,8 +3561,7 @@
         "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
         "status": "completed",
         "conclusion": "success",
-        "attempt": 1,
-        "updated_at": "2026-11-30T05:21:57Z"
+        "attempt": 1
       },
       {
         "id": 46355356744,
@@ -3589,8 +3569,15 @@
         "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
         "status": "completed",
         "conclusion": "success",
-        "attempt": 1,
-        "updated_at": "2026-11-30T05:22:25Z"
+        "attempt": 1
+      },
+      {
+        "id": 46355357065,
+        "name": "Apple native smoke (WebView and installed PDF)",
+        "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
       },
       {
         "id": 46355354049,
@@ -3598,8 +3585,7 @@
         "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
         "status": "completed",
         "conclusion": "success",
-        "attempt": 1,
-        "updated_at": "2026-11-30T04:47:06Z"
+        "attempt": 1
       }
     ],
     "jobs": {
@@ -5632,7 +5618,7 @@
       "ready": false
     },
     "jobsObservedAt": "2026-11-30T05:02:41Z",
-    "workflowSnapshotObservedAt": "2026-11-30 05:24:59 UTC",
+    "workflowSnapshotObservedAt": "2026-11-30 05:50:16 UTC",
     "flutter": {
       "run": 46355357133,
       "conclusion": "success",
@@ -9181,11 +9167,11 @@
             "head_sha": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
             "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141639695631",
             "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46355357065/job/141639695631",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "created_at": "2026-11-30T04:51:27Z",
             "started_at": "2026-11-30T05:25:22Z",
-            "completed_at": null,
+            "completed_at": "2026-11-30T05:47:24Z",
             "name": "Actual installed PDF / iOS Simulator / debug",
             "steps": [
               {
@@ -9230,43 +9216,51 @@
               },
               {
                 "name": "Run actual PDF app and verify Simulator bundle provenance",
-                "status": "in_progress",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "number": 6,
                 "started_at": "2026-11-30T05:30:32Z",
-                "completed_at": null
+                "completed_at": "2026-11-30T05:47:13Z"
               },
               {
                 "name": "Cleanup only the PDF Simulator created by this job",
-                "status": "pending",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "number": 7,
-                "started_at": null,
-                "completed_at": null
+                "started_at": "2026-11-30T05:47:13Z",
+                "completed_at": "2026-11-30T05:47:16Z"
               },
               {
                 "name": "Preserve PDF reports, native artifacts and partial failures",
-                "status": "pending",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "number": 8,
-                "started_at": null,
-                "completed_at": null
+                "started_at": "2026-11-30T05:47:16Z",
+                "completed_at": "2026-11-30T05:47:19Z"
               },
               {
                 "name": "Post Run subosito/flutter-action@v2",
-                "status": "pending",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "number": 15,
-                "started_at": null,
-                "completed_at": null
+                "started_at": "2026-11-30T05:47:19Z",
+                "completed_at": "2026-11-30T05:47:19Z"
               },
               {
                 "name": "Post Run actions/checkout@v7.0.1",
-                "status": "pending",
-                "conclusion": null,
+                "status": "completed",
+                "conclusion": "success",
                 "number": 16,
-                "started_at": null,
-                "completed_at": null
+                "started_at": "2026-11-30T05:47:19Z",
+                "completed_at": "2026-11-30T05:47:20Z"
+              },
+              {
+                "name": "Complete job",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 17,
+                "started_at": "2026-11-30T05:47:20Z",
+                "completed_at": "2026-11-30T05:47:22Z"
               }
             ],
             "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141639695631",
@@ -11180,6 +11174,20 @@
           "2026-11-30T05:22:17.8763680Z   \"status\": \"passed\",",
           "2026-11-30T05:22:17.8780158Z     \"status\": \"passed\","
         ]
+      },
+      "ios": {
+        "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+        "run": 46355357065,
+        "job": 141639695631,
+        "completed_at": "2026-11-30T05:47:24Z",
+        "passedReports": [
+          "2026-11-30T05:47:03.4732170Z [  +74 ms] Running 3 shutdown hooks\n2026-11-30T05:47:03.4732540Z [   +7 ms] Shutdown hooks complete\n2026-11-30T05:47:03.4733090Z [        ] exiting with code 0\n2026-11-30T05:47:13.3354500Z {\n2026-11-30T05:47:13.3355830Z   \"status\": \"passed\",\n2026-11-30T05:47:13.3356270Z   \"platform\": \"ios\",\n2026-11-30T05:47:13.3356670Z   \"buildMode\": \"debug\",\n2026-11-30T05:47:13.3360040Z   \"commit\": \"f00bd099b1daab7ebfbfe368abe394f120a2a563\",\n2026-11-30T05:47:13.3360960Z   \"runId\": \"65501-1796017609031104\",\n2026-11-30T05:47:13.3361470Z   \"simulator\": {\n2026-11-30T05:47:13.3362140Z     \"schemaVersion\": 1,\n2026-11-30T05:47:13.3362470Z     \"campaign\": \"d5fc03e70e7840268174bd70a691b6de\",\n2026-11-30T05:47:13.3363170Z     \"name\": \"otzaria-pdf-d5fc03e70e7840268174bd70a691b6de\",\n2026-11-30T05:47:13.3364070Z     \"deviceTypeIdentifier\": \"com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro\",\n2026-11-30T05:47:13.3561230Z     \"runtimeIdentifier\": \"com.apple.CoreSimulator.SimRuntime.iOS-26-5\",\n2026-11-30T05:47:13.3562020Z     \"runtimeVersion\": \"26.5\",\n2026-11-30T05:47:13.3562780Z     \"runtimeBuild\": \"23F77\",\n2026-11-30T05:47:13.3563930Z     \"runtimeBundle\": \"/Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime\",\n2026-11-30T05:47:13.3564760Z     \"udid\": \"01307196-9197-4603-8209-9D63A36EFB2F\",\n2026-11-30T05:47:13.3566080Z     \"runtimeRoot\": \"/Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot\",\n2026-11-30T05:47:13.3567120Z     \"model\": \"iPhone18,1\",\n2026-11-30T05:47:13.3567870Z     \"runtimeBefore\": \"com.apple.CoreSimulator.SimRuntime.iOS-26-5\",\n2026-11-30T05:47:13.3568500Z     \"stateBefore\": \"Booted\","
+        ],
+        "testSummaries": [
+          "2026-11-30T05:30:32.8223860Z 00:21 +97: All tests passed!",
+          "2026-11-30T05:47:03.4727050Z [  +12 ms] flutter: 00:13 +2: All tests passed!",
+          "2026-11-30T05:47:03.4727480Z [  +79 ms] All tests passed."
+        ]
       }
     },
     "syntheticMergeIdentity": {
@@ -11190,6 +11198,21 @@
       ],
       "tree": "460cfcff29e9d11fce239f09742421d2ffc7f9bb",
       "treeMatchesPrHead": true
+    },
+    "allApplicableWorkflowsPassed": true,
+    "finalChecks": {
+      "observedAt": "2026-11-30 05:50:16 UTC",
+      "total": 62,
+      "success": 59,
+      "expectedSkipped": 3,
+      "pending": 0,
+      "failed": 0,
+      "skippedNames": [
+        "Native updater and download assistant (macOS)",
+        "Native updater and download assistant (Linux)",
+        "Rerun gated workflows"
+      ],
+      "legacyStatuses": 0
     }
   },
   "find_ref_disclosure": {
@@ -11229,7 +11252,7 @@
       "doesNotChange6385": true
     }
   },
-  "checkpoint_at": "2026-11-30 05:37:25 UTC",
+  "checkpoint_at": "2026-11-30 05:50:16 UTC",
   "queue4451": {
     "disposition": "external active coverage",
     "pr": 6389,
@@ -11237,5 +11260,131 @@
     "owner": "Y-PLONI",
     "scope": "optional quick actions at mouse-selection end",
     "scopeReview": "only relevant catalog collision check requested and completed; no claim of product/CI review"
+  },
+  "reviewHold": {
+    "commentId": 7269807928,
+    "comment": {
+      "url": "https://api.github.com/repos/Otzaria/otzaria/issues/comments/7269807928",
+      "html_url": "https://github.com/Otzaria/otzaria/pull/6385#issuecomment-7269807928",
+      "issue_url": "https://api.github.com/repos/Otzaria/otzaria/issues/6385",
+      "id": 7269807928,
+      "node_id": "IC_kwDOO6LYfM8AAAABsVB3OA",
+      "user": {
+        "login": "dudua99",
+        "id": 214880380,
+        "node_id": "U_kgDODM7QfA",
+        "avatar_url": "https://avatars.githubusercontent.com/u/214880380?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/dudua99",
+        "html_url": "https://github.com/dudua99",
+        "followers_url": "https://api.github.com/users/dudua99/followers",
+        "following_url": "https://api.github.com/users/dudua99/following{/other_user}",
+        "gists_url": "https://api.github.com/users/dudua99/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/dudua99/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/dudua99/subscriptions",
+        "organizations_url": "https://api.github.com/users/dudua99/orgs",
+        "repos_url": "https://api.github.com/users/dudua99/repos",
+        "events_url": "https://api.github.com/users/dudua99/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/dudua99/received_events",
+        "type": "User",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "created_at": "2026-11-30T05:35:10Z",
+      "updated_at": "2026-11-30T05:35:10Z",
+      "body": "QA עצמאי: בדיקות Flutter/Reporting עברו, אך Apple עדיין רץ; לא בוצעו בחירת תיקייה native על Windows/כונן נשלף ולא `merge-tree` ממשי מול החפיפות. מאחר שזה פתרון חלקי ל־#6158, יש להשאיר `Refs` ו־Draft עד CI מלא ואימות פיזי, ולא לסגור את הדיווח.",
+      "author_association": "MEMBER",
+      "reactions": {
+        "url": "https://api.github.com/repos/Otzaria/otzaria/issues/comments/7269807928/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "performed_via_github_app": {
+        "id": 1144995,
+        "client_id": "Iv23liVemv8A9if9v0F2",
+        "slug": "chatgpt-codex-connector",
+        "node_id": "A_kwHOAOQ6Gs4AEXij",
+        "owner": {
+          "login": "openai",
+          "id": 14957082,
+          "node_id": "MDEyOk9yZ2FuaXphdGlvbjE0OTU3MDgy",
+          "avatar_url": "https://avatars.githubusercontent.com/u/14957082?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/openai",
+          "html_url": "https://github.com/openai",
+          "followers_url": "https://api.github.com/users/openai/followers",
+          "following_url": "https://api.github.com/users/openai/following{/other_user}",
+          "gists_url": "https://api.github.com/users/openai/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/openai/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/openai/subscriptions",
+          "organizations_url": "https://api.github.com/users/openai/orgs",
+          "repos_url": "https://api.github.com/users/openai/repos",
+          "events_url": "https://api.github.com/users/openai/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/openai/received_events",
+          "type": "Organization",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "name": "ChatGPT Codex Connector",
+        "description": "Bring ChatGPT and Codex to your GitHub repositories.",
+        "external_url": "https://www.chatgpt.com",
+        "html_url": "https://github.com/apps/chatgpt-codex-connector",
+        "created_at": "2025-02-14T01:37:05Z",
+        "updated_at": "2026-09-23T18:52:59Z",
+        "permissions": {
+          "actions": "write",
+          "checks": "read",
+          "contents": "write",
+          "emails": "read",
+          "issues": "write",
+          "metadata": "read",
+          "pull_requests": "write",
+          "statuses": "read",
+          "workflows": "write"
+        },
+        "events": [
+          "check_run",
+          "check_suite",
+          "commit_comment",
+          "issues",
+          "issue_comment",
+          "pull_request",
+          "pull_request_review",
+          "pull_request_review_comment",
+          "pull_request_review_thread",
+          "repository",
+          "status",
+          "sub_issues"
+        ]
+      },
+      "minimized": null
+    },
+    "status": "Draft: new explicit physical validation gate plus full current-head CI, no issue closure",
+    "observedAt": "2026-11-30 05:42:04 UTC"
+  },
+  "readyDisposition": "Draft even after CI completion: explicit QA physical validation requirement. Refs retained; no issue closure.",
+  "finalDisposition": {
+    "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+    "state": "open",
+    "draft": true,
+    "merged": false,
+    "mergeable": true,
+    "ciComplete": true,
+    "reason": "Explicit review comment7269807928 requires physical native folder picker validation on Windows/removable drive before Ready. Actual merge-tree remains a documented evidence gap.",
+    "issueReference": "Refs6158 retained; issue not closed",
+    "actualPhysicalValidation": false,
+    "actualMergeTree": false,
+    "comments": 1,
+    "reviews": 0,
+    "reviewComments": 0,
+    "bodyUpdatedAt": "2026-11-30T05:49:19Z",
+    "environment": "No local execution since03:16UTC; no duplicate probe."
   }
 }
