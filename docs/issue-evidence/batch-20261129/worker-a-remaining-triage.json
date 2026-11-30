@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-30 03:38:36 UTC",
+  "recorded_at": "2026-11-30T04:10:00Z",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -1046,11 +1046,11 @@
       "next": "Candidate UI/BLoC diagnostics improvement with DNS/HTTP/invalidJSON distinctions, preserving technical log and target. Pair scope with5938 only if clear common error presentation; no network-bypass or guessed asset URL."
     },
     "4991": {
-      "status": "generator_ready_app_draft_schema_regression_fix_in_ci",
+      "status": "generator_ready_app_draft_format_gate_ci_pending",
       "issue": "https://github.com/Otzaria/otzaria/issues/4991",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4991",
       "finding": "5 introductory units plus Mishbezot Zahav and Eshel Avraham; exact structural boundaries confirmed",
-      "next": "Read actual export/import/delta/reader contracts before implementing lossless split",
+      "next": "Verify formatter and remaining required CI on b153; rollout app migration before split library",
       "assignee": "yom-chadash",
       "claimedAt": "2026-11-30T00:08:28Z",
       "coverage": "open/unassigned and org-wide open numeric PR search0 before claim",
@@ -1058,12 +1058,12 @@
       "libraryMetadataBlob": "3bf31ea8a3a9cebc86ae4ef74336f648b7774399",
       "source": "https://www.sefaria.org/api/v2/raw/index/Peri_Megadim_on_Orach_Chayim",
       "identity": "line IDs are allocated per bookId; naive split changes keys and requires migration contract",
-      "implementation": "none yet",
+      "implementation": "Generator/ForDB split and app saved-location registry implemented and peer-reviewed",
       "generatorPr": 170,
       "generatorHead": "3ee4e6d8654e2a668589223519f8c786c29b7039",
       "appPr": 6378,
-      "appHead": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
-      "latestEvidence": "worker-a-4991-schema-compatibility.json"
+      "appHead": "b1538dad62fb450012edf48e78339e72d8a2942a",
+      "latestEvidence": "worker-a-4991-schema-ci.json"
     },
     "5044": {
       "status": "blocked_webview_creation_stage_and_runtime_evidence",
@@ -1656,18 +1656,21 @@
       "next": "Reproduce specified input/book/view when available; no speculative auto-advance policy."
     },
     "6014": {
-      "status": "unassigned_scoped_source_preflight_pending",
+      "status": "unclaimed_updater_source_preflight",
       "issue": "https://github.com/Otzaria/otzaria/issues/6014",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/6014#issuecomment-7200915389",
         "https://github.com/Otzaria/otzaria/issues/6014#issuecomment-7242371660"
       ],
       "finding": "Original search-position symptom has no file/query and reporter says no recent recurrence. Maintainer explicitly says handle requests here. Do not skip sync-all merely because prior audit excluded large features; updater/download/report contracts still need inspection. Telephone response delivery needs destination/provider scope that report does not specify.",
-      "next": "Inspect existing updater orchestration and queued-report transport before deciding a focused sync action; retain missing-repro status separately for original bug.",
+      "next": "Existing downloadAll and queued-report upload identified. Launcher/semantic/batch confirmation boundaries require explicit narrow contract; no collection/upload/execution performed. C reviews consent boundary.",
       "checkedAt": "2026-11-30 03:38:36 UTC",
       "openPrNumericReferenceCount": 0,
       "maintainerInstruction": "7200915389: handle here; close only parts lacking obtainable evidence",
-      "candidate": "Existing update/queued report orchestration; no approved all-optional-features or phone-service implementation yet"
+      "candidate": "Existing update/queued report orchestration; no approved all-optional-features or phone-service implementation yet",
+      "repository": "Otzaria/Otzaria_Offline_update",
+      "base": "057cce8a04295346b59cc0fbe834a1d65eed1fcc",
+      "implementation": "none"
     },
     "6020": {
       "issue": 6020,
@@ -6517,34 +6520,60 @@
     },
     "app": {
       "pr": 6378,
-      "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
-      "status": "draft_ci_running",
+      "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
+      "status": "draft_general_formatter_and_ci_pending",
       "previousFailure": "b28 production query referenced b.heRef on legacy/minimal schemas",
       "change": "Probe exact identity schema before SQL; absent split returns empty registry; advertised incomplete split fails closed",
       "newRegressionCases": 14,
       "priorFeatureCasesPassed": 35,
       "review": "C production, B fixtures, both clean",
-      "execution": "No local execution of 02b after executor loss"
+      "execution": "No local execution after executor loss; 02b5 passed real CI, b153 awaits its own gates",
+      "formatSupport": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
+      "featureBlobsUnchanged": true,
+      "previousHeadProof": {
+        "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+        "run": 46347408078,
+        "registryJob": 141612906435,
+        "cases": 49,
+        "newSchemaCases": 14,
+        "previousFailuresRecovered": {
+          "linux": 269,
+          "windows": 8
+        },
+        "builtinRetry": false,
+        "evidence": "worker-a-4991-schema-ci.json"
+      }
     },
     "rollout": "App migration must precede split library release; per-part Back plus archived original cross-part history; no full cross-book Back claim",
-    "evidence": "worker-a-4991-schema-compatibility.json"
+    "evidence": "worker-a-4991-schema-ci.json"
   },
   "active_cache_support": {
     "pr": 6381,
-    "head": "a4b114f6b8ca2c2fb9d1e2ad78eeb1707fb0369b",
+    "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
     "base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
-    "status": "draft_ci_running_lint_fix_preparing",
+    "status": "draft_general_formatter_and_ci_pending",
     "cases": 9,
     "productionChanges": false,
-    "review": "C clean",
-    "observedCi": "Analyze + Windows x64/arm64 + WPE x64/arm64 + Android host all fail on the same two use_null_aware_elements infos, lines237-238",
+    "review": "C fixture/gate clean, B exact formatter delta clean",
+    "observedCi": "a576 actual formatter failed with exact Future.then diff; cf9 applies identical output",
     "manualReruns": 0,
-    "execution": "No local execution; Flutter shards running",
-    "evidence": "worker-a-catalog-read-barrier.json"
+    "execution": "No local execution; final-head CI pending",
+    "evidence": "worker-a-catalog-read-barrier.json",
+    "formatSupport": "11d08a56861bf4e3b422f4223354c4b20103bd7b"
   },
   "next_three": [
     "Fix observed 6381 lint and monitor 6378 schema CI",
     "Validate 9 cache and 49 registry cases on final heads, plus required gates",
     "6351 read-only integration review / execution when runtime returns"
-  ]
+  ],
+  "ci_format_support": {
+    "head": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
+    "branch": "codex/ci-format-changed-dart-20261130",
+    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "files": [
+      ".github/workflows/flutter_tests.yml"
+    ],
+    "blob": "abd6877eef65b13be9fde0a96585575072bfaa34",
+    "featureCode": false
+  }
 }
