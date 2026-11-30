@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria-library",
-  "as_of": "2026-11-29 22:45:38 UTC",
+  "as_of": "2026-11-30 05:21:05 UTC",
   "full_inventory_as_of": "2026-11-29 21:59:41 UTC",
   "rows": [
     {
@@ -881,6 +881,24 @@
         "wikisourceToOtzaria/ספרים/אוצריא/ספרות עזר/תולדות עם ישראל/תולדות תנאים ואמוראים.txt"
       ],
       "checked_at": "2026-11-29 23:50 UTC"
+    },
+    {
+      "number": 1824,
+      "title": "קטלוג: סידור ספרי מהר״ל ורמח״ל לפי חיבורים (#6233)",
+      "head": "69ae390ea4d463c6f88a0e5009ad8c9977e71e76",
+      "baseSha": "408615fd71142365700f785f20d05b16fdc09552",
+      "files": [
+        "Ben-YehudaToOtzaria/ספרים/אוצריא/מחשבת ישראל/אחרונים/הערות על מגדל־עז או תמת ישרים.txt",
+        "Ben-YehudaToOtzaria/ספרים/אוצריא/מחשבת ישראל/אחרונים/הערות על מעשה שמשון.txt",
+        "Ben-YehudaToOtzaria/ספרים/אוצריא/מחשבת ישראל/אחרונים/לישרים תהילה.txt",
+        "Ben-YehudaToOtzaria/ספרים/אוצריא/מחשבת ישראל/אחרונים/מגדל־עז או תמת ישרים.txt",
+        "Ben-YehudaToOtzaria/ספרים/אוצריא/מחשבת ישראל/אחרונים/מעשה שמשון.txt",
+        "ForDB/book_moves.csv",
+        "ForDB/sefaria_category_changes.csv",
+        "ForDB/sefaria_metadata_changes.csv",
+        "all_metadata_with_file_paths.json"
+      ],
+      "checked_at": "2026-11-30 05:21:05 UTC"
     }
   ],
   "errors": []
