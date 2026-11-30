@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-30 00:40:35 UTC",
+  "as_of_utc": "2026-11-30 00:57:55 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -9492,9 +9492,9 @@
           "name": "Apple native smoke (WebView and installed PDF)",
           "workflow_id": 414616772,
           "event": "pull_request",
-          "status": "in_progress",
+          "status": "queued",
           "conclusion": null,
-          "attempt": 1
+          "attempt": 2
         }
       ],
       "created_observation": {
@@ -9508,7 +9508,7 @@
       "limitations": "Existing printing/PDF/Word policy retained; no commentary-selection fallback to main body, no print basket or Ctrl+P change",
       "file_count_note": "9 feature overlay files and28 shared support files overlap in printing_screen_export_profile_test.dart;36 unique files versusdev",
       "latest_ci_observation": {
-        "as_of": "2026-11-30 00:15:40 UTC",
+        "as_of": "2026-11-30 00:49:47 UTC",
         "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
         "runs": [
           {
@@ -9606,9 +9606,9 @@
             "name": "Apple native smoke (WebView and installed PDF)",
             "workflow_id": 414616772,
             "event": "pull_request",
-            "status": "in_progress",
+            "status": "queued",
             "conclusion": null,
-            "attempt": 1
+            "attempt": 2
           },
           {
             "id": 46320301571,
@@ -9690,7 +9690,7 @@
       "number": 6359,
       "title": "קורא: הצעת קישור חדש דרך הדיווח הקיים (#4250)",
       "url": "https://github.com/Otzaria/otzaria/pull/6359",
-      "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
       "branch": "codex/4250-link-suggestions-wip",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -9724,7 +9724,9 @@
         "ui_cases_first_attempt": 17,
         "ui_window": "2026-11-29T22:59:11Z/2026-11-29T22:59:36Z"
       },
-      "pending": [],
+      "pending": [
+        "Current-head CI"
+      ],
       "created_observation": {
         "as_of": "2026-11-29 22:27:20 UTC",
         "head": "6c27d1482128ddf408f54bbd05103adcfdccea76",
@@ -9741,139 +9743,15 @@
         "cause": "Not inferred"
       },
       "latest_ci_observation": {
-        "as_of": "2026-11-29 23:52:13 UTC",
-        "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
-        "runs": [
-          {
-            "id": 46319624902,
-            "name": "Installed plugin resource scenario (Linux WPE)",
-            "workflow_id": 409698094,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46319624870,
-            "name": "Installed plugin Android lifecycle and PDF runtime",
-            "workflow_id": 409925764,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46319624860,
-            "name": "Flutter Tests",
-            "workflow_id": 273936694,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46319624846,
-            "name": "Signing Real Artifacts Smoke",
-            "workflow_id": 434478326,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46319624802,
-            "name": "Apple native smoke (WebView and installed PDF)",
-            "workflow_id": 414616772,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46319624799,
-            "name": "UI Baseline Guard",
-            "workflow_id": 408208404,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46319624758,
-            "name": "Performance probe tools",
-            "workflow_id": 408482243,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46319624755,
-            "name": "Installed plugin resource scenario",
-            "workflow_id": 409608119,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46319624748,
-            "name": "Signing Guard",
-            "workflow_id": 434454107,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46319624732,
-            "name": "Reporting QA",
-            "workflow_id": 408657591,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46319624728,
-            "name": "Signing Native Smoke",
-            "workflow_id": 434462650,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46319624726,
-            "name": "Lockfile Guard",
-            "workflow_id": 373160337,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46319624697,
-            "name": "Goldens Guard",
-            "workflow_id": 408208406,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          },
-          {
-            "id": 46319622296,
-            "name": "PR labels",
-            "workflow_id": 420045994,
-            "event": "pull_request_target",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 1
-          }
-        ]
+        "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
+        "status": "NewheadCIpending"
       },
       "previous_heads": [
-        "6c27d1482128ddf408f54bbd05103adcfdccea76"
+        "6c27d1482128ddf408f54bbd05103adcfdccea76",
+        {
+          "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+          "reason": "VisualQAfixture andactualscroll/focusproof added; prior14workflowpass historical"
+        }
       ],
       "repair_update": {
         "as_of": "2026-11-29 22:48:17 UTC",
@@ -9899,28 +9777,27 @@
       "ready_gate": {
         "type": "explicit_project_QA_before_Ready",
         "source_url": "https://github.com/Otzaria/otzaria/pull/6359#issuecomment-7264522218",
-        "author": "dudua99",
-        "author_association": "MEMBER",
-        "created_at": "2026-11-29T23:31:16Z",
-        "verified_by_root_at": "2026-11-29 23:54:04 UTC",
-        "requirements": [
-          "Full final-head CI",
-          "Concrete UI evidence (before/after screenshots or manual validation)"
-        ],
-        "ci_status": "All14workflows passed;62checks59success3skips reported byworker_b",
-        "missing": "UI visual evidence; existing render/artifact route under investigation",
-        "decision": "RetainDraft while completing available evidence; continue6368 repair and4165"
+        "ui_evidence": "Satisfied by realrenders, peerreview, rootvisualinspection andscroll/focuscontrols",
+        "remaining": "Completeactualcurrent-headCI andfreshhead/comments beforeReady"
       },
       "local_visual_validation": {
-        "cases_passed": 19,
-        "render_cases_subset": 2,
-        "generated_pngs": 6,
+        "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
+        "passed": 33,
+        "model": 14,
+        "ui": 19,
+        "render_subset": 2,
+        "duration_seconds": 36,
         "exit_code": 0,
-        "duration_seconds": 35,
-        "environment": "OTZARIA_REQUIRE_SEARCH_ENGINE=1",
-        "visual_review": "WorkerBfoundHebrewrenderedsquares; notyetacceptablevisualevidence",
-        "next": "Fixfixturefontloading usingexistingreportingvisualQAhelper,rerenderafterCFlutter slot; no productionfontchange",
-        "published": false
+        "analyze_seconds": 11.1,
+        "format_changes": 0,
+        "review": "Aclean; Bvisuallyinspected6images,rootindependentlyviewed2compactimages",
+        "artifact_commit": "23c23d58e8a2034c6b46df0ff5ef5e55bfaf5fbf",
+        "artifact_path": "docs/issue-evidence/batch-20261129/6359-ui",
+        "root_artifact_verified_at": "2026-11-30 00:57:55 UTC",
+        "focus": "Actualscroll/entirefieldbounds/hitTestable/tap/EditableTextfocus verified inbothlanguages",
+        "comparison": "Existingreportvsnewproposalon samecommit, nothistoricalbefore/after",
+        "platform": "LinuxFlutterwidgetrender, notnativeWindows",
+        "log_note": "Handledschema_metaversionfallback fromminimalfixture yieldsunknown; nozero-warningclaim"
       }
     },
     {
@@ -9976,54 +9853,9 @@
       },
       "pending": [
         {
-          "id": 46327341276,
-          "name": "Flutter Tests",
-          "workflow_id": 273936694,
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46327341244,
-          "name": "Signing Guard",
-          "workflow_id": 434454107,
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46327341233,
-          "name": "Installed plugin Android lifecycle and PDF runtime",
-          "workflow_id": 409925764,
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
           "id": 46327341213,
           "name": "Signing Real Artifacts Smoke",
           "workflow_id": 434478326,
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46327341184,
-          "name": "Signing Native Smoke",
-          "workflow_id": 434462650,
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46327341157,
-          "name": "Performance probe tools",
-          "workflow_id": 408482243,
           "event": "pull_request",
           "status": "queued",
           "conclusion": null,
@@ -10035,24 +9867,6 @@
           "workflow_id": 414616772,
           "event": "pull_request",
           "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46327341113,
-          "name": "Installed plugin resource scenario (Linux WPE)",
-          "workflow_id": 409698094,
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46327341048,
-          "name": "Installed plugin resource scenario",
-          "workflow_id": 409608119,
-          "event": "pull_request",
-          "status": "in_progress",
           "conclusion": null,
           "attempt": 1
         }
@@ -10102,7 +9916,7 @@
         "overlaps": []
       },
       "latest_ci_observation": {
-        "as_of": "2026-11-30 00:15:40 UTC",
+        "as_of": "2026-11-30 00:49:47 UTC",
         "head": "850d547d2854160daeffd18b5d1978355a38610c",
         "runs": [
           {
@@ -10110,8 +9924,8 @@
             "name": "Flutter Tests",
             "workflow_id": 273936694,
             "event": "pull_request",
-            "status": "queued",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "attempt": 1
           },
           {
@@ -10119,8 +9933,8 @@
             "name": "Signing Guard",
             "workflow_id": 434454107,
             "event": "pull_request",
-            "status": "queued",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "attempt": 1
           },
           {
@@ -10128,8 +9942,8 @@
             "name": "Installed plugin Android lifecycle and PDF runtime",
             "workflow_id": 409925764,
             "event": "pull_request",
-            "status": "queued",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "attempt": 1
           },
           {
@@ -10146,8 +9960,8 @@
             "name": "Signing Native Smoke",
             "workflow_id": 434462650,
             "event": "pull_request",
-            "status": "queued",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "attempt": 1
           },
           {
@@ -10155,8 +9969,8 @@
             "name": "Performance probe tools",
             "workflow_id": 408482243,
             "event": "pull_request",
-            "status": "queued",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "attempt": 1
           },
           {
@@ -10173,8 +9987,8 @@
             "name": "Installed plugin resource scenario (Linux WPE)",
             "workflow_id": 409698094,
             "event": "pull_request",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "attempt": 1
           },
           {
@@ -10209,8 +10023,8 @@
             "name": "Installed plugin resource scenario",
             "workflow_id": 409608119,
             "event": "pull_request",
-            "status": "in_progress",
-            "conclusion": null,
+            "status": "completed",
+            "conclusion": "success",
             "attempt": 1
           },
           {
@@ -10371,7 +10185,78 @@
         "status": "Actual current-head CI pending; no local runtime claim"
       },
       "pending": [
-        "Current-headCI"
+        {
+          "id": 46329056165,
+          "name": "Flutter Tests",
+          "workflow_id": 273936694,
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46329056138,
+          "name": "Installed plugin resource scenario",
+          "workflow_id": 409608119,
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46329056123,
+          "name": "Signing Guard",
+          "workflow_id": 434454107,
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46329056096,
+          "name": "Signing Native Smoke",
+          "workflow_id": 434462650,
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46329056028,
+          "name": "Installed plugin resource scenario (Linux WPE)",
+          "workflow_id": 409698094,
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46329055966,
+          "name": "Performance probe tools",
+          "workflow_id": 408482243,
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46329055940,
+          "name": "Apple native smoke (WebView and installed PDF)",
+          "workflow_id": 414616772,
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46329055931,
+          "name": "Signing Real Artifacts Smoke",
+          "workflow_id": 434478326,
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        }
       ],
       "overlap": "Worker B checked109liveheads and48catalogs; newkey absent,6hunks retain context on6294 preserving translation",
       "created_observation": {
@@ -10381,8 +10266,136 @@
         ]
       },
       "latest_ci_observation": {
+        "as_of": "2026-11-30 00:49:47 UTC",
         "head": "82c34e0318670e81d582ebc6b452c8a5e7596950",
-        "status": "NewheadCIpending"
+        "runs": [
+          {
+            "id": 46329056165,
+            "name": "Flutter Tests",
+            "workflow_id": 273936694,
+            "event": "pull_request",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46329056138,
+            "name": "Installed plugin resource scenario",
+            "workflow_id": 409608119,
+            "event": "pull_request",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46329056123,
+            "name": "Signing Guard",
+            "workflow_id": 434454107,
+            "event": "pull_request",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46329056096,
+            "name": "Signing Native Smoke",
+            "workflow_id": 434462650,
+            "event": "pull_request",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46329056066,
+            "name": "Goldens Guard",
+            "workflow_id": 408208406,
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46329056028,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "workflow_id": 409698094,
+            "event": "pull_request",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46329056021,
+            "name": "Reporting QA",
+            "workflow_id": 408657591,
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46329056013,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
+            "workflow_id": 409925764,
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46329055981,
+            "name": "Lockfile Guard",
+            "workflow_id": 373160337,
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46329055966,
+            "name": "Performance probe tools",
+            "workflow_id": 408482243,
+            "event": "pull_request",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46329055940,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "workflow_id": 414616772,
+            "event": "pull_request",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46329055931,
+            "name": "Signing Real Artifacts Smoke",
+            "workflow_id": 434478326,
+            "event": "pull_request",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46329055920,
+            "name": "UI Baseline Guard",
+            "workflow_id": 408208404,
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46329048775,
+            "name": "PR labels",
+            "workflow_id": 420045994,
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ]
       },
       "bad": [],
       "previous_heads": [
@@ -10445,10 +10458,10 @@
       ],
       "subscope": 2,
       "scope": "Tab hover thumbnails with bounded image cache and explicit ownership",
-      "feature_files": 8,
+      "feature_files": 10,
       "support_files": 28,
       "support_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
-      "files": 36,
+      "files": 38,
       "review": "A/B static review clean after teardown correction",
       "validation": {
         "new_cases_prepared": 38,
@@ -10456,7 +10469,7 @@
       },
       "title": "כרטיסיות: תמונה ממוזערת בריחוף עכבר (#6162, סעיף 2)",
       "url": "https://github.com/Otzaria/otzaria/pull/6370",
-      "head": "b3c9397c8dd288c3ce2a100dc9a7c149fc08171d",
+      "head": "8e1fe668269131a47ce757f042de58aeb6d5efbf",
       "branch": "codex/6162-tab-hover-thumbnails",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -10465,38 +10478,56 @@
       "merged": false,
       "mergeable": true,
       "latest_ci_observation": {
-        "as_of": "2026-11-30 00:15:40 UTC",
-        "head": "b3c9397c8dd288c3ce2a100dc9a7c149fc08171d",
+        "as_of": "2026-11-30 00:49:47 UTC",
+        "head": "8e1fe668269131a47ce757f042de58aeb6d5efbf",
         "runs": [
           {
-            "id": 46324663329,
-            "name": "Automerge",
-            "workflow_id": 420045982,
-            "event": "pull_request_target",
-            "status": "completed",
-            "conclusion": "skipped",
-            "attempt": 1
-          },
-          {
-            "id": 46324663271,
-            "name": "PR labels",
-            "workflow_id": 420045994,
-            "event": "pull_request_target",
-            "status": "completed",
-            "conclusion": "failure",
-            "attempt": 1
-          },
-          {
-            "id": 46324662808,
-            "name": "Goldens Guard",
-            "workflow_id": 408208406,
+            "id": 46330919079,
+            "name": "Windows WebView2 Smoke",
+            "workflow_id": 331402411,
             "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
+            "status": "in_progress",
+            "conclusion": null,
             "attempt": 1
           },
           {
-            "id": 46324662796,
+            "id": 46330918720,
+            "name": "macOS Runner",
+            "workflow_id": 393518410,
+            "event": "pull_request",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46330918674,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "workflow_id": 414616772,
+            "event": "pull_request",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46330918654,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
+            "workflow_id": 409925764,
+            "event": "pull_request",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46330918635,
+            "name": "Signing Native Smoke",
+            "workflow_id": 434462650,
+            "event": "pull_request",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46330918622,
             "name": "Lockfile Guard",
             "workflow_id": 373160337,
             "event": "pull_request",
@@ -10505,7 +10536,70 @@
             "attempt": 1
           },
           {
-            "id": 46324662784,
+            "id": 46330918604,
+            "name": "Performance probe tools",
+            "workflow_id": 408482243,
+            "event": "pull_request",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46330918596,
+            "name": "Installed plugin resource scenario",
+            "workflow_id": 409608119,
+            "event": "pull_request",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46330918586,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "workflow_id": 409698094,
+            "event": "pull_request",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46330918555,
+            "name": "Signing Guard",
+            "workflow_id": 434454107,
+            "event": "pull_request",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46330918541,
+            "name": "Signing Real Artifacts Smoke",
+            "workflow_id": 434478326,
+            "event": "pull_request",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46330918523,
+            "name": "Goldens Guard",
+            "workflow_id": 408208406,
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46330918478,
+            "name": "Flutter Tests",
+            "workflow_id": 273936694,
+            "event": "pull_request",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46330918476,
             "name": "UI Baseline Guard",
             "workflow_id": 408208404,
             "event": "pull_request",
@@ -10514,200 +10608,118 @@
             "attempt": 1
           },
           {
-            "id": 46324654480,
-            "name": "Installed plugin Android lifecycle and PDF runtime",
-            "workflow_id": 409925764,
-            "event": "pull_request",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 2
-          },
-          {
-            "id": 46324654431,
-            "name": "Signing Real Artifacts Smoke",
-            "workflow_id": 434478326,
-            "event": "pull_request",
+            "id": 46330915371,
+            "name": "PR labels",
+            "workflow_id": 420045994,
+            "event": "pull_request_target",
             "status": "completed",
             "conclusion": "success",
             "attempt": 1
-          },
-          {
-            "id": 46324654423,
-            "name": "Flutter Tests",
-            "workflow_id": 273936694,
-            "event": "pull_request",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 2
-          },
-          {
-            "id": 46324654332,
-            "name": "Signing Native Smoke",
-            "workflow_id": 434462650,
-            "event": "pull_request",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 2
-          },
-          {
-            "id": 46324654290,
-            "name": "Signing Guard",
-            "workflow_id": 434454107,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "success",
-            "attempt": 2
-          },
-          {
-            "id": 46324654289,
-            "name": "Windows WebView2 Smoke",
-            "workflow_id": 331402411,
-            "event": "pull_request",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 2
-          },
-          {
-            "id": 46324654274,
-            "name": "Installed plugin resource scenario",
-            "workflow_id": 409608119,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "failure",
-            "attempt": 2
-          },
-          {
-            "id": 46324654272,
-            "name": "Performance probe tools",
-            "workflow_id": 408482243,
-            "event": "pull_request",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 2
-          },
-          {
-            "id": 46324654271,
-            "name": "Apple native smoke (WebView and installed PDF)",
-            "workflow_id": 414616772,
-            "event": "pull_request",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 2
-          },
-          {
-            "id": 46324654270,
-            "name": "macOS Runner",
-            "workflow_id": 393518410,
-            "event": "pull_request",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 2
-          },
-          {
-            "id": 46324654262,
-            "name": "Installed plugin resource scenario (Linux WPE)",
-            "workflow_id": 409698094,
-            "event": "pull_request",
-            "status": "completed",
-            "conclusion": "failure",
-            "attempt": 2
           }
         ]
       },
       "pending": [
         {
-          "id": 46324654480,
-          "name": "Installed plugin Android lifecycle and PDF runtime",
-          "workflow_id": 409925764,
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46324654423,
-          "name": "Flutter Tests",
-          "workflow_id": 273936694,
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46324654332,
-          "name": "Signing Native Smoke",
-          "workflow_id": 434462650,
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46324654289,
+          "id": 46330919079,
           "name": "Windows WebView2 Smoke",
           "workflow_id": 331402411,
           "event": "pull_request",
           "status": "in_progress",
           "conclusion": null,
-          "attempt": 2
+          "attempt": 1
         },
         {
-          "id": 46324654272,
-          "name": "Performance probe tools",
-          "workflow_id": 408482243,
-          "event": "pull_request",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46324654271,
-          "name": "Apple native smoke (WebView and installed PDF)",
-          "workflow_id": 414616772,
-          "event": "pull_request",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46324654270,
+          "id": 46330918720,
           "name": "macOS Runner",
           "workflow_id": 393518410,
           "event": "pull_request",
           "status": "queued",
           "conclusion": null,
-          "attempt": 2
-        }
-      ],
-      "bad": [
-        {
-          "id": 46324663271,
-          "name": "PR labels",
-          "workflow_id": 420045994,
-          "event": "pull_request_target",
-          "status": "completed",
-          "conclusion": "failure",
           "attempt": 1
         },
         {
-          "id": 46324654274,
+          "id": 46330918674,
+          "name": "Apple native smoke (WebView and installed PDF)",
+          "workflow_id": 414616772,
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46330918654,
+          "name": "Installed plugin Android lifecycle and PDF runtime",
+          "workflow_id": 409925764,
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46330918635,
+          "name": "Signing Native Smoke",
+          "workflow_id": 434462650,
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46330918604,
+          "name": "Performance probe tools",
+          "workflow_id": 408482243,
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46330918596,
           "name": "Installed plugin resource scenario",
           "workflow_id": 409608119,
           "event": "pull_request",
-          "status": "completed",
-          "conclusion": "failure",
-          "attempt": 2
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
         },
         {
-          "id": 46324654262,
+          "id": 46330918586,
           "name": "Installed plugin resource scenario (Linux WPE)",
           "workflow_id": 409698094,
           "event": "pull_request",
-          "status": "completed",
-          "conclusion": "failure",
-          "attempt": 2
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46330918555,
+          "name": "Signing Guard",
+          "workflow_id": 434454107,
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46330918541,
+          "name": "Signing Real Artifacts Smoke",
+          "workflow_id": 434478326,
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46330918478,
+          "name": "Flutter Tests",
+          "workflow_id": 273936694,
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
         }
       ],
+      "bad": [],
       "failure_analysis_latest": {
         "source": "WorkerC fourcompleteplatformlogs",
         "scope": "Windowsx64/ARM64 andWPEX64/ARM64 allfail sameAnalyzer unnecessary_import at tab_thumbnail_tooltip.dart:6 beforeactualapprun",
@@ -10750,21 +10762,29 @@
         "other_existing_failures": "3noTooltipcontractexpectations andcollapsedWindowscolumnlongpressregression; noadditionalLinuxfailure signature"
       },
       "local_validation_latest": {
-        "analyze": {
-          "exit_code": 0,
-          "duration_seconds": 109.8,
-          "result": "No issuesfound",
-          "after": "Completeimport/format/accessibility/longpressfixcandidate"
+        "candidate": "Import/format/accessibility/longpressfix, notyetpublished",
+        "analyze_full": {
+          "passed": true,
+          "duration_seconds": 109.8
+        },
+        "analyze_focused": {
+          "passed": true,
+          "duration_seconds": 4.5
+        },
+        "formatter": {
+          "files": 10,
+          "changes": 0
         },
         "tests": {
-          "session": 81767,
           "files": 5,
-          "concurrency": 1,
-          "started_about": "2026-11-30T00:36:00Z",
-          "status": "Running,no testoutputyet",
-          "claim": "No testpass claimbeforecompletion"
+          "passed": 213,
+          "exit_code": 0,
+          "duration_seconds": 36,
+          "feature_cases_subset": 38,
+          "scope": "LocalFlutterwidgettests includingWindowsplatformlongpressbehavior; notnativeWindows/hardwarevalidation"
         },
-        "review": "A reviewedlongpress/accessibilitydelta clean"
+        "review": "WorkerAclean includingfinallycleanup",
+        "remaining": "Targeted5672titlefixtureoverlap check andfreshheadlease beforepublication"
       },
       "local_test_progress": {
         "session": 81767,
@@ -10773,6 +10793,31 @@
         "correction": "DisposeSemanticsHandle inbodyfinally beforebindinginvariants; preserveassertions",
         "other_tests": "Title/collapsedcolumn tests continuing",
         "claim": "No fullpassedrunclaimuntilcleanupfixedandruncomplete"
+      },
+      "previous_heads": [
+        {
+          "head": "b3c9397c8dd288c3ce2a100dc9a7c149fc08171d",
+          "superseded_by": "8e1fe668269131a47ce757f042de58aeb6d5efbf"
+        }
+      ],
+      "repair_update": {
+        "head": "8e1fe668269131a47ce757f042de58aeb6d5efbf",
+        "files_changed_from_previous": 9,
+        "scope": "3format-only+3productionTooltipactivation+3fixtures; preserve38cases",
+        "local_tests": {
+          "passed": 213,
+          "feature_subset": 38,
+          "exit_code": 0,
+          "duration_seconds": 36
+        },
+        "analyze_full_seconds": 109.8,
+        "analyze_focused_seconds": 4.5,
+        "formatter": {
+          "files": 10,
+          "changes": 0
+        },
+        "review": "WorkerAclean includingfinallycleanup",
+        "overlap5672": "DenseXhunx distinctfromtitlecontrol; file-level/delta review, notcombinedruntimeclaim"
       }
     },
     {
@@ -10804,7 +10849,51 @@
         "executed": false
       },
       "pending": [
-        "Current-head CI"
+        {
+          "id": 46327846828,
+          "name": "Signing Guard",
+          "workflow_id": 434454107,
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46327846729,
+          "name": "Installed plugin resource scenario",
+          "workflow_id": 409608119,
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46327846721,
+          "name": "Signing Native Smoke",
+          "workflow_id": 434462650,
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46327846649,
+          "name": "Apple native smoke (WebView and installed PDF)",
+          "workflow_id": 414616772,
+          "event": "pull_request",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46327846613,
+          "name": "Installed plugin resource scenario (Linux WPE)",
+          "workflow_id": 409698094,
+          "event": "pull_request",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        }
       ],
       "local_validation_latest": {
         "source": "worker_a actuallocalSDK3.47.9",
@@ -10819,10 +10908,148 @@
         "recovery": "Await evidence of sameinstallation recovery before anydiagnosedtransientrerun"
       },
       "latest_ci_observation": {
+        "as_of": "2026-11-30 00:49:47 UTC",
         "head": "96ca9a75397892450dccd40a00d3633b84f9a29e",
-        "status": "NewheadCIpending"
+        "runs": [
+          {
+            "id": 46327846828,
+            "name": "Signing Guard",
+            "workflow_id": 434454107,
+            "event": "pull_request",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46327846825,
+            "name": "Signing Real Artifacts Smoke",
+            "workflow_id": 434478326,
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46327846729,
+            "name": "Installed plugin resource scenario",
+            "workflow_id": 409608119,
+            "event": "pull_request",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46327846721,
+            "name": "Signing Native Smoke",
+            "workflow_id": 434462650,
+            "event": "pull_request",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46327846719,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
+            "workflow_id": 409925764,
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46327846688,
+            "name": "Flutter Tests",
+            "workflow_id": 273936694,
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "failure",
+            "attempt": 1
+          },
+          {
+            "id": 46327846659,
+            "name": "Goldens Guard",
+            "workflow_id": 408208406,
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46327846649,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "workflow_id": 414616772,
+            "event": "pull_request",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46327846641,
+            "name": "UI Baseline Guard",
+            "workflow_id": 408208404,
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46327846640,
+            "name": "Reporting QA",
+            "workflow_id": 408657591,
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46327846616,
+            "name": "Lockfile Guard",
+            "workflow_id": 373160337,
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46327846613,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "workflow_id": 409698094,
+            "event": "pull_request",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46327846607,
+            "name": "Performance probe tools",
+            "workflow_id": 408482243,
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          },
+          {
+            "id": 46327842014,
+            "name": "PR labels",
+            "workflow_id": 420045994,
+            "event": "pull_request_target",
+            "status": "completed",
+            "conclusion": "success",
+            "attempt": 1
+          }
+        ]
       },
-      "bad": [],
+      "bad": [
+        {
+          "id": 46327846688,
+          "name": "Flutter Tests",
+          "workflow_id": 273936694,
+          "event": "pull_request",
+          "status": "completed",
+          "conclusion": "failure",
+          "attempt": 1
+        }
+      ],
       "previous_heads": [
         {
           "head": "196f91508adc55fcffcce866efc588320e955c82",
@@ -17812,7 +18039,7 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6359,
-        "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504"
+        "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -17827,7 +18054,7 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6370,
-        "head": "b3c9397c8dd288c3ce2a100dc9a7c149fc08171d"
+        "head": "8e1fe668269131a47ce757f042de58aeb6d5efbf"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -17900,39 +18127,24 @@
           "reason": "Explicit Windows→Word actual manual acceptance remains missing",
           "source_url": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038"
         }
-      },
-      {
-        "repo": "Otzaria/otzaria",
-        "number": 6359,
-        "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
-        "reason": {
-          "type": "explicit_project_QA_before_Ready",
-          "source_url": "https://github.com/Otzaria/otzaria/pull/6359#issuecomment-7264522218",
-          "author": "dudua99",
-          "author_association": "MEMBER",
-          "created_at": "2026-11-29T23:31:16Z",
-          "verified_by_root_at": "2026-11-29 23:54:04 UTC",
-          "requirements": [
-            "Full final-head CI",
-            "Concrete UI evidence (before/after screenshots or manual validation)"
-          ],
-          "ci_status": "All14workflows passed;62checks59success3skips reported byworker_b",
-          "missing": "UI visual evidence; existing render/artifact route under investigation",
-          "decision": "RetainDraft while completing available evidence; continue6368 repair and4165"
-        },
-        "ci_complete": true
       }
     ],
     "active_ci_repair": [
+      6371
+    ],
+    "new_pr_ci_pending": [
       6358,
+      6361,
       6368,
       6370,
       6371
     ],
-    "new_pr_ci_pending": [
-      6361,
-      6370,
-      6371
+    "scope_decision_pending": [
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6368,
+        "source_url": "https://github.com/Otzaria/otzaria/pull/6368#issuecomment-7264540107"
+      }
     ]
   },
   "outside_queue_outcomes": {
@@ -18215,7 +18427,7 @@
   "active_work": {
     "worker_a": "4991sourceidentitymigrationplanning;6371/96caCIpending;6358singlefailed-jobsAppleattempt2queued, no sourcechange.",
     "worker_b": "6368/82c10cleanlocalcasespassed,CIpending+scopegate;6359fontfixturecorrectionbeforeactualrenderreview;4165saved61cases.",
-    "worker_c": "6370known5failuressource/fixturesrepairedandApeerreviewed, currentlocalanalyzesession88935preservedafterreset;6361/850CIpending;3577implementation.",
+    "worker_c": "6370all213localtests passed incl38feature,analyze+formatclean, final5672overlap beforepublish;6361/850CIpending;3577resumeswhileCIruns.",
     "worker_a_3855": {
       "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
       "status": "Published Draft; current-head CI in progress",
@@ -18649,7 +18861,14 @@
       "claimed_at": "2026-11-30T00:08:28Z",
       "preflight": "Fresh open/unassigned,0openPRnumericmatches; source/identityreview underway",
       "scope": "PriMegadimsplit with preservedbook/line/linkidentity",
-      "status": "Current sourcecontract research"
+      "status": "Unconnectedunexecutedhelperbackedup; coordinatedidentitymigrationplan/tests inprogress",
+      "helper_repo": "Otzaria/SeforimLibrary",
+      "helper_commit": "0a908f35586aa40f2d0f220bbea16b05f11e90bd",
+      "branch": "codex/wip-4991-peri-megadim-split",
+      "plan_url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-worker-a-recovery-20261129-095232/docs/issue-evidence/batch-20261129/worker-a-4991-plan.json",
+      "plan_commit_prefix": "e5664c80",
+      "production_connection": "GenerateSefariaSqlite afterDBsave/allIDsallocated andbeforeallocatorsnapshot",
+      "acceptance": "Denseindexes,movedandretainedlegacybookId/index, stablelineIDs, bothlinkdirections andeditions"
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
