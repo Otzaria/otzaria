@@ -138,13 +138,83 @@ Map<String, Object?> _nativePointerState() => using((arena) {
   if (!win.GetCursorPos(point).value) return {'cursorAvailable': false};
   final hit = win.WindowFromPoint(point.ref);
   final process = arena<Uint32>();
-  if (!hit.isNull) win.GetWindowThreadProcessId(hit, process);
+  final hitThread = hit.isNull ? 0 : win.GetWindowThreadProcessId(hit, process);
+  final foreground = win.GetForegroundWindow();
+  final foregroundThread = foreground.isNull
+      ? 0
+      : win.GetWindowThreadProcessId(foreground, null);
+  final parents = <Map<String, Object?>>[];
+  var window = hit;
+  for (var index = 0; index < 8 && !window.isNull; index++) {
+    final name = arena<Uint16>(256).cast<Utf16>();
+    final length = win.GetClassName(window, win.PWSTR(name), 256).value;
+    parents.add({
+      'window': window.address,
+      'class': length > 0 ? name.toDartString(length: length) : null,
+    });
+    window = win.GetParent(window).value;
+  }
+  final threads = <Map<String, Object?>>[];
+  for (final thread in {hitThread, foregroundThread}.where((id) => id != 0)) {
+    final info = arena<win.GUITHREADINFO>()
+      ..ref.cbSize = sizeOf<win.GUITHREADINFO>();
+    final available = win.GetGUIThreadInfo(thread, info).value;
+    threads.add({
+      'thread': thread,
+      'available': available,
+      if (available) ...{
+        'active': info.ref.hwndActive.address,
+        'focus': info.ref.hwndFocus.address,
+        'capture': info.ref.hwndCapture.address,
+      },
+    });
+  }
   return {
     'cursor': {'x': point.ref.x, 'y': point.ref.y},
     'windowAtCursor': hit.address,
     'processAtCursor': process.value,
-    'foreground': win.GetForegroundWindow().address,
+    'testProcess': pid,
+    'foreground': foreground.address,
+    'parents': parents,
+    'threads': threads,
   };
+});
+
+bool _cursorNear(Offset point) => using((arena) {
+  final cursor = arena<win.POINT>();
+  return win.GetCursorPos(cursor).value &&
+      (cursor.ref.x - point.dx).abs() <= 1 &&
+      (cursor.ref.y - point.dy).abs() <= 1;
+});
+
+int _moveMouseTo(Offset point) => using((arena) {
+  final left = win.GetSystemMetrics(win.SM_XVIRTUALSCREEN);
+  final top = win.GetSystemMetrics(win.SM_YVIRTUALSCREEN);
+  final width = win.GetSystemMetrics(win.SM_CXVIRTUALSCREEN);
+  final height = win.GetSystemMetrics(win.SM_CYVIRTUALSCREEN);
+  expect(width, greaterThan(1));
+  expect(height, greaterThan(1));
+  expect(
+    Rect.fromLTWH(
+      left.toDouble(),
+      top.toDouble(),
+      width.toDouble(),
+      height.toDouble(),
+    ).contains(point),
+    isTrue,
+    reason: 'The native pointer target must be on the virtual desktop.',
+  );
+  final input = arena<win.INPUT>();
+  input.ref.type = win.INPUT_MOUSE;
+  input.ref.mi
+    ..dx = ((point.dx - left) * 65535 / (width - 1)).round()
+    ..dy = ((point.dy - top) * 65535 / (height - 1)).round()
+    ..dwFlags =
+        win.MOUSEEVENTF_MOVE |
+        win.MOUSEEVENTF_ABSOLUTE |
+        win.MOUSEEVENTF_VIRTUALDESK |
+        win.MOUSEEVENTF_MOVE_NOCOALESCE;
+  return win.SendInput(1, input, sizeOf<win.INPUT>()).value;
 });
 
 int _mouseButton(win.MOUSE_EVENT_FLAGS flag) => using((arena) {
@@ -322,42 +392,43 @@ void registerWebViewInterfaceScaleTests({
               expect(_visibleHosts(window.view), isEmpty);
             }
             const corner = Offset(276, 196);
-            final point = origin + box.localToGlobal(corner) * dpi;
-            // Ensure a fresh native mouse move even when the preceding backend
-            // left the cursor on this same point.
-            expect(
-              win.SetCursorPos(origin.dx.round(), origin.dy.round()).value,
-              isTrue,
-            );
-            await tester.pump();
-            await controller!
-                .evaluateJavascript(source: 'window.lastMove = null;')
-                .timeout(_nativeLimit);
-            expect(
-              win.SetCursorPos(point.dx.round(), point.dy.round()).value,
-              isTrue,
-            );
-            await _until(
-              tester,
-              () async {
-                final move = (await state())['move'] as Map?;
-                return move != null &&
-                    ((move['x'] as num) - corner.dx).abs() <= 1 &&
-                    ((move['y'] as num) - corner.dy).abs() <= 1;
-              },
-              'Native mouse movement must reach the bottom-right DOM point.',
-              diagnostics: () async => {
-                'backend': hwnd ? 'hwnd' : 'composition',
-                'factor': factor,
-                'dpi': dpi,
-                'expectedScreen': {'x': point.dx, 'y': point.dy},
-                'flutterBounds': flutterBounds.toString(),
-                'runner': window.runner.address,
-                'view': window.view.address,
-                'native': _nativePointerState(),
-                'dom': await state(),
-              },
-            );
+            Future<void> moveTo(Offset local, String stage) async {
+              final point = origin + box.localToGlobal(local) * dpi;
+              await controller!
+                  .evaluateJavascript(source: 'window.lastMove = null;')
+                  .timeout(_nativeLimit);
+              expect(_moveMouseTo(point), 1);
+              await _until(
+                tester,
+                () async {
+                  final move = (await state())['move'] as Map?;
+                  return _cursorNear(point) &&
+                      move != null &&
+                      ((move['x'] as num) - local.dx).abs() <= 1 &&
+                      ((move['y'] as num) - local.dy).abs() <= 1;
+                },
+                'Native mouse movement must reach the $stage DOM point.',
+                diagnostics: () async => {
+                  'backend': hwnd ? 'hwnd' : 'composition',
+                  'factor': factor,
+                  'dpi': dpi,
+                  'expectedScreen': {'x': point.dx, 'y': point.dy},
+                  'expectedDom': {'x': local.dx, 'y': local.dy},
+                  'flutterBounds': flutterBounds.toString(),
+                  'runner': window.runner.address,
+                  'view': window.view.address,
+                  'native': _nativePointerState(),
+                  'dom': await state(),
+                },
+              );
+            }
+
+            // Send actual motion through the input queue, without coalescing.
+            // The preceding backend may leave the cursor at the final corner;
+            // observe a distinct DOM point before returning there, so neither
+            // an old event nor a cursor-position update alone can pass.
+            await moveTo(const Offset(40, 60), 'intermediate');
+            await moveTo(corner, 'bottom-right');
             try {
               expect(_mouseButton(win.MOUSEEVENTF_LEFTDOWN), 1);
               await tester.pump();
