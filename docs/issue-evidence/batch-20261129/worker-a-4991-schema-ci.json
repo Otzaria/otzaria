@@ -127,5 +127,50 @@
   "unchangedFixtures": "Only registry production and registry regression file changed from b28 to02b; old initialized-DB fixtures were retained",
   "status": "All Flutter jobs passed on first suite execution; other platform workflows still pending",
   "localExecution": "No local run of02b after runtime disconnected",
-  "formatting": "Analyze passed. This registry delta has no newly recorded local formatter run."
+  "formatting": "Analyze passed. This registry delta has no newly recorded local formatter run.",
+  "exactPreviouslyFailedCases": [
+    {
+      "previousJob": 141601926468,
+      "newJob": 141612906356,
+      "previousUniqueFailures": 8,
+      "nowPassed": 8,
+      "missing": []
+    },
+    {
+      "previousJob": 141601926534,
+      "newJob": 141612906435,
+      "previousUniqueFailures": 52,
+      "nowPassed": 52,
+      "missing": []
+    },
+    {
+      "previousJob": 141601926570,
+      "newJob": 141612906470,
+      "previousUniqueFailures": 75,
+      "nowPassed": 75,
+      "missing": []
+    },
+    {
+      "previousJob": 141601926586,
+      "newJob": 141612906456,
+      "previousUniqueFailures": 46,
+      "nowPassed": 46,
+      "missing": []
+    },
+    {
+      "previousJob": 141601926620,
+      "newJob": 141612906442,
+      "previousUniqueFailures": 47,
+      "nowPassed": 47,
+      "missing": []
+    },
+    {
+      "previousJob": 141601926627,
+      "newJob": 141612906444,
+      "previousUniqueFailures": 49,
+      "nowPassed": 49,
+      "missing": []
+    }
+  ],
+  "previousSqlSignatureNowAbsent": true
 }
