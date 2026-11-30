@@ -23,7 +23,12 @@ import '../test_helpers/memory_cache_provider.dart';
 
 const _results = 'גודל טקסט בתוצאות החיפוש';
 const _book = 'גודל גופן הספר';
-const _bookOnly = ['גודל גופן מפרשים', 'גופן מפרשים', 'רוחב הטקסט'];
+const _bookOnly = [
+  'גודל גופן מפרשים',
+  'גופן מפרשים',
+  'רוחב הטקסט',
+  'פעולות מהירות',
+];
 const _shared = [
   'גופן טקסט',
   'מרווח בין שורות',

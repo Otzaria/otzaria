@@ -78,6 +78,7 @@ import 'package:otzaria/widgets/misc/keep_selection_focus_node.dart';
 import 'package:otzaria/widgets/misc/navigation_key_tracker.dart';
 import 'package:otzaria/text_book/view/selection/enhanced_gesture_detector.dart';
 import 'package:otzaria/text_book/view/selection/selection_persistence.dart';
+import 'package:otzaria/text_book/view/selection/reader_selection_quick_actions.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
@@ -539,6 +540,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   bool _pendingKeyboardFocusRestore = false;
   bool _wasMenuFocused = false;
   String? _savedSelectedText;
+  final _selectionRevision = ValueNotifier(0);
   // הבחירה בלי ציוני המפרשים שהוזרקו לתצוגה, כפי שהיא בשורת המקור.
   SourceSelection? _sourceSelection;
   String? _contextMenuSelectedText;
@@ -1307,6 +1309,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       _notesChangesSubscription?.cancel();
     }
     _navigationKeys.clear();
+    _selectionRevision.dispose();
     _selectionFocusNode.dispose();
     _keyboardFocusNode?.dispose();
     _siblingController?.dispose();
@@ -1590,6 +1593,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     trackRtlSelection(plainText);
     // שינוי בחירה זמני בזמן priming — לא לעבד.
     if (rtlSelectionPriming) return;
+    _selectionRevision.value++;
     final persistedText = resolvePersistedSelectedText(
       previousSelectedText: _savedSelectedText,
       latestSelectedText: plainText,
@@ -1978,6 +1982,58 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     if (!_navigationKeys.isRepeat(event)) _lines?.beginUserNavigation();
     animatePageScroll(scroll.position, forward: forward);
     return true;
+  }
+
+  AppContextMenuEntry? _captureSelectionQuickActions() {
+    final state = context.read<TextBookBloc>().state;
+    final text = _savedSelectedText;
+    final index = _savedSelectedIndex;
+    final start = _selectionLineStart;
+    final end = _selectionLineEnd;
+    if (!widget.isMainText ||
+        state is! TextBookLoaded ||
+        text == null ||
+        text.trim().isEmpty ||
+        index == null ||
+        start == null ||
+        end == null ||
+        start < 0 ||
+        end < start ||
+        end >= widget.content.length ||
+        index < start ||
+        index > end) {
+      return null;
+    }
+    final snapshot = ReaderSelectionSnapshot(
+      text: text,
+      index: index,
+      lineStart: start,
+      lineEnd: end,
+      source: _sourceSelection,
+      startColumn: _selectionStartColumn,
+    );
+    final source = SourceSelection.resolve(
+      snapshot.source,
+      snapshot.text,
+      snapshot.startColumn,
+    );
+    return buildReaderIconRow(
+      context: context,
+      selection: ReaderMenuSelection(
+        source.text,
+        sourceLines: widget.content,
+        lineStart: start,
+        lineEnd: end,
+      ),
+      book: state.book,
+      paragraphIndex: index,
+      selectedText: text,
+      sourceSelectedText: source.text,
+      onCopy: () => _copyFormattedText(text, false, null, false, snapshot),
+      onAddNote: () => _createNoteForCurrentLine(index, text, snapshot),
+      protection: state.protection,
+      includeLink: false,
+    );
   }
 
   /// תפריט הקשר
@@ -2522,14 +2578,15 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   Future<void> _createNoteForCurrentLine(
     int index, [
     String? capturedText,
+    ReaderSelectionSnapshot? snapshot,
   ]) async {
     final state = context.read<TextBookBloc>().state;
     if (state is! TextBookLoaded || widget.isBookNotesColumn) return;
 
     final source = SourceSelection.resolve(
-      _sourceSelection,
-      capturedText ?? _savedSelectedText,
-      _selectionStartColumn,
+      snapshot != null ? snapshot.source : _sourceSelection,
+      snapshot?.text ?? capturedText ?? _savedSelectedText,
+      snapshot != null ? snapshot.startColumn : _selectionStartColumn,
     );
     final selectedText = source.text;
     final settingsState = context.read<SettingsBloc>().state;
@@ -2868,11 +2925,12 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     bool removeNikud = false,
     TextDisplayProfile? profile,
     bool plainTextOnly = false,
+    ReaderSelectionSnapshot? snapshot,
   ]) async {
     // מפרש כבר טיפל בהעתקה - לא נדרוס
     if (widget.isMainText && _commentaryCopyHandled) return;
 
-    final plainText = capturedText ?? _savedSelectedText;
+    final plainText = snapshot?.text ?? capturedText ?? _savedSelectedText;
 
     if (plainText == null || plainText.trim().isEmpty) {
       UiSnack.show(TextBookMessages.selectTextToCopy);
@@ -2882,11 +2940,11 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     try {
       final textBookState = context.read<TextBookBloc>().state;
       if (textBookState is! TextBookLoaded) return;
-      final selectedIndex = _savedSelectedIndex;
-      final lineStart = _selectionLineStart;
-      final lineEnd = _selectionLineEnd;
+      final selectedIndex = snapshot?.index ?? _savedSelectedIndex;
+      final lineStart = snapshot?.lineStart ?? _selectionLineStart;
+      final lineEnd = snapshot?.lineEnd ?? _selectionLineEnd;
       final sourceWidget = widget;
-      final source = _sourceSelection;
+      final source = snapshot != null ? snapshot.source : _sourceSelection;
       final headerIndex = _sourceIndex(selectedIndex);
       final copyTarget = _textTarget;
       final protection = await _textProtection(textBookState);
@@ -3042,7 +3100,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                       ? readingSegmentsOf(state)
                       : null;
                   final itemCount = segments?.length ?? widget.content.length;
-                  return RtlSelectionShortcuts(
+                  final reader = RtlSelectionShortcuts(
                     child: SelectedTextDragRegion(
                       selectedText: () => _savedSelectedText,
                       captureContent: _captureSelectedTextDrag,
@@ -3188,6 +3246,29 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
                         ),
                       ),
                     ),
+                  );
+                  return ReaderSelectionQuickActions(
+                    selectionRevision: _selectionRevision,
+                    sourceIdentity: (
+                      state.book,
+                      widget.content,
+                      state.contentVersion,
+                      _displayProfile(state),
+                      widget.fontSize,
+                      widget.fontFamily,
+                    ),
+                    isSourceCurrent: () {
+                      final current = context.read<TextBookBloc>().state;
+                      return current is TextBookLoaded &&
+                          identical(current.book, state.book) &&
+                          identical(current.content, state.content) &&
+                          current.contentVersion == state.contentVersion &&
+                          _displayProfile(current) == _displayProfile(state);
+                    },
+                    owner: widget.tab,
+                    enabled: widget.isMainText,
+                    captureActions: _captureSelectionQuickActions,
+                    child: reader,
                   );
                 },
               );

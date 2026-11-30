@@ -72,6 +72,7 @@ import 'package:otzaria/text_book/view/selection/selection_sync_controller.dart'
 import 'package:otzaria/text_book/utils/reader_build_policy.dart';
 import 'package:otzaria/text_book/view/selection/enhanced_gesture_detector.dart';
 import 'package:otzaria/text_book/view/selection/selection_persistence.dart';
+import 'package:otzaria/text_book/view/selection/reader_selection_quick_actions.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
@@ -378,6 +379,7 @@ class _CombinedViewState extends State<CombinedView> {
   );
   // שמירת האינדקס של השורה שממנה הטקסט הודגש
   final ValueNotifier<int?> _savedSelectedIndex = ValueNotifier<int?>(null);
+  final _selectionRevision = ValueNotifier(0);
   // הבחירה בלי ציוני המפרשים שהוזרקו לתצוגה, כפי שהיא בשורת המקור.
   SourceSelection? _sourceSelection;
   // טווח אינדקסי השורות שבתוך הבחירה הנוכחית (כולל הקצוות). משמש כדי שלחיצה
@@ -1219,6 +1221,7 @@ class _CombinedViewState extends State<CombinedView> {
     LinkPreviewOverlay.dismiss(window: _previewWindow);
     _savedSelectedText.dispose();
     _savedSelectedIndex.dispose();
+    _selectionRevision.dispose();
     _currentSelectedIndex.dispose();
     _anchorScrollTargetNotifier.dispose();
     _navigationKeys.clear();
@@ -1788,13 +1791,68 @@ class _CombinedViewState extends State<CombinedView> {
     }
   }
 
+  AppContextMenuEntry? _captureSelectionQuickActions() {
+    final state = _textBookBloc.state;
+    final text = _savedSelectedText.value;
+    final index = _savedSelectedIndex.value;
+    final start = _selectionLineStart;
+    final end = _selectionLineEnd;
+    if (widget.isPreviewMode ||
+        _hasLocalCorrections ||
+        state is! TextBookLoaded ||
+        text == null ||
+        text.trim().isEmpty ||
+        index == null ||
+        start == null ||
+        end == null ||
+        start < 0 ||
+        end < start ||
+        end >= widget.data.length ||
+        index < start ||
+        index > end) {
+      return null;
+    }
+    final snapshot = ReaderSelectionSnapshot(
+      text: text,
+      index: index,
+      lineStart: start,
+      lineEnd: end,
+      source: _sourceSelection,
+      startColumn: _selectionStartColumn,
+    );
+    final source = SourceSelection.resolve(
+      snapshot.source,
+      snapshot.text,
+      snapshot.startColumn,
+    );
+    return buildReaderIconRow(
+      context: context,
+      selection: ReaderMenuSelection(
+        source.text,
+        sourceLines: widget.data,
+        lineStart: start,
+        lineEnd: end,
+      ),
+      book: state.book,
+      paragraphIndex: index,
+      selectedText: text,
+      sourceSelectedText: source.text,
+      onCopy: () => _copyFormattedText(text, false, null, false, snapshot),
+      onAddNote: () => _showNoteEditor(text, index, snapshot),
+      protection: state.protection,
+      includeLink: false,
+    );
+  }
+
   Future<void> _copyFormattedText([
     String? capturedText,
     bool removeNikud = false,
     TextDisplayProfile? profile,
     bool plainTextOnly = false,
+    ReaderSelectionSnapshot? snapshot,
   ]) async {
-    final plainText = capturedText ?? _savedSelectedText.value;
+    final plainText =
+        snapshot?.text ?? capturedText ?? _savedSelectedText.value;
 
     debugPrint('_copyFormattedText called with: "$plainText"');
     debugPrint('_currentSelectedIndex: ${_currentSelectedIndex.value}');
@@ -1834,9 +1892,9 @@ class _CombinedViewState extends State<CombinedView> {
       final textBookState = context.read<TextBookBloc>().state;
       if (textBookState is! TextBookLoaded) return;
 
-      final selectedIndex = _currentSelectedIndex.value;
-      final lineStart = _selectionLineStart;
-      final lineEnd = _selectionLineEnd;
+      final selectedIndex = snapshot?.index ?? _currentSelectedIndex.value;
+      final lineStart = snapshot?.lineStart ?? _selectionLineStart;
+      final lineEnd = snapshot?.lineEnd ?? _selectionLineEnd;
       await copySelectedTextForBook(
         plainText: plainText,
         selectedIndex: selectedIndex,
@@ -1855,7 +1913,7 @@ class _CombinedViewState extends State<CombinedView> {
         removeNikud: removeNikud,
         copyProfile: profile,
         copyTarget: TextTarget.body,
-        source: _sourceSelection,
+        source: snapshot != null ? snapshot.source : _sourceSelection,
         plainTextOnly: plainTextOnly,
       );
     } catch (e) {
@@ -1907,14 +1965,15 @@ class _CombinedViewState extends State<CombinedView> {
   Future<void> _showNoteEditor([
     String? capturedText,
     int? clickedIndex,
+    ReaderSelectionSnapshot? snapshot,
   ]) async {
     final state = _textBookBloc.state;
     if (state is! TextBookLoaded) return;
 
     final source = SourceSelection.resolve(
-      _sourceSelection,
-      capturedText ?? _savedSelectedText.value,
-      _selectionStartColumn,
+      snapshot != null ? snapshot.source : _sourceSelection,
+      snapshot?.text ?? capturedText ?? _savedSelectedText.value,
+      snapshot != null ? snapshot.startColumn : _selectionStartColumn,
     );
     final selectedText = source.text;
     final hasSelection = selectedText?.trim().isNotEmpty == true;
@@ -1922,6 +1981,7 @@ class _CombinedViewState extends State<CombinedView> {
     // בחירה פעילה מקבלת קדימות; בלעדיה משתמשים בשורת הלחיצה,
     // כי האינדקס השמור עשוי להישאר מבחירה קודמת.
     final currentIndex =
+        snapshot?.index ??
         (hasSelection ? _savedSelectedIndex.value : null) ??
         clickedIndex ??
         _savedSelectedIndex.value ??
@@ -2124,7 +2184,7 @@ class _CombinedViewState extends State<CombinedView> {
             // של CopySelectionTextIntent מאתר אותו. מתחתיו הוא בלתי-נראה, ואז
             // רצה העתקת ברירת המחדל של Flutter: בלחיצה בודדת הבחירה מתכווצת
             // ל-plainText ריק, והיא נכתבת ללוח כפריט ריק (issue #674).
-            return SelectionCopyShortcuts(
+            final reader = SelectionCopyShortcuts(
               onCopy: _copyFormattedText,
               child: RtlSelectionShortcuts(
                 child: Listener(
@@ -2154,6 +2214,7 @@ class _CombinedViewState extends State<CombinedView> {
                         trackRtlSelection(plain);
                         // שינוי בחירה זמני בזמן priming — לא לעבד.
                         if (rtlSelectionPriming) return;
+                        _selectionRevision.value++;
                         if (!shouldPersistSelectedText(plain)) {
                           if (_isSelectionPointerDown) {
                             _pendingSelectionClear = true;
@@ -2444,6 +2505,28 @@ class _CombinedViewState extends State<CombinedView> {
                   ),
                 ),
               ),
+            );
+            return ReaderSelectionQuickActions(
+              selectionRevision: _selectionRevision,
+              sourceIdentity: (
+                state.book,
+                widget.data,
+                state.contentVersion,
+                state.bodyDisplayProfile,
+                widget.textSize,
+              ),
+              isSourceCurrent: () {
+                final current = _textBookBloc.state;
+                return current is TextBookLoaded &&
+                    identical(current.book, state.book) &&
+                    identical(current.content, state.content) &&
+                    current.contentVersion == state.contentVersion &&
+                    current.bodyDisplayProfile == state.bodyDisplayProfile;
+              },
+              owner: widget.tab,
+              enabled: !widget.isPreviewMode && !_hasLocalCorrections,
+              captureActions: _captureSelectionQuickActions,
+              child: reader,
             );
           },
         );

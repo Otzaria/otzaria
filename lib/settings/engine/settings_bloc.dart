@@ -77,6 +77,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateFacetFilteringWidth>(_onUpdateFacetFilteringWidth);
     on<UpdateExternalResultsFirst>(_onUpdateExternalResultsFirst);
     on<UpdateCommentaryPaneWidth>(_onUpdateCommentaryPaneWidth);
+    on<UpdateSelectionQuickActions>(_onUpdateSelectionQuickActions);
     on<UpdateCopyWithHeaders>(_onUpdateCopyWithHeaders);
     on<UpdateCopyHeaderFormat>(_onUpdateCopyHeaderFormat);
     on<UpdateLibraryViewMode>(_onUpdateLibraryViewMode);
@@ -216,6 +217,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       facetFilteringWidth: settings['facetFilteringWidth'],
       externalResultsFirst: settings['externalResultsFirst'] ?? false,
       commentaryPaneWidth: settings['commentaryPaneWidth'],
+      selectionQuickActions: settings['selectionQuickActions'] ?? false,
       copyWithHeaders: settings['copyWithHeaders'],
       copyHeaderFormat: settings['copyHeaderFormat'],
       libraryViewMode: settings['libraryViewMode'],
@@ -805,6 +807,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
   ) async {
     await _repository.updateCommentaryPaneWidth(event.commentaryPaneWidth);
     emit(state.copyWith(commentaryPaneWidth: event.commentaryPaneWidth));
+  }
+
+  Future<void> _onUpdateSelectionQuickActions(
+    UpdateSelectionQuickActions event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateSelectionQuickActions(event.enabled);
+    emit(state.copyWith(selectionQuickActions: event.enabled));
   }
 
   Future<void> _onUpdateCopyWithHeaders(

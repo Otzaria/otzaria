@@ -71,6 +71,7 @@ class SettingsRepository {
       'key-calendar-twelve-hour-clock';
   static const String keySelectedCity = 'key-selected-city';
   static const String keyCalendarEvents = 'key-calendar-events';
+  static const String keySelectionQuickActions = 'key-selection-quick-actions';
   static const String keyCopyWithHeaders = 'key-copy-with-headers';
   static const String keyCopyHeaderFormat = 'key-copy-header-format';
   static const String keyIsFullscreen = 'key-is-fullscreen';
@@ -354,6 +355,7 @@ class SettingsRepository {
     keyCalendarTwelveHourClock,
     keySelectedCity,
     keyCalendarEvents,
+    keySelectionQuickActions,
     keyCopyWithHeaders,
     keyCopyHeaderFormat,
     keyIsFullscreen,
@@ -603,6 +605,10 @@ class SettingsRepository {
       'calendarEvents': _settings.getValue<String>(
         keyCalendarEvents,
         defaultValue: '[]',
+      ),
+      'selectionQuickActions': _settings.getValue<bool>(
+        keySelectionQuickActions,
+        defaultValue: false,
       ),
       'copyWithHeaders': _settings.getValue<String>(
         keyCopyWithHeaders,
@@ -1000,6 +1006,10 @@ class SettingsRepository {
 
   Future<void> updateCalendarEvents(String eventsJson) async {
     await _settings.setValue(keyCalendarEvents, eventsJson);
+  }
+
+  Future<void> updateSelectionQuickActions(bool value) async {
+    await _settings.setValue(keySelectionQuickActions, value);
   }
 
   Future<void> updateCopyWithHeaders(String value) async {
@@ -1492,6 +1502,7 @@ class SettingsRepository {
     await _settings.setValue(keyCalendarTwelveHourClock, false);
     await _settings.setValue(keySelectedCity, 'ירושלים');
     await _settings.setValue(keyCalendarEvents, '[]');
+    await _settings.setValue(keySelectionQuickActions, false);
     await _settings.setValue(keyCopyWithHeaders, 'none');
     await _settings.setValue(keyCopyHeaderFormat, 'same_line_after_brackets');
     await _settings.setValue(keyIsFullscreen, false);

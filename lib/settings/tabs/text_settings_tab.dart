@@ -143,8 +143,7 @@ class TextSettingsTab extends StatelessWidget {
     SettingsSearchEntry(
       id: 'text.nikud.display_mode',
       title: 'תצוגת הטקסט',
-      subtitle:
-          'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
+      subtitle: 'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
       tab: SettingsTab.text,
       cardId: 'text.nikud',
       keywords: [
@@ -201,6 +200,14 @@ class TextSettingsTab extends StatelessWidget {
         'מופעל',
         'לא מופעל',
       ],
+    ),
+    SettingsSearchEntry(
+      id: 'text.selection.quick_actions',
+      title: 'פעולות מהירות',
+      subtitle: 'חיפוש, העתקה והערה בסיום בחירה בעכבר בטקסט הראשי',
+      tab: SettingsTab.text,
+      cardId: 'text.selection',
+      keywords: ['בחירה', 'סימון', 'עכבר', 'תפריט', 'העתקה', 'הערה'],
     ),
     SettingsSearchEntry(
       id: 'text.copy.with_headers',
@@ -266,6 +273,8 @@ class TextSettingsTab extends StatelessWidget {
               children: [
                 _buildFontSection(context, settingsState),
                 _buildNikudSection(context, settingsState),
+                if (scope != TextSettingsScope.searchResults)
+                  _buildSelectionSection(context, settingsState),
                 _buildCopySection(context, settingsState),
                 _buildPerBookSection(context, settingsState),
               ],
@@ -477,6 +486,25 @@ class TextSettingsTab extends StatelessWidget {
 
   Widget _buildNikudSection(BuildContext context, SettingsState state) =>
       const TextDisplaySettingsCard();
+
+  Widget _buildSelectionSection(BuildContext context, SettingsState state) =>
+      SettingsCard(
+        cardId: 'text.selection',
+        title: context.settingsText('בחירת טקסט'),
+        children: [
+          SettingsSwitchTile(
+            icon: FluentIcons.cursor_24_regular,
+            title: context.settingsText('פעולות מהירות'),
+            subtitle: context.settingsText(
+              'חיפוש, העתקה והערה בסיום בחירה בעכבר בטקסט הראשי',
+            ),
+            value: state.selectionQuickActions,
+            onChanged: (enabled) => context.read<SettingsBloc>().add(
+              UpdateSelectionQuickActions(enabled),
+            ),
+          ),
+        ],
+      );
 
   Widget _buildCopySection(BuildContext context, SettingsState state) {
     return SettingsCard(

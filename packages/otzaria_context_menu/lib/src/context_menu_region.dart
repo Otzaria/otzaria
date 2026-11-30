@@ -39,6 +39,14 @@ class ContextMenuRegion extends StatefulWidget {
   /// האם לחיצה ארוכה במגע או בעט פותחת את תפריט ההקשר.
   final bool openOnLongPress;
 
+  /// Only the owner opens this menu, for example after a mouse selection.
+  /// No gesture recognizers or keyboard-menu shortcut are installed.
+  final bool manualOnly;
+
+  /// A selection toolbar can dismiss on an outside pointer without consuming
+  /// that pointer, so the same press can begin another selection or native drag.
+  final bool consumeOutsidePointer;
+
   final bool Function(Offset globalPosition)?
   shouldPreserveSelectionOnSecondaryTap;
 
@@ -57,6 +65,8 @@ class ContextMenuRegion extends StatefulWidget {
     this.onHoverEnter,
     this.shouldPreserveSelectionOnSecondaryTap,
     this.openOnLongPress = true,
+    this.manualOnly = false,
+    this.consumeOutsidePointer = true,
   });
 
   @override
@@ -78,6 +88,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
   double? _menuAnchorX;
 
   VoidCallback? _unregisterEscape;
+  VoidCallback? _unregisterOutsidePointer;
   final _swallowedKeys = <LogicalKeyboardKey>{};
   late final _keyboard = _MenuKeyboard(
     isRtl: () => Directionality.of(context) == TextDirection.rtl,
@@ -93,12 +104,19 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
   @override
   void initState() {
     super.initState();
-    _KeyboardMenuOpener.attach(this);
+    if (!widget.manualOnly) _KeyboardMenuOpener.attach(this);
   }
 
   @override
   void didUpdateWidget(ContextMenuRegion oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.manualOnly != widget.manualOnly) {
+      _KeyboardMenuOpener.detach(this);
+      if (!widget.manualOnly) _KeyboardMenuOpener.attach(this);
+    }
+    if (oldWidget.consumeOutsidePointer != widget.consumeOutsidePointer) {
+      _closeContextMenu();
+    }
     if (_isMenuOpen && oldWidget.registerEscape != widget.registerEscape) {
       _unregisterEscape?.call();
       _unregisterEscape = widget.registerEscape(_handleKey);
@@ -216,6 +234,8 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
     final hadOpenMenu = _menuOverlayEntry != null;
     _unregisterEscape?.call();
     _unregisterEscape = null;
+    _unregisterOutsidePointer?.call();
+    _unregisterOutsidePointer = null;
     _submenuControllers.clear();
     _keyboard.reset();
     _KeyboardMenuOpener.holdUntilRelease(_swallowedKeys);
@@ -251,6 +271,16 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
 
   Future<void> openMenuAt(Offset globalPosition) =>
       _openContextMenu(globalPosition);
+
+  void closeMenu() => _closeContextMenu();
+
+  void _handleOutsidePointer(PointerEvent event) {
+    if (!_isActiveWindow || event.viewId != View.of(context).viewId) return;
+    if ((event is PointerDownEvent || event is PointerSignalEvent) &&
+        !_isPointerInsideMenu(event.position)) {
+      _closeContextMenu();
+    }
+  }
 
   double _resolveContextMenuMaxWidth(double overlayWidth) {
     // On very narrow windows, the available viewport takes precedence over
@@ -447,21 +477,23 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
             child: Positioned.fill(
               child: Stack(
                 children: [
-                  GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTap: _closeContextMenu,
-                    child: const SizedBox.expand(),
-                  ),
-                  Listener(
-                    behavior: HitTestBehavior.translucent,
-                    onPointerDown: (event) {
-                      if (_isPointerInsideMenu(event.position)) {
-                        return;
-                      }
-                      _closeContextMenu();
-                    },
-                    child: const SizedBox.expand(),
-                  ),
+                  if (widget.consumeOutsidePointer)
+                    GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTap: _closeContextMenu,
+                      child: const SizedBox.expand(),
+                    ),
+                  if (widget.consumeOutsidePointer)
+                    Listener(
+                      behavior: HitTestBehavior.translucent,
+                      onPointerDown: (event) {
+                        if (_isPointerInsideMenu(event.position)) {
+                          return;
+                        }
+                        _closeContextMenu();
+                      },
+                      child: const SizedBox.expand(),
+                    ),
                   Positioned(
                     left: currentMenuOffset.dx,
                     top: currentMenuOffset.dy,
@@ -517,6 +549,12 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
     setState(() => _isMenuOpen = true);
     overlay.insert(_menuOverlayEntry!);
     _unregisterEscape = widget.registerEscape(_handleKey);
+    if (!widget.consumeOutsidePointer) {
+      final router = GestureBinding.instance.pointerRouter;
+      router.addGlobalRoute(_handleOutsidePointer);
+      _unregisterOutsidePointer = () =>
+          router.removeGlobalRoute(_handleOutsidePointer);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_isMenuOpen) return;
       _repositionContextMenuWithinOverlay(overlayRenderObject.size);
@@ -532,6 +570,7 @@ class ContextMenuRegionState extends State<ContextMenuRegion> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.manualOnly) return widget.child;
     return GestureDetector(
       behavior: HitTestBehavior.deferToChild,
       // לחיצה ארוכה פותחת תפריט הקשר רק במגע/עט; בעכבר/trackpad משתמשים בלחיצה

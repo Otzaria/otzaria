@@ -1,0 +1,107 @@
+{
+  "historical_base": "2bdd22a97b7467c426fc98032b8406b62ede06e9",
+  "historical_source_sha256": {
+    "lib/settings/engine/settings_bloc.dart": "84172e30f4f8d1c0af0d4bdeaf3778a6e6a52cd8168dc7858885bfc7460e1370",
+    "lib/settings/engine/settings_event.dart": "630668c232d434f24e6db217423a541122025eca483589003e13f53c17019137",
+    "lib/settings/engine/settings_repository.dart": "9bb8f10a73efeaeeb8794c9a5b733e1e889818a491f78a59a9af4a7e8d14a248",
+    "lib/settings/engine/settings_state.dart": "72b5de51f410586330dc7a17d061c6489ce8984d43942e39152d5a0c6db78a53",
+    "lib/settings/l10n/settings_catalogs.g.dart": "b35e6c50ea538435c2230306ca902f08828dff051086aafbbcf86f5244cfc2a8",
+    "lib/settings/l10n/settings_en.arb": "4ec39301e95f97cd686d7c6a19886561a300eacae7642871131a7b8673b3da85",
+    "lib/settings/tabs/text_settings_tab.dart": "ca52f3b76fa382b66ab75d7beb548b9b4a587c3ea5cd1d089afab3b521d2acb0",
+    "lib/text_book/utils/reader_menu_entries.dart": "825882ae219e04eb860175ab50e0c99db93f33c38a0e3981a32340aa9610e003",
+    "lib/text_book/view/combined_view/combined_book_screen.dart": "c3a1b6b9b931bbbd439181970a0c29208455429664dfc9329bc5c787adefa703",
+    "lib/text_book/view/page_shape/simple_text_viewer.dart": "1015c30c9e0eafc5f7249b8bec4b706f0de426dcf50e47f2fd811b4d1627a053",
+    "packages/otzaria_context_menu/lib/src/context_menu_region.dart": "a2bbcc53cd260a6580d8c55d2208999855bf2bdff880699abcdca0cc56bb9c56"
+  },
+  "final_source_and_test_sha256": {
+    "lib/settings/engine/settings_bloc.dart": "9dd05634355ea29b09f7b5c3d2afe66c9a4e3fa0651387abd020dead71d1b499",
+    "lib/settings/engine/settings_event.dart": "4faad8c13d3a8ba85d5208426d339d9d072faa380cd07d879139699dbab42a33",
+    "lib/settings/engine/settings_repository.dart": "083713518408756b104d6d719924680d97247dda79691d4f4de2b4035635128b",
+    "lib/settings/engine/settings_state.dart": "add948891b7d724efbdde318c6a4b303f71c1ba4741eeba6e8d85cd75c4e7c1f",
+    "lib/settings/l10n/settings_catalogs.g.dart": "9e0d24d122b238e82d3b62840c12d3875a27e34451d0500f662d1d875383ea89",
+    "lib/settings/l10n/settings_en.arb": "c924c211bd6c20a1f2f9ffe05c285e689d234a6ebbd7bb831a6f57570c449f6a",
+    "lib/settings/tabs/text_settings_tab.dart": "147e54be32c7f6818921cb4c67469c282363a7d932654ebc5e187c48e81db74a",
+    "lib/text_book/utils/reader_menu_entries.dart": "5986be308435fb21a1f43f1f5d492d58152671ed1cfa416afff5c0564c1a2616",
+    "lib/text_book/view/combined_view/combined_book_screen.dart": "5c581368ac6e44179f3cdda03ab2aec36cfdab080b006f724104f46bc85aefae",
+    "lib/text_book/view/page_shape/simple_text_viewer.dart": "43d1b7f479a058cf6c38f2375ecbeadfc35fb507b402416b8bd26bef9d5ae33a",
+    "lib/text_book/view/selection/reader_selection_quick_actions.dart": "a8417f6073341b5a08174fa83fa965a3e7d8c5b2a77cbb140af7e52129551f9a",
+    "packages/otzaria_context_menu/lib/src/context_menu_region.dart": "450704bc53266d2c53e4ae89ff744218e31bbe4a49ea8ad42b87877a92a2d3d3",
+    "packages/otzaria_context_menu/test/manual_selection_menu_test.dart": "f344e2281795961f2542cbc132738b4f9f9aa9690ce29de33b7596df35c14bf1",
+    "test/settings/selection_quick_actions_settings_test.dart": "af8b0c6c94d8fed4ed38afe06f6e04ea192ad32323f4ca4f74029925b4056c96",
+    "test/settings/text_settings_scope_test.dart": "bce6d8172e5ffe9763d8225b67983521322f6cc9c14113ea651e43eeee4eca93",
+    "test/text_book/view/selection/reader_selection_quick_actions_test.dart": "bd6dbb3100438bcfac02460a9d3b5aad65d2bb242ac0be71530fb4f4e2711c01"
+  },
+  "png_sha256": {
+    "after-combined-dark-1000.png": "2cb22a0f93f42ed7f0d6bcbd861f933f01ef58786975573646e641799b541e0b",
+    "after-combined-dark-360.png": "07da502f831209fedfd075fe370c8ee76e80ea807e3a04810218e812615b72cf",
+    "after-combined-light-1000.png": "8207a5e33a4a27ced50eef9466d211c62343dc181834174c70674f0d1dd5d4aa",
+    "after-combined-light-360.png": "375a40e3ab8e7681cf9c25f9176b0a46d831be3f80e9f0ab7d8aaef552429fc8",
+    "after-combined-white-1000.png": "7647e81d911419e7f5ad03132672dd4125ccf7e7e7fee8118c4367e9f715183e",
+    "after-combined-white-360.png": "95e2ea3c3b00104964e6c0c1009db237dcf6fa818ac28aaab08575c5a27daec0",
+    "after-page-dark-1000.png": "e82e8414e5c33a326a5f5952e2547e2f303b3809f0e536871cdc8c11175f9476",
+    "after-page-dark-360.png": "991606880a821e6225a8a94d061856204673e0dd33c6a87bd5f8a865963b4a57",
+    "after-page-light-1000.png": "80d207b64e425ca5a7d7949383786db714c7b6a15a0944314ca458cd5170e626",
+    "after-page-light-360.png": "28e32c88cdc4833e1f015537fbaac7d1540fde6a238afa75c0cf88dabe7233bb",
+    "after-page-white-1000.png": "76e4c02d8b85b3d5d20aa1ad715a6fd0ebe902ca104304773504ac216e0a6a84",
+    "after-page-white-360.png": "8f39da06b7f811c9f12f8807e1a0363924c45b3226c33f908de115456fcaa9fa",
+    "after-settings-dark-1000.png": "1a2493c14910d450df3484dd8b726cf180b96f4e474b500ab445d4c19b721092",
+    "after-settings-dark-360.png": "69b02f02a758db82b4bee51f252f3d7ef5e726d3f81746f81570201230a53854",
+    "after-settings-light-1000.png": "f47be042ff77898761c1f5e19f897e7d3f83c5786a18e12bd44b0481cfa55596",
+    "after-settings-light-360.png": "4d922cec25004c18832b0be608d0b8b1a21e8c63f98062efc34cbed0f8517e08",
+    "after-settings-white-1000.png": "1c3a2211f4ffa3b0692e609b577778dcf1106e61c94655e27ab5ecbed488f8b1",
+    "after-settings-white-360.png": "795d84a571a3892261b2b30b25cf8adfb9f978f6e267cb162815eca39afb5da3",
+    "before-combined-dark-1000.png": "288722dbacd9c970c3aa4e69f300798c6ac055f784ab579ef25a241f4fd6e1f0",
+    "before-combined-dark-360.png": "4ddaba3b09ef325a3aa74c5fa1274d43f20769101c6bfb8641227284be506afc",
+    "before-combined-light-1000.png": "9bc7558b2488e57c8b2d8f4655f0c1842ec484aa3565b9d80e83cb970af9f60f",
+    "before-combined-light-360.png": "ef2f682497e4a3263a152540ee61f5f7a9c9b2ea72edee315fd8661beedb4b06",
+    "before-combined-white-1000.png": "648f6994488ede498addea6cf113de37a28426b1efe4c2523ec4cd1aa5341d4e",
+    "before-combined-white-360.png": "ba85ff1b902eaaa9bf7b3efd32f121dae21138cb6b78f897cb8e400f66b16fc5",
+    "before-page-dark-1000.png": "94a0c05ec530f2515c4179860a7cd00f4ced9faf17f715e90b83d6d238a7534d",
+    "before-page-dark-360.png": "03ea907ce6c67509fb544a9e63a481edd67ef5ab97828bf2397c7b43a263a55c",
+    "before-page-light-1000.png": "6a28f1970dbb960c7411cd3e72eec08cb1458979cc3045a026e696712dfc91c2",
+    "before-page-light-360.png": "742edbe8607d8e66af2d4ecc9b96ae3741c1eaba0d8ba78ef0036db19c1f5a0a",
+    "before-page-white-1000.png": "8eabfc793487a6bcb29f8f32e09527ac991d6870a943916a755acb892ff5d139",
+    "before-page-white-360.png": "5bfd4b70edbcc587810b308815af107d7439398b2718465a6e1c5fa40c521b14",
+    "before-settings-dark-1000.png": "0c583c13b375052f096b281372e8e1337b194f4013d4cba82f8a411afb09af6c",
+    "before-settings-dark-360.png": "384cdbded26efee4368599fb57af4c3f7bf92db076ba318e13fb7f9ee724dfd2",
+    "before-settings-light-1000.png": "7c4fc882e75360a2a4deefd21fd8d130d5d2ad831cc06ef5227680de4074c2e1",
+    "before-settings-light-360.png": "cf903741dd23266c2c10a08b44d0ecc76a7333a6a1017438c38be2e6c6402b77",
+    "before-settings-white-1000.png": "bad58bda972f8084d54202b2dec2e9359b6cc611ec67dd37ce8d7b2e1dbcacca",
+    "before-settings-white-360.png": "1fdb13d75ab1140fc3b788e50b5441845156642d79538eafe9b711e3250ee85c"
+  },
+  "scenario": "Real reader mouse selection and text settings copy-card anchor",
+  "platform": "Flutter widgets on macOS, TargetPlatform.windows",
+  "viewports": [
+    "360x900",
+    "1000x900"
+  ],
+  "themes": [
+    "light blue",
+    "dark blue",
+    "white"
+  ],
+  "text_scale": 1.3,
+  "rtl": true,
+  "real_fonts": true,
+  "debug_banner": false,
+  "debug_disable_shadows": false,
+  "historical_before_capture": {
+    "passed": 18,
+    "exit": 0,
+    "source_restoration_verified": true
+  },
+  "reader_after_capture": {
+    "passed": 12,
+    "exit": 0,
+    "sources_unchanged_after_capture": true
+  },
+  "final_settings_after_capture": {
+    "passed": 6,
+    "exit": 0,
+    "label": "פעולות מהירות"
+  },
+  "limitations": [
+    "Actual Flutter reader/settings widgets with short fixture books; not a live full-app screenshot.",
+    "Windows behavior simulated with TargetPlatform.windows on macOS."
+  ]
+}

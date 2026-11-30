@@ -293,6 +293,15 @@ class UpdateCommentaryPaneWidth extends SettingsEvent {
   List<Object?> get props => [commentaryPaneWidth];
 }
 
+class UpdateSelectionQuickActions extends SettingsEvent {
+  final bool enabled;
+
+  const UpdateSelectionQuickActions(this.enabled);
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
 class UpdateCopyWithHeaders extends SettingsEvent {
   final String copyWithHeaders;
 

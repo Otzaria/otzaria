@@ -69,6 +69,7 @@ class SettingsState extends Equatable {
   /// (בראש הרשימה והעץ), false — מאוחרות (בסופם; ברירת המחדל).
   final bool externalResultsFirst;
   final double commentaryPaneWidth;
+  final bool selectionQuickActions;
   final String copyWithHeaders;
   final String copyHeaderFormat;
   final String libraryViewMode;
@@ -182,6 +183,7 @@ class SettingsState extends Equatable {
     required this.facetFilteringWidth,
     required this.externalResultsFirst,
     required this.commentaryPaneWidth,
+    this.selectionQuickActions = false,
     required this.copyWithHeaders,
     required this.copyHeaderFormat,
     required this.libraryViewMode,
@@ -256,6 +258,7 @@ class SettingsState extends Equatable {
       facetFilteringWidth: 235,
       externalResultsFirst: false,
       commentaryPaneWidth: 400,
+      selectionQuickActions: false,
       copyWithHeaders: 'none',
       copyHeaderFormat: 'same_line_after_brackets',
       libraryViewMode: 'grid',
@@ -309,6 +312,7 @@ class SettingsState extends Equatable {
     double? facetFilteringWidth,
     bool? externalResultsFirst,
     double? commentaryPaneWidth,
+    bool? selectionQuickActions,
     String? copyWithHeaders,
     String? copyHeaderFormat,
     String? libraryViewMode,
@@ -402,6 +406,8 @@ class SettingsState extends Equatable {
       facetFilteringWidth: facetFilteringWidth ?? this.facetFilteringWidth,
       externalResultsFirst: externalResultsFirst ?? this.externalResultsFirst,
       commentaryPaneWidth: commentaryPaneWidth ?? this.commentaryPaneWidth,
+      selectionQuickActions:
+          selectionQuickActions ?? this.selectionQuickActions,
       copyWithHeaders: copyWithHeaders ?? this.copyWithHeaders,
       copyHeaderFormat: copyHeaderFormat ?? this.copyHeaderFormat,
       libraryViewMode: libraryViewMode ?? this.libraryViewMode,
@@ -508,6 +514,7 @@ class SettingsState extends Equatable {
     facetFilteringWidth,
     externalResultsFirst,
     commentaryPaneWidth,
+    selectionQuickActions,
     copyWithHeaders,
     copyHeaderFormat,
     libraryViewMode,

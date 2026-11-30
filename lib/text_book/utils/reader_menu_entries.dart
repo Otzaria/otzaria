@@ -174,6 +174,7 @@ AppContextMenuEntry buildReaderIconRow({
   required VoidCallback onCopy,
   required VoidCallback onAddNote,
   BookProtection protection = BookProtection.none,
+  bool includeLink = true,
 }) {
   final bookId = book.id;
   return AppContextMenuEntry.iconRow([
@@ -193,7 +194,7 @@ AppContextMenuEntry buildReaderIconRow({
       icon: FluentIcons.note_add_24_regular,
       onTap: onAddNote,
     ),
-    if (bookId != null)
+    if (includeLink && bookId != null)
       AppContextMenuIconAction(
         label: 'קישור',
         icon: OtzariaIcons.link_24_regular,
