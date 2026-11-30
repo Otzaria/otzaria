@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-30 03:45:16 UTC",
+  "as_of_utc": "2026-11-30 03:56:17 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "GitHub APIs and CI available; local executor unavailable since2026-11-30~03:16UTC, no repeated probes",
   "managed_prs": [
@@ -11087,24 +11087,15 @@
       "support_files": 28,
       "support_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
       "latest_ci_observation": {
-        "as_of": "2026-11-30 03:47:40 UTC",
+        "as_of": "2026-11-30 03:52:39 UTC",
         "n": 6378,
         "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
-        "draft": true,
         "total": 14,
         "counts": {
-          "success": 8,
-          "in_progress": 4,
-          "queued": 2
+          "success": 11,
+          "in_progress": 3
         },
         "remaining": [
-          {
-            "id": 46347408078,
-            "name": "Flutter Tests",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          },
           {
             "id": 46347407994,
             "name": "Installed plugin resource scenario",
@@ -11122,20 +11113,6 @@
           {
             "id": 46347407840,
             "name": "Apple native smoke (WebView and installed PDF)",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46347407833,
-            "name": "Signing Guard",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46347407815,
-            "name": "Performance probe tools",
             "status": "in_progress",
             "conclusion": null,
             "attempt": 1
@@ -11172,6 +11149,25 @@
           "failures": "6 jobs shared b.heRef signature:8Windows and269unique shard cases failed again under built-in retry",
           "no_fixture_changes": true
         }
+      },
+      "feature_execution_latest": {
+        "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+        "workflow": 46347408078,
+        "job": 141612906435,
+        "attempt": 1,
+        "total": 49,
+        "original_cases": 35,
+        "new_schema_regressions": 14,
+        "result": "All49passed",
+        "historical_failures_rechecked": {
+          "linux_unique_cases": 269,
+          "windows_cases": 8,
+          "result": "All names matched passing current jobs; no missing or failed blocks and no b.heRef errors",
+          "limit": "Platform case counts separate, not277unique cases"
+        },
+        "source": "Worker A actual current logs and independent name matching",
+        "evidence_commit_prefix": "43e95c14",
+        "evidence_path": "docs/issue-evidence/batch-20261129/worker-a-4991-schema-ci.json"
       }
     },
     {
@@ -11325,43 +11321,20 @@
       },
       "review": "A service/readers and C parser/bridge clean",
       "latest_ci_observation": {
-        "as_of": "2026-11-30 03:47:40 UTC",
+        "as_of": "2026-11-30 03:52:39 UTC",
         "n": 6380,
         "head": "4bf0a68d38183b833c0c1bb885d095a0aab75069",
-        "draft": true,
         "total": 17,
         "counts": {
           "skipped": 1,
-          "success": 12,
-          "in_progress": 3,
-          "queued": 1
+          "success": 15,
+          "in_progress": 1
         },
         "remaining": [
-          {
-            "id": 46346734534,
-            "name": "Installed plugin resource scenario (Linux WPE)",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 2
-          },
           {
             "id": 46346734521,
             "name": "Apple native smoke (WebView and installed PDF)",
             "status": "in_progress",
-            "conclusion": null,
-            "attempt": 2
-          },
-          {
-            "id": 46346734424,
-            "name": "Installed plugin resource scenario",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 2
-          },
-          {
-            "id": 46346734234,
-            "name": "Signing Guard",
-            "status": "queued",
             "conclusion": null,
             "attempt": 2
           }
@@ -11436,15 +11409,87 @@
         "manual_rerun": false
       },
       "latest_ci_observation": {
+        "as_of": "2026-11-30 03:52:39 UTC",
+        "n": 6381,
         "head": "a5767322968214b834f6066596054d13320d43da",
-        "status": "Current a576 head not yet audited by root"
+        "total": 13,
+        "counts": {
+          "success": 4,
+          "queued": 5,
+          "in_progress": 4
+        },
+        "remaining": [
+          {
+            "id": 46349291633,
+            "name": "Signing Real Artifacts Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46349291593,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46349291584,
+            "name": "Signing Guard",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46349291552,
+            "name": "Signing Native Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46349291548,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46349291502,
+            "name": "Installed plugin resource scenario",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46349291497,
+            "name": "Performance probe tools",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46349291489,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46349291464,
+            "name": "Flutter Tests",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          }
+        ]
       },
       "latest_failure": {
-        "head": "a4b114f6b8ca2c2fb9d1e2ad78eeb1707fb0369b",
-        "analyze_job": 141611083095,
-        "error": "Two use_null_aware_elements lint findings in fixture cleanup lines237–238",
-        "remaining_attribution": "Worker A comparing4Windows/WPE jobs before one combined update",
-        "local_execution": false
+        "head": "a5767322968214b834f6066596054d13320d43da",
+        "job": 141619807564,
+        "step": "Check shared catalog fixture formatting",
+        "classification": "Actual format enforcement found required changes; Analyze skipped",
+        "resolution": "Worker A applying formatter-emitted diff; current gate already prints diff, no weakening/newgate needed"
       },
       "repair": {
         "head": "cee84307a27aae5114b6bb2ce8ec9edbb8f0a86d",
@@ -19600,8 +19645,7 @@
       "persistence": "Same progress_by_id key, versioned record with chapter snapshot, lineIDmarks, dates andposition in one write+flush; preserve unknownversions rather than interpreting as indexes",
       "review_support": "C completed source reviews for3195 andForDB4991; no compiler whileBslotactive",
       "tests_prepared_approx": 18,
-      "validation": "Not yet analyzed or executed",
-      "tests_prepared": 29,
+      "validation": "No current rebuilt tests executed; do not count lost old test bodies as present code",
       "tests_executed": false,
       "checkpoint_commit": "127416a6687c97bf68ee7acb00e577e49247aeea",
       "checkpoint_path": "docs/issue-evidence/batch-20261129/worker-c-20261130-runtime-checkpoint.json",
@@ -19615,7 +19659,9 @@
       "new_implementation_scope": "Model/storage implemented anew explicitly, distinct from2exact restored files",
       "review": "B persistence protocol clean; provider/lifecycle guards underreview",
       "latest_wip": "25af88b3d23a22ca0a23c38f3fb48211ea8810ee",
-      "local_execution": false
+      "local_execution": false,
+      "historical_pre_outage_test_cases_written": 29,
+      "current_reimplementation_test_count": "Pending"
     },
     "worker_a_shared_cache_ci": {
       "priority": "After6371Ready, before6351 validation",
