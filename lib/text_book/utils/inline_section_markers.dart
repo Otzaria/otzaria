@@ -135,17 +135,26 @@ String _normalizedPrefix(String line, int length) {
 /// כותרות הנושא להזרקה, לפי שורת העוגן שלהן. [rows] ממוינות לפי שורה ורמה;
 /// [lineAt] מחזיר את תוכן השורה, או null מחוץ לספר; נקרא רק לשורות שהבדיקה
 /// מגיעה אליהן, כדי שקורא עצל יפענח מעט שורות.
+///
+/// כותרת אינה עולה אל שורה שרשומה אחרת מעוגנת בה (גם רשומה גלויה שלא
+/// הוזרקה): שם מתחילה הרשומה הקודמת — לרוב ההורה ("פרק א" מעל "משנה א").
 Map<int, List<String>> buildSectionHeadings(
   Iterable<({int lineIndex, String label})> rows,
   String? Function(int lineIndex) lineAt,
 ) {
+  final anchoredLines = {for (final row in rows) row.lineIndex};
   final headings = <int, List<String>>{};
   for (final row in rows) {
     final label = cleanSectionHeadingLabel(row.label);
     if (label.isEmpty) continue;
     String? above(int offset) => lineAt(row.lineIndex - offset);
     if (isSectionHeadingVisible(label, [0, 1, 2].map(above))) continue;
-    final anchor = row.lineIndex - sectionHeadingLinesAbove([1, 2].map(above));
+    final liftable = const [
+      1,
+      2,
+    ].takeWhile((offset) => !anchoredLines.contains(row.lineIndex - offset));
+    final anchor =
+        row.lineIndex - sectionHeadingLinesAbove(liftable.map(above));
     headings.putIfAbsent(anchor, () => []).add(label);
   }
   return headings;

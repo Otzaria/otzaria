@@ -183,6 +183,30 @@ void main() {
       expect(headings, isEmpty);
       expect(read, [10]);
     });
+
+    const yachinLines = ['<h2>פרק א</h2>', '<h3>אות א</h3>', 'תוכן הפירוש'];
+    String? yachinLineAt(int i) =>
+        i >= 0 && i < yachinLines.length ? yachinLines[i] : null;
+
+    test('כותרת בת אינה עולה מעל שורת ההורה (תפארת ישראל, issue #5791)', () {
+      final headings = buildSectionHeadings([
+        (lineIndex: 0, label: 'פרק א'),
+        (lineIndex: 2, label: 'משנה א'),
+      ], yachinLineAt);
+      // מוזרקת לפני שורה 1: פרק א ← משנה א ← אות א ← תוכן.
+      expect(headings, {
+        1: ['משנה א'],
+      });
+    });
+
+    test('בלי רשומה מעוגנת מעליה — עולה מעל רצף הכותרות', () {
+      final headings = buildSectionHeadings([
+        (lineIndex: 2, label: 'משנה א'),
+      ], yachinLineAt);
+      expect(headings, {
+        0: ['משנה א'],
+      });
+    });
   });
 
   group('parashaHeadingLabel', () {
