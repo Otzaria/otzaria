@@ -36,6 +36,10 @@ class AppColorSwatch extends StatefulWidget {
   /// קוטר העיגול הנראה. סביבו ריפוד, כך ששטח הלחיצה הוא [hitSize].
   static const double diameter = 40;
 
+  /// עובי טבעת הבחירה: דקה מ-[AppTokens.borderThick] (3), כך שהוי והעיגול
+  /// נשארים בולטים בלי למלא את העיגול.
+  static const double _selectedBorderWidth = 2;
+
   /// שטח הלחיצה של עיגול אחד (עיגול וריפוד).
   static const double hitSize = 48;
 
@@ -54,7 +58,7 @@ class _AppColorSwatchState extends State<AppColorSwatch> {
     final border = _focused
         ? Border.all(color: cs.primary, width: AppTokens.borderThick)
         : widget.selected
-        ? Border.all(color: cs.onSurface, width: AppTokens.borderThick)
+        ? Border.all(color: cs.onSurface, width: AppColorSwatch._selectedBorderWidth)
         : Border.all(color: cs.outline);
     const padding = (AppColorSwatch.hitSize - AppColorSwatch.diameter) / 2;
     return Semantics(
