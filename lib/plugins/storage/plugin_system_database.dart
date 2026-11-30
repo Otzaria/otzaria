@@ -55,6 +55,7 @@ class PluginSystemDatabase {
 
   Database? _database;
   Future<Database>? _opening;
+  Future<void>? _closingInBackground;
   String? _storageMoveRequestId;
   Completer<void>? _storageMoveReleased;
   Completer<void>? _storageMoveWritesReleased;
@@ -74,6 +75,11 @@ class PluginSystemDatabase {
     while (true) {
       final released = _storageMoveReleased;
       if (released != null) await released.future;
+      // פתיחה בזמן המיזוג ברקע הייתה מחזיקה את הקובץ אחרי שהסגירה הסתיימה.
+      if (_closingInBackground case final closing?) {
+        await closing;
+        continue;
+      }
       if (_database != null) return _database!;
 
       final opening = _opening ??= _initDatabase();
@@ -1556,9 +1562,20 @@ class PluginSystemDatabase {
       }
     }
     final db = _database;
-    if (db != null) closeWithCheckpoint(db);
+    final dbPath = _dbPath;
     _database = null;
     _installedPlugins = null;
+    if (db == null) return;
+    if (dbPath == null) return closeWithCheckpoint(db);
+    final closing = _closingInBackground = closeWithCheckpointInBackground(
+      db,
+      dbPath,
+    );
+    try {
+      await closing;
+    } finally {
+      if (identical(_closingInBackground, closing)) _closingInBackground = null;
+    }
   }
 
   Future<void> lockForStorageMove(String requestId) async {
@@ -1605,6 +1622,7 @@ class PluginSystemDatabase {
     _database = null;
     _installedPlugins = null;
     _opening = null;
+    _closingInBackground = null;
     _storageMoveRequestId = null;
     _storageMoveReleased = null;
     _storageMoveWritesReleased = null;

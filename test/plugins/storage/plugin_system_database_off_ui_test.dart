@@ -133,6 +133,26 @@ void main() {
     });
   });
 
+  test('סגירה אינה חוסמת כשכותב אחר מחזיק את המסד (#6395)', () async {
+    await db.database;
+    late Future<void> reopened;
+    await whileLocked(() async {
+      final closing = db.close();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(db.openDatabase, isNull);
+      // בקשה בזמן המיזוג ממתינה לסופו ולא פותחת את הקובץ מחדש באמצע.
+      reopened = db.getInstalledPlugin('p1').then((p) {
+        expect(p, isNotNull);
+      });
+      await closing;
+    });
+
+    final wal = File('$dbPath-wal');
+    expect(!wal.existsSync() || wal.lengthSync() == 0, isTrue);
+    await reopened;
+    expect(db.openDatabase, isNotNull);
+  });
+
   test('קריאה אחרי כתיבה שבתור רואה אותה, וכתיבה אחרי מחיקה נשמרת', () async {
     unawaited(
       db.publishRecord('p1', 'calendar.event', 'global', 'e2', '{}', null),
