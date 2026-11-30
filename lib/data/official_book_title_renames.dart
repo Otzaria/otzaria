@@ -726,10 +726,16 @@ const officialBookTitleRenames = <String, ({int id, String title})>{
   "תוספות רי\"ד על קידושין": (id: 2129, title: "תוספות הרי\"ד על קידושין"),
   "תוספות רי\"ד על מועד קטן": (id: 2130, title: "תוספות הרי\"ד על מועד קטן"),
   "חידושי רמב״ן על כתובות": (id: 7418, title: "חידושי הרמב״ן על כתובות"),
+
+  // כללים קיימים שמופעלים גם על יבוא מאוחר במחולל המתוקן (#6234).
+  // המיפוי הוותיק מ"שות אהל משה" נשמר כדי לתמוך גם בקטלוג הביניים.
+  "אהל משה": (id: 6995, title: "אהל משה (על משנה תורה)"),
+  "אהל משה (הורוביץ) חלק א": (id: 8391, title: "אהל משה (על הש\"ס)"),
+  "שו״ת אהל משה": (id: 6356, title: "שו\"ת אהל משה (קרינס)"),
 };
 
 /// Increment when the rename map changes so previously checked notes are revisited.
-const officialBookTitleRenamesRevision = 3;
+const officialBookTitleRenamesRevision = 4;
 
 /// Matches only recorded steps for the same official book ID. Intermediate
 /// titles remain valid while an installed catalog has not reached the last step.

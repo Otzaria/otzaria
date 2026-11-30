@@ -485,9 +485,22 @@ void main() {
           oldTitle: 'חידושי רמב״ן על כתובות',
           title: 'חידושי הרמב״ן על כתובות',
         ),
+        (id: 6995, oldTitle: 'אהל משה', title: 'אהל משה (על משנה תורה)'),
+        (
+          id: 8391,
+          oldTitle: 'אהל משה (הורוביץ) חלק א',
+          title: 'אהל משה (על הש"ס)',
+        ),
+        (
+          id: 6356,
+          oldTitle: 'שו״ת אהל משה',
+          title: 'שו"ת אהל משה (קרינס)',
+        ),
+        (id: 6356, oldTitle: 'שות אהל משה', title: 'שו"ת אהל משה (קרינס)'),
+        (id: 6356, oldTitle: 'שות אהל משה', title: 'שו״ת אהל משה'),
       ]) {
         test(
-          'שם סדרה שמור פותח רק את הספר הרשמי המאומת (#6234): ${rename.oldTitle}',
+          'שם סדרה שמור פותח רק את הספר הרשמי המאומת (#6234): ${rename.oldTitle} → ${rename.title}',
           () async {
             await insertBookFor(repo: seforimRepo, title: rename.title);
             expect(await resolvedTitle(rename.oldTitle), isNull);

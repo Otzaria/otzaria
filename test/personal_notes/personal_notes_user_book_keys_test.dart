@@ -6,6 +6,7 @@ import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
+import 'package:otzaria/data/official_book_title_renames.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
@@ -330,9 +331,22 @@ void main() {
         oldTitle: 'חידושי רמב״ן על כתובות',
         title: 'חידושי הרמב״ן על כתובות',
       ),
+      (id: 6995, oldTitle: 'אהל משה', title: 'אהל משה (על משנה תורה)'),
+      (
+        id: 8391,
+        oldTitle: 'אהל משה (הורוביץ) חלק א',
+        title: 'אהל משה (על הש"ס)',
+      ),
+      (
+        id: 6356,
+        oldTitle: 'שו״ת אהל משה',
+        title: 'שו"ת אהל משה (קרינס)',
+      ),
+      (id: 6356, oldTitle: 'שות אהל משה', title: 'שו"ת אהל משה (קרינס)'),
+      (id: 6356, oldTitle: 'שות אהל משה', title: 'שו״ת אהל משה'),
     ]) {
       test(
-        'הערות ישנות וחדשות נשמרות יחד בלי כפילות: ${rename.oldTitle}',
+        'הערות ישנות וחדשות נשמרות יחד בלי כפילות: ${rename.oldTitle} → ${rename.title}',
         () async {
           final old = _note('old', rename.oldTitle, 7, 'שורה ישנה').copyWith(
             endLineNumber: 8,
@@ -373,6 +387,178 @@ void main() {
         },
       );
     }
+
+    for (final rename in [
+      (id: 6995, oldTitle: 'אהל משה', title: 'אהל משה (על משנה תורה)'),
+      (
+        id: 8391,
+        oldTitle: 'אהל משה (הורוביץ) חלק א',
+        title: 'אהל משה (על הש"ס)',
+      ),
+      (
+        id: 6356,
+        oldTitle: 'שו״ת אהל משה',
+        title: 'שו"ת אהל משה (קרינס)',
+      ),
+    ]) {
+      test(
+        'הפעלת כלל קיים אחרי יבוא: אפליקציה לפני קטלוג ${rename.id}',
+        () async {
+          final note = _note('waiting', rename.oldTitle, 1, 'שורה');
+          await database.insertNote(note);
+          final service = migration(catalogVersion: '42');
+
+          await service.assignPending(
+            _library([TextBook(id: rename.id, title: rename.oldTitle)]),
+          );
+          expect(await idsUnder(rename.oldTitle), {'waiting'});
+          expect(await database.metaValue('renamed_titles_checked'), isNull);
+
+          await service.assignPending(
+            _library([TextBook(id: rename.id, title: rename.title)]),
+          );
+          expect(await idsUnder(rename.oldTitle), isEmpty);
+          expect((await database.loadNotes(rename.title)).single.toJson(), {
+            ...note.toJson(),
+            'bookId': rename.title,
+          });
+        },
+      );
+
+      test(
+        'הפעלת כלל קיים אחרי יבוא: קטלוג לפני אפליקציה ${rename.id}',
+        () async {
+          await database.insertNote(
+            _note('waiting', rename.oldTitle, 1, 'שורה'),
+          );
+          await database.setMetaValue(
+            'renamed_titles_checked',
+            '42|${await database.userBookKeysGeneration()}|3',
+          );
+          final library = _library([
+            TextBook(id: rename.id, title: rename.title),
+          ]);
+          final service = migration(catalogVersion: '42');
+
+          await service.assignPending(library);
+          expect(await idsUnder(rename.oldTitle), isEmpty);
+          expect(await idsUnder(rename.title), {'waiting'});
+          await service.assignPending(library);
+          expect(await idsUnder(rename.title), {'waiting'});
+        },
+      );
+    }
+
+    test('שרשרת 6356 שומרת הערות משלושת השמות לאורך הקטלוגים', () async {
+      const oldTitle = 'שות אהל משה';
+      const intermediateTitle = 'שו״ת אהל משה';
+      const finalTitle = 'שו"ת אהל משה (קרינס)';
+      final original = [
+        _note('old', oldTitle, 1, 'שורה ישנה'),
+        _note('intermediate', intermediateTitle, 2, 'שורת ביניים'),
+        _note('final', finalTitle, 3, 'שורה חדשה'),
+      ];
+      for (final note in original) {
+        await database.insertNote(note);
+      }
+      final service = migration(catalogVersion: '42');
+
+      await service.assignPending(
+        _library([TextBook(id: 6356, title: oldTitle)]),
+      );
+      expect(await idsUnder(oldTitle), {'old'});
+      expect(await idsUnder(intermediateTitle), {'intermediate'});
+      expect(await idsUnder(finalTitle), {'final'});
+      expect(await database.metaValue('renamed_titles_checked'), isNull);
+
+      await service.assignPending(
+        _library([TextBook(id: 6356, title: intermediateTitle)]),
+      );
+      expect(await idsUnder(oldTitle), isEmpty);
+      expect(await idsUnder(intermediateTitle), {'old', 'intermediate'});
+      expect(await database.metaValue('renamed_titles_checked'), isNull);
+
+      final library = _library([TextBook(id: 6356, title: finalTitle)]);
+      await service.assignPending(library);
+      expect(await idsUnder(intermediateTitle), isEmpty);
+      final merged = await database.loadNotes(finalTitle);
+      expect(
+        {for (final note in merged) note.id: note.toJson()},
+        {
+          for (final note in original)
+            note.id: {...note.toJson(), 'bookId': finalTitle},
+        },
+      );
+      final moves = (await database.database)
+          .select(
+            'SELECT from_key, to_key, note_ids FROM personal_notes_key_moves',
+          )
+          .map((row) => [...row.values])
+          .toList();
+
+      await service.assignPending(library);
+      await database.setUserBookKeysPending(true);
+      await service.assignPending(library);
+      expect(await database.loadNotes(finalTitle), merged);
+      expect(
+        (await database.database)
+            .select(
+              'SELECT from_key, to_key, note_ids FROM personal_notes_key_moves',
+            )
+            .map((row) => [...row.values]),
+        moves,
+      );
+    });
+
+    test('שרשרת 6356 עם הערה מוקדמת בלבד אינה מסיימת בקטלוג ביניים', () async {
+      const oldTitle = 'שות אהל משה';
+      const intermediateTitle = 'שו״ת אהל משה';
+      const finalTitle = 'שו"ת אהל משה (קרינס)';
+      final note = _note('old-only', oldTitle, 7, 'שורה').copyWith(
+        endLineNumber: 8,
+        anchorText: 'מילים',
+        anchorPrefix: 'לפני',
+        anchorSuffix: 'אחרי',
+        anchorStart: 2,
+        anchorEnd: 7,
+      );
+      await database.insertNote(note);
+      final generation = await database.userBookKeysGeneration();
+      final service = migration(catalogVersion: '42');
+
+      await service.assignPending(
+        _library([TextBook(id: 6356, title: intermediateTitle)]),
+      );
+      expect(await idsUnder(oldTitle), isEmpty);
+      expect((await database.loadNotes(intermediateTitle)).single.toJson(), {
+        ...note.toJson(),
+        'bookId': intermediateTitle,
+      });
+      expect(await database.userBookKeysGeneration(), generation);
+      expect(await database.metaValue('renamed_titles_checked'), isNull);
+
+      final library = _library([TextBook(id: 6356, title: finalTitle)]);
+      await service.assignPending(library);
+      expect(await idsUnder(intermediateTitle), isEmpty);
+      expect((await database.loadNotes(finalTitle)).single.toJson(), {
+        ...note.toJson(),
+        'bookId': finalTitle,
+      });
+      expect(await database.userBookKeysGeneration(), generation);
+      expect(
+        await database.metaValue('renamed_titles_checked'),
+        '42|$generation|$officialBookTitleRenamesRevision',
+      );
+      await service.assignPending(library);
+      expect(await idsUnder(finalTitle), {'old-only'});
+      final moves = (await database.database).select(
+        'SELECT from_key, to_key, note_ids FROM personal_notes_key_moves',
+      );
+      expect(moves.map((row) => [...row.values]), [
+        [oldTitle, intermediateTitle, '["old-only"]'],
+        [intermediateTitle, finalTitle, '["old-only"]'],
+      ]);
+    });
 
     test(
       'אפליקציה לפני קטלוג: שם שטרם עודכן נשאר ממתין גם באותה גרסה',

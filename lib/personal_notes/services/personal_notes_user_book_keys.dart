@@ -120,6 +120,11 @@ class PersonalNotesUserBookKeys {
       } else {
         complete = false;
       }
+      // המפתחות נקראו לפני ההעברה. הערה שהגיעה לשם ביניים צריכה
+      // להיבדק שוב כשיגיע הקטלוג הבא, גם אם גרסתו המדווחת לא השתנתה.
+      if (officialBookTitleRenames[official.title]?.id == official.id) {
+        complete = false;
+      }
     }
     if (complete && version != 'unknown') {
       await _database.setMetaValue(_renamedTitlesMetaKey, marker);

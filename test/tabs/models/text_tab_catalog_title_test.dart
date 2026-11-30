@@ -53,9 +53,23 @@ void main() {
       oldTitle: 'חידושי רמב״ן על כתובות',
       title: 'חידושי הרמב״ן על כתובות',
     ),
+    (id: 6995, oldTitle: 'אהל משה', title: 'אהל משה (על משנה תורה)'),
+    (
+      id: 8391,
+      oldTitle: 'אהל משה (הורוביץ) חלק א',
+      title: 'אהל משה (על הש"ס)',
+    ),
+    (
+      id: 6356,
+      oldTitle: 'שו״ת אהל משה',
+      title: 'שו"ת אהל משה (קרינס)',
+    ),
+    (id: 6356, oldTitle: 'שות אהל משה', title: 'שו"ת אהל משה (קרינס)'),
+    (id: 6356, oldTitle: 'שות אהל משה', title: 'שו״ת אהל משה'),
+    (id: 6356, oldTitle: 'שות אהל משה', title: 'שות אהל משה'),
   ]) {
     test(
-      'סימנייה והיסטוריה בשם קודם משמרות זהות ומיקום (#6234): ${rename.oldTitle}',
+      'סימנייה והיסטוריה בשם קודם משמרות זהות ומיקום (#6234): ${rename.oldTitle} → ${rename.title}',
       () {
         final provider = _Provider();
         final key = BookCompositeKey.create(title: rename.title, categoryId: 7);
