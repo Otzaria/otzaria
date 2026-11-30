@@ -1,0 +1,652 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-11-30T06:33:27Z",
+  "repository": "Otzaria/otzaria",
+  "pullRequest": 6387,
+  "issue": 2737,
+  "head": "377d832bc2c94da0db89c20c023a617117478b65",
+  "tree": "9f05b072c0180057c90b7b3a175003b3a9663a9f",
+  "url": "https://github.com/Otzaria/otzaria/pull/6387",
+  "state": {
+    "open": true,
+    "draft": false,
+    "merged": false,
+    "mergeable": true,
+    "readyAt": "2026-11-30T06:30:04Z",
+    "independentlyRecheckedAt": "2026-11-30T06:30:44Z"
+  },
+  "feature": {
+    "paths": 23,
+    "casesPassed": 69,
+    "firstAttempt": true,
+    "categories": {
+      "storage": 20,
+      "catalogSqliteWorker": 19,
+      "ui": 15,
+      "reader": 10,
+      "backup": 5
+    }
+  },
+  "support": {
+    "paths": 31,
+    "casesVerifiedSeparately": 38,
+    "firstAttempt": true,
+    "cases": {
+      "busy": 2,
+      "findRef": 30,
+      "installerCompletion": 6
+    },
+    "canonicalCommits": [
+      "44a7b9f7596c4b38e82c3f72d72820db6c3a295d",
+      "a1969b374550bb3225195a0a1dffb3968e1eaf22",
+      "f3074e46728c7aaa0d4fdb19df7893eaf7b1236e"
+    ]
+  },
+  "mainCi": {
+    "run": 46362938921,
+    "workflowAttempt": 1,
+    "successfulJobs": 13,
+    "expectedSkippedJobs": 2,
+    "allSixCompletedTestLogsRead": true,
+    "failedTestReporterGroups": 0,
+    "retries": 0
+  },
+  "qa": {
+    "run": 46362938973,
+    "job": 141662013390,
+    "passed": 851,
+    "skipped": 1,
+    "additionalGroups": [
+      4,
+      5
+    ],
+    "formattedFiles": 41,
+    "changedByFormatter": 0,
+    "analyzeJob": 141662030625,
+    "analyze": "success"
+  },
+  "checks": [
+    {
+      "id": 141674176152,
+      "name": "Automerge #${{ matrix.pr }}",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "id": 141674175314,
+      "name": "Find PRs to check",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "id": 141668378680,
+      "name": "CI result",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662168857,
+      "name": "Native updater and download assistant (Linux)",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "id": 141662168777,
+      "name": "Native updater and download assistant (macOS)",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "id": 141662118125,
+      "name": "unit tests (macos-latest)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662118094,
+      "name": "unit tests (ubuntu-latest)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662118054,
+      "name": "unit tests (windows-latest)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662118026,
+      "name": "policy, keyring and key expiry",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078510,
+      "name": "Test (shard 2/5)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078499,
+      "name": "Test (shard 4/5)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078474,
+      "name": "Test (shard 1/5)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078473,
+      "name": "Test (shard 3/5)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078446,
+      "name": "Test (shard 0/5)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078419,
+      "name": "Build (Linux)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078372,
+      "name": "Detect native changes",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078342,
+      "name": "Test (Windows)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078336,
+      "name": "Build (Windows)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078325,
+      "name": "Goldens (Windows)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662074299,
+      "name": "Native Apple app / macos",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662074277,
+      "name": "Actual installed PDF / iOS Simulator / debug",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662030919,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662030625,
+      "name": "Analyze",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662026604,
+      "name": "Native Android / direct",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662026529,
+      "name": "Native Android / play",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662026514,
+      "name": "APK metadata contracts",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662019972,
+      "name": "Windows (windows-latest)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662019908,
+      "name": "Linux RPM (bookworm x64 (as the release build))",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662019890,
+      "name": "Linux RPM (ubuntu host)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662019874,
+      "name": "Windows (windows-11-arm)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662019851,
+      "name": "Linux RPM (bookworm arm64 (as the release build))",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662019840,
+      "name": "Android APK",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662019839,
+      "name": "macOS",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662018706,
+      "name": "Fail-closed Apple report contract tests",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662017305,
+      "name": "Actual app / windows x64 / profile",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662017264,
+      "name": "Actual app / windows arm64 / profile",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662017052,
+      "name": "Live WebView2 resource scenario (profile)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662016994,
+      "name": "Windows app measurements (pdf-multi-window, framework, profile)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662016915,
+      "name": "Windows app measurements (pdf-book-view, framework, profile)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662016912,
+      "name": "Windows app measurements (pdf-reader, framework, profile)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662016871,
+      "name": "Windows app measurements (pdf-multi-window, framework, release)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662016843,
+      "name": "Sampler contracts (no performance thresholds)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662016425,
+      "name": "Host negatives and push control contracts",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662016376,
+      "name": "Actual plugins and PDF / Android emulator / debug",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662014290,
+      "name": "published RPM signed in the release build container",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662014086,
+      "name": "published Windows install tree",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662014076,
+      "name": "published APK verifies against the production keyring",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662014020,
+      "name": "published macOS app bundle",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662013390,
+      "name": "Reporting forms, storage and visual QA (Linux)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662012565,
+      "name": "Actual app / Linux WPE x64 / profile",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662012564,
+      "name": "Actual app / Linux WPE arm64 / profile",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661986400,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661986162,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661986154,
+      "name": "hosted package metadata is coherent",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661986112,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661985986,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661985968,
+      "name": "pubspec.lock changes",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661985949,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661985931,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661985887,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661985754,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661985731,
+      "name": "no private keys in the tree or in the pull request history",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661985627,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661985369,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661985199,
+      "name": "Golden image changes",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661985198,
+      "name": "ui_lint baseline growth",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141661979103,
+      "name": "Rerun gated workflows",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "id": 141661977300,
+      "name": "Drop labels on push",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "workflows": [
+    {
+      "id": 46366766137,
+      "name": "Automerge",
+      "status": "completed",
+      "conclusion": "skipped",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    },
+    {
+      "id": 46362938873,
+      "name": "Goldens Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    },
+    {
+      "id": 46362939063,
+      "name": "Lockfile Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    },
+    {
+      "id": 46362938852,
+      "name": "UI Baseline Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    },
+    {
+      "id": 46362939136,
+      "name": "Signing Real Artifacts Smoke",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    },
+    {
+      "id": 46362938998,
+      "name": "Signing Native Smoke",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    },
+    {
+      "id": 46362938973,
+      "name": "Reporting QA",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    },
+    {
+      "id": 46362938921,
+      "name": "Flutter Tests",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    },
+    {
+      "id": 46362938848,
+      "name": "Performance probe tools",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    },
+    {
+      "id": 46362939044,
+      "name": "Android app update contracts",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    },
+    {
+      "id": 46362938927,
+      "name": "Installed plugin Android lifecycle and PDF runtime",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    },
+    {
+      "id": 46362938938,
+      "name": "Signing Guard",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    },
+    {
+      "id": 46362939046,
+      "name": "Apple native smoke (WebView and installed PDF)",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    },
+    {
+      "id": 46362939048,
+      "name": "Installed plugin resource scenario (Linux WPE)",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    },
+    {
+      "id": 46362938904,
+      "name": "Installed plugin resource scenario",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    },
+    {
+      "id": 46362935676,
+      "name": "PR labels",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "head": "377d832bc2c94da0db89c20c023a617117478b65"
+    }
+  ],
+  "checkCounts": {
+    "success": 63,
+    "expectedSkip": 5,
+    "pending": 0,
+    "failure": 0
+  },
+  "workflowCounts": {
+    "success": 15,
+    "expectedSkip": 1,
+    "pending": 0,
+    "failure": 0
+  },
+  "discussion": {
+    "comments": 0,
+    "reviews": 0,
+    "checkedBeforeReady": true,
+    "explicitNewGate": false
+  },
+  "evidence": {
+    "cases": "https://github.com/Otzaria/otzaria/blob/f2b2c2fe68b3525982566f0c11339ce6c970cf9c/docs/issue-evidence/batch-20261129/worker-c-6387-377d-cases.json",
+    "qa": "https://github.com/Otzaria/otzaria/blob/f2b2c2fe68b3525982566f0c11339ce6c970cf9c/docs/issue-evidence/batch-20261129/worker-c-6387-377d-qa.json",
+    "apple": "https://github.com/Otzaria/otzaria/blob/57fb57a960779bc834bb66ce25c6203a8d5fe984/docs/issue-evidence/batch-20261129/worker-c-6387-apple-377d.json",
+    "windowsWpe": "https://github.com/Otzaria/otzaria/blob/11ca413866b8f9b7ed26dc640128e0acd51c4e3e/docs/issue-evidence/batch-20261129/worker-b/reviews/6387-native-final.json"
+  },
+  "native": {
+    "actualCheckout": "64126f46a10e4c2606d09b7a87902489917930c7",
+    "parents": [
+      "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "377d832bc2c94da0db89c20c023a617117478b65"
+    ],
+    "tree": "9f05b072c0180057c90b7b3a175003b3a9663a9f",
+    "treeEqualsHead": true,
+    "appleReviewedBy": "worker_c",
+    "windowsWpeReviewedBy": "worker_b"
+  },
+  "limits": [
+    "No local formatter/analyzer/Flutter run after executor loss.",
+    "No before/after UI screenshot review or local merge-tree/combined-feature execution.",
+    "Synthetic explicitly declared Mishnah dataset; officialv41 dataset was not used.",
+    "Native log receipts are standard CI smoke; no physical touch hardware or physical printer validation.",
+    "Driver +2 counts include tearDownAll and are not claimed as two distinct functional scenarios.",
+    "Windows/WPE artifact fullreport files were not separately downloaded; final printedlog receipts and hashes were reviewed."
+  ],
+  "remainingActions": []
+}

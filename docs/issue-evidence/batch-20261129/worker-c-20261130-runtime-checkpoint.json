@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "owner": "worker_c",
-  "as_of": "2026-11-30T06:26:22Z",
-  "prior_checkpoint_commit": "f2b2c2fe68b3525982566f0c11339ce6c970cf9c",
+  "as_of": "2026-11-30T06:33:27Z",
+  "prior_checkpoint_commit": "57fb57a960779bc834bb66ce25c6203a8d5fe984",
   "runtime": {
     "flutter": "3.47.9",
     "dart": "3.13.7",
@@ -305,7 +305,7 @@
   "issue2737": {
     "issue": 2737,
     "url": "https://github.com/Otzaria/otzaria/issues/2737",
-    "state": "Open Draft, unmerged, mergeable; run-ci label applied",
+    "state": "Open Ready, unmerged, mergeable; allcurrent-head CI complete",
     "branch": "codex/wip-2737-mishnah-recovery-20261130",
     "head": "377d832bc2c94da0db89c20c023a617117478b65",
     "tree": "9f05b072c0180057c90b7b3a175003b3a9663a9f",
@@ -492,7 +492,7 @@
           "status": "worker_a clean source review: same Focus.of contract as existing dialog tests; focus proven before Enter; unchanged record/mode and existing cleanup."
         }
       },
-      "ci": "69feature+38support first-pass andfullFlutter/QA/Analyze passed. Appleactualreceipts passed andcurrent mergeparentsverified. WPEworkflow green, peerreceiptaudit pending. OnlytwoWindowsresourcejobs stillactive atlastmetadata.",
+      "ci": "Allcurrent-headCI complete:69feature+38support first-pass,main13success+2skip,QA851+1skip and4+5,formatter41/0,Analyze success.15workflows success+1expectedAutomerge skip;68checks63success+5expectedskip;zero pending/failure.",
       "unavailable_checks": "No merge-tree, combined-tree tests or before/after rendering while executor unavailable. These are explicit limitations, not passing results.",
       "execution_counts_status": "All69 featurecases and38 separate supportcases passed once on current377d; no failed reporter group or retry in any of six completed testjob logs. Workflow attempt1.",
       "historical18cb": {
@@ -621,19 +621,32 @@
         "physicalDeviceAcceptance": false
       },
       "final_metadata": {
-        "observed": "2026-11-30T06:24:13Z",
+        "observed": "2026-11-30T06:30:44Z",
         "head": "377d832bc2c94da0db89c20c023a617117478b65",
+        "draft": false,
         "checks": {
-          "success": 61,
-          "skipped": 3,
-          "in_progress": 2
+          "success": 63,
+          "expectedSkip": 5,
+          "pending": 0,
+          "failure": 0
         },
-        "remaining": "Windowsresource x64+arm64",
+        "workflows": {
+          "success": 15,
+          "expectedSkip": 1,
+          "pending": 0,
+          "failure": 0
+        },
         "comments": 0,
         "reviews": 0,
-        "issueOwner": "yom-chadash",
         "legacyCommitStatuses": 0
-      }
+      },
+      "native_receipts": {
+        "apple": "worker_c-6387-apple-377d.json",
+        "windowsWpe": "https://github.com/Otzaria/otzaria/blob/11ca413866b8f9b7ed26dc640128e0acd51c4e3e/docs/issue-evidence/batch-20261129/worker-b/reviews/6387-native-final.json",
+        "headParentAndTreeVerified": true,
+        "driverCountIncludesTeardown": true
+      },
+      "completion_evidence": "docs/issue-evidence/batch-20261129/worker-c-6387-ready.json"
     },
     "overlap": {
       "source_map": {
@@ -651,11 +664,7 @@
       "merge_tree_run": false,
       "combined_tests_run": false
     },
-    "remaining": [
-      "Receive B independent Windows/WPE receipt audit; two Windows jobs pending",
-      "Refresh exacthead/comments/reviews/checks andmarkReady whenallgreen without newmaterialgate",
-      "Preserve no-local/no-hardware/no-official-v41/no-combined-tree limits"
-    ],
+    "remaining": [],
     "historical_pre_loss_checkpoint": {
       "issue": 2737,
       "url": "https://github.com/Otzaria/otzaria/issues/2737",
@@ -951,7 +960,7 @@
     },
     "pr": 6387,
     "pr_url": "https://github.com/Otzaria/otzaria/pull/6387",
-    "draft": true,
+    "draft": false,
     "merged": false,
     "mergeable": true,
     "published_at": "2026-11-30T04:30:22Z",
@@ -993,7 +1002,7 @@
         "published": true,
         "assertions_unchanged": true
       },
-      "pending": "Only final Windowsresource/WPE/Apple actualjobs andfreshhead/discipline gate verification; no pending source delta.",
+      "pending": null,
       "new_runs": {
         "Flutter": 46355840790,
         "ReportingQA": 46355840878
@@ -1323,7 +1332,8 @@
         "source": "worker-c-6387-final-377d.json"
       }
     },
-    "file_manifest_head": "377d832bc2c94da0db89c20c023a617117478b65"
+    "file_manifest_head": "377d832bc2c94da0db89c20c023a617117478b65",
+    "ready_at": "2026-11-30T06:30:04Z"
   },
   "peer_review_6014": {
     "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
@@ -1344,5 +1354,16 @@
       "source_api": "flutter/flutter3.47.2 WidgetController.ensureVisible directly delegates, no pump",
       "execution": "Remote source review; no local test"
     }
+  },
+  "current_queue_disposition": {
+    "as_of": "2026-11-30T06:33:27Z",
+    "active_implementation": "2737 completed in6387 Ready",
+    "no_new_code_task": true,
+    "unresolved_product_or_data": {
+      "6029": "Link direction/base-vs-citation roles unproven; no heuristic implementation.",
+      "61629": "Explicit product choice still required; no preference added."
+    },
+    "prior_executor_only_rows": "Reconciled with confirmed own/externalPR coverage; legacy queue labels below are historical, not current blockers.",
+    "authority": "Root final inventory06:31:56:95unassignedissues fullypreflighted, no new candidate."
   }
 }
