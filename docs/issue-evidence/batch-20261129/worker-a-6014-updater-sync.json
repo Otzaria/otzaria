@@ -1,9 +1,9 @@
 {
   "issue": "Otzaria/otzaria#6014",
-  "recordedAt": "2026-11-30T05:12:01Z",
+  "recordedAt": "2026-11-30T05:23:00Z",
   "repository": "Otzaria/Otzaria_Offline_update",
   "base": "057cce8a04295346b59cc0fbe834a1d65eed1fcc",
-  "status": "draft_ci_fixture_fix_published_local_gate_open",
+  "status": "draft_layout_fixture_fix_ci_pending_local_gate_open",
   "ownership": {
     "login": "yom-chadash",
     "claimedBy": "worker_a",
@@ -64,6 +64,12 @@
         "result": "clean: join resumed.plugins.refreshInstalled loading in finally before shared teardown; assertions unchanged"
       },
       "execution": "No local execution; ordinary CI reruns from head push."
+    },
+    "layoutCorrection": {
+      "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
+      "worker_c": "clean: exactly two pump() calls after ensureVisible and before hitTestable/tap; no timeout/assertion changes",
+      "sourceVerification": "C remotely read flutter/flutter tag3.47.2 packages/flutter_test/lib/src/controller.dart:2388, ensureVisible delegates without pumping. Not local execution.",
+      "execution": "Pending exact-head CI3.47.2"
     }
   },
   "validation": {
@@ -89,15 +95,50 @@
         "Restart fixture disposed resumed session before unawaited plugin _load completion"
       ],
       "finalHeadExecutionPending": true
+    },
+    "ciSecond": {
+      "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
+      "run": 46357897943,
+      "analyzeJob": 141646175246,
+      "analyze": "success, launcher_app11.4s",
+      "testJob": 141646175499,
+      "launcherPackageSummary": {
+        "passed": 3455,
+        "skipped": 256,
+        "failedGroups": 1
+      },
+      "knownPriorFailuresResolved": [
+        "UiSnack undefined method",
+        "resumed PluginsModuleController disposed during load"
+      ],
+      "remainingFailure": "AppShell plugins tile hitTestable assertion immediately after ensureVisible without layout frame",
+      "namedFeatureCasesSeen": 41,
+      "expectedFeatureCases": 43,
+      "missingNames": [
+        {
+          "file": "home_synchronize_all_test.dart",
+          "name": "visible sync disclosure and action: AppLanguage.english 1000.0 1.0",
+          "seen": false,
+          "failed": false
+        },
+        {
+          "file": "home_synchronize_all_test.dart",
+          "name": "visible sync disclosure and action: AppLanguage.english 1000.0 1.3",
+          "seen": false,
+          "failed": false
+        }
+      ],
+      "namedFeatureFailures": [],
+      "limit": "Two rapid Home cases not printed by expanded reporter; no43explicit-name passing claim."
     }
   },
   "next": [
-    "Read CI46357897943 actual jobs/logs on c4d681f8; verify named feature cases and all package gates",
-    "Keep AGENTS §3 local requirement open until actual locked-toolchain local validation is available",
-    "Preserve Draft and explicit Refs6014 partial scope"
+    "Read exact-head CI for4dddcc03 and verify remaining AppShell case plus feature-case names",
+    "Keep local Flutter3.47.2 format/analyze/tests requirement open underAGENTS§3",
+    "KeepDraft pending all gates and local validation"
   ],
   "branch": "codex/wip-6014-explicit-synchronization",
-  "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
+  "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
   "files": [
     "launcher_app/lib/src/services/after_launcher_update_store.dart",
     "launcher_app/lib/src/shell/session_prompts.dart",
@@ -183,15 +224,189 @@
       "uploadFlowCasesNotLoaded": 5,
       "finalHeadPassCount": null,
       "evidence": "Progress names and failure markers on first-head Windows log, not a final-head passing count."
-    }
+    },
+    "expectedCaseNames": [
+      {
+        "file": "after_launcher_sync_store_test.dart",
+        "name": "combined continuation is bound to the same machine and account"
+      },
+      {
+        "file": "after_launcher_sync_store_test.dart",
+        "name": "combined continuation is consumed without running on machine-b|account-a"
+      },
+      {
+        "file": "after_launcher_sync_store_test.dart",
+        "name": "combined continuation is consumed without running on machine-a|account-b"
+      },
+      {
+        "file": "after_launcher_sync_store_test.dart",
+        "name": "combined marker with invalid machine identity null is refused"
+      },
+      {
+        "file": "after_launcher_sync_store_test.dart",
+        "name": "combined marker with invalid machine identity  is refused"
+      },
+      {
+        "file": "after_launcher_sync_store_test.dart",
+        "name": "combined marker with invalid machine identity 17 is refused"
+      },
+      {
+        "file": "after_launcher_sync_store_test.dart",
+        "name": "legacy download does not require or resolve a machine identity"
+      },
+      {
+        "file": "after_launcher_sync_store_test.dart",
+        "name": "legacy updateHere does not require or resolve a machine identity"
+      },
+      {
+        "file": "after_launcher_sync_store_test.dart",
+        "name": "combined intent expires with the existing ten-minute bound"
+      },
+      {
+        "file": "after_launcher_sync_store_test.dart",
+        "name": "unavailable identity never creates or resumes combined intent"
+      },
+      {
+        "file": "after_launcher_sync_store_test.dart",
+        "name": "empty identity does not create a combined marker"
+      },
+      {
+        "file": "app_session_test.dart",
+        "name": "explicit one-step synchronization selected downloads finish before one outbox upload; settings stay unchanged"
+      },
+      {
+        "file": "app_session_test.dart",
+        "name": "explicit one-step synchronization one-step semantic choice respects SemanticDownloadPreference.ask without saving consent"
+      },
+      {
+        "file": "app_session_test.dart",
+        "name": "explicit one-step synchronization one-step semantic choice respects SemanticDownloadPreference.never without saving consent"
+      },
+      {
+        "file": "app_session_test.dart",
+        "name": "explicit one-step synchronization no selected downloads still sends the existing outbox without collecting"
+      },
+      {
+        "file": "app_session_test.dart",
+        "name": "explicit one-step synchronization normal report action keeps the large-batch confirmation"
+      },
+      {
+        "file": "app_session_test.dart",
+        "name": "explicit one-step synchronization a second click cannot start another synchronization"
+      },
+      {
+        "file": "app_session_test.dart",
+        "name": "explicit one-step synchronization cancelling downloads stops the remaining combined action"
+      },
+      {
+        "file": "app_session_test.dart",
+        "name": "explicit one-step synchronization Stop during report sending reaches the real controller and stays cancelled"
+      },
+      {
+        "file": "app_session_test.dart",
+        "name": "explicit one-step synchronization cancellation while checking the updater prevents install and upload"
+      },
+      {
+        "file": "app_session_test.dart",
+        "name": "explicit one-step synchronization cancel while saving restart intent removes a late marker and never installs"
+      },
+      {
+        "file": "app_session_test.dart",
+        "name": "explicit one-step synchronization self-update records same-machine intent before restart and resumes once"
+      },
+      {
+        "file": "app_session_test.dart",
+        "name": "explicit one-step synchronization manual-restart platform continues in this process without another prompt"
+      },
+      {
+        "file": "app_session_test.dart",
+        "name": "explicit one-step synchronization read-only, initial-scope and active report work refuse the action"
+      },
+      {
+        "file": "app_session_test.dart",
+        "name": "explicit one-step synchronization a failed upload releases the one-step guard without masking the error"
+      },
+      {
+        "file": "app_session_test.dart",
+        "name": "הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו הכפתור הראשי מעדכן את הכלי קודם סגירה בזמן שאלת העלייה מבטלת המשך synchronizeAll"
+      },
+      {
+        "file": "home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.hebrew 360.0 1.0"
+      },
+      {
+        "file": "home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.hebrew 360.0 1.3"
+      },
+      {
+        "file": "home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.hebrew 1000.0 1.0"
+      },
+      {
+        "file": "home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.hebrew 1000.0 1.3"
+      },
+      {
+        "file": "home_synchronize_all_test.dart",
+        "name": "welcome keeps the same explicit sync action: AppLanguage.hebrew"
+      },
+      {
+        "file": "home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.english 360.0 1.0"
+      },
+      {
+        "file": "home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.english 360.0 1.3"
+      },
+      {
+        "file": "home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.english 1000.0 1.0"
+      },
+      {
+        "file": "home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.english 1000.0 1.3"
+      },
+      {
+        "file": "home_synchronize_all_test.dart",
+        "name": "welcome keeps the same explicit sync action: AppLanguage.english"
+      },
+      {
+        "file": "home_synchronize_all_test.dart",
+        "name": "unavailable sync remains disabled"
+      },
+      {
+        "file": "home_synchronize_all_test.dart",
+        "name": "running sync exposes cancellation and cannot start again"
+      },
+      {
+        "file": "error_reports_test.dart",
+        "name": "explicit outbox upload explicit action sends queued reports with the existing batch delay"
+      },
+      {
+        "file": "error_reports_test.dart",
+        "name": "explicit outbox upload cancelled request never opens a prompt or calls the uploader"
+      },
+      {
+        "file": "error_reports_test.dart",
+        "name": "explicit outbox upload cancellation during the ordinary batch prompt wins over approval"
+      },
+      {
+        "file": "error_reports_test.dart",
+        "name": "explicit outbox upload cancellation from the uploading callback cannot start a batch"
+      },
+      {
+        "file": "error_reports_test.dart",
+        "name": "explicit outbox upload controller Stop cancels an explicit upload between batches"
+      }
+    ]
   },
   "pr": {
     "number": 358,
     "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
     "draft": true,
     "mergeable": true,
-    "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
-    "ciRun": 46357897943,
-    "ciStatus": "queued"
+    "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
+    "ciRun": 46359143977,
+    "ciStatus": "in_progress"
   }
 }
