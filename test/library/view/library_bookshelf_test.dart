@@ -45,7 +45,9 @@ PdfBook _book(int index) => PdfBook(
 
 ThemeData _theme(String name) {
   final dark = name == 'dark';
-  final seed = name == 'white' ? AppSeedColors.white : AppSeedColors.defaultLight;
+  final seed = name == 'white'
+      ? AppSeedColors.white
+      : AppSeedColors.defaultLight;
   final scheme = AppThemeData.createColorScheme(
     seed,
     dark ? Brightness.dark : Brightness.light,
@@ -152,42 +154,45 @@ void main() {
   for (final width in [360.0, 1440.0]) {
     for (final scale in [1.0, 1.3]) {
       for (final theme in ['light', 'dark', 'white']) {
-        testWidgets('spines fit $width / $scale / $theme with readable metadata', (
-          tester,
-        ) async {
-          await _pumpGrid(
+        testWidgets(
+          'spines fit $width / $scale / $theme with readable metadata',
+          (
             tester,
-            width: width,
-            scale: scale,
-            theme: theme,
-            categories: 1,
-            books: 2,
-          );
-          expect(tester.takeException(), isNull);
-          expect(find.byType(BookSpineContent), findsNWidgets(2));
-          final spine = tester.getRect(find.byKey(const ValueKey('book-0')));
-          expect(spine.height, greaterThan(spine.width));
-          final title = tester.getRect(find.text(_book(0).title));
-          final author = tester.getRect(find.text('מחבר 0'));
-          expect(spine.contains(title.topLeft), isTrue);
-          expect(spine.contains(title.bottomRight), isTrue);
-          expect(spine.contains(author.center), isTrue);
-          expect(find.byTooltip('ספר אישי'), findsOneWidget);
-          expect(
-            find.descendant(
-              of: find.byKey(const ValueKey('category-0')),
-              matching: find.byType(RotatedBox),
-            ),
-            findsNothing,
-          );
-          final rotation = tester.widget<RotatedBox>(
-            find.descendant(
-              of: find.byKey(const ValueKey('book-0')),
-              matching: find.byType(RotatedBox),
-            ),
-          );
-          expect(rotation.quarterTurns, 3);
-        });
+          ) async {
+            await _pumpGrid(
+              tester,
+              width: width,
+              scale: scale,
+              theme: theme,
+              categories: 1,
+              books: 2,
+            );
+            expect(tester.takeException(), isNull);
+            expect(find.byType(BookSpineContent), findsNWidgets(2));
+            final spine = tester.getRect(find.byKey(const ValueKey('book-0')));
+            expect(spine.height, greaterThan(spine.width));
+            final title = tester.getRect(find.text(_book(0).title));
+            final author = tester.getRect(find.text('מחבר 0'));
+            expect(spine.contains(title.topLeft), isTrue);
+            expect(spine.contains(title.bottomRight), isTrue);
+            expect(spine.contains(author.center), isTrue);
+            expect(find.byTooltip('ספר אישי'), findsOneWidget);
+            expect(
+              find.descendant(
+                of: find.byKey(const ValueKey('category-0')),
+                matching: find.byType(RotatedBox),
+              ),
+              findsNothing,
+            );
+            final rotation = tester.widget<RotatedBox>(
+              find.descendant(
+                of: find.byKey(const ValueKey('book-0')),
+                matching: find.byType(RotatedBox),
+              ),
+            );
+            expect(rotation.quarterTurns, 3);
+          },
+        );
       }
     }
   }
@@ -239,32 +244,35 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('spine actions stay outside rotation at the screen edge: $direction', (
-      tester,
-    ) async {
-      fileSystem.canDelete = true;
-      var opened = 0;
-      await _pumpGrid(
+    testWidgets(
+      'spine actions stay outside rotation at the screen edge: $direction',
+      (
         tester,
-        width: 360,
-        categories: 0,
-        books: 1,
-        direction: direction,
-        onBook: (_) => opened++,
-      );
-      await tester.tap(find.byTooltip('אפשרויות נוספות'));
-      await tester.pumpAndSettle();
-      final item = find.text('מחק מהספרייה');
-      expect(item, findsOneWidget);
-      final rect = tester.getRect(item);
-      expect(rect.left, greaterThanOrEqualTo(0));
-      expect(rect.right, lessThanOrEqualTo(360));
-      expect(opened, 0);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(item, findsNothing);
-      expect(tester.takeException(), isNull);
-    });
+      ) async {
+        fileSystem.canDelete = true;
+        var opened = 0;
+        await _pumpGrid(
+          tester,
+          width: 360,
+          categories: 0,
+          books: 1,
+          direction: direction,
+          onBook: (_) => opened++,
+        );
+        await tester.tap(find.byTooltip('אפשרויות נוספות'));
+        await tester.pumpAndSettle();
+        final item = find.text('מחק מהספרייה');
+        expect(item, findsOneWidget);
+        final rect = tester.getRect(item);
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(360));
+        expect(opened, 0);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(item, findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets('focused spine is kept alive and revealed after scrolling away', (

@@ -229,7 +229,8 @@ void main() {
       );
       if (mode != 'list') {
         expect(
-          tester.widgetList<BookGridItem>(find.byType(BookGridItem))
+          tester
+              .widgetList<BookGridItem>(find.byType(BookGridItem))
               .map((item) => item.book),
           orderedEquals(books),
         );

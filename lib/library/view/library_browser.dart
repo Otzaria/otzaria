@@ -1965,7 +1965,8 @@ class _LibraryBrowserState extends State<LibraryBrowser>
           builder: (bind, bindFocus) => BookGridItem(
             book: book,
             bookshelf:
-                context.read<SettingsBloc>().state.libraryViewMode == 'bookshelf',
+                context.read<SettingsBloc>().state.libraryViewMode ==
+                'bookshelf',
             onBookClickCallback: bind(
               (modifiers) => _openExternalBookUnlessSelecting(book, modifiers),
             ),

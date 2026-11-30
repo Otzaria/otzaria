@@ -471,39 +471,42 @@ class BookGridItem extends StatelessWidget {
               ),
             )
           : SizedBox.expand(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            children: [
-              Expanded(
-                child: _BookGridTextColumn(
-                  book: book,
-                  showTopics: showTopics,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
                 ),
-              ),
-              const SizedBox(width: 18),
-              SizedBox(
-                width: 32,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  mainAxisSize: MainAxisSize.max,
+                child: Row(
                   children: [
-                    _BookGridMediaColumn(
-                      book: book,
-                      isChecked: isChecked,
-                      isSelected: isSelected,
+                    Expanded(
+                      child: _BookGridTextColumn(
+                        book: book,
+                        showTopics: showTopics,
+                      ),
                     ),
-                    _BookGridActionColumn(
-                      book: book,
-                      onBookDeleted: onBookDeleted,
+                    const SizedBox(width: 18),
+                    SizedBox(
+                      width: 32,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        mainAxisSize: MainAxisSize.max,
+                        children: [
+                          _BookGridMediaColumn(
+                            book: book,
+                            isChecked: isChecked,
+                            isSelected: isSelected,
+                          ),
+                          _BookGridActionColumn(
+                            book: book,
+                            onBookDeleted: onBookDeleted,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }

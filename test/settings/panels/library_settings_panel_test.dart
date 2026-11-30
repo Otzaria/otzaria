@@ -94,41 +94,44 @@ void main() {
   Future<void> setHebrewBooksPath(String path) =>
       Settings.setValue<String>(SettingsRepository.keyHebrewBooksPath, path);
 
-  testWidgets('bookshelf is optional and persists through the existing setting', (
-    tester,
-  ) async {
-    final repository = SettingsRepository();
-    final bloc = SettingsBloc(
-      repository: repository,
-      initialSettings: repository.readSettings(),
-      externalChanges: const Stream<String>.empty(),
-      ensureFontLoaded: (_) async {},
-    );
-    addTearDown(bloc.close);
-    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-    expect(bloc.state.libraryViewMode, 'grid');
+  testWidgets(
+    'bookshelf is optional and persists through the existing setting',
+    (
+      tester,
+    ) async {
+      final repository = SettingsRepository();
+      final bloc = SettingsBloc(
+        repository: repository,
+        initialSettings: repository.readSettings(),
+        externalChanges: const Stream<String>.empty(),
+        ensureFontLoaded: (_) async {},
+      );
+      addTearDown(bloc.close);
+      addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+      expect(bloc.state.libraryViewMode, 'grid');
 
-    await tester.pumpWidget(_wrap(bloc));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('ארון ספרים'));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_wrap(bloc));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ארון ספרים'));
+      await tester.pumpAndSettle();
 
-    expect(bloc.state.libraryViewMode, 'bookshelf');
-    expect(
-      Settings.getValue<String>(SettingsRepository.keyLibraryViewMode),
-      'bookshelf',
-    );
-    final reloaded = await repository.loadSettings();
-    expect(reloaded['libraryViewMode'], 'bookshelf');
-    expect(cache.writes, contains(SettingsRepository.keyLibraryViewMode));
+      expect(bloc.state.libraryViewMode, 'bookshelf');
+      expect(
+        Settings.getValue<String>(SettingsRepository.keyLibraryViewMode),
+        'bookshelf',
+      );
+      final reloaded = await repository.loadSettings();
+      expect(reloaded['libraryViewMode'], 'bookshelf');
+      expect(cache.writes, contains(SettingsRepository.keyLibraryViewMode));
 
-    await tester.tap(find.text('רשימה'));
-    await tester.pumpAndSettle();
-    expect(bloc.state.libraryViewMode, 'list');
-    await tester.tap(find.text('רשת'));
-    await tester.pumpAndSettle();
-    expect(bloc.state.libraryViewMode, 'grid');
-  });
+      await tester.tap(find.text('רשימה'));
+      await tester.pumpAndSettle();
+      expect(bloc.state.libraryViewMode, 'list');
+      await tester.tap(find.text('רשת'));
+      await tester.pumpAndSettle();
+      expect(bloc.state.libraryViewMode, 'grid');
+    },
+  );
 
   const localTileTitle = 'הצג ספרי היברובוקס שברשותך';
 
@@ -292,24 +295,21 @@ void main() {
       catalog: false,
       path: r'C:\HebrewBooks',
       included: false,
-      explanation:
-          'כדי להציג ספרי היברובוקס מקומיים, יש להוריד את הקטלוג באמצעות "הורד קטלוג".',
+      explanation: 'כדי להציג ספרי היברובוקס מקומיים, יש להוריד את הקטלוג באמצעות "הורד קטלוג".',
     ),
     (
       name: 'תיקייה חסרה',
       catalog: true,
       path: '',
       included: false,
-      explanation:
-          'כדי להציג ספרי היברובוקס שברשותך, יש לבחור תיקייה ב"מיקום ספרי היברובוקס".',
+      explanation: 'כדי להציג ספרי היברובוקס שברשותך, יש לבחור תיקייה ב"מיקום ספרי היברובוקס".',
     ),
     (
       name: 'כלול במקורות',
       catalog: true,
       path: r'C:\HebrewBooks',
       included: true,
-      explanation:
-          'ספרי היברובוקס שברשותך כבר כלולים במקור היברובוקס שנבחר ב"מקורות אחרים לספרים".',
+      explanation: 'ספרי היברובוקס שברשותך כבר כלולים במקור היברובוקס שנבחר ב"מקורות אחרים לספרים".',
     ),
   ];
   for (final item in unavailableCases) {
