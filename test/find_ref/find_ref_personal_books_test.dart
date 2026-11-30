@@ -705,7 +705,30 @@ void main() {
         openUserBooksRepository: () async => SeforimRepository(userDb),
       );
       const title = SeforimFixtureIds.rashiTitle;
-      expect(await userRefs(repo, title), isEmpty);
+      var expiredDeadlines = 0;
+      final timedOut = await runZoned(
+        () => userRefs(repo, title),
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, callback) {
+            final timer = parent.createTimer(zone, duration, callback);
+            if (duration == Duration.zero) {
+              // _Started arms the deadline, but the worker's result may already
+              // be queued. Expire this clock before the next port event while
+              // retaining the production callback and normal cancellation.
+              zone.scheduleMicrotask(() {
+                if (!timer.isActive) return;
+                timer.cancel();
+                expiredDeadlines++;
+                callback();
+              });
+            }
+            return timer;
+          },
+        ),
+      );
+      expect(expiredDeadlines, 1);
+      expect(timedOut, isEmpty);
+      expect(repo.debugUserBooksIndex, isNull);
 
       FindRefRepository.userBooksCatalogTimeout = previous;
       expect(await userRefs(repo, title), contains(title));
