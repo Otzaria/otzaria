@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "as_of": "2026-11-30 01:42:36 UTC",
+  "as_of": "2026-11-30 01:58:55 UTC",
   "purpose": "Compact current checkpoint. Full history is in recovery-ledger.json; no missing evidence is implied complete.",
   "root_ledger": {
     "branch": "codex/evidence-recovery-20261129-094923",
     "path": "docs/issue-evidence/batch-20261129/recovery-ledger.json",
-    "sha": "07c76963e6f3521a420460dd0ffa2431c277a93f"
+    "sha": "673bdd5d0e32d5a110e0d2d67ebaeec89be0a019"
   },
   "counts": {
-    "managed": 74,
-    "open_ready": 46,
+    "managed": 75,
+    "open_ready": 47,
     "open_draft": 9,
     "merged": 12,
     "manual_apply_closed": 3,
@@ -23,7 +23,7 @@
       "claimed_at": "2026-11-30T00:08:28Z",
       "preflight": "Fresh open/unassigned,0openPRnumericmatches; source/identityreview underway",
       "scope": "PriMegadimsplit with preservedbook/line/linkidentity",
-      "status": "Generator connected after DB save; coordinated app identity/history migration in progress. No PR yet.",
+      "status": "App migration50tests passed; generator execution and review in progress",
       "helper_repo": "Otzaria/SeforimLibrary",
       "helper_commit": "20f9f96593a232f4938b751c6212790419194c1f",
       "branch": "codex/wip-4991-peri-megadim-split",
@@ -37,121 +37,66 @@
       "generator_files": 3,
       "generator_tests": {
         "prepared": 10,
-        "executed": false
+        "executed": false,
+        "status": "Focused Gradle execution starting; one heavy compiler slot"
       },
-      "app_status": "Registry, TextBookTab factory, Bookmark and existing RefreshCatalogTitles migration written locally; SQLite/tab regressions and source review pending"
+      "app_status": "Registry, TextBookTab factory, Bookmark and existing RefreshCatalogTitles migration written locally; SQLite/tab regressions and source review pending",
+      "app_validation": {
+        "passed": 50,
+        "new_cases_subset": 35,
+        "existing": 15,
+        "analyze_files": 10,
+        "analyze": "No issues"
+      },
+      "jdk": {
+        "vendor": "Adoptium Temurin",
+        "version": "25.0.5.1+2",
+        "sha256": "760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0",
+        "verified": true
+      }
     },
     "worker_b": {
-      "issue": 4165,
+      "issue": 3195,
       "owner": "worker_b",
       "assignee": "yom-chadash",
-      "claimed_at": "2026-11-29T23:10:09Z",
-      "preflight": "Fresh open/unassigned,zero comments,no numeric or semantic openPR coverage",
-      "status": "Published Draft PR6373; current CI pending",
-      "scope": "Versioned portable workspace share link with official bookIDs and reading locations only; preview before creating new workspace, preserve current workspace; do not serialize local full workspace JSON/file paths",
-      "head_prefix": "b55241",
-      "production_checkpoint": "65976436fb5430bde7ff63a6cb7f54db9aa937f9",
-      "branch": "codex/4165-shared-workspace-links-wip",
-      "tests_prepared": 63,
-      "local_execution_claimed": true,
-      "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
-      "unit_and_bloc_cases": 45,
-      "ui_cases": 16,
-      "local_test_attempt": {
-        "passed": 325,
-        "failed": 10,
-        "exit_code": 1,
-        "duration_seconds": 35,
-        "status": "Historical failing attempt; fixed with assertion-preserving fixture corrections, reviewed by worker A; latest 621-pass execution supersedes it."
-      },
-      "merge_tree": {
-        "candidate_prefix": "053751",
-        "attempted": 87,
-        "clean": 73,
-        "conflicts": 14,
-        "errors": 0,
-        "metadata_repo": "/workspace/scratch/dae21e8d5432/worker-b-merge-audit.git",
-        "refs": "refs/heads/pr-N,base-12sha,candidate-4165-final",
-        "method": "Actualgitmerge-tree using16exactmerge-basesprovidedbyGitHub; filteredshallowrepo, notlocalfullancestryclaim",
-        "inputs": "worker-b-4165-merge-bases.json",
-        "results": "worker-b-4165-merge-tree-results.json",
-        "reuse": "Read-only; preserveworkerBrefs"
-      },
-      "new_cases_prepared": 63,
-      "local_validation": {
-        "passed": 621,
-        "workspaces_router": 335,
-        "l10n_ui_lint": 286,
-        "new_cases_subset": 63,
-        "duration_seconds": 76,
-        "analyze_files": 15,
-        "analyze_seconds": 10.5,
-        "result": "Noissues",
-        "pngs": 6,
-        "review": "Aclean on2fixturecorrections, assertionspreserved"
-      },
-      "root_visual_review": {
-        "as_of": "2026-11-30 01:31:51 UTC",
-        "files": [
-          "shared-workspace-he-export-compact.png",
-          "shared-workspace-en-import-compact.png"
-        ],
-        "result": "Actually viewed: readable text, exclusion/availability notices and completion actions within viewport. No native platform validation claim."
-      },
-      "pr": 6373,
-      "evidence_commit": "efc5e89c0f49f2a829cb2dd24c36373cdf1fcf40",
-      "next": "3195 preflight in progress"
+      "claimed_at_window": "2026-11-30T01:46:27Z/2026-11-30T01:46:28Z",
+      "preflight": "Fresh open/unassigned; all4 comments read; no numeric or semantic open PR coverage. Five overlapping bridge heads checked without host copySelection/Clipboard writing.",
+      "scope": "Host reader.copySelection through existing publisher limits, active-window selection and copy profile; coordinate optional qamatz preference with3577. No unnecessary arbitrary-text API.",
+      "status": "Implementation contract and source work in progress",
+      "related_overlaps": [
+        6337,
+        6332,
+        6312,
+        6295
+      ]
     },
     "worker_c": {
-      "issue": 3577,
-      "owner": "worker_c",
-      "assignee": "yom-chadash",
-      "claimed_at": "2026-11-29T23:43:27Z",
-      "preflight": "Fresh open/unassigned and0open numeric PR matches; checking actual copy/profile pathways",
-      "scope": "Opt-in explicit copy compatibility U+05C7→U+05B8 in plain/HTML text, defaultoff and preserve source; no Word/Fontbit reproduction claim",
-      "status": "Final merge-tree and UI evidence before Draft publication",
-      "new_cases_prepared": 34,
-      "base": "3c849814693cf9cbfd321ea4adeb95e2148562db",
-      "backup_patch": "worker-c-3577-wip.patch",
-      "evidence_commit": "5932fe721d1b6560a20798491f65ea7a4653d015",
-      "preflight_validation": {
-        "offline_pub_get": "success",
-        "formatter": {
-          "files": 23,
-          "changes": 0
-        },
-        "analyze_seconds": 12.3
-      },
-      "runtime": "Actual Flutter 3.47.9 local execution completed on exact candidate files",
-      "local_tests": {
-        "attempt": 2,
-        "passed": 157,
-        "new_subset": 34,
-        "duration_seconds": 44,
-        "initial_failures": "Expectedterminalperiod andfakecloseawait in testWidgets; fixedinfixturesonly"
-      },
-      "review": "ProductionA/Bclean",
-      "additional_validation": {
-        "l10n_passed": 40,
-        "ui_and_allKeys": "Passed",
-        "initial_l10n_failure": "Unused old key removed, then full l10n test rerun passed",
-        "renders": {
-          "before": 14,
-          "after": 14,
-          "identity_files": 24,
-          "review": "Worker C inspecting actual widget-host renders; no Word or native Windows claim"
+      "current_pr": 6370,
+      "head": "8e1fe668269131a47ce757f042de58aeb6d5efbf",
+      "failure": {
+        "observed_at": "2026-11-30 01:48:31 UTC",
+        "head": "8e1fe668269131a47ce757f042de58aeb6d5efbf",
+        "run": 46330918674,
+        "workflow_attempt": 2,
+        "job": 141572476012,
+        "started_at": "2026-11-30T01:32:43Z",
+        "completed_at": "2026-11-30T01:46:39Z",
+        "conclusion": "failure",
+        "phase": "Xcode build could not resolve selected iOS Simulator destination before installation",
+        "previous_attempt": "simctl list runtimes120s timeout; do not assume same cause",
+        "action": "Keep Draft, no blind rerun; prioritize diagnosis after imminent3577 publication",
+        "root_log_observation": {
+          "job": 141572476012,
+          "error": "Unable to find a device matching provided destination specifier",
+          "device": "3A9F036C-1743-43EF-BEBC-6247EB247112",
+          "available": "Only generic Simulator placeholder, no matching concrete device",
+          "consequence": "Runner.app not produced, subsequent install attempts fail; no tab feature assertion failure shown",
+          "attribution": "Root read bounded relevant context in full95KB job log; worker C downloading artifact15340211712 for complete run.log"
         }
       },
-      "head": "b68c5b7009b09bad025fb28f79261bb389648486",
-      "tree": "d112c98d0cb30693715798cd0569d624793884e3",
-      "branch": "codex/3577-copy-qamats-compatibility",
-      "feature_files": 24,
-      "identity_verified": "All 24 Git blobs and tree match local tested candidate",
-      "settings_search_tests": {
-        "passed": 7,
-        "review": "Worker A clean",
-        "subset_relation": "Await exact attribution"
-      }
+      "plan": "Peer-reviewed failure-only Xcode target diagnostics on3c849. Same versions passed6361; no speculative wait/reboot/version change or proven recovery claim.",
+      "parallel_ci": 6375,
+      "next_issue": 2737
     }
   },
   "drafts": [
@@ -242,10 +187,10 @@
         "root_verified_at": "2026-11-30 01:31:51 UTC",
         "ci": "All 14 latest workflows successful on a775",
         "remaining": [
-          "Complete missing local and actual merge-tree evidence",
           "Documented product scope decision"
         ],
-        "action": "Worker A completes concrete validation, keep Draft pending decision, continue other issues"
+        "action": "Worker A completes concrete validation, keep Draft pending decision, continue other issues",
+        "validation": "All14 workflows,43 local tests and91 actual merge-tree comparisons complete"
       },
       "feature_execution": {
         "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
@@ -257,86 +202,30 @@
           141528884340
         ],
         "source": "worker_a completed logs; no full current-head CI completion claim yet"
-      }
-    },
-    {
-      "repo": "Otzaria/otzaria",
-      "number": 6359,
-      "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
-      "owner": "worker_b",
-      "issues": [
-        4250
-      ],
-      "url": "https://github.com/Otzaria/otzaria/pull/6359",
-      "ci": {
-        "as_of": "2026-11-30 01:31:51 UTC",
-        "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
-        "workflows_success": 12,
-        "workflows_total": 14,
-        "remaining": [
-          {
-            "name": "Signing Native Smoke",
-            "id": 46331508741,
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1,
-            "url": "https://github.com/Otzaria/otzaria/actions/runs/46331508741"
-          },
-          {
-            "name": "Apple native smoke (WebView and installed PDF)",
-            "id": 46331508713,
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1,
-            "url": "https://github.com/Otzaria/otzaria/actions/runs/46331508713"
-          }
-        ],
-        "method": "Latest per workflow_id and event by created_at/id; metadata, with actual execution evidence recorded separately"
-      },
-      "gate": {
-        "type": "explicit_project_QA_before_Ready",
-        "source_url": "https://github.com/Otzaria/otzaria/pull/6359#issuecomment-7264522218",
-        "ui_evidence": "Satisfied by realrenders, peerreview, rootvisualinspection andscroll/focuscontrols",
-        "remaining": "Completeactualcurrent-headCI andfreshhead/comments beforeReady"
-      },
-      "feature_execution": {
-        "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
-        "run": 46331508721,
-        "job": 141562196280,
-        "model_cases": 14,
-        "ui_cases": 19,
-        "render_subset": 2,
-        "total": 33,
-        "first_test_execution": true,
-        "time_start": "2026-11-30T01:01:41Z",
-        "time_end": "2026-11-30T01:04:11Z",
-        "shard_total": {
-          "passed": 5793,
-          "skipped": 37,
-          "note": "33subset, do notadd"
-        },
-        "actual_flutter_jobs": 13,
-        "actual_jobs_conclusion": "success",
-        "source": "WorkerBcompletecurrent-headlogs"
       },
       "local_validation": {
-        "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
-        "passed": 33,
-        "model": 14,
-        "ui": 19,
-        "render_subset": 2,
-        "duration_seconds": 36,
-        "exit_code": 0,
-        "analyze_seconds": 11.1,
-        "format_changes": 0,
-        "review": "Aclean; Bvisuallyinspected6images,rootindependentlyviewed2compactimages",
-        "artifact_commit": "23c23d58e8a2034c6b46df0ff5ef5e55bfaf5fbf",
-        "artifact_path": "docs/issue-evidence/batch-20261129/6359-ui",
-        "root_artifact_verified_at": "2026-11-30 00:57:55 UTC",
-        "focus": "Actualscroll/entirefieldbounds/hitTestable/tap/EditableTextfocus verified inbothlanguages",
-        "comparison": "Existingreportvsnewproposalon samecommit, nothistoricalbefore/after",
-        "platform": "LinuxFlutterwidgetrender, notnativeWindows",
-        "log_note": "Handledschema_metaversionfallback fromminimalfixture yieldsunknown; nozero-warningclaim"
+        "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+        "passed": 43,
+        "new_cases_subset": 32,
+        "existing_cases": 11,
+        "analyze_files": 8,
+        "analyze_seconds": 12.4,
+        "analyze_result": "No issues",
+        "code_changed": false,
+        "source": "Worker A actual Flutter 3.47.9 execution",
+        "merge_tree": {
+          "actual": true,
+          "comparisons": 91,
+          "clean": 77,
+          "conflicts": 14,
+          "errors": 0,
+          "conflict_classes": "10 localized ARB conflicts,6282 support fixture,5740/4790/3036 broader overlaps",
+          "limit": "No claim of running combined feature branches"
+        },
+        "evidence": {
+          "commit": "6a51980051b71592c3b0a2c621c15f047ad67183",
+          "path": "docs/issue-evidence/batch-20261129/worker-a-6358-local-qa-20261130.json"
+        }
       }
     },
     {
@@ -393,6 +282,19 @@
         "native_updater_skips": 2,
         "source": "WorkerC completecurrent-headlogs",
         "limit": "Distinctfromhistorical8ebcevidenceandunrelatedsemanticretry"
+      },
+      "failure": {
+        "observed_at": "2026-11-29 23:57:51 UTC",
+        "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+        "run": 46318424675,
+        "job": 141525281287,
+        "completed_at": "2026-11-29T23:55:00Z",
+        "step": "Run actual PDF app and verify Simulator bundle provenance",
+        "evidence": "97PDFcontracts passed; build andsimctl install complete; launch returnedPID; Waiting forVMServiceport timedoutafter2100s",
+        "root_cause": "Unproven; noalias orPDFscenario failure demonstrated",
+        "artifact": 15335379341,
+        "artifact_files": 5,
+        "next": "WorkerC investigates runner/discovery and existingdiagnostics; no blindrerun or timeoutincrease"
       }
     },
     {
@@ -405,21 +307,21 @@
       ],
       "url": "https://github.com/Otzaria/otzaria/pull/6368",
       "ci": {
-        "as_of": "2026-11-30 01:31:51 UTC",
+        "as_of": "2026-11-30 01:50:43 UTC",
+        "n": 6368,
         "head": "82c34e0318670e81d582ebc6b452c8a5e7596950",
-        "workflows_success": 13,
-        "workflows_total": 14,
+        "success": 13,
+        "skipped": 0,
+        "total": 14,
         "remaining": [
           {
-            "name": "Apple native smoke (WebView and installed PDF)",
             "id": 46329055940,
-            "status": "queued",
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "status": "in_progress",
             "conclusion": null,
-            "attempt": 1,
-            "url": "https://github.com/Otzaria/otzaria/actions/runs/46329055940"
+            "attempt": 1
           }
-        ],
-        "method": "Latest per workflow_id and event by created_at/id; metadata, with actual execution evidence recorded separately"
+        ]
       },
       "gate": {
         "type": "explicit_project_scope_and_final_head_CI",
@@ -545,24 +447,26 @@
         "review": "WorkerAclean includingfinallycleanup",
         "remaining": "Targeted5672titlefixtureoverlap check andfreshheadlease beforepublication"
       },
-      "external_native_retry": {
+      "failure": {
+        "observed_at": "2026-11-30 01:48:31 UTC",
         "head": "8e1fe668269131a47ce757f042de58aeb6d5efbf",
         "run": 46330918674,
-        "attempt": 2,
-        "created_at": "2026-11-30T01:25:15Z",
-        "actor": "yom-chadash",
-        "triggering_actor": "yom-chadash",
-        "initiated_by_team": false,
-        "attribution_limit": "Same-account actor cannot identify external initiator or their reason.",
-        "first_attempt": {
-          "ios_job": 141560507533,
-          "phase": "Before install/driver",
-          "error": "xcrun simctl list -j runtimes exceeded 120 seconds",
-          "pdf_contracts_passed": 97,
-          "macos_job": 141560507604,
-          "macos_conclusion": "success"
-        },
-        "limit": "Not first-pass Apple; no feature regression proven."
+        "workflow_attempt": 2,
+        "job": 141572476012,
+        "started_at": "2026-11-30T01:32:43Z",
+        "completed_at": "2026-11-30T01:46:39Z",
+        "conclusion": "failure",
+        "phase": "Xcode build could not resolve selected iOS Simulator destination before installation",
+        "previous_attempt": "simctl list runtimes120s timeout; do not assume same cause",
+        "action": "Keep Draft, no blind rerun; prioritize diagnosis after imminent3577 publication",
+        "root_log_observation": {
+          "job": 141572476012,
+          "error": "Unable to find a device matching provided destination specifier",
+          "device": "3A9F036C-1743-43EF-BEBC-6247EB247112",
+          "available": "Only generic Simulator placeholder, no matching concrete device",
+          "consequence": "Runner.app not produced, subsequent install attempts fail; no tab feature assertion failure shown",
+          "attribution": "Root read bounded relevant context in full95KB job log; worker C downloading artifact15340211712 for complete run.log"
+        }
       }
     },
     {
@@ -575,29 +479,21 @@
       ],
       "url": "https://github.com/Otzaria/otzaria/pull/6371",
       "ci": {
-        "as_of": "2026-11-30 01:31:51 UTC",
+        "as_of": "2026-11-30 01:50:43 UTC",
+        "n": 6371,
         "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
-        "workflows_success": 12,
-        "workflows_total": 14,
+        "success": 13,
+        "skipped": 0,
+        "total": 14,
         "remaining": [
           {
-            "name": "Signing Real Artifacts Smoke",
-            "id": 46332046886,
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1,
-            "url": "https://github.com/Otzaria/otzaria/actions/runs/46332046886"
-          },
-          {
-            "name": "Apple native smoke (WebView and installed PDF)",
             "id": 46332046848,
+            "name": "Apple native smoke (WebView and installed PDF)",
             "status": "queued",
             "conclusion": null,
-            "attempt": 1,
-            "url": "https://github.com/Otzaria/otzaria/actions/runs/46332046848"
+            "attempt": 1
           }
-        ],
-        "method": "Latest per workflow_id and event by created_at/id; metadata, with actual execution evidence recorded separately"
+        ]
       },
       "local_validation": {
         "source": "worker_a actuallocalSDK3.47.9",
@@ -614,6 +510,79 @@
         4165
       ],
       "url": "https://github.com/Otzaria/otzaria/pull/6373",
+      "ci": {
+        "as_of": "2026-11-30 01:50:43 UTC",
+        "n": 6373,
+        "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+        "success": 6,
+        "skipped": 1,
+        "total": 16,
+        "remaining": [
+          {
+            "id": 46336009555,
+            "name": "Windows WebView2 Smoke",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46336009458,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46336009443,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46336009363,
+            "name": "Performance probe tools",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46336009319,
+            "name": "Signing Guard",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46336009264,
+            "name": "Signing Native Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46336009254,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46336009235,
+            "name": "Installed plugin resource scenario",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46336009218,
+            "name": "Flutter Tests",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 2
+          }
+        ]
+      },
       "local_validation": {
         "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
         "passed": 621,
@@ -642,474 +611,466 @@
           "observed": "Local test log ends +621 All tests passed; final visual metadata matches candidate; latest6360 merge-tree exit0."
         }
       }
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6375,
+      "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+      "owner": "worker_c",
+      "issues": [
+        3577
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6375",
+      "local_validation": {
+        "passed": 157,
+        "new_cases_subset": 34,
+        "duration_seconds": 44,
+        "search_rerun": {
+          "passed": 7,
+          "subset_of": 157,
+          "note": "Same file rerun after adding search assertions to2 existing cases; not7 additional new cases"
+        },
+        "l10n_passed": 40,
+        "ui_allKeys": "Passed",
+        "format_files": 23,
+        "format_changes": 0,
+        "analyze_seconds": 12.3,
+        "identity": "Final24 feature blobs and tree match local candidate",
+        "renders": {
+          "before": 14,
+          "after": 14,
+          "root_review": "Actual paired compact Hebrew before/after viewed; complete new explanation visible, toggle/scroll controls checked by C; no native Windows/Word claim"
+        }
+      },
+      "evidence": {
+        "commit": "ff4aba23747a8abd9eeb73480dab76867987e954",
+        "path": "docs/issue-evidence/batch-20261129/ui/3577",
+        "visual_manifest": "visual-qa.json",
+        "merge_tree_path": "docs/issue-evidence/batch-20261129/worker-c-3577-merge-tree.json"
+      }
     }
   ],
   "ready_ci_audit": {
-    "as_of": "2026-11-30 01:04:11 UTC",
-    "targets": 46,
-    "method": "CurrentmanagedReadyhead,latestcreated_at/id perworkflow+event; statusread only, no reruns",
-    "results": [
+    "as_of": "2026-11-30 01:43:50 UTC",
+    "checked": 46,
+    "expected": 46,
+    "rows": [
       {
         "repo": "Otzaria/otzaria",
         "number": 6225,
         "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
-        "total": 8,
-        "success": 7,
-        "skipped": 1,
+        "runs": 8,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6224,
         "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
-        "total": 8,
-        "success": 7,
-        "skipped": 1,
+        "runs": 8,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6223,
         "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
-        "total": 15,
-        "success": 14,
-        "skipped": 1,
+        "runs": 15,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6222,
         "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6221,
         "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6220,
         "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
-        "total": 12,
-        "success": 11,
-        "skipped": 1,
+        "runs": 12,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6217,
         "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
-        "total": 6,
-        "success": 5,
-        "skipped": 1,
+        "runs": 6,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6216,
         "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6215,
         "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
-        "total": 8,
-        "success": 7,
-        "skipped": 1,
+        "runs": 8,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6212,
         "head": "110befba42b58814127caf681cb4acea1f7b2f93",
-        "total": 12,
-        "success": 11,
-        "skipped": 1,
+        "runs": 12,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6210,
         "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6208,
         "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
-        "total": 8,
-        "success": 7,
-        "skipped": 1,
+        "runs": 8,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6207,
         "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6205,
         "head": "63e47b5da148eba210c58f10a91e93794de61908",
-        "total": 8,
-        "success": 7,
-        "skipped": 1,
+        "runs": 8,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6204,
         "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6202,
         "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
-        "total": 6,
-        "success": 5,
-        "skipped": 1,
+        "runs": 6,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/flutter-quill",
         "number": 1,
         "head": "de9bf2658dddd5bea63f895d6cab3691323a0c9f",
-        "total": 0,
-        "success": 0,
-        "skipped": 0,
+        "runs": 0,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": true
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6243,
         "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6244,
         "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6251,
         "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6254,
         "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6259,
         "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6268,
         "head": "9365b985b4544af9e95fac9279d530256eae57b2",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6273,
         "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6278,
         "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
-        "total": 9,
-        "success": 8,
-        "skipped": 1,
+        "runs": 9,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria-library",
         "number": 1707,
         "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
-        "total": 2,
-        "success": 2,
-        "skipped": 0,
+        "runs": 2,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria-library",
         "number": 1716,
         "head": "58d569ab9a2897c966829ee7047d499c0a762804",
-        "total": 2,
-        "success": 2,
-        "skipped": 0,
+        "runs": 2,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria-library",
         "number": 1722,
         "head": "4285952891425a561c02e55710205e860bd786a2",
-        "total": 2,
-        "success": 2,
-        "skipped": 0,
+        "runs": 2,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6290,
         "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
-        "total": 9,
-        "success": 8,
-        "skipped": 1,
+        "runs": 9,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6296,
         "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6298,
         "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
-        "total": 9,
-        "success": 8,
-        "skipped": 1,
+        "runs": 9,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/SeforimLibrary",
         "number": 168,
         "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
-        "total": 2,
-        "success": 2,
-        "skipped": 0,
+        "runs": 2,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6304,
         "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
-        "total": 14,
-        "success": 13,
-        "skipped": 1,
+        "runs": 14,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6310,
         "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
-        "total": 9,
-        "success": 8,
-        "skipped": 1,
+        "runs": 9,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6311,
         "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6314,
         "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
-        "total": 9,
-        "success": 8,
-        "skipped": 1,
+        "runs": 9,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6319,
         "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6324,
         "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6325,
         "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
-        "total": 11,
-        "success": 10,
-        "skipped": 1,
+        "runs": 11,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6326,
         "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
-        "total": 16,
-        "success": 15,
-        "skipped": 1,
+        "runs": 16,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/Otzaria_Website",
         "number": 333,
         "head": "e46a874353ee0c1974df8520f3d2370ad5619f45",
-        "total": 1,
-        "success": 1,
-        "skipped": 0,
+        "runs": 1,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria-library",
         "number": 1746,
         "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718",
-        "total": 2,
-        "success": 2,
-        "skipped": 0,
+        "runs": 2,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6333,
         "head": "94d66a451692734bc421b70deb818d060600dbe5",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6341,
         "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
-        "total": 16,
-        "success": 15,
-        "skipped": 1,
+        "runs": 16,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6347,
         "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
-        "total": 16,
-        "success": 15,
-        "skipped": 1,
+        "runs": 16,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria-library",
         "number": 1821,
         "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
-        "total": 5,
-        "success": 5,
-        "skipped": 0,
+        "runs": 5,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       }
-    ]
+    ],
+    "method": "Latest run by created_at/id per workflow_id and event; current exact head; skipped/neutral not called failed. Metadata audit, not local execution."
   },
   "inventory": {
     "as_of": "2026-11-30 01:42:00 UTC",
@@ -1388,10 +1349,891 @@
   },
   "coverage": {
     "app": {
-      "rows": 115,
+      "rows": 117,
       "branch": "codex/evidence-recovery-20261129-094923",
       "path": "docs/issue-evidence/batch-20261129/pr-file-coverage-live.json",
-      "sha": "43d96da10b73dda53f0bb277b18df7786b70b61c"
+      "sha": "5ac80f23ed4a754fd436605eaaeb311b81fb0da8"
     }
-  }
+  },
+  "managed_index": [
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6225,
+      "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        6182
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6225"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6224,
+      "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        3197
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6224"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6223,
+      "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        6183
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6223"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6222,
+      "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        6157
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6222"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6221,
+      "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        5478
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6221"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6220,
+      "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        5400
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6220"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6217,
+      "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        5619
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6217"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6216,
+      "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        4904
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6216"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6215,
+      "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        3387,
+        3970
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6215"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6214,
+      "head": "605f38b8c0830856e5570d38befe51080d4e2049",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        6029
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6214"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6213,
+      "head": "4786f5600a7414044240471323ddc5e46fb99413",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        6076
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6213"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6212,
+      "head": "110befba42b58814127caf681cb4acea1f7b2f93",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        3826
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6212"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6211,
+      "head": "89aa3a0252c8f9939dfffbfbd6c63fc4702d6968",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        1301
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6211"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6210,
+      "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        3046,
+        4018,
+        5163
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6210"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6209,
+      "head": "524633126ccbfa7d676ddc8bed16d0533829e1f2",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        1535
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6209"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6208,
+      "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        6047
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6208"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6207,
+      "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        6031
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6207"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6206,
+      "head": "1558233123956849c388b673dc31852a1596ef53",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        6154
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6206"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6205,
+      "head": "63e47b5da148eba210c58f10a91e93794de61908",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        3918
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6205"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6204,
+      "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        2548,
+        3382
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6204"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6203,
+      "head": "e0020808aa4d36c18b3cc549ce60b35583cae3d6",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        6000
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6203"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6202,
+      "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        6097
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6202"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6201,
+      "head": "a977a0cf4a094e98d61b509420f36afe198f11a1",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        6108
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6201"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6200,
+      "head": "f15d1098cb39c45b4b4c9b47f26ef7b381ebe927",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        6158
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6200"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6199,
+      "head": "815210c12f7012efe7a1e7e1a9824cf6eaee1bcb",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        6145
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6199"
+    },
+    {
+      "repo": "Otzaria/otzaria-library",
+      "n": 1690,
+      "head": "0e8e6404fa553c1169cf81135e6d54e13daea10f",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        5826
+      ],
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1690"
+    },
+    {
+      "repo": "Otzaria/flutter-quill",
+      "n": 1,
+      "head": "de9bf2658dddd5bea63f895d6cab3691323a0c9f",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        6108
+      ],
+      "url": "https://github.com/Otzaria/flutter-quill/pull/1"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6243,
+      "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        6160
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6243"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6244,
+      "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        4891
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6244"
+    },
+    {
+      "repo": "Otzaria/SeforimLibrary",
+      "n": 163,
+      "head": "0e80f5397077b77fc541b70d09750c6adccd6fd3",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        6106
+      ],
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/163"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6249,
+      "head": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
+      "state": "closed",
+      "draft": false,
+      "issues": [],
+      "url": "https://github.com/Otzaria/otzaria/pull/6249"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6250,
+      "head": "004d15053b4f13ea9cf83c6474acc3c36175dc25",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        6173
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6250"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6251,
+      "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        6162
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6251"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6254,
+      "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        6129
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6254"
+    },
+    {
+      "repo": "Otzaria/SeforimLibrary",
+      "n": 164,
+      "head": "34bcc730dca99624690125153f401d723cd97530",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        5323
+      ],
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/164"
+    },
+    {
+      "repo": "Otzaria/otzaria-library",
+      "n": 1704,
+      "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        3775
+      ],
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1704"
+    },
+    {
+      "repo": "Otzaria/SeforimLibrary",
+      "n": 166,
+      "head": "f69551a4bd9aecffe460a7fc03038d9a9cb433c8",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        6030
+      ],
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/166"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6259,
+      "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        6027
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6259"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6265,
+      "head": "1d747e90904a918ba559cdf8a30146643616c206",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        6158
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6265"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6268,
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        2892
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6268"
+    },
+    {
+      "repo": "Otzaria/otzaria-library",
+      "n": 1705,
+      "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        4172
+      ],
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1705"
+    },
+    {
+      "repo": "Otzaria/SeforimLibrary",
+      "n": 167,
+      "head": "932fa60da9cb5988602be7d72226b9a070ac050f",
+      "state": "closed",
+      "draft": false,
+      "issues": [
+        4023
+      ],
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/167"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6273,
+      "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        1172
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6273"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6278,
+      "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        6158
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6278"
+    },
+    {
+      "repo": "Otzaria/otzaria-library",
+      "n": 1707,
+      "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
+      "state": "open",
+      "draft": false,
+      "issues": [
+        5826
+      ],
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1707"
+    },
+    {
+      "repo": "Otzaria/otzaria-library",
+      "n": 1716,
+      "head": "58d569ab9a2897c966829ee7047d499c0a762804",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_a",
+      "issues": [
+        6235
+      ],
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1716"
+    },
+    {
+      "repo": "Otzaria/otzaria-library",
+      "n": 1722,
+      "head": "4285952891425a561c02e55710205e860bd786a2",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_c",
+      "issues": [
+        5760
+      ],
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1722"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6290,
+      "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_c",
+      "issues": [],
+      "url": "https://github.com/Otzaria/otzaria/pull/6290"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6296,
+      "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_b",
+      "issues": [
+        6011
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6296"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6298,
+      "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_a",
+      "issues": [
+        5938
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6298"
+    },
+    {
+      "repo": "Otzaria/SeforimLibrary",
+      "n": 168,
+      "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_a",
+      "issues": [
+        5272
+      ],
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/168"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6304,
+      "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_c",
+      "issues": [
+        6162
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6304"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6310,
+      "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_a",
+      "issues": [
+        6020
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6310"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6311,
+      "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_b",
+      "issues": [
+        6158
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6311"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6314,
+      "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_c",
+      "issues": [
+        6080
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6314"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6319,
+      "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_b",
+      "issues": [
+        6195
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6319"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6324,
+      "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_c",
+      "issues": [
+        5518
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6324"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6325,
+      "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_a",
+      "issues": [
+        3855
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6325"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6326,
+      "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_b",
+      "issues": [
+        4614
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6326"
+    },
+    {
+      "repo": "Otzaria/Otzaria_Website",
+      "n": 333,
+      "head": "e46a874353ee0c1974df8520f3d2370ad5619f45",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_a",
+      "issues": [
+        6237
+      ],
+      "url": "https://github.com/Otzaria/Otzaria_Website/pull/333"
+    },
+    {
+      "repo": "Otzaria/otzaria-library",
+      "n": 1746,
+      "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_a",
+      "issues": [
+        6237
+      ],
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1746"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6333,
+      "head": "94d66a451692734bc421b70deb818d060600dbe5",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_a",
+      "issues": [
+        6237
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6333"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6334,
+      "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+      "state": "open",
+      "draft": true,
+      "owner": "worker_c",
+      "issues": [
+        6288
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6334"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6341,
+      "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_b",
+      "issues": [
+        6318
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6341"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6347,
+      "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_a",
+      "issues": [
+        3200
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6347"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6348,
+      "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+      "state": "open",
+      "draft": true,
+      "owner": "worker_c",
+      "issues": [
+        6308
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6348"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6358,
+      "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+      "state": "open",
+      "draft": true,
+      "owner": "worker_a",
+      "issues": [
+        6328
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6358"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6359,
+      "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_b",
+      "issues": [
+        4250
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6359"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6361,
+      "head": "850d547d2854160daeffd18b5d1978355a38610c",
+      "state": "open",
+      "draft": true,
+      "owner": "worker_c",
+      "issues": [
+        5950
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6361"
+    },
+    {
+      "repo": "Otzaria/otzaria-library",
+      "n": 1821,
+      "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
+      "state": "open",
+      "draft": false,
+      "owner": "worker_c",
+      "issues": [
+        5950
+      ],
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1821"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6368,
+      "head": "82c34e0318670e81d582ebc6b452c8a5e7596950",
+      "state": "open",
+      "draft": true,
+      "owner": "worker_b",
+      "issues": [
+        6033
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6368"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6370,
+      "head": "8e1fe668269131a47ce757f042de58aeb6d5efbf",
+      "state": "open",
+      "draft": true,
+      "owner": "worker_c",
+      "issues": [
+        6162
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6370"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6371,
+      "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+      "state": "open",
+      "draft": true,
+      "owner": "worker_a",
+      "issues": [
+        4449
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6371"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6373,
+      "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+      "state": "open",
+      "draft": true,
+      "owner": "worker_b",
+      "issues": [
+        4165
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6373"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "n": 6375,
+      "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+      "state": "open",
+      "draft": true,
+      "owner": "worker_c",
+      "issues": [
+        3577
+      ],
+      "url": "https://github.com/Otzaria/otzaria/pull/6375"
+    }
+  ],
+  "recent_ready": [
+    {
+      "n": 6359,
+      "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
+      "transition": {
+        "by": "worker_b",
+        "root_verified_at": "2026-11-30 01:55:42 UTC",
+        "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
+        "checks": {
+          "skipped": 5,
+          "success": 59
+        },
+        "total": 64,
+        "workflows_success": 14,
+        "actual_apple_jobs": {
+          "macos": 141562251913,
+          "ios": 141562251930
+        },
+        "evidence": "Worker B read actual job steps; macOS app/PDF/teardown passed, iOS Dart/bundle provenance passed and97PDF contracts",
+        "comments": "Only7264522218; UI and current-head CI requirements satisfied",
+        "auto_merge": false
+      }
+    }
+  ]
 }
