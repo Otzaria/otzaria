@@ -28,6 +28,7 @@ import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
+import 'package:path/path.dart' as p;
 
 import '../support/golden_fonts.dart';
 import '../test_helpers/memory_cache_provider.dart';
@@ -99,15 +100,16 @@ void main() {
     await Settings.init(cacheProvider: MemoryCacheProvider());
     root = await Directory.systemTemp.createTemp('notes_search_manager_');
     AppPaths.debugOverrideDataRootPath(root.path);
+    final databasesPath = p.join(root.path, 'databases');
     await Settings.setValue(
       SettingsRepository.keyDatabasesPath,
-      '${root.path}/databases',
+      databasesPath,
     );
     expect(await AppPaths.getDataRootPath(), root.path);
-    expect(await AppPaths.getDatabasesPath(), '${root.path}/databases');
+    expect(await AppPaths.getDatabasesPath(), databasesPath);
     expect(
       await AppPaths.resolveNotesDbPath('personal_notes.db'),
-      '${root.path}/databases/personal_notes.db',
+      p.join(databasesPath, 'personal_notes.db'),
     );
     await database.database;
   });
