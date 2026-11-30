@@ -1,0 +1,53 @@
+{
+  "issue": "Otzaria/otzaria#6014",
+  "recordedAt": "2026-11-30T04:29:15Z",
+  "repository": "Otzaria/Otzaria_Offline_update",
+  "base": "057cce8a04295346b59cc0fbe834a1d65eed1fcc",
+  "status": "claimed_source_contract_preparing_implementation",
+  "ownership": {
+    "login": "yom-chadash",
+    "claimedBy": "worker_a",
+    "claimedAt": "2026-11-30T04:21:24Z",
+    "before": "open and unassigned",
+    "coverage": "0 open updater PRs; org-wide numeric 6014 open PR search returned 0"
+  },
+  "scope": {
+    "reference": "Refs Otzaria/otzaria#6014",
+    "included": [
+      "Explicit Home action for the already selected update components",
+      "Smart-search ask can be accepted for this action, while never remains unchanged",
+      "Upload only reports already in the outbox, preserving allowlists and attachment policies",
+      "Keep launcher-first restart continuation and actual cancellation"
+    ],
+    "excluded": [
+      "Automatic report collection or new feedback consent",
+      "Telephone subrequest",
+      "Unreproduced personal-book navigation bug",
+      "Changes to download selections or persistent smart-search policy"
+    ]
+  },
+  "sourceFindings": {
+    "reportPrompt": "uploadAllReports asks only when outboxCount > ErrorReportsController.batchSize",
+    "cancellation": "AppSession.stopReports currently sets a flag; AppShell does not forward it to uploadAllReports. ErrorReportsController.stop owns the actual ReportUploadCancellation.",
+    "continuation": "AfterLauncherUpdateStore uses a ten-minute then/at token; a new combined action must preserve launcher-first behavior and scope its additional upload intent."
+  },
+  "reviews": {
+    "reportBoundary": {
+      "agent": "worker_c",
+      "scope": "Upload/outbox consent, allowlist, rate windows and cancellation",
+      "result": "Only large-batch upload confirmation; concrete cancellation forwarding gap; no actual collection or upload performed"
+    }
+  },
+  "validation": {
+    "localRuntimeAvailable": false,
+    "localExecuted": false,
+    "repoInstructions": "AGENTS.md §3 requires local format/analyze and focused tests and explicitly does not defer these to CI. The source and meaningful regressions will be prepared and reviewed; this requirement remains an explicit execution gap.",
+    "toolchain": "Updater CI pins Flutter 3.47.2; main application Flutter 3.47.9 cannot be attributed to this repository.",
+    "performed": "Source inspection only; no downloads, collection, sending, installations or execution."
+  },
+  "next": [
+    "Implement bounded orchestration and tests",
+    "Peer review before publication",
+    "Run exact pinned formatting/analyze/tests when executor returns or keep requirement visible"
+  ]
+}
