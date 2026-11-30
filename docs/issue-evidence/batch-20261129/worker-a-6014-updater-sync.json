@@ -1,9 +1,9 @@
 {
   "issue": "Otzaria/otzaria#6014",
-  "recordedAt": "2026-11-30T04:42:44Z",
+  "recordedAt": "2026-11-30T04:51:00Z",
   "repository": "Otzaria/Otzaria_Offline_update",
   "base": "057cce8a04295346b59cc0fbe834a1d65eed1fcc",
-  "status": "wip_source_and_regressions_backed_up_peer_review_in_progress",
+  "status": "draft_published_ci_queued_local_gate_open",
   "ownership": {
     "login": "yom-chadash",
     "claimedBy": "worker_a",
@@ -42,6 +42,17 @@
       "worker_b": "Store, restart orchestration and cancellation source clean",
       "worker_c": "Upload/cancel/default confirmation boundary source clean",
       "limit": "Static only; tests and small post-review refinements under review"
+    },
+    "tests": {
+      "head": "661396860ff710a14c2b7f80eddc03583a8508be",
+      "worker_b": "11 store + 14 orchestration + existing enum additional case: clean static review",
+      "worker_c": "5 upload + 12 Home: clean after nested finally cleanup; final cleanup c6cb09c7 reviewed",
+      "limit": "No execution, formatter or rendering claimed by reviewers"
+    },
+    "cleanup": {
+      "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+      "path": "launcher_app/test/error_reports_test.dart",
+      "result": "worker_c clean: all five controllers dispose even if hide/unmount/pump/join throws; assertions/timeouts unchanged"
     }
   },
   "validation": {
@@ -49,15 +60,16 @@
     "localExecuted": false,
     "repoInstructions": "AGENTS.md §3 requires local format/analyze and focused tests and explicitly does not defer these to CI. The source and meaningful regressions will be prepared and reviewed; this requirement remains an explicit execution gap.",
     "toolchain": "Updater CI pins Flutter 3.47.2; main application Flutter 3.47.9 cannot be attributed to this repository.",
-    "performed": "Source inspection only; no downloads, collection, sending, installations or execution."
+    "performed": "Source inspection only; no downloads, collection, sending, installations or execution.",
+    "publicationDecision": "Task authorization permits Draft publication for existing CI; AGENTS §3 local execution requirement remains explicit and open, not replaced or bypassed. No workflow, hooks or toolchain changes."
   },
   "next": [
-    "Peer review prepared tests and small source refinements",
-    "Exact Flutter3.47.2 local verification still required by AGENTS §3; runtime absent",
-    "No PR yet; scope remains Refs6014"
+    "Read actual CI jobs/logs on exact head and diagnose any concrete failure",
+    "Complete AGENTS §3 local Flutter 3.47.2 formatting/analyze/focused tests when runtime is available",
+    "Keep Draft pending local requirement and all CI/QA gates"
   ],
   "branch": "codex/wip-6014-explicit-synchronization",
-  "head": "661396860ff710a14c2b7f80eddc03583a8508be",
+  "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
   "files": [
     "launcher_app/lib/src/services/after_launcher_update_store.dart",
     "launcher_app/lib/src/shell/session_prompts.dart",
@@ -85,5 +97,14 @@
       "uploadFlow": 5,
       "homeUi": 12
     }
+  },
+  "pr": {
+    "number": 358,
+    "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
+    "draft": true,
+    "mergeable": true,
+    "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+    "ciRun": 46355753948,
+    "ciStatus": "queued"
   }
 }
