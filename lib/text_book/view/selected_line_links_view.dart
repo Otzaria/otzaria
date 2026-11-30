@@ -73,12 +73,7 @@ class SelectedLineLinksView extends StatelessWidget {
         final links = referenceLinksOf(state);
         return LinksListView(
           links: links,
-          preferredLinks: linksAnchoredAt(
-            links,
-            lineIndex: state.selectedTextSectionIndex,
-            start: state.selectedTextStart,
-            end: state.selectedTextEnd,
-          ),
+          preferredLinks: linksAnchoredAtSelection(links, state),
           chipSourceLinks: state.links,
           openBookTitle: state.book.title,
           selectedLinkTypes: state.selectedLinkTypes,
