@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-30 01:52:25 UTC",
+  "as_of_utc": "2026-11-30 01:54:54 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -10671,6 +10671,72 @@
         ]
       },
       "bad": []
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6375,
+      "title": "העתקה: תאימות קמץ קטן לפי העדפה מפורשת (#3577)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6375",
+      "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+      "branch": "codex/3577-copy-qamats-compatibility",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_c",
+      "related_issues": [
+        3577
+      ],
+      "scope": "Explicit default-off copy compatibility preference U+05C7→U+05B8 for plain and HTML text nodes including headers; original source/display preserved and as-displayed override retained",
+      "files": 51,
+      "feature_files": 24,
+      "support_files": 28,
+      "support_base": "3c849814693cf9cbfd321ea4adeb95e2148562db",
+      "file_count_note": "24 feature files plus28 support files include one overlapping path,51 unique files",
+      "local_validation": {
+        "passed": 157,
+        "new_cases_subset": 34,
+        "duration_seconds": 44,
+        "search_rerun": {
+          "passed": 7,
+          "subset_of": 157,
+          "note": "Same file rerun after adding search assertions to2 existing cases; not7 additional new cases"
+        },
+        "l10n_passed": 40,
+        "ui_allKeys": "Passed",
+        "format_files": 23,
+        "format_changes": 0,
+        "analyze_seconds": 12.3,
+        "identity": "Final24 feature blobs and tree match local candidate",
+        "renders": {
+          "before": 14,
+          "after": 14,
+          "root_review": "Actual paired compact Hebrew before/after viewed; complete new explanation visible, toggle/scroll controls checked by C; no native Windows/Word claim"
+        }
+      },
+      "merge_tree": {
+        "comparisons": 93,
+        "inventory": 115,
+        "clean": 80,
+        "conflicts": 13,
+        "base_mergeable": true,
+        "limit": "Documented pairwise conflicts, no combined-branch runtime claim"
+      },
+      "review": "Production A/B clean; final settings-search assertions reviewed by A",
+      "evidence": {
+        "commit": "ff4aba23747a8abd9eeb73480dab76867987e954"
+      },
+      "created_observation": {
+        "as_of": "2026-11-30 01:54:54 UTC",
+        "labels": [
+          "run-ci"
+        ]
+      },
+      "pending": [
+        "Current head CI"
+      ]
     }
   ],
   "initial_issue_snapshot": [
@@ -17621,10 +17687,10 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-30 01:39:12 UTC",
-    "managed_total": 74,
+    "as_of": "2026-11-30 01:54:54 UTC",
+    "managed_total": 75,
     "open_ready": 46,
-    "open_draft": 9,
+    "open_draft": 10,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
@@ -17672,6 +17738,11 @@
         "repo": "Otzaria/otzaria",
         "number": 6373,
         "head": "289592fc91f1a5ab93eca9a072e102ad2d959878"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6375,
+        "head": "b68c5b7009b09bad025fb28f79261bb389648486"
       }
     ],
     "no_configured_checks": [
@@ -17745,11 +17816,10 @@
       6370
     ],
     "new_pr_ci_pending": [
-      6359,
       6368,
-      6370,
       6371,
-      6373
+      6373,
+      6375
     ],
     "scope_decision_pending": [
       {
@@ -18510,11 +18580,11 @@
       "claimed_at": "2026-11-29T23:43:27Z",
       "preflight": "Fresh open/unassigned and0open numeric PR matches; checking actual copy/profile pathways",
       "scope": "Opt-in explicit copy compatibility U+05C7→U+05B8 in plain/HTML text, defaultoff and preserve source; no Word/Fontbit reproduction claim",
-      "status": "Final merge-tree and UI evidence before Draft publication",
+      "status": "Published Draft6375; current CI pending",
       "new_cases_prepared": 34,
       "base": "3c849814693cf9cbfd321ea4adeb95e2148562db",
       "backup_patch": "worker-c-3577-wip.patch",
-      "evidence_commit": "5932fe721d1b6560a20798491f65ea7a4653d015",
+      "evidence_commit": "ff4aba23747a8abd9eeb73480dab76867987e954",
       "preflight_validation": {
         "offline_pub_get": "success",
         "formatter": {
@@ -18572,7 +18642,8 @@
         "conflict_scope": "4 support/base-only; others documented copy-vs-export boundary, adjacent settings, generated catalog, broader5740 changes",
         "limit": "No combined-branch runtime claim",
         "status": "Evidence and PR publication next"
-      }
+      },
+      "pr": 6375
     },
     "worker_a_4991": {
       "issue": 4991,
@@ -18618,7 +18689,7 @@
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
     "repo": "Otzaria/otzaria",
-    "as_of": "2026-11-30 01:39:12 UTC",
+    "as_of": "2026-11-30 01:54:54 UTC",
     "rows": [
       {
         "number": 6348,
@@ -23019,6 +23090,98 @@
           "tool/signing/tests/test_workflow_wiring.py"
         ],
         "checked_at": "2026-11-30 01:39:12 UTC"
+      },
+      {
+        "number": 6374,
+        "title": "חיפוש חכם: ניקוי מודלים ישנים גם כשעדכון הווקטורים מושהה (#6046)",
+        "head": "8b44716e9c2880d55c4c08c9c8dd350e4afac1ea",
+        "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "files": [
+          ".github/workflows/reporting_qa.yml",
+          "docs/plugin-sdk/spec.json",
+          "lib/app_scope/external_activation_service.dart",
+          "lib/semantic_search/repository/semantic_search_repository.dart",
+          "lib/settings/engine/settings_repository.dart",
+          "test/app_scope/external_activation_service_test.dart",
+          "test/installer/download_assistant_linux_workflow_test.dart",
+          "test/installer/download_assistant_macos_workflow_test.dart",
+          "test/installer/installer_scripts_test.dart",
+          "test/installer/release_packaging_test.dart",
+          "test/navigation/main_window_attached_book_reveal_test.dart",
+          "test/release/android_release_workflow_test.dart",
+          "test/release/release_draft_workflow_test.dart",
+          "test/release/update_packages_workflow_test.dart",
+          "test/semantic_search/semantic_legacy_model_cleanup_test.dart",
+          "test/settings/engine/settings_repository_all_keys_test.dart",
+          "tool/reporting_qa_changed_dart_files.sh",
+          "tool/signing/providers/openpgp.py",
+          "tool/signing/scripts/new_macos_identity.sh",
+          "tool/signing/tests/test_openpgp_paths.py",
+          "tool/signing/tests/test_release_signing.py",
+          "tool/signing/tests/test_workflow_wiring.py",
+          "tool/tests/test_reporting_qa_changed_dart_files.py"
+        ],
+        "checked_at": "2026-11-30 01:54:54 UTC"
+      },
+      {
+        "number": 6375,
+        "title": "העתקה: תאימות קמץ קטן לפי העדפה מפורשת (#3577)",
+        "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+        "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "files": [
+          "docs/plugin-sdk/spec.json",
+          "lib/app_scope/external_activation_service.dart",
+          "lib/search/utils/search_result_copy.dart",
+          "lib/semantic_search/view/semantic_search_results_screen.dart",
+          "lib/settings/engine/settings_bloc.dart",
+          "lib/settings/engine/settings_event.dart",
+          "lib/settings/engine/settings_repository.dart",
+          "lib/settings/engine/settings_state.dart",
+          "lib/settings/l10n/settings_catalogs.g.dart",
+          "lib/settings/l10n/settings_en.arb",
+          "lib/settings/tabs/text_settings_tab.dart",
+          "lib/text_book/utils/reader_paragraph_copy.dart",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart",
+          "lib/text_book/view/selection/selected_text_copy.dart",
+          "lib/text_display/view/copy_as_menu.dart",
+          "lib/utils/text/copy_utils.dart",
+          "lib/utils/ui/context_menu_utils.dart",
+          "test/app_scope/external_activation_service_test.dart",
+          "test/find_ref/find_ref_personal_books_refresh_test.dart",
+          "test/installer/download_assistant_linux_workflow_test.dart",
+          "test/installer/download_assistant_macos_workflow_test.dart",
+          "test/installer/installer_scripts_test.dart",
+          "test/installer/release_packaging_test.dart",
+          "test/navigation/main_window_attached_book_reveal_test.dart",
+          "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+          "test/plugins/storage/plugin_system_database_groups_test.dart",
+          "test/printing/printing_screen_export_profile_test.dart",
+          "test/release/android_release_workflow_test.dart",
+          "test/release/release_draft_workflow_test.dart",
+          "test/release/update_packages_workflow_test.dart",
+          "test/search/tantivy_search_results_test.dart",
+          "test/semantic_search/semantic_results_screen_test.dart",
+          "test/settings/engine/copy_qamats_qatan_settings_test.dart",
+          "test/settings/engine/settings_repository_all_keys_test.dart",
+          "test/settings/text_settings_scope_test.dart",
+          "test/text_book/utils/reader_paragraph_copy_test.dart",
+          "test/text_book/view/selection/selected_text_copy_test.dart",
+          "test/text_display/copy_as_menu_test.dart",
+          "test/utils/copy_qamats_qatan_test.dart",
+          "tool/perf_probe/run_installed_pdf_ios.py",
+          "tool/perf_probe/run_installed_plugin_android.py",
+          "tool/perf_probe/test_installed_pdf_ios.py",
+          "tool/perf_probe/test_installed_plugin_android.py",
+          "tool/signing/linux/sign_rpm.sh",
+          "tool/signing/providers/openpgp.py",
+          "tool/signing/scripts/new_macos_identity.sh",
+          "tool/signing/tests/test_openpgp_paths.py",
+          "tool/signing/tests/test_release_signing.py",
+          "tool/signing/tests/test_rpm_verification_status.py",
+          "tool/signing/tests/test_workflow_wiring.py"
+        ],
+        "checked_at": "2026-11-30 01:54:54 UTC"
       }
     ],
     "errors": [],
@@ -25855,6 +26018,15 @@
       "scope": "Plugin keyboard focus restoration; two dedicated restorer files and inherited support",
       "reported_validation": "Author reports229 local tests,9 restorer cases and3 controlled regressions on macOS; not root execution or Windows native verification",
       "as_of": "2026-11-30 01:39:12 UTC"
+    },
+    "app6374": {
+      "head": "8b44716e9c2880d55c4c08c9c8dd350e4afac1ea",
+      "issue": 6046,
+      "author": "Y-PLONI",
+      "files": 23,
+      "scope": "Owned legacy model cleanup when vector update is deferred",
+      "reported_validation": "Author reports119 local tests in6 suites and10 new cleanup cases; not root execution or reporter-machine verification",
+      "as_of": "2026-11-30 01:54:54 UTC"
     }
   },
   "capability_discovery": {
