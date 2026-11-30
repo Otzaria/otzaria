@@ -217,6 +217,37 @@ class PluginHostShortcuts {
     if (staleLogical != null) {
       _send(ui.KeyEventType.up, physical, staleLogical);
     }
+
+    // גם modifier יכול להשתחרר בתוך ה-WebView בלי ש-Flutter יראה את השחרור.
+    // הדפדפן מתאים את כל הדגלים לצירוף לפני העברתו, ולכן רישום של modifier
+    // שאינו בצירוף מיושן: הוא עלול לחסום את הקיצור או להפוך Ctrl+Tab לאחור.
+    // modifier שכן בצירוף נשאר לחוץ כדי שה-Repeat וה-KeyUp הבאים שלו תקינים.
+    for (final (inShortcut, left, right) in [
+      (
+        shortcut.ctrl,
+        PhysicalKeyboardKey.controlLeft,
+        PhysicalKeyboardKey.controlRight,
+      ),
+      (
+        shortcut.shift,
+        PhysicalKeyboardKey.shiftLeft,
+        PhysicalKeyboardKey.shiftRight,
+      ),
+      (shortcut.alt, PhysicalKeyboardKey.altLeft, PhysicalKeyboardKey.altRight),
+      (
+        shortcut.meta,
+        PhysicalKeyboardKey.metaLeft,
+        PhysicalKeyboardKey.metaRight,
+      ),
+    ]) {
+      if (inShortcut) continue;
+      for (final modifier in [left, right]) {
+        final staleLogical = HardwareKeyboard.instance.lookUpLayout(modifier);
+        if (staleLogical != null) {
+          _send(ui.KeyEventType.up, modifier, staleLogical);
+        }
+      }
+    }
     final pressed = HardwareKeyboard.instance.physicalKeysPressed;
 
     final modifiers = <(PhysicalKeyboardKey, LogicalKeyboardKey)>[
