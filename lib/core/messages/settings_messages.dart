@@ -296,6 +296,23 @@ abstract class SettingsMessages {
   static const String attachedLibraryLocationFailed =
       'לא ניתן לעדכן את מיקום המסד. נסה שוב';
 
+  static const String attachedLibraryFolderLocationSaved =
+      'מיקום תיקיית המסדים עודכן';
+  static const String attachedLibraryFolderLocationUnsupported =
+      'אפשר לבחור מיקום חדש רק לתיקייה עם מסדים מקושרים שזהותם ידועה';
+  static const String attachedLibraryFolderLocationSelectionChanged =
+      'תיקיית המסדים או תוכנה השתנו. בחר אותה שוב ונסה שנית';
+  static const String attachedLibraryFolderOriginalAvailable =
+      'תיקיית המסדים עדיין זמינה במיקומה הקודם';
+  static const String attachedLibraryFolderLocationInUse =
+      'התיקייה שנבחרה כבר משמשת מסדים מצורפים אחרים';
+  static const String attachedLibraryFolderLocationUnavailable =
+      'לא ניתן לקרוא את התיקייה שנבחרה או את כל המסדים שבה';
+  static const String attachedLibraryFolderLocationMismatch =
+      'התיקייה שנבחרה אינה מכילה את אותם מסדים מקושרים';
+  static const String attachedLibraryFolderLocationFailed =
+      'לא ניתן לעדכן את מיקום תיקיית המסדים. נסה שוב';
+
   static const String attachedLibraryRemoved = 'המסד הוסר מהספרייה';
   static const String attachedLibraryReleased =
       'הקובץ שוחרר. הוא ייפתח שוב כשתפתח ספר ממנו';
