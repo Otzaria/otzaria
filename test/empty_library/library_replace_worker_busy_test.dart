@@ -92,12 +92,18 @@ void main() {
   tearDown(() async {
     DbReadWorker.lifecycleCommandTimeout = previousLifecycleTimeout;
     EmptyLibraryBloc.tempRootOverride = null;
-    await DbReadWorker.resumeAfterExternalWrite();
-    DbReadWorker.disposeForTesting();
     try {
-      await tempDir.delete(recursive: true);
-    } on FileSystemException {
-      // ב-Windows שחרור ה-handle אחרי kill אינו מיידי; ה-temp אינו הנבדק.
+      await DbReadWorker.resumeAfterExternalWrite();
+    } finally {
+      try {
+        DbReadWorker.disposeForTesting();
+      } finally {
+        try {
+          await tempDir.delete(recursive: true);
+        } on FileSystemException {
+          // ב-Windows שחרור ה-handle אחרי kill אינו מיידי; ה-temp אינו הנבדק.
+        }
+      }
     }
   });
 
@@ -153,6 +159,10 @@ void main() {
         failed = await error.timeout(signalTimeout) as EmptyLibraryError;
       } finally {
         full.release.send(null);
+        // The short deadline only bounds recovery while the read is held.
+        // Healthy lifecycle acknowledgements use the original budget.
+        DbReadWorker.lifecycleCommandTimeout = previousLifecycleTimeout;
+        await full.result;
       }
 
       expect(failed.errorMessage, isNot(contains('Bad state')));
@@ -208,6 +218,10 @@ void main() {
         thrown = error;
       } finally {
         full.release.send(null);
+        // The short deadline only bounds recovery while the read is held.
+        // Healthy lifecycle acknowledgements use the original budget.
+        DbReadWorker.lifecycleCommandTimeout = previousLifecycleTimeout;
+        await full.result;
       }
       expect(thrown, isA<DbReadWorkerNotReleased>());
       expect('$thrown', isNot(contains('Bad state')));
