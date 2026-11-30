@@ -1,0 +1,570 @@
+{
+  "recordedAt": "2026-11-30T05:31:28Z",
+  "repository": "Otzaria/Otzaria_Offline_update",
+  "pr": 358,
+  "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
+  "state": "open",
+  "draft": true,
+  "mergeable": true,
+  "merged": false,
+  "workflow": {
+    "id": 46359143977,
+    "status": "completed",
+    "conclusion": "success",
+    "attempt": 1,
+    "checks": {
+      "success": 8,
+      "skipped": 2,
+      "total": 10
+    },
+    "jobs": [
+      {
+        "id": 141650079750,
+        "name": "analyze + native zstd (linux)",
+        "conclusion": "success"
+      },
+      {
+        "id": 141650080081,
+        "name": "tests + coverage (windows, dart_a)",
+        "conclusion": "success"
+      },
+      {
+        "id": 141650080120,
+        "name": "tests + coverage (windows, launcher_app)",
+        "conclusion": "success"
+      },
+      {
+        "id": 141650080162,
+        "name": "tests + coverage (windows, flutter_packages)",
+        "conclusion": "success"
+      },
+      {
+        "id": 141650080169,
+        "name": "next version",
+        "conclusion": "success"
+      },
+      {
+        "id": 141650080181,
+        "name": "tests + coverage (windows, dart_b)",
+        "conclusion": "success"
+      },
+      {
+        "id": 141653074837,
+        "name": "tests + coverage (total)",
+        "conclusion": "success"
+      },
+      {
+        "id": 141653192017,
+        "name": "CI required",
+        "conclusion": "success"
+      },
+      {
+        "id": 141653193837,
+        "name": "launcher_app + packages (macos tests + build)",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 141653194658,
+        "name": "launcher_app (windows build)",
+        "conclusion": "skipped"
+      }
+    ]
+  },
+  "plannedSkips": {
+    "source": "CI required/job141653192017 ran tool/ci/native_plan.py check",
+    "outputs": {
+      "macos": false,
+      "macos_build": false,
+      "windows_build": false
+    },
+    "notClaimed": "No macOS tests/build or Windows executable build on this run."
+  },
+  "coverage": {
+    "requiredMinimumPackage": 60,
+    "requiredTotal": 80,
+    "total": 89.59,
+    "excludingL10n": 88.32,
+    "launcherApp": 90.31,
+    "packages": {
+      "otzaria_downloads": 69.97,
+      "otzaria_l10n": 98.94,
+      "otzaria_manager": 84.59,
+      "plugins_manager": 95.61,
+      "custom_apps_manager": 95.4,
+      "error_reports_manager": 94.58,
+      "library_manager": 78.68,
+      "launcher_app": 90.31
+    },
+    "job": 141653074837
+  },
+  "featureCases": {
+    "total": 43,
+    "breakdown": {
+      "continuationStore": 11,
+      "orchestration": 14,
+      "existingEnumAdditionalCase": 1,
+      "explicitUpload": 5,
+      "homeUi": 12
+    },
+    "provenance": [
+      {
+        "file": "launcher_app/test/after_launcher_sync_store_test.dart",
+        "name": "combined continuation is bound to the same machine and account",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "3df82e1d7c06a66624d26cad5410622b82dc2be7",
+        "firstLogLine": "2026-11-30T05:19:11.4820354Z 00:00 +0: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/after_launcher_sync_store_test.dart: combined continuation is bound to the same machine and account",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/after_launcher_sync_store_test.dart",
+        "name": "combined continuation is consumed without running on machine-b|account-a",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "3df82e1d7c06a66624d26cad5410622b82dc2be7",
+        "firstLogLine": "2026-11-30T05:19:11.4821330Z 00:00 +1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/after_launcher_sync_store_test.dart: combined continuation is consumed without running on machine-b|account-a",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/after_launcher_sync_store_test.dart",
+        "name": "combined continuation is consumed without running on machine-a|account-b",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "3df82e1d7c06a66624d26cad5410622b82dc2be7",
+        "firstLogLine": "2026-11-30T05:19:11.4822370Z 00:00 +2: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/after_launcher_sync_store_test.dart: combined continuation is consumed without running on machine-a|account-b",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/after_launcher_sync_store_test.dart",
+        "name": "combined marker with invalid machine identity null is refused",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "3df82e1d7c06a66624d26cad5410622b82dc2be7",
+        "firstLogLine": "2026-11-30T05:19:11.4823297Z 00:00 +3: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/after_launcher_sync_store_test.dart: combined marker with invalid machine identity null is refused",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/after_launcher_sync_store_test.dart",
+        "name": "combined marker with invalid machine identity  is refused",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "3df82e1d7c06a66624d26cad5410622b82dc2be7",
+        "firstLogLine": "2026-11-30T05:19:11.4824427Z 00:00 +4: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/after_launcher_sync_store_test.dart: combined marker with invalid machine identity  is refused",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/after_launcher_sync_store_test.dart",
+        "name": "combined marker with invalid machine identity 17 is refused",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "3df82e1d7c06a66624d26cad5410622b82dc2be7",
+        "firstLogLine": "2026-11-30T05:19:11.4825318Z 00:00 +5: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/after_launcher_sync_store_test.dart: combined marker with invalid machine identity 17 is refused",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/after_launcher_sync_store_test.dart",
+        "name": "legacy download does not require or resolve a machine identity",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "3df82e1d7c06a66624d26cad5410622b82dc2be7",
+        "firstLogLine": "2026-11-30T05:19:11.4826262Z 00:00 +6: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/after_launcher_sync_store_test.dart: legacy download does not require or resolve a machine identity",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/after_launcher_sync_store_test.dart",
+        "name": "legacy updateHere does not require or resolve a machine identity",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "3df82e1d7c06a66624d26cad5410622b82dc2be7",
+        "firstLogLine": "2026-11-30T05:19:11.4827169Z 00:00 +7: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/after_launcher_sync_store_test.dart: legacy updateHere does not require or resolve a machine identity",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/after_launcher_sync_store_test.dart",
+        "name": "combined intent expires with the existing ten-minute bound",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "3df82e1d7c06a66624d26cad5410622b82dc2be7",
+        "firstLogLine": "2026-11-30T05:19:11.4829098Z 00:00 +8: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/after_launcher_sync_store_test.dart: combined intent expires with the existing ten-minute bound",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/after_launcher_sync_store_test.dart",
+        "name": "unavailable identity never creates or resumes combined intent",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "3df82e1d7c06a66624d26cad5410622b82dc2be7",
+        "firstLogLine": "2026-11-30T05:19:11.4830044Z 00:00 +9: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/after_launcher_sync_store_test.dart: unavailable identity never creates or resumes combined intent",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/after_launcher_sync_store_test.dart",
+        "name": "empty identity does not create a combined marker",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "3df82e1d7c06a66624d26cad5410622b82dc2be7",
+        "firstLogLine": "2026-11-30T05:19:11.4830961Z 00:00 +10: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/after_launcher_sync_store_test.dart: empty identity does not create a combined marker",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/app_session_test.dart",
+        "name": "explicit one-step synchronization selected downloads finish before one outbox upload; settings stay unchanged",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "12c6f6648c43f579ab90a69a438563a327221cee",
+        "firstLogLine": "2026-11-30T05:19:11.5968764Z 00:52 +263 ~1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/app_session_test.dart: הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו explicit one-step synchronization selected downloads finish before one outbox upload; settings stay unchanged",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/app_session_test.dart",
+        "name": "explicit one-step synchronization one-step semantic choice respects SemanticDownloadPreference.ask without saving consent",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "12c6f6648c43f579ab90a69a438563a327221cee",
+        "firstLogLine": "2026-11-30T05:19:11.5988528Z 00:52 +265 ~1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/app_session_test.dart: הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו explicit one-step synchronization one-step semantic choice respects SemanticDownloadPreference.ask without saving consent",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/app_session_test.dart",
+        "name": "explicit one-step synchronization one-step semantic choice respects SemanticDownloadPreference.never without saving consent",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "12c6f6648c43f579ab90a69a438563a327221cee",
+        "firstLogLine": "2026-11-30T05:19:11.6005262Z 00:53 +267 ~1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/app_session_test.dart: הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו explicit one-step synchronization one-step semantic choice respects SemanticDownloadPreference.never without saving consent",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/app_session_test.dart",
+        "name": "explicit one-step synchronization no selected downloads still sends the existing outbox without collecting",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "12c6f6648c43f579ab90a69a438563a327221cee",
+        "firstLogLine": "2026-11-30T05:19:11.6013140Z 00:53 +268 ~1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/app_session_test.dart: הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו explicit one-step synchronization no selected downloads still sends the existing outbox without collecting",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/app_session_test.dart",
+        "name": "explicit one-step synchronization normal report action keeps the large-batch confirmation",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "12c6f6648c43f579ab90a69a438563a327221cee",
+        "firstLogLine": "2026-11-30T05:19:11.6020788Z 00:53 +270 ~1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/app_session_test.dart: הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו explicit one-step synchronization normal report action keeps the large-batch confirmation",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/app_session_test.dart",
+        "name": "explicit one-step synchronization a second click cannot start another synchronization",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "12c6f6648c43f579ab90a69a438563a327221cee",
+        "firstLogLine": "2026-11-30T05:19:11.6026694Z 00:53 +272 ~1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/app_session_test.dart: הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו explicit one-step synchronization a second click cannot start another synchronization",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/app_session_test.dart",
+        "name": "explicit one-step synchronization cancelling downloads stops the remaining combined action",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "12c6f6648c43f579ab90a69a438563a327221cee",
+        "firstLogLine": "2026-11-30T05:19:11.6029538Z 00:54 +273 ~1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/app_session_test.dart: הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו explicit one-step synchronization cancelling downloads stops the remaining combined action",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/app_session_test.dart",
+        "name": "explicit one-step synchronization Stop during report sending reaches the real controller and stays cancelled",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "12c6f6648c43f579ab90a69a438563a327221cee",
+        "firstLogLine": "2026-11-30T05:19:11.6048669Z 00:54 +275 ~1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/app_session_test.dart: הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו explicit one-step synchronization Stop during report sending reaches the real controller and stays cancelled",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/app_session_test.dart",
+        "name": "explicit one-step synchronization cancellation while checking the updater prevents install and upload",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "12c6f6648c43f579ab90a69a438563a327221cee",
+        "firstLogLine": "2026-11-30T05:19:11.6057811Z 00:54 +277 ~1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/app_session_test.dart: הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו explicit one-step synchronization cancellation while checking the updater prevents install and upload",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/app_session_test.dart",
+        "name": "explicit one-step synchronization cancel while saving restart intent removes a late marker and never installs",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "12c6f6648c43f579ab90a69a438563a327221cee",
+        "firstLogLine": "2026-11-30T05:19:11.6067542Z 00:55 +279 ~1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/app_session_test.dart: הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו explicit one-step synchronization cancel while saving restart intent removes a late marker and never installs",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/app_session_test.dart",
+        "name": "explicit one-step synchronization self-update records same-machine intent before restart and resumes once",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "12c6f6648c43f579ab90a69a438563a327221cee",
+        "firstLogLine": "2026-11-30T05:19:11.6073826Z 00:55 +280 ~1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/app_session_test.dart: הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו explicit one-step synchronization self-update records same-machine intent before restart and resumes once",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/app_session_test.dart",
+        "name": "explicit one-step synchronization manual-restart platform continues in this process without another prompt",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "12c6f6648c43f579ab90a69a438563a327221cee",
+        "firstLogLine": "2026-11-30T05:19:11.6080286Z 00:55 +282 ~1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/app_session_test.dart: הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו explicit one-step synchronization manual-restart platform continues in this process without another prompt",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/app_session_test.dart",
+        "name": "explicit one-step synchronization read-only, initial-scope and active report work refuse the action",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "12c6f6648c43f579ab90a69a438563a327221cee",
+        "firstLogLine": "2026-11-30T05:19:11.6086611Z 00:56 +284 ~1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/app_session_test.dart: הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו explicit one-step synchronization read-only, initial-scope and active report work refuse the action",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/app_session_test.dart",
+        "name": "explicit one-step synchronization a failed upload releases the one-step guard without masking the error",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "12c6f6648c43f579ab90a69a438563a327221cee",
+        "firstLogLine": "2026-11-30T05:19:11.6092270Z 00:56 +286 ~1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/app_session_test.dart: הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו explicit one-step synchronization a failed upload releases the one-step guard without masking the error",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/app_session_test.dart",
+        "name": "הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו הכפתור הראשי מעדכן את הכלי קודם סגירה בזמן שאלת העלייה מבטלת המשך synchronizeAll",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "12c6f6648c43f579ab90a69a438563a327221cee",
+        "firstLogLine": "2026-11-30T05:19:11.6211129Z 01:01 +310 ~1 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/app_session_test.dart: הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו הכפתור הראשי מעדכן את הכלי קודם סגירה בזמן שאלת העלייה מבטלת המשך synchronizeAll",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.hebrew 360.0 1.0",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "4397c9e69e20aa9371ab57f2467e43d1b2c16534",
+        "firstLogLine": "2026-11-30T05:19:11.6950609Z 02:49 +1065 ~4 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/home_synchronize_all_test.dart: visible sync disclosure and action: AppLanguage.hebrew 360.0 1.0",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.hebrew 360.0 1.3",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "4397c9e69e20aa9371ab57f2467e43d1b2c16534",
+        "firstLogLine": "2026-11-30T05:19:11.6960268Z 02:50 +1090 ~4 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/home_synchronize_all_test.dart: visible sync disclosure and action: AppLanguage.hebrew 360.0 1.3",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.hebrew 1000.0 1.0",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "4397c9e69e20aa9371ab57f2467e43d1b2c16534",
+        "firstLogLine": "2026-11-30T05:19:11.6961494Z 02:50 +1093 ~4 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/home_synchronize_all_test.dart: visible sync disclosure and action: AppLanguage.hebrew 1000.0 1.0",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.hebrew 1000.0 1.3",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "4397c9e69e20aa9371ab57f2467e43d1b2c16534",
+        "firstLogLine": "2026-11-30T05:19:11.6962743Z 02:50 +1096 ~4 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/home_synchronize_all_test.dart: visible sync disclosure and action: AppLanguage.hebrew 1000.0 1.3",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/home_synchronize_all_test.dart",
+        "name": "welcome keeps the same explicit sync action: AppLanguage.hebrew",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "4397c9e69e20aa9371ab57f2467e43d1b2c16534",
+        "firstLogLine": "2026-11-30T05:19:11.6963926Z 02:50 +1099 ~4 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/home_synchronize_all_test.dart: welcome keeps the same explicit sync action: AppLanguage.hebrew",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.english 360.0 1.0",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "4397c9e69e20aa9371ab57f2467e43d1b2c16534",
+        "firstLogLine": "2026-11-30T05:19:11.6965576Z 02:50 +1103 ~4 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/home_synchronize_all_test.dart: visible sync disclosure and action: AppLanguage.english 360.0 1.0",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.english 360.0 1.3",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "4397c9e69e20aa9371ab57f2467e43d1b2c16534",
+        "firstLogLine": "2026-11-30T05:19:11.6966811Z 02:50 +1106 ~4 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/home_synchronize_all_test.dart: visible sync disclosure and action: AppLanguage.english 360.0 1.3",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.english 1000.0 1.0",
+        "observedHead": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+        "job": 141639332574,
+        "run": 46355753948,
+        "finalBlob": "4397c9e69e20aa9371ab57f2467e43d1b2c16534",
+        "firstLogLine": "2026-11-30T05:05:05.7990643Z 03:29 +1020 ~4 -3: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/home_synchronize_all_test.dart: visible sync disclosure and action: AppLanguage.english 1000.0 1.0",
+        "sourceIdentity": "home_synchronize_all_test.dart SHA matches exact c6cb and4ddd recursive trees; c6cb..c4d does not modify it"
+      },
+      {
+        "file": "launcher_app/test/home_synchronize_all_test.dart",
+        "name": "visible sync disclosure and action: AppLanguage.english 1000.0 1.3",
+        "observedHead": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+        "job": 141639332574,
+        "run": 46355753948,
+        "finalBlob": "4397c9e69e20aa9371ab57f2467e43d1b2c16534",
+        "firstLogLine": "2026-11-30T05:05:05.7992303Z 03:29 +1023 ~4 -3: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/home_synchronize_all_test.dart: visible sync disclosure and action: AppLanguage.english 1000.0 1.3",
+        "sourceIdentity": "home_synchronize_all_test.dart SHA matches exact c6cb and4ddd recursive trees; c6cb..c4d does not modify it"
+      },
+      {
+        "file": "launcher_app/test/home_synchronize_all_test.dart",
+        "name": "welcome keeps the same explicit sync action: AppLanguage.english",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "4397c9e69e20aa9371ab57f2467e43d1b2c16534",
+        "firstLogLine": "2026-11-30T05:19:11.6969100Z 02:51 +1111 ~4 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/home_synchronize_all_test.dart: welcome keeps the same explicit sync action: AppLanguage.english",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/home_synchronize_all_test.dart",
+        "name": "unavailable sync remains disabled",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "4397c9e69e20aa9371ab57f2467e43d1b2c16534",
+        "firstLogLine": "2026-11-30T05:19:11.6970194Z 02:51 +1113 ~4 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/home_synchronize_all_test.dart: unavailable sync remains disabled",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/home_synchronize_all_test.dart",
+        "name": "running sync exposes cancellation and cannot start again",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "4397c9e69e20aa9371ab57f2467e43d1b2c16534",
+        "firstLogLine": "2026-11-30T05:19:11.6971474Z 02:51 +1116 ~4 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/home_synchronize_all_test.dart: running sync exposes cancellation and cannot start again",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/error_reports_test.dart",
+        "name": "explicit outbox upload explicit action sends queued reports with the existing batch delay",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "93016721a2f94112e9b6faeb4f355c6546d6fc45",
+        "firstLogLine": "2026-11-30T05:19:11.6832781Z 02:33 +833 ~2 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/error_reports_test.dart: explicit outbox upload explicit action sends queued reports with the existing batch delay",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/error_reports_test.dart",
+        "name": "explicit outbox upload cancelled request never opens a prompt or calls the uploader",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "93016721a2f94112e9b6faeb4f355c6546d6fc45",
+        "firstLogLine": "2026-11-30T05:19:11.6833368Z 02:33 +834 ~2 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/error_reports_test.dart: explicit outbox upload cancelled request never opens a prompt or calls the uploader",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/error_reports_test.dart",
+        "name": "explicit outbox upload cancellation during the ordinary batch prompt wins over approval",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "93016721a2f94112e9b6faeb4f355c6546d6fc45",
+        "firstLogLine": "2026-11-30T05:19:11.6833889Z 02:33 +835 ~2 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/error_reports_test.dart: explicit outbox upload cancellation during the ordinary batch prompt wins over approval",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/error_reports_test.dart",
+        "name": "explicit outbox upload cancellation from the uploading callback cannot start a batch",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "93016721a2f94112e9b6faeb4f355c6546d6fc45",
+        "firstLogLine": "2026-11-30T05:19:11.6834537Z 02:34 +836 ~2 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/error_reports_test.dart: explicit outbox upload cancellation from the uploading callback cannot start a batch",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      },
+      {
+        "file": "launcher_app/test/error_reports_test.dart",
+        "name": "explicit outbox upload controller Stop cancels an explicit upload between batches",
+        "observedHead": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "job": 141646175499,
+        "run": 46357897943,
+        "finalBlob": "93016721a2f94112e9b6faeb4f355c6546d6fc45",
+        "firstLogLine": "2026-11-30T05:19:11.6834989Z 02:34 +837 ~2 -1: D:/a/Otzaria_Offline_update/Otzaria_Offline_update/launcher_app/test/error_reports_test.dart: explicit outbox upload controller Stop cancels an explicit upload between batches",
+        "sourceIdentity": "Full compare c4d..4ddd changes only app_shell_test.dart; all four feature test blobs unchanged"
+      }
+    ],
+    "method": "41 explicit case names from c4d job141646175499, 2 Home names from c6cb job141639332574; source blobs match final head. Final full launcher_app job141650080120 succeeded with unchanged test inventory; success run log is retained in the artifact but not printed by tool/coverage.dart. Not a claim that all43names were printed in one final-head log."
+  },
+  "artifact": {
+    "id": 15348934457,
+    "name": "coverage-launcher_app",
+    "run": 46359143977,
+    "digest": "sha256:ceef91cd6cb6c8a0ac4d343126ee0d2f1971f56219f446aaff16f295e1e7ce6d",
+    "contents": "LCOV and run.log, per actual upload step; ZIP not extracted in unavailable local runtime"
+  },
+  "ciCheckoutIdentity": {
+    "checkout": "ecb037fefde1e730d36d86f04d08b75316c4928a",
+    "tree": "4e98e8a63488270adee58d5b25ec09c78c9dfca8",
+    "parents": [
+      "057cce8a04295346b59cc0fbe834a1d65eed1fcc",
+      "4dddcc03a3cf472f6ee1ff527237ea7cea833b39"
+    ],
+    "equalToHeadTree": true,
+    "method": "GitHub Git commit API; not git merge-tree execution"
+  },
+  "remainingGate": {
+    "instruction": "AGENTS.md §3",
+    "localFormat": false,
+    "localAnalyze": false,
+    "localTests": false,
+    "toolchain": "Flutter3.47.2/Dart3.13.2",
+    "reason": "Executor unavailable; CI not a substitute under repository instructions",
+    "ready": false
+  },
+  "scope": "Refs6014 orchestration only; phone and unreproduced personal-book issue remain outside; no actual operational collection/upload/download/install."
+}
