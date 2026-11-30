@@ -169,6 +169,28 @@ void main() {
       }
     });
 
+    test('רשומת היסטוריה מטאב שטרם הוצג נוחתת בסמן', () async {
+      final book = _DelayedBook()..ready.complete([]);
+      final original = TextBookTab(
+        book: book,
+        index: 1,
+        markerReference: reference,
+      );
+      addTearDown(original.dispose);
+      final bookmark = (await bookmarkFromReadingTab(
+        original,
+        useStoredPositionFallback: true,
+      ))!;
+      final saved = Bookmark.fromJson(bookmark.toJson());
+      expect(saved.markerReference, reference);
+      final restored = tabFromBookmark(saved) as TextBookTab;
+      addTearDown(restored.dispose);
+      expect(
+        restored.openingReadingAnchor(loaded(book)).intraLineFraction,
+        bracketMarkerFractionForReference(line, reference),
+      );
+    });
+
     test('אחרי שנקבע עוגן, הסמן אינו נשמר', () {
       final original = TextBookTab(
         book: TextBook(title: 'טור'),
