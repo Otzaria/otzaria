@@ -630,7 +630,7 @@ void main() {
         tester.state<SelectableRegionState>(
           find.descendant(
             of: find.byType(AppSelectionArea),
-            matching: find.byType(SelectableRegion),
+            matching: find.bySubtype<SelectableRegion>(),
           ),
         );
 

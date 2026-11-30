@@ -53,8 +53,10 @@ import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/smart_text/smart_text_widget.dart';
 import 'package:otzaria/text_book/view/selection/selection_persistence.dart';
 import 'package:positioned_sliver_list/positioned_list.dart';
+
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
+
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 
 void main() {
@@ -522,8 +524,7 @@ void main() {
     addTearDown(lines.dispose);
     final content = [for (var i = 1; i <= 40; i++) 'שורה $i'];
     final note = _note().copyWith(
-      content:
-          r'[{"insert":"עיין שורה 30","attributes":{"link":"otzaria://book?bookId=ספר בדיקה&line=30"}},{"insert":"\n"}]',
+      content: r'[{"insert":"עיין שורה 30","attributes":{"link":"otzaria://book?bookId=ספר בדיקה&line=30"}},{"insert":"\n"}]',
       contentFormat: PersonalNoteContentFormat.quillDelta,
     );
     await tester.pumpWidget(
@@ -2160,8 +2161,7 @@ void main() {
       expect(
         menuItemFocusNode.hasFocus,
         isTrue,
-        reason:
-            'תת-התפריט אמור להישאר פתוח: הטקסט הראשי לא צריך לגנוב פוקוס מתפריט פעיל',
+        reason: 'תת-התפריט אמור להישאר פתוח: הטקסט הראשי לא צריך לגנוב פוקוס מתפריט פעיל',
       );
 
       menuItemFocusNode.dispose();
@@ -2929,8 +2929,7 @@ void main() {
       expect(
         elementAfterClear,
         same(elementAfterActivate),
-        reason:
-            'ניקוי בחירה (activeOwner=null) אסור שיגרום ל-rebuild — אחרת הגלילה קופצת',
+        reason: 'ניקוי בחירה (activeOwner=null) אסור שיגרום ל-rebuild — אחרת הגלילה קופצת',
       );
     },
   );
@@ -3635,7 +3634,9 @@ class _SelectionEmittingTextBookBloc extends Bloc<TextBookEvent, TextBookState>
 /// SimpleTextViewer משתמש ב-`GlobalKey<SelectableRegionState>` — מה שמאפשר
 /// לזהות אותו בין שאר ה-SelectableRegion שעשויים להימצא בעץ.
 Element? _findSelectableRegionElement(WidgetTester tester) {
-  for (final element in tester.elementList(find.byType(SelectableRegion))) {
+  for (final element in tester.elementList(
+    find.bySubtype<SelectableRegion>(),
+  )) {
     if ((element.widget as SelectableRegion).key
         is GlobalKey<SelectableRegionState>) {
       return element;

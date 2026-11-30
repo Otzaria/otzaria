@@ -86,7 +86,7 @@ void main() {
     await tester.pumpWidget(_wrap(_panel(tab)));
     await tester.pumpAndSettle();
     final region = tester.state<SelectableRegionState>(
-      find.byType(SelectableRegion).first,
+      find.bySubtype<SelectableRegion>().first,
     );
     region.selectAll();
     region.contextMenuButtonItems
@@ -257,7 +257,7 @@ void main() {
         .widget<Focus>(
           find
               .descendant(
-                of: find.byType(SelectableRegion).first,
+                of: find.bySubtype<SelectableRegion>().first,
                 matching: find.byWidgetPredicate(
                   (widget) =>
                       widget is Focus &&
@@ -737,8 +737,9 @@ class _ClipboardCapture {
   }
   final WidgetTester tester;
   String? text;
-  SelectableRegionState get region =>
-      tester.state<SelectableRegionState>(find.byType(SelectableRegion).first);
+  SelectableRegionState get region => tester.state<SelectableRegionState>(
+    find.bySubtype<SelectableRegion>().first,
+  );
   void selectAll() => region.selectAll();
   Future<void> copy() async {
     text = null;

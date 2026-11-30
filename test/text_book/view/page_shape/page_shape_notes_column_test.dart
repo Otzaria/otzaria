@@ -270,7 +270,7 @@ void main() {
     SelectableRegion selectionRegion() => tester.widget<SelectableRegion>(
       find.descendant(
         of: notesViewer(),
-        matching: find.byType(SelectableRegion),
+        matching: find.bySubtype<SelectableRegion>(),
       ),
     );
     selectionRegion().onSelectionChanged?.call(

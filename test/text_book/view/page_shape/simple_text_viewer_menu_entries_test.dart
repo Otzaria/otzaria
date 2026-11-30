@@ -106,7 +106,7 @@ void main() {
           );
       expect(renderedText, contains('(ז)'));
       tester
-          .widget<SelectableRegion>(find.byType(SelectableRegion))
+          .widget<SelectableRegion>(find.bySubtype<SelectableRegion>())
           .onSelectionChanged!(SelectedContent(plainText: renderedText));
       await tester.pump();
     }

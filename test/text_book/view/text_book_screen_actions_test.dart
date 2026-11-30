@@ -2700,10 +2700,18 @@ void main() {
 
       await tester.tap(find.text('שורה מספר 2'));
       await tester.pump();
+      var focusedInSelectionArea = false;
+      final focusContext = FocusManager.instance.primaryFocus?.context;
+      focusContext?.visitAncestorElements((element) {
+        if (element.widget is SelectionArea) {
+          focusedInSelectionArea = true;
+          return false;
+        }
+        return true;
+      });
       expect(
-        FocusManager.instance.primaryFocus?.context
-            ?.findAncestorWidgetOfExactType<SelectionArea>(),
-        isNotNull,
+        focusedInSelectionArea,
+        isTrue,
         reason: 'הפוקוס צריך להיות באזור הקריאה, כמו אצל המדווח',
       );
 

@@ -158,7 +158,7 @@ void main() {
   ) async {
     final buildMenu = await pumpPanel(tester);
     tester
-        .state<SelectableRegionState>(find.byType(SelectableRegion))
+        .state<SelectableRegionState>(find.bySubtype<SelectableRegion>())
         .selectAll();
     await tester.pump();
 

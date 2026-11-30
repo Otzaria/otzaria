@@ -12,6 +12,7 @@ import textwrap
 import unittest
 from pathlib import Path
 
+BASH = shutil.which("bash")
 WORKFLOW = Path(__file__).resolve().parents[3] / ".github" / "workflows" / "build-and-announce.yml"
 SIGNING_SECRETS = re.compile(
     r"secrets\.(WINDOWS_SIGNING_\w+|MACOS_SIGNING_\w+|LINUX_RPM_SIGNING_\w+|RELEASE_GPG_\w+)"
@@ -107,7 +108,7 @@ class WorkflowWiringTest(unittest.TestCase):
             self.assertLess(resign, order.index(later), later)
         self.assertLess(order.index("Create DMG installer"), order.index("Sign the DMG"))
 
-    @unittest.skipUnless(shutil.which("bash"), "bash is unavailable")
+    @unittest.skipUnless(BASH, "bash is unavailable")
     def test_native_signing_steps_parse_as_bash(self):
         for job, step in (
             ("build_macos", "Import the macOS signing identity"),
@@ -120,9 +121,10 @@ class WorkflowWiringTest(unittest.TestCase):
                 if line and not line.startswith("          "):
                     break
                 shell_lines.append(line)
-            result = subprocess.run(["bash", "-n"], input=textwrap.dedent("\n".join(shell_lines)),
-                                    text=True, capture_output=True, check=False)
-            self.assertEqual(result.returncode, 0, f"{step}: {result.stderr}")
+            result = subprocess.run([BASH, "-n"], input=textwrap.dedent("\n".join(shell_lines)).encode("utf-8"),
+                                    capture_output=True, check=False)
+            output = (result.stdout + result.stderr).decode("utf-8", "replace")
+            self.assertEqual(result.returncode, 0, f"{step}: {output}")
 
     def test_native_and_real_artifact_smoke_obey_the_ci_gate(self):
         for name in ("signing_native_smoke.yml", "signing_real_artifacts_smoke.yml"):
