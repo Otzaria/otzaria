@@ -374,6 +374,76 @@ function Get-InstalledPluginRunExitCode {
     return 0
 }
 
+function Write-InstalledPluginFailureRecord {
+    param([string]$Kind, [string]$Text, [bool]$Truncated = $false)
+    # One JSON line prevents archived text from becoming a workflow command.
+    # Message text is capped separately from JSON escaping and from the full artifact.
+    if ($Text.Length -gt 16KB) {
+        $Text = $Text.Substring(0, 16KB)
+        $Truncated = $true
+    }
+    $record = @{ kind = $Kind; content = $Text; truncated = $Truncated }
+    [Console]::Error.WriteLine('Installed plugin failure diagnostics: ' + ($record | ConvertTo-Json -Compress))
+}
+
+function Write-InstalledPluginFailureTail {
+    param([string]$Kind, [string]$Path)
+    $stream = $null
+    try {
+        $stream = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+        $length = [Math]::Min($stream.Length, 16KB)
+        $truncated = $stream.Length -gt $length
+        $null = $stream.Seek(-$length, [IO.SeekOrigin]::End)
+        $bytes = [byte[]]::new([int]$length)
+        $count = 0
+        while ($count -lt $bytes.Length) {
+            $read = $stream.Read($bytes, $count, $bytes.Length - $count)
+            if ($read -eq 0) { break }
+            $count += $read
+        }
+        $text = [Text.Encoding]::UTF8.GetString($bytes, 0, $count)
+    } finally {
+        if ($null -ne $stream) { $stream.Dispose() }
+    }
+    Write-InstalledPluginFailureRecord -Kind $Kind -Text $text -Truncated $truncated
+}
+
+function Write-InstalledPluginFailureDiagnostics {
+    param([hashtable]$Receipt, [string]$ReceiptPath, [int]$ExitCode)
+    if ($ExitCode -eq 0) { return }
+    $crash = $Receipt['crashDiagnostics']
+    $summary = @{
+        stepExitCode = $ExitCode; driverExitCode = $Receipt['driverExitCode']
+        driverError = $Receipt['driverError']; reportReadError = $Receipt['reportReadError']
+        deviceStatus = $Receipt['deviceStatus']; nativeExit = $Receipt['nativeExit']
+        applicationErrors = $Receipt['applicationErrors']; crashDiagnostics = $null
+    }
+    if ($crash -is [System.Collections.IDictionary]) {
+        $summary.crashDiagnostics = @{
+            availability = $crash['availability']; dump = $crash['dump']
+            debugger = $crash['debugger']; errors = $crash['errors']
+        }
+    }
+    try {
+        Write-InstalledPluginFailureRecord -Kind 'native-exit' -Text ($summary | ConvertTo-Json -Depth 15 -Compress)
+    } catch { }
+    if ($crash -is [System.Collections.IDictionary] -and $crash['ownsDirectory'] -eq $true) {
+        try {
+            Write-InstalledPluginFailureTail -Kind 'debugger-tail' -Path (Join-Path $crash['directory'] 'cdb.txt')
+        } catch {
+            try { Write-InstalledPluginFailureRecord -Kind 'debugger-unavailable' -Text $_.Exception.Message } catch { }
+        }
+    }
+    $fixture = $Receipt['fixtureErrorLog']
+    if ($fixture -is [System.Collections.IDictionary] -and $fixture['availability'] -eq 'collected') {
+        try {
+            Write-InstalledPluginFailureTail -Kind 'fixture-errors-tail' -Path (Join-Path (Split-Path -Parent $ReceiptPath) 'fixture-errors.txt')
+        } catch {
+            try { Write-InstalledPluginFailureRecord -Kind 'fixture-errors-unavailable' -Text $_.Exception.Message } catch { }
+        }
+    }
+}
+
 function Save-InstalledPluginRunReceipt {
     param([Parameter(Mandatory)][hashtable]$Receipt, [Parameter(Mandatory)][string]$Path, [int]$ExitCode)
     $Receipt.status = if ($ExitCode -eq 0) { 'passed' } else { 'failed' }
@@ -384,6 +454,8 @@ function Save-InstalledPluginRunReceipt {
         if ($ExitCode -eq 0) { $ExitCode = 1 }
         try { [Console]::Error.WriteLine("Native exit receipt write failed: $($_.Exception.Message)") } catch { }
     }
+    # Collection and registry restoration have already finished; diagnostics never replace the primary result.
+    try { Write-InstalledPluginFailureDiagnostics -Receipt $Receipt -ReceiptPath $Path -ExitCode $ExitCode } catch { }
     return $ExitCode
 }
 
