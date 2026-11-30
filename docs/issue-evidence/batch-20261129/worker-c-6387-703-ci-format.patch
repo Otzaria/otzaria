@@ -1,0 +1,2440 @@
+diff --git a/lib/text_book/view/reader_shamor_zachor_actions.dart b/lib/text_book/view/reader_shamor_zachor_actions.dart
+index 2d67510..020adec 100644
+--- a/lib/text_book/view/reader_shamor_zachor_actions.dart
++++ b/lib/text_book/view/reader_shamor_zachor_actions.dart
+@@ -1,5 +1,6 @@
+ import 'dart:io';
+ import 'dart:async';
++
+ import 'package:collection/collection.dart' show IterableExtension;
+ import 'package:otzaria/core/messages/text_book_messages.dart';
+ import 'package:otzaria/core/ui_snack.dart';
+@@ -110,7 +111,9 @@ mixin ReaderShamorZachorActions<T extends StatefulWidget> on State<T> {
+         );
+         return;
+       }
+-      final bookDetails = progressProvider.bookDetailsForTracking(chapterDetails);
++      final bookDetails = progressProvider.bookDetailsForTracking(
++        chapterDetails,
++      );
+ 
+       // שורת המקור והטאב נלכדו בזמן הלחיצה, לפני טעינה אסינכרונית.
+       bool isCurrent() =>
+diff --git a/lib/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart b/lib/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart
+index 0133f85..232ade4 100644
+--- a/lib/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart
++++ b/lib/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart
+@@ -1,11 +1,14 @@
+ import 'dart:async';
+ import 'dart:io';
+ import 'dart:math' as math;
++
+ import 'package:collection/collection.dart';
+ import 'package:flutter/foundation.dart';
+ import 'package:logging/logging.dart';
+ import 'package:otzaria/settings/engine/app_settings_store.dart';
++
+ import 'dart:convert';
++
+ import 'package:otzaria/data/data_providers/book_database_resolver.dart';
+ import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
+ import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
+@@ -22,13 +25,13 @@ import '../models/error_model.dart';
+ import '../services/pdf_tracking_identity.dart';
+ import '../services/shamor_zachor_bootstrap_worker.dart';
+ import '../services/mishnah_tracking_catalog.dart';
++
+ import 'package:otzaria/utils/file/document_format.dart';
+ 
+-typedef ShamorZachorCategoryTreeLoader =
+-    Future<Map<String, dynamic>> Function({
+-      required String dbPath,
+-      required List<int> trackedBookIds,
+-    });
++typedef ShamorZachorCategoryTreeLoader = Future<Map<String, dynamic>> Function({
++  required String dbPath,
++  required List<int> trackedBookIds,
++});
+ 
+ typedef ShamorZachorPdfInfoLoader =
+     Future<({int pageCount, List<PdfOutlineNode> outline})> Function(
+@@ -404,12 +407,14 @@ class ShamorZachorDataProvider with ChangeNotifier {
+           .toList(),
+       categoryPath: json['categoryPath'] as String?,
+       mishnahSource: mishnah?['source'] as String?,
+-      mishnahUnitReferences: (mishnah?['references'] as Map?)
+-          ?.cast<String, String>() ?? const {},
++      mishnahUnitReferences:
++          (mishnah?['references'] as Map?)?.cast<String, String>() ?? const {},
+       mishnahSections: (mishnah?['sections'] as List?)
+-          ?.map((raw) => BookSection.fromJson(
+-            (raw as Map).cast<String, dynamic>(),
+-          ))
++          ?.map(
++            (raw) => BookSection.fromJson(
++              (raw as Map).cast<String, dynamic>(),
++            ),
++          )
+           .toList(),
+     );
+   }
+@@ -500,12 +505,15 @@ class ShamorZachorDataProvider with ChangeNotifier {
+     required int generation,
+   }) async {
+     final repository = _sqliteDataProvider?.repository;
+-    bool isCurrentRepository() => _isCurrent(generation) &&
++    bool isCurrentRepository() =>
++        _isCurrent(generation) &&
+         identical(_sqliteDataProvider?.repository, repository);
+     final sections = await getTocForBook(dbBook.id);
+     Map<String, dynamic>? mishnah;
+-    if (repository != null && isCurrentRepository() &&
+-        dbBook.isBaseBook && !dbBook.isPersonal &&
++    if (repository != null &&
++        isCurrentRepository() &&
++        dbBook.isBaseBook &&
++        !dbBook.isPersonal &&
+         (dbBook.heRef?.startsWith('משנה ') ?? false)) {
+       final db = await repository.database.database;
+       if (isCurrentRepository()) {
+@@ -552,12 +560,14 @@ class ShamorZachorDataProvider with ChangeNotifier {
+       sections: sections.isNotEmpty ? sections : null,
+       categoryPath: categoryPathString,
+       mishnahSource: mishnah?['source'] as String?,
+-      mishnahUnitReferences: (mishnah?['references'] as Map?)
+-          ?.cast<String, String>() ?? const {},
++      mishnahUnitReferences:
++          (mishnah?['references'] as Map?)?.cast<String, String>() ?? const {},
+       mishnahSections: (mishnah?['sections'] as List?)
+-          ?.map((raw) => BookSection.fromJson(
+-            (raw as Map).cast<String, dynamic>(),
+-          ))
++          ?.map(
++            (raw) => BookSection.fromJson(
++              (raw as Map).cast<String, dynamic>(),
++            ),
++          )
+           .toList(),
+     );
+   }
+@@ -1016,11 +1026,9 @@ class ShamorZachorDataProvider with ChangeNotifier {
+   void _loadTrackedBooksList() {
+     try {
+       _trackedPdfBooks = [
+-        for (final raw
+-            in jsonDecode(
+-                  Settings.getValue<String>(_trackedPdfBooksKey) ?? '[]',
+-                )
+-                as List)
++        for (final raw in jsonDecode(
++          Settings.getValue<String>(_trackedPdfBooksKey) ?? '[]',
++        ) as List)
+           if (raw is Map &&
+               raw['key'] is int &&
+               !PdfTrackingIdentity.isLegacyKey(raw['key'] as int))
+diff --git a/lib/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart b/lib/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart
+index 4279189..cdebe13 100644
+--- a/lib/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart
++++ b/lib/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart
+@@ -103,7 +103,9 @@ class ShamorZachorProgressProvider with ChangeNotifier {
+         try {
+           final book = _trackingBooks[bookId];
+           final record = _progressService.mishnahRecord(bookId);
+-          if (book == null || record == null || !record.matches(book) ||
++          if (book == null ||
++              record == null ||
++              !record.matches(book) ||
+               _progressService.hasPendingMishnahWrite(bookId)) {
+             throw StateError('A current Mishnah view is required');
+           }
+@@ -122,8 +124,8 @@ class ShamorZachorProgressProvider with ChangeNotifier {
+           await _progressService.commitMishnahRecord(
+             book,
+             candidate,
+-            isCurrent: () => !_disposed &&
+-                identical(_trackingBooks[bookId], book),
++            isCurrent: () =>
++                !_disposed && identical(_trackingBooks[bookId], book),
+           );
+           _adoptMishnahRecord(bookId, candidate);
+           await _persistColumns(bookId, columns);
+@@ -264,14 +266,16 @@ class ShamorZachorProgressProvider with ChangeNotifier {
+     BookDetails? bookDetails,
+   }) {
+     if (_progressService.hasVersionedProgress(bookId)) {
+-      if (bookDetails == null || !bookDetails.tracksMishnayot ||
++      if (bookDetails == null ||
++          !bookDetails.tracksMishnayot ||
+           absoluteIndex < 0 ||
+           absoluteIndex >= bookDetails.totalLearnableItems) {
+         return PageProgress();
+       }
+-      return _currentBookProgress(bookId, bookDetails)[
+-        bookDetails.progressKey(absoluteIndex)
+-      ] ?? PageProgress();
++      return _currentBookProgress(bookId, bookDetails)[bookDetails.progressKey(
++            absoluteIndex,
++          )] ??
++          PageProgress();
+     }
+     return _progressById[bookId]?[absoluteIndex.toString()] ?? PageProgress();
+   }
+@@ -282,8 +286,10 @@ class ShamorZachorProgressProvider with ChangeNotifier {
+       return _progressService.loadLastTouchedIndex(bookId);
+     }
+     final record = _progressService.mishnahRecord(bookId);
+-    if (record == null || bookDetails == null ||
+-        !bookDetails.tracksMishnayot || record.lastTouchedKey == null ||
++    if (record == null ||
++        bookDetails == null ||
++        !bookDetails.tracksMishnayot ||
++        record.lastTouchedKey == null ||
+         !record.containsCurrentUnit(bookDetails, record.lastTouchedKey!)) {
+       return null;
+     }
+@@ -293,7 +299,6 @@ class ShamorZachorProgressProvider with ChangeNotifier {
+     return index < 0 ? null : index;
+   }
+ 
+-
+   BookDetails bookDetailsForTracking(BookDetails book) {
+     final bookId = book.id;
+     if (bookId == null) return book;
+@@ -345,21 +350,25 @@ class ShamorZachorProgressProvider with ChangeNotifier {
+     _invalidateSummaryCache(bookId);
+     if (!emitEvents) return;
+     if (beforeDate == null && record.completionDate != null) {
+-      _completionEventController.add(CompletionEvent(
+-        CompletionEventType.bookCompleted,
+-        bookId: bookId,
+-      ));
++      _completionEventController.add(
++        CompletionEvent(
++          CompletionEventType.bookCompleted,
++          bookId: bookId,
++        ),
++      );
+     }
+     final columns = _columnIdsForBook(bookId);
+     for (var index = 0; index < columns.length; index++) {
+       final column = columns[index];
+       if (!beforeColumns.containsKey(column) &&
+           record.columnCompletionDates.containsKey(column)) {
+-        _completionEventController.add(CompletionEvent(
+-          CompletionEventType.reviewCycleCompleted,
+-          bookId: bookId,
+-          reviewCycleNumber: index + 1,
+-        ));
++        _completionEventController.add(
++          CompletionEvent(
++            CompletionEventType.reviewCycleCompleted,
++            bookId: bookId,
++            reviewCycleNumber: index + 1,
++          ),
++        );
+       }
+     }
+   }
+@@ -454,16 +463,16 @@ class ShamorZachorProgressProvider with ChangeNotifier {
+     }
+   });
+ 
+-  Future<void> reloadMishnahProgress(int bookId) =>
+-      _queueProgressUpdate(() async {
++  Future<void> reloadMishnahProgress(
++    int bookId,
++  ) => _queueProgressUpdate(() async {
+     try {
+       await _progressService.reloadMishnahRecord(bookId);
+       final record = _progressService.mishnahRecord(bookId);
+       if (record != null) {
+         _adoptMishnahRecord(bookId, record);
+       } else {
+-        _progressById[bookId] =
+-            _progressService.reloadedLegacyProgress(bookId);
++        _progressById[bookId] = _progressService.reloadedLegacyProgress(bookId);
+         final dates = await _progressService.loadCompletionDatesById();
+         final columnDates = await _progressService.loadColumnCompletionDates();
+         if (dates[bookId] case final date?) {
+@@ -491,8 +500,11 @@ class ShamorZachorProgressProvider with ChangeNotifier {
+     bool Function()? isCurrent,
+   }) async {
+     final record = _progressService.mishnahRecord(bookId);
+-    if (_disposed || !book.tracksMishnayot || record == null ||
+-        !record.matches(book) || !_columnIdsForBook(bookId).contains(column) ||
++    if (_disposed ||
++        !book.tracksMishnayot ||
++        record == null ||
++        !record.matches(book) ||
++        !_columnIdsForBook(bookId).contains(column) ||
+         !(isCurrent?.call() ?? true) ||
+         _progressService.hasPendingMishnahWrite(bookId)) {
+       throw StateError('Mishnah progress needs retry or a current catalog');
+@@ -510,10 +522,10 @@ class ShamorZachorProgressProvider with ChangeNotifier {
+     }
+     final visible = {
+       for (final entry in progress.entries)
+-        if (record.canMarkCurrentUnit(book, entry.key))
+-          entry.key: entry.value,
++        if (record.canMarkCurrentUnit(book, entry.key)) entry.key: entry.value,
+     };
+-    bool complete(String id) => book.totalLearnableItems > 0 &&
++    bool complete(String id) =>
++        book.totalLearnableItems > 0 &&
+         book.learnableItems.every(
+           (item) => visible[item.sectionId]?.getProperty(id) ?? false,
+         );
+@@ -529,7 +541,8 @@ class ShamorZachorProgressProvider with ChangeNotifier {
+       bookId: bookId,
+       progress: progress,
+       columnCompletionDates: dates,
+-      completionDate: record.completionDate ??
++      completionDate:
++          record.completionDate ??
+           (columns.isNotEmpty && columns.every(complete) ? now : null),
+       lastTouchedKey: lastTouchedIndex == null
+           ? record.lastTouchedKey
+@@ -548,7 +561,9 @@ class ShamorZachorProgressProvider with ChangeNotifier {
+   Future<void> _clearMishnahProgress(int bookId) async {
+     final book = _trackingBooks[bookId];
+     final record = _progressService.mishnahRecord(bookId);
+-    if (book == null || record == null || !record.matches(book) ||
++    if (book == null ||
++        record == null ||
++        !record.matches(book) ||
+         _progressService.hasPendingMishnahWrite(bookId)) {
+       throw StateError('A current Mishnah view is required');
+     }
+@@ -631,7 +646,11 @@ class ShamorZachorProgressProvider with ChangeNotifier {
+       if (_progressService.hasVersionedProgress(bookId) ||
+           bookDetails.tracksMishnayot) {
+         await _updateMishnahProgress(
+-          bookId, bookDetails, [absoluteIndex], columnName, value,
++          bookId,
++          bookDetails,
++          [absoluteIndex],
++          columnName,
++          value,
+           lastTouchedIndex: isBulkUpdate ? null : absoluteIndex,
+           isCurrent: isCurrent,
+         );
+@@ -819,7 +838,11 @@ class ShamorZachorProgressProvider with ChangeNotifier {
+       if (_progressService.hasVersionedProgress(bookId) ||
+           bookDetails.tracksMishnayot) {
+         await _updateMishnahProgress(
+-          bookId, bookDetails, absoluteIndices, columnName, value,
++          bookId,
++          bookDetails,
++          absoluteIndices,
++          columnName,
++          value,
+           lastTouchedIndex: lastTouchedIndex,
+           isCurrent: isCurrent,
+         );
+diff --git a/lib/tools/shamor_zachor/screens/book_detail_screen.dart b/lib/tools/shamor_zachor/screens/book_detail_screen.dart
+index 4258aab..e526c27 100644
+--- a/lib/tools/shamor_zachor/screens/book_detail_screen.dart
++++ b/lib/tools/shamor_zachor/screens/book_detail_screen.dart
+@@ -381,7 +381,9 @@ class _BookDetailScreenState extends State<BookDetailScreen>
+           if (progressProvider.trackingUnavailable(bookDetails)) {
+             return OtzariaErrorState(
+               key: const ValueKey('mishnah-tracking-unavailable'),
+-              title: context.settingsText('הסימונים השמורים אינם זמינים לספר זה'),
++              title: context.settingsText(
++                'הסימונים השמורים אינם זמינים לספר זה',
++              ),
+               details: context.settingsText(
+                 'הרשומה השמורה אינה תואמת למבנה הספר הזמין כעת. '
+                 'היא נשמרה ללא שינוי. אפשר לעדכן את הספרייה או לטעון אותה שוב.',
+@@ -406,7 +408,9 @@ class _BookDetailScreenState extends State<BookDetailScreen>
+               ],
+             );
+           }
+-          final effective = progressProvider.bookDetailsForTracking(bookDetails);
++          final effective = progressProvider.bookDetailsForTracking(
++            bookDetails,
++          );
+           if (!identical(_displayedBookDetails, effective)) {
+             _displayedBookDetails = effective;
+             _expandedSections.clear();
+@@ -795,20 +799,22 @@ class _BookDetailScreenState extends State<BookDetailScreen>
+                         onChanged: !_canEditProgress(progressProvider)
+                             ? null
+                             : (bool? newValue) async {
+-                          final bool selectAction = newValue == true;
+-                          final confirmed = await _showWarningDialog();
+-                          if (confirmed &&
+-                              _isCurrentBook(bookDetails) &&
+-                              widget.bookId != null) {
+-                            await progressProvider.toggleSelectAllForColumnById(
+-                              widget.bookId!,
+-                              bookDetails,
+-                              columnId,
+-                              selectAction,
+-                              isCurrent: () => _isCurrentBook(bookDetails),
+-                            );
+-                          }
+-                        },
++                                final bool selectAction = newValue == true;
++                                final confirmed = await _showWarningDialog();
++                                if (confirmed &&
++                                    _isCurrentBook(bookDetails) &&
++                                    widget.bookId != null) {
++                                  await progressProvider
++                                      .toggleSelectAllForColumnById(
++                                        widget.bookId!,
++                                        bookDetails,
++                                        columnId,
++                                        selectAction,
++                                        isCurrent: () =>
++                                            _isCurrentBook(bookDetails),
++                                      );
++                                }
++                              },
+                         tristate: true,
+                         activeColor: theme.colorScheme.primary,
+                       ),
+@@ -1145,12 +1151,12 @@ class _BookDetailScreenState extends State<BookDetailScreen>
+               onChanged: !_canEditProgress(progressProvider)
+                   ? null
+                   : (val) => _updateProgress(
+-                progressProvider,
+-                absoluteIndex,
+-                columnName,
+-                val ?? false,
+-                bookDetails,
+-              ),
++                      progressProvider,
++                      absoluteIndex,
++                      columnName,
++                      val ?? false,
++                      bookDetails,
++                    ),
+             ),
+           ),
+         );
+@@ -1319,7 +1325,8 @@ class _BookDetailScreenState extends State<BookDetailScreen>
+                         value: state,
+                         tristate: true,
+                         // בלי bookId אין לאן לשמור, ולכן התיבה מושבתת.
+-                        onChanged: bookId == null ||
++                        onChanged:
++                            bookId == null ||
+                                 !_canEditProgress(progressProvider)
+                             ? null
+                             : (value) async {
+diff --git a/lib/tools/shamor_zachor/services/mishnah_tracking_catalog.dart b/lib/tools/shamor_zachor/services/mishnah_tracking_catalog.dart
+index 7816d0f..64377eb 100644
+--- a/lib/tools/shamor_zachor/services/mishnah_tracking_catalog.dart
++++ b/lib/tools/shamor_zachor/services/mishnah_tracking_catalog.dart
+@@ -63,6 +63,7 @@ Map<String, dynamic>? buildMishnahTrackingCatalog({
+       section.children.forEach(collect);
+     }
+   }
++
+   chapters.forEach(collect);
+   if (bookId <= 0 ||
+       !bookReference.startsWith('משנה ') ||
+diff --git a/lib/tools/shamor_zachor/services/progress_service.dart b/lib/tools/shamor_zachor/services/progress_service.dart
+index 5c2bc86..5ae5988 100644
+--- a/lib/tools/shamor_zachor/services/progress_service.dart
++++ b/lib/tools/shamor_zachor/services/progress_service.dart
+@@ -53,6 +53,7 @@ class ProgressService {
+     void finish() {
+       if (identical(_progressWrites, tail)) _progressWrites = null;
+     }
++
+     tail = result.then<void>(
+       (_) => finish(),
+       onError: (Object _, StackTrace _) => finish(),
+@@ -81,8 +82,11 @@ class ProgressService {
+     required bool Function() isCurrent,
+   }) => _queueProgressWrite(() async {
+     final bookId = book.id;
+-    if (_disposed || !_progressLoaded || bookId == null ||
+-        !record.matches(book) || !isCurrent()) {
++    if (_disposed ||
++        !_progressLoaded ||
++        bookId == null ||
++        !record.matches(book) ||
++        !isCurrent()) {
+       throw StateError('Mishnah catalog changed before saving');
+     }
+     final candidate = record.toJson();
+@@ -101,12 +105,14 @@ class ProgressService {
+         (!stillBefore || (existing?.requiresStoredCandidate ?? false))) {
+       throw StateError('Saved progress changed outside this view');
+     }
+-    final pending = existing ?? _PendingMishnahWrite(
+-      record: record,
+-      before: _copyJson(before),
+-      source: book.mishnahSource!,
+-      references: Map.of(book.mishnahUnitReferences),
+-    );
++    final pending =
++        existing ??
++        _PendingMishnahWrite(
++          record: record,
++          before: _copyJson(before),
++          source: book.mishnahSource!,
++          references: Map.of(book.mishnahUnitReferences),
++        );
+     _pendingMishnahWrites[bookId] = pending;
+     if (stillCandidate) pending.requiresStoredCandidate = true;
+     if (!stillCandidate) {
+@@ -127,7 +133,9 @@ class ProgressService {
+       }
+     }
+     await Settings.flush();
+-    if (_disposed || !isCurrent() || !pending.matches(book) ||
++    if (_disposed ||
++        !isCurrent() ||
++        !pending.matches(book) ||
+         !_equality.equals(
+           _readProgressJson()[bookId.toString()],
+           candidate,
+@@ -157,10 +165,11 @@ class ProgressService {
+   Future<void> reloadMishnahRecord(int bookId) => _queueProgressWrite(() async {
+     final before = _readProgressJson()[bookId.toString()];
+     await Settings.flush();
+-    if (_disposed || !_equality.equals(
+-      before,
+-      _readProgressJson()[bookId.toString()],
+-    )) {
++    if (_disposed ||
++        !_equality.equals(
++          before,
++          _readProgressJson()[bookId.toString()],
++        )) {
+       throw StateError('Saved progress changed while loading');
+     }
+     _pendingMishnahWrites.remove(bookId);
+@@ -308,9 +317,11 @@ class ProgressService {
+         ..addAll(versioned);
+       _recordBases
+         ..clear()
+-        ..addEntries(decoded.entries.map(
+-          (entry) => MapEntry(int.parse(entry.key), _copyJson(entry.value)),
+-        ));
++        ..addEntries(
++          decoded.entries.map(
++            (entry) => MapEntry(int.parse(entry.key), _copyJson(entry.value)),
++          ),
++        );
+       _progressLoaded = true;
+       return progressMap;
+     } catch (e, stackTrace) {
+@@ -325,8 +336,9 @@ class ProgressService {
+   }
+ 
+   /// Save progress data by book ID
+-  Future<void> saveProgressDataById(ProgressMapById data) =>
+-      _queueProgressWrite(() async {
++  Future<void> saveProgressDataById(
++    ProgressMapById data,
++  ) => _queueProgressWrite(() async {
+     try {
+       final fresh = _readProgressJson();
+       final jsonData = <String, dynamic>{};
+@@ -335,7 +347,8 @@ class ProgressService {
+         final marks = entry.value.map(
+           (key, value) => MapEntry(key, value.toJson()),
+         );
+-        if (raw is Map && raw.containsKey('format') &&
++        if (raw is Map &&
++            raw.containsKey('format') &&
+             !_versionedBooks.contains(entry.key) &&
+             !_equality.equals(marks, _recordBases[entry.key])) {
+           throw StateError('Chapter view was replaced by versioned progress');
+diff --git a/lib/tools/shamor_zachor/services/shamor_zachor_bootstrap_worker.dart b/lib/tools/shamor_zachor/services/shamor_zachor_bootstrap_worker.dart
+index 0fe310f..1ca5956 100644
+--- a/lib/tools/shamor_zachor/services/shamor_zachor_bootstrap_worker.dart
++++ b/lib/tools/shamor_zachor/services/shamor_zachor_bootstrap_worker.dart
+@@ -37,9 +37,11 @@ Map<String, dynamic> _loadCategoryTreeInWorker(Map<String, dynamic> request) {
+     db.execute('PRAGMA query_only = ON');
+ 
+     final capabilities = DbCapabilities.probe(db);
+-    final optionalColumns = ['heRef', 'sourceId', 'isPersonal']
+-        .map((column) => capabilities.column('book', column))
+-        .join(', ');
++    final optionalColumns = [
++      'heRef',
++      'sourceId',
++      'isPersonal',
++    ].map((column) => capabilities.column('book', column)).join(', ');
+     final allBooks = _selectMaps(db, '''
+       SELECT id, categoryId, title, orderIndex, totalLines, isBaseBook,
+              $optionalColumns
+diff --git a/lib/tools/shamor_zachor/widgets/book_card_widget.dart b/lib/tools/shamor_zachor/widgets/book_card_widget.dart
+index bf66ed3..cab0c99 100644
+--- a/lib/tools/shamor_zachor/widgets/book_card_widget.dart
++++ b/lib/tools/shamor_zachor/widgets/book_card_widget.dart
+@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
+ import 'package:otzaria/theme/theme_exports.dart';
+ import 'package:otzaria/widgets/layout/meta_chip.dart';
+ import 'package:otzaria/widgets/widgets_exports.dart';
++
+ import '../models/book_model.dart';
+ import '../models/progress_model.dart';
+ import '../providers/shamor_zachor_progress_provider.dart';
+diff --git a/test/settings/services/backup_service_test.dart b/test/settings/services/backup_service_test.dart
+index a492402..5d3dd3a 100644
+--- a/test/settings/services/backup_service_test.dart
++++ b/test/settings/services/backup_service_test.dart
+@@ -2301,9 +2301,13 @@ void main() {
+         (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
+         isFalse,
+       );
+-      await currentMishnahRecord(mishnahEnvelope(marks: {
+-        'mishnah:101': {'learn': true},
+-      }));
++      await currentMishnahRecord(
++        mishnahEnvelope(
++          marks: {
++            'mishnah:101': {'learn': true},
++          },
++        ),
++      );
+       expect(
+         (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
+         isTrue,
+@@ -2312,18 +2316,25 @@ void main() {
+ 
+     test('סף חצי מחושב מכל שמונה המשניות ולא רק מהסימונים שנשמרו', () async {
+       backupMishnahRecord(mishnahEnvelope());
+-      await currentMishnahRecord(mishnahEnvelope(marks: {
+-        for (final id in [101, 102, 103])
+-          'mishnah:$id': {'review1': true},
+-      }));
++      await currentMishnahRecord(
++        mishnahEnvelope(
++          marks: {
++            for (final id in [101, 102, 103]) 'mishnah:$id': {'review1': true},
++          },
++        ),
++      );
+       expect(
+         (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
+         isFalse,
+       );
+-      await currentMishnahRecord(mishnahEnvelope(marks: {
+-        for (final id in [101, 102, 103, 104])
+-          'mishnah:$id': {'review1': true},
+-      }));
++      await currentMishnahRecord(
++        mishnahEnvelope(
++          marks: {
++            for (final id in [101, 102, 103, 104])
++              'mishnah:$id': {'review1': true},
++          },
++        ),
++      );
+       expect(
+         (await BackupService.analyzeBackupStatus()).hasSignificantChanges,
+         isTrue,
+@@ -2403,7 +2414,9 @@ void main() {
+         record,
+       );
+       final local = jsonEncode({
+-        '42': {'1': {'learn': true}},
++        '42': {
++          '1': {'learn': true},
++        },
+       });
+       await box.put('sz:progress_by_id', local);
+       await BackupService.restoreFromBackup(archive.path);
+diff --git a/test/shamor_zachor/helpers/mishnah_tracking_fixture.dart b/test/shamor_zachor/helpers/mishnah_tracking_fixture.dart
+index 28ef5eb..68d3f47 100644
+--- a/test/shamor_zachor/helpers/mishnah_tracking_fixture.dart
++++ b/test/shamor_zachor/helpers/mishnah_tracking_fixture.dart
+@@ -29,31 +29,37 @@ BookDetails mishnahBookFixture({
+       final id = unitIds[offset++];
+       final key = 'mishnah:$id';
+       final letter = letters[number];
+-      references[key] = referenceOverrides[key] ??
+-          '$bookRef, $chapter, $letter';
+-      children.add(BookSection(
+-        id: key,
+-        title: 'משנה $letter',
+-        level: 2,
+-        startPage: start + number + 1,
+-        endPage: start + number + 1,
+-      ));
++      references[key] =
++          referenceOverrides[key] ?? '$bookRef, $chapter, $letter';
++      children.add(
++        BookSection(
++          id: key,
++          title: 'משנה $letter',
++          level: 2,
++          startPage: start + number + 1,
++          endPage: start + number + 1,
++        ),
++      );
+     }
+-    chapters.add(BookSection(
+-      id: 'chapter:$chapter',
+-      title: 'פרק $chapter',
+-      level: 1,
+-      startPage: start,
+-      endPage: start + count,
+-    ));
+-    units.add(BookSection(
+-      id: 'chapter:$chapter',
+-      title: 'פרק $chapter',
+-      level: 1,
+-      startPage: start,
+-      endPage: start + count,
+-      children: children,
+-    ));
++    chapters.add(
++      BookSection(
++        id: 'chapter:$chapter',
++        title: 'פרק $chapter',
++        level: 1,
++        startPage: start,
++        endPage: start + count,
++      ),
++    );
++    units.add(
++      BookSection(
++        id: 'chapter:$chapter',
++        title: 'פרק $chapter',
++        level: 1,
++        startPage: start,
++        endPage: start + count,
++        children: children,
++      ),
++    );
+   }
+   return BookDetails(
+     id: bookId,
+diff --git a/test/shamor_zachor/mishnah_progress_test.dart b/test/shamor_zachor/mishnah_progress_test.dart
+index e91bbb9..f0c5bf0 100644
+--- a/test/shamor_zachor/mishnah_progress_test.dart
++++ b/test/shamor_zachor/mishnah_progress_test.dart
+@@ -29,12 +29,15 @@ void main() {
+   }
+ 
+   Future<void> seedChapters() async {
+-    await Settings.setValue('sz:progress_by_id', jsonEncode({
+-      '42': {
+-        '0': {'learn': true, 'review2': true, 'custom': true},
+-        '1': {'review1': true},
+-      },
+-    }));
++    await Settings.setValue(
++      'sz:progress_by_id',
++      jsonEncode({
++        '42': {
++          '0': {'learn': true, 'review2': true, 'custom': true},
++          '1': {'review1': true},
++        },
++      }),
++    );
+     await Settings.setValue(
+       'sz:completion_dates_by_id',
+       jsonEncode({'42': '2025-01-02T03:04:05.000'}),
+@@ -48,66 +51,78 @@ void main() {
+     await Settings.setValue('sz:last_touched:42', 1);
+   }
+ 
+-  test('chapters remain the default and reading does not migrate storage', () async {
+-    await seedChapters();
+-    final before = cache.storedBooks;
+-    final p = await provider();
+-    final book = mishnahBookFixture();
+-    expect(p.bookDetailsForTracking(book), same(book));
+-    expect(book.totalLearnableItems, 2);
+-    expect(p.getProgressForItemById(42, 0).learn, isTrue);
+-    expect(cache.storedBooks, before);
+-    expect(cache.progressWrites, 1);
+-  });
++  test(
++    'chapters remain the default and reading does not migrate storage',
++    () async {
++      await seedChapters();
++      final before = cache.storedBooks;
++      final p = await provider();
++      final book = mishnahBookFixture();
++      expect(p.bookDetailsForTracking(book), same(book));
++      expect(book.totalLearnableItems, 2);
++      expect(p.getProgressForItemById(42, 0).learn, isTrue);
++      expect(cache.storedBooks, before);
++      expect(cache.progressWrites, 1);
++    },
++  );
+ 
+-  test('opt-in copies five first-chapter units and preserves all archived fields', () async {
+-    await seedChapters();
+-    final before = cache.storedBooks['42'];
+-    final p = await provider();
+-    final chapters = mishnahBookFixture();
+-    expect(await p.enableMishnahTracking(chapters, isCurrent: () => true), isTrue);
+-    final book = p.bookDetailsForTracking(chapters);
+-    expect(book.tracksMishnayot, isTrue);
+-    expect(book.totalLearnableItems, 8);
+-    for (var index = 0; index < 8; index++) {
+-      final mark = p.getProgressForItemById(42, index, bookDetails: book);
+-      expect(mark.learn, index < 5);
+-      expect(mark.review2, index < 5);
+-      expect(mark.getProperty('custom'), index < 5);
+-      expect(mark.review1, index >= 5);
+-    }
+-    final record = cache.storedBooks['42'] as Map;
+-    expect(record['format'], MishnahProgressRecord.format);
+-    expect(record['legacy'], {
+-      'progress': before,
+-      'completionDate': '2025-01-02T03:04:05.000',
+-      'columnCompletionDates': {'custom': '2025-01-01T00:00:00.000'},
+-      'lastTouchedIndex': 1,
+-    });
+-    expect(record['lastTouchedKey'], 'mishnah:201');
+-    expect(p.lastTouchedIndexById(42, bookDetails: book), 5);
+-    expect(p.getCompletionDateSyncById(42), '2025-01-02T03:04:05.000');
+-    expect(p.getProgressForItemById(42, 0).isEmpty, isTrue);
+-  });
++  test(
++    'opt-in copies five first-chapter units and preserves all archived fields',
++    () async {
++      await seedChapters();
++      final before = cache.storedBooks['42'];
++      final p = await provider();
++      final chapters = mishnahBookFixture();
++      expect(
++        await p.enableMishnahTracking(chapters, isCurrent: () => true),
++        isTrue,
++      );
++      final book = p.bookDetailsForTracking(chapters);
++      expect(book.tracksMishnayot, isTrue);
++      expect(book.totalLearnableItems, 8);
++      for (var index = 0; index < 8; index++) {
++        final mark = p.getProgressForItemById(42, index, bookDetails: book);
++        expect(mark.learn, index < 5);
++        expect(mark.review2, index < 5);
++        expect(mark.getProperty('custom'), index < 5);
++        expect(mark.review1, index >= 5);
++      }
++      final record = cache.storedBooks['42'] as Map;
++      expect(record['format'], MishnahProgressRecord.format);
++      expect(record['legacy'], {
++        'progress': before,
++        'completionDate': '2025-01-02T03:04:05.000',
++        'columnCompletionDates': {'custom': '2025-01-01T00:00:00.000'},
++        'lastTouchedIndex': 1,
++      });
++      expect(record['lastTouchedKey'], 'mishnah:201');
++      expect(p.lastTouchedIndexById(42, bookDetails: book), 5);
++      expect(p.getCompletionDateSyncById(42), '2025-01-02T03:04:05.000');
++      expect(p.getProgressForItemById(42, 0).isEmpty, isTrue);
++    },
++  );
+ 
+-  test('record snapshots are independent of mutable marks and exported JSON', () {
+-    final mark = PageProgress(learn: true);
+-    final record = MishnahProgressRecord.fromChapters(
+-      chapters: mishnahBookFixture(),
+-      progress: {'0': mark},
+-      completionDate: null,
+-      columnCompletionDates: {},
+-      lastTouchedIndex: null,
+-    );
+-    mark.setProperty('learn', false);
+-    final json = record.toJson();
+-    (json['legacy'] as Map).clear();
+-    record.progress['mishnah:101']!.setProperty('learn', false);
+-    expect(record.progress['mishnah:101']!.learn, isTrue);
+-    expect((record.toJson()['legacy'] as Map)['progress'], {
+-      '0': {'learn': true},
+-    });
+-  });
++  test(
++    'record snapshots are independent of mutable marks and exported JSON',
++    () {
++      final mark = PageProgress(learn: true);
++      final record = MishnahProgressRecord.fromChapters(
++        chapters: mishnahBookFixture(),
++        progress: {'0': mark},
++        completionDate: null,
++        columnCompletionDates: {},
++        lastTouchedIndex: null,
++      );
++      mark.setProperty('learn', false);
++      final json = record.toJson();
++      (json['legacy'] as Map).clear();
++      record.progress['mishnah:101']!.setProperty('learn', false);
++      expect(record.progress['mishnah:101']!.learn, isTrue);
++      expect((record.toJson()['legacy'] as Map)['progress'], {
++        '0': {'learn': true},
++      });
++    },
++  );
+ 
+   for (final failure in ['before', 'after', 'flush']) {
+     test('retry preserves the same record after $failure failure', () async {
+@@ -118,7 +133,10 @@ void main() {
+       cache.failBeforeWrite = failure == 'before';
+       cache.failAfterWrite = failure == 'after';
+       cache.failFlush = failure == 'flush';
+-      expect(await p.enableMishnahTracking(chapters, isCurrent: () => true), isFalse);
++      expect(
++        await p.enableMishnahTracking(chapters, isCurrent: () => true),
++        isFalse,
++      );
+       final candidate = service.pendingMishnahRecord(42)!.toJson();
+       expect(p.error, isNull);
+       expect(p.mishnahWriteError(42), isNotNull);
+@@ -137,22 +155,25 @@ void main() {
+     });
+   }
+ 
+-  test('a second view cannot adopt a record while its durability check fails', () async {
+-    final chapters = mishnahBookFixture();
+-    final first = await provider();
+-    cache.failFlush = true;
+-    await first.enableMishnahTracking(chapters, isCurrent: () => true);
+-    final service = ProgressService();
+-    final second = await provider(service: service);
+-    expect(second.error, isNotNull);
+-    expect(service.mishnahRecord(42), isNull);
+-    expect(second.bookDetailsForTracking(chapters).tracksMishnayot, isFalse);
+-    cache.failFlush = false;
+-    await second.retry();
+-    expect(second.error, isNull);
+-    expect(second.bookDetailsForTracking(chapters).tracksMishnayot, isTrue);
+-    await first.retryMishnahProgress(chapters, isCurrent: () => true);
+-  });
++  test(
++    'a second view cannot adopt a record while its durability check fails',
++    () async {
++      final chapters = mishnahBookFixture();
++      final first = await provider();
++      cache.failFlush = true;
++      await first.enableMishnahTracking(chapters, isCurrent: () => true);
++      final service = ProgressService();
++      final second = await provider(service: service);
++      expect(second.error, isNotNull);
++      expect(service.mishnahRecord(42), isNull);
++      expect(second.bookDetailsForTracking(chapters).tracksMishnayot, isFalse);
++      cache.failFlush = false;
++      await second.retry();
++      expect(second.error, isNull);
++      expect(second.bookDetailsForTracking(chapters).tracksMishnayot, isTrue);
++      await first.retryMishnahProgress(chapters, isCurrent: () => true);
++    },
++  );
+ 
+   test('a changed catalog during flush prevents publication', () async {
+     final chapters = mishnahBookFixture();
+@@ -178,34 +199,40 @@ void main() {
+     expect(p.hasPendingMishnahWrite(42), isTrue);
+   });
+ 
+-  test('disposal while flushing emits neither notification nor completion', () async {
+-    final service = ProgressService();
+-    final p = ShamorZachorProgressProvider(progressService: service);
+-    await p.ensureLoaded();
+-    var notified = 0;
+-    final events = <CompletionEvent>[];
+-    p.addListener(() => notified++);
+-    final subscription = p.completionEvents.listen(events.add);
+-    final entered = cache.holdFlush();
+-    final saving = p.enableMishnahTracking(mishnahBookFixture(), isCurrent: () => true);
+-    var disposed = false;
+-    try {
+-      await entered;
+-      p.dispose();
+-      disposed = true;
+-      final before = notified;
+-      cache.releaseFlush();
+-      expect(await saving, isFalse);
+-      expect(notified, before);
+-      expect(events, isEmpty);
+-      expect(service.mishnahRecord(42), isNull);
+-    } finally {
+-      cache.releaseFlush();
+-      await saving;
+-      if (!disposed) p.dispose();
+-      await subscription.cancel();
+-    }
+-  });
++  test(
++    'disposal while flushing emits neither notification nor completion',
++    () async {
++      final service = ProgressService();
++      final p = ShamorZachorProgressProvider(progressService: service);
++      await p.ensureLoaded();
++      var notified = 0;
++      final events = <CompletionEvent>[];
++      p.addListener(() => notified++);
++      final subscription = p.completionEvents.listen(events.add);
++      final entered = cache.holdFlush();
++      final saving = p.enableMishnahTracking(
++        mishnahBookFixture(),
++        isCurrent: () => true,
++      );
++      var disposed = false;
++      try {
++        await entered;
++        p.dispose();
++        disposed = true;
++        final before = notified;
++        cache.releaseFlush();
++        expect(await saving, isFalse);
++        expect(notified, before);
++        expect(events, isEmpty);
++        expect(service.mishnahRecord(42), isNull);
++      } finally {
++        cache.releaseFlush();
++        await saving;
++        if (!disposed) p.dispose();
++        await subscription.cancel();
++      }
++    },
++  );
+ 
+   for (final change in ['delete', 'replace']) {
+     test('retry cannot revive a record after external $change', () async {
+@@ -216,7 +243,11 @@ void main() {
+       cache.failFlush = false;
+       final replacement = change == 'delete'
+           ? <String, dynamic>{}
+-          : <String, dynamic>{'42': {'1': {'learn': true}}};
++          : <String, dynamic>{
++              '42': {
++                '1': {'learn': true},
++              },
++            };
+       await Settings.setValue('sz:progress_by_id', jsonEncode(replacement));
+       await p.retryMishnahProgress(chapters, isCurrent: () => true);
+       expect(cache.storedBooks, replacement);
+@@ -235,9 +266,14 @@ void main() {
+   test('conflict before pending cannot be cleared by a no-op retry', () async {
+     final chapters = mishnahBookFixture();
+     final p = await provider();
+-    await Settings.setValue('sz:progress_by_id', jsonEncode({
+-      '42': {'1': {'learn': true}},
+-    }));
++    await Settings.setValue(
++      'sz:progress_by_id',
++      jsonEncode({
++        '42': {
++          '1': {'learn': true},
++        },
++      }),
++    );
+     await p.enableMishnahTracking(chapters, isCurrent: () => true);
+     expect(p.hasPendingMishnahWrite(42), isFalse);
+     expect(p.mishnahWriteError(42), isNotNull);
+@@ -267,115 +303,163 @@ void main() {
+     expect(p.getProgressForItemById(42, 1, bookDetails: book).learn, isFalse);
+   });
+ 
+-  test('stable IDs keep marks when positions move and reject reused identities', () async {
+-    final chapters = mishnahBookFixture();
+-    final p = await provider();
+-    await p.enableMishnahTracking(chapters, isCurrent: () => true);
+-    final book = p.bookDetailsForTracking(chapters);
+-    await p.updateProgressById(42, 0, 'learn', true, book);
+-    final reordered = mishnahBookFixture(
+-      unitIds: [102, 101, 103, 104, 105, 201, 202, 203],
+-      referenceOverrides: {
+-        'mishnah:101': 'משנה ברכות, א, א',
+-        'mishnah:102': 'משנה ברכות, א, ב',
+-      },
+-    ).forMishnahTracking;
+-    expect(p.getProgressForItemById(42, 1, bookDetails: reordered).learn, isTrue);
+-    expect(p.lastTouchedIndexById(42, bookDetails: reordered), 1);
+-    final reused = mishnahBookFixture(referenceOverrides: {
+-      'mishnah:101': 'משנה ברכות, ב, א',
+-    }).forMishnahTracking;
+-    expect(p.getProgressForItemById(42, 0, bookDetails: reused).isEmpty, isTrue);
+-    expect(p.lastTouchedIndexById(42, bookDetails: reused), isNull);
+-    final before = cache.storedBooks;
+-    await p.updateProgressById(42, 0, 'review1', true, reused);
+-    expect(p.mishnahWriteError(42), isNotNull);
+-    expect(cache.storedBooks, before);
+-    final missing = mishnahBookFixture(
+-      unitIds: [999, 102, 103, 104, 105, 201, 202, 203],
+-    ).forMishnahTracking;
+-    expect(p.getProgressForItemById(42, 0, bookDetails: missing).isEmpty, isTrue);
+-    expect(p.lastTouchedIndexById(42, bookDetails: missing), isNull);
+-  });
++  test(
++    'stable IDs keep marks when positions move and reject reused identities',
++    () async {
++      final chapters = mishnahBookFixture();
++      final p = await provider();
++      await p.enableMishnahTracking(chapters, isCurrent: () => true);
++      final book = p.bookDetailsForTracking(chapters);
++      await p.updateProgressById(42, 0, 'learn', true, book);
++      final reordered = mishnahBookFixture(
++        unitIds: [102, 101, 103, 104, 105, 201, 202, 203],
++        referenceOverrides: {
++          'mishnah:101': 'משנה ברכות, א, א',
++          'mishnah:102': 'משנה ברכות, א, ב',
++        },
++      ).forMishnahTracking;
++      expect(
++        p.getProgressForItemById(42, 1, bookDetails: reordered).learn,
++        isTrue,
++      );
++      expect(p.lastTouchedIndexById(42, bookDetails: reordered), 1);
++      final reused = mishnahBookFixture(
++        referenceOverrides: {
++          'mishnah:101': 'משנה ברכות, ב, א',
++        },
++      ).forMishnahTracking;
++      expect(
++        p.getProgressForItemById(42, 0, bookDetails: reused).isEmpty,
++        isTrue,
++      );
++      expect(p.lastTouchedIndexById(42, bookDetails: reused), isNull);
++      final before = cache.storedBooks;
++      await p.updateProgressById(42, 0, 'review1', true, reused);
++      expect(p.mishnahWriteError(42), isNotNull);
++      expect(cache.storedBooks, before);
++      final missing = mishnahBookFixture(
++        unitIds: [999, 102, 103, 104, 105, 201, 202, 203],
++      ).forMishnahTracking;
++      expect(
++        p.getProgressForItemById(42, 0, bookDetails: missing).isEmpty,
++        isTrue,
++      );
++      expect(p.lastTouchedIndexById(42, bookDetails: missing), isNull);
++    },
++  );
+ 
+-  test('unknown version remains opaque through unrelated legacy saves', () async {
+-    const future = {'format': 'mishnah-v999', '0': {'learn': true}, 'opaque': [1, 2]};
+-    await Settings.setValue('sz:progress_by_id', jsonEncode({'42': future}));
+-    final p = await provider();
+-    final book = mishnahBookFixture();
+-    expect(p.error, isNull);
+-    expect(p.trackingUnavailable(book), isTrue);
+-    expect(p.getProgressForItemById(42, 0).isEmpty, isTrue);
+-    await p.updateProgressById(99, 0, 'learn', true, mishnahBookFixture(bookId: 99));
+-    expect(cache.storedBooks['42'], future);
+-    await p.enableMishnahTracking(book, isCurrent: () => true);
+-    expect(cache.storedBooks['42'], future);
+-    expect(p.mishnahWriteError(42), isNotNull);
+-  });
++  test(
++    'unknown version remains opaque through unrelated legacy saves',
++    () async {
++      const future = {
++        'format': 'mishnah-v999',
++        '0': {'learn': true},
++        'opaque': [1, 2],
++      };
++      await Settings.setValue('sz:progress_by_id', jsonEncode({'42': future}));
++      final p = await provider();
++      final book = mishnahBookFixture();
++      expect(p.error, isNull);
++      expect(p.trackingUnavailable(book), isTrue);
++      expect(p.getProgressForItemById(42, 0).isEmpty, isTrue);
++      await p.updateProgressById(
++        99,
++        0,
++        'learn',
++        true,
++        mishnahBookFixture(bookId: 99),
++      );
++      expect(cache.storedBooks['42'], future);
++      await p.enableMishnahTracking(book, isCurrent: () => true);
++      expect(cache.storedBooks['42'], future);
++      expect(p.mishnahWriteError(42), isNotNull);
++    },
++  );
+ 
+-  test('an old chapter view cannot write numeric keys over a converted book', () async {
+-    final chapters = mishnahBookFixture();
+-    final oldService = ProgressService();
+-    await oldService.loadProgressDataById();
+-    addTearDown(oldService.dispose);
+-    final p = await provider();
+-    await p.enableMishnahTracking(chapters, isCurrent: () => true);
+-    final before = cache.storedBooks;
+-    await expectLater(
+-      oldService.saveProgressDataById({42: {'0': PageProgress(learn: true)}}),
+-      throwsA(isA<ShamorZachorError>()),
+-    );
+-    expect(cache.storedBooks, before);
+-    await p.updateProgressById(42, 0, 'learn', true, chapters);
+-    expect(cache.storedBooks, before);
+-    expect(p.error, isNull);
+-    expect(p.mishnahWriteError(42), isNotNull);
+-  });
++  test(
++    'an old chapter view cannot write numeric keys over a converted book',
++    () async {
++      final chapters = mishnahBookFixture();
++      final oldService = ProgressService();
++      await oldService.loadProgressDataById();
++      addTearDown(oldService.dispose);
++      final p = await provider();
++      await p.enableMishnahTracking(chapters, isCurrent: () => true);
++      final before = cache.storedBooks;
++      await expectLater(
++        oldService.saveProgressDataById({
++          42: {'0': PageProgress(learn: true)},
++        }),
++        throwsA(isA<ShamorZachorError>()),
++      );
++      expect(cache.storedBooks, before);
++      await p.updateProgressById(42, 0, 'learn', true, chapters);
++      expect(cache.storedBooks, before);
++      expect(p.error, isNull);
++      expect(p.mishnahWriteError(42), isNotNull);
++    },
++  );
+ 
+-  test('chapter, range, and all controls use the same stable unit keys', () async {
+-    final p = await provider();
+-    final chapters = mishnahBookFixture();
+-    await p.enableMishnahTracking(chapters, isCurrent: () => true);
+-    final book = p.bookDetailsForTracking(chapters);
+-    await p.toggleSectionColumnById(42, book, 'chapter:א', 'learn', true);
+-    for (var index = 0; index < 8; index++) {
+-      expect(p.getProgressForItemById(42, index, bookDetails: book).learn, index < 5);
+-    }
+-    await p.toggleRangeForColumnById(42, book, 'review1', 3, 6, true);
+-    await p.toggleSelectAllForColumnById(42, book, 'review2', true);
+-    for (var index = 0; index < 8; index++) {
+-      final mark = p.getProgressForItemById(42, index, bookDetails: book);
+-      expect(mark.review1, index >= 3 && index <= 6);
+-      expect(mark.review2, isTrue);
+-    }
+-    expect((cache.storedBooks['42']['progress'] as Map).keys,
+-      everyElement(startsWith('mishnah:')));
+-    expect(p.getColumnCompletionDate(42, 'review2'), isNotNull);
+-    expect(p.getLearnProgressPercentageById(42, chapters), 5 / 8);
+-  });
++  test(
++    'chapter, range, and all controls use the same stable unit keys',
++    () async {
++      final p = await provider();
++      final chapters = mishnahBookFixture();
++      await p.enableMishnahTracking(chapters, isCurrent: () => true);
++      final book = p.bookDetailsForTracking(chapters);
++      await p.toggleSectionColumnById(42, book, 'chapter:א', 'learn', true);
++      for (var index = 0; index < 8; index++) {
++        expect(
++          p.getProgressForItemById(42, index, bookDetails: book).learn,
++          index < 5,
++        );
++      }
++      await p.toggleRangeForColumnById(42, book, 'review1', 3, 6, true);
++      await p.toggleSelectAllForColumnById(42, book, 'review2', true);
++      for (var index = 0; index < 8; index++) {
++        final mark = p.getProgressForItemById(42, index, bookDetails: book);
++        expect(mark.review1, index >= 3 && index <= 6);
++        expect(mark.review2, isTrue);
++      }
++      expect(
++        (cache.storedBooks['42']['progress'] as Map).keys,
++        everyElement(startsWith('mishnah:')),
++      );
++      expect(p.getColumnCompletionDate(42, 'review2'), isNotNull);
++      expect(p.getLearnProgressPercentageById(42, chapters), 5 / 8);
++    },
++  );
+ 
+-  test('completion retry emits once and preserves candidate timestamps', () async {
+-    final p = await provider();
+-    final chapters = mishnahBookFixture();
+-    await p.enableMishnahTracking(chapters, isCurrent: () => true);
+-    final book = p.bookDetailsForTracking(chapters);
+-    final events = <CompletionEvent>[];
+-    final sub = p.completionEvents.listen(events.add);
+-    addTearDown(sub.cancel);
+-    cache.failFlush = true;
+-    await p.toggleSelectAllForColumnById(42, book, 'learn', true);
+-    final candidate = cache.storedBooks['42'];
+-    expect(events, isEmpty);
+-    cache.failFlush = false;
+-    await p.retryMishnahProgress(book, isCurrent: () => true);
+-    await Future<void>.delayed(Duration.zero);
+-    expect(events.where((event) => event.type == CompletionEventType.reviewCycleCompleted), hasLength(1));
+-    expect(cache.storedBooks['42'], candidate);
+-    await p.retryMishnahProgress(book, isCurrent: () => true);
+-    await Future<void>.delayed(Duration.zero);
+-    expect(events, hasLength(1));
+-    expect(cache.storedBooks['42'], candidate);
+-  });
++  test(
++    'completion retry emits once and preserves candidate timestamps',
++    () async {
++      final p = await provider();
++      final chapters = mishnahBookFixture();
++      await p.enableMishnahTracking(chapters, isCurrent: () => true);
++      final book = p.bookDetailsForTracking(chapters);
++      final events = <CompletionEvent>[];
++      final sub = p.completionEvents.listen(events.add);
++      addTearDown(sub.cancel);
++      cache.failFlush = true;
++      await p.toggleSelectAllForColumnById(42, book, 'learn', true);
++      final candidate = cache.storedBooks['42'];
++      expect(events, isEmpty);
++      cache.failFlush = false;
++      await p.retryMishnahProgress(book, isCurrent: () => true);
++      await Future<void>.delayed(Duration.zero);
++      expect(
++        events.where(
++          (event) => event.type == CompletionEventType.reviewCycleCompleted,
++        ),
++        hasLength(1),
++      );
++      expect(cache.storedBooks['42'], candidate);
++      await p.retryMishnahProgress(book, isCurrent: () => true);
++      await Future<void>.delayed(Duration.zero);
++      expect(events, hasLength(1));
++      expect(cache.storedBooks['42'], candidate);
++    },
++  );
+ 
+   test('clear keeps the mode and archived chapters across restart', () async {
+     await seedChapters();
+@@ -403,18 +487,35 @@ void main() {
+     final chapters = mishnahBookFixture();
+     await p.enableMishnahTracking(chapters, isCurrent: () => true);
+     final envelope = cache.storedBooks['42'];
+-    final incoming = {'sz:progress_by_id': jsonEncode({'42': envelope})};
++    final incoming = {
++      'sz:progress_by_id': jsonEncode({'42': envelope}),
++    };
+     final added = BackupImportMerge.mergeShamorZachor({}, incoming);
+     expect(added.addedBooks, 1);
+-    expect(jsonDecode(added.toWrite['sz:progress_by_id'] as String)['42'], envelope);
+-    final existing = {'sz:progress_by_id': jsonEncode({'42': {'0': {'learn': true}}})};
++    expect(
++      jsonDecode(added.toWrite['sz:progress_by_id'] as String)['42'],
++      envelope,
++    );
++    final existing = {
++      'sz:progress_by_id': jsonEncode({
++        '42': {
++          '0': {'learn': true},
++        },
++      }),
++    };
+     final merged = BackupImportMerge.mergeShamorZachor(existing, incoming);
+     expect(merged.addedBooks, 0);
+     expect(merged.toWrite.containsKey('sz:progress_by_id'), isFalse);
+-    await Settings.setValue('sz:progress_by_id', added.toWrite['sz:progress_by_id']);
++    await Settings.setValue(
++      'sz:progress_by_id',
++      added.toWrite['sz:progress_by_id'],
++    );
+     final restored = await provider();
+     expect(restored.bookDetailsForTracking(chapters).tracksMishnayot, isTrue);
+     expect(cache.storedBooks['42'], envelope);
+-    expect(restored.trackingUnavailable(mishnahBookFixture(bookRef: 'משנה שבת')), isTrue);
++    expect(
++      restored.trackingUnavailable(mishnahBookFixture(bookRef: 'משנה שבת')),
++      isTrue,
++    );
+   });
+ }
+diff --git a/test/shamor_zachor/mishnah_tracking_catalog_test.dart b/test/shamor_zachor/mishnah_tracking_catalog_test.dart
+index 8411897..91caf2c 100644
+--- a/test/shamor_zachor/mishnah_tracking_catalog_test.dart
++++ b/test/shamor_zachor/mishnah_tracking_catalog_test.dart
+@@ -54,19 +54,27 @@ Map<String, dynamic>? _build(
+ 
+ void _createDatabase(sqlite3.Database db, {bool withMetadata = true}) {
+   db
+-    ..execute('CREATE TABLE category (id INTEGER PRIMARY KEY, parentId INTEGER, '
+-        'title TEXT, level INTEGER, orderIndex INTEGER)')
++    ..execute(
++      'CREATE TABLE category (id INTEGER PRIMARY KEY, parentId INTEGER, '
++      'title TEXT, level INTEGER, orderIndex INTEGER)',
++    )
+     ..execute('CREATE TABLE source (id INTEGER PRIMARY KEY, name TEXT)')
+-    ..execute('CREATE TABLE book (id INTEGER PRIMARY KEY, categoryId INTEGER, '
+-        'title TEXT, totalLines INTEGER, isBaseBook INTEGER, '
+-        'orderIndex INTEGER, fileType TEXT'
+-        '${withMetadata ? ', heRef TEXT, sourceId INTEGER, isPersonal INTEGER' : ''})')
+-    ..execute('CREATE TABLE line (id INTEGER PRIMARY KEY, bookId INTEGER, '
+-        'lineIndex INTEGER, heRef TEXT)')
++    ..execute(
++      'CREATE TABLE book (id INTEGER PRIMARY KEY, categoryId INTEGER, '
++      'title TEXT, totalLines INTEGER, isBaseBook INTEGER, '
++      'orderIndex INTEGER, fileType TEXT'
++      '${withMetadata ? ', heRef TEXT, sourceId INTEGER, isPersonal INTEGER' : ''})',
++    )
++    ..execute(
++      'CREATE TABLE line (id INTEGER PRIMARY KEY, bookId INTEGER, '
++      'lineIndex INTEGER, heRef TEXT)',
++    )
+     ..execute('CREATE TABLE tocText (id INTEGER PRIMARY KEY, text TEXT)')
+-    ..execute('CREATE TABLE tocEntry (id INTEGER PRIMARY KEY, bookId INTEGER, '
+-        'parentId INTEGER, textId INTEGER, level INTEGER, lineId INTEGER, '
+-        'lineIndex INTEGER, isLastChild INTEGER, hasChildren INTEGER)')
++    ..execute(
++      'CREATE TABLE tocEntry (id INTEGER PRIMARY KEY, bookId INTEGER, '
++      'parentId INTEGER, textId INTEGER, level INTEGER, lineId INTEGER, '
++      'lineIndex INTEGER, isLastChild INTEGER, hasChildren INTEGER)',
++    )
+     ..execute("INSERT INTO category VALUES (3, NULL, 'משנה', 0, 1)")
+     ..execute("INSERT INTO source VALUES (2, 'Sefaria')")
+     ..execute(
+@@ -87,7 +95,10 @@ void _createDatabase(sqlite3.Database db, {bool withMetadata = true}) {
+   }
+   for (final row in _rows()) {
+     db.execute('INSERT INTO line VALUES (?, ?, ?, ?)', [
+-      row['id'], row['bookId'], row['lineIndex'], row['heRef'],
++      row['id'],
++      row['bookId'],
++      row['lineIndex'],
++      row['heRef'],
+     ]);
+   }
+   for (final text in [(30, 'משנה ברכות'), (10, 'פרק א'), (20, 'פרק ב')]) {
+@@ -100,25 +111,47 @@ void _createDatabase(sqlite3.Database db, {bool withMetadata = true}) {
+ }
+ 
+ void main() {
+-  test('nested TOC uses the same DFS chapters without changing their indices', () {
+-    final book = mishnahBookFixture();
+-    final before = jsonEncode(book.sections!.map((s) => s.toJson()).toList());
+-    final catalog = _build(_rows())!;
+-    final sections = (catalog['sections'] as List)
+-        .map((section) => BookSection.fromJson(
+-          Map<String, dynamic>.from(section as Map),
+-        )).toList();
+-    expect(book.learnableItems.map((item) => item.sectionId), ['chapter:א', 'chapter:ב']);
+-    expect(sections.map((section) => section.children.length), [5, 3]);
+-    expect(sections.first.children.map((section) => section.title),
+-      ['משנה א', 'משנה ב', 'משנה ג', 'משנה ד', 'משנה ה']);
+-    expect(sections.first.children.map((section) => section.id),
+-      ['mishnah:101', 'mishnah:102', 'mishnah:103', 'mishnah:104', 'mishnah:105']);
+-    expect(sections.last.children.last.startPage, 10);
+-    expect(catalog['source'], jsonEncode([42, 'Sefaria', 'משנה ברכות']));
+-    expect(catalog['references'], book.mishnahUnitReferences);
+-    expect(jsonEncode(book.sections!.map((s) => s.toJson()).toList()), before);
+-  });
++  test(
++    'nested TOC uses the same DFS chapters without changing their indices',
++    () {
++      final book = mishnahBookFixture();
++      final before = jsonEncode(book.sections!.map((s) => s.toJson()).toList());
++      final catalog = _build(_rows())!;
++      final sections = (catalog['sections'] as List)
++          .map(
++            (section) => BookSection.fromJson(
++              Map<String, dynamic>.from(section as Map),
++            ),
++          )
++          .toList();
++      expect(book.learnableItems.map((item) => item.sectionId), [
++        'chapter:א',
++        'chapter:ב',
++      ]);
++      expect(sections.map((section) => section.children.length), [5, 3]);
++      expect(sections.first.children.map((section) => section.title), [
++        'משנה א',
++        'משנה ב',
++        'משנה ג',
++        'משנה ד',
++        'משנה ה',
++      ]);
++      expect(sections.first.children.map((section) => section.id), [
++        'mishnah:101',
++        'mishnah:102',
++        'mishnah:103',
++        'mishnah:104',
++        'mishnah:105',
++      ]);
++      expect(sections.last.children.last.startPage, 10);
++      expect(catalog['source'], jsonEncode([42, 'Sefaria', 'משנה ברכות']));
++      expect(catalog['references'], book.mishnahUnitReferences);
++      expect(
++        jsonEncode(book.sections!.map((s) => s.toJson()).toList()),
++        before,
++      );
++    },
++  );
+ 
+   test('flat and nested chapter trees produce the same optional catalog', () {
+     expect(
+@@ -131,13 +164,15 @@ void main() {
+     'foreign book ID': (rows) => rows[0]['bookId'] = 43,
+     'non-positive line ID': (rows) => rows[0]['id'] = 0,
+     'duplicate line ID': (rows) => rows[1]['id'] = rows[0]['id'],
+-    'duplicate line index': (rows) => rows[1]['lineIndex'] = rows[0]['lineIndex'],
++    'duplicate line index': (rows) =>
++        rows[1]['lineIndex'] = rows[0]['lineIndex'],
+     'another book reference': (rows) => rows[0]['heRef'] = 'משנה שבת, א, א',
+     'missing Mishnah number': (rows) => rows[0]['heRef'] = 'משנה ברכות, א',
+     'missing first Mishnah': (rows) => rows.removeAt(0),
+     'number gap': (rows) => rows[1]['heRef'] = 'משנה ברכות, א, ג',
+     'unknown chapter': (rows) => rows[0]['heRef'] = 'משנה ברכות, ג, א',
+-    'chapter outside its TOC range': (rows) => rows[4]['heRef'] = 'משנה ברכות, ב, א',
++    'chapter outside its TOC range': (rows) =>
++        rows[4]['heRef'] = 'משנה ברכות, ב, א',
+     'uncovered chapter': (rows) => rows.removeRange(5, 8),
+     'noncanonical number': (rows) => rows[0]['heRef'] = 'משנה ברכות, 1, 1',
+   };
+@@ -153,15 +188,27 @@ void main() {
+     final db = sqlite3.sqlite3.openInMemory();
+     try {
+       _createDatabase(db);
+-      final before = db.select('SELECT * FROM line ORDER BY id')
+-          .map((row) => Map<String, dynamic>.from(row)).toList();
++      final before = db
++          .select('SELECT * FROM line ORDER BY id')
++          .map((row) => Map<String, dynamic>.from(row))
++          .toList();
+       final catalog = loadMishnahTrackingCatalog(
+-        db, _book(), mishnahBookFixture().sections!,
++        db,
++        _book(),
++        mishnahBookFixture().sections!,
+       )!;
+       expect((catalog['references'] as Map), hasLength(8));
+-      expect((catalog['references'] as Map).keys, isNot(contains('mishnah:110')));
+-      expect(db.select('SELECT * FROM line ORDER BY id')
+-          .map((row) => Map<String, dynamic>.from(row)).toList(), before);
++      expect(
++        (catalog['references'] as Map).keys,
++        isNot(contains('mishnah:110')),
++      );
++      expect(
++        db
++            .select('SELECT * FROM line ORDER BY id')
++            .map((row) => Map<String, dynamic>.from(row))
++            .toList(),
++        before,
++      );
+       expect(db.select('SELECT * FROM tocEntry'), hasLength(3));
+     } finally {
+       db.close();
+@@ -173,10 +220,22 @@ void main() {
+     try {
+       _createDatabase(db);
+       final chapters = mishnahBookFixture().sections!;
+-      expect(loadMishnahTrackingCatalog(db, _book(isBaseBook: 0), chapters), isNull);
+-      expect(loadMishnahTrackingCatalog(db, _book(isPersonal: 1), chapters), isNull);
+-      expect(loadMishnahTrackingCatalog(db, _book(sourceId: 9), chapters), isNull);
+-      expect(loadMishnahTrackingCatalog(db, _book(reference: 'ברכות'), chapters), isNull);
++      expect(
++        loadMishnahTrackingCatalog(db, _book(isBaseBook: 0), chapters),
++        isNull,
++      );
++      expect(
++        loadMishnahTrackingCatalog(db, _book(isPersonal: 1), chapters),
++        isNull,
++      );
++      expect(
++        loadMishnahTrackingCatalog(db, _book(sourceId: 9), chapters),
++        isNull,
++      );
++      expect(
++        loadMishnahTrackingCatalog(db, _book(reference: 'ברכות'), chapters),
++        isNull,
++      );
+       db.execute("UPDATE source SET name = 'Another source'");
+       expect(loadMishnahTrackingCatalog(db, _book(), chapters), isNull);
+     } finally {
+@@ -184,57 +243,79 @@ void main() {
+     }
+   });
+ 
+-  test('missing source or line metadata keeps ordinary chapter tracking available', () {
+-    for (final schema in [
+-      'CREATE TABLE line (id INTEGER, bookId INTEGER, lineIndex INTEGER)',
+-      'CREATE TABLE source (id INTEGER, name TEXT)',
+-    ]) {
+-      final db = sqlite3.sqlite3.openInMemory();
+-      try {
+-        db.execute(schema);
+-        expect(loadMishnahTrackingCatalog(
+-          db, _book(), mishnahBookFixture().sections!,
+-        ), isNull);
+-      } finally {
+-        db.close();
+-      }
+-    }
+-  });
+-
+-  for (final withMetadata in [false, true]) {
+-    test('worker keeps original TOC and transfers verified catalog: $withMetadata', () async {
+-      final directory = await Directory.systemTemp.createTemp('mishnah_worker_');
+-      final path = '${directory.path}/seforim.db';
+-      try {
+-        final db = sqlite3.sqlite3.open(path);
++  test(
++    'missing source or line metadata keeps ordinary chapter tracking available',
++    () {
++      for (final schema in [
++        'CREATE TABLE line (id INTEGER, bookId INTEGER, lineIndex INTEGER)',
++        'CREATE TABLE source (id INTEGER, name TEXT)',
++      ]) {
++        final db = sqlite3.sqlite3.openInMemory();
+         try {
+-          _createDatabase(db, withMetadata: withMetadata);
++          db.execute(schema);
++          expect(
++            loadMishnahTrackingCatalog(
++              db,
++              _book(),
++              mishnahBookFixture().sections!,
++            ),
++            isNull,
++          );
+         } finally {
+           db.close();
+         }
+-        final result = await ShamorZachorBootstrapWorker.loadCategoryTree(
+-          dbPath: path,
+-          trackedBookIds: const [],
++      }
++    },
++  );
++
++  for (final withMetadata in [false, true]) {
++    test(
++      'worker keeps original TOC and transfers verified catalog: $withMetadata',
++      () async {
++        final directory = await Directory.systemTemp.createTemp(
++          'mishnah_worker_',
+         );
+-        final category = (result['categories'] as List).single as Map;
+-        final book = (category['books'] as Map)['משנה ברכות'] as Map;
+-        final roots = (book['sections'] as List)
+-            .map((json) => BookSection.fromJson(
+-              Map<String, dynamic>.from(json as Map),
+-            )).toList();
+-        expect(roots.single.title, 'משנה ברכות');
+-        expect(roots.single.children.map((child) => child.title), ['פרק א', 'פרק ב']);
+-        expect(book.containsKey('mishnahCatalog'), withMetadata);
+-        if (withMetadata) {
+-          final catalog = book['mishnahCatalog'] as Map;
+-          expect((catalog['references'] as Map), hasLength(8));
+-          expect((catalog['sections'] as List).map(
+-            (section) => (section['children'] as List).length,
+-          ), [5, 3]);
++        final path = '${directory.path}/seforim.db';
++        try {
++          final db = sqlite3.sqlite3.open(path);
++          try {
++            _createDatabase(db, withMetadata: withMetadata);
++          } finally {
++            db.close();
++          }
++          final result = await ShamorZachorBootstrapWorker.loadCategoryTree(
++            dbPath: path,
++            trackedBookIds: const [],
++          );
++          final category = (result['categories'] as List).single as Map;
++          final book = (category['books'] as Map)['משנה ברכות'] as Map;
++          final roots = (book['sections'] as List)
++              .map(
++                (json) => BookSection.fromJson(
++                  Map<String, dynamic>.from(json as Map),
++                ),
++              )
++              .toList();
++          expect(roots.single.title, 'משנה ברכות');
++          expect(roots.single.children.map((child) => child.title), [
++            'פרק א',
++            'פרק ב',
++          ]);
++          expect(book.containsKey('mishnahCatalog'), withMetadata);
++          if (withMetadata) {
++            final catalog = book['mishnahCatalog'] as Map;
++            expect((catalog['references'] as Map), hasLength(8));
++            expect(
++              (catalog['sections'] as List).map(
++                (section) => (section['children'] as List).length,
++              ),
++              [5, 3],
++            );
++          }
++        } finally {
++          await directory.delete(recursive: true);
+         }
+-      } finally {
+-        await directory.delete(recursive: true);
+-      }
+-    });
++      },
++    );
+   }
+ }
+diff --git a/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart b/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart
+index a884e70..d5f89d6 100644
+--- a/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart
++++ b/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart
+@@ -66,11 +66,14 @@ Future<void> _finish(WidgetTester tester, Future<void> future) async {
+   var complete = false;
+   Object? failure;
+   StackTrace? failureStack;
+-  future.then((_) => complete = true, onError: (Object error, StackTrace stack) {
+-    failure = error;
+-    failureStack = stack;
+-    complete = true;
+-  });
++  future.then(
++    (_) => complete = true,
++    onError: (Object error, StackTrace stack) {
++      failure = error;
++      failureStack = stack;
++      complete = true;
++    },
++  );
+   for (var frame = 0; frame < 30 && !complete; frame++) {
+     await tester.pump(Duration.zero);
+   }
+@@ -80,9 +83,9 @@ Future<void> _finish(WidgetTester tester, Future<void> future) async {
+ 
+ class _Harness {
+   _Harness(this.cache)
+-      : data = _Catalog(mishnahBookFixture()),
+-        progress = ShamorZachorProgressProvider(),
+-        settings = _SettingsBloc();
++    : data = _Catalog(mishnahBookFixture()),
++      progress = ShamorZachorProgressProvider(),
++      settings = _SettingsBloc();
+ 
+   final MishnahProgressCache cache;
+   final _Catalog data;
+@@ -113,7 +116,9 @@ class _Harness {
+       MultiProvider(
+         providers: [
+           ChangeNotifierProvider<ShamorZachorDataProvider>.value(value: data),
+-          ChangeNotifierProvider<ShamorZachorProgressProvider>.value(value: progress),
++          ChangeNotifierProvider<ShamorZachorProgressProvider>.value(
++            value: progress,
++          ),
+           BlocProvider<SettingsBloc>.value(value: settings),
+         ],
+         child: SettingsTextScope(
+@@ -129,7 +134,8 @@ class _Harness {
+                         : AppThemeVariant.standard,
+                   ),
+             builder: (context, child) => MediaQuery(
+-              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
++              data: MediaQuery.of(context)
++                  .copyWith(textScaler: TextScaler.linear(scale)),
+               child: Directionality(
+                 textDirection: language.textDirection,
+                 child: child!,
+@@ -187,9 +193,14 @@ void main() {
+     cache = MishnahProgressCache();
+     await Settings.init(cacheProvider: cache);
+     await Settings.setValue('sz:sidebar_visible', false);
+-    await Settings.setValue('sz:progress_by_id', jsonEncode({
+-      '42': {'0': {'learn': true}},
+-    }));
++    await Settings.setValue(
++      'sz:progress_by_id',
++      jsonEncode({
++        '42': {
++          '0': {'learn': true},
++        },
++      }),
++    );
+   });
+ 
+   Future<void> scenario(
+@@ -204,9 +215,14 @@ void main() {
+   }) async {
+     final harness = _Harness(cache);
+     try {
+-      await harness.pump(tester,
+-        main: main, size: size, language: language,
+-        brightness: brightness, scale: scale, white: white,
++      await harness.pump(
++        tester,
++        main: main,
++        size: size,
++        language: language,
++        brightness: brightness,
++        scale: scale,
++        white: white,
+       );
+       await body(harness);
+     } finally {
+@@ -227,22 +243,30 @@ void main() {
+     await tester.pumpAndSettle();
+   }
+ 
+-  testWidgets('chapter default and cancelled opt-in preserve the exact saved record', (tester) async {
+-    await scenario(tester, (h) async {
+-      final before = cache.storedBooks;
+-      expect(find.text('פרק א'), findsOneWidget);
+-      expect(find.text('פרק ב'), findsOneWidget);
+-      expect(find.text('משנה א'), findsNothing);
+-      await openConsent(tester);
+-      await tester.tap(find.text('ביטול'));
+-      await tester.pumpAndSettle();
+-      expect(cache.storedBooks, before);
+-      expect(h.progress.bookDetailsForTracking(h.data.book).tracksMishnayot, isFalse);
+-      expect(find.byKey(const ValueKey('mishnah-enable')), findsOneWidget);
+-    });
+-  });
++  testWidgets(
++    'chapter default and cancelled opt-in preserve the exact saved record',
++    (tester) async {
++      await scenario(tester, (h) async {
++        final before = cache.storedBooks;
++        expect(find.text('פרק א'), findsOneWidget);
++        expect(find.text('פרק ב'), findsOneWidget);
++        expect(find.text('משנה א'), findsNothing);
++        await openConsent(tester);
++        await tester.tap(find.text('ביטול'));
++        await tester.pumpAndSettle();
++        expect(cache.storedBooks, before);
++        expect(
++          h.progress.bookDetailsForTracking(h.data.book).tracksMishnayot,
++          isFalse,
++        );
++        expect(find.byKey(const ValueKey('mishnah-enable')), findsOneWidget);
++      });
++    },
++  );
+ 
+-  testWidgets('Escape cancels conversion without changing chapter progress', (tester) async {
++  testWidgets('Escape cancels conversion without changing chapter progress', (
++    tester,
++  ) async {
+     await scenario(tester, (h) async {
+       final before = cache.storedBooks;
+       await openConsent(tester);
+@@ -250,12 +274,17 @@ void main() {
+       await tester.pumpAndSettle();
+       expect(find.text('מעבר למעקב לפי משניות'), findsNothing);
+       expect(cache.storedBooks, before);
+-      expect(h.progress.bookDetailsForTracking(h.data.book).tracksMishnayot, isFalse);
++      expect(
++        h.progress.bookDetailsForTracking(h.data.book).tracksMishnayot,
++        isFalse,
++      );
+       expect(find.byKey(const ValueKey('mishnah-enable')), findsOneWidget);
+     });
+   });
+ 
+-  testWidgets('Enter on focused Cancel preserves the saved chapter record', (tester) async {
++  testWidgets('Enter on focused Cancel preserves the saved chapter record', (
++    tester,
++  ) async {
+     await scenario(tester, (h) async {
+       final before = cache.storedBooks;
+       await openConsent(tester);
+@@ -267,92 +296,142 @@ void main() {
+       await tester.pumpAndSettle();
+       expect(find.text('מעבר למעקב לפי משניות'), findsNothing);
+       expect(cache.storedBooks, before);
+-      expect(h.progress.bookDetailsForTracking(h.data.book).tracksMishnayot, isFalse);
++      expect(
++        h.progress.bookDetailsForTracking(h.data.book).tracksMishnayot,
++        isFalse,
++      );
+       expect(find.byKey(const ValueKey('mishnah-enable')), findsOneWidget);
+     });
+   });
+ 
+-  testWidgets('confirmed mode starts collapsed and supports individual and whole-chapter marking', (tester) async {
+-    await scenario(tester, (h) async {
+-      await confirm(tester);
+-      final book = h.progress.bookDetailsForTracking(h.data.book);
+-      expect(book.tracksMishnayot, isTrue);
+-      expect(book.totalLearnableItems, 8);
+-      expect(find.text('משנה א'), findsNothing);
+-      await tester.ensureVisible(find.byKey(const ValueKey('chapter:א')));
+-      await tester.tap(find.text('פרק א'));
+-      await tester.pumpAndSettle();
+-      expect(find.text('משנה ה'), findsOneWidget);
+-      final row = find.ancestor(of: find.text('משנה ג'), matching: find.byType(Row)).first;
+-      final checkbox = find.descendant(of: row, matching: find.byType(Checkbox)).first;
+-      await tester.tap(checkbox);
+-      await tester.pumpAndSettle();
+-      for (var index = 0; index < 5; index++) {
+-        expect(h.progress.getProgressForItemById(42, index, bookDetails: book).learn,
+-          index != 2);
+-      }
+-      final secondChapter = find.byKey(const ValueKey('chapter:ב'));
+-      await tester.ensureVisible(secondChapter);
+-      await tester.tap(find.descendant(of: secondChapter, matching: find.byType(Checkbox)).first);
+-      await tester.pumpAndSettle();
+-      for (var index = 5; index < 8; index++) {
+-        expect(h.progress.getProgressForItemById(42, index, bookDetails: book).learn, isTrue);
+-      }
+-      expect(h.progress.getLearnProgressPercentageById(42, book), 7 / 8);
+-      expect(tester.takeException(), isNull);
+-    });
+-  });
++  testWidgets(
++    'confirmed mode starts collapsed and supports individual and whole-chapter marking',
++    (tester) async {
++      await scenario(tester, (h) async {
++        await confirm(tester);
++        final book = h.progress.bookDetailsForTracking(h.data.book);
++        expect(book.tracksMishnayot, isTrue);
++        expect(book.totalLearnableItems, 8);
++        expect(find.text('משנה א'), findsNothing);
++        await tester.ensureVisible(find.byKey(const ValueKey('chapter:א')));
++        await tester.tap(find.text('פרק א'));
++        await tester.pumpAndSettle();
++        expect(find.text('משנה ה'), findsOneWidget);
++        final row = find
++            .ancestor(of: find.text('משנה ג'), matching: find.byType(Row))
++            .first;
++        final checkbox = find
++            .descendant(of: row, matching: find.byType(Checkbox))
++            .first;
++        await tester.tap(checkbox);
++        await tester.pumpAndSettle();
++        for (var index = 0; index < 5; index++) {
++          expect(
++            h.progress
++                .getProgressForItemById(42, index, bookDetails: book)
++                .learn,
++            index != 2,
++          );
++        }
++        final secondChapter = find.byKey(const ValueKey('chapter:ב'));
++        await tester.ensureVisible(secondChapter);
++        await tester.tap(
++          find
++              .descendant(of: secondChapter, matching: find.byType(Checkbox))
++              .first,
++        );
++        await tester.pumpAndSettle();
++        for (var index = 5; index < 8; index++) {
++          expect(
++            h.progress
++                .getProgressForItemById(42, index, bookDetails: book)
++                .learn,
++            isTrue,
++          );
++        }
++        expect(h.progress.getLearnProgressPercentageById(42, book), 7 / 8);
++        expect(tester.takeException(), isNull);
++      });
++    },
++  );
+ 
+-  testWidgets('write failure keeps retry reachable inside the real main screen', (tester) async {
+-    await scenario(tester, (h) async {
+-      cache.failFlush = true;
+-      await confirm(tester);
+-      expect(h.progress.error, isNull);
+-      expect(h.progress.mishnahWriteError(42), isNotNull);
+-      expect(find.byType(ShamorZachorMainScreen), findsOneWidget);
+-      expect(find.byType(BookDetailScreen), findsOneWidget);
+-      expect(find.text('שגיאה בטעינת הנתונים'), findsNothing);
+-      expect(find.byKey(const ValueKey('mishnah-write-error')), findsOneWidget);
+-      final candidate = cache.storedBooks['42'];
+-      cache.failFlush = false;
+-      await tester.ensureVisible(find.byKey(const ValueKey('mishnah-retry')));
+-      await tester.tap(find.byKey(const ValueKey('mishnah-retry')));
+-      await tester.pumpAndSettle();
+-      expect(cache.storedBooks['42'], candidate);
+-      expect(h.progress.bookDetailsForTracking(h.data.book).tracksMishnayot, isTrue);
+-      expect(find.byKey(const ValueKey('mishnah-write-error')), findsNothing);
+-      expect(tester.takeException(), isNull);
+-    }, main: true);
+-  });
++  testWidgets(
++    'write failure keeps retry reachable inside the real main screen',
++    (tester) async {
++      await scenario(tester, (h) async {
++        cache.failFlush = true;
++        await confirm(tester);
++        expect(h.progress.error, isNull);
++        expect(h.progress.mishnahWriteError(42), isNotNull);
++        expect(find.byType(ShamorZachorMainScreen), findsOneWidget);
++        expect(find.byType(BookDetailScreen), findsOneWidget);
++        expect(find.text('שגיאה בטעינת הנתונים'), findsNothing);
++        expect(
++          find.byKey(const ValueKey('mishnah-write-error')),
++          findsOneWidget,
++        );
++        final candidate = cache.storedBooks['42'];
++        cache.failFlush = false;
++        await tester.ensureVisible(find.byKey(const ValueKey('mishnah-retry')));
++        await tester.tap(find.byKey(const ValueKey('mishnah-retry')));
++        await tester.pumpAndSettle();
++        expect(cache.storedBooks['42'], candidate);
++        expect(
++          h.progress.bookDetailsForTracking(h.data.book).tracksMishnayot,
++          isTrue,
++        );
++        expect(find.byKey(const ValueKey('mishnah-write-error')), findsNothing);
++        expect(tester.takeException(), isNull);
++      }, main: true);
++    },
++  );
+ 
+-  testWidgets('conflict before pending exposes reload instead of a no-op retry', (tester) async {
+-    await scenario(tester, (h) async {
+-      await openConsent(tester);
+-      await Settings.setValue('sz:progress_by_id', jsonEncode({
+-        '42': {'1': {'review1': true}},
+-      }));
+-      final replacement = cache.storedBooks;
+-      await tester.tap(find.text('הפעל מעקב לפי משניות'));
+-      await tester.pumpAndSettle();
+-      expect(h.progress.mishnahWriteError(42), isNotNull);
+-      expect(h.progress.hasPendingMishnahWrite(42), isFalse);
+-      expect(find.byKey(const ValueKey('mishnah-retry')), findsNothing);
+-      await tester.ensureVisible(find.byKey(const ValueKey('mishnah-reload')));
+-      final writes = cache.progressWrites;
+-      await tester.tap(find.byKey(const ValueKey('mishnah-reload')));
+-      await tester.pumpAndSettle();
+-      expect(cache.progressWrites, writes);
+-      expect(cache.storedBooks, replacement);
+-      expect(h.progress.mishnahWriteError(42), isNull);
+-      expect(h.progress.getProgressForItemById(42, 1).review1, isTrue);
+-    });
+-  });
++  testWidgets(
++    'conflict before pending exposes reload instead of a no-op retry',
++    (tester) async {
++      await scenario(tester, (h) async {
++        await openConsent(tester);
++        await Settings.setValue(
++          'sz:progress_by_id',
++          jsonEncode({
++            '42': {
++              '1': {'review1': true},
++            },
++          }),
++        );
++        final replacement = cache.storedBooks;
++        await tester.tap(find.text('הפעל מעקב לפי משניות'));
++        await tester.pumpAndSettle();
++        expect(h.progress.mishnahWriteError(42), isNotNull);
++        expect(h.progress.hasPendingMishnahWrite(42), isFalse);
++        expect(find.byKey(const ValueKey('mishnah-retry')), findsNothing);
++        await tester.ensureVisible(
++          find.byKey(const ValueKey('mishnah-reload')),
++        );
++        final writes = cache.progressWrites;
++        await tester.tap(find.byKey(const ValueKey('mishnah-reload')));
++        await tester.pumpAndSettle();
++        expect(cache.progressWrites, writes);
++        expect(cache.storedBooks, replacement);
++        expect(h.progress.mishnahWriteError(42), isNull);
++        expect(h.progress.getProgressForItemById(42, 1).review1, isTrue);
++      });
++    },
++  );
+ 
+-  testWidgets('unknown record cannot fall back to chapter checkboxes', (tester) async {
+-    const record = {'format': 'mishnah-v999', '0': {'learn': true}};
++  testWidgets('unknown record cannot fall back to chapter checkboxes', (
++    tester,
++  ) async {
++    const record = {
++      'format': 'mishnah-v999',
++      '0': {'learn': true},
++    };
+     await Settings.setValue('sz:progress_by_id', jsonEncode({'42': record}));
+     await scenario(tester, (h) async {
+-      expect(find.byKey(const ValueKey('mishnah-tracking-unavailable')), findsOneWidget);
++      expect(
++        find.byKey(const ValueKey('mishnah-tracking-unavailable')),
++        findsOneWidget,
++      );
+       expect(find.byType(Checkbox), findsNothing);
+       final writes = cache.progressWrites;
+       await tester.tap(find.byKey(const ValueKey('mishnah-reload')));
+@@ -363,21 +442,29 @@ void main() {
+     });
+   });
+ 
+-  testWidgets('catalog replacement while consent is open cannot convert the replacement', (tester) async {
+-    await scenario(tester, (h) async {
+-      await openConsent(tester);
+-      final before = cache.storedBooks;
+-      h.data.replace(mishnahBookFixture(bookRef: 'משנה שבת'));
+-      await tester.pump();
+-      await tester.tap(find.text('הפעל מעקב לפי משניות'));
+-      await tester.pumpAndSettle();
+-      expect(cache.storedBooks, before);
+-      expect(h.progress.bookDetailsForTracking(h.data.book).tracksMishnayot, isFalse);
+-      expect(tester.takeException(), isNull);
+-    });
+-  });
++  testWidgets(
++    'catalog replacement while consent is open cannot convert the replacement',
++    (tester) async {
++      await scenario(tester, (h) async {
++        await openConsent(tester);
++        final before = cache.storedBooks;
++        h.data.replace(mishnahBookFixture(bookRef: 'משנה שבת'));
++        await tester.pump();
++        await tester.tap(find.text('הפעל מעקב לפי משניות'));
++        await tester.pumpAndSettle();
++        expect(cache.storedBooks, before);
++        expect(
++          h.progress.bookDetailsForTracking(h.data.book).tracksMishnayot,
++          isFalse,
++        );
++        expect(tester.takeException(), isNull);
++      });
++    },
++  );
+ 
+-  testWidgets('unmount during consent leaves chapter storage unchanged', (tester) async {
++  testWidgets('unmount during consent leaves chapter storage unchanged', (
++    tester,
++  ) async {
+     await scenario(tester, (h) async {
+       await openConsent(tester);
+       final before = cache.storedBooks;
+@@ -391,33 +478,41 @@ void main() {
+ 
+   for (final language in SettingsLanguage.values) {
+     for (final theme in ['light', 'dark', 'white']) {
+-      testWidgets('compact controls remain reachable at 360 and 1.3: $language/$theme', (tester) async {
+-        await scenario(tester, (h) async {
+-          final enable = find.byKey(const ValueKey('mishnah-enable'));
+-          await tester.ensureVisible(enable);
+-          expect(enable.hitTestable(), findsOneWidget);
+-          final rect = tester.getRect(enable);
+-          expect(rect.left, greaterThanOrEqualTo(0));
+-          expect(rect.right, lessThanOrEqualTo(360));
+-          final expected = language == SettingsLanguage.english
+-              ? 'Individual Mishnah tracking'
+-              : 'מעקב לפי משניות';
+-          expect(tester.widget<ActionButton>(enable).text, expected);
+-          await tester.tap(enable);
+-          await tester.pumpAndSettle();
+-          final confirmLabel = language == SettingsLanguage.english
+-              ? 'Enable Mishnah tracking'
+-              : 'הפעל מעקב לפי משניות';
+-          expect(find.text(confirmLabel).hitTestable(), findsOneWidget);
+-          final button = tester.getRect(find.text(confirmLabel));
+-          expect(button.left, greaterThanOrEqualTo(0));
+-          expect(button.right, lessThanOrEqualTo(360));
+-          expect(tester.takeException(), isNull);
+-        }, size: const Size(360, 640), scale: 1.3,
+-          language: language,
+-          brightness: theme == 'dark' ? Brightness.dark : Brightness.light,
+-          white: theme == 'white');
+-      });
++      testWidgets(
++        'compact controls remain reachable at 360 and 1.3: $language/$theme',
++        (tester) async {
++          await scenario(
++            tester,
++            (h) async {
++              final enable = find.byKey(const ValueKey('mishnah-enable'));
++              await tester.ensureVisible(enable);
++              expect(enable.hitTestable(), findsOneWidget);
++              final rect = tester.getRect(enable);
++              expect(rect.left, greaterThanOrEqualTo(0));
++              expect(rect.right, lessThanOrEqualTo(360));
++              final expected = language == SettingsLanguage.english
++                  ? 'Individual Mishnah tracking'
++                  : 'מעקב לפי משניות';
++              expect(tester.widget<ActionButton>(enable).text, expected);
++              await tester.tap(enable);
++              await tester.pumpAndSettle();
++              final confirmLabel = language == SettingsLanguage.english
++                  ? 'Enable Mishnah tracking'
++                  : 'הפעל מעקב לפי משניות';
++              expect(find.text(confirmLabel).hitTestable(), findsOneWidget);
++              final button = tester.getRect(find.text(confirmLabel));
++              expect(button.left, greaterThanOrEqualTo(0));
++              expect(button.right, lessThanOrEqualTo(360));
++              expect(tester.takeException(), isNull);
++            },
++            size: const Size(360, 640),
++            scale: 1.3,
++            language: language,
++            brightness: theme == 'dark' ? Brightness.dark : Brightness.light,
++            white: theme == 'white',
++          );
++        },
++      );
+     }
+   }
+ }
+diff --git a/test/shamor_zachor/shamor_zachor_focus_test.dart b/test/shamor_zachor/shamor_zachor_focus_test.dart
+index 4d0a832..930d3ab 100644
+--- a/test/shamor_zachor/shamor_zachor_focus_test.dart
++++ b/test/shamor_zachor/shamor_zachor_focus_test.dart
+@@ -21,6 +21,7 @@ import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
+ import 'package:otzaria/widgets/misc/expanding_chevron.dart';
+ import 'package:otzaria/widgets/navigation/nav_side_panel.dart';
+ import 'package:otzaria/tools/shamor_zachor/widgets/category_books_grid.dart';
++
+ import '../test_helpers/memory_cache_provider.dart';
+ 
+ void main() {
+@@ -136,8 +137,7 @@ void main() {
+                   width: 320,
+                   child: BookCardWidget(
+                     topLevelCategoryKey: 'בדיקה',
+-                    categoryName:
+-                        'נתיב קטגוריה ארוך מאוד עם הרבה מילים כדי לבדוק יציבות במסך צר במיוחד',
++                    categoryName: 'נתיב קטגוריה ארוך מאוד עם הרבה מילים כדי לבדוק יציבות במסך צר במיוחד',
+                     bookName: 'ספר בדיקה',
+                     bookDetails: BookDetails(
+                       id: 1,
+@@ -145,8 +145,7 @@ void main() {
+                       parts: const [
+                         BookPart(name: 'ראשי', startPage: 1, endPage: 1),
+                       ],
+-                      categoryPath:
+-                          'נתיב קטגוריה ארוך מאוד עם הרבה מילים כדי לבדוק יציבות במסך צר במיוחד',
++                      categoryPath: 'נתיב קטגוריה ארוך מאוד עם הרבה מילים כדי לבדוק יציבות במסך צר במיוחד',
+                     ),
+                     onTap: () {},
+                   ),
+diff --git a/test/shamor_zachor/shamor_zachor_widget_test.dart b/test/shamor_zachor/shamor_zachor_widget_test.dart
+index cdf98da..03c1f8a 100644
+--- a/test/shamor_zachor/shamor_zachor_widget_test.dart
++++ b/test/shamor_zachor/shamor_zachor_widget_test.dart
+@@ -366,8 +366,7 @@ class _FakeProgressProvider extends ShamorZachorProgressProvider {
+     int bookId,
+     int absoluteIndex, {
+     BookDetails? bookDetails,
+-  }) =>
+-      _progressByBookId[bookId]?[absoluteIndex.toString()] ?? PageProgress();
++  }) => _progressByBookId[bookId]?[absoluteIndex.toString()] ?? PageProgress();
+ 
+   @override
+   double getLearnProgressPercentageById(int bookId, BookDetails bookDetails) {
+diff --git a/test/text_book/view/reader_mishnah_progress_test.dart b/test/text_book/view/reader_mishnah_progress_test.dart
+index 6eb0847..da7032a 100644
+--- a/test/text_book/view/reader_mishnah_progress_test.dart
++++ b/test/text_book/view/reader_mishnah_progress_test.dart
+@@ -72,22 +72,26 @@ class _ReaderBook extends TextBook {
+ 
+ class _ReaderBloc extends Cubit<TextBookState> implements TextBookBloc {
+   _ReaderBloc(TextBook book, int index)
+-      : super(TextBookLoaded.initial(
++    : super(
++        TextBookLoaded.initial(
+           book: book,
+           index: index,
+           showLeftPane: false,
+           splitView: false,
+-        ));
++        ),
++      );
+ 
+   Future<void>? closing;
+ 
+   void replaceState(TextBook book, int index) {
+-    emit(TextBookLoaded.initial(
+-      book: book,
+-      index: index,
+-      showLeftPane: false,
+-      splitView: false,
+-    ));
++    emit(
++      TextBookLoaded.initial(
++        book: book,
++        index: index,
++        showLeftPane: false,
++        splitView: false,
++      ),
++    );
+   }
+ 
+   @override
+@@ -118,12 +122,14 @@ Future<void> _finish(WidgetTester tester, Future<void> future) async {
+   var completed = false;
+   Object? failure;
+   StackTrace? failureStack;
+-  future.then((_) => completed = true,
+-      onError: (Object error, StackTrace stack) {
+-    failure = error;
+-    failureStack = stack;
+-    completed = true;
+-  });
++  future.then(
++    (_) => completed = true,
++    onError: (Object error, StackTrace stack) {
++      failure = error;
++      failureStack = stack;
++      completed = true;
++    },
++  );
+   for (var frame = 0; frame < 40 && !completed; frame++) {
+     await tester.pump(Duration.zero);
+   }
+@@ -133,7 +139,7 @@ Future<void> _finish(WidgetTester tester, Future<void> future) async {
+ 
+ class _Harness {
+   _Harness(this.cache, {required int line})
+-      : data = _Catalog(mishnahBookFixture()) {
++    : data = _Catalog(mishnahBookFixture()) {
+     current = ValueNotifier(createTab(line));
+   }
+ 
+@@ -267,8 +273,9 @@ void main() {
+     }
+   }
+ 
+-  testWidgets('reader marks the exact Mishnah and then its next review slot',
+-      (tester) async {
++  testWidgets('reader marks the exact Mishnah and then its next review slot', (
++    tester,
++  ) async {
+     await scenario(tester, (h) async {
+       final before = cache.progressWrites;
+       await _finish(tester, h.mark());
+@@ -289,7 +296,9 @@ void main() {
+       );
+       expect(
+         (cache.storedBooks['42'] as Map)['progress'],
+-        {'mishnah:202': {'learn': true}},
++        {
++          'mishnah:202': {'learn': true},
++        },
+       );
+       expect(find.textContaining('סומן כנלמד בהצלחה'), findsOneWidget);
+       await _finish(tester, h.mark());
+@@ -303,19 +312,29 @@ void main() {
+     }, line: 9);
+   });
+ 
+-  testWidgets('chapter mode keeps the existing whole-chapter reader action',
+-      (tester) async {
+-    await scenario(tester, (h) async {
+-      await _finish(tester, h.mark());
+-      expect(h.progress.bookDetailsForTracking(h.data.book), same(h.data.book));
+-      expect(h.progress.getProgressForItemById(42, 1).learn, isTrue);
+-      expect(h.progress.getProgressForItemById(42, 0).learn, isFalse);
+-      expect((cache.storedBooks['42'] as Map).containsKey('format'), isFalse);
+-    }, individual: false, line: 9);
++  testWidgets('chapter mode keeps the existing whole-chapter reader action', (
++    tester,
++  ) async {
++    await scenario(
++      tester,
++      (h) async {
++        await _finish(tester, h.mark());
++        expect(
++          h.progress.bookDetailsForTracking(h.data.book),
++          same(h.data.book),
++        );
++        expect(h.progress.getProgressForItemById(42, 1).learn, isTrue);
++        expect(h.progress.getProgressForItemById(42, 0).learn, isFalse);
++        expect((cache.storedBooks['42'] as Map).containsKey('format'), isFalse);
++      },
++      individual: false,
++      line: 9,
++    );
+   });
+ 
+-  testWidgets('chapter heading cannot fall back to a numeric Mishnah index',
+-      (tester) async {
++  testWidgets('chapter heading cannot fall back to a numeric Mishnah index', (
++    tester,
++  ) async {
+     await scenario(tester, (h) async {
+       final before = cache.storedBooks;
+       final writes = cache.progressWrites;
+@@ -330,48 +349,51 @@ void main() {
+ 
+   for (final stage in ['catalog', 'progress']) {
+     for (final change in ['tab', 'line', 'unmount']) {
+-      testWidgets('reader $change during $stage load cancels the captured mark',
+-          (tester) async {
+-        await scenario(tester, (h) async {
+-          final gate = _LoadGate();
+-          if (stage == 'catalog') {
+-            h.data.gate = gate;
+-          } else {
+-            h.progress.gate = gate;
+-          }
+-          final before = cache.storedBooks;
+-          final writes = cache.progressWrites;
+-          final marking = h.mark();
+-          try {
+-            await _finish(tester, gate.entered.future);
+-            if (change == 'tab') {
+-              h.current.value = h.createTab(9);
+-              await tester.pump();
+-              expect(h.tab.index, 9);
+-            } else if (change == 'line') {
+-              h.tab.lines.reportExternalLine(9);
+-              expect(h.tab.index, 9);
++      testWidgets(
++        'reader $change during $stage load cancels the captured mark',
++        (tester) async {
++          await scenario(tester, (h) async {
++            final gate = _LoadGate();
++            if (stage == 'catalog') {
++              h.data.gate = gate;
+             } else {
+-              await tester.pumpWidget(const SizedBox.shrink());
++              h.progress.gate = gate;
+             }
+-            gate.release();
+-            await _finish(tester, marking);
+-            expect(cache.storedBooks, before);
+-            expect(cache.progressWrites, writes);
+-            expect(h.progress.hasPendingMishnahWrite(42), isFalse);
+-            expect(find.textContaining('סומן כ'), findsNothing);
+-            expect(tester.takeException(), isNull);
+-          } finally {
+-            gate.release();
+-            await _finish(tester, marking);
+-          }
+-        });
+-      });
++            final before = cache.storedBooks;
++            final writes = cache.progressWrites;
++            final marking = h.mark();
++            try {
++              await _finish(tester, gate.entered.future);
++              if (change == 'tab') {
++                h.current.value = h.createTab(9);
++                await tester.pump();
++                expect(h.tab.index, 9);
++              } else if (change == 'line') {
++                h.tab.lines.reportExternalLine(9);
++                expect(h.tab.index, 9);
++              } else {
++                await tester.pumpWidget(const SizedBox.shrink());
++              }
++              gate.release();
++              await _finish(tester, marking);
++              expect(cache.storedBooks, before);
++              expect(cache.progressWrites, writes);
++              expect(h.progress.hasPendingMishnahWrite(42), isFalse);
++              expect(find.textContaining('סומן כ'), findsNothing);
++              expect(tester.takeException(), isNull);
++            } finally {
++              gate.release();
++              await _finish(tester, marking);
++            }
++          });
++        },
++      );
+     }
+   }
+ 
+-  testWidgets('a different loaded reader state invalidates the captured mark',
+-      (tester) async {
++  testWidgets('a different loaded reader state invalidates the captured mark', (
++    tester,
++  ) async {
+     await scenario(tester, (h) async {
+       final gate = h.data.gate = _LoadGate();
+       final before = cache.storedBooks;
+diff --git a/test/text_book/view/text_book_screen_actions_test.dart b/test/text_book/view/text_book_screen_actions_test.dart
+index 8c16d5d..b8b0ceb 100644
+--- a/test/text_book/view/text_book_screen_actions_test.dart
++++ b/test/text_book/view/text_book_screen_actions_test.dart
+@@ -3343,8 +3343,7 @@ class _FakeShamorZachorProgressProvider extends ShamorZachorProgressProvider {
+     int bookId,
+     int absoluteIndex, {
+     BookDetails? bookDetails,
+-  }) =>
+-      markedItems[(bookId, absoluteIndex)] ?? PageProgress();
++  }) => markedItems[(bookId, absoluteIndex)] ?? PageProgress();
+ 
+   @override
+   Future<void> updateProgressById(

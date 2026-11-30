@@ -1,0 +1,303 @@
+{
+  "schema": 1,
+  "head": "0b8ff934823732f1db0de361b1ada2aead849282",
+  "parent": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+  "source_head": "703cf29ef62780e0a0a84e9de1861ab03f2261c2",
+  "run": 46353687858,
+  "job": 141633867189,
+  "patch": "worker-c-6387-703-ci-format.patch",
+  "original_formatted": [
+    {
+      "path": "lib/text_book/view/reader_shamor_zachor_actions.dart",
+      "sha": "020adec384bb9c7803c85dffeea541f2c57995ad",
+      "ciPrefix": "020adec"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart",
+      "sha": "232ade40732f6833a1f235df1d203ca85dd5c5df",
+      "ciPrefix": "232ade4"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart",
+      "sha": "cdebe13be0b548195c2c54595a4f0650240c3db5",
+      "ciPrefix": "cdebe13"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "sha": "e526c27aadf82e6546a5cfcbcc9ca0836435eb5d",
+      "ciPrefix": "e526c27"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/services/mishnah_tracking_catalog.dart",
+      "sha": "64377eb48ed1ecf9982ad4633eeb5b4de5d07621",
+      "ciPrefix": "64377eb"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/services/progress_service.dart",
+      "sha": "5ae5988ae133cff146e5abccfb4bb32096984f43",
+      "ciPrefix": "5ae5988"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/services/shamor_zachor_bootstrap_worker.dart",
+      "sha": "1ca5956d7852519cab8ec203372571a12d99b812",
+      "ciPrefix": "1ca5956"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/widgets/book_card_widget.dart",
+      "sha": "cab0c9990e5d8277f5eaa6790d92111385dc4341",
+      "ciPrefix": "cab0c99"
+    },
+    {
+      "path": "test/settings/services/backup_service_test.dart",
+      "sha": "5d3dd3a1786ec77ae133762afcb1ca951cdf7550",
+      "ciPrefix": "5d3dd3a"
+    },
+    {
+      "path": "test/shamor_zachor/helpers/mishnah_tracking_fixture.dart",
+      "sha": "68d3f4779c1c7611ff5cbb95f31d502ee71441df",
+      "ciPrefix": "68d3f47"
+    },
+    {
+      "path": "test/shamor_zachor/mishnah_progress_test.dart",
+      "sha": "f0c5bf0bd3198d7f6cbde7c810595b1126b912cf",
+      "ciPrefix": "f0c5bf0"
+    },
+    {
+      "path": "test/shamor_zachor/mishnah_tracking_catalog_test.dart",
+      "sha": "91caf2c0748966c735db84e1befdae791996642f",
+      "ciPrefix": "91caf2c"
+    },
+    {
+      "path": "test/shamor_zachor/screens/mishnah_tracking_screen_test.dart",
+      "sha": "d5f89d66db299487e59f8be0dea169f5530095ad",
+      "ciPrefix": "d5f89d6"
+    },
+    {
+      "path": "test/shamor_zachor/shamor_zachor_focus_test.dart",
+      "sha": "930d3ab6789976d777c325c368ba2f41e4b210c7",
+      "ciPrefix": "930d3ab"
+    },
+    {
+      "path": "test/shamor_zachor/shamor_zachor_widget_test.dart",
+      "sha": "03c1f8a810182f39324e7ad15b3c5ec87755ab4e",
+      "ciPrefix": "03c1f8a"
+    },
+    {
+      "path": "test/text_book/view/reader_mishnah_progress_test.dart",
+      "sha": "da7032ad6bfad7145637215b68d97229185c7f25",
+      "ciPrefix": "da7032a"
+    },
+    {
+      "path": "test/text_book/view/text_book_screen_actions_test.dart",
+      "sha": "b8b0ceb390115b8d79c65996fb1f14114a969b59",
+      "ciPrefix": "b8b0ceb"
+    }
+  ],
+  "final": [
+    {
+      "path": "lib/text_book/view/reader_shamor_zachor_actions.dart",
+      "sha": "5c3f317d200cebfa860cc1059fdf1f2cdde50af5",
+      "reapplied_analyze_fix": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart",
+      "sha": "232ade40732f6833a1f235df1d203ca85dd5c5df",
+      "reapplied_analyze_fix": false
+    },
+    {
+      "path": "lib/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart",
+      "sha": "9d5730fff88b9cdd4cc42ca0a084498de8aaf0d2",
+      "reapplied_analyze_fix": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "sha": "cf23e3532dfb3cdf808d953085f7555c4e64b511",
+      "reapplied_analyze_fix": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/services/mishnah_tracking_catalog.dart",
+      "sha": "53f31e5ec55b10f66631f0c92e2175f0522ad8a6",
+      "reapplied_analyze_fix": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/services/progress_service.dart",
+      "sha": "5ae5988ae133cff146e5abccfb4bb32096984f43",
+      "reapplied_analyze_fix": false
+    },
+    {
+      "path": "lib/tools/shamor_zachor/services/shamor_zachor_bootstrap_worker.dart",
+      "sha": "635014237dc3e3503b61fbb235828aabf7e5904c",
+      "reapplied_analyze_fix": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/widgets/book_card_widget.dart",
+      "sha": "556bc61463abdcfe759a35133b4f7afd9672f18c",
+      "reapplied_analyze_fix": true
+    },
+    {
+      "path": "test/settings/services/backup_service_test.dart",
+      "sha": "5d3dd3a1786ec77ae133762afcb1ca951cdf7550",
+      "reapplied_analyze_fix": false
+    },
+    {
+      "path": "test/shamor_zachor/helpers/mishnah_tracking_fixture.dart",
+      "sha": "68d3f4779c1c7611ff5cbb95f31d502ee71441df",
+      "reapplied_analyze_fix": false
+    },
+    {
+      "path": "test/shamor_zachor/mishnah_progress_test.dart",
+      "sha": "f0c5bf0bd3198d7f6cbde7c810595b1126b912cf",
+      "reapplied_analyze_fix": false
+    },
+    {
+      "path": "test/shamor_zachor/mishnah_tracking_catalog_test.dart",
+      "sha": "91caf2c0748966c735db84e1befdae791996642f",
+      "reapplied_analyze_fix": false
+    },
+    {
+      "path": "test/shamor_zachor/screens/mishnah_tracking_screen_test.dart",
+      "sha": "d5f89d66db299487e59f8be0dea169f5530095ad",
+      "reapplied_analyze_fix": false
+    },
+    {
+      "path": "test/shamor_zachor/shamor_zachor_focus_test.dart",
+      "sha": "930d3ab6789976d777c325c368ba2f41e4b210c7",
+      "reapplied_analyze_fix": false
+    },
+    {
+      "path": "test/shamor_zachor/shamor_zachor_widget_test.dart",
+      "sha": "03c1f8a810182f39324e7ad15b3c5ec87755ab4e",
+      "reapplied_analyze_fix": false
+    },
+    {
+      "path": "test/text_book/view/reader_mishnah_progress_test.dart",
+      "sha": "da7032ad6bfad7145637215b68d97229185c7f25",
+      "reapplied_analyze_fix": false
+    },
+    {
+      "path": "test/text_book/view/text_book_screen_actions_test.dart",
+      "sha": "b8b0ceb390115b8d79c65996fb1f14114a969b59",
+      "reapplied_analyze_fix": false
+    }
+  ],
+  "replay": [
+    {
+      "path": "lib/text_book/view/reader_shamor_zachor_actions.dart",
+      "hunks": 4,
+      "uniqueContextMatches": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart",
+      "hunks": 1,
+      "uniqueContextMatches": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "hunks": 1,
+      "uniqueContextMatches": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/services/mishnah_tracking_catalog.dart",
+      "hunks": 1,
+      "uniqueContextMatches": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/services/shamor_zachor_bootstrap_worker.dart",
+      "hunks": 1,
+      "uniqueContextMatches": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/widgets/book_card_widget.dart",
+      "hunks": 1,
+      "uniqueContextMatches": true
+    }
+  ],
+  "textual_checks": [
+    {
+      "path": "lib/text_book/view/reader_shamor_zachor_actions.dart",
+      "tokens": 1413,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart",
+      "tokens": 5908,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart",
+      "tokens": 5758,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "tokens": 6224,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/services/mishnah_tracking_catalog.dart",
+      "tokens": 985,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/services/progress_service.dart",
+      "tokens": 3413,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/services/shamor_zachor_bootstrap_worker.dart",
+      "tokens": 1933,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "lib/tools/shamor_zachor/widgets/book_card_widget.dart",
+      "tokens": 2245,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "test/settings/services/backup_service_test.dart",
+      "tokens": 14847,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "test/shamor_zachor/helpers/mishnah_tracking_fixture.dart",
+      "tokens": 686,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "test/shamor_zachor/mishnah_progress_test.dart",
+      "tokens": 3725,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "test/shamor_zachor/mishnah_tracking_catalog_test.dart",
+      "tokens": 1842,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "test/shamor_zachor/screens/mishnah_tracking_screen_test.dart",
+      "tokens": 3046,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "test/shamor_zachor/shamor_zachor_focus_test.dart",
+      "tokens": 4425,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "test/shamor_zachor/shamor_zachor_widget_test.dart",
+      "tokens": 2214,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "test/text_book/view/reader_mishnah_progress_test.dart",
+      "tokens": 2313,
+      "equalExceptWhitespaceTrailingCommas": true
+    },
+    {
+      "path": "test/text_book/view/text_book_screen_actions_test.dart",
+      "tokens": 19882,
+      "equalExceptWhitespaceTrailingCommas": true
+    }
+  ],
+  "execution": "No local Dart formatting, analysis, Flutter tests or rendering. Exact source-format hashes match completed CI output; six already reviewed Analyze fixes replayed by unique context."
+}

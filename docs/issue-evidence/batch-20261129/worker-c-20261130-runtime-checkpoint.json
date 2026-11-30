@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "owner": "worker_c",
-  "as_of": "2026-11-30T04:49:00Z",
-  "prior_checkpoint_commit": "3237947ef39963cb3ac431a08d4f40ba99ccea58",
+  "as_of": "2026-11-30 05:04:32 UTC",
+  "prior_checkpoint_commit": "11a1883b57dbbc5d726cc03e57c0146e3b219f6c",
   "runtime": {
     "flutter": "3.47.9",
     "dart": "3.13.7",
@@ -307,8 +307,8 @@
     "url": "https://github.com/Otzaria/otzaria/issues/2737",
     "state": "Open Draft, unmerged, mergeable; run-ci label applied",
     "branch": "codex/wip-2737-mishnah-recovery-20261130",
-    "head": "703cf29ef62780e0a0a84e9de1861ab03f2261c2",
-    "tree": "60ecc79022cec33984c912b480e580b235ae93e6",
+    "head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+    "tree": "cdbe28159a8e20a0cb0e48cd66e84d7d75144702",
     "base": "353f735094d199585ca7b37e251bcbeb161dc7d9",
     "live_dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
     "assignment": {
@@ -492,7 +492,7 @@
           "status": "worker_a clean source review: same Focus.of contract as existing dialog tests; focus proven before Enter; unchanged record/mode and existing cleanup."
         }
       },
-      "ci": "Published703 current workflow attempt2 has Analyze8 diagnostics and three build/golden jobs blocked by same missing third _getProgress argument. Other shards and Reporting QA still running; complete feature execution counts unverified.",
+      "ci": "Reviewed6-file source repair published on18cb;new full CI pending.69case expectations unchanged;no local execution.",
       "unavailable_checks": "No merge-tree, combined-tree tests or before/after rendering while executor unavailable. These are explicit limitations, not passing results.",
       "execution_counts_status": "0 new cases verified from completed logs so far; this is not a claim that no independent case has run in still-active shards."
     },
@@ -842,9 +842,7 @@
         }
       ],
       "candidate": {
-        "commit": {
-          "sha": "18cb9c8c6c07e62e027ed335b9e214bc38298d46"
-        },
+        "commit": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
         "tree": "cdbe28159a8e20a0cb0e48cd66e84d7d75144702",
         "files": 6,
         "peer_review": {
@@ -853,10 +851,52 @@
           "status": "clean source review; six production files, no assertion/timeout changes; all _getProgress callers read",
           "execution": false
         },
-        "published": false,
+        "published": true,
         "assertions_unchanged": true
       },
-      "pending": "Collect QA formatter and current shard failures before one focused reviewed head update; no blind retry"
+      "pending": "Validate new-head formatting, feature cases and all actual jobs; old QA was still running reporting tests before its formatter.",
+      "new_runs": {
+        "Flutter": 46355840790,
+        "ReportingQA": 46355840878
+      },
+      "old_partial_logs": {
+        "retrieved_after_automatic_cancellation": true,
+        "QA": 141633867189,
+        "shards": [
+          141633420410,
+          141633420422,
+          141633420441,
+          141633420458,
+          141633420471
+        ],
+        "windows": 141633420464,
+        "remaining_error_signature": "same _getProgress argument mismatch; no other Error/Exception/Expected/Actual signature",
+        "formatter": {
+          "files": 17,
+          "hunks": 80,
+          "formatted": 38,
+          "seconds": 0.63,
+          "at": "2026-11-30T04:51:28Z",
+          "exact_blobs_verified": 17
+        }
+      },
+      "format_candidate": {
+        "head": "0b8ff934823732f1db0de361b1ada2aead849282",
+        "tree": "36b51a20030876e3398a8fb1674528f1653d28cf",
+        "parent": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+        "paths": 17,
+        "exact_final_QA_blobs": 11,
+        "QA_plus_unchanged_Analyze_fix_blobs": 6,
+        "lexical_verification": "17files identical after whitespace/comments/trailing-comma normalization, string literals preserved; V8 textual check only, not Dart analyzer/formatter/execution",
+        "peer": "worker_a review pending",
+        "published": false
+      },
+      "analyze18cb": {
+        "job": 141639698606,
+        "run": 46355840790,
+        "conclusion": "success",
+        "log_read": true
+      }
     }
   },
   "peer_review_6014": {
