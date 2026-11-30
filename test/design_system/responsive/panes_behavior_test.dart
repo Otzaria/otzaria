@@ -370,7 +370,6 @@ void main() {
     setUp(() async {
       await Settings.init(cacheProvider: MemorySettingsCache());
       await Settings.setValue('key-default-sidebar-open', true);
-      await Settings.setValue('key-pin-sidebar', false);
     });
 
     test('קורא טקסט: ב-700 החלונית לא נפתחת כשכבה על הספר, ב-900 כן', () {
@@ -403,32 +402,6 @@ void main() {
       await Settings.setValue('key-sidebar-width', 500.0);
       expect(shouldAutoOpenReadingLeftPane(screenWidth: 1000), isFalse);
       expect(shouldAutoOpenReadingLeftPane(screenWidth: 1100), isTrue);
-    });
-
-    test('נעיצה: נפתחת רק כשהיא נדחסת, ובקשה מפורשת נשארת פתוחה', () async {
-      await Settings.setValue('key-pin-sidebar', true);
-      await Settings.setValue('key-default-sidebar-open', false);
-      expect(
-        resolveInitialReadingLeftPaneVisibility(
-          explicitOpen: false,
-          screenWidth: 700,
-        ),
-        isFalse,
-      );
-      expect(
-        resolveInitialReadingLeftPaneVisibility(
-          explicitOpen: false,
-          screenWidth: 1400,
-        ),
-        isTrue,
-      );
-      expect(
-        resolveInitialReadingLeftPaneVisibility(
-          explicitOpen: true,
-          screenWidth: 700,
-        ),
-        isTrue,
-      );
     });
   });
 

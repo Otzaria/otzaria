@@ -185,7 +185,7 @@ class PdfBookScreen extends StatefulWidget {
 }
 
 /// המקום המינימלי לקורא כדי שחלונית הניווט תידחק ליד התוכן. מתחת לזה היא
-/// נפתחת כ-overlay, ואין טעם בכפתור נעיצה.
+/// נפתחת כ-overlay.
 final double _kNavMinMainContentWidth =
     SidePaneSpecs.pdfReaderNav.minMainContentWidth;
 
@@ -4558,11 +4558,14 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                               _rightPaneUsesPushLayout),
                       alignment: AlignmentDirectional.centerStart,
                       paneWidth: rightPaneWidth,
-                      minMainContentWidth: 200,
+                      minMainContentWidth:
+                          SidePaneSpecs.pdfReaderCommentary.minMainContentWidth,
                       onClose: () => _setRightPaneVisibility(false),
                       isResizable: true,
-                      minPaneWidth: SidePaneSpecs.pdfReaderNav.minPaneWidth,
-                      maxPaneWidth: SidePaneSpecs.pdfReaderNav.maxPaneWidth,
+                      minPaneWidth:
+                          SidePaneSpecs.pdfReaderCommentary.minPaneWidth,
+                      maxPaneWidth:
+                          SidePaneSpecs.pdfReaderCommentary.maxPaneWidth,
                       autoHandleResponsiveVisibility: false,
                       onLayoutModeChanged: (usesPushLayout) {
                         if (_isChoosingPersonalNotePoint &&

@@ -2253,7 +2253,8 @@ class _SearchDialogState extends State<SearchDialog> {
             // Enter מגיש חיפוש רק כשהפוקוס בשדה חד־שורתי או שאין רכיב שמגיב לו;
             // על כפתור ממוקד (נקה, היסטוריה, מתג) הוא מפעיל אותו (DD-08).
             if (event is KeyDownEvent &&
-                event.logicalKey == LogicalKeyboardKey.enter) {
+                (event.logicalKey == LogicalKeyboardKey.enter ||
+                    event.logicalKey == LogicalKeyboardKey.numpadEnter)) {
               // אם הפוקוס בתוך אפשרויות מתקדמות - תן לשדה לטפל
               if (_advancedControlsHasFocus.value) {
                 return KeyEventResult.ignored;

@@ -145,7 +145,6 @@ TextBookLoaded _state(Set<int> selected) => TextBookLoaded(
   visibleIndices: const [0, 1, 2, 3, 4, 5, 6, 7],
   selectedIndex: selected.isEmpty ? 0 : selected.first,
   selectedIndices: selected,
-  pinLeftPane: false,
   searchText: '',
 );
 

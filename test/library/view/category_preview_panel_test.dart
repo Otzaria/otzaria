@@ -11,8 +11,6 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/lists/nav_tree_tile.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
-import 'package:positioned_sliver_list/positioned_sliver_list.dart'
-    show SuperListView;
 
 import '../../helpers/memory_settings_cache.dart';
 

@@ -105,7 +105,6 @@ class _Rig {
     String? author,
     String currentTitle = 'סימן א',
     bool showLeftPane = false,
-    bool pinLeftPane = false,
     bool pageShape = false,
     List<String>? content,
     List<TocEntry> toc = const [],
@@ -137,7 +136,6 @@ class _Rig {
         removePunctuation: false,
         visibleIndices: const [0],
         selectedIndex: 0,
-        pinLeftPane: pinLeftPane,
         searchText: '',
         currentTitle: currentTitle,
         searchMode: SearchMode.exact,
@@ -461,11 +459,10 @@ Future<void> main() async {
   );
 
   testResponsive(
-    'קורא: חלונית ניווט נעוצה בהגדלת טקסט',
+    'קורא: חלונית ניווט פתוחה בהגדלת טקסט',
     wrapApp: _wrapWith(
       () => _Rig.create(
         showLeftPane: true,
-        pinLeftPane: true,
         toc: _longToc(),
         title: _longBookTitle,
         author: _longAuthor,
@@ -479,15 +476,14 @@ Future<void> main() async {
     verify: _topBarChecks(),
   );
 
-  // סרגל מלא (ידית גרירה, ניווט, חזרה, נעיצה, צורת דף) בחלונית צרה: נעיצה
+  // סרגל מלא (ידית גרירה, ניווט, חזרה, צורת דף) בחלונית צרה: נעיצה
   // וצורת דף עוברות ל"עוד ⋮" כשאין להן מקום, ואינן גולשות מהסרגל. 210 הוא
   // חלונית של פיצול בחלון הצר ביותר במחשב (420 לשתי חלוניות).
   testResponsive(
-    'קורא: סרגל מלא בחלונית צרה, נעיצה וצורת דף ב"עוד"',
+    'קורא: סרגל מלא בחלונית צרה, צורת דף ב"עוד"',
     wrapApp: _wrapWith(
       () => _Rig.create(
         showLeftPane: true,
-        pinLeftPane: true,
         pageShape: true,
         toc: _longToc(),
         title: _longBookTitle,
@@ -524,7 +520,7 @@ Future<void> main() async {
         of: find.byType(ResponsiveActionBar),
         matching: find.byTooltip('עוד פעולות'),
       );
-      for (final label in const ['בטל נעיצה', 'הגדרות צורת הדף']) {
+      for (final label in const ['הגדרות צורת הדף']) {
         if (tester.any(find.byTooltip(label).hitTestable())) continue;
         if (!tester.any(more.hitTestable())) {
           run.add(

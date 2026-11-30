@@ -117,7 +117,6 @@ Future<void> main() async {
     addTearDown(tester.view.reset);
     final rig = ReaderRig.create(
       showLeftPane: true,
-      pinLeftPane: true,
       pageShape: true,
     );
     rigs.add(rig);
@@ -154,7 +153,6 @@ Future<void> main() async {
       );
 
       await openMenu(tester);
-      expect(find.text('בטל נעיצה'), findsOneWidget);
       expect(find.text('הגדרות צורת הדף'), findsOneWidget);
       expect(find.text(_backLabel), findsOneWidget);
       expect(find.text('הדפסה'), findsOneWidget);
@@ -163,7 +161,6 @@ Future<void> main() async {
     testWidgets('חלון רחב: אין שורות התחלה בתפריט הקורא', (tester) async {
       await pumpReader(tester, width: 600);
       await openMenu(tester);
-      expect(find.text('בטל נעיצה'), findsNothing);
       expect(find.text(_backLabel), findsNothing);
       expect(find.text('הדפסה'), findsOneWidget);
     });
