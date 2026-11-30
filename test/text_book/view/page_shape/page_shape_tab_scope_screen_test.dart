@@ -39,7 +39,6 @@ import '../../../test_helpers/stub_personal_notes_bloc.dart';
 import '../../../test_helpers/stub_settings_bloc.dart';
 
 const _content = ['שורה א', 'שורה ב'];
-const _columns = ['left', 'right', 'bottom', 'bottomRight'];
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

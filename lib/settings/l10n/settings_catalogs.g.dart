@@ -1219,6 +1219,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'לצרף את קובץ הקריסה (minidump)': 'Include the crash dump (minidump)',
     'לצרף מידע אבחון על התוכנה והמערכת': 'Include program and system diagnostics',
     'לצרף קטע מיומן השגיאות': 'Include an excerpt from the error log',
+    'לשונית זו': 'This tab',
     'לתוכנה אין הרשאת קריאה לתיקייה שנבחרה — יש לבחור תיקייה אחרת': 'The app cannot read the selected folder — select a different folder',
     'לתיקייה העליונה': 'Up to the parent folder',
     'מאגר הספרים וחיפוש': 'Library and Search',
