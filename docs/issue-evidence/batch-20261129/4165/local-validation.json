@@ -1,0 +1,3867 @@
+{
+  "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+  "source_blobs": [
+    {
+      "path": "docs/deep_links.md",
+      "expected": "038b30ae16b3656909074e97438e916c783d813c",
+      "actual": "038b30ae16b3656909074e97438e916c783d813c"
+    },
+    {
+      "path": "lib/core/external_uri_router.dart",
+      "expected": "ce80af76a2edc46af7f907598e5088684f9d9704",
+      "actual": "ce80af76a2edc46af7f907598e5088684f9d9704"
+    },
+    {
+      "path": "lib/navigation/view/main_window_screen.dart",
+      "expected": "ac842c6789266dbc06a686f95d70a41b121bcc5f",
+      "actual": "ac842c6789266dbc06a686f95d70a41b121bcc5f"
+    },
+    {
+      "path": "lib/settings/l10n/settings_catalogs.g.dart",
+      "expected": "5df0bce8b513e0a196f51229d58b319efa574993",
+      "actual": "5df0bce8b513e0a196f51229d58b319efa574993"
+    },
+    {
+      "path": "lib/settings/l10n/settings_en.arb",
+      "expected": "41f57c8ce60bcf7fd7cc9f78426015b761a4ea6f",
+      "actual": "41f57c8ce60bcf7fd7cc9f78426015b761a4ea6f"
+    },
+    {
+      "path": "lib/workspaces/bloc/workspace_bloc.dart",
+      "expected": "bcd87f9827a920710c0367e42d976def06c8ccbe",
+      "actual": "bcd87f9827a920710c0367e42d976def06c8ccbe"
+    },
+    {
+      "path": "lib/workspaces/bloc/workspace_event.dart",
+      "expected": "1d42a7588c1dc197010755e93a65308ba4afcc99",
+      "actual": "1d42a7588c1dc197010755e93a65308ba4afcc99"
+    },
+    {
+      "path": "lib/workspaces/shared_workspace_capture.dart",
+      "expected": "fe23e9b37ea3980fcf02f25e386308d7e49bf249",
+      "actual": "fe23e9b37ea3980fcf02f25e386308d7e49bf249"
+    },
+    {
+      "path": "lib/workspaces/shared_workspace_catalog.dart",
+      "expected": "722a81a1ba223f2c9ffb37cfda27815dfaf25845",
+      "actual": "722a81a1ba223f2c9ffb37cfda27815dfaf25845"
+    },
+    {
+      "path": "lib/workspaces/shared_workspace_link.dart",
+      "expected": "c1dc3d4f67bcac3a81443f8e6187ed38195e4e66",
+      "actual": "c1dc3d4f67bcac3a81443f8e6187ed38195e4e66"
+    },
+    {
+      "path": "lib/workspaces/view/shared_workspace_dialog.dart",
+      "expected": "ea33bc2f52275b2cfb0bd2d2ef7e004433d59e5c",
+      "actual": "ea33bc2f52275b2cfb0bd2d2ef7e004433d59e5c"
+    },
+    {
+      "path": "lib/workspaces/view/workspace_switcher_dialog.dart",
+      "expected": "e2e5510b01161a73f7a5801e883d0fd8fd40ccdd",
+      "actual": "e2e5510b01161a73f7a5801e883d0fd8fd40ccdd"
+    },
+    {
+      "path": "test/workspaces/shared_workspace_capture_test.dart",
+      "expected": "964f89273d98a637fe478775c9f457ef28a04223",
+      "actual": "964f89273d98a637fe478775c9f457ef28a04223"
+    },
+    {
+      "path": "test/workspaces/shared_workspace_dialog_test.dart",
+      "expected": "feb889dec1313c0bcd9c1fad3d7e0634a45dd5b1",
+      "actual": "feb889dec1313c0bcd9c1fad3d7e0634a45dd5b1"
+    },
+    {
+      "path": "test/workspaces/shared_workspace_import_test.dart",
+      "expected": "2e99eb3bc7df512304cd763f0d5b5a23a7b2bd21",
+      "actual": "2e99eb3bc7df512304cd763f0d5b5a23a7b2bd21"
+    },
+    {
+      "path": "test/workspaces/shared_workspace_link_test.dart",
+      "expected": "a1c91555fec60e3e6cf56aebad6540de9a2e3cf2",
+      "actual": "a1c91555fec60e3e6cf56aebad6540de9a2e3cf2"
+    },
+    {
+      "path": "test/workspaces/workspace_switcher_dialog_test.dart",
+      "expected": "3a306cb0ee4fceaeb8cb0a05c6ec729c21d9e12b",
+      "actual": "3a306cb0ee4fceaeb8cb0a05c6ec729c21d9e12b"
+    }
+  ],
+  "test_count": 621,
+  "test_cases": [
+    {
+      "file": "test/workspaces/bloc/workspace_bloc_test.dart",
+      "name": "אזהרת שולחן נשארת בחלון המקור אחרי מעבר פוקוס",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_bloc_test.dart",
+      "name": "WorkspaceBloc tab isolation שומר snapshot נפרד של הטאבים בעת החלפת שולחן עבודה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_bloc_test.dart",
+      "name": "WorkspaceBloc tab isolation מעביר ל-UI עותקים נפרדים של טאבי שולחן העבודה היעד",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_bloc_test.dart",
+      "name": "WorkspaceBloc tab isolation מחליף מצב פעיל רק אחרי שה-UI החליף את הטאבים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_bloc_test.dart",
+      "name": "WorkspaceBloc tab isolation כשל שמירה משאיר את הכרטיסיות במקומן ואינו מחליף שולחן",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_bloc_test.dart",
+      "name": "WorkspaceBloc tab isolation שולחן מקובע שומר את התמונה הקבועה כשעוזבים אותו (#1619)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_bloc_test.dart",
+      "name": "WorkspaceBloc tab isolation אזהרת \"פתוח בחלון אחר\" שואלת את המקור שהוזרק (ריבוי תצוגות)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_bloc_test.dart",
+      "name": "WorkspaceBloc tab isolation קיבוע השולחן הפעיל שומר את הכרטיסיות החיות כתמונה הקבועה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_bloc_test.dart",
+      "name": "WorkspaceBloc tab isolation isPinned נשמר ב-JSON ונעדר ממנו כשהשולחן אינו מקובע",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_bloc_test.dart",
+      "name": "WorkspaceBloc tab isolation שגיאה אינה נמחקת ב-emit הבא, ו-clearError מאפס אותה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_bloc_test.dart",
+      "name": "WorkspaceBloc tab isolation copyWith יכול לאפס את השולחן הפעיל ל-null",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_bloc_test.dart",
+      "name": "WorkspaceBloc כשהרשימה מתמלאת בזמן הטעינה אינו ננעל על השולחן של הבעלים כשהרשימה חוזרת לא ריקה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "queued snapshot keeps its source and plugin state",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "queued pin keeps its source and plugin state",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "snapshot whose source was deleted never writes to the active target",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "queued switch from A rejects a source replaced by an earlier switch",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "queued switch from null rejects a source replaced by an earlier switch",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "move queued behind a switch never removes tabs or writes to B",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "move queued behind a switch never removes tabs or writes to C",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "move then switch waits for live removal and saves only the remaining tabs",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "queued moves use the remaining live selection: repeat=false",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "queued moves use the remaining live selection: repeat=true",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "move keeps live tabs when A disappears before the mutation",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "move keeps live tabs when B disappears before the mutation",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "move failure keeps the original live tabs and target",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "switch preserves live tabs in a new workspace if its source was deleted",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "switch to a deleted target leaves live tabs and source unchanged",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_snapshot_queue_test.dart",
+      "name": "active workspace follows replaced tabs before slow active-id persistence",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_bloc_no_active_test.dart",
+      "name": "MoveTabsToWorkspace adds the tab to the target workspace",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_bloc_no_active_test.dart",
+      "name": "SwitchToWorkspace keeps the open tabs in a workspace",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/bloc/workspace_event_serialization_test.dart",
+      "name": "load and add share one queue across different event types",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_same_book_positions_test.dart",
+      "name": "text: מעבר הלוך-חזור שומר מיקום נפרד לכל שולחן, גם אחרי הפעלה מחדש",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_same_book_positions_test.dart",
+      "name": "text: שולחן שנוצר מהכרטיסיות הפתוחות אינו חולק מיקום עם המקור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_same_book_positions_test.dart",
+      "name": "pdf: מעבר הלוך-חזור שומר מיקום נפרד לכל שולחן, גם אחרי הפעלה מחדש",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_same_book_positions_test.dart",
+      "name": "pdf: שולחן שנוצר מהכרטיסיות הפתוחות אינו חולק מיקום עם המקור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_split_tabs_test.dart",
+      "name": "הלוך-ושוב טאב מפוצל נשמר ומשוחזר עם שתי החלוניות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_split_tabs_test.dart",
+      "name": "הלוך-ושוב חלונית מפרשי PDF נגזמת ואחותה נשארת ככרטיסייה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_split_tabs_test.dart",
+      "name": "מצב שנשמר בגרסה שתמכה בקינון פיצול מקונן עולה כפיצול אחד והשאר ככרטיסיות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_split_tabs_test.dart",
+      "name": "מצב שנשמר בגרסה שתמכה בקינון מפרשי PDF שישבו בעומק אינם שורדים את השחזור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_split_tabs_test.dart",
+      "name": "מצב שנשמר בגרסה שתמכה בקינון הכרטיסייה הפעילה נשארת אותה כרטיסייה אחרי פירוק הקינון",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_split_tabs_test.dart",
+      "name": "מצב שנשמר בגרסה שתמכה בקינון אינדקס פעיל שחורג אחרי הגיזום נחסם לגבולות הרשימה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "preview shows unavailable books and only explicit import adds a workspace",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "catalog replacement refreshes the preview and needs a second explicit click",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "catalog errors can be retried without importing automatically",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "write failure keeps the dialog and retry does not switch the active workspace",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "late catalog completion after dismissal does not update or import",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "saving prevents duplicate confirmation, escape and barrier dismissal",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "copy uses the captured values after the source tab changes",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "unsupported content cannot be copied and the exclusion count is visible",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "oversized encoded links keep copy disabled",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "copy errors stay in the captured window and remain retryable",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "share dialogs fit 360px at 1.3 scale: he/light",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "share dialogs fit 360px at 1.3 scale: he/dark",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "share dialogs fit 360px at 1.3 scale: he/white",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "share dialogs fit 360px at 1.3 scale: en/light",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "share dialogs fit 360px at 1.3 scale: en/dark",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_dialog_test.dart",
+      "name": "share dialogs fit 360px at 1.3 scale: en/white",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "SQLite: pinned snapshot keeps split pane, index, zoom and independent copies",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "SQLite: אותו ספר בשני שולחנות שומר מיקום נפרד בכל מעבר (issue #2818)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "SQLite: explicit snapshot save survives later departure; unpin restores normal stash",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "SQLite: מצב השחזור של תוסף עובר הלוך-חזור בין שולחנות, גם אחרי שחרור הטאב שעזב",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "SQLite: moving out preserves source snapshot and moving into pinned appends",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "SQLite: pin from a second connection is authoritative when the first leaves",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "active workspace reload uses restored tabs: pinned=false, savedBooks=true",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "active workspace reload uses restored tabs: pinned=false, savedBooks=false",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "active workspace reload uses restored tabs: pinned=true, savedBooks=true",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "active workspace reload uses restored tabs: pinned=true, savedBooks=false",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "navigation waits for replacement and uses fresh remote snapshot",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "save failure preserves live tabs, screen and dialog",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "target removed remotely does not navigate or close dialog",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "cancel unsaved changes leaves pinned snapshot and screen intact",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "confirmation saves fresh live tabs and pin state",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "closing dialog during replacement ignores late navigation",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "multiple taps during replacement perform a single switch",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "snapshot capture is disabled while a move waits behind another write: pinned=false",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "snapshot capture is disabled while a move waits behind another write: pinned=true",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switch_integration_test.dart",
+      "name": "an external switch disables capture while live tabs and workspace id differ",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switcher_dialog_test.dart",
+      "name": "שמירת פוקוס מקלדת בשינוי שם שולחן עבודה מצב העריכה שורד rebuild של ה-viewport (פתיחת מקלדת וירטואלית)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switcher_dialog_test.dart",
+      "name": "שמירת פוקוס מקלדת בשינוי שם שולחן עבודה שמירת השם שולחת RenameWorkspace לבלוק",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switcher_dialog_test.dart",
+      "name": "Enter אחרי שמירת השם פותח את השולחן (issue #2728), שמירה ב-Enter",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switcher_dialog_test.dart",
+      "name": "Enter אחרי שמירת השם פותח את השולחן (issue #2728), שמירה בכפתור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switcher_dialog_test.dart",
+      "name": "גודל הבורר (#3627) בחלון 1366x768 שישה אריחים שלמים, בשלוש עמודות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switcher_dialog_test.dart",
+      "name": "חיפוש בבורר (#2841) שדה החיפוש מוצג תמיד, גם בשולחן אחד (#2841)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switcher_dialog_test.dart",
+      "name": "חיפוש בבורר (#2841) סינון לפי שם בלי ניקוד, ואריח \"חדש\" נשאר",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switcher_dialog_test.dart",
+      "name": "שינוי שם בזמן סינון נשאר עם השולחן שלו כשהסינון משתנה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switcher_dialog_test.dart",
+      "name": "כרטיס שולחן העבודה פח בשורת השם: מושבת בשולחן הפעיל, ואין X בפינה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switcher_dialog_test.dart",
+      "name": "כרטיס שולחן העבודה הפעיל במסגרת הבחירה, ורק התצוגה המקדימה שלו בצבע \"נבחר\"",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switcher_dialog_test.dart",
+      "name": "תצוגת הכרטיסיות של שולחן העבודה הפעיל sharing the active workspace captures live tabs, pinned=false",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switcher_dialog_test.dart",
+      "name": "תצוגת הכרטיסיות של שולחן העבודה הפעיל sharing the active workspace captures live tabs, pinned=true",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_switcher_dialog_test.dart",
+      "name": "תצוגת הכרטיסיות של שולחן העבודה הפעיל שולחן חדש ופעיל מציג את הכרטיסיות הפתוחות בו לפני שעוזבים אותו (issue #1984)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/active_pane_chain_test.dart",
+      "name": "החלונית השמאלית שנבחרה חוזרת אחרי מעבר הלוך-ושוב",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/active_pane_chain_test.dart",
+      "name": "החלונית הימנית שנבחרה חוזרת — והיא גם panes.first",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/active_pane_chain_test.dart",
+      "name": "טאב שאינו מפוצל — אין צד לשמור, ואין קריסה בשחזור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/active_pane_chain_test.dart",
+      "name": "מעבר בין שני שולחנות ריקים מסתיים ואינו תוקע מעברים הבאים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_import_test.dart",
+      "name": "import creates a workspace without replacing active tabs or switching",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_import_test.dart",
+      "name": "duplicate references create independent tabs and history identities",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_import_test.dart",
+      "name": "only previewed available occurrences are added and selection remaps",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_import_test.dart",
+      "name": "a new catalog identity requires another preview before creation",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_import_test.dart",
+      "name": "catalog replacement while the write is queued prevents publication",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_import_test.dart",
+      "name": "the workspace name uses the current shared list at mutation time",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_import_test.dart",
+      "name": "an unavailable selected identity aborts the whole requested import",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_import_test.dart",
+      "name": "a write failure preserves the existing workspace and reports failure",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_import_test.dart",
+      "name": "closing the owner during catalog loading cancels the queued import",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_import_test.dart",
+      "name": "closing while the import write is queued cancels before publication",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "round trip preserves Unicode, order, kinds and physical positions",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "router returns a preview action and keeps existing book routes",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects unknown version without partial decoding",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects non-integer version without partial decoding",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects empty name without partial decoding",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects oversized name without partial decoding",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects unknown root state without partial decoding",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects empty books without partial decoding",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects out-of-range selection without partial decoding",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects negative selection without partial decoding",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects non-integer selection without partial decoding",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects too many references without partial decoding",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects book local path",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects book foreign source",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects book unknown kind",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects book negative id",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects book non-integer id",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects book negative source line",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects book oversized position",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects book empty title",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects book oversized title",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "PDF page zero is invalid while source line zero is valid",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects malformed data, invalid UTF-8 and excessive input before use",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "rejects extra or duplicate query fields, fragments and authority",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "copies the input list and preserves repeated references",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_link_test.dart",
+      "name": "encoded size is enforced without silently truncating the workspace",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_metadata_test.dart",
+      "name": "זהות השולחן שייכת למשבצת ונקראת בלי סשן מלא",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/workspace_metadata_test.dart",
+      "name": "מזהה לא קיים חוזר לשולחן הראשון או ל-null ברשימה ריקה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_capture_test.dart",
+      "name": "capture freezes PDF position and sends no path, search or tab state",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_capture_test.dart",
+      "name": "split leaves keep order and remap the active pane to its reference",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_capture_test.dart",
+      "name": "unsupported tabs are counted and do not leak their serialized data",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_capture_test.dart",
+      "name": "an unsupported active pane selects the nearest preceding reference",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_capture_test.dart",
+      "name": "an empty or wholly unsupported workspace has no shareable link",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_capture_test.dart",
+      "name": "catalog resolution requires the entire official identity",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_capture_test.dart",
+      "name": "ambiguous identity, alternate text and external catalogs are rejected",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_capture_test.dart",
+      "name": "PDF and text with the same ID and title remain distinct",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/workspaces/shared_workspace_capture_test.dart",
+      "name": "two repeated references own independent tabs and history identities",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<target> פותחת לוח שנה דרך alias",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<target> aliases של כלים מובנים נוספים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<target> aliases של מסכים עליונים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<target> escape hatch של tool/<id> עובר את המזהה כפי שהוא",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<target> שמות פעולה אינם רגישים לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<target> דוחה סכמה שאינה otzaria",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<target> דוחה host לא נתמך",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<target> דוחה target לא מוכר",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<target> דוחה otzaria://open ללא target",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<target> דוחה tool/ עם מזהה ריק",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/plugin/<id> פותחת תוסף לפי מזהה כפי שהוא",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/plugin/<id> המילה plugin אינה רגישה לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/plugin/<id> המזהה נשמר עם אותיות גדולות/קטנות מקוריות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/plugin/<id> דוחה plugin/ עם מזהה ריק",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/tab/<index> מחזיר SwitchToTabAction עם המיקום שנדרש",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/tab/<index> מיקום 0 תקף",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/tab/<index> המילה tab אינה רגישה לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/tab/<index> דוחה מיקום שלילי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/tab/<index> דוחה מיקום לא-מספרי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> פותחת ספר לפי מזהה DB",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> source=user מזהה ספר משתמש",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> source לא מוכר נדחה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> source=db:<slug> מזהה ספר ממסד מצורף",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> source=db עם slug לא חוקי נדחה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> מפענח index ו-q בפתיחת ספר",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> מפענח m= בפתיחת ספר עם index",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> m= ריק מתעלם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> m גובר על q: q מתעלם כש-m קיים (priority m > q)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> index שלילי או לא מספרי מתעלם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> q ריק מתעלם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> דוחה book/ עם מזהה לא מספרי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> דוחה book/ עם מזהה ריק",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> דוחה book/ עם מזהה אפס או שלילי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter kitveihakodeshapp://book/<id> ממיר לקישור ספר של אוצריא",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter kitveihakodeshapp://book/<id> שומר את index",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter kitveihakodeshapp://book/<id> index אפס תקין",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter kitveihakodeshapp://book/<id> parseUri פותח את הספר במיקום המבוקש",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter kitveihakodeshapp://book/<id> סכמה ו-host אינם רגישים לאותיות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter kitveihakodeshapp://book/<id> בלי index פותח את הספר בלי מיקום",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter kitveihakodeshapp://book/<id> index לא מספרי או שלילי נשמט והספר נפתח",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter kitveihakodeshapp://book/<id> אחוזי-קידוד שאינם UTF-8 לא זורקים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter kitveihakodeshapp://book/<id> פרמטרים לא מוכרים אינם מועברים הלאה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter kitveihakodeshapp://book/<id> מזהה לא תקין נדחה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter kitveihakodeshapp://book/<id> host אחר נדחה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter kitveihakodeshapp://book/<id> סכמה זרה נדחית",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter kitveihakodeshapp://book/<id> הטקסט המודבק מזוהה כקישור גם עם רווחים ואותיות גדולות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter kitveihakodeshapp://book/<id> טקסט שאינו קישור נתמך אינו מזוהה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/pdf/<id> פותחת ספר PDF לפי מזהה DB",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/pdf/<id> source=user מזהה ספר PDF אישי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/pdf/<id> source=db:<slug> מזהה PDF ממסד מצורף",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/pdf/<id> מפענח index כעמוד התחלתי (1-based)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/pdf/<id> index=1 נשמר (PDF הוא 1-based)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/pdf/<id> index=0 מתעלם (לא חוקי ב-PDF)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/pdf/<id> index שלילי מתעלם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/pdf/<id> index לא מספרי מתעלם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/pdf/<id> שם פעולה אינו רגיש לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/pdf/<id> דוחה pdf/ עם מזהה לא מספרי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/pdf/<id> דוחה pdf/ עם מזהה ריק",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/pdf/<id> דוחה pdf/ עם מזהה אפס או שלילי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/detection עם q — מחזיר RunDetectionAction עם הקוורי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/detection שם פעולה אינו רגיש לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/detection ללא q — מחזיר null (אין טעם לפתוח דיאלוג ריק)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/detection q ריק — מחזיר null",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/detection q עם רווחים בלבד — מחזיר null",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/detection q מפוענח נכון מ-URL encoding",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/search ללא q — פתיחת המסך בלבד",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/search עם q — מחזיר RunSearchAction עם הקוורי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/search mode=fuzzy — מחזיר SearchMode.fuzzy",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/search mode=exact — מחזיר SearchMode.exact",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/search mode=advanced — מחזיר SearchMode.advanced",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/search mode=smart — חיפוש חכם, בלי מצב מילולי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/search mode אינו רגיש לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/search mode לא מוכר או ריק — mode=null (ברירת מחדל)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/search mode ללא q — נופל חזרה לפתיחת המסך בלבד",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/search q מקודד Windows-1255 (מאקרו/VBA ישן) — הקוורי מפוענח לעברית",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/search q בקידוד Windows-1255 עם רווח כ-+ ועם mode",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/search q בעברית גולמית לא מקודדת — עובר כמו שהוא",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/search q ריק/רווחים — נופל חזרה לפתיחת המסך בלבד",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — select param ?index=5&select sets selectLine",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — select param ?index=0&select= counts, like ?mark=",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — select param ?select without an index is ignored",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — select param a link without the flag does not select",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params ?mark ללא index — markSection=true, index=null",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params ?mark= (ערך ריק) — markSection=true",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params ?index=5&mark — markSection=true, index=5",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params ?mark&q=תורה — mark גובר, q מתעלם (priority mark > q)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params URI של PDF עם mark — OpenPdfBookAction ללא שדות mark",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params ?m=בראשית — markText=בראשית",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params ?m= (ריק) — markText=null",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params ?m=%20%20 (רווחים) — markText=null",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params ?m=בראשית&q=תורה — m גובר, q מתעלם (priority m > q)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params ?mark=&q=ייעלם — mark עם ערך ריק עדיין גובר על q",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params ?q=תורה לבד — q נשמר כשאין mark/m",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params hasExplicitPosition false כש-URI חשוף (ללא index/mark/m/q)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params hasExplicitPosition false כש-URI עם q בלבד (q לא מיקום)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params hasExplicitPosition true כש-URI עם ?index= מפורש",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params hasExplicitPosition true כש-URI עם ?mark",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params hasExplicitPosition true כש-URI עם ?m=",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params hasExplicitPosition PDF: false כש-URI חשוף",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params hasExplicitPosition PDF: true כש-URI עם ?index= מפורש",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params ?mark&m=בראשית — markSection=true ו-markText=בראשית",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params ללא mark ו-m — ברירת מחדל markSection=false, markText=null",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params Property 1: mark שומר index",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params Property 2: m param decoded correctly",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params Property 3: blank m is ignored",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params Property 4: mark גובר על q (priority enforced)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/book/<id> — mark params Property 5: default behavior unchanged",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install מחזיר InstallPluginAction עבור קישור תקין",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install מעביר flag overwrite",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install דוחה plugin/install ללא url",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install-local מחזיר InstallLocalPluginAction עבור נתיב מקודד",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install-local דוחה install-local ללא path",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install-local דוחה install-local עם path ריק",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install-local דוחה נתיב ללא סיומת .otzplugin",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install-local דוחה נתיב UNC (מונע דליפת אישורי SMB)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install-local נתיב שנדחה מדווח עם הנתיב שהתקבל והסיבה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install-local דוחה נתיב התקן (\\\\.\\ ו-\\\\?\\)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install-local דוחה נתיב UNC בלוכסנים קדמיים (//host)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install-local מקבל סיומת .otzplugin ללא תלות באותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install-local מקבל נתיב POSIX מוחלט בפלטפורמת POSIX",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install-local נתיב Windows נדחה בפלטפורמת POSIX (שם הוא יחסי)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install-local נתיב POSIX נדחה ב-Windows (root-relative, לא מוחלט)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter plugin/install-local דוחה נתיב יחסי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter aliases חדשים לכלים מובנים shamor_zachor → builtin.shamor_zachor",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter aliases חדשים לכלים מובנים measurements → builtin.measurements",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter aliases חדשים לכלים מובנים aramaic_dictionary → builtin.aramaic_dictionary",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter aliases חדשים לכלים מובנים acronyms_dictionary → builtin.acronyms_dictionary",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter aliases חדשים לכלים מובנים aliases אינם רגישים לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/history מחזיר OpenHistoryAction",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/history אינו רגיש לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/bookmarks מחזיר OpenBookmarksAction",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/bookmarks אינו רגיש לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/settings ללא sub-tab — מחזיר OpenSettingsTabAction עם tab=null",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/settings settings/design",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/settings settings/text",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/settings settings/library",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/settings settings/tools",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/settings settings/shortcuts",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/settings settings/system",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/settings settings/about",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/settings settings/<לשונית לא מוכרת> — מחזיר null",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/settings שמות sub-tab אינם רגישים לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/detection ללא q (detection ריק) ללא q — מחזיר RunDetectionAction עם query ריק",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/detection ללא q (detection ריק) q ריק — מחזיר RunDetectionAction עם query ריק",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/detection ללא q (detection ריק) daily כבר לא alias — מחזיר null",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/inspection מחזיר OpenInspectionAction",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/inspection אינו רגיש לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/sdk מחזיר OpenSdkAction",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/sdk אינו רגיש לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/daily_page daily_page → OpenDailyPageAction",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/daily_page אינו רגיש לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/report report → OpenAppReportAction",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/report אינו רגיש לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/report נתיב עמוק מתעלם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/reports reports → OpenReportsManagementAction, שונה מ-report",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/reports אינו רגיש לאותיות גדולות/קטנות, ונתיב עמוק מתעלם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/donate donate ו-nedarim → OpenDonationAction",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/donate נתיב עמוק מתעלם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי biographies opens an exact entry ID ahead of a name query",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי biographies → builtin.biographies",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי tikkun_korim → builtin.tikkun_korim",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי biographies?q= מצרף את הטקסט, מקוצץ",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי acronyms_dictionary?q= מצרף את הטקסט, מקוצץ",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי aramaic_dictionary?q= מצרף את הטקסט, מקוצץ",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי gematria?q= מצרף את הטקסט, מקוצץ",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי tool/<id>?q= מצרף את הטקסט לכלי שתומך בו",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי q= לכלי שאינו תומך בו — מתעלם, הכלי עדיין נפתח",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי q= ריק או רווחים בלבד — מתעלם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי from=hebrew הופך את כיוון המילון הארמי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי from=aramaic, ערך לא מוכר או חסר — מארמית לעברית",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי from=hebrew בכלי אחר מתעלם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי tool/builtin.aramaic_dictionary מקבל גם from=",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי from= אינו רגיש לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי q= בקידוד Windows-1255 מפוענח",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter library/reindex reindex → ReindexLibraryAction",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter library/reindex אינו רגיש לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter library/reindex נתיב לא מוכר תחת library — מוחזר null",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter window/new new → OpenNewWindowAction",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter window/new אינו רגיש לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter window/new נתיב לא מוכר תחת window — מוחזר null",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter info/<topic> כל הנושאים מפוענחים ל-ShowInfoAction",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter info/<topic> otzaria://info ללא נתיב שווה ל-all",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter info/<topic> ברירת המחדל של limit",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter info/<topic> limit תקין נשמר",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter info/<topic> limit נחתך לתקרה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter info/<topic> limit לא חוקי נופל לברירת המחדל",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter info/<topic> ברירת המחדל של files",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter info/<topic> files תקין נשמר, ו-0 הוא ערך משמעותי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter info/<topic> files נחתך לתקרה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter info/<topic> files לא חוקי נופל לברירת המחדל",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter info/<topic> aliases של נושאים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter info/<topic> אינו רגיש לאותיות גדולות/קטנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter info/<topic> נושא לא מוכר או נתיב מרובה — null",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/core/external_uri_router_test.dart",
+      "name": "ExternalUriRouter כל קישור פנימי קבוע ב-lib מזוהה בנתב (issue #2029)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/chrome_literals_l10n_test.dart",
+      "name": "בעברית הטקסט זהה למקור, ובאנגלית יש תרגום",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/chrome_literals_l10n_test.dart",
+      "name": "הודעת השגיאה עם ערך: זהה בעברית, מתורגמת באנגלית",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/chrome_literals_l10n_test.dart",
+      "name": "כפתור חלונית הניווט מתורגם לפי שפת הממשק",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/chrome_literals_l10n_test.dart",
+      "name": "הודעות התיקיות האישיות בקטלוג זהות לנוסח הקודם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_text_initstate_test.dart",
+      "name": "אין רישום תלות ב-InheritedWidget בקטע הסינכרוני שנקרא מ-initState",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_screen_language_test.dart",
+      "name": "MySettingsScreen — שפת ההגדרות עברית — לשוניות בעברית והמסך RTL (variant: TargetPlatform.windows)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_screen_language_test.dart",
+      "name": "MySettingsScreen — שפת ההגדרות אנגלית — לשוניות באנגלית והמסך LTR (variant: TargetPlatform.windows)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_screen_language_test.dart",
+      "name": "MySettingsScreen — שפת ההגדרות אנגלית — העץ שמחוץ למסך ההגדרות נשאר RTL",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_screen_language_test.dart",
+      "name": "MySettingsScreen — שפת ההגדרות אנגלית — תוכן לשונית מראה מתורגם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_screen_language_test.dart",
+      "name": "MySettingsScreen — שפת ההגדרות הבורר סגור מציג את השפה הנבחרת בלבד",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_screen_language_test.dart",
+      "name": "MySettingsScreen — שפת ההגדרות פתיחת הבורר מציגה אוטומטי וכל שפה נתמכת בשמה שלה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_screen_language_test.dart",
+      "name": "MySettingsScreen — שפת ההגדרות בחירה בתפריט משדרת את קוד השפה שנבחר",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_screen_language_test.dart",
+      "name": "MySettingsScreen — שפת ההגדרות אוטומטי — מערכת בעברית מציגה הגדרות בעברית ו-RTL",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_screen_language_test.dart",
+      "name": "MySettingsScreen — שפת ההגדרות אוטומטי — מערכת באנגלית מציגה הגדרות באנגלית ו-LTR",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_screen_language_test.dart",
+      "name": "MySettingsScreen — שפת ההגדרות אוטומטי — שפת מערכת שאינה עברית נופלת לאנגלית",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_screen_language_test.dart",
+      "name": "MySettingsScreen — שפת ההגדרות בחירה מפורשת גוברת על שפת המערכת",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "SettingsLanguage עברית היא שפת המקור ולכן אין לה קטלוג",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "SettingsLanguage לכל שפה שאינה המקור יש קטלוג",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "SettingsLanguage כל קטלוג מתאים לשפה מוכרת",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "SettingsLanguage כיווני הכתיבה מוגדרים נכון",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "SettingsLanguage קוד שמור מתורגם לשפה; ערך חסר או לא מוכר מחזיר null",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "resolveSettingsLanguage ברירת המחדל היא זיהוי אוטומטי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "resolveSettingsLanguage בחירה מפורשת גוברת על שפת המערכת",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "resolveSettingsLanguage אוטומטי: מערכת בעברית מניבה עברית",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "resolveSettingsLanguage אוטומטי: הקוד הישן iw מזוהה גם הוא כעברית",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "resolveSettingsLanguage אוטומטי: שפה שאינה נתמכת נופלת לאנגלית",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "resolveSettingsLanguage קוד שנשמר בגרסה קודמת ואינו מוכר נופל לזיהוי אוטומטי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "pluginLocalePayload (plugin.boot / app.getLocale) עברית: locale נשאר he-IL לתאימות, עם קוד שפה וכיוון",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "pluginLocalePayload (plugin.boot / app.getLocale) אנגלית: locale הוא קוד השפה הנקי וכיוון ltr",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "pluginLocalePayload (plugin.boot / app.getLocale) זיהוי אוטומטי עוקב אחרי שפת המערכת",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "pluginLocalePayload (plugin.boot / app.getLocale) קוד לא מוכר נופל לזיהוי אוטומטי (לא לעברית קבועה)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "pluginLocalePayload (plugin.boot / app.getLocale) המטען מכיל בדיוק את שלושת השדות שהתוספים מצפים להם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "resolveSettingsText במצב עברית מוחזר המקור, גם כשיש תרגום",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "resolveSettingsText במצב אנגלית מוחזר התרגום",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "resolveSettingsText הקשר מפריד בין תרגומים של אותה מחרוזת",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "resolveSettingsText מפתח חסר נופל למקור העברי במקום להיעלם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "resolveSettingsText הקשר שאינו בקטלוג נופל למפתח ללא ההקשר",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "resolveSettingsText placeholders מוחלפים בשתי השפות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "ולידציית הקטלוג מפתח כפול נכשל",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "ולידציית הקטלוג placeholder חסר בתרגום נכשל",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "ולידציית הקטלוג placeholder עודף בתרגום נכשל",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "ולידציית הקטלוג מטא-דאטה של ARB אינה נכנסת לקטלוג",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "סנכרון בין הקוד לקטלוג הסורק מוצא קריאות בפועל",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "סנכרון בין הקוד לקטלוג [en] לכל מפתח בקוד יש תרגום",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "סנכרון בין הקוד לקטלוג [en] אין בקטלוג תרגום שאינו בשימוש",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "סנכרון בין הקוד לקטלוג הקובץ המחולל מסונכרן עם קובצי ה-ARB",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "סנכרון בין הקוד לקטלוג הקובץ המחולל פטור מ-dart format",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "סנכרון בין הקוד לקטלוג שפת המקור אינה מקבלת קובץ ARB",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "ריבוי קטלוגים כל קובץ settings_<code>.arb נאסף לפי קוד השפה שבשמו",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "ריבוי קטלוגים שפה חדשה נכנסת לקובץ המחולל בלי שינוי קוד",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "ריבוי קטלוגים קטלוג לשפת המקור נדחה — הטקסט בקוד הוא המפתח",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "ריבוי קטלוגים שגיאה בקטלוג אחד מזהה את הקובץ הפוגע",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "הסורק מחבר מחרוזות סמוכות כפי ש-Dart מחבר אותן",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "הסורק תופס את שני הענפים של ביטוי תנאי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "הסורק אפוסטרוף בהערה עברית אינו בולע את הקוד שאחריה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_l10n_test.dart",
+      "name": "הסורק הקשר נצמד למפתח ואינו נספר כמפתח בפני עצמו",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "report compatibility messages passed through variables are translated",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "תוויות מטבלאות נתונים [about_settings_data.dart] \"מהדירים שההדירו 10 ספרים ומעלה\"",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "תוויות מטבלאות נתונים [about_settings_data.dart] \"מהדירים שההדירו בין 5 ל-10 ספרים\"",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "תוויות מטבלאות נתונים [about_settings_data.dart] \"מקור חלק גדול מהספרים בספריית אוצריא נלקח מהפרויקט המדהים של ספריא ושל עמותת דיקטה, שבאמצעותו נוספו חלק ניכר מהספרים.\"",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "תוויות מטבלאות נתונים [about_settings_data.dart] \"כמו כן נוספו ספרים חשובים רבים מהפרויקטים הבאים:\"",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "תוויות מטבלאות נתונים שם מצב החיפוש הסמנטי ונוסח ההסכמה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "תוויות מטבלאות נתונים הודעות הכשל של נתוני החיפוש הסמנטי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "תוויות מטבלאות נתונים תוויות שלבי ההורדה של החיפוש הסמנטי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "תוויות מטבלאות נתונים שמות צבעי הבסיס",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "מסכי הספרייה, החיפוש והכלים (issue #1101) תיאורי כפתורי חזרה וקדימה בקורא ובספרייה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "מסכי הספרייה, החיפוש והכלים (issue #1101) תיאורי כפתור עדכון הספרייה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "מסכי הספרייה, החיפוש והכלים (issue #1101) הסברי אפשרויות המילה בחיפוש המתקדם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "מסכי הספרייה, החיפוש והכלים (issue #1101) אפשרויות המילה של החיפוש הרגיל",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "מסכי הספרייה, החיפוש והכלים (issue #1101) תוויות ותיאורים של מצבי החיפוש, הטווח והתאמת המילים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "מסכי הספרייה, החיפוש והכלים (issue #1101) כותרות הקבוצות ושמות הכלים המובנים בפאנל הכלים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "מסכי הספרייה, החיפוש והכלים (issue #1101) פעולות תפריט הקובייה בפאנל הכלים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "סרגל הניווט ופס הכותרת כל תווית ניווט מתורגמת",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "סרגל הניווט ופס הכותרת שמות המסכים בפס הכותרת מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "סרגל הניווט ופס הכותרת הרשימה כאן מכסה את _navData",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך נבנו שלבים לכל הגלגולים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [welcome] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [welcome] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [navigation] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [navigation] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [library] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [library] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [library_search] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [library_search] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [categories] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [categories] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [open_book] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [open_book] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [find_ref] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [find_ref] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [reading] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [reading] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [tabs] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [tabs] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [toc] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [toc] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [commentators] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [commentators] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [bookmark] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [bookmark] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [book_search] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [book_search] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [reading_settings] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [reading_settings] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [advanced_search] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [advanced_search] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [tools] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [tools] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [settings] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [settings] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [appearance] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [appearance] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [finish] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [finish] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [empty_library] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [empty_library] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [restart_welcome] הכותרת והגוף מתורגמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [restart_welcome] הגוף מכיל {shortcut} רק כשיש קיצור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [sideBySideSuggestion] הטיפ מתורגם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [dictionaryContextMenuHint] הטיפ מתורגם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [commentaryHint] הטיפ מתורגם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [customFoldersHint] הטיפ מתורגם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [bookSourceHint] הטיפ מתורגם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [shortcutsHint] הטיפ מתורגם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [printHint] הטיפ מתורגם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [backupHint] הטיפ מתורגם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "הסיור המודרך [linkHighlightHint] הטיפ מתורגם",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_variable_labels_test.dart",
+      "name": "אורך תוויות בפקד סגמנטד אין תווית ארוכה מ-16 תווים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_dialog_scope_test.dart",
+      "name": "דיאלוג רגיל אינו יורש את שפת ההגדרות ואת כיווניותן",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_dialog_scope_test.dart",
+      "name": "settingsDialogBuilder מעביר לדיאלוג שפה וכיווניות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_dialog_scope_test.dart",
+      "name": "מחוץ להגדרות העטיפה משאירה עברית ו-RTL",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_text_bidi_test.dart",
+      "name": "בידוד כיווניות בהקשר LTR טקסט שנפל ל-fallback העברי מבודד — הנקודה לא בורחת",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_text_bidi_test.dart",
+      "name": "בידוד כיווניות בהקשר LTR טקסט מתורגם לאנגלית אינו מבודד — אין בו עברית",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_text_bidi_test.dart",
+      "name": "בידוד כיווניות בהקשר LTR ערך עברי דינמי בתוך משפט אנגלי מבודד בנפרד",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_text_bidi_test.dart",
+      "name": "בידוד כיווניות בהקשר LTR ערך דינמי שאינו עברי אינו מבודד",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_text_bidi_test.dart",
+      "name": "בשפת המקור אין בידוד כיוון הפסקה כבר RTL, ולכן הטקסט נקי מתווי בקרה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_text_bidi_test.dart",
+      "name": "בשפת המקור אין בידוד גם ערך דינמי עברי נשאר נקי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/library_spelling_consistency_test.dart",
+      "name": "אין מחרוזות ממשק עם הכתיב \"ספריה\" (issue #1189)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/library_spelling_consistency_test.dart",
+      "name": "אין מחרוזות ממשק עם הכתיב \"כרטיסיה\" (issue #4201)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_search_language_test.dart",
+      "name": "matchScoreIn בעברית מוצא לפי המקור",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_search_language_test.dart",
+      "name": "matchScoreIn באנגלית מוצא לפי התרגום",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_search_language_test.dart",
+      "name": "matchScoreIn באנגלית גם עברית ממשיכה למצוא — לטובת דו-לשוניים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_search_language_test.dart",
+      "name": "matchScoreIn באנגלית מוצא לפי מילת מפתח מתורגמת",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_search_language_test.dart",
+      "name": "matchScoreIn שאילתה שאינה קיימת בשום שפה אינה מתאימה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_search_language_test.dart",
+      "name": "SettingsSearchIndex.search ברירת המחדל היא חיפוש עברי",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_search_language_test.dart",
+      "name": "SettingsSearchIndex.search שאילתה שקיימת רק בתרגום מוצאת רק כשהשפה אנגלית",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_search_language_test.dart",
+      "name": "SettingsSearchIndex.search שאילתה עברית עובדת גם כשהשפה אנגלית",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_search_language_test.dart",
+      "name": "SettingsSearchIndex.search שאילתה ריקה מחזירה ריק בכל שפה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_text_scope_test.dart",
+      "name": "בעברית מוצג המקור והכיוון RTL",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_text_scope_test.dart",
+      "name": "באנגלית מוצג התרגום והכיוון LTR",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_text_scope_test.dart",
+      "name": "החלפת שפה מתעדכנת בלי בנייה מחדש של המסך",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_text_scope_test.dart",
+      "name": "מחוץ ל-scope נשארת עברית — שאר האפליקציה אינה מושפעת",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/settings/l10n/settings_text_scope_test.dart",
+      "name": "RtlIcon מתהפך לפי הכיווניות המקומית של ההגדרות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "לכל כלל יש מזהה ייחודי בקטלוג ושלב",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "lib מול ה-baseline (חוסם) הסורק מוצא את החוב הקיים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "lib מול ה-baseline (חוסם) אין חריגות חדשות בכללים החוסמים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "lib מול ה-baseline (חוסם) אין baseline מת",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "lib מול ה-baseline (חוסם) אין הערות allow פגומות או מיותרות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "lib מול ה-baseline (חוסם) כלל בלי חוב ב-baseline נעול (strict), וכלל נעול בלי חוב",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-001 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-001 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-001 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-002 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-002 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-002 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-003 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-003 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-003 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-004 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-004 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-004 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-005 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-005 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-005 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-006 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-006 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-006 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-007 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-007 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-007 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-008 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-008 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-008 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-009 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-009 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-009 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-010 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-010 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-010 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-011 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-011 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-011 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-012 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-012 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-012 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-013 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-013 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-013 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-014 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-014 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-014 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-015 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-015 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-015 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-016 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-016 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-016 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-017 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-017 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-017 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-018 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-018 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-018 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-019 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-019 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-019 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-020 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-020 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-020 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-021 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-021 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-021 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-022 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-022 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-022 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-023 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-023 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-023 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-029 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-029 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-029 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-024 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-024 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-024 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-025 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-025 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-025 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-026 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-026 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-026 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-027 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-027 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-027 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-028 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-028 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-028 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-030 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-030 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-030 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-031 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-031 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-031 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-032 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-032 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-032 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-033 violating: מוצא בדיוק את השורות המסומנות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-033 clean: שימוש תקין ושימושים מוחרגים לא נתפסים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-033 allowed: הערת allow תקינה משתיקה את החריגה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-024 לפי נתיב ייבוא יחסי מחוץ ל-lib/widgets נתפס, ובתוכו מותר",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-024 לפי נתיב קובץ פיצ'ר רשאי לייבא פיצ'ר",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "UIL-025 חל רק על lib/widgets: קוד פיצ'ר קורא את ההגדרה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "ניתוח AST לא מפוענח ctorCallsNamed מוצא בנאי בכל הצורות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "ניתוח AST לא מפוענח prefix של ייבוא Flutter נמחק, prefix אחר (pw) נשאר",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "ניתוח AST לא מפוענח scopeOf: מחלקה ומתודה, בלי מספרי שורות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "החרגות לפי נתיב שכבת הטוקנים פטורה מכללי הטוקנים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "החרגות לפי נתיב רכיבי הדיאלוג המשותפים פטורים מ-UIL-001",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "החרגות לפי נתיב קבצים שנוצרו אוטומטית לא נבדקים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "החרגות לפי נתיב strict נקרא מהקונפיגורציה, וערך שאינו bool הוא שגיאה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "החרגות לפי נתיב החרגה בלי reason היא שגיאת קונפיגורציה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "תקרת הערות allow (max_allows) בדיוק בתקרה: אין בעיה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "תקרת הערות allow (max_allows) מעל התקרה, וכלל שאינו ברשימה (תקרה 0), נכשלים",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "תקרת הערות allow (max_allows) תקרה גבוהה מהמספר בפועל נכשלת (ratchet)",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "תקרת הערות allow (max_allows) ערך שאינו מספר שלם אי־שלילי הוא שגיאת קונפיגורציה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "מצב לפי מודול (--format=modules) baseline לפי כלל ו־allow, מצורפים לתיקייה הראשית",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "מצב לפי מודול (--format=modules) מודול בלי baseline ובלי allow \"נקי\", וקובץ ישירות ב־lib נספר כ־lib",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "מצב לפי מודול (--format=modules) הטבלה: שורה לכל מודול",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "הערות allow פגומות או מיותרות מדווחות ולא משתיקות",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "baseline אותו קוד: אין חריגות חדשות ואין baseline מת",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "baseline הזזת קוד ופורמט לא שוברים את ה-baseline",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "baseline חריגה חדשה מזוהה, גם כשהיא זהה לחריגה קיימת",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "baseline תיקון משאיר baseline מת, ו-updated רק מכווץ",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "baseline שינוי בתוכן של דיאלוג גולמי לא הופך אותו לחריגה חדשה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "baseline שינוי בילד של Positioned לא הופך אותו לחריגה חדשה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "baseline כלל נעול לא נכנס ל-baseline גם עם allowGrowth",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "baseline הסריאליזציה הפיכה",
+      "result": "success",
+      "skipped": false
+    },
+    {
+      "file": "test/design_system/ui_lint_test.dart",
+      "name": "baseline קובץ ה-baseline במאגר תקין וכתוב בפורמט של הכלי",
+      "result": "success",
+      "skipped": false
+    }
+  ],
+  "images": [
+    {
+      "path": "shared-workspace-en-export-compact.png",
+      "bytes": 61640,
+      "sha256": "d10a4c0ab2c99a10ff041c470c223784df29a27b6a3b325586bcb7a58601d52e"
+    },
+    {
+      "path": "shared-workspace-en-import-compact.png",
+      "bytes": 51227,
+      "sha256": "c05fa9c65c7c940b5019556bb345f9defa559f8ae7c2ecf4117ec56e761e6c1c"
+    },
+    {
+      "path": "shared-workspace-he-export-compact.png",
+      "bytes": 44398,
+      "sha256": "3bcfa68fb7a839a0f044e062306b08bba71d094caf90b3c38cf1aa6fa99c0cc1"
+    },
+    {
+      "path": "shared-workspace-he-export-wide.png",
+      "bytes": 28063,
+      "sha256": "628f3c3d9364553627a880ef29674959a96a95caa48242795da6be9e3f7c7437"
+    },
+    {
+      "path": "shared-workspace-he-import-compact.png",
+      "bytes": 36949,
+      "sha256": "72184c01002ac58eee1851bd1aee77d83ddf29c8be3bcde01367e73a78671f70"
+    },
+    {
+      "path": "shared-workspace-he-import-wide.png",
+      "bytes": 33009,
+      "sha256": "c69f8a68b61e71d028dfb9c13344b2a6e9cd83c97892c153be76334d2eac5ae5"
+    }
+  ],
+  "renderer": "Flutter widget tests on Linux",
+  "sdk": "Flutter 3.47.9 / Dart 3.13.7",
+  "exit_code": 0,
+  "skipped": 0,
+  "elapsed_test_seconds": 76,
+  "new_feature_cases": 63,
+  "commands": {
+    "analyze": "flutter analyze lib/core/external_uri_router.dart lib/navigation/view/main_window_screen.dart lib/settings/l10n/settings_catalogs.g.dart lib/workspaces/bloc/workspace_bloc.dart lib/workspaces/bloc/workspace_event.dart lib/workspaces/shared_workspace_capture.dart lib/workspaces/shared_workspace_catalog.dart lib/workspaces/shared_workspace_link.dart lib/workspaces/view/shared_workspace_dialog.dart lib/workspaces/view/workspace_switcher_dialog.dart test/workspaces/shared_workspace_capture_test.dart test/workspaces/shared_workspace_dialog_test.dart test/workspaces/shared_workspace_import_test.dart test/workspaces/shared_workspace_link_test.dart test/workspaces/workspace_switcher_dialog_test.dart",
+    "test": "flutter test --no-pub --concurrency=1 --reporter expanded test/workspaces test/core/external_uri_router_test.dart test/settings/l10n test/design_system/ui_lint_test.dart",
+    "format": "dart format --output=none --set-exit-if-changed <15 modified Dart files>"
+  },
+  "limits": [
+    "Linux widget-test rendering; no native Windows or physical-touch manual run.",
+    "Full current-head GitHub CI is pending publication.",
+    "Test log includes an unavailable Visual Studio diagnostic on Linux; no test was skipped."
+  ]
+}

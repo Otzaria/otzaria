@@ -1,0 +1,59 @@
+{
+  "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+  "reviewed_at": "2026-11-30T01:29:14.396422+00:00",
+  "reviewer": "worker_b",
+  "images": [
+    {
+      "file": "shared-workspace-en-export-compact.png",
+      "sha256": "d10a4c0ab2c99a10ff041c470c223784df29a27b6a3b325586bcb7a58601d52e"
+    },
+    {
+      "file": "shared-workspace-en-import-compact.png",
+      "sha256": "c05fa9c65c7c940b5019556bb345f9defa559f8ae7c2ecf4117ec56e761e6c1c"
+    },
+    {
+      "file": "shared-workspace-he-export-compact.png",
+      "sha256": "3bcfa68fb7a839a0f044e062306b08bba71d094caf90b3c38cf1aa6fa99c0cc1"
+    },
+    {
+      "file": "shared-workspace-he-export-wide.png",
+      "sha256": "628f3c3d9364553627a880ef29674959a96a95caa48242795da6be9e3f7c7437"
+    },
+    {
+      "file": "shared-workspace-he-import-compact.png",
+      "sha256": "72184c01002ac58eee1851bd1aee77d83ddf29c8be3bcde01367e73a78671f70"
+    },
+    {
+      "file": "shared-workspace-he-import-wide.png",
+      "sha256": "c69f8a68b61e71d028dfb9c13344b2a6e9cd83c97892c153be76334d2eac5ae5"
+    }
+  ],
+  "observed": [
+    "Hebrew and English glyphs are readable.",
+    "Compact 360x800 export and import dialogs keep close and bottom actions within the viewport.",
+    "The exclusion count and unavailable-book status are visible before copy/import.",
+    "English and Hebrew titles wrap without overlapping the close button.",
+    "Wide 1100x850 dialogs use the existing large AppDialogFrame."
+  ],
+  "functional_coverage": "Six language/theme cases cover Hebrew/English × light/dark/white at 360px and text scale 1.3; all passed.",
+  "comparison": "New export and import flows on the same commit; no pre-existing equivalent dialog and no historical before/after claim.",
+  "nativeManualRun": false,
+  "peer_reviews": {
+    "production": "A: protocol/catalog/import; C: UI and routing",
+    "tests": "A: capture/import/switcher; C: codec/dialog/visual capture",
+    "final_deltas": "A: two fixture input/encoding corrections and count wording; real formatter; 621 passed afterward"
+  },
+  "root_review": {
+    "images": [
+      "shared-workspace-he-export-compact.png",
+      "shared-workspace-en-import-compact.png"
+    ],
+    "observed": [
+      "Hebrew glyphs and RTL content are readable.",
+      "Excluded-tab notice is visible.",
+      "Import availability and missing-book status are clear.",
+      "Copy, cancel and add actions are within the viewport."
+    ],
+    "scope": "Visual review of these two final Flutter-rendered PNGs only; no native or Word interaction claim."
+  }
+}

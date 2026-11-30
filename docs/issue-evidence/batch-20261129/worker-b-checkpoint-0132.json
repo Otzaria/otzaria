@@ -1,0 +1,130 @@
+{
+  "date": "2026-11-30",
+  "recorded_at": "2026-11-30T01:32:00Z",
+  "worker": "B",
+  "work_in_progress": {
+    "issue": 4165,
+    "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+    "branch": "codex/4165-shared-workspace-links-wip",
+    "state": "Ready to publish Draft; no PR yet",
+    "base_dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "support": "8bc0f1c5c7529a9cb1553c42079771219dc222d7",
+    "feature_paths": 17,
+    "support_paths": 30,
+    "local_cases": {
+      "passed": 621,
+      "skipped": 0,
+      "failed": 0,
+      "new": 63
+    },
+    "analyze": {
+      "items": 15,
+      "seconds": 10.5,
+      "result": "clean"
+    },
+    "format": {
+      "files": 15,
+      "changed": 0
+    },
+    "images": 6,
+    "overlap": {
+      "examined": 87,
+      "clean": 73,
+      "conflicts": 14,
+      "errors": 0,
+      "open_inventory": 113,
+      "last_updated_pr": 6371,
+      "last_updated_head": "084ea30b7c256c79241eb8b0b500d327e496d78d"
+    },
+    "evidence_directory": "docs/issue-evidence/batch-20261129/4165"
+  },
+  "active_prs": [
+    {
+      "pr": 6359,
+      "issue": 4250,
+      "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
+      "draft": true,
+      "local_cases": 33,
+      "final_head_flutter": "success",
+      "flutter_run": 46331508721,
+      "feature_job": 141562196280,
+      "first_attempt_cases": {
+        "ui": 19,
+        "unit": 14
+      },
+      "visual_gate": {
+        "comment": 7264522218,
+        "status": "actual final rendered images and reach/focus controls reviewed"
+      },
+      "remaining_at_0130": [
+        "Signing Native Smoke 46331508741 queued",
+        "Apple native smoke 46331508713 in progress"
+      ]
+    },
+    {
+      "pr": 6368,
+      "issue": 6033,
+      "head": "82c34e0318670e81d582ebc6b452c8a5e7596950",
+      "draft": true,
+      "local_cases": 10,
+      "final_head_flutter": "success",
+      "flutter_run": 46329056165,
+      "feature_job": 141555708045,
+      "first_attempt_cases": 10,
+      "scope_gate": {
+        "comment": 7264540107,
+        "status": "pending explicit product-scope decision; retain Draft even after complete CI"
+      },
+      "remaining_at_0130": [
+        "Apple native smoke 46329055940 queued"
+      ]
+    },
+    {
+      "pr": 6341,
+      "issue": 6318,
+      "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+      "draft": false,
+      "workflows": 15,
+      "checks": {
+        "success": 61,
+        "skipped": 5
+      },
+      "original_windows_crash_cause": "unproven"
+    }
+  ],
+  "resources": {
+    "flutter_slot": "worker_c",
+    "read_only_metadata_repo": "/workspace/scratch/dae21e8d5432/worker-b-merge-audit.git",
+    "metadata_limit": "Filtered depth-1 heads plus explicit GitHub merge-base trees; not a full-history clone",
+    "shared_native_hook_cache": "Preserved own worker-b-6368/.dart_tool/hooks_runner/shared; used by 6359/4165",
+    "cleanup": "Only completed worker-b-6368/build/test_cache and worker-b-6359/build/test_cache removed; freed 434618368 bytes"
+  },
+  "next_queue": [
+    {
+      "issue": 3195,
+      "state": "open/unassigned per root audit 2026-11-30T01:32:38Z",
+      "scope": "reader-copy plugin API with policy",
+      "requires": "fresh semantic coverage and existing research before self-claim"
+    },
+    {
+      "issue": 4451,
+      "state": "open/unassigned per root audit 2026-11-30T01:32:38Z",
+      "scope": "opt-in selection actions",
+      "requires": "fresh semantic coverage"
+    },
+    {
+      "issue": 3433,
+      "state": "assigned yom-chadash since 18:32; ownership origin unverified",
+      "requires": "verify external versus our claim; PR6330 covers six navigation hints only"
+    },
+    {
+      "issue": 6046,
+      "state": "assigned Y-PLONI since 22:34",
+      "disposition": "skip; external ownership"
+    }
+  ],
+  "reviews_completed": {
+    "A4991": "Generator SQL/fixture review, then withImported cleanup verified; no Kotlin run by B. App recovery must compare current state to saved after projection before restoring the before image.",
+    "C3577": "Copy normalization production reviewed; C owns remaining local checks/renders."
+  }
+}

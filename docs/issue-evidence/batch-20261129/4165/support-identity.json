@@ -1,0 +1,177 @@
+{
+  "candidate": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+  "support": "8bc0f1c5c7529a9cb1553c42079771219dc222d7",
+  "dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+  "support_files": [
+    {
+      "path": "docs/plugin-sdk/spec.json",
+      "support_blob": "97c8d5d28ebc919340d93a945f97326e7eb75cd7",
+      "candidate_blob": "97c8d5d28ebc919340d93a945f97326e7eb75cd7"
+    },
+    {
+      "path": "lib/app_scope/external_activation_service.dart",
+      "support_blob": "1c95fea60cee4c8b87836b621c4b2e57bc61708e",
+      "candidate_blob": "1c95fea60cee4c8b87836b621c4b2e57bc61708e"
+    },
+    {
+      "path": "lib/settings/engine/settings_repository.dart",
+      "support_blob": "25aa4cb78c0999f37cf7ca48b76ec945b450f12e",
+      "candidate_blob": "25aa4cb78c0999f37cf7ca48b76ec945b450f12e"
+    },
+    {
+      "path": "test/app_scope/external_activation_service_test.dart",
+      "support_blob": "f218d65ba0bc3cfe5adccd5673cdcb6e89b3f7d2",
+      "candidate_blob": "f218d65ba0bc3cfe5adccd5673cdcb6e89b3f7d2"
+    },
+    {
+      "path": "test/find_ref/find_ref_personal_books_refresh_test.dart",
+      "support_blob": "460e6346d018b0da4cb0e18c05891353facec729",
+      "candidate_blob": "460e6346d018b0da4cb0e18c05891353facec729"
+    },
+    {
+      "path": "test/installer/download_assistant_linux_workflow_test.dart",
+      "support_blob": "87ab14916e3071c1a33687e5c4e17a12551888b4",
+      "candidate_blob": "87ab14916e3071c1a33687e5c4e17a12551888b4"
+    },
+    {
+      "path": "test/installer/download_assistant_macos_workflow_test.dart",
+      "support_blob": "f1dd4279b4c7e7d9132846c6b866f71a6a6751cd",
+      "candidate_blob": "f1dd4279b4c7e7d9132846c6b866f71a6a6751cd"
+    },
+    {
+      "path": "test/installer/installer_scripts_test.dart",
+      "support_blob": "fe62460861a8133e0ccd2272686e4b395884a402",
+      "candidate_blob": "fe62460861a8133e0ccd2272686e4b395884a402"
+    },
+    {
+      "path": "test/installer/release_packaging_test.dart",
+      "support_blob": "ed9c7c5f76a41a617b1876631fa1c973144bd05a",
+      "candidate_blob": "ed9c7c5f76a41a617b1876631fa1c973144bd05a"
+    },
+    {
+      "path": "test/navigation/main_window_attached_book_reveal_test.dart",
+      "support_blob": "92b700cc2c7d6e586c96cf67c956b630e52f3f25",
+      "candidate_blob": "92b700cc2c7d6e586c96cf67c956b630e52f3f25"
+    },
+    {
+      "path": "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+      "support_blob": "d8b652c800cce401c70e427051e8fb6e8c933490",
+      "candidate_blob": "d8b652c800cce401c70e427051e8fb6e8c933490"
+    },
+    {
+      "path": "test/plugins/storage/plugin_system_database_groups_test.dart",
+      "support_blob": "3cb56ba37a82a7c379397164e64c37629cb4a82d",
+      "candidate_blob": "3cb56ba37a82a7c379397164e64c37629cb4a82d"
+    },
+    {
+      "path": "test/printing/printing_screen_export_profile_test.dart",
+      "support_blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
+      "candidate_blob": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec"
+    },
+    {
+      "path": "test/release/android_release_workflow_test.dart",
+      "support_blob": "7c7c0bcf5388511cea8468f38770197639bd5e10",
+      "candidate_blob": "7c7c0bcf5388511cea8468f38770197639bd5e10"
+    },
+    {
+      "path": "test/release/release_draft_workflow_test.dart",
+      "support_blob": "ec34d2093e0fa682f16579177c1ca70306c309d6",
+      "candidate_blob": "ec34d2093e0fa682f16579177c1ca70306c309d6"
+    },
+    {
+      "path": "test/release/update_packages_workflow_test.dart",
+      "support_blob": "e73453e7fa73357346d04670b3bdbe5b7d2192c4",
+      "candidate_blob": "e73453e7fa73357346d04670b3bdbe5b7d2192c4"
+    },
+    {
+      "path": "test/settings/engine/settings_repository_all_keys_test.dart",
+      "support_blob": "8d0989e09a641f32b58c2766e1467af1fc165687",
+      "candidate_blob": "8d0989e09a641f32b58c2766e1467af1fc165687"
+    },
+    {
+      "path": "tool/perf_probe/installed_plugin_windows_exit.psm1",
+      "support_blob": "7d0f99e716cbae605d08e1330d8f7163c5ffd457",
+      "candidate_blob": "7d0f99e716cbae605d08e1330d8f7163c5ffd457"
+    },
+    {
+      "path": "tool/perf_probe/run_installed_pdf_ios.py",
+      "support_blob": "bf13f731548da74480f64f463f5df85efc6183c8",
+      "candidate_blob": "bf13f731548da74480f64f463f5df85efc6183c8"
+    },
+    {
+      "path": "tool/perf_probe/run_installed_plugin_android.py",
+      "support_blob": "457a32f3ebd71b56fe92c3114cdb2e360ae5ad31",
+      "candidate_blob": "457a32f3ebd71b56fe92c3114cdb2e360ae5ad31"
+    },
+    {
+      "path": "tool/perf_probe/test_installed_pdf_ios.py",
+      "support_blob": "115b2405089641372d03725edb0d1ef73203077e",
+      "candidate_blob": "115b2405089641372d03725edb0d1ef73203077e"
+    },
+    {
+      "path": "tool/perf_probe/test_installed_plugin_android.py",
+      "support_blob": "a4ec1fc72141f57717a6bbc362824b9f17607754",
+      "candidate_blob": "a4ec1fc72141f57717a6bbc362824b9f17607754"
+    },
+    {
+      "path": "tool/perf_probe/test_installed_plugin_windows_exit.ps1",
+      "support_blob": "c7f3e7356288c47b41535a1ea07fb9aef2b6a7e4",
+      "candidate_blob": "c7f3e7356288c47b41535a1ea07fb9aef2b6a7e4"
+    },
+    {
+      "path": "tool/signing/linux/sign_rpm.sh",
+      "support_blob": "4592b56b3e44d90f67d8c71d6e66d2f55e7be564",
+      "candidate_blob": "4592b56b3e44d90f67d8c71d6e66d2f55e7be564"
+    },
+    {
+      "path": "tool/signing/providers/openpgp.py",
+      "support_blob": "6cb5cc8764f9246bdf044a3919fae75d4c5cffe1",
+      "candidate_blob": "6cb5cc8764f9246bdf044a3919fae75d4c5cffe1"
+    },
+    {
+      "path": "tool/signing/scripts/new_macos_identity.sh",
+      "support_blob": "faa730409f697974baf8d242a91ac0cd0932c11a",
+      "candidate_blob": "faa730409f697974baf8d242a91ac0cd0932c11a"
+    },
+    {
+      "path": "tool/signing/tests/test_openpgp_paths.py",
+      "support_blob": "307bc4c296d6bf4a08d09f9779c92edf5978a3cc",
+      "candidate_blob": "307bc4c296d6bf4a08d09f9779c92edf5978a3cc"
+    },
+    {
+      "path": "tool/signing/tests/test_release_signing.py",
+      "support_blob": "871802a8060f80414267b406bd83a33e91d57b8d",
+      "candidate_blob": "871802a8060f80414267b406bd83a33e91d57b8d"
+    },
+    {
+      "path": "tool/signing/tests/test_rpm_verification_status.py",
+      "support_blob": "a615597a2f8100a49bd3734841b13ffea9f7dc01",
+      "candidate_blob": "a615597a2f8100a49bd3734841b13ffea9f7dc01"
+    },
+    {
+      "path": "tool/signing/tests/test_workflow_wiring.py",
+      "support_blob": "eb3407b91745f019cbd9148d051db28aca9133fd",
+      "candidate_blob": "eb3407b91745f019cbd9148d051db28aca9133fd"
+    }
+  ],
+  "feature_files": [
+    "docs/deep_links.md",
+    "lib/core/external_uri_router.dart",
+    "lib/navigation/view/main_window_screen.dart",
+    "lib/settings/l10n/settings_catalogs.g.dart",
+    "lib/settings/l10n/settings_en.arb",
+    "lib/workspaces/bloc/workspace_bloc.dart",
+    "lib/workspaces/bloc/workspace_event.dart",
+    "lib/workspaces/shared_workspace_capture.dart",
+    "lib/workspaces/shared_workspace_catalog.dart",
+    "lib/workspaces/shared_workspace_link.dart",
+    "lib/workspaces/view/shared_workspace_dialog.dart",
+    "lib/workspaces/view/workspace_switcher_dialog.dart",
+    "test/workspaces/shared_workspace_capture_test.dart",
+    "test/workspaces/shared_workspace_dialog_test.dart",
+    "test/workspaces/shared_workspace_import_test.dart",
+    "test/workspaces/shared_workspace_link_test.dart",
+    "test/workspaces/workspace_switcher_dialog_test.dart"
+  ],
+  "total_paths": 47
+}

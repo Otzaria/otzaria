@@ -1,0 +1,967 @@
+No Visual Studio installation found with the requested Microsoft.VisualStudio.Component.VC.Tools.x86.x64 component.
+
+00:00 +0: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_test.dart
+00:00 +0: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_test.dart: אזהרת שולחן נשארת בחלון המקור אחרי מעבר פוקוס
+00:00 +1: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_test.dart: WorkspaceBloc tab isolation שומר snapshot נפרד של הטאבים בעת החלפת שולחן עבודה
+00:00 +2: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_test.dart: WorkspaceBloc tab isolation מעביר ל-UI עותקים נפרדים של טאבי שולחן העבודה היעד
+00:00 +3: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_test.dart: WorkspaceBloc tab isolation מחליף מצב פעיל רק אחרי שה-UI החליף את הטאבים
+00:00 +4: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_test.dart: WorkspaceBloc tab isolation כשל שמירה משאיר את הכרטיסיות במקומן ואינו מחליף שולחן
+⚠️ UiSnack: navigatorKey.currentContext is null
+00:00 +5: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_test.dart: WorkspaceBloc tab isolation שולחן מקובע שומר את התמונה הקבועה כשעוזבים אותו (#1619)
+00:00 +6: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_test.dart: WorkspaceBloc tab isolation אזהרת "פתוח בחלון אחר" שואלת את המקור שהוזרק (ריבוי תצוגות)
+⚠️ UiSnack: navigatorKey.currentContext is null
+00:00 +7: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_test.dart: WorkspaceBloc tab isolation קיבוע השולחן הפעיל שומר את הכרטיסיות החיות כתמונה הקבועה
+00:00 +8: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_test.dart: WorkspaceBloc tab isolation isPinned נשמר ב-JSON ונעדר ממנו כשהשולחן אינו מקובע
+00:00 +9: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_test.dart: WorkspaceBloc tab isolation שגיאה אינה נמחקת ב-emit הבא, ו-clearError מאפס אותה
+00:00 +10: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_test.dart: WorkspaceBloc tab isolation copyWith יכול לאפס את השולחן הפעיל ל-null
+00:00 +11: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_test.dart: WorkspaceBloc כשהרשימה מתמלאת בזמן הטעינה אינו ננעל על השולחן של הבעלים כשהרשימה חוזרת לא ריקה
+00:00 +12: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_test.dart: (tearDownAll)
+00:00 +12: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart
+00:02 +12: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: queued snapshot keeps its source and plugin state
+00:02 +13: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: queued pin keeps its source and plugin state
+00:02 +14: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: snapshot whose source was deleted never writes to the active target
+00:02 +15: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: queued switch from A rejects a source replaced by an earlier switch
+00:02 +16: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: queued switch from null rejects a source replaced by an earlier switch
+00:02 +17: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: move queued behind a switch never removes tabs or writes to B
+00:02 +18: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: move queued behind a switch never removes tabs or writes to C
+00:02 +19: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: move then switch waits for live removal and saves only the remaining tabs
+00:02 +20: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: queued moves use the remaining live selection: repeat=false
+00:02 +21: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: queued moves use the remaining live selection: repeat=true
+00:02 +22: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: move keeps live tabs when A disappears before the mutation
+⚠️ UiSnack: navigatorKey.currentContext is null
+00:02 +23: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: move keeps live tabs when B disappears before the mutation
+⚠️ UiSnack: navigatorKey.currentContext is null
+00:02 +24: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: move failure keeps the original live tabs and target
+⚠️ UiSnack: navigatorKey.currentContext is null
+00:02 +25: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: switch preserves live tabs in a new workspace if its source was deleted
+00:02 +26: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: switch to a deleted target leaves live tabs and source unchanged
+⚠️ UiSnack: navigatorKey.currentContext is null
+00:02 +27: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: active workspace follows replaced tabs before slow active-id persistence
+00:02 +28: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_snapshot_queue_test.dart: (tearDownAll)
+00:02 +28: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_no_active_test.dart
+00:03 +28: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_no_active_test.dart: MoveTabsToWorkspace adds the tab to the target workspace
+00:03 +29: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_no_active_test.dart: SwitchToWorkspace keeps the open tabs in a workspace
+00:03 +30: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_bloc_no_active_test.dart: (tearDownAll)
+00:03 +30: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_event_serialization_test.dart
+00:05 +30: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_event_serialization_test.dart: load and add share one queue across different event types
+00:05 +31: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/bloc/workspace_event_serialization_test.dart: (tearDownAll)
+00:05 +31: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_same_book_positions_test.dart
+00:06 +31: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_same_book_positions_test.dart: text: מעבר הלוך-חזור שומר מיקום נפרד לכל שולחן, גם אחרי הפעלה מחדש
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+00:06 +32: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_same_book_positions_test.dart: text: שולחן שנוצר מהכרטיסיות הפתוחות אינו חולק מיקום עם המקור
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+00:06 +33: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_same_book_positions_test.dart: pdf: מעבר הלוך-חזור שומר מיקום נפרד לכל שולחן, גם אחרי הפעלה מחדש
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+🔧 PdfBookTab created: book=ביצה, pageNumber=3
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+🔧 PdfBookTab created: book=ביצה, pageNumber=3
+🔧 PdfBookTab created: book=ביצה, pageNumber=3
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=ביצה, pageNumber=3
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+🔧 PdfBookTab created: book=ביצה, pageNumber=3
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=ביצה, pageNumber=26
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+🔧 PdfBookTab created: book=ביצה, pageNumber=3
+🔧 PdfBookTab created: book=ביצה, pageNumber=3
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=ביצה, pageNumber=4
+🔧 PdfBookTab created: book=ביצה, pageNumber=26
+🔧 PdfBookTab created: book=ביצה, pageNumber=3
+🔧 PdfBookTab created: book=ביצה, pageNumber=26
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=ביצה, pageNumber=26
+🔧 PdfBookTab created: book=ביצה, pageNumber=26
+🔧 PdfBookTab created: book=ביצה, pageNumber=4
+🔧 PdfBookTab created: book=ביצה, pageNumber=4
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=ביצה, pageNumber=26
+🔧 PdfBookTab created: book=ביצה, pageNumber=4
+🔧 PdfBookTab created: book=ביצה, pageNumber=4
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=ביצה, pageNumber=4
+🔧 PdfBookTab created: book=ביצה, pageNumber=26
+🔧 PdfBookTab created: book=ביצה, pageNumber=4
+🔧 PdfBookTab created: book=ביצה, pageNumber=26
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=ביצה, pageNumber=26
+🔧 PdfBookTab created: book=ביצה, pageNumber=26
+🔧 PdfBookTab created: book=ביצה, pageNumber=4
+🔧 PdfBookTab created: book=ביצה, pageNumber=4
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+00:06 +34: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_same_book_positions_test.dart: pdf: שולחן שנוצר מהכרטיסיות הפתוחות אינו חולק מיקום עם המקור
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+🔧 PdfBookTab created: book=ביצה, pageNumber=26
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=ביצה, pageNumber=3
+🔧 PdfBookTab created: book=ביצה, pageNumber=26
+🔧 PdfBookTab created: book=ביצה, pageNumber=25
+🔧 PdfBookTab created: book=ביצה, pageNumber=26
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=ביצה, pageNumber=26
+🔧 PdfBookTab created: book=ביצה, pageNumber=26
+🔧 PdfBookTab created: book=ביצה, pageNumber=3
+🔧 PdfBookTab created: book=ביצה, pageNumber=3
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+00:06 +35: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_same_book_positions_test.dart: (tearDownAll)
+00:06 +35: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_split_tabs_test.dart
+00:08 +35: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_split_tabs_test.dart: (setUpAll)
+00:08 +35: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_split_tabs_test.dart: הלוך-ושוב טאב מפוצל נשמר ומשוחזר עם שתי החלוניות
+🔧 PdfBookTab created: book=א, pageNumber=1
+🔧 PdfBookTab created: book=ב, pageNumber=1
+🔧 PdfBookTab created: book=א, pageNumber=1
+🔧 PdfBookTab created: book=ב, pageNumber=1
+00:08 +36: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_split_tabs_test.dart: הלוך-ושוב חלונית מפרשי PDF נגזמת ואחותה נשארת ככרטיסייה
+🔧 PdfBookTab created: book=מקור, pageNumber=1
+🔧 PdfBookTab created: book=ספר, pageNumber=1
+🔧 PdfBookTab created: book=ספר, pageNumber=1
+00:08 +37: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_split_tabs_test.dart: מצב שנשמר בגרסה שתמכה בקינון פיצול מקונן עולה כפיצול אחד והשאר ככרטיסיות
+🔧 PdfBookTab created: book=א, pageNumber=1
+🔧 PdfBookTab created: book=ב, pageNumber=1
+🔧 PdfBookTab created: book=ג, pageNumber=1
+🔧 PdfBookTab created: book=א, pageNumber=1
+🔧 PdfBookTab created: book=ב, pageNumber=1
+🔧 PdfBookTab created: book=ג, pageNumber=1
+00:08 +38: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_split_tabs_test.dart: מצב שנשמר בגרסה שתמכה בקינון מפרשי PDF שישבו בעומק אינם שורדים את השחזור
+🔧 PdfBookTab created: book=מקור, pageNumber=1
+🔧 PdfBookTab created: book=א, pageNumber=1
+🔧 PdfBookTab created: book=ב, pageNumber=1
+🔧 PdfBookTab created: book=א, pageNumber=1
+🔧 PdfBookTab created: book=ב, pageNumber=1
+🔧 PdfBookTab created: book=מקור, pageNumber=1
+00:08 +39: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_split_tabs_test.dart: מצב שנשמר בגרסה שתמכה בקינון הכרטיסייה הפעילה נשארת אותה כרטיסייה אחרי פירוק הקינון
+🔧 PdfBookTab created: book=א, pageNumber=1
+🔧 PdfBookTab created: book=ב, pageNumber=1
+🔧 PdfBookTab created: book=ג, pageNumber=1
+🔧 PdfBookTab created: book=אחרון, pageNumber=1
+🔧 PdfBookTab created: book=א, pageNumber=1
+🔧 PdfBookTab created: book=ב, pageNumber=1
+🔧 PdfBookTab created: book=ג, pageNumber=1
+🔧 PdfBookTab created: book=אחרון, pageNumber=1
+00:08 +40: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_split_tabs_test.dart: מצב שנשמר בגרסה שתמכה בקינון אינדקס פעיל שחורג אחרי הגיזום נחסם לגבולות הרשימה
+🔧 PdfBookTab created: book=יחיד, pageNumber=1
+🔧 PdfBookTab created: book=יחיד, pageNumber=1
+00:08 +41: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_split_tabs_test.dart: (tearDownAll)
+00:08 +41: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart
+00:09 +41: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: (setUpAll)
+00:09 +41: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: preview shows unavailable books and only explicit import adds a workspace
+00:10 +42: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: catalog replacement refreshes the preview and needs a second explicit click
+🔧 PdfBookTab created: book=דפוס, pageNumber=3
+00:11 +43: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: catalog errors can be retried without importing automatically
+00:11 +44: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: write failure keeps the dialog and retry does not switch the active workspace
+00:11 +45: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: late catalog completion after dismissal does not update or import
+00:11 +46: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: saving prevents duplicate confirmation, escape and barrier dismissal
+00:11 +47: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: copy uses the captured values after the source tab changes
+00:11 +48: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: unsupported content cannot be copied and the exclusion count is visible
+00:11 +49: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: oversized encoded links keep copy disabled
+00:11 +50: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: copy errors stay in the captured window and remain retryable
+00:12 +51: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: share dialogs fit 360px at 1.3 scale: he/light
+00:12 +52: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: share dialogs fit 360px at 1.3 scale: he/dark
+00:12 +53: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: share dialogs fit 360px at 1.3 scale: he/white
+00:12 +54: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: share dialogs fit 360px at 1.3 scale: en/light
+00:12 +55: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: share dialogs fit 360px at 1.3 scale: en/dark
+00:12 +56: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: share dialogs fit 360px at 1.3 scale: en/white
+00:12 +57: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_dialog_test.dart: (tearDownAll)
+00:12 +57: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart
+00:14 +57: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: SQLite: pinned snapshot keeps split pane, index, zoom and independent copies
+🔧 PdfBookTab created: book=ימין, pageNumber=1
+🔧 PdfBookTab created: book=שמאל, pageNumber=1
+🔧 PdfBookTab created: book=קודם, pageNumber=1
+🔧 PdfBookTab created: book=קודם, pageNumber=1
+🔧 PdfBookTab created: book=ימין, pageNumber=1
+🔧 PdfBookTab created: book=שמאל, pageNumber=1
+🔧 PdfBookTab created: book=זמני, pageNumber=1
+🔧 PdfBookTab created: book=זמני, pageNumber=1
+🔧 PdfBookTab created: book=קודם, pageNumber=1
+🔧 PdfBookTab created: book=ימין, pageNumber=1
+🔧 PdfBookTab created: book=שמאל, pageNumber=1
+🔧 PdfBookTab created: book=קודם, pageNumber=1
+🔧 PdfBookTab created: book=ימין, pageNumber=1
+🔧 PdfBookTab created: book=שמאל, pageNumber=1
+00:14 +58: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: SQLite: אותו ספר בשני שולחנות שומר מיקום נפרד בכל מעבר (issue #2818)
+00:14 +59: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: SQLite: explicit snapshot save survives later departure; unpin restores normal stash
+🔧 PdfBookTab created: book=ישן, pageNumber=1
+🔧 PdfBookTab created: book=ישן, pageNumber=1
+🔧 PdfBookTab created: book=חדש, pageNumber=1
+🔧 PdfBookTab created: book=ישן, pageNumber=1
+🔧 PdfBookTab created: book=חדש, pageNumber=1
+🔧 PdfBookTab created: book=חדש, pageNumber=1
+🔧 PdfBookTab created: book=אחרי ביטול, pageNumber=1
+🔧 PdfBookTab created: book=אחרי ביטול, pageNumber=1
+🔧 PdfBookTab created: book=חדש, pageNumber=1
+🔧 PdfBookTab created: book=אחרי ביטול, pageNumber=1
+00:14 +60: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: SQLite: מצב השחזור של תוסף עובר הלוך-חזור בין שולחנות, גם אחרי שחרור הטאב שעזב
+00:14 +61: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: SQLite: moving out preserves source snapshot and moving into pinned appends
+🔧 PdfBookTab created: book=מקור, pageNumber=1
+🔧 PdfBookTab created: book=יעד, pageNumber=1
+🔧 PdfBookTab created: book=מקור, pageNumber=1
+🔧 PdfBookTab created: book=יעד, pageNumber=1
+🔧 PdfBookTab created: book=מועבר, pageNumber=1
+🔧 PdfBookTab created: book=מועבר, pageNumber=1
+🔧 PdfBookTab created: book=מקור, pageNumber=1
+🔧 PdfBookTab created: book=יעד, pageNumber=1
+🔧 PdfBookTab created: book=יעד, pageNumber=1
+🔧 PdfBookTab created: book=מקור, pageNumber=1
+🔧 PdfBookTab created: book=יעד, pageNumber=1
+🔧 PdfBookTab created: book=מועבר, pageNumber=1
+00:14 +62: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: SQLite: pin from a second connection is authoritative when the first leaves
+🔧 PdfBookTab created: book=שמירה, pageNumber=1
+🔧 PdfBookTab created: book=שמירה, pageNumber=1
+🔧 PdfBookTab created: book=שמירה, pageNumber=1
+🔧 PdfBookTab created: book=זמני, pageNumber=1
+🔧 PdfBookTab created: book=זמני, pageNumber=1
+🔧 PdfBookTab created: book=שמירה, pageNumber=1
+🔧 PdfBookTab created: book=שמירה, pageNumber=1
+00:14 +63: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: active workspace reload uses restored tabs: pinned=false, savedBooks=true
+🔧 PdfBookTab created: book=ספר שמור, pageNumber=1
+🔧 PdfBookTab created: book=ספר שמור, pageNumber=1
+🔧 PdfBookTab created: book=ספר שמור, pageNumber=1
+🔧 PdfBookTab created: book=ספר שמור, pageNumber=1
+DEBUG: החלפת כל הטאבים - 0 טאבים חדשים
+00:15 +64: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: active workspace reload uses restored tabs: pinned=false, savedBooks=false
+🔧 PdfBookTab created: book=ספר זמני, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=ספר זמני, pageNumber=1
+🔧 PdfBookTab created: book=ספר זמני, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+00:15 +65: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: active workspace reload uses restored tabs: pinned=true, savedBooks=true
+🔧 PdfBookTab created: book=ספר שמור, pageNumber=1
+🔧 PdfBookTab created: book=ספר שמור, pageNumber=1
+🔧 PdfBookTab created: book=ספר שמור, pageNumber=1
+🔧 PdfBookTab created: book=ספר שמור, pageNumber=1
+🔧 PdfBookTab created: book=ספר שמור, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+00:15 +66: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: active workspace reload uses restored tabs: pinned=true, savedBooks=false
+🔧 PdfBookTab created: book=ספר זמני, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=ספר זמני, pageNumber=1
+DEBUG: החלפת כל הטאבים - 0 טאבים חדשים
+00:15 +67: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: navigation waits for replacement and uses fresh remote snapshot
+🔧 PdfBookTab created: book=נוסף בחלון אחר, pageNumber=1
+🔧 PdfBookTab created: book=נוסף בחלון אחר, pageNumber=1
+🔧 PdfBookTab created: book=נוסף בחלון אחר, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+00:16 +68: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: save failure preserves live tabs, screen and dialog
+🔧 PdfBookTab created: book=חי, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=חי, pageNumber=1
+⚠️ UiSnack: navigatorKey.currentContext is null
+00:16 +69: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: target removed remotely does not navigate or close dialog
+🔧 PdfBookTab created: book=יעד, pageNumber=1
+🔧 PdfBookTab created: book=יעד, pageNumber=1
+🔧 PdfBookTab created: book=יעד, pageNumber=1
+🔧 PdfBookTab created: book=יעד, pageNumber=1
+⚠️ UiSnack: navigatorKey.currentContext is null
+00:16 +70: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: cancel unsaved changes leaves pinned snapshot and screen intact
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+DEBUG: החלפת כל הטאבים - 0 טאבים חדשים
+00:16 +71: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: confirmation saves fresh live tabs and pin state
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=נוסף בזמן האישור, pageNumber=1
+DEBUG: הוספת טאב חדש - נוסף בזמן האישור
+🔧 PdfBookTab created: book=נוסף בזמן האישור, pageNumber=1
+DEBUG: החלפת כל הטאבים - 0 טאבים חדשים
+🔧 PdfBookTab created: book=נוסף בזמן האישור, pageNumber=1
+00:16 +72: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: closing dialog during replacement ignores late navigation
+🔧 PdfBookTab created: book=קבוע, pageNumber=1
+🔧 PdfBookTab created: book=קבוע, pageNumber=1
+🔧 PdfBookTab created: book=קבוע, pageNumber=1
+🔧 PdfBookTab created: book=קבוע, pageNumber=1
+🔧 PdfBookTab created: book=קבוע, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+00:17 +73: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: multiple taps during replacement perform a single switch
+🔧 PdfBookTab created: book=יעד, pageNumber=1
+🔧 PdfBookTab created: book=יעד, pageNumber=1
+🔧 PdfBookTab created: book=יעד, pageNumber=1
+🔧 PdfBookTab created: book=יעד, pageNumber=1
+🔧 PdfBookTab created: book=יעד, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+00:17 +74: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: snapshot capture is disabled while a move waits behind another write: pinned=false
+🔧 PdfBookTab created: book=תמונה קבועה, pageNumber=1
+🔧 PdfBookTab created: book=מועבר, pageNumber=1
+🔧 PdfBookTab created: book=נשאר, pageNumber=1
+DEBUG: החלפת כל הטאבים - 2 טאבים חדשים
+🔧 PdfBookTab created: book=תמונה קבועה, pageNumber=1
+🔧 PdfBookTab created: book=תמונה קבועה, pageNumber=1
+🔧 PdfBookTab created: book=תמונה קבועה, pageNumber=1
+🔧 PdfBookTab created: book=נשאר, pageNumber=1
+🔧 PdfBookTab created: book=מועבר, pageNumber=1
+🔧 PdfBookTab created: book=תמונה קבועה, pageNumber=1
+🔧 PdfBookTab created: book=מועבר, pageNumber=1
+🔧 PdfBookTab created: book=נשאר, pageNumber=1
+🔧 PdfBookTab created: book=מועבר, pageNumber=1
+00:17 +75: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: snapshot capture is disabled while a move waits behind another write: pinned=true
+🔧 PdfBookTab created: book=תמונה קבועה, pageNumber=1
+🔧 PdfBookTab created: book=מועבר, pageNumber=1
+🔧 PdfBookTab created: book=נשאר, pageNumber=1
+DEBUG: החלפת כל הטאבים - 2 טאבים חדשים
+🔧 PdfBookTab created: book=תמונה קבועה, pageNumber=1
+🔧 PdfBookTab created: book=תמונה קבועה, pageNumber=1
+🔧 PdfBookTab created: book=תמונה קבועה, pageNumber=1
+🔧 PdfBookTab created: book=נשאר, pageNumber=1
+🔧 PdfBookTab created: book=מועבר, pageNumber=1
+🔧 PdfBookTab created: book=תמונה קבועה, pageNumber=1
+🔧 PdfBookTab created: book=מועבר, pageNumber=1
+🔧 PdfBookTab created: book=תמונה קבועה, pageNumber=1
+🔧 PdfBookTab created: book=מועבר, pageNumber=1
+00:17 +76: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: an external switch disables capture while live tabs and workspace id differ
+🔧 PdfBookTab created: book=קבוע, pageNumber=1
+🔧 PdfBookTab created: book=טאבי יעד, pageNumber=1
+🔧 PdfBookTab created: book=חי, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=קבוע, pageNumber=1
+🔧 PdfBookTab created: book=טאבי יעד, pageNumber=1
+🔧 PdfBookTab created: book=קבוע, pageNumber=1
+🔧 PdfBookTab created: book=טאבי יעד, pageNumber=1
+🔧 PdfBookTab created: book=חי, pageNumber=1
+🔧 PdfBookTab created: book=קבוע, pageNumber=1
+🔧 PdfBookTab created: book=טאבי יעד, pageNumber=1
+🔧 PdfBookTab created: book=טאבי יעד, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=קבוע, pageNumber=1
+🔧 PdfBookTab created: book=טאבי יעד, pageNumber=1
+00:17 +77: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switch_integration_test.dart: (tearDownAll)
+00:17 +77: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switcher_dialog_test.dart
+00:19 +77: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switcher_dialog_test.dart: שמירת פוקוס מקלדת בשינוי שם שולחן עבודה מצב העריכה שורד rebuild של ה-viewport (פתיחת מקלדת וירטואלית)
+00:20 +78: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switcher_dialog_test.dart: שמירת פוקוס מקלדת בשינוי שם שולחן עבודה שמירת השם שולחת RenameWorkspace לבלוק
+00:20 +79: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switcher_dialog_test.dart: Enter אחרי שמירת השם פותח את השולחן (issue #2728), שמירה ב-Enter
+00:20 +80: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switcher_dialog_test.dart: Enter אחרי שמירת השם פותח את השולחן (issue #2728), שמירה בכפתור
+00:20 +81: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switcher_dialog_test.dart: גודל הבורר (#3627) בחלון 1366x768 שישה אריחים שלמים, בשלוש עמודות
+00:20 +82: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switcher_dialog_test.dart: חיפוש בבורר (#2841) שדה החיפוש מוצג תמיד, גם בשולחן אחד (#2841)
+00:21 +83: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switcher_dialog_test.dart: חיפוש בבורר (#2841) סינון לפי שם בלי ניקוד, ואריח "חדש" נשאר
+00:21 +84: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switcher_dialog_test.dart: שינוי שם בזמן סינון נשאר עם השולחן שלו כשהסינון משתנה
+00:21 +85: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switcher_dialog_test.dart: כרטיס שולחן העבודה פח בשורת השם: מושבת בשולחן הפעיל, ואין X בפינה
+00:21 +86: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switcher_dialog_test.dart: כרטיס שולחן העבודה הפעיל במסגרת הבחירה, ורק התצוגה המקדימה שלו בצבע "נבחר"
+00:21 +87: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switcher_dialog_test.dart: תצוגת הכרטיסיות של שולחן העבודה הפעיל sharing the active workspace captures live tabs, pinned=false
+00:22 +88: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switcher_dialog_test.dart: תצוגת הכרטיסיות של שולחן העבודה הפעיל sharing the active workspace captures live tabs, pinned=true
+00:22 +89: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switcher_dialog_test.dart: תצוגת הכרטיסיות של שולחן העבודה הפעיל שולחן חדש ופעיל מציג את הכרטיסיות הפתוחות בו לפני שעוזבים אותו (issue #1984)
+00:22 +90: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_switcher_dialog_test.dart: (tearDownAll)
+00:22 +90: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/active_pane_chain_test.dart
+00:23 +90: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/active_pane_chain_test.dart: החלונית השמאלית שנבחרה חוזרת אחרי מעבר הלוך-ושוב
+🔧 PdfBookTab created: book=ימין, pageNumber=1
+🔧 PdfBookTab created: book=שמאל, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=ימין, pageNumber=1
+🔧 PdfBookTab created: book=שמאל, pageNumber=1
+DEBUG: החלפת כל הטאבים - 0 טאבים חדשים
+🔧 PdfBookTab created: book=ימין, pageNumber=1
+🔧 PdfBookTab created: book=שמאל, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+00:23 +91: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/active_pane_chain_test.dart: החלונית הימנית שנבחרה חוזרת — והיא גם panes.first
+🔧 PdfBookTab created: book=ימין, pageNumber=1
+🔧 PdfBookTab created: book=שמאל, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=ימין, pageNumber=1
+🔧 PdfBookTab created: book=שמאל, pageNumber=1
+DEBUG: החלפת כל הטאבים - 0 טאבים חדשים
+🔧 PdfBookTab created: book=ימין, pageNumber=1
+🔧 PdfBookTab created: book=שמאל, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+00:23 +92: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/active_pane_chain_test.dart: טאב שאינו מפוצל — אין צד לשמור, ואין קריסה בשחזור
+🔧 PdfBookTab created: book=בודד, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+🔧 PdfBookTab created: book=אחר, pageNumber=1
+DEBUG: החלפת כל הטאבים - 1 טאבים חדשים
+00:23 +93: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/active_pane_chain_test.dart: מעבר בין שני שולחנות ריקים מסתיים ואינו תוקע מעברים הבאים
+🔧 PdfBookTab created: book=זמני, pageNumber=1
+DEBUG: הוספת טאב חדש - זמני
+🔧 PdfBookTab created: book=זמני, pageNumber=1
+DEBUG: החלפת כל הטאבים - 0 טאבים חדשים
+DEBUG: החלפת כל הטאבים - 0 טאבים חדשים
+00:23 +94: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/active_pane_chain_test.dart: (tearDownAll)
+00:23 +94: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_import_test.dart
+00:25 +94: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_import_test.dart: import creates a workspace without replacing active tabs or switching
+🔧 PdfBookTab created: book=דפוס, pageNumber=3
+🔧 PdfBookTab created: book=דפוס, pageNumber=3
+00:25 +95: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_import_test.dart: duplicate references create independent tabs and history identities
+00:25 +96: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_import_test.dart: only previewed available occurrences are added and selection remaps
+00:25 +97: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_import_test.dart: a new catalog identity requires another preview before creation
+00:25 +98: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_import_test.dart: catalog replacement while the write is queued prevents publication
+🔧 PdfBookTab created: book=דפוס, pageNumber=3
+00:25 +99: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_import_test.dart: the workspace name uses the current shared list at mutation time
+🔧 PdfBookTab created: book=דפוס, pageNumber=3
+00:25 +100: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_import_test.dart: an unavailable selected identity aborts the whole requested import
+00:25 +101: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_import_test.dart: a write failure preserves the existing workspace and reports failure
+🔧 PdfBookTab created: book=דפוס, pageNumber=3
+00:25 +102: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_import_test.dart: closing the owner during catalog loading cancels the queued import
+00:25 +103: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_import_test.dart: closing while the import write is queued cancels before publication
+🔧 PdfBookTab created: book=דפוס, pageNumber=3
+00:25 +104: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_import_test.dart: (tearDownAll)
+00:25 +104: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart
+00:26 +104: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: round trip preserves Unicode, order, kinds and physical positions
+00:26 +105: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: router returns a preview action and keeps existing book routes
+00:26 +106: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects unknown version without partial decoding
+00:26 +107: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects non-integer version without partial decoding
+00:26 +108: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects empty name without partial decoding
+00:26 +109: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects oversized name without partial decoding
+00:26 +110: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects unknown root state without partial decoding
+00:26 +111: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects empty books without partial decoding
+00:26 +112: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects out-of-range selection without partial decoding
+00:26 +113: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects negative selection without partial decoding
+00:26 +114: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects non-integer selection without partial decoding
+00:26 +115: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects too many references without partial decoding
+00:26 +116: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects book local path
+00:26 +117: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects book foreign source
+00:26 +118: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects book unknown kind
+00:26 +119: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects book negative id
+00:26 +120: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects book non-integer id
+00:26 +121: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects book negative source line
+00:26 +122: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects book oversized position
+00:26 +123: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects book empty title
+00:26 +124: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects book oversized title
+00:26 +125: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: PDF page zero is invalid while source line zero is valid
+00:26 +126: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects malformed data, invalid UTF-8 and excessive input before use
+00:26 +127: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: rejects extra or duplicate query fields, fragments and authority
+00:26 +128: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: copies the input list and preserves repeated references
+00:26 +129: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: encoded size is enforced without silently truncating the workspace
+00:26 +130: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_link_test.dart: (tearDownAll)
+00:26 +130: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_metadata_test.dart
+00:28 +130: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_metadata_test.dart: זהות השולחן שייכת למשבצת ונקראת בלי סשן מלא
+00:28 +131: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_metadata_test.dart: מזהה לא קיים חוזר לשולחן הראשון או ל-null ברשימה ריקה
+00:28 +132: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/workspace_metadata_test.dart: (tearDownAll)
+00:28 +132: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_capture_test.dart
+00:29 +132: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_capture_test.dart: capture freezes PDF position and sends no path, search or tab state
+🔧 PdfBookTab created: book=דפוס, pageNumber=12
+00:29 +133: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_capture_test.dart: split leaves keep order and remap the active pane to its reference
+🔧 PdfBookTab created: book=דפוס, pageNumber=2
+00:29 +134: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_capture_test.dart: unsupported tabs are counted and do not leak their serialized data
+00:29 +135: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_capture_test.dart: an unsupported active pane selects the nearest preceding reference
+00:29 +136: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_capture_test.dart: an empty or wholly unsupported workspace has no shareable link
+00:29 +137: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_capture_test.dart: catalog resolution requires the entire official identity
+00:29 +138: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_capture_test.dart: ambiguous identity, alternate text and external catalogs are rejected
+00:29 +139: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_capture_test.dart: PDF and text with the same ID and title remain distinct
+00:29 +140: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_capture_test.dart: two repeated references own independent tabs and history identities
+00:29 +141: /workspace/scratch/dae21e8d5432/worker-b-4165/test/workspaces/shared_workspace_capture_test.dart: (tearDownAll)
+00:29 +141: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart
+00:31 +141: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<target> פותחת לוח שנה דרך alias
+00:32 +142: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<target> aliases של כלים מובנים נוספים
+00:32 +143: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<target> aliases של מסכים עליונים
+00:32 +144: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<target> escape hatch של tool/<id> עובר את המזהה כפי שהוא
+00:32 +145: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<target> שמות פעולה אינם רגישים לאותיות גדולות/קטנות
+00:32 +146: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<target> דוחה סכמה שאינה otzaria
+00:32 +147: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<target> דוחה host לא נתמך
+00:32 +148: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<target> דוחה target לא מוכר
+00:32 +149: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<target> דוחה otzaria://open ללא target
+00:32 +150: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<target> דוחה tool/ עם מזהה ריק
+00:32 +151: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/plugin/<id> פותחת תוסף לפי מזהה כפי שהוא
+00:32 +152: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/plugin/<id> המילה plugin אינה רגישה לאותיות גדולות/קטנות
+00:32 +153: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/plugin/<id> המזהה נשמר עם אותיות גדולות/קטנות מקוריות
+00:32 +154: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/plugin/<id> דוחה plugin/ עם מזהה ריק
+00:32 +155: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/tab/<index> מחזיר SwitchToTabAction עם המיקום שנדרש
+00:32 +156: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/tab/<index> מיקום 0 תקף
+00:32 +157: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/tab/<index> המילה tab אינה רגישה לאותיות גדולות/קטנות
+00:32 +158: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/tab/<index> דוחה מיקום שלילי
+00:32 +159: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/tab/<index> דוחה מיקום לא-מספרי
+00:32 +160: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> פותחת ספר לפי מזהה DB
+00:32 +161: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> source=user מזהה ספר משתמש
+00:32 +162: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> source לא מוכר נדחה
+00:32 +163: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> source=db:<slug> מזהה ספר ממסד מצורף
+00:32 +164: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> source=db עם slug לא חוקי נדחה
+00:32 +165: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> מפענח index ו-q בפתיחת ספר
+00:32 +166: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> מפענח m= בפתיחת ספר עם index
+00:32 +167: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> m= ריק מתעלם
+00:32 +168: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> m גובר על q: q מתעלם כש-m קיים (priority m > q)
+00:32 +169: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> index שלילי או לא מספרי מתעלם
+00:32 +170: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> q ריק מתעלם
+00:32 +171: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> דוחה book/ עם מזהה לא מספרי
+00:32 +172: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> דוחה book/ עם מזהה ריק
+00:32 +173: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> דוחה book/ עם מזהה אפס או שלילי
+00:32 +174: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter kitveihakodeshapp://book/<id> ממיר לקישור ספר של אוצריא
+00:32 +175: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter kitveihakodeshapp://book/<id> שומר את index
+00:32 +176: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter kitveihakodeshapp://book/<id> index אפס תקין
+00:32 +177: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter kitveihakodeshapp://book/<id> parseUri פותח את הספר במיקום המבוקש
+00:32 +178: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter kitveihakodeshapp://book/<id> סכמה ו-host אינם רגישים לאותיות
+00:32 +179: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter kitveihakodeshapp://book/<id> בלי index פותח את הספר בלי מיקום
+00:32 +180: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter kitveihakodeshapp://book/<id> index לא מספרי או שלילי נשמט והספר נפתח
+00:32 +181: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter kitveihakodeshapp://book/<id> אחוזי-קידוד שאינם UTF-8 לא זורקים
+00:32 +182: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter kitveihakodeshapp://book/<id> פרמטרים לא מוכרים אינם מועברים הלאה
+00:32 +183: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter kitveihakodeshapp://book/<id> מזהה לא תקין נדחה
+00:32 +184: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter kitveihakodeshapp://book/<id> host אחר נדחה
+00:32 +185: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter kitveihakodeshapp://book/<id> סכמה זרה נדחית
+00:32 +186: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter kitveihakodeshapp://book/<id> הטקסט המודבק מזוהה כקישור גם עם רווחים ואותיות גדולות
+00:32 +187: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter kitveihakodeshapp://book/<id> טקסט שאינו קישור נתמך אינו מזוהה
+00:32 +188: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/pdf/<id> פותחת ספר PDF לפי מזהה DB
+00:32 +189: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/pdf/<id> source=user מזהה ספר PDF אישי
+00:32 +190: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/pdf/<id> source=db:<slug> מזהה PDF ממסד מצורף
+00:32 +191: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/pdf/<id> מפענח index כעמוד התחלתי (1-based)
+00:32 +192: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/pdf/<id> index=1 נשמר (PDF הוא 1-based)
+00:32 +193: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/pdf/<id> index=0 מתעלם (לא חוקי ב-PDF)
+00:32 +194: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/pdf/<id> index שלילי מתעלם
+00:32 +195: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/pdf/<id> index לא מספרי מתעלם
+00:32 +196: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/pdf/<id> שם פעולה אינו רגיש לאותיות גדולות/קטנות
+00:32 +197: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/pdf/<id> דוחה pdf/ עם מזהה לא מספרי
+00:32 +198: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/pdf/<id> דוחה pdf/ עם מזהה ריק
+00:32 +199: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/pdf/<id> דוחה pdf/ עם מזהה אפס או שלילי
+00:32 +200: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/detection עם q — מחזיר RunDetectionAction עם הקוורי
+00:32 +201: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/detection שם פעולה אינו רגיש לאותיות גדולות/קטנות
+00:32 +202: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/detection ללא q — מחזיר null (אין טעם לפתוח דיאלוג ריק)
+00:32 +203: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/detection q ריק — מחזיר null
+00:32 +204: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/detection q עם רווחים בלבד — מחזיר null
+00:32 +205: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/detection q מפוענח נכון מ-URL encoding
+00:32 +206: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/search ללא q — פתיחת המסך בלבד
+00:32 +207: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/search עם q — מחזיר RunSearchAction עם הקוורי
+00:32 +208: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/search mode=fuzzy — מחזיר SearchMode.fuzzy
+00:32 +209: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/search mode=exact — מחזיר SearchMode.exact
+00:32 +210: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/search mode=advanced — מחזיר SearchMode.advanced
+00:32 +211: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/search mode=smart — חיפוש חכם, בלי מצב מילולי
+00:32 +212: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/search mode אינו רגיש לאותיות גדולות/קטנות
+00:32 +213: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/search mode לא מוכר או ריק — mode=null (ברירת מחדל)
+00:32 +214: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/search mode ללא q — נופל חזרה לפתיחת המסך בלבד
+00:32 +215: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/search q מקודד Windows-1255 (מאקרו/VBA ישן) — הקוורי מפוענח לעברית
+00:32 +216: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/search q בקידוד Windows-1255 עם רווח כ-+ ועם mode
+00:32 +217: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/search q בעברית גולמית לא מקודדת — עובר כמו שהוא
+00:32 +218: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/search q ריק/רווחים — נופל חזרה לפתיחת המסך בלבד
+00:32 +219: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — select param ?index=5&select sets selectLine
+00:32 +220: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — select param ?index=0&select= counts, like ?mark=
+00:32 +221: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — select param ?select without an index is ignored
+00:32 +222: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — select param a link without the flag does not select
+00:32 +223: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params ?mark ללא index — markSection=true, index=null
+00:32 +224: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params ?mark= (ערך ריק) — markSection=true
+00:32 +225: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params ?index=5&mark — markSection=true, index=5
+00:32 +226: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params ?mark&q=תורה — mark גובר, q מתעלם (priority mark > q)
+00:32 +227: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params URI של PDF עם mark — OpenPdfBookAction ללא שדות mark
+00:32 +228: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params ?m=בראשית — markText=בראשית
+00:32 +229: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params ?m= (ריק) — markText=null
+00:32 +230: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params ?m=%20%20 (רווחים) — markText=null
+00:32 +231: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params ?m=בראשית&q=תורה — m גובר, q מתעלם (priority m > q)
+00:32 +232: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params ?mark=&q=ייעלם — mark עם ערך ריק עדיין גובר על q
+00:32 +233: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params ?q=תורה לבד — q נשמר כשאין mark/m
+00:32 +234: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params hasExplicitPosition false כש-URI חשוף (ללא index/mark/m/q)
+00:32 +235: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params hasExplicitPosition false כש-URI עם q בלבד (q לא מיקום)
+00:32 +236: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params hasExplicitPosition true כש-URI עם ?index= מפורש
+00:32 +237: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params hasExplicitPosition true כש-URI עם ?mark
+00:32 +238: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params hasExplicitPosition true כש-URI עם ?m=
+00:32 +239: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params hasExplicitPosition PDF: false כש-URI חשוף
+00:32 +240: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params hasExplicitPosition PDF: true כש-URI עם ?index= מפורש
+00:32 +241: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params ?mark&m=בראשית — markSection=true ו-markText=בראשית
+00:32 +242: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params ללא mark ו-m — ברירת מחדל markSection=false, markText=null
+00:32 +243: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params Property 1: mark שומר index
+00:32 +244: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params Property 2: m param decoded correctly
+00:32 +245: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params Property 3: blank m is ignored
+00:32 +246: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params Property 4: mark גובר על q (priority enforced)
+00:32 +247: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/book/<id> — mark params Property 5: default behavior unchanged
+00:32 +248: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install מחזיר InstallPluginAction עבור קישור תקין
+00:32 +249: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install מעביר flag overwrite
+00:32 +250: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install דוחה plugin/install ללא url
+00:32 +251: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install-local מחזיר InstallLocalPluginAction עבור נתיב מקודד
+00:32 +252: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install-local דוחה install-local ללא path
+00:32 +253: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install-local דוחה install-local עם path ריק
+00:32 +254: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install-local דוחה נתיב ללא סיומת .otzplugin
+00:32 +255: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install-local דוחה נתיב UNC (מונע דליפת אישורי SMB)
+00:32 +256: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install-local נתיב שנדחה מדווח עם הנתיב שהתקבל והסיבה
+00:32 +257: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install-local דוחה נתיב התקן (\\.\ ו-\\?\)
+00:32 +258: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install-local דוחה נתיב UNC בלוכסנים קדמיים (//host)
+00:32 +259: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install-local מקבל סיומת .otzplugin ללא תלות באותיות גדולות/קטנות
+00:32 +260: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install-local מקבל נתיב POSIX מוחלט בפלטפורמת POSIX
+00:32 +261: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install-local נתיב Windows נדחה בפלטפורמת POSIX (שם הוא יחסי)
+00:32 +262: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install-local נתיב POSIX נדחה ב-Windows (root-relative, לא מוחלט)
+00:32 +263: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter plugin/install-local דוחה נתיב יחסי
+00:32 +264: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter aliases חדשים לכלים מובנים shamor_zachor → builtin.shamor_zachor
+00:32 +265: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter aliases חדשים לכלים מובנים measurements → builtin.measurements
+00:32 +266: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter aliases חדשים לכלים מובנים aramaic_dictionary → builtin.aramaic_dictionary
+00:32 +267: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter aliases חדשים לכלים מובנים acronyms_dictionary → builtin.acronyms_dictionary
+00:32 +268: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter aliases חדשים לכלים מובנים aliases אינם רגישים לאותיות גדולות/קטנות
+00:32 +269: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/history מחזיר OpenHistoryAction
+00:32 +270: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/history אינו רגיש לאותיות גדולות/קטנות
+00:32 +271: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/bookmarks מחזיר OpenBookmarksAction
+00:32 +272: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/bookmarks אינו רגיש לאותיות גדולות/קטנות
+00:32 +273: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/settings ללא sub-tab — מחזיר OpenSettingsTabAction עם tab=null
+00:32 +274: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/settings settings/design
+00:32 +275: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/settings settings/text
+00:32 +276: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/settings settings/library
+00:32 +277: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/settings settings/tools
+00:32 +278: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/settings settings/shortcuts
+00:32 +279: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/settings settings/system
+00:32 +280: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/settings settings/about
+00:32 +281: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/settings settings/<לשונית לא מוכרת> — מחזיר null
+00:32 +282: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/settings שמות sub-tab אינם רגישים לאותיות גדולות/קטנות
+00:32 +283: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/detection ללא q (detection ריק) ללא q — מחזיר RunDetectionAction עם query ריק
+00:32 +284: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/detection ללא q (detection ריק) q ריק — מחזיר RunDetectionAction עם query ריק
+00:32 +285: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/detection ללא q (detection ריק) daily כבר לא alias — מחזיר null
+00:32 +286: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/inspection מחזיר OpenInspectionAction
+00:32 +287: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/inspection אינו רגיש לאותיות גדולות/קטנות
+00:32 +288: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/sdk מחזיר OpenSdkAction
+00:32 +289: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/sdk אינו רגיש לאותיות גדולות/קטנות
+00:32 +290: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/daily_page daily_page → OpenDailyPageAction
+00:32 +291: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/daily_page אינו רגיש לאותיות גדולות/קטנות
+00:32 +292: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/report report → OpenAppReportAction
+00:32 +293: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/report אינו רגיש לאותיות גדולות/קטנות
+00:32 +294: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/report נתיב עמוק מתעלם
+00:32 +295: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/reports reports → OpenReportsManagementAction, שונה מ-report
+00:32 +296: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/reports אינו רגיש לאותיות גדולות/קטנות, ונתיב עמוק מתעלם
+00:32 +297: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/donate donate ו-nedarim → OpenDonationAction
+00:32 +298: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/donate נתיב עמוק מתעלם
+00:32 +299: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי biographies opens an exact entry ID ahead of a name query
+00:32 +300: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי biographies → builtin.biographies
+00:32 +301: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי tikkun_korim → builtin.tikkun_korim
+00:32 +302: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי biographies?q= מצרף את הטקסט, מקוצץ
+00:32 +303: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי acronyms_dictionary?q= מצרף את הטקסט, מקוצץ
+00:32 +304: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי aramaic_dictionary?q= מצרף את הטקסט, מקוצץ
+00:32 +305: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי gematria?q= מצרף את הטקסט, מקוצץ
+00:32 +306: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי tool/<id>?q= מצרף את הטקסט לכלי שתומך בו
+00:32 +307: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי q= לכלי שאינו תומך בו — מתעלם, הכלי עדיין נפתח
+00:32 +308: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי q= ריק או רווחים בלבד — מתעלם
+00:32 +309: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי from=hebrew הופך את כיוון המילון הארמי
+00:32 +310: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי from=aramaic, ערך לא מוכר או חסר — מארמית לעברית
+00:32 +311: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי from=hebrew בכלי אחר מתעלם
+00:32 +312: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי tool/builtin.aramaic_dictionary מקבל גם from=
+00:32 +313: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי from= אינו רגיש לאותיות גדולות/קטנות
+00:32 +314: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter open/<tool>?q= — חיפוש מיידי בכלי q= בקידוד Windows-1255 מפוענח
+00:32 +315: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter library/reindex reindex → ReindexLibraryAction
+00:32 +316: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter library/reindex אינו רגיש לאותיות גדולות/קטנות
+00:32 +317: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter library/reindex נתיב לא מוכר תחת library — מוחזר null
+00:32 +318: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter window/new new → OpenNewWindowAction
+00:32 +319: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter window/new אינו רגיש לאותיות גדולות/קטנות
+00:32 +320: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter window/new נתיב לא מוכר תחת window — מוחזר null
+00:32 +321: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter info/<topic> כל הנושאים מפוענחים ל-ShowInfoAction
+00:32 +322: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter info/<topic> otzaria://info ללא נתיב שווה ל-all
+00:32 +323: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter info/<topic> ברירת המחדל של limit
+00:32 +324: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter info/<topic> limit תקין נשמר
+00:32 +325: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter info/<topic> limit נחתך לתקרה
+00:32 +326: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter info/<topic> limit לא חוקי נופל לברירת המחדל
+00:32 +327: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter info/<topic> ברירת המחדל של files
+00:32 +328: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter info/<topic> files תקין נשמר, ו-0 הוא ערך משמעותי
+00:32 +329: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter info/<topic> files נחתך לתקרה
+00:32 +330: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter info/<topic> files לא חוקי נופל לברירת המחדל
+00:32 +331: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter info/<topic> aliases של נושאים
+00:32 +332: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter info/<topic> אינו רגיש לאותיות גדולות/קטנות
+00:32 +333: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter info/<topic> נושא לא מוכר או נתיב מרובה — null
+00:32 +334: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: ExternalUriRouter כל קישור פנימי קבוע ב-lib מזוהה בנתב (issue #2029)
+00:32 +335: /workspace/scratch/dae21e8d5432/worker-b-4165/test/core/external_uri_router_test.dart: (tearDownAll)
+00:32 +335: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/chrome_literals_l10n_test.dart
+00:34 +335: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/chrome_literals_l10n_test.dart: בעברית הטקסט זהה למקור, ובאנגלית יש תרגום
+00:34 +336: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/chrome_literals_l10n_test.dart: הודעת השגיאה עם ערך: זהה בעברית, מתורגמת באנגלית
+00:34 +337: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/chrome_literals_l10n_test.dart: כפתור חלונית הניווט מתורגם לפי שפת הממשק
+00:35 +338: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/chrome_literals_l10n_test.dart: הודעות התיקיות האישיות בקטלוג זהות לנוסח הקודם
+00:35 +339: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/chrome_literals_l10n_test.dart: (tearDownAll)
+00:35 +339: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_initstate_test.dart
+00:36 +339: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_initstate_test.dart: אין רישום תלות ב-InheritedWidget בקטע הסינכרוני שנקרא מ-initState
+00:36 +340: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_initstate_test.dart: (tearDownAll)
+00:36 +340: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_screen_language_test.dart
+00:38 +340: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_screen_language_test.dart: (setUpAll)
+00:38 +340: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_screen_language_test.dart: MySettingsScreen — שפת ההגדרות עברית — לשוניות בעברית והמסך RTL (variant: TargetPlatform.windows)
+00:39 +341: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_screen_language_test.dart: MySettingsScreen — שפת ההגדרות אנגלית — לשוניות באנגלית והמסך LTR (variant: TargetPlatform.windows)
+00:40 +342: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_screen_language_test.dart: MySettingsScreen — שפת ההגדרות אנגלית — העץ שמחוץ למסך ההגדרות נשאר RTL
+00:40 +343: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_screen_language_test.dart: MySettingsScreen — שפת ההגדרות אנגלית — תוכן לשונית מראה מתורגם
+00:40 +344: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_screen_language_test.dart: MySettingsScreen — שפת ההגדרות הבורר סגור מציג את השפה הנבחרת בלבד
+00:40 +345: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_screen_language_test.dart: MySettingsScreen — שפת ההגדרות פתיחת הבורר מציגה אוטומטי וכל שפה נתמכת בשמה שלה
+00:41 +346: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_screen_language_test.dart: MySettingsScreen — שפת ההגדרות בחירה בתפריט משדרת את קוד השפה שנבחר
+00:41 +347: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_screen_language_test.dart: MySettingsScreen — שפת ההגדרות אוטומטי — מערכת בעברית מציגה הגדרות בעברית ו-RTL
+00:41 +348: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_screen_language_test.dart: MySettingsScreen — שפת ההגדרות אוטומטי — מערכת באנגלית מציגה הגדרות באנגלית ו-LTR
+00:42 +349: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_screen_language_test.dart: MySettingsScreen — שפת ההגדרות אוטומטי — שפת מערכת שאינה עברית נופלת לאנגלית
+00:42 +350: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_screen_language_test.dart: MySettingsScreen — שפת ההגדרות בחירה מפורשת גוברת על שפת המערכת
+00:42 +351: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_screen_language_test.dart: (tearDownAll)
+00:42 +351: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart
+00:45 +351: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: SettingsLanguage עברית היא שפת המקור ולכן אין לה קטלוג
+00:45 +352: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: SettingsLanguage לכל שפה שאינה המקור יש קטלוג
+00:45 +353: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: SettingsLanguage כל קטלוג מתאים לשפה מוכרת
+00:45 +354: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: SettingsLanguage כיווני הכתיבה מוגדרים נכון
+00:45 +355: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: SettingsLanguage קוד שמור מתורגם לשפה; ערך חסר או לא מוכר מחזיר null
+00:45 +356: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: resolveSettingsLanguage ברירת המחדל היא זיהוי אוטומטי
+00:45 +357: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: resolveSettingsLanguage בחירה מפורשת גוברת על שפת המערכת
+00:45 +358: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: resolveSettingsLanguage אוטומטי: מערכת בעברית מניבה עברית
+00:45 +359: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: resolveSettingsLanguage אוטומטי: הקוד הישן iw מזוהה גם הוא כעברית
+00:45 +360: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: resolveSettingsLanguage אוטומטי: שפה שאינה נתמכת נופלת לאנגלית
+00:45 +361: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: resolveSettingsLanguage קוד שנשמר בגרסה קודמת ואינו מוכר נופל לזיהוי אוטומטי
+00:45 +362: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: pluginLocalePayload (plugin.boot / app.getLocale) עברית: locale נשאר he-IL לתאימות, עם קוד שפה וכיוון
+00:45 +363: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: pluginLocalePayload (plugin.boot / app.getLocale) אנגלית: locale הוא קוד השפה הנקי וכיוון ltr
+00:45 +364: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: pluginLocalePayload (plugin.boot / app.getLocale) זיהוי אוטומטי עוקב אחרי שפת המערכת
+00:45 +365: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: pluginLocalePayload (plugin.boot / app.getLocale) קוד לא מוכר נופל לזיהוי אוטומטי (לא לעברית קבועה)
+00:45 +366: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: pluginLocalePayload (plugin.boot / app.getLocale) המטען מכיל בדיוק את שלושת השדות שהתוספים מצפים להם
+00:45 +367: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: resolveSettingsText במצב עברית מוחזר המקור, גם כשיש תרגום
+00:45 +368: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: resolveSettingsText במצב אנגלית מוחזר התרגום
+00:45 +369: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: resolveSettingsText הקשר מפריד בין תרגומים של אותה מחרוזת
+00:45 +370: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: resolveSettingsText מפתח חסר נופל למקור העברי במקום להיעלם
+00:45 +371: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: resolveSettingsText הקשר שאינו בקטלוג נופל למפתח ללא ההקשר
+00:45 +372: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: resolveSettingsText placeholders מוחלפים בשתי השפות
+00:45 +373: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: ולידציית הקטלוג מפתח כפול נכשל
+00:45 +374: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: ולידציית הקטלוג placeholder חסר בתרגום נכשל
+00:45 +375: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: ולידציית הקטלוג placeholder עודף בתרגום נכשל
+00:45 +376: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: ולידציית הקטלוג מטא-דאטה של ARB אינה נכנסת לקטלוג
+00:45 +377: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: סנכרון בין הקוד לקטלוג הסורק מוצא קריאות בפועל
+00:45 +378: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: סנכרון בין הקוד לקטלוג [en] לכל מפתח בקוד יש תרגום
+00:45 +379: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: סנכרון בין הקוד לקטלוג [en] אין בקטלוג תרגום שאינו בשימוש
+00:46 +380: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: סנכרון בין הקוד לקטלוג הקובץ המחולל מסונכרן עם קובצי ה-ARB
+00:46 +381: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: סנכרון בין הקוד לקטלוג הקובץ המחולל פטור מ-dart format
+00:46 +382: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: סנכרון בין הקוד לקטלוג שפת המקור אינה מקבלת קובץ ARB
+00:46 +383: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: ריבוי קטלוגים כל קובץ settings_<code>.arb נאסף לפי קוד השפה שבשמו
+00:46 +384: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: ריבוי קטלוגים שפה חדשה נכנסת לקובץ המחולל בלי שינוי קוד
+00:46 +385: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: ריבוי קטלוגים קטלוג לשפת המקור נדחה — הטקסט בקוד הוא המפתח
+00:46 +386: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: ריבוי קטלוגים שגיאה בקטלוג אחד מזהה את הקובץ הפוגע
+00:46 +387: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: הסורק מחבר מחרוזות סמוכות כפי ש-Dart מחבר אותן
+00:46 +388: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: הסורק תופס את שני הענפים של ביטוי תנאי
+00:46 +389: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: הסורק אפוסטרוף בהערה עברית אינו בולע את הקוד שאחריה
+00:46 +390: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: הסורק הקשר נצמד למפתח ואינו נספר כמפתח בפני עצמו
+00:46 +391: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_l10n_test.dart: (tearDownAll)
+00:46 +391: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart
+00:48 +391: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: report compatibility messages passed through variables are translated
+00:48 +392: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: תוויות מטבלאות נתונים [about_settings_data.dart] "מהדירים שההדירו 10 ספרים ומעלה"
+00:48 +393: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: תוויות מטבלאות נתונים [about_settings_data.dart] "מהדירים שההדירו בין 5 ל-10 ספרים"
+00:48 +394: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: תוויות מטבלאות נתונים [about_settings_data.dart] "מקור חלק גדול מהספרים בספריית אוצריא נלקח מהפרויקט המדהים של ספריא ושל עמותת דיקטה, שבאמצעותו נוספו חלק ניכר מהספרים."
+00:48 +395: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: תוויות מטבלאות נתונים [about_settings_data.dart] "כמו כן נוספו ספרים חשובים רבים מהפרויקטים הבאים:"
+00:48 +396: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: תוויות מטבלאות נתונים שם מצב החיפוש הסמנטי ונוסח ההסכמה
+00:48 +397: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: תוויות מטבלאות נתונים הודעות הכשל של נתוני החיפוש הסמנטי
+00:48 +398: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: תוויות מטבלאות נתונים תוויות שלבי ההורדה של החיפוש הסמנטי
+00:48 +399: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: תוויות מטבלאות נתונים שמות צבעי הבסיס
+00:48 +400: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: מסכי הספרייה, החיפוש והכלים (issue #1101) תיאורי כפתורי חזרה וקדימה בקורא ובספרייה
+00:48 +401: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: מסכי הספרייה, החיפוש והכלים (issue #1101) תיאורי כפתור עדכון הספרייה
+00:48 +402: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: מסכי הספרייה, החיפוש והכלים (issue #1101) הסברי אפשרויות המילה בחיפוש המתקדם
+00:48 +403: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: מסכי הספרייה, החיפוש והכלים (issue #1101) אפשרויות המילה של החיפוש הרגיל
+00:48 +404: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: מסכי הספרייה, החיפוש והכלים (issue #1101) תוויות ותיאורים של מצבי החיפוש, הטווח והתאמת המילים
+00:48 +405: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: מסכי הספרייה, החיפוש והכלים (issue #1101) כותרות הקבוצות ושמות הכלים המובנים בפאנל הכלים
+00:48 +406: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: מסכי הספרייה, החיפוש והכלים (issue #1101) פעולות תפריט הקובייה בפאנל הכלים
+00:48 +407: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: סרגל הניווט ופס הכותרת כל תווית ניווט מתורגמת
+00:48 +408: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: סרגל הניווט ופס הכותרת שמות המסכים בפס הכותרת מתורגמים
+00:48 +409: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: סרגל הניווט ופס הכותרת הרשימה כאן מכסה את _navData
+00:48 +410: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך נבנו שלבים לכל הגלגולים
+00:48 +411: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [welcome] הכותרת והגוף מתורגמים
+00:48 +412: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [welcome] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +413: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [navigation] הכותרת והגוף מתורגמים
+00:48 +414: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [navigation] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +415: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [library] הכותרת והגוף מתורגמים
+00:48 +416: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [library] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +417: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [library_search] הכותרת והגוף מתורגמים
+00:48 +418: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [library_search] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +419: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [categories] הכותרת והגוף מתורגמים
+00:48 +420: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [categories] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +421: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [open_book] הכותרת והגוף מתורגמים
+00:48 +422: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [open_book] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +423: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [find_ref] הכותרת והגוף מתורגמים
+00:48 +424: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [find_ref] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +425: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [reading] הכותרת והגוף מתורגמים
+00:48 +426: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [reading] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +427: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [tabs] הכותרת והגוף מתורגמים
+00:48 +428: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [tabs] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +429: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [toc] הכותרת והגוף מתורגמים
+00:48 +430: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [toc] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +431: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [commentators] הכותרת והגוף מתורגמים
+00:48 +432: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [commentators] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +433: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [bookmark] הכותרת והגוף מתורגמים
+00:48 +434: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [bookmark] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +435: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [book_search] הכותרת והגוף מתורגמים
+00:48 +436: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [book_search] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +437: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [reading_settings] הכותרת והגוף מתורגמים
+00:48 +438: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [reading_settings] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +439: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [advanced_search] הכותרת והגוף מתורגמים
+00:48 +440: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [advanced_search] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +441: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [tools] הכותרת והגוף מתורגמים
+00:48 +442: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [tools] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +443: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [settings] הכותרת והגוף מתורגמים
+00:48 +444: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [settings] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +445: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [appearance] הכותרת והגוף מתורגמים
+00:48 +446: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [appearance] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +447: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [finish] הכותרת והגוף מתורגמים
+00:48 +448: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [finish] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +449: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [empty_library] הכותרת והגוף מתורגמים
+00:48 +450: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [empty_library] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +451: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [restart_welcome] הכותרת והגוף מתורגמים
+00:48 +452: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [restart_welcome] הגוף מכיל {shortcut} רק כשיש קיצור
+00:48 +453: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [sideBySideSuggestion] הטיפ מתורגם
+00:48 +454: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [dictionaryContextMenuHint] הטיפ מתורגם
+00:48 +455: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [commentaryHint] הטיפ מתורגם
+00:48 +456: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [customFoldersHint] הטיפ מתורגם
+00:48 +457: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [bookSourceHint] הטיפ מתורגם
+00:48 +458: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [shortcutsHint] הטיפ מתורגם
+00:48 +459: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [printHint] הטיפ מתורגם
+00:48 +460: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [backupHint] הטיפ מתורגם
+00:48 +461: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: הסיור המודרך [linkHighlightHint] הטיפ מתורגם
+00:48 +462: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: אורך תוויות בפקד סגמנטד אין תווית ארוכה מ-16 תווים
+00:49 +463: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_variable_labels_test.dart: (tearDownAll)
+00:49 +463: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_dialog_scope_test.dart
+00:50 +463: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_dialog_scope_test.dart: דיאלוג רגיל אינו יורש את שפת ההגדרות ואת כיווניותן
+00:51 +464: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_dialog_scope_test.dart: settingsDialogBuilder מעביר לדיאלוג שפה וכיווניות
+00:51 +465: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_dialog_scope_test.dart: מחוץ להגדרות העטיפה משאירה עברית ו-RTL
+00:51 +466: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_dialog_scope_test.dart: (tearDownAll)
+00:51 +466: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_bidi_test.dart
+00:52 +466: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_bidi_test.dart: בידוד כיווניות בהקשר LTR טקסט שנפל ל-fallback העברי מבודד — הנקודה לא בורחת
+00:52 +467: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_bidi_test.dart: בידוד כיווניות בהקשר LTR טקסט מתורגם לאנגלית אינו מבודד — אין בו עברית
+00:52 +468: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_bidi_test.dart: בידוד כיווניות בהקשר LTR ערך עברי דינמי בתוך משפט אנגלי מבודד בנפרד
+00:52 +469: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_bidi_test.dart: בידוד כיווניות בהקשר LTR ערך דינמי שאינו עברי אינו מבודד
+00:52 +470: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_bidi_test.dart: בשפת המקור אין בידוד כיוון הפסקה כבר RTL, ולכן הטקסט נקי מתווי בקרה
+00:52 +471: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_bidi_test.dart: בשפת המקור אין בידוד גם ערך דינמי עברי נשאר נקי
+00:52 +472: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_bidi_test.dart: (tearDownAll)
+00:52 +472: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/library_spelling_consistency_test.dart
+00:54 +472: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/library_spelling_consistency_test.dart: אין מחרוזות ממשק עם הכתיב "ספריה" (issue #1189)
+00:54 +473: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/library_spelling_consistency_test.dart: אין מחרוזות ממשק עם הכתיב "כרטיסיה" (issue #4201)
+00:54 +474: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/library_spelling_consistency_test.dart: (tearDownAll)
+00:54 +474: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_search_language_test.dart
+00:55 +474: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_search_language_test.dart: matchScoreIn בעברית מוצא לפי המקור
+00:55 +475: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_search_language_test.dart: matchScoreIn באנגלית מוצא לפי התרגום
+00:55 +476: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_search_language_test.dart: matchScoreIn באנגלית גם עברית ממשיכה למצוא — לטובת דו-לשוניים
+00:55 +477: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_search_language_test.dart: matchScoreIn באנגלית מוצא לפי מילת מפתח מתורגמת
+00:55 +478: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_search_language_test.dart: matchScoreIn שאילתה שאינה קיימת בשום שפה אינה מתאימה
+00:55 +479: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_search_language_test.dart: SettingsSearchIndex.search ברירת המחדל היא חיפוש עברי
+00:55 +480: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_search_language_test.dart: SettingsSearchIndex.search שאילתה שקיימת רק בתרגום מוצאת רק כשהשפה אנגלית
+00:55 +481: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_search_language_test.dart: SettingsSearchIndex.search שאילתה עברית עובדת גם כשהשפה אנגלית
+00:55 +482: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_search_language_test.dart: SettingsSearchIndex.search שאילתה ריקה מחזירה ריק בכל שפה
+00:55 +483: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_search_language_test.dart: (tearDownAll)
+00:55 +483: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_scope_test.dart
+00:57 +483: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_scope_test.dart: בעברית מוצג המקור והכיוון RTL
+00:57 +484: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_scope_test.dart: באנגלית מוצג התרגום והכיוון LTR
+00:57 +485: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_scope_test.dart: החלפת שפה מתעדכנת בלי בנייה מחדש של המסך
+00:57 +486: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_scope_test.dart: מחוץ ל-scope נשארת עברית — שאר האפליקציה אינה מושפעת
+00:57 +487: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_scope_test.dart: RtlIcon מתהפך לפי הכיווניות המקומית של ההגדרות
+00:57 +488: /workspace/scratch/dae21e8d5432/worker-b-4165/test/settings/l10n/settings_text_scope_test.dart: (tearDownAll)
+00:57 +488: loading /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart
+01:06 +488: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: לכל כלל יש מזהה ייחודי בקטלוג ושלב
+01:06 +489: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: lib מול ה-baseline (חוסם) (setUpAll)
+01:15 +489: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: lib מול ה-baseline (חוסם) הסורק מוצא את החוב הקיים
+01:15 +490: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: lib מול ה-baseline (חוסם) אין חריגות חדשות בכללים החוסמים
+01:15 +491: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: lib מול ה-baseline (חוסם) אין baseline מת
+01:15 +492: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: lib מול ה-baseline (חוסם) אין הערות allow פגומות או מיותרות
+01:15 +493: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: lib מול ה-baseline (חוסם) כלל בלי חוב ב-baseline נעול (strict), וכלל נעול בלי חוב
+01:15 +494: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: lib מול ה-baseline (חוסם) (tearDownAll)
+01:15 +494: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-001 violating: מוצא בדיוק את השורות המסומנות
+01:15 +495: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-001 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +496: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-001 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +497: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-002 violating: מוצא בדיוק את השורות המסומנות
+01:15 +498: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-002 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +499: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-002 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +500: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-003 violating: מוצא בדיוק את השורות המסומנות
+01:15 +501: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-003 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +502: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-003 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +503: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-004 violating: מוצא בדיוק את השורות המסומנות
+01:15 +504: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-004 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +505: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-004 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +506: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-005 violating: מוצא בדיוק את השורות המסומנות
+01:15 +507: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-005 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +508: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-005 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +509: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-006 violating: מוצא בדיוק את השורות המסומנות
+01:15 +510: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-006 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +511: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-006 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +512: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-007 violating: מוצא בדיוק את השורות המסומנות
+01:15 +513: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-007 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +514: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-007 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +515: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-008 violating: מוצא בדיוק את השורות המסומנות
+01:15 +516: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-008 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +517: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-008 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +518: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-009 violating: מוצא בדיוק את השורות המסומנות
+01:15 +519: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-009 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +520: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-009 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +521: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-010 violating: מוצא בדיוק את השורות המסומנות
+01:15 +522: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-010 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +523: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-010 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +524: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-011 violating: מוצא בדיוק את השורות המסומנות
+01:15 +525: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-011 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +526: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-011 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +527: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-012 violating: מוצא בדיוק את השורות המסומנות
+01:15 +528: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-012 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +529: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-012 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +530: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-013 violating: מוצא בדיוק את השורות המסומנות
+01:15 +531: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-013 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +532: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-013 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +533: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-014 violating: מוצא בדיוק את השורות המסומנות
+01:15 +534: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-014 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +535: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-014 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +536: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-015 violating: מוצא בדיוק את השורות המסומנות
+01:15 +537: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-015 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +538: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-015 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +539: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-016 violating: מוצא בדיוק את השורות המסומנות
+01:15 +540: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-016 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +541: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-016 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +542: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-017 violating: מוצא בדיוק את השורות המסומנות
+01:15 +543: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-017 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +544: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-017 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +545: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-018 violating: מוצא בדיוק את השורות המסומנות
+01:15 +546: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-018 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +547: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-018 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +548: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-019 violating: מוצא בדיוק את השורות המסומנות
+01:15 +549: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-019 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +550: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-019 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +551: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-020 violating: מוצא בדיוק את השורות המסומנות
+01:15 +552: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-020 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +553: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-020 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +554: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-021 violating: מוצא בדיוק את השורות המסומנות
+01:15 +555: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-021 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +556: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-021 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +557: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-022 violating: מוצא בדיוק את השורות המסומנות
+01:15 +558: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-022 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +559: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-022 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +560: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-023 violating: מוצא בדיוק את השורות המסומנות
+01:15 +561: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-023 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +562: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-023 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +563: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-029 violating: מוצא בדיוק את השורות המסומנות
+01:15 +564: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-029 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +565: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-029 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +566: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-024 violating: מוצא בדיוק את השורות המסומנות
+01:15 +567: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-024 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +568: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-024 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +569: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-025 violating: מוצא בדיוק את השורות המסומנות
+01:15 +570: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-025 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +571: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-025 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +572: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-026 violating: מוצא בדיוק את השורות המסומנות
+01:15 +573: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-026 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +574: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-026 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +575: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-027 violating: מוצא בדיוק את השורות המסומנות
+01:15 +576: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-027 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +577: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-027 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +578: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-028 violating: מוצא בדיוק את השורות המסומנות
+01:15 +579: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-028 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +580: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-028 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +581: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-030 violating: מוצא בדיוק את השורות המסומנות
+01:15 +582: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-030 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +583: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-030 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +584: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-031 violating: מוצא בדיוק את השורות המסומנות
+01:15 +585: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-031 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +586: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-031 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +587: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-032 violating: מוצא בדיוק את השורות המסומנות
+01:15 +588: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-032 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +589: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-032 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +590: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-033 violating: מוצא בדיוק את השורות המסומנות
+01:15 +591: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-033 clean: שימוש תקין ושימושים מוחרגים לא נתפסים
+01:15 +592: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-033 allowed: הערת allow תקינה משתיקה את החריגה
+01:15 +593: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-024 לפי נתיב ייבוא יחסי מחוץ ל-lib/widgets נתפס, ובתוכו מותר
+01:15 +594: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-024 לפי נתיב קובץ פיצ'ר רשאי לייבא פיצ'ר
+01:15 +595: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: UIL-025 חל רק על lib/widgets: קוד פיצ'ר קורא את ההגדרה
+01:15 +596: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: ניתוח AST לא מפוענח ctorCallsNamed מוצא בנאי בכל הצורות
+01:15 +597: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: ניתוח AST לא מפוענח prefix של ייבוא Flutter נמחק, prefix אחר (pw) נשאר
+01:16 +598: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: ניתוח AST לא מפוענח scopeOf: מחלקה ומתודה, בלי מספרי שורות
+01:16 +599: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: החרגות לפי נתיב שכבת הטוקנים פטורה מכללי הטוקנים
+01:16 +600: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: החרגות לפי נתיב רכיבי הדיאלוג המשותפים פטורים מ-UIL-001
+01:16 +601: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: החרגות לפי נתיב קבצים שנוצרו אוטומטית לא נבדקים
+01:16 +602: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: החרגות לפי נתיב strict נקרא מהקונפיגורציה, וערך שאינו bool הוא שגיאה
+01:16 +603: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: החרגות לפי נתיב החרגה בלי reason היא שגיאת קונפיגורציה
+01:16 +604: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: תקרת הערות allow (max_allows) בדיוק בתקרה: אין בעיה
+01:16 +605: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: תקרת הערות allow (max_allows) מעל התקרה, וכלל שאינו ברשימה (תקרה 0), נכשלים
+01:16 +606: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: תקרת הערות allow (max_allows) תקרה גבוהה מהמספר בפועל נכשלת (ratchet)
+01:16 +607: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: תקרת הערות allow (max_allows) ערך שאינו מספר שלם אי־שלילי הוא שגיאת קונפיגורציה
+01:16 +608: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: מצב לפי מודול (--format=modules) baseline לפי כלל ו־allow, מצורפים לתיקייה הראשית
+01:16 +609: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: מצב לפי מודול (--format=modules) מודול בלי baseline ובלי allow "נקי", וקובץ ישירות ב־lib נספר כ־lib
+01:16 +610: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: מצב לפי מודול (--format=modules) הטבלה: שורה לכל מודול
+01:16 +611: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: הערות allow פגומות או מיותרות מדווחות ולא משתיקות
+01:16 +612: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: baseline אותו קוד: אין חריגות חדשות ואין baseline מת
+01:16 +613: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: baseline הזזת קוד ופורמט לא שוברים את ה-baseline
+01:16 +614: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: baseline חריגה חדשה מזוהה, גם כשהיא זהה לחריגה קיימת
+01:16 +615: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: baseline תיקון משאיר baseline מת, ו-updated רק מכווץ
+01:16 +616: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: baseline שינוי בתוכן של דיאלוג גולמי לא הופך אותו לחריגה חדשה
+01:16 +617: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: baseline שינוי בילד של Positioned לא הופך אותו לחריגה חדשה
+01:16 +618: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: baseline כלל נעול לא נכנס ל-baseline גם עם allowGrowth
+01:16 +619: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: baseline הסריאליזציה הפיכה
+01:16 +620: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: baseline קובץ ה-baseline במאגר תקין וכתוב בפורמט של הכלי
+01:16 +621: /workspace/scratch/dae21e8d5432/worker-b-4165/test/design_system/ui_lint_test.dart: (tearDownAll)
+01:16 +621: All tests passed!
