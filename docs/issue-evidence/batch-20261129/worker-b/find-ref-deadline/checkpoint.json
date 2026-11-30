@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30 05:16:42 UTC",
+  "updatedAt": "2026-11-30 05:24:59 UTC",
   "pullRequest": 6388,
   "url": "https://github.com/Otzaria/otzaria/pull/6388",
   "state": "Draft; actual CI pending",
@@ -238,7 +238,54 @@
   },
   "execution": {
     "local": "not run: executor unavailable since approximately 03:16 UTC; no repeated capability probe",
-    "actualCurrentHeadTests": "30 cases still pending final shard log",
+    "actualCurrentHeadTests": {
+      "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+      "run": 46356908025,
+      "job": 141643186417,
+      "file": "test/find_ref/find_ref_personal_books_test.dart",
+      "cases": 30,
+      "passed": 30,
+      "failed": 0,
+      "caseAttempts": 1,
+      "workflowAttempt": 1,
+      "first": "2026-11-30T05:09:53.5244184Z",
+      "last": "2026-11-30T05:09:58.9924427Z",
+      "deadlineCase": "2026-11-30T05:09:58.9314922Z",
+      "caseLines": [
+        "2026-11-30T05:09:53.5244184Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: שמות הספרים האישיים מנורמלים פעם אחת בטעינה, לא בכל הקלדה",
+        "2026-11-30T05:09:53.5328556Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן העניינים נבדק בכל הספרים האישיים שהשם שלהם תאם",
+        "2026-11-30T05:09:53.5410942Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: כרך שהשם שלו כיסה יותר מהשאילתה נמצא בין עשרים כרכים",
+        "2026-11-30T05:09:53.5931207Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: מאות ספרים תואמים — חיפוש תוכן העניינים חסום כמו בקטלוג הרשמי",
+        "2026-11-30T05:09:53.5993802Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שאילתה שמופיעה באמצע השם מוצאת את הספר",
+        "2026-11-30T05:09:53.6035689Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי התאמה באמצע השם ממשיכה לתוכן העניינים עם טוקני הקטע",
+        "2026-11-30T05:09:53.6073505Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שגיאת כתיב בשם — התאמה מקורבת",
+        "2026-11-30T05:09:53.6120062Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי התאמה מקורבת של ספר אישי יורדת מתחת להתאמה מילולית",
+        "2026-11-30T05:09:53.6176404Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספר מתאים לתיקייה בשם ספר, אך לא לספר זמנים",
+        "2026-11-30T05:09:53.6243243Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי מילת תיקייה נדרשת במלואה: \"רא\"ש\" אינו תחילית של \"ראשונים\"",
+        "2026-11-30T05:09:53.6372320Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שם תיקייה מקונן: כתיב מלא/חסר, ה\"א לפני ראשי-תיבות ותחילית",
+        "2026-11-30T05:09:53.6440063Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי תחילית אוספת תיקיות שונות בסדר הספרים וללא כפילויות",
+        "2026-11-30T05:09:53.6521667Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספר רשמי קודם לספר אישי כשהרלוונטיות שווה",
+        "2026-11-30T05:09:53.6599973Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספרייה אישית גדולה נבנית ב-isolate עם אותן תוצאות",
+        "2026-11-30T05:09:54.1376391Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker כותרת שנוספה למסד אחרי הטעינה נמצאת",
+        "2026-11-30T05:09:54.2075265Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker 13 ספרים באותו שם — הכותרת שבספר האחרון נמצאת",
+        "2026-11-30T05:09:55.7694472Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker 200 ספרים באותו שם — הכותרת שבספר האחרון נמצאת",
+        "2026-11-30T05:09:55.7952306Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר מתיקייה אישית: הכותרת נפתחת בשורה שלה (#1902)",
+        "2026-11-30T05:09:55.8348018Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר אישי: כותרת מקובץ הכותרות (\"פרשת ויצא\") נמצאת",
+        "2026-11-30T05:09:55.8753921Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר אישי: כותרת פרשה ישנה בלי שורה נפתחת בצאצא הראשון",
+        "2026-11-30T05:09:55.9125058Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר שנוסף למסד אחרי החיפוש הראשון נמצא",
+        "2026-11-30T05:09:55.9604991Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר שנמחק מהמסד אינו מוצע עוד",
+        "2026-11-30T05:09:56.0094617Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker שינוי בזמן שמסד הספרים האישיים סגור נראה בחיפוש הבא",
+        "2026-11-30T05:09:58.0682485Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker כשיש אינדקס, החיפוש אינו ממתין ל-worker עסוק",
+        "2026-11-30T05:09:58.8858227Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker נתיב מוחלט של ספר אישי נשמר בתוצאה (#4183)",
+        "2026-11-30T05:09:58.9068998Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker קטלוג אישי שנקרא מעבר לזמן הקריאה הרגיל נטען (#4183)",
+        "2026-11-30T05:09:58.9314922Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker קריאת קטלוג שחרגה מהזמן אינה משביתה את הספרים האישיים",
+        "2026-11-30T05:09:58.9619497Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker שינוי שם ספר בין חיבורים נראה בחיפוש הבא",
+        "2026-11-30T05:09:58.9829679Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker חיבור חדש לאותו תוכן אינו בונה את האינדקס מחדש",
+        "2026-11-30T05:09:58.9924427Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: אינדקס שנבנה בזמן שהחיפוש בוטל נשמר לחיפוש הבא"
+      ],
+      "shardSummary": "2026-11-30T05:22:21.2110796Z 6205 tests passed,28skipped",
+      "claimLimit": "Complete Flutter passed; other applicable workflows are not yet all complete."
+    },
     "initialWorkflowSnapshot": [
       {
         "id": 46356907985,
@@ -332,9 +379,9 @@
         "attempt": 1
       }
     ],
-    "automatedRerunAttribution": "not yet inspected on this PR; do not infer test failures from cancelled queued workflows",
-    "observedAt": "2026-11-30T05:02:41Z",
-    "reportingQA": "Not triggered for this scope; no result claimed. The changed-Dart formatter is explicitly included in Flutter CI.",
+    "automatedRerunAttribution": "Current head de166 workflow attempt1, one execution of each of30 file cases. Initial queued a196 runs are historical and are not counted as test executions or failed tests.",
+    "observedAt": "2026-11-30 05:24:59 UTC",
+    "reportingQA": "Not triggered for this scope; not counted as passing.",
     "analyze": {
       "job": 141643098281,
       "success": true,
@@ -344,1750 +391,1951 @@
       "analysisAt": "2026-11-30T05:07:03.6303737Z",
       "analysisSeconds": 95.2
     },
-    "currentFlutterJobs": [
+    "currentFlutterJobs": {
+      "total_count": 15,
+      "jobs": [
+        {
+          "id": 141643098281,
+          "run_id": 46356908025,
+          "workflow_name": "Flutter Tests",
+          "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
+          "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
+          "run_attempt": 1,
+          "node_id": "CR_kwDOO6LYfM8AAAAg-pYoqQ",
+          "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643098281",
+          "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643098281",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-30T05:02:06Z",
+          "started_at": "2026-11-30T05:02:12Z",
+          "completed_at": "2026-11-30T05:07:52Z",
+          "name": "Analyze",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-11-30T05:02:12Z",
+              "completed_at": "2026-11-30T05:02:13Z"
+            },
+            {
+              "name": "Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-11-30T05:02:13Z",
+              "completed_at": "2026-11-30T05:02:18Z"
+            },
+            {
+              "name": "Test physical Windows centering",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-11-30T05:02:18Z",
+              "completed_at": "2026-11-30T05:02:21Z"
+            },
+            {
+              "name": "Test WebView backend choice",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 4,
+              "started_at": "2026-11-30T05:02:21Z",
+              "completed_at": "2026-11-30T05:02:21Z"
+            },
+            {
+              "name": "Test native exception records",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 5,
+              "started_at": "2026-11-30T05:02:21Z",
+              "completed_at": "2026-11-30T05:02:22Z"
+            },
+            {
+              "name": "Test the window focus policy",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 6,
+              "started_at": "2026-11-30T05:02:22Z",
+              "completed_at": "2026-11-30T05:02:22Z"
+            },
+            {
+              "name": "Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 7,
+              "started_at": "2026-11-30T05:02:22Z",
+              "completed_at": "2026-11-30T05:03:03Z"
+            },
+            {
+              "name": "Install dependencies",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 8,
+              "started_at": "2026-11-30T05:03:03Z",
+              "completed_at": "2026-11-30T05:03:05Z"
+            },
+            {
+              "name": "Generate settings search index",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 9,
+              "started_at": "2026-11-30T05:03:05Z",
+              "completed_at": "2026-11-30T05:04:52Z"
+            },
+            {
+              "name": "Generate settings translation catalog",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 10,
+              "started_at": "2026-11-30T05:04:52Z",
+              "completed_at": "2026-11-30T05:04:54Z"
+            },
+            {
+              "name": "Check plugin SDK spec is fresh",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 11,
+              "started_at": "2026-11-30T05:04:54Z",
+              "completed_at": "2026-11-30T05:05:05Z"
+            },
+            {
+              "name": "UI lint report",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 12,
+              "started_at": "2026-11-30T05:05:05Z",
+              "completed_at": "2026-11-30T05:05:25Z"
+            },
+            {
+              "name": "Check changed Dart formatting",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 13,
+              "started_at": "2026-11-30T05:05:25Z",
+              "completed_at": "2026-11-30T05:05:26Z"
+            },
+            {
+              "name": "Analyze",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 14,
+              "started_at": "2026-11-30T05:05:26Z",
+              "completed_at": "2026-11-30T05:07:03Z"
+            },
+            {
+              "name": "Report contract package",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 15,
+              "started_at": "2026-11-30T05:07:03Z",
+              "completed_at": "2026-11-30T05:07:16Z"
+            },
+            {
+              "name": "Context menu package",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 16,
+              "started_at": "2026-11-30T05:07:16Z",
+              "completed_at": "2026-11-30T05:07:49Z"
+            },
+            {
+              "name": "Post Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 31,
+              "started_at": "2026-11-30T05:07:49Z",
+              "completed_at": "2026-11-30T05:07:49Z"
+            },
+            {
+              "name": "Post Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 32,
+              "started_at": "2026-11-30T05:07:49Z",
+              "completed_at": "2026-11-30T05:07:49Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 33,
+              "started_at": "2026-11-30T05:07:49Z",
+              "completed_at": "2026-11-30T05:07:49Z"
+            }
+          ],
+          "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643098281",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "runner_id": 1000212927,
+          "runner_name": "GitHub Actions 1000212927",
+          "runner_group_id": 0,
+          "runner_group_name": "GitHub Actions"
+        },
+        {
+          "id": 141643098650,
+          "run_id": 46356908025,
+          "workflow_name": "Flutter Tests",
+          "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
+          "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
+          "run_attempt": 1,
+          "node_id": "CR_kwDOO6LYfM8AAAAg-pYqGg",
+          "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643098650",
+          "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643098650",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-30T05:02:06Z",
+          "started_at": "2026-11-30T05:02:18Z",
+          "completed_at": "2026-11-30T05:02:22Z",
+          "name": "gate / run-ci label",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-11-30T05:02:19Z",
+              "completed_at": "2026-11-30T05:02:19Z"
+            },
+            {
+              "name": "Run decide() { echo \"run=$1\" >> \"$GITHUB_OUTPUT\"; echo \"run=$1: $2\"; exit 0; }",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-11-30T05:02:19Z",
+              "completed_at": "2026-11-30T05:02:20Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-11-30T05:02:20Z",
+              "completed_at": "2026-11-30T05:02:20Z"
+            }
+          ],
+          "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643098650",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "runner_id": 1000212932,
+          "runner_name": "GitHub Actions 1000212932",
+          "runner_group_id": 0,
+          "runner_group_name": "GitHub Actions"
+        },
+        {
+          "id": 141643186327,
+          "run_id": 46356908025,
+          "workflow_name": "Flutter Tests",
+          "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
+          "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
+          "run_attempt": 1,
+          "node_id": "CR_kwDOO6LYfM8AAAAg-peAlw",
+          "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186327",
+          "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186327",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-30T05:02:22Z",
+          "started_at": "2026-11-30T05:04:46Z",
+          "completed_at": "2026-11-30T05:04:48Z",
+          "name": "Detect native changes",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-11-30T05:04:47Z",
+              "completed_at": "2026-11-30T05:04:47Z"
+            },
+            {
+              "name": "Run if [ -z \"$PR\" ] || ! files=$(gh api --paginate \"repos/$GITHUB_REPOSITORY/pulls/$PR/files\" --jq '.[].filename'); then",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-11-30T05:04:47Z",
+              "completed_at": "2026-11-30T05:04:48Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-11-30T05:04:48Z",
+              "completed_at": "2026-11-30T05:04:48Z"
+            }
+          ],
+          "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186327",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "runner_id": 1000212958,
+          "runner_name": "GitHub Actions 1000212958",
+          "runner_group_id": 0,
+          "runner_group_name": "GitHub Actions"
+        },
+        {
+          "id": 141643186337,
+          "run_id": 46356908025,
+          "workflow_name": "Flutter Tests",
+          "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
+          "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
+          "run_attempt": 1,
+          "node_id": "CR_kwDOO6LYfM8AAAAg-peAoQ",
+          "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186337",
+          "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186337",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-30T05:02:22Z",
+          "started_at": "2026-11-30T05:02:54Z",
+          "completed_at": "2026-11-30T05:14:42Z",
+          "name": "Test (Windows)",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-11-30T05:02:54Z",
+              "completed_at": "2026-11-30T05:02:55Z"
+            },
+            {
+              "name": "Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-11-30T05:02:55Z",
+              "completed_at": "2026-11-30T05:03:00Z"
+            },
+            {
+              "name": "Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-11-30T05:03:00Z",
+              "completed_at": "2026-11-30T05:05:01Z"
+            },
+            {
+              "name": "Install dependencies",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 4,
+              "started_at": "2026-11-30T05:05:01Z",
+              "completed_at": "2026-11-30T05:05:06Z"
+            },
+            {
+              "name": "Run Windows-relevant tests",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 5,
+              "started_at": "2026-11-30T05:05:06Z",
+              "completed_at": "2026-11-30T05:14:27Z"
+            },
+            {
+              "name": "Test plugin ZIP extraction paths (Windows)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 6,
+              "started_at": "2026-11-30T05:14:27Z",
+              "completed_at": "2026-11-30T05:14:38Z"
+            },
+            {
+              "name": "Post Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 11,
+              "started_at": "2026-11-30T05:14:38Z",
+              "completed_at": "2026-11-30T05:14:38Z"
+            },
+            {
+              "name": "Post Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 12,
+              "started_at": "2026-11-30T05:14:38Z",
+              "completed_at": "2026-11-30T05:14:40Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 13,
+              "started_at": "2026-11-30T05:14:40Z",
+              "completed_at": "2026-11-30T05:14:40Z"
+            }
+          ],
+          "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186337",
+          "labels": [
+            "windows-2025"
+          ],
+          "runner_id": 1000212942,
+          "runner_name": "GitHub Actions 1000212942",
+          "runner_group_id": 0,
+          "runner_group_name": "GitHub Actions"
+        },
+        {
+          "id": 141643186357,
+          "run_id": 46356908025,
+          "workflow_name": "Flutter Tests",
+          "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
+          "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
+          "run_attempt": 1,
+          "node_id": "CR_kwDOO6LYfM8AAAAg-peAtQ",
+          "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186357",
+          "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186357",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-30T05:02:22Z",
+          "started_at": "2026-11-30T05:04:35Z",
+          "completed_at": "2026-11-30T05:12:25Z",
+          "name": "Build (Linux)",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-11-30T05:04:36Z",
+              "completed_at": "2026-11-30T05:04:36Z"
+            },
+            {
+              "name": "Initialize containers",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-11-30T05:04:36Z",
+              "completed_at": "2026-11-30T05:04:38Z"
+            },
+            {
+              "name": "Prepare Linux build container",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-11-30T05:04:38Z",
+              "completed_at": "2026-11-30T05:04:46Z"
+            },
+            {
+              "name": "Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 4,
+              "started_at": "2026-11-30T05:04:46Z",
+              "completed_at": "2026-11-30T05:04:48Z"
+            },
+            {
+              "name": "Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 5,
+              "started_at": "2026-11-30T05:04:48Z",
+              "completed_at": "2026-11-30T05:05:39Z"
+            },
+            {
+              "name": "Install Linux build dependencies",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 6,
+              "started_at": "2026-11-30T05:05:39Z",
+              "completed_at": "2026-11-30T05:06:24Z"
+            },
+            {
+              "name": "Install Rust for native source fallback",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 7,
+              "started_at": "2026-11-30T05:06:24Z",
+              "completed_at": "2026-11-30T05:06:34Z"
+            },
+            {
+              "name": "Verify native Rust toolchain",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 8,
+              "started_at": "2026-11-30T05:06:34Z",
+              "completed_at": "2026-11-30T05:06:34Z"
+            },
+            {
+              "name": "Download prebuilt WPE runtime SDK",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 9,
+              "started_at": "2026-11-30T05:06:34Z",
+              "completed_at": "2026-11-30T05:06:35Z"
+            },
+            {
+              "name": "Install dependencies",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 10,
+              "started_at": "2026-11-30T05:06:35Z",
+              "completed_at": "2026-11-30T05:06:37Z"
+            },
+            {
+              "name": "Test fractional scaling policy",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 11,
+              "started_at": "2026-11-30T05:06:37Z",
+              "completed_at": "2026-11-30T05:06:38Z"
+            },
+            {
+              "name": "Test splash timeline",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 12,
+              "started_at": "2026-11-30T05:06:38Z",
+              "completed_at": "2026-11-30T05:06:38Z"
+            },
+            {
+              "name": "Build Linux (debug)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 13,
+              "started_at": "2026-11-30T05:06:38Z",
+              "completed_at": "2026-11-30T05:10:21Z"
+            },
+            {
+              "name": "Engine SQLite integration test (Linux)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 14,
+              "started_at": "2026-11-30T05:10:21Z",
+              "completed_at": "2026-11-30T05:12:18Z"
+            },
+            {
+              "name": "Post Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 26,
+              "started_at": "2026-11-30T05:12:18Z",
+              "completed_at": "2026-11-30T05:12:18Z"
+            },
+            {
+              "name": "Post Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 27,
+              "started_at": "2026-11-30T05:12:18Z",
+              "completed_at": "2026-11-30T05:12:19Z"
+            },
+            {
+              "name": "Stop containers",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 28,
+              "started_at": "2026-11-30T05:12:19Z",
+              "completed_at": "2026-11-30T05:12:23Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 29,
+              "started_at": "2026-11-30T05:12:23Z",
+              "completed_at": "2026-11-30T05:12:23Z"
+            }
+          ],
+          "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186357",
+          "labels": [
+            "ubuntu-26.04"
+          ],
+          "runner_id": 1000212956,
+          "runner_name": "GitHub Actions 1000212956",
+          "runner_group_id": 0,
+          "runner_group_name": "GitHub Actions"
+        },
+        {
+          "id": 141643186363,
+          "run_id": 46356908025,
+          "workflow_name": "Flutter Tests",
+          "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
+          "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
+          "run_attempt": 1,
+          "node_id": "CR_kwDOO6LYfM8AAAAg-peAuw",
+          "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186363",
+          "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186363",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-30T05:02:22Z",
+          "started_at": "2026-11-30T05:02:50Z",
+          "completed_at": "2026-11-30T05:09:00Z",
+          "name": "Goldens (Windows)",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-11-30T05:02:50Z",
+              "completed_at": "2026-11-30T05:02:51Z"
+            },
+            {
+              "name": "Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-11-30T05:02:51Z",
+              "completed_at": "2026-11-30T05:02:59Z"
+            },
+            {
+              "name": "Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-11-30T05:02:59Z",
+              "completed_at": "2026-11-30T05:06:00Z"
+            },
+            {
+              "name": "Install dependencies",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 4,
+              "started_at": "2026-11-30T05:06:00Z",
+              "completed_at": "2026-11-30T05:06:06Z"
+            },
+            {
+              "name": "Run golden tests",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 5,
+              "started_at": "2026-11-30T05:06:06Z",
+              "completed_at": "2026-11-30T05:08:57Z"
+            },
+            {
+              "name": "Upload golden failures",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 6,
+              "started_at": "2026-11-30T05:08:57Z",
+              "completed_at": "2026-11-30T05:08:57Z"
+            },
+            {
+              "name": "Post Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 11,
+              "started_at": "2026-11-30T05:08:57Z",
+              "completed_at": "2026-11-30T05:08:57Z"
+            },
+            {
+              "name": "Post Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 12,
+              "started_at": "2026-11-30T05:08:57Z",
+              "completed_at": "2026-11-30T05:08:59Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 13,
+              "started_at": "2026-11-30T05:08:59Z",
+              "completed_at": "2026-11-30T05:08:59Z"
+            }
+          ],
+          "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186363",
+          "labels": [
+            "windows-2025"
+          ],
+          "runner_id": 1000212941,
+          "runner_name": "GitHub Actions 1000212941",
+          "runner_group_id": 0,
+          "runner_group_name": "GitHub Actions"
+        },
+        {
+          "id": 141643186364,
+          "run_id": 46356908025,
+          "workflow_name": "Flutter Tests",
+          "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
+          "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
+          "run_attempt": 1,
+          "node_id": "CR_kwDOO6LYfM8AAAAg-peAvA",
+          "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186364",
+          "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186364",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-30T05:02:22Z",
+          "started_at": "2026-11-30T05:05:07Z",
+          "completed_at": "2026-11-30T05:19:04Z",
+          "name": "Test (shard 0/5)",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-11-30T05:05:07Z",
+              "completed_at": "2026-11-30T05:05:08Z"
+            },
+            {
+              "name": "Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-11-30T05:05:08Z",
+              "completed_at": "2026-11-30T05:05:10Z"
+            },
+            {
+              "name": "Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-11-30T05:05:10Z",
+              "completed_at": "2026-11-30T05:05:46Z"
+            },
+            {
+              "name": "Install dependencies",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 4,
+              "started_at": "2026-11-30T05:05:46Z",
+              "completed_at": "2026-11-30T05:05:47Z"
+            },
+            {
+              "name": "Cache native build hook output",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 5,
+              "started_at": "2026-11-30T05:05:47Z",
+              "completed_at": "2026-11-30T05:05:49Z"
+            },
+            {
+              "name": "Generate settings search index",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 6,
+              "started_at": "2026-11-30T05:05:49Z",
+              "completed_at": "2026-11-30T05:06:43Z"
+            },
+            {
+              "name": "Generate settings translation catalog",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 7,
+              "started_at": "2026-11-30T05:06:43Z",
+              "completed_at": "2026-11-30T05:06:44Z"
+            },
+            {
+              "name": "Fetch the SeforimLibrary line dictionary (pinned)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 8,
+              "started_at": "2026-11-30T05:06:44Z",
+              "completed_at": "2026-11-30T05:06:44Z"
+            },
+            {
+              "name": "Run tests (with retry on failure)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 9,
+              "started_at": "2026-11-30T05:06:44Z",
+              "completed_at": "2026-11-30T05:19:01Z"
+            },
+            {
+              "name": "Report zstd codec tests",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 10,
+              "started_at": "2026-11-30T05:19:01Z",
+              "completed_at": "2026-11-30T05:19:01Z"
+            },
+            {
+              "name": "Upload test timings",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 11,
+              "started_at": "2026-11-30T05:19:01Z",
+              "completed_at": "2026-11-30T05:19:02Z"
+            },
+            {
+              "name": "Post Cache native build hook output",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 20,
+              "started_at": "2026-11-30T05:19:02Z",
+              "completed_at": "2026-11-30T05:19:02Z"
+            },
+            {
+              "name": "Post Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 21,
+              "started_at": "2026-11-30T05:19:02Z",
+              "completed_at": "2026-11-30T05:19:02Z"
+            },
+            {
+              "name": "Post Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 22,
+              "started_at": "2026-11-30T05:19:02Z",
+              "completed_at": "2026-11-30T05:19:02Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 23,
+              "started_at": "2026-11-30T05:19:02Z",
+              "completed_at": "2026-11-30T05:19:02Z"
+            }
+          ],
+          "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186364",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "runner_id": 1000212968,
+          "runner_name": "GitHub Actions 1000212968",
+          "runner_group_id": 0,
+          "runner_group_name": "GitHub Actions"
+        },
+        {
+          "id": 141643186380,
+          "run_id": 46356908025,
+          "workflow_name": "Flutter Tests",
+          "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
+          "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
+          "run_attempt": 1,
+          "node_id": "CR_kwDOO6LYfM8AAAAg-peAzA",
+          "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186380",
+          "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186380",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-30T05:02:22Z",
+          "started_at": "2026-11-30T05:04:19Z",
+          "completed_at": "2026-11-30T05:18:46Z",
+          "name": "Test (shard 1/5)",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-11-30T05:04:20Z",
+              "completed_at": "2026-11-30T05:04:21Z"
+            },
+            {
+              "name": "Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-11-30T05:04:21Z",
+              "completed_at": "2026-11-30T05:04:23Z"
+            },
+            {
+              "name": "Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-11-30T05:04:23Z",
+              "completed_at": "2026-11-30T05:05:09Z"
+            },
+            {
+              "name": "Install dependencies",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 4,
+              "started_at": "2026-11-30T05:05:09Z",
+              "completed_at": "2026-11-30T05:05:11Z"
+            },
+            {
+              "name": "Cache native build hook output",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 5,
+              "started_at": "2026-11-30T05:05:11Z",
+              "completed_at": "2026-11-30T05:05:12Z"
+            },
+            {
+              "name": "Generate settings search index",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 6,
+              "started_at": "2026-11-30T05:05:12Z",
+              "completed_at": "2026-11-30T05:05:53Z"
+            },
+            {
+              "name": "Generate settings translation catalog",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 7,
+              "started_at": "2026-11-30T05:05:53Z",
+              "completed_at": "2026-11-30T05:05:54Z"
+            },
+            {
+              "name": "Fetch the SeforimLibrary line dictionary (pinned)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 8,
+              "started_at": "2026-11-30T05:05:54Z",
+              "completed_at": "2026-11-30T05:05:55Z"
+            },
+            {
+              "name": "Run tests (with retry on failure)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 9,
+              "started_at": "2026-11-30T05:05:55Z",
+              "completed_at": "2026-11-30T05:18:42Z"
+            },
+            {
+              "name": "Report zstd codec tests",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 10,
+              "started_at": "2026-11-30T05:18:42Z",
+              "completed_at": "2026-11-30T05:18:42Z"
+            },
+            {
+              "name": "Upload test timings",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 11,
+              "started_at": "2026-11-30T05:18:42Z",
+              "completed_at": "2026-11-30T05:18:43Z"
+            },
+            {
+              "name": "Post Cache native build hook output",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 20,
+              "started_at": "2026-11-30T05:18:43Z",
+              "completed_at": "2026-11-30T05:18:44Z"
+            },
+            {
+              "name": "Post Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 21,
+              "started_at": "2026-11-30T05:18:44Z",
+              "completed_at": "2026-11-30T05:18:44Z"
+            },
+            {
+              "name": "Post Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 22,
+              "started_at": "2026-11-30T05:18:44Z",
+              "completed_at": "2026-11-30T05:18:44Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 23,
+              "started_at": "2026-11-30T05:18:44Z",
+              "completed_at": "2026-11-30T05:18:44Z"
+            }
+          ],
+          "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186380",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "runner_id": 1000212954,
+          "runner_name": "GitHub Actions 1000212954",
+          "runner_group_id": 0,
+          "runner_group_name": "GitHub Actions"
+        },
+        {
+          "id": 141643186390,
+          "run_id": 46356908025,
+          "workflow_name": "Flutter Tests",
+          "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
+          "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
+          "run_attempt": 1,
+          "node_id": "CR_kwDOO6LYfM8AAAAg-peA1g",
+          "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186390",
+          "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186390",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-30T05:02:22Z",
+          "started_at": "2026-11-30T05:04:56Z",
+          "completed_at": "2026-11-30T05:19:07Z",
+          "name": "Test (shard 2/5)",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-11-30T05:04:56Z",
+              "completed_at": "2026-11-30T05:04:57Z"
+            },
+            {
+              "name": "Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-11-30T05:04:57Z",
+              "completed_at": "2026-11-30T05:05:02Z"
+            },
+            {
+              "name": "Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-11-30T05:05:02Z",
+              "completed_at": "2026-11-30T05:05:44Z"
+            },
+            {
+              "name": "Install dependencies",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 4,
+              "started_at": "2026-11-30T05:05:44Z",
+              "completed_at": "2026-11-30T05:05:46Z"
+            },
+            {
+              "name": "Cache native build hook output",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 5,
+              "started_at": "2026-11-30T05:05:46Z",
+              "completed_at": "2026-11-30T05:05:48Z"
+            },
+            {
+              "name": "Generate settings search index",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 6,
+              "started_at": "2026-11-30T05:05:48Z",
+              "completed_at": "2026-11-30T05:06:43Z"
+            },
+            {
+              "name": "Generate settings translation catalog",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 7,
+              "started_at": "2026-11-30T05:06:43Z",
+              "completed_at": "2026-11-30T05:06:44Z"
+            },
+            {
+              "name": "Fetch the SeforimLibrary line dictionary (pinned)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 8,
+              "started_at": "2026-11-30T05:06:44Z",
+              "completed_at": "2026-11-30T05:06:44Z"
+            },
+            {
+              "name": "Run tests (with retry on failure)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 9,
+              "started_at": "2026-11-30T05:06:44Z",
+              "completed_at": "2026-11-30T05:19:03Z"
+            },
+            {
+              "name": "Report zstd codec tests",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 10,
+              "started_at": "2026-11-30T05:19:03Z",
+              "completed_at": "2026-11-30T05:19:03Z"
+            },
+            {
+              "name": "Upload test timings",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 11,
+              "started_at": "2026-11-30T05:19:03Z",
+              "completed_at": "2026-11-30T05:19:05Z"
+            },
+            {
+              "name": "Post Cache native build hook output",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 20,
+              "started_at": "2026-11-30T05:19:05Z",
+              "completed_at": "2026-11-30T05:19:05Z"
+            },
+            {
+              "name": "Post Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 21,
+              "started_at": "2026-11-30T05:19:05Z",
+              "completed_at": "2026-11-30T05:19:05Z"
+            },
+            {
+              "name": "Post Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 22,
+              "started_at": "2026-11-30T05:19:05Z",
+              "completed_at": "2026-11-30T05:19:05Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 23,
+              "started_at": "2026-11-30T05:19:05Z",
+              "completed_at": "2026-11-30T05:19:05Z"
+            }
+          ],
+          "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186390",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "runner_id": 1000212962,
+          "runner_name": "GitHub Actions 1000212962",
+          "runner_group_id": 0,
+          "runner_group_name": "GitHub Actions"
+        },
+        {
+          "id": 141643186394,
+          "run_id": 46356908025,
+          "workflow_name": "Flutter Tests",
+          "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
+          "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
+          "run_attempt": 1,
+          "node_id": "CR_kwDOO6LYfM8AAAAg-peA2g",
+          "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186394",
+          "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186394",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-30T05:02:22Z",
+          "started_at": "2026-11-30T05:05:01Z",
+          "completed_at": "2026-11-30T05:19:33Z",
+          "name": "Test (shard 4/5)",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-11-30T05:05:02Z",
+              "completed_at": "2026-11-30T05:05:03Z"
+            },
+            {
+              "name": "Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-11-30T05:05:03Z",
+              "completed_at": "2026-11-30T05:05:08Z"
+            },
+            {
+              "name": "Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-11-30T05:05:08Z",
+              "completed_at": "2026-11-30T05:05:54Z"
+            },
+            {
+              "name": "Install dependencies",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 4,
+              "started_at": "2026-11-30T05:05:54Z",
+              "completed_at": "2026-11-30T05:05:56Z"
+            },
+            {
+              "name": "Cache native build hook output",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 5,
+              "started_at": "2026-11-30T05:05:56Z",
+              "completed_at": "2026-11-30T05:05:59Z"
+            },
+            {
+              "name": "Generate settings search index",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 6,
+              "started_at": "2026-11-30T05:05:59Z",
+              "completed_at": "2026-11-30T05:06:53Z"
+            },
+            {
+              "name": "Generate settings translation catalog",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 7,
+              "started_at": "2026-11-30T05:06:53Z",
+              "completed_at": "2026-11-30T05:06:55Z"
+            },
+            {
+              "name": "Fetch the SeforimLibrary line dictionary (pinned)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 8,
+              "started_at": "2026-11-30T05:06:55Z",
+              "completed_at": "2026-11-30T05:06:55Z"
+            },
+            {
+              "name": "Run tests (with retry on failure)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 9,
+              "started_at": "2026-11-30T05:06:55Z",
+              "completed_at": "2026-11-30T05:19:27Z"
+            },
+            {
+              "name": "Report zstd codec tests",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 10,
+              "started_at": "2026-11-30T05:19:27Z",
+              "completed_at": "2026-11-30T05:19:27Z"
+            },
+            {
+              "name": "Upload test timings",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 11,
+              "started_at": "2026-11-30T05:19:27Z",
+              "completed_at": "2026-11-30T05:19:29Z"
+            },
+            {
+              "name": "Post Cache native build hook output",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 20,
+              "started_at": "2026-11-30T05:19:29Z",
+              "completed_at": "2026-11-30T05:19:29Z"
+            },
+            {
+              "name": "Post Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 21,
+              "started_at": "2026-11-30T05:19:29Z",
+              "completed_at": "2026-11-30T05:19:29Z"
+            },
+            {
+              "name": "Post Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 22,
+              "started_at": "2026-11-30T05:19:29Z",
+              "completed_at": "2026-11-30T05:19:29Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 23,
+              "started_at": "2026-11-30T05:19:29Z",
+              "completed_at": "2026-11-30T05:19:29Z"
+            }
+          ],
+          "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186394",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "runner_id": 1000212965,
+          "runner_name": "GitHub Actions 1000212965",
+          "runner_group_id": 0,
+          "runner_group_name": "GitHub Actions"
+        },
+        {
+          "id": 141643186417,
+          "run_id": 46356908025,
+          "workflow_name": "Flutter Tests",
+          "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
+          "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
+          "run_attempt": 1,
+          "node_id": "CR_kwDOO6LYfM8AAAAg-peA8Q",
+          "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186417",
+          "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186417",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-30T05:02:22Z",
+          "started_at": "2026-11-30T05:05:02Z",
+          "completed_at": "2026-11-30T05:22:25Z",
+          "name": "Test (shard 3/5)",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-11-30T05:05:02Z",
+              "completed_at": "2026-11-30T05:05:03Z"
+            },
+            {
+              "name": "Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-11-30T05:05:03Z",
+              "completed_at": "2026-11-30T05:05:06Z"
+            },
+            {
+              "name": "Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-11-30T05:05:06Z",
+              "completed_at": "2026-11-30T05:05:54Z"
+            },
+            {
+              "name": "Install dependencies",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 4,
+              "started_at": "2026-11-30T05:05:54Z",
+              "completed_at": "2026-11-30T05:05:56Z"
+            },
+            {
+              "name": "Cache native build hook output",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 5,
+              "started_at": "2026-11-30T05:05:56Z",
+              "completed_at": "2026-11-30T05:05:58Z"
+            },
+            {
+              "name": "Generate settings search index",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 6,
+              "started_at": "2026-11-30T05:05:58Z",
+              "completed_at": "2026-11-30T05:06:55Z"
+            },
+            {
+              "name": "Generate settings translation catalog",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 7,
+              "started_at": "2026-11-30T05:06:55Z",
+              "completed_at": "2026-11-30T05:06:57Z"
+            },
+            {
+              "name": "Fetch the SeforimLibrary line dictionary (pinned)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 8,
+              "started_at": "2026-11-30T05:06:57Z",
+              "completed_at": "2026-11-30T05:06:57Z"
+            },
+            {
+              "name": "Run tests (with retry on failure)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 9,
+              "started_at": "2026-11-30T05:06:57Z",
+              "completed_at": "2026-11-30T05:22:21Z"
+            },
+            {
+              "name": "Report zstd codec tests",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 10,
+              "started_at": "2026-11-30T05:22:21Z",
+              "completed_at": "2026-11-30T05:22:21Z"
+            },
+            {
+              "name": "Upload test timings",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 11,
+              "started_at": "2026-11-30T05:22:21Z",
+              "completed_at": "2026-11-30T05:22:22Z"
+            },
+            {
+              "name": "Post Cache native build hook output",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 20,
+              "started_at": "2026-11-30T05:22:22Z",
+              "completed_at": "2026-11-30T05:22:23Z"
+            },
+            {
+              "name": "Post Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 21,
+              "started_at": "2026-11-30T05:22:23Z",
+              "completed_at": "2026-11-30T05:22:23Z"
+            },
+            {
+              "name": "Post Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 22,
+              "started_at": "2026-11-30T05:22:23Z",
+              "completed_at": "2026-11-30T05:22:23Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 23,
+              "started_at": "2026-11-30T05:22:23Z",
+              "completed_at": "2026-11-30T05:22:23Z"
+            }
+          ],
+          "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186417",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "runner_id": 1000212966,
+          "runner_name": "GitHub Actions 1000212966",
+          "runner_group_id": 0,
+          "runner_group_name": "GitHub Actions"
+        },
+        {
+          "id": 141643186419,
+          "run_id": 46356908025,
+          "workflow_name": "Flutter Tests",
+          "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
+          "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
+          "run_attempt": 1,
+          "node_id": "CR_kwDOO6LYfM8AAAAg-peA8w",
+          "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186419",
+          "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186419",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-30T05:02:22Z",
+          "started_at": "2026-11-30T05:03:08Z",
+          "completed_at": "2026-11-30T05:15:40Z",
+          "name": "Build (Windows)",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-11-30T05:03:09Z",
+              "completed_at": "2026-11-30T05:03:10Z"
+            },
+            {
+              "name": "Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-11-30T05:03:10Z",
+              "completed_at": "2026-11-30T05:03:19Z"
+            },
+            {
+              "name": "Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-11-30T05:03:19Z",
+              "completed_at": "2026-11-30T05:05:34Z"
+            },
+            {
+              "name": "Install dependencies",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 4,
+              "started_at": "2026-11-30T05:05:34Z",
+              "completed_at": "2026-11-30T05:05:40Z"
+            },
+            {
+              "name": "Install Rust for native source fallback",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 5,
+              "started_at": "2026-11-30T05:05:40Z",
+              "completed_at": "2026-11-30T05:06:00Z"
+            },
+            {
+              "name": "Test splash timeline",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 6,
+              "started_at": "2026-11-30T05:06:00Z",
+              "completed_at": "2026-11-30T05:06:10Z"
+            },
+            {
+              "name": "Test native keyboard scan codes",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 7,
+              "started_at": "2026-11-30T05:06:10Z",
+              "completed_at": "2026-11-30T05:06:15Z"
+            },
+            {
+              "name": "Test the native window focus guard",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 8,
+              "started_at": "2026-11-30T05:06:15Z",
+              "completed_at": "2026-11-30T05:06:17Z"
+            },
+            {
+              "name": "Test the native Windows clipboard bitmap reader",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 9,
+              "started_at": "2026-11-30T05:06:17Z",
+              "completed_at": "2026-11-30T05:07:04Z"
+            },
+            {
+              "name": "Test clipboard native asset loading (Windows)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 10,
+              "started_at": "2026-11-30T05:07:04Z",
+              "completed_at": "2026-11-30T05:09:14Z"
+            },
+            {
+              "name": "Build Windows (debug)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 11,
+              "started_at": "2026-11-30T05:09:14Z",
+              "completed_at": "2026-11-30T05:12:43Z"
+            },
+            {
+              "name": "Engine SQLite integration test (Windows)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 12,
+              "started_at": "2026-11-30T05:12:43Z",
+              "completed_at": "2026-11-30T05:13:36Z"
+            },
+            {
+              "name": "Native report clipboard and keyboard (Windows)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 13,
+              "started_at": "2026-11-30T05:13:36Z",
+              "completed_at": "2026-11-30T05:14:34Z"
+            },
+            {
+              "name": "Upload native clipboard evidence",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 14,
+              "started_at": "2026-11-30T05:14:34Z",
+              "completed_at": "2026-11-30T05:14:36Z"
+            },
+            {
+              "name": "Multiview smoke (Windows)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 15,
+              "started_at": "2026-11-30T05:14:36Z",
+              "completed_at": "2026-11-30T05:15:36Z"
+            },
+            {
+              "name": "Upload build logs on failure",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 16,
+              "started_at": "2026-11-30T05:15:36Z",
+              "completed_at": "2026-11-30T05:15:36Z"
+            },
+            {
+              "name": "Post Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 31,
+              "started_at": "2026-11-30T05:15:36Z",
+              "completed_at": "2026-11-30T05:15:36Z"
+            },
+            {
+              "name": "Post Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 32,
+              "started_at": "2026-11-30T05:15:36Z",
+              "completed_at": "2026-11-30T05:15:38Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 33,
+              "started_at": "2026-11-30T05:15:38Z",
+              "completed_at": "2026-11-30T05:15:38Z"
+            }
+          ],
+          "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186419",
+          "labels": [
+            "windows-2025"
+          ],
+          "runner_id": 1000212944,
+          "runner_name": "GitHub Actions 1000212944",
+          "runner_group_id": 0,
+          "runner_group_name": "GitHub Actions"
+        },
+        {
+          "id": 141643990193,
+          "run_id": 46356908025,
+          "workflow_name": "Flutter Tests",
+          "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
+          "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
+          "run_attempt": 1,
+          "node_id": "CR_kwDOO6LYfM8AAAAg-qPEsQ",
+          "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643990193",
+          "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643990193",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-30T05:04:49Z",
+          "started_at": "2026-11-30T05:09:15Z",
+          "completed_at": "2026-11-30T05:15:35Z",
+          "name": "Native updater and download assistant (macOS)",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-11-30T05:09:16Z",
+              "completed_at": "2026-11-30T05:09:17Z"
+            },
+            {
+              "name": "Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-11-30T05:09:17Z",
+              "completed_at": "2026-11-30T05:09:24Z"
+            },
+            {
+              "name": "Test macOS download assistant",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-11-30T05:09:24Z",
+              "completed_at": "2026-11-30T05:10:15Z"
+            },
+            {
+              "name": "Build universal atomic tree swap helper",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 4,
+              "started_at": "2026-11-30T05:10:15Z",
+              "completed_at": "2026-11-30T05:10:21Z"
+            },
+            {
+              "name": "Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 5,
+              "started_at": "2026-11-30T05:10:21Z",
+              "completed_at": "2026-11-30T05:12:31Z"
+            },
+            {
+              "name": "Setup Flutter (retry)",
+              "status": "completed",
+              "conclusion": "skipped",
+              "number": 6,
+              "started_at": "2026-11-30T05:12:31Z",
+              "completed_at": "2026-11-30T05:12:31Z"
+            },
+            {
+              "name": "Install dependencies",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 7,
+              "started_at": "2026-11-30T05:12:31Z",
+              "completed_at": "2026-11-30T05:12:38Z"
+            },
+            {
+              "name": "Test native SHA-256 (macOS)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 8,
+              "started_at": "2026-11-30T05:12:38Z",
+              "completed_at": "2026-11-30T05:15:13Z"
+            },
+            {
+              "name": "Test clipboard native asset loading (macOS)",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 9,
+              "started_at": "2026-11-30T05:15:13Z",
+              "completed_at": "2026-11-30T05:15:30Z"
+            },
+            {
+              "name": "Post Setup Flutter",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 17,
+              "started_at": "2026-11-30T05:15:30Z",
+              "completed_at": "2026-11-30T05:15:30Z"
+            },
+            {
+              "name": "Post Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 18,
+              "started_at": "2026-11-30T05:15:30Z",
+              "completed_at": "2026-11-30T05:15:31Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 19,
+              "started_at": "2026-11-30T05:15:31Z",
+              "completed_at": "2026-11-30T05:15:34Z"
+            }
+          ],
+          "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643990193",
+          "labels": [
+            "macos-latest"
+          ],
+          "runner_id": 1000213036,
+          "runner_name": "GitHub Actions 1000213036",
+          "runner_group_id": 0,
+          "runner_group_name": "GitHub Actions"
+        },
+        {
+          "id": 141643990279,
+          "run_id": 46356908025,
+          "workflow_name": "Flutter Tests",
+          "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
+          "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
+          "run_attempt": 1,
+          "node_id": "CR_kwDOO6LYfM8AAAAg-qPFBw",
+          "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643990279",
+          "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643990279",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-30T05:04:49Z",
+          "started_at": "2026-11-30T05:05:23Z",
+          "completed_at": "2026-11-30T05:08:47Z",
+          "name": "Native updater and download assistant (Linux)",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-11-30T05:05:24Z",
+              "completed_at": "2026-11-30T05:05:24Z"
+            },
+            {
+              "name": "Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-11-30T05:05:24Z",
+              "completed_at": "2026-11-30T05:05:26Z"
+            },
+            {
+              "name": "Install native test dependencies",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-11-30T05:05:26Z",
+              "completed_at": "2026-11-30T05:05:40Z"
+            },
+            {
+              "name": "Build and test Linux download assistant",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 4,
+              "started_at": "2026-11-30T05:05:40Z",
+              "completed_at": "2026-11-30T05:08:45Z"
+            },
+            {
+              "name": "Build atomic tree swap helper",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 5,
+              "started_at": "2026-11-30T05:08:45Z",
+              "completed_at": "2026-11-30T05:08:46Z"
+            },
+            {
+              "name": "Post Checkout code",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 10,
+              "started_at": "2026-11-30T05:08:46Z",
+              "completed_at": "2026-11-30T05:08:46Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 11,
+              "started_at": "2026-11-30T05:08:46Z",
+              "completed_at": "2026-11-30T05:08:46Z"
+            }
+          ],
+          "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643990279",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "runner_id": 1000212974,
+          "runner_name": "GitHub Actions 1000212974",
+          "runner_group_id": 0,
+          "runner_group_name": "GitHub Actions"
+        },
+        {
+          "id": 141650079293,
+          "run_id": 46356908025,
+          "workflow_name": "Flutter Tests",
+          "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
+          "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
+          "run_attempt": 1,
+          "node_id": "CR_kwDOO6LYfM8AAAAg-wCuPQ",
+          "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+          "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141650079293",
+          "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141650079293",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-30T05:22:25Z",
+          "started_at": "2026-11-30T05:22:27Z",
+          "completed_at": "2026-11-30T05:22:29Z",
+          "name": "CI result",
+          "steps": [
+            {
+              "name": "Set up job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 1,
+              "started_at": "2026-11-30T05:22:28Z",
+              "completed_at": "2026-11-30T05:22:28Z"
+            },
+            {
+              "name": "Run failed=$(jq -r 'to_entries[] | select(.key != \"changes\") | select(.value.result == \"failure\" or .value.result == \"cancelled\") | .key' <<< \"$NEEDS\")",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 2,
+              "started_at": "2026-11-30T05:22:28Z",
+              "completed_at": "2026-11-30T05:22:28Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 3,
+              "started_at": "2026-11-30T05:22:28Z",
+              "completed_at": "2026-11-30T05:22:28Z"
+            }
+          ],
+          "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141650079293",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "runner_id": 1000213155,
+          "runner_name": "GitHub Actions 1000213155",
+          "runner_group_id": 0,
+          "runner_group_name": "GitHub Actions"
+        }
+      ]
+    },
+    "currentWorkflows": [
       {
-        "id": 141643098281,
-        "run_id": 46356908025,
-        "workflow_name": "Flutter Tests",
-        "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
-        "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
-        "run_attempt": 1,
-        "node_id": "CR_kwDOO6LYfM8AAAAg-pYoqQ",
-        "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643098281",
-        "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643098281",
+        "id": 46356908042,
+        "name": "Installed plugin Android lifecycle and PDF runtime",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
         "status": "completed",
         "conclusion": "success",
-        "created_at": "2026-11-30T05:02:06Z",
-        "started_at": "2026-11-30T05:02:12Z",
-        "completed_at": "2026-11-30T05:07:52Z",
-        "name": "Analyze",
-        "steps": [
-          {
-            "name": "Set up job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 1,
-            "started_at": "2026-11-30T05:02:12Z",
-            "completed_at": "2026-11-30T05:02:13Z"
-          },
-          {
-            "name": "Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 2,
-            "started_at": "2026-11-30T05:02:13Z",
-            "completed_at": "2026-11-30T05:02:18Z"
-          },
-          {
-            "name": "Test physical Windows centering",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 3,
-            "started_at": "2026-11-30T05:02:18Z",
-            "completed_at": "2026-11-30T05:02:21Z"
-          },
-          {
-            "name": "Test WebView backend choice",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 4,
-            "started_at": "2026-11-30T05:02:21Z",
-            "completed_at": "2026-11-30T05:02:21Z"
-          },
-          {
-            "name": "Test native exception records",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 5,
-            "started_at": "2026-11-30T05:02:21Z",
-            "completed_at": "2026-11-30T05:02:22Z"
-          },
-          {
-            "name": "Test the window focus policy",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 6,
-            "started_at": "2026-11-30T05:02:22Z",
-            "completed_at": "2026-11-30T05:02:22Z"
-          },
-          {
-            "name": "Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 7,
-            "started_at": "2026-11-30T05:02:22Z",
-            "completed_at": "2026-11-30T05:03:03Z"
-          },
-          {
-            "name": "Install dependencies",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 8,
-            "started_at": "2026-11-30T05:03:03Z",
-            "completed_at": "2026-11-30T05:03:05Z"
-          },
-          {
-            "name": "Generate settings search index",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 9,
-            "started_at": "2026-11-30T05:03:05Z",
-            "completed_at": "2026-11-30T05:04:52Z"
-          },
-          {
-            "name": "Generate settings translation catalog",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 10,
-            "started_at": "2026-11-30T05:04:52Z",
-            "completed_at": "2026-11-30T05:04:54Z"
-          },
-          {
-            "name": "Check plugin SDK spec is fresh",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 11,
-            "started_at": "2026-11-30T05:04:54Z",
-            "completed_at": "2026-11-30T05:05:05Z"
-          },
-          {
-            "name": "UI lint report",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 12,
-            "started_at": "2026-11-30T05:05:05Z",
-            "completed_at": "2026-11-30T05:05:25Z"
-          },
-          {
-            "name": "Check changed Dart formatting",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 13,
-            "started_at": "2026-11-30T05:05:25Z",
-            "completed_at": "2026-11-30T05:05:26Z"
-          },
-          {
-            "name": "Analyze",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 14,
-            "started_at": "2026-11-30T05:05:26Z",
-            "completed_at": "2026-11-30T05:07:03Z"
-          },
-          {
-            "name": "Report contract package",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 15,
-            "started_at": "2026-11-30T05:07:03Z",
-            "completed_at": "2026-11-30T05:07:16Z"
-          },
-          {
-            "name": "Context menu package",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 16,
-            "started_at": "2026-11-30T05:07:16Z",
-            "completed_at": "2026-11-30T05:07:49Z"
-          },
-          {
-            "name": "Post Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 31,
-            "started_at": "2026-11-30T05:07:49Z",
-            "completed_at": "2026-11-30T05:07:49Z"
-          },
-          {
-            "name": "Post Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 32,
-            "started_at": "2026-11-30T05:07:49Z",
-            "completed_at": "2026-11-30T05:07:49Z"
-          },
-          {
-            "name": "Complete job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 33,
-            "started_at": "2026-11-30T05:07:49Z",
-            "completed_at": "2026-11-30T05:07:49Z"
-          }
-        ],
-        "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643098281",
-        "labels": [
-          "ubuntu-latest"
-        ],
-        "runner_id": 1000212927,
-        "runner_name": "GitHub Actions 1000212927",
-        "runner_group_id": 0,
-        "runner_group_name": "GitHub Actions"
+        "attempt": 1
       },
       {
-        "id": 141643098650,
-        "run_id": 46356908025,
-        "workflow_name": "Flutter Tests",
-        "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
-        "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
-        "run_attempt": 1,
-        "node_id": "CR_kwDOO6LYfM8AAAAg-pYqGg",
-        "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643098650",
-        "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643098650",
-        "status": "completed",
-        "conclusion": "success",
-        "created_at": "2026-11-30T05:02:06Z",
-        "started_at": "2026-11-30T05:02:18Z",
-        "completed_at": "2026-11-30T05:02:22Z",
-        "name": "gate / run-ci label",
-        "steps": [
-          {
-            "name": "Set up job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 1,
-            "started_at": "2026-11-30T05:02:19Z",
-            "completed_at": "2026-11-30T05:02:19Z"
-          },
-          {
-            "name": "Run decide() { echo \"run=$1\" >> \"$GITHUB_OUTPUT\"; echo \"run=$1: $2\"; exit 0; }",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 2,
-            "started_at": "2026-11-30T05:02:19Z",
-            "completed_at": "2026-11-30T05:02:20Z"
-          },
-          {
-            "name": "Complete job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 3,
-            "started_at": "2026-11-30T05:02:20Z",
-            "completed_at": "2026-11-30T05:02:20Z"
-          }
-        ],
-        "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643098650",
-        "labels": [
-          "ubuntu-latest"
-        ],
-        "runner_id": 1000212932,
-        "runner_name": "GitHub Actions 1000212932",
-        "runner_group_id": 0,
-        "runner_group_name": "GitHub Actions"
-      },
-      {
-        "id": 141643186327,
-        "run_id": 46356908025,
-        "workflow_name": "Flutter Tests",
-        "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
-        "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
-        "run_attempt": 1,
-        "node_id": "CR_kwDOO6LYfM8AAAAg-peAlw",
-        "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186327",
-        "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186327",
-        "status": "completed",
-        "conclusion": "success",
-        "created_at": "2026-11-30T05:02:22Z",
-        "started_at": "2026-11-30T05:04:46Z",
-        "completed_at": "2026-11-30T05:04:48Z",
-        "name": "Detect native changes",
-        "steps": [
-          {
-            "name": "Set up job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 1,
-            "started_at": "2026-11-30T05:04:47Z",
-            "completed_at": "2026-11-30T05:04:47Z"
-          },
-          {
-            "name": "Run if [ -z \"$PR\" ] || ! files=$(gh api --paginate \"repos/$GITHUB_REPOSITORY/pulls/$PR/files\" --jq '.[].filename'); then",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 2,
-            "started_at": "2026-11-30T05:04:47Z",
-            "completed_at": "2026-11-30T05:04:48Z"
-          },
-          {
-            "name": "Complete job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 3,
-            "started_at": "2026-11-30T05:04:48Z",
-            "completed_at": "2026-11-30T05:04:48Z"
-          }
-        ],
-        "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186327",
-        "labels": [
-          "ubuntu-latest"
-        ],
-        "runner_id": 1000212958,
-        "runner_name": "GitHub Actions 1000212958",
-        "runner_group_id": 0,
-        "runner_group_name": "GitHub Actions"
-      },
-      {
-        "id": 141643186337,
-        "run_id": 46356908025,
-        "workflow_name": "Flutter Tests",
-        "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
-        "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
-        "run_attempt": 1,
-        "node_id": "CR_kwDOO6LYfM8AAAAg-peAoQ",
-        "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186337",
-        "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186337",
-        "status": "completed",
-        "conclusion": "success",
-        "created_at": "2026-11-30T05:02:22Z",
-        "started_at": "2026-11-30T05:02:54Z",
-        "completed_at": "2026-11-30T05:14:42Z",
-        "name": "Test (Windows)",
-        "steps": [
-          {
-            "name": "Set up job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 1,
-            "started_at": "2026-11-30T05:02:54Z",
-            "completed_at": "2026-11-30T05:02:55Z"
-          },
-          {
-            "name": "Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 2,
-            "started_at": "2026-11-30T05:02:55Z",
-            "completed_at": "2026-11-30T05:03:00Z"
-          },
-          {
-            "name": "Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 3,
-            "started_at": "2026-11-30T05:03:00Z",
-            "completed_at": "2026-11-30T05:05:01Z"
-          },
-          {
-            "name": "Install dependencies",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 4,
-            "started_at": "2026-11-30T05:05:01Z",
-            "completed_at": "2026-11-30T05:05:06Z"
-          },
-          {
-            "name": "Run Windows-relevant tests",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 5,
-            "started_at": "2026-11-30T05:05:06Z",
-            "completed_at": "2026-11-30T05:14:27Z"
-          },
-          {
-            "name": "Test plugin ZIP extraction paths (Windows)",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 6,
-            "started_at": "2026-11-30T05:14:27Z",
-            "completed_at": "2026-11-30T05:14:38Z"
-          },
-          {
-            "name": "Post Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 11,
-            "started_at": "2026-11-30T05:14:38Z",
-            "completed_at": "2026-11-30T05:14:38Z"
-          },
-          {
-            "name": "Post Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 12,
-            "started_at": "2026-11-30T05:14:38Z",
-            "completed_at": "2026-11-30T05:14:40Z"
-          },
-          {
-            "name": "Complete job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 13,
-            "started_at": "2026-11-30T05:14:40Z",
-            "completed_at": "2026-11-30T05:14:40Z"
-          }
-        ],
-        "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186337",
-        "labels": [
-          "windows-2025"
-        ],
-        "runner_id": 1000212942,
-        "runner_name": "GitHub Actions 1000212942",
-        "runner_group_id": 0,
-        "runner_group_name": "GitHub Actions"
-      },
-      {
-        "id": 141643186357,
-        "run_id": 46356908025,
-        "workflow_name": "Flutter Tests",
-        "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
-        "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
-        "run_attempt": 1,
-        "node_id": "CR_kwDOO6LYfM8AAAAg-peAtQ",
-        "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186357",
-        "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186357",
-        "status": "completed",
-        "conclusion": "success",
-        "created_at": "2026-11-30T05:02:22Z",
-        "started_at": "2026-11-30T05:04:35Z",
-        "completed_at": "2026-11-30T05:12:25Z",
-        "name": "Build (Linux)",
-        "steps": [
-          {
-            "name": "Set up job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 1,
-            "started_at": "2026-11-30T05:04:36Z",
-            "completed_at": "2026-11-30T05:04:36Z"
-          },
-          {
-            "name": "Initialize containers",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 2,
-            "started_at": "2026-11-30T05:04:36Z",
-            "completed_at": "2026-11-30T05:04:38Z"
-          },
-          {
-            "name": "Prepare Linux build container",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 3,
-            "started_at": "2026-11-30T05:04:38Z",
-            "completed_at": "2026-11-30T05:04:46Z"
-          },
-          {
-            "name": "Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 4,
-            "started_at": "2026-11-30T05:04:46Z",
-            "completed_at": "2026-11-30T05:04:48Z"
-          },
-          {
-            "name": "Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 5,
-            "started_at": "2026-11-30T05:04:48Z",
-            "completed_at": "2026-11-30T05:05:39Z"
-          },
-          {
-            "name": "Install Linux build dependencies",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 6,
-            "started_at": "2026-11-30T05:05:39Z",
-            "completed_at": "2026-11-30T05:06:24Z"
-          },
-          {
-            "name": "Install Rust for native source fallback",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 7,
-            "started_at": "2026-11-30T05:06:24Z",
-            "completed_at": "2026-11-30T05:06:34Z"
-          },
-          {
-            "name": "Verify native Rust toolchain",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 8,
-            "started_at": "2026-11-30T05:06:34Z",
-            "completed_at": "2026-11-30T05:06:34Z"
-          },
-          {
-            "name": "Download prebuilt WPE runtime SDK",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 9,
-            "started_at": "2026-11-30T05:06:34Z",
-            "completed_at": "2026-11-30T05:06:35Z"
-          },
-          {
-            "name": "Install dependencies",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 10,
-            "started_at": "2026-11-30T05:06:35Z",
-            "completed_at": "2026-11-30T05:06:37Z"
-          },
-          {
-            "name": "Test fractional scaling policy",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 11,
-            "started_at": "2026-11-30T05:06:37Z",
-            "completed_at": "2026-11-30T05:06:38Z"
-          },
-          {
-            "name": "Test splash timeline",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 12,
-            "started_at": "2026-11-30T05:06:38Z",
-            "completed_at": "2026-11-30T05:06:38Z"
-          },
-          {
-            "name": "Build Linux (debug)",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 13,
-            "started_at": "2026-11-30T05:06:38Z",
-            "completed_at": "2026-11-30T05:10:21Z"
-          },
-          {
-            "name": "Engine SQLite integration test (Linux)",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 14,
-            "started_at": "2026-11-30T05:10:21Z",
-            "completed_at": "2026-11-30T05:12:18Z"
-          },
-          {
-            "name": "Post Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 26,
-            "started_at": "2026-11-30T05:12:18Z",
-            "completed_at": "2026-11-30T05:12:18Z"
-          },
-          {
-            "name": "Post Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 27,
-            "started_at": "2026-11-30T05:12:18Z",
-            "completed_at": "2026-11-30T05:12:19Z"
-          },
-          {
-            "name": "Stop containers",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 28,
-            "started_at": "2026-11-30T05:12:19Z",
-            "completed_at": "2026-11-30T05:12:23Z"
-          },
-          {
-            "name": "Complete job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 29,
-            "started_at": "2026-11-30T05:12:23Z",
-            "completed_at": "2026-11-30T05:12:23Z"
-          }
-        ],
-        "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186357",
-        "labels": [
-          "ubuntu-26.04"
-        ],
-        "runner_id": 1000212956,
-        "runner_name": "GitHub Actions 1000212956",
-        "runner_group_id": 0,
-        "runner_group_name": "GitHub Actions"
-      },
-      {
-        "id": 141643186363,
-        "run_id": 46356908025,
-        "workflow_name": "Flutter Tests",
-        "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
-        "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
-        "run_attempt": 1,
-        "node_id": "CR_kwDOO6LYfM8AAAAg-peAuw",
-        "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186363",
-        "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186363",
-        "status": "completed",
-        "conclusion": "success",
-        "created_at": "2026-11-30T05:02:22Z",
-        "started_at": "2026-11-30T05:02:50Z",
-        "completed_at": "2026-11-30T05:09:00Z",
-        "name": "Goldens (Windows)",
-        "steps": [
-          {
-            "name": "Set up job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 1,
-            "started_at": "2026-11-30T05:02:50Z",
-            "completed_at": "2026-11-30T05:02:51Z"
-          },
-          {
-            "name": "Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 2,
-            "started_at": "2026-11-30T05:02:51Z",
-            "completed_at": "2026-11-30T05:02:59Z"
-          },
-          {
-            "name": "Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 3,
-            "started_at": "2026-11-30T05:02:59Z",
-            "completed_at": "2026-11-30T05:06:00Z"
-          },
-          {
-            "name": "Install dependencies",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 4,
-            "started_at": "2026-11-30T05:06:00Z",
-            "completed_at": "2026-11-30T05:06:06Z"
-          },
-          {
-            "name": "Run golden tests",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 5,
-            "started_at": "2026-11-30T05:06:06Z",
-            "completed_at": "2026-11-30T05:08:57Z"
-          },
-          {
-            "name": "Upload golden failures",
-            "status": "completed",
-            "conclusion": "skipped",
-            "number": 6,
-            "started_at": "2026-11-30T05:08:57Z",
-            "completed_at": "2026-11-30T05:08:57Z"
-          },
-          {
-            "name": "Post Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 11,
-            "started_at": "2026-11-30T05:08:57Z",
-            "completed_at": "2026-11-30T05:08:57Z"
-          },
-          {
-            "name": "Post Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 12,
-            "started_at": "2026-11-30T05:08:57Z",
-            "completed_at": "2026-11-30T05:08:59Z"
-          },
-          {
-            "name": "Complete job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 13,
-            "started_at": "2026-11-30T05:08:59Z",
-            "completed_at": "2026-11-30T05:08:59Z"
-          }
-        ],
-        "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186363",
-        "labels": [
-          "windows-2025"
-        ],
-        "runner_id": 1000212941,
-        "runner_name": "GitHub Actions 1000212941",
-        "runner_group_id": 0,
-        "runner_group_name": "GitHub Actions"
-      },
-      {
-        "id": 141643186364,
-        "run_id": 46356908025,
-        "workflow_name": "Flutter Tests",
-        "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
-        "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
-        "run_attempt": 1,
-        "node_id": "CR_kwDOO6LYfM8AAAAg-peAvA",
-        "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186364",
-        "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186364",
+        "id": 46356908136,
+        "name": "Apple native smoke (WebView and installed PDF)",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
         "status": "in_progress",
         "conclusion": null,
-        "created_at": "2026-11-30T05:02:22Z",
-        "started_at": "2026-11-30T05:05:07Z",
-        "completed_at": null,
-        "name": "Test (shard 0/5)",
-        "steps": [
-          {
-            "name": "Set up job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 1,
-            "started_at": "2026-11-30T05:05:07Z",
-            "completed_at": "2026-11-30T05:05:08Z"
-          },
-          {
-            "name": "Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 2,
-            "started_at": "2026-11-30T05:05:08Z",
-            "completed_at": "2026-11-30T05:05:10Z"
-          },
-          {
-            "name": "Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 3,
-            "started_at": "2026-11-30T05:05:10Z",
-            "completed_at": "2026-11-30T05:05:46Z"
-          },
-          {
-            "name": "Install dependencies",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 4,
-            "started_at": "2026-11-30T05:05:46Z",
-            "completed_at": "2026-11-30T05:05:47Z"
-          },
-          {
-            "name": "Cache native build hook output",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 5,
-            "started_at": "2026-11-30T05:05:47Z",
-            "completed_at": "2026-11-30T05:05:49Z"
-          },
-          {
-            "name": "Generate settings search index",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 6,
-            "started_at": "2026-11-30T05:05:49Z",
-            "completed_at": "2026-11-30T05:06:43Z"
-          },
-          {
-            "name": "Generate settings translation catalog",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 7,
-            "started_at": "2026-11-30T05:06:43Z",
-            "completed_at": "2026-11-30T05:06:44Z"
-          },
-          {
-            "name": "Fetch the SeforimLibrary line dictionary (pinned)",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 8,
-            "started_at": "2026-11-30T05:06:44Z",
-            "completed_at": "2026-11-30T05:06:44Z"
-          },
-          {
-            "name": "Run tests (with retry on failure)",
-            "status": "in_progress",
-            "conclusion": null,
-            "number": 9,
-            "started_at": "2026-11-30T05:06:44Z",
-            "completed_at": null
-          },
-          {
-            "name": "Report zstd codec tests",
-            "status": "pending",
-            "conclusion": null,
-            "number": 10,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Upload test timings",
-            "status": "pending",
-            "conclusion": null,
-            "number": 11,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Post Cache native build hook output",
-            "status": "pending",
-            "conclusion": null,
-            "number": 20,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Post Setup Flutter",
-            "status": "pending",
-            "conclusion": null,
-            "number": 21,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Post Checkout code",
-            "status": "pending",
-            "conclusion": null,
-            "number": 22,
-            "started_at": null,
-            "completed_at": null
-          }
-        ],
-        "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186364",
-        "labels": [
-          "ubuntu-latest"
-        ],
-        "runner_id": 1000212968,
-        "runner_name": "GitHub Actions 1000212968",
-        "runner_group_id": 0,
-        "runner_group_name": "GitHub Actions"
+        "attempt": 1
       },
       {
-        "id": 141643186380,
-        "run_id": 46356908025,
-        "workflow_name": "Flutter Tests",
-        "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
-        "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
-        "run_attempt": 1,
-        "node_id": "CR_kwDOO6LYfM8AAAAg-peAzA",
-        "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186380",
-        "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186380",
-        "status": "in_progress",
-        "conclusion": null,
-        "created_at": "2026-11-30T05:02:22Z",
-        "started_at": "2026-11-30T05:04:19Z",
-        "completed_at": null,
-        "name": "Test (shard 1/5)",
-        "steps": [
-          {
-            "name": "Set up job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 1,
-            "started_at": "2026-11-30T05:04:20Z",
-            "completed_at": "2026-11-30T05:04:21Z"
-          },
-          {
-            "name": "Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 2,
-            "started_at": "2026-11-30T05:04:21Z",
-            "completed_at": "2026-11-30T05:04:23Z"
-          },
-          {
-            "name": "Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 3,
-            "started_at": "2026-11-30T05:04:23Z",
-            "completed_at": "2026-11-30T05:05:09Z"
-          },
-          {
-            "name": "Install dependencies",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 4,
-            "started_at": "2026-11-30T05:05:09Z",
-            "completed_at": "2026-11-30T05:05:11Z"
-          },
-          {
-            "name": "Cache native build hook output",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 5,
-            "started_at": "2026-11-30T05:05:11Z",
-            "completed_at": "2026-11-30T05:05:12Z"
-          },
-          {
-            "name": "Generate settings search index",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 6,
-            "started_at": "2026-11-30T05:05:12Z",
-            "completed_at": "2026-11-30T05:05:53Z"
-          },
-          {
-            "name": "Generate settings translation catalog",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 7,
-            "started_at": "2026-11-30T05:05:53Z",
-            "completed_at": "2026-11-30T05:05:54Z"
-          },
-          {
-            "name": "Fetch the SeforimLibrary line dictionary (pinned)",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 8,
-            "started_at": "2026-11-30T05:05:54Z",
-            "completed_at": "2026-11-30T05:05:55Z"
-          },
-          {
-            "name": "Run tests (with retry on failure)",
-            "status": "in_progress",
-            "conclusion": null,
-            "number": 9,
-            "started_at": "2026-11-30T05:05:55Z",
-            "completed_at": null
-          },
-          {
-            "name": "Report zstd codec tests",
-            "status": "pending",
-            "conclusion": null,
-            "number": 10,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Upload test timings",
-            "status": "pending",
-            "conclusion": null,
-            "number": 11,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Post Cache native build hook output",
-            "status": "pending",
-            "conclusion": null,
-            "number": 20,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Post Setup Flutter",
-            "status": "pending",
-            "conclusion": null,
-            "number": 21,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Post Checkout code",
-            "status": "pending",
-            "conclusion": null,
-            "number": 22,
-            "started_at": null,
-            "completed_at": null
-          }
-        ],
-        "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186380",
-        "labels": [
-          "ubuntu-latest"
-        ],
-        "runner_id": 1000212954,
-        "runner_name": "GitHub Actions 1000212954",
-        "runner_group_id": 0,
-        "runner_group_name": "GitHub Actions"
-      },
-      {
-        "id": 141643186390,
-        "run_id": 46356908025,
-        "workflow_name": "Flutter Tests",
-        "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
-        "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
-        "run_attempt": 1,
-        "node_id": "CR_kwDOO6LYfM8AAAAg-peA1g",
-        "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186390",
-        "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186390",
-        "status": "in_progress",
-        "conclusion": null,
-        "created_at": "2026-11-30T05:02:22Z",
-        "started_at": "2026-11-30T05:04:56Z",
-        "completed_at": null,
-        "name": "Test (shard 2/5)",
-        "steps": [
-          {
-            "name": "Set up job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 1,
-            "started_at": "2026-11-30T05:04:56Z",
-            "completed_at": "2026-11-30T05:04:57Z"
-          },
-          {
-            "name": "Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 2,
-            "started_at": "2026-11-30T05:04:57Z",
-            "completed_at": "2026-11-30T05:05:02Z"
-          },
-          {
-            "name": "Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 3,
-            "started_at": "2026-11-30T05:05:02Z",
-            "completed_at": "2026-11-30T05:05:44Z"
-          },
-          {
-            "name": "Install dependencies",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 4,
-            "started_at": "2026-11-30T05:05:44Z",
-            "completed_at": "2026-11-30T05:05:46Z"
-          },
-          {
-            "name": "Cache native build hook output",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 5,
-            "started_at": "2026-11-30T05:05:46Z",
-            "completed_at": "2026-11-30T05:05:48Z"
-          },
-          {
-            "name": "Generate settings search index",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 6,
-            "started_at": "2026-11-30T05:05:48Z",
-            "completed_at": "2026-11-30T05:06:43Z"
-          },
-          {
-            "name": "Generate settings translation catalog",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 7,
-            "started_at": "2026-11-30T05:06:43Z",
-            "completed_at": "2026-11-30T05:06:44Z"
-          },
-          {
-            "name": "Fetch the SeforimLibrary line dictionary (pinned)",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 8,
-            "started_at": "2026-11-30T05:06:44Z",
-            "completed_at": "2026-11-30T05:06:44Z"
-          },
-          {
-            "name": "Run tests (with retry on failure)",
-            "status": "in_progress",
-            "conclusion": null,
-            "number": 9,
-            "started_at": "2026-11-30T05:06:44Z",
-            "completed_at": null
-          },
-          {
-            "name": "Report zstd codec tests",
-            "status": "pending",
-            "conclusion": null,
-            "number": 10,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Upload test timings",
-            "status": "pending",
-            "conclusion": null,
-            "number": 11,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Post Cache native build hook output",
-            "status": "pending",
-            "conclusion": null,
-            "number": 20,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Post Setup Flutter",
-            "status": "pending",
-            "conclusion": null,
-            "number": 21,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Post Checkout code",
-            "status": "pending",
-            "conclusion": null,
-            "number": 22,
-            "started_at": null,
-            "completed_at": null
-          }
-        ],
-        "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186390",
-        "labels": [
-          "ubuntu-latest"
-        ],
-        "runner_id": 1000212962,
-        "runner_name": "GitHub Actions 1000212962",
-        "runner_group_id": 0,
-        "runner_group_name": "GitHub Actions"
-      },
-      {
-        "id": 141643186394,
-        "run_id": 46356908025,
-        "workflow_name": "Flutter Tests",
-        "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
-        "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
-        "run_attempt": 1,
-        "node_id": "CR_kwDOO6LYfM8AAAAg-peA2g",
-        "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186394",
-        "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186394",
-        "status": "in_progress",
-        "conclusion": null,
-        "created_at": "2026-11-30T05:02:22Z",
-        "started_at": "2026-11-30T05:05:01Z",
-        "completed_at": null,
-        "name": "Test (shard 4/5)",
-        "steps": [
-          {
-            "name": "Set up job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 1,
-            "started_at": "2026-11-30T05:05:02Z",
-            "completed_at": "2026-11-30T05:05:03Z"
-          },
-          {
-            "name": "Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 2,
-            "started_at": "2026-11-30T05:05:03Z",
-            "completed_at": "2026-11-30T05:05:08Z"
-          },
-          {
-            "name": "Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 3,
-            "started_at": "2026-11-30T05:05:08Z",
-            "completed_at": "2026-11-30T05:05:54Z"
-          },
-          {
-            "name": "Install dependencies",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 4,
-            "started_at": "2026-11-30T05:05:54Z",
-            "completed_at": "2026-11-30T05:05:56Z"
-          },
-          {
-            "name": "Cache native build hook output",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 5,
-            "started_at": "2026-11-30T05:05:56Z",
-            "completed_at": "2026-11-30T05:05:59Z"
-          },
-          {
-            "name": "Generate settings search index",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 6,
-            "started_at": "2026-11-30T05:05:59Z",
-            "completed_at": "2026-11-30T05:06:53Z"
-          },
-          {
-            "name": "Generate settings translation catalog",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 7,
-            "started_at": "2026-11-30T05:06:53Z",
-            "completed_at": "2026-11-30T05:06:55Z"
-          },
-          {
-            "name": "Fetch the SeforimLibrary line dictionary (pinned)",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 8,
-            "started_at": "2026-11-30T05:06:55Z",
-            "completed_at": "2026-11-30T05:06:55Z"
-          },
-          {
-            "name": "Run tests (with retry on failure)",
-            "status": "in_progress",
-            "conclusion": null,
-            "number": 9,
-            "started_at": "2026-11-30T05:06:55Z",
-            "completed_at": null
-          },
-          {
-            "name": "Report zstd codec tests",
-            "status": "pending",
-            "conclusion": null,
-            "number": 10,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Upload test timings",
-            "status": "pending",
-            "conclusion": null,
-            "number": 11,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Post Cache native build hook output",
-            "status": "pending",
-            "conclusion": null,
-            "number": 20,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Post Setup Flutter",
-            "status": "pending",
-            "conclusion": null,
-            "number": 21,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Post Checkout code",
-            "status": "pending",
-            "conclusion": null,
-            "number": 22,
-            "started_at": null,
-            "completed_at": null
-          }
-        ],
-        "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186394",
-        "labels": [
-          "ubuntu-latest"
-        ],
-        "runner_id": 1000212965,
-        "runner_name": "GitHub Actions 1000212965",
-        "runner_group_id": 0,
-        "runner_group_name": "GitHub Actions"
-      },
-      {
-        "id": 141643186417,
-        "run_id": 46356908025,
-        "workflow_name": "Flutter Tests",
-        "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
-        "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
-        "run_attempt": 1,
-        "node_id": "CR_kwDOO6LYfM8AAAAg-peA8Q",
-        "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186417",
-        "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186417",
-        "status": "in_progress",
-        "conclusion": null,
-        "created_at": "2026-11-30T05:02:22Z",
-        "started_at": "2026-11-30T05:05:02Z",
-        "completed_at": null,
-        "name": "Test (shard 3/5)",
-        "steps": [
-          {
-            "name": "Set up job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 1,
-            "started_at": "2026-11-30T05:05:02Z",
-            "completed_at": "2026-11-30T05:05:03Z"
-          },
-          {
-            "name": "Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 2,
-            "started_at": "2026-11-30T05:05:03Z",
-            "completed_at": "2026-11-30T05:05:06Z"
-          },
-          {
-            "name": "Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 3,
-            "started_at": "2026-11-30T05:05:06Z",
-            "completed_at": "2026-11-30T05:05:54Z"
-          },
-          {
-            "name": "Install dependencies",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 4,
-            "started_at": "2026-11-30T05:05:54Z",
-            "completed_at": "2026-11-30T05:05:56Z"
-          },
-          {
-            "name": "Cache native build hook output",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 5,
-            "started_at": "2026-11-30T05:05:56Z",
-            "completed_at": "2026-11-30T05:05:58Z"
-          },
-          {
-            "name": "Generate settings search index",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 6,
-            "started_at": "2026-11-30T05:05:58Z",
-            "completed_at": "2026-11-30T05:06:55Z"
-          },
-          {
-            "name": "Generate settings translation catalog",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 7,
-            "started_at": "2026-11-30T05:06:55Z",
-            "completed_at": "2026-11-30T05:06:57Z"
-          },
-          {
-            "name": "Fetch the SeforimLibrary line dictionary (pinned)",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 8,
-            "started_at": "2026-11-30T05:06:57Z",
-            "completed_at": "2026-11-30T05:06:57Z"
-          },
-          {
-            "name": "Run tests (with retry on failure)",
-            "status": "in_progress",
-            "conclusion": null,
-            "number": 9,
-            "started_at": "2026-11-30T05:06:57Z",
-            "completed_at": null
-          },
-          {
-            "name": "Report zstd codec tests",
-            "status": "pending",
-            "conclusion": null,
-            "number": 10,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Upload test timings",
-            "status": "pending",
-            "conclusion": null,
-            "number": 11,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Post Cache native build hook output",
-            "status": "pending",
-            "conclusion": null,
-            "number": 20,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Post Setup Flutter",
-            "status": "pending",
-            "conclusion": null,
-            "number": 21,
-            "started_at": null,
-            "completed_at": null
-          },
-          {
-            "name": "Post Checkout code",
-            "status": "pending",
-            "conclusion": null,
-            "number": 22,
-            "started_at": null,
-            "completed_at": null
-          }
-        ],
-        "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186417",
-        "labels": [
-          "ubuntu-latest"
-        ],
-        "runner_id": 1000212966,
-        "runner_name": "GitHub Actions 1000212966",
-        "runner_group_id": 0,
-        "runner_group_name": "GitHub Actions"
-      },
-      {
-        "id": 141643186419,
-        "run_id": 46356908025,
-        "workflow_name": "Flutter Tests",
-        "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
-        "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
-        "run_attempt": 1,
-        "node_id": "CR_kwDOO6LYfM8AAAAg-peA8w",
-        "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643186419",
-        "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186419",
+        "id": 46356908026,
+        "name": "Goldens Guard",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
         "status": "completed",
         "conclusion": "success",
-        "created_at": "2026-11-30T05:02:22Z",
-        "started_at": "2026-11-30T05:03:08Z",
-        "completed_at": "2026-11-30T05:15:40Z",
-        "name": "Build (Windows)",
-        "steps": [
-          {
-            "name": "Set up job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 1,
-            "started_at": "2026-11-30T05:03:09Z",
-            "completed_at": "2026-11-30T05:03:10Z"
-          },
-          {
-            "name": "Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 2,
-            "started_at": "2026-11-30T05:03:10Z",
-            "completed_at": "2026-11-30T05:03:19Z"
-          },
-          {
-            "name": "Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 3,
-            "started_at": "2026-11-30T05:03:19Z",
-            "completed_at": "2026-11-30T05:05:34Z"
-          },
-          {
-            "name": "Install dependencies",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 4,
-            "started_at": "2026-11-30T05:05:34Z",
-            "completed_at": "2026-11-30T05:05:40Z"
-          },
-          {
-            "name": "Install Rust for native source fallback",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 5,
-            "started_at": "2026-11-30T05:05:40Z",
-            "completed_at": "2026-11-30T05:06:00Z"
-          },
-          {
-            "name": "Test splash timeline",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 6,
-            "started_at": "2026-11-30T05:06:00Z",
-            "completed_at": "2026-11-30T05:06:10Z"
-          },
-          {
-            "name": "Test native keyboard scan codes",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 7,
-            "started_at": "2026-11-30T05:06:10Z",
-            "completed_at": "2026-11-30T05:06:15Z"
-          },
-          {
-            "name": "Test the native window focus guard",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 8,
-            "started_at": "2026-11-30T05:06:15Z",
-            "completed_at": "2026-11-30T05:06:17Z"
-          },
-          {
-            "name": "Test the native Windows clipboard bitmap reader",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 9,
-            "started_at": "2026-11-30T05:06:17Z",
-            "completed_at": "2026-11-30T05:07:04Z"
-          },
-          {
-            "name": "Test clipboard native asset loading (Windows)",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 10,
-            "started_at": "2026-11-30T05:07:04Z",
-            "completed_at": "2026-11-30T05:09:14Z"
-          },
-          {
-            "name": "Build Windows (debug)",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 11,
-            "started_at": "2026-11-30T05:09:14Z",
-            "completed_at": "2026-11-30T05:12:43Z"
-          },
-          {
-            "name": "Engine SQLite integration test (Windows)",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 12,
-            "started_at": "2026-11-30T05:12:43Z",
-            "completed_at": "2026-11-30T05:13:36Z"
-          },
-          {
-            "name": "Native report clipboard and keyboard (Windows)",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 13,
-            "started_at": "2026-11-30T05:13:36Z",
-            "completed_at": "2026-11-30T05:14:34Z"
-          },
-          {
-            "name": "Upload native clipboard evidence",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 14,
-            "started_at": "2026-11-30T05:14:34Z",
-            "completed_at": "2026-11-30T05:14:36Z"
-          },
-          {
-            "name": "Multiview smoke (Windows)",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 15,
-            "started_at": "2026-11-30T05:14:36Z",
-            "completed_at": "2026-11-30T05:15:36Z"
-          },
-          {
-            "name": "Upload build logs on failure",
-            "status": "completed",
-            "conclusion": "skipped",
-            "number": 16,
-            "started_at": "2026-11-30T05:15:36Z",
-            "completed_at": "2026-11-30T05:15:36Z"
-          },
-          {
-            "name": "Post Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 31,
-            "started_at": "2026-11-30T05:15:36Z",
-            "completed_at": "2026-11-30T05:15:36Z"
-          },
-          {
-            "name": "Post Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 32,
-            "started_at": "2026-11-30T05:15:36Z",
-            "completed_at": "2026-11-30T05:15:38Z"
-          },
-          {
-            "name": "Complete job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 33,
-            "started_at": "2026-11-30T05:15:38Z",
-            "completed_at": "2026-11-30T05:15:38Z"
-          }
-        ],
-        "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643186419",
-        "labels": [
-          "windows-2025"
-        ],
-        "runner_id": 1000212944,
-        "runner_name": "GitHub Actions 1000212944",
-        "runner_group_id": 0,
-        "runner_group_name": "GitHub Actions"
+        "attempt": 1
       },
       {
-        "id": 141643990193,
-        "run_id": 46356908025,
-        "workflow_name": "Flutter Tests",
-        "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
-        "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
-        "run_attempt": 1,
-        "node_id": "CR_kwDOO6LYfM8AAAAg-qPEsQ",
-        "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643990193",
-        "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643990193",
-        "status": "completed",
-        "conclusion": "success",
-        "created_at": "2026-11-30T05:04:49Z",
-        "started_at": "2026-11-30T05:09:15Z",
-        "completed_at": "2026-11-30T05:15:35Z",
-        "name": "Native updater and download assistant (macOS)",
-        "steps": [
-          {
-            "name": "Set up job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 1,
-            "started_at": "2026-11-30T05:09:16Z",
-            "completed_at": "2026-11-30T05:09:17Z"
-          },
-          {
-            "name": "Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 2,
-            "started_at": "2026-11-30T05:09:17Z",
-            "completed_at": "2026-11-30T05:09:24Z"
-          },
-          {
-            "name": "Test macOS download assistant",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 3,
-            "started_at": "2026-11-30T05:09:24Z",
-            "completed_at": "2026-11-30T05:10:15Z"
-          },
-          {
-            "name": "Build universal atomic tree swap helper",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 4,
-            "started_at": "2026-11-30T05:10:15Z",
-            "completed_at": "2026-11-30T05:10:21Z"
-          },
-          {
-            "name": "Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 5,
-            "started_at": "2026-11-30T05:10:21Z",
-            "completed_at": "2026-11-30T05:12:31Z"
-          },
-          {
-            "name": "Setup Flutter (retry)",
-            "status": "completed",
-            "conclusion": "skipped",
-            "number": 6,
-            "started_at": "2026-11-30T05:12:31Z",
-            "completed_at": "2026-11-30T05:12:31Z"
-          },
-          {
-            "name": "Install dependencies",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 7,
-            "started_at": "2026-11-30T05:12:31Z",
-            "completed_at": "2026-11-30T05:12:38Z"
-          },
-          {
-            "name": "Test native SHA-256 (macOS)",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 8,
-            "started_at": "2026-11-30T05:12:38Z",
-            "completed_at": "2026-11-30T05:15:13Z"
-          },
-          {
-            "name": "Test clipboard native asset loading (macOS)",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 9,
-            "started_at": "2026-11-30T05:15:13Z",
-            "completed_at": "2026-11-30T05:15:30Z"
-          },
-          {
-            "name": "Post Setup Flutter",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 17,
-            "started_at": "2026-11-30T05:15:30Z",
-            "completed_at": "2026-11-30T05:15:30Z"
-          },
-          {
-            "name": "Post Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 18,
-            "started_at": "2026-11-30T05:15:30Z",
-            "completed_at": "2026-11-30T05:15:31Z"
-          },
-          {
-            "name": "Complete job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 19,
-            "started_at": "2026-11-30T05:15:31Z",
-            "completed_at": "2026-11-30T05:15:34Z"
-          }
-        ],
-        "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643990193",
-        "labels": [
-          "macos-latest"
-        ],
-        "runner_id": 1000213036,
-        "runner_name": "GitHub Actions 1000213036",
-        "runner_group_id": 0,
-        "runner_group_name": "GitHub Actions"
+        "id": 46356908083,
+        "name": "Signing Guard",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "status": "queued",
+        "conclusion": null,
+        "attempt": 1
       },
       {
-        "id": 141643990279,
-        "run_id": 46356908025,
-        "workflow_name": "Flutter Tests",
-        "head_branch": "codex/ci-find-ref-catalog-deadline-20261130",
-        "run_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46356908025",
-        "run_attempt": 1,
-        "node_id": "CR_kwDOO6LYfM8AAAAg-qPFBw",
-        "head_sha": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141643990279",
-        "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643990279",
+        "id": 46356908108,
+        "name": "UI Baseline Guard",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
         "status": "completed",
         "conclusion": "success",
-        "created_at": "2026-11-30T05:04:49Z",
-        "started_at": "2026-11-30T05:05:23Z",
-        "completed_at": "2026-11-30T05:08:47Z",
-        "name": "Native updater and download assistant (Linux)",
-        "steps": [
-          {
-            "name": "Set up job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 1,
-            "started_at": "2026-11-30T05:05:24Z",
-            "completed_at": "2026-11-30T05:05:24Z"
-          },
-          {
-            "name": "Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 2,
-            "started_at": "2026-11-30T05:05:24Z",
-            "completed_at": "2026-11-30T05:05:26Z"
-          },
-          {
-            "name": "Install native test dependencies",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 3,
-            "started_at": "2026-11-30T05:05:26Z",
-            "completed_at": "2026-11-30T05:05:40Z"
-          },
-          {
-            "name": "Build and test Linux download assistant",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 4,
-            "started_at": "2026-11-30T05:05:40Z",
-            "completed_at": "2026-11-30T05:08:45Z"
-          },
-          {
-            "name": "Build atomic tree swap helper",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 5,
-            "started_at": "2026-11-30T05:08:45Z",
-            "completed_at": "2026-11-30T05:08:46Z"
-          },
-          {
-            "name": "Post Checkout code",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 10,
-            "started_at": "2026-11-30T05:08:46Z",
-            "completed_at": "2026-11-30T05:08:46Z"
-          },
-          {
-            "name": "Complete job",
-            "status": "completed",
-            "conclusion": "success",
-            "number": 11,
-            "started_at": "2026-11-30T05:08:46Z",
-            "completed_at": "2026-11-30T05:08:46Z"
-          }
-        ],
-        "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141643990279",
-        "labels": [
-          "ubuntu-latest"
-        ],
-        "runner_id": 1000212974,
-        "runner_name": "GitHub Actions 1000212974",
-        "runner_group_id": 0,
-        "runner_group_name": "GitHub Actions"
+        "attempt": 1
+      },
+      {
+        "id": 46356908031,
+        "name": "Lockfile Guard",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46356908148,
+        "name": "Signing Native Smoke",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "status": "queued",
+        "conclusion": null,
+        "attempt": 1
+      },
+      {
+        "id": 46356908176,
+        "name": "Installed plugin resource scenario (Linux WPE)",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "status": "in_progress",
+        "conclusion": null,
+        "attempt": 1
+      },
+      {
+        "id": 46356907985,
+        "name": "Signing Real Artifacts Smoke",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46356908078,
+        "name": "Installed plugin resource scenario",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "status": "in_progress",
+        "conclusion": null,
+        "attempt": 1
+      },
+      {
+        "id": 46356908089,
+        "name": "Performance probe tools",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46356908025,
+        "name": "Flutter Tests",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46356903005,
+        "name": "PR labels",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
       }
     ]
   },
@@ -2155,7 +2403,7 @@
     "2026-11-30T04:40:10.1445672Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker חיבור חדש לאותו תוכן אינו בונה את האינדקס מחדש",
     "2026-11-30T04:40:10.1557183Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: אינדקס שנבנה בזמן שהחיפוש בוטל נשמר לחיפוש הבא"
   ],
-  "body": "Refs #6385\n\n## הבעיה והראיה\n\nבדיקת פקיעת הזמן של קטלוג הספרים האישיים הניחה ש־Timer(Duration.zero) יופעל לפני תוצאת ה־worker. הטיימר נוצר רק אחרי הודעת _Started, אך בזמן שה־isolate הראשי מטפל בה ייתכן שכבר ממתינה בתור גם התוצאה. לכן אפס מילישניות אינו מחסום תזמון דטרמיניסטי.\n\nהכשל נצפה ב־#6385 על הראש e4de2acd37d5cca67ac760f6796034876b7b2f43, בריצת Flutter 46352484222, שארד 3/5, [job 141630649425](https://github.com/Otzaria/otzaria/actions/runs/46352484222/job/141630649425). ב־30 בנובמבר 2026, 04:29:25 UTC, הבדיקה ציפתה לרשימה ריקה וקיבלה את כותרת רש״י; ב־04:40:10 אותו מקרה עבר בניסיון החוזר האוטומטי. בקובץ היו 30 מקרים בכל ניסיון. זהו מעקב CI עצמאי; השינוי אינו נכלל בענף #6385.\n\n## השינוי\n\nתיקון FindRef עצמו מוגבל ל־test/find_ref/find_ref_personal_books_test.dart:\n\n- הקריאה הראשונה עטופה ב־Zone מקומי. כל טיימר נוצר ב־parent עם אותו משך ואותו callback; רק הטיימר בעל Duration.zero מקבל מיקרו־משימה שמקדימה את הודעת הפורט הבאה.\n- המיקרו־משימה מפעילה את callback פקיעת הזמן המקורי רק אם הטיימר עדיין פעיל, ומבטלת אותו קודם כדי לשמור על הפעלה יחידה ועל ביטול תקין.\n- הבדיקה דורשת פקיעה אחת, אותה תוצאת fallback ריקה, והיעדר אינדקס שפורסם בעקבות הקריאה שפקעה.\n- לאחר שחזור משך הזמן, החיפוש השני רץ מחוץ ל־Zone ודורש למצוא שוב את הספר. בקרת ההתאוששות נשמרת.\n\nאין שינוי לייצור, למשכי הזמן, לספירת המקרים או לציפיות הקיימות. מנגנון ה־timeout וה־worker האמיתי ממשיכים לפעול.\n\nבנוסף צורף שער formatter כללי ומסוקר מתוך קומיט התמיכה העצמאי 11d08a56861bf4e3b422f4223354c4b20103bd7b. הוא מפעיל את dart format על קובצי Dart שהשתנו ודורש diff ריק, כדי שגם הקובץ הזה ייבדק כאשר סביבת הביצוע המקומית אינה זמינה. קובץ workflow יחיד מועתק בשלמותו; אין ירושה של fixture #6381 או תכונה אחרת. ה־blob של בדיקת FindRef נשמר ללא שינוי.\n\n## סקירה ואימות\n\n- סקירת עמית של גבול ה־Zone, isActive/cancel, callback הייצור וההתאוששות הסתיימה ללא ממצא חוסם.\n- נקרא גם Timer.dart ב־Dart 3.13.7: הבנאי מקשר את ה־callback ל־Zone באמצעות bindCallbackGuarded.\n- אין הרצה מקומית של הדלתה: סביבת הביצוע אינה זמינה מאז 03:16 UTC. אין כאן טענת analyze, formatter או הצלחת בדיקות על הראש החדש.\n- ה־PR נשאר Draft עד מעבר CI על הראש המדויק, כולל כל 30 מקרי הקובץ, שער formatter, Analyze ושאר השערים החלים על השינוי. תוצאות הכשל והניסיון החוזר לעיל הן ראיה היסטורית בלבד.\n\n## בסיס והיקף\n\nראש: de166b77b491d6517e77f4af4e6170e1f8073a3a. עץ: 063fdee575de3788980ecf3c9036fe988614c2fb.\n\nהורים: תיקון ה־fixture המבודד a1969b374550bb3225195a0a1dffb3968e1eaf22 על בסיס התמיכה המצטבר 8b29b295752ca0639e5f4d12cd909e4b2349d879, ושער הפורמט העצמאי 11d08a56861bf4e3b422f4223354c4b20103bd7b. מול a196 השתנה רק .github/workflows/flutter_tests.yml ל־blob abd6877eef65b13be9fde0a96585575072bfaa34. בדיקת FindRef נשארה blob158ba619bdddb8d7cb2ac1460e0fa63865689e24 (+24/−1 לעומת הבסיס).\n\nמול dev678ac7f יש 32 נתיבים: 30 נתיבי התמיכה זהים בדיוק ל־8b29, שער הפורמט זהה בדיוק ל־11d, ועוד הבדיקה הזו. הזהויות אומתו מול עץ GitHub המלא. אין ירושה של תכונת #6158 או תכונה אחרת מהענף שבו התגלה הכשל.\n\nבדיקת בעלות וכיסוי: מפת 129 ה־PRs שנבדקה ב־04:39:24 UTC אינה כוללת PR פתוח שמשנה את קובץ הבדיקה הזה. לפני הפרסום אומתו שוב dev, ראש הענף, דלתת הקומיט והיעדר PR קודם לענף.",
+  "body": "Refs #6385\n\n## הבעיה והראיה\n\nבדיקת פקיעת הזמן של קטלוג הספרים האישיים הניחה ש־Timer(Duration.zero) יופעל לפני תוצאת ה־worker. הטיימר נוצר רק אחרי הודעת _Started, אך בזמן שה־isolate הראשי מטפל בה ייתכן שכבר ממתינה בתור גם התוצאה. לכן אפס מילישניות אינו מחסום תזמון דטרמיניסטי.\n\nהכשל נצפה ב־#6385 על הראש e4de2acd37d5cca67ac760f6796034876b7b2f43, בריצת Flutter 46352484222, שארד 3/5, [job 141630649425](https://github.com/Otzaria/otzaria/actions/runs/46352484222/job/141630649425). ב־30 בנובמבר 2026, 04:29:25 UTC, הבדיקה ציפתה לרשימה ריקה וקיבלה את כותרת רש״י; ב־04:40:10 אותו מקרה עבר בניסיון החוזר האוטומטי. בקובץ היו 30 מקרים בכל ניסיון. זהו מעקב CI עצמאי; השינוי אינו נכלל בענף #6385.\n\n## השינוי\n\nתיקון FindRef עצמו מוגבל ל־test/find_ref/find_ref_personal_books_test.dart:\n\n- הקריאה הראשונה עטופה ב־Zone מקומי. כל טיימר נוצר ב־parent עם אותו משך ואותו callback; רק הטיימר בעל Duration.zero מקבל מיקרו־משימה שמקדימה את הודעת הפורט הבאה.\n- המיקרו־משימה מפעילה את callback פקיעת הזמן המקורי רק אם הטיימר עדיין פעיל, ומבטלת אותו קודם כדי לשמור על הפעלה יחידה ועל ביטול תקין.\n- הבדיקה דורשת פקיעה אחת, אותה תוצאת fallback ריקה, והיעדר אינדקס שפורסם בעקבות הקריאה שפקעה.\n- לאחר שחזור משך הזמן, החיפוש השני רץ מחוץ ל־Zone ודורש למצוא שוב את הספר. בקרת ההתאוששות נשמרת.\n\nאין שינוי לייצור, למשכי הזמן, לספירת המקרים או לציפיות הקיימות. מנגנון ה־timeout וה־worker האמיתי ממשיכים לפעול.\n\nבנוסף צורף שער formatter כללי ומסוקר מתוך קומיט התמיכה העצמאי 11d08a56861bf4e3b422f4223354c4b20103bd7b. הוא מפעיל את dart format על קובצי Dart שהשתנו ודורש diff ריק, כדי שגם הקובץ הזה ייבדק כאשר סביבת הביצוע המקומית אינה זמינה. קובץ workflow יחיד מועתק בשלמותו; אין ירושה של fixture #6381 או תכונה אחרת. ה־blob של בדיקת FindRef נשמר ללא שינוי.\n\n## סקירה ואימות\n\n- סקירת עמית של גבול ה־Zone, isActive/cancel, callback הייצור וההתאוששות הסתיימה ללא ממצא חוסם.\n- נקרא גם Timer.dart ב־Dart 3.13.7: הבנאי מקשר את ה־callback ל־Zone באמצעות bindCallbackGuarded.\n- אין הרצה מקומית של הדלתה: סביבת הביצוע אינה זמינה מאז 03:16 UTC. האימות שלהלן בוצע ב־GitHub Actions על הראש המדויק de166b77.\n- כל 30 מקרי הקובץ עברו בניסיון הראשון, לרבות פקיעת הזמן וההתאוששות. לא הופעלה הרצה חוזרת של הקובץ; 30 סמני הצלחה הופיעו פעם אחת, והסיכום של השארד הוא 6,205 עברו ו־28 דולגו.\n- שער הפורמט בדק 17 קובצי Dart ומצא 0 שינויים; Analyze הסתיים ללא בעיות. כל 15 עבודות Flutter הסתיימו בהצלחה.\n- יתר שערי הפלטפורמה עדיין בתהליך או בתור; ה־PR נשאר Draft עד סיומם ואימות הראש והדיון. Reporting QA אינו מופעל עבור היקף זה ואינו נספר כשער שעבר. תוצאות הכשל והניסיון החוזר בראש e4de הן ראיה היסטורית בלבד.\n\n| ראיה על de166b77 | ריצה ועבודה | מועד UTC, 30 בנובמבר 2026 |\n| --- | --- | --- |\n| 30 בדיקות FindRef, ניסיון ראשון | [Flutter 46356908025, shard 3/5, job 141643186417](https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643186417) | 05:09:53.524–05:09:58.992; מקרה ה־deadline ב־05:09:58.931 |\n| formatter: 17 קבצים, 0 שינויים; Analyze: ללא בעיות, 95.2 שניות | [job 141643098281](https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141643098281) | פורמט 05:05:26.218; Analyze 05:07:03.630 |\n| כל Flutter: הצלחה | [CI result, job 141650079293](https://github.com/Otzaria/otzaria/actions/runs/46356908025/job/141650079293) | 05:22:29 |\n\n## בסיס והיקף\n\nראש: de166b77b491d6517e77f4af4e6170e1f8073a3a. עץ: 063fdee575de3788980ecf3c9036fe988614c2fb.\n\nהורים: תיקון ה־fixture המבודד a1969b374550bb3225195a0a1dffb3968e1eaf22 על בסיס התמיכה המצטבר 8b29b295752ca0639e5f4d12cd909e4b2349d879, ושער הפורמט העצמאי 11d08a56861bf4e3b422f4223354c4b20103bd7b. מול a196 השתנה רק .github/workflows/flutter_tests.yml ל־blob abd6877eef65b13be9fde0a96585575072bfaa34. בדיקת FindRef נשארה blob158ba619bdddb8d7cb2ac1460e0fa63865689e24 (+24/−1 לעומת הבסיס).\n\nמול dev678ac7f יש 32 נתיבים: 30 נתיבי התמיכה זהים בדיוק ל־8b29, שער הפורמט זהה בדיוק ל־11d, ועוד הבדיקה הזו. הזהויות אומתו מול עץ GitHub המלא. אין ירושה של תכונת #6158 או תכונה אחרת מהענף שבו התגלה הכשל.\n\nבדיקת בעלות וכיסוי: מפת 129 ה־PRs שנבדקה ב־04:39:24 UTC אינה כוללת PR פתוח שמשנה את קובץ הבדיקה הזה. לפני הפרסום אומתו שוב dev, ראש הענף, דלתת הקומיט והיעדר PR קודם לענף.",
   "historicalInitialHead": {
     "head": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
     "tree": "6aa4a620079f3ee10a0f8ec07c6653dd44f11876",
