@@ -145,6 +145,7 @@ void main() {
         expect(p, isNotNull);
       });
       await closing;
+      expect(db.openDatabase, isNull);
     });
 
     final wal = File('$dbPath-wal');
