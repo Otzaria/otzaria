@@ -1,0 +1,21 @@
+{
+  "head": "377d832bc2c94da0db89c20c023a617117478b65",
+  "run": 46362938921,
+  "job": 141662078446,
+  "canonical": "f3074e46728c7aaa0d4fdb19df7893eaf7b1236e",
+  "blob": "d6c16d1a0504b023a3d3ac78225bf921134ea408",
+  "cases": [
+    "2026-11-30T06:11:02.7106917Z ✅ /home/runner/work/otzaria/otzaria/test/update/update_check_concurrency_test.dart: manual check joins the real automatic check",
+    "2026-11-30T06:11:02.8081752Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/update/update_check_concurrency_test.dart: manual check preserves active download",
+    "2026-11-30T06:11:02.9327005Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/update/update_check_concurrency_test.dart: manual check preserves prepared installer",
+    "2026-11-30T06:11:03.0038978Z ✅ /home/runner/work/otzaria/otzaria/test/update/update_check_concurrency_test.dart: ending a tour before the next due date preserves a manual result",
+    "2026-11-30T06:11:03.0757713Z ✅ /home/runner/work/otzaria/otzaria/test/update/update_check_concurrency_test.dart: ending a tour waits for a pending manual check despite frequency",
+    "2026-11-30T06:11:03.1421185Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/update/update_check_concurrency_test.dart: prepared installer before tour completion keeps startup priority"
+  ],
+  "fail": [],
+  "retry": [],
+  "summary": [
+    "2026-11-30T06:12:49.8673059Z 🎉 5903 tests passed, 30 skipped."
+  ],
+  "firstPass": true
+}

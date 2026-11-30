@@ -1,0 +1,49 @@
+{
+  "head": "377d832bc2c94da0db89c20c023a617117478b65",
+  "run": 46362938973,
+  "job": 141662013390,
+  "conclusion": "success",
+  "summary": [
+    "2026-11-30T05:58:11.0227973Z No issues found! (ran in 4.7s)",
+    "2026-11-30T06:03:45.2229333Z 04:03 +851 ~1: All tests passed!",
+    "2026-11-30T06:03:52.7017444Z No issues found!",
+    "2026-11-30T06:04:02.3073439Z 00:00 +4: All tests passed!",
+    "2026-11-30T06:05:01.6054467Z 00:00 +5: All tests passed!",
+    "2026-11-30T06:05:07.3550907Z Formatted 41 files (0 changed) in 0.42 seconds."
+  ],
+  "backupCases": [
+    {
+      "name": "רשומת משניות זהה אינה שינוי אך סימון ראשון מצדיק גיבוי",
+      "lines": [
+        "2026-11-30T06:02:03.8504816Z 02:22 +423 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus רשומת משניות זהה אינה שינוי אך סימון ראשון מצדיק גיבוי"
+      ]
+    },
+    {
+      "name": "סף חצי מחושב מכל שמונה המשניות ולא רק מהסימונים שנשמרו",
+      "lines": [
+        "2026-11-30T06:02:03.8619658Z 02:22 +424 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus סף חצי מחושב מכל שמונה המשניות ולא רק מהסימונים שנשמרו"
+      ]
+    },
+    {
+      "name": "המרת יחידת המעקב ושינוי מקור מצדיקים גיבוי גם בלי סימונים",
+      "lines": [
+        "2026-11-30T06:02:03.8683715Z 02:22 +425 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus המרת יחידת המעקב ושינוי מקור מצדיקים גיבוי גם בלי סימונים"
+      ]
+    },
+    {
+      "name": "רשומה בגרסה לא מוכרת מושווית בשלמותה בלי לפרש אינדקסים",
+      "lines": [
+        "2026-11-30T06:02:03.8747348Z 02:22 +426 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus רשומה בגרסה לא מוכרת מושווית בשלמותה בלי לפרש אינדקסים"
+      ]
+    },
+    {
+      "name": "קובץ גיבוי אמיתי משמר מעטפת וארכיון ואינו דורס ספר מקומי",
+      "lines": [
+        "2026-11-30T06:02:03.8809334Z 02:22 +427 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus קובץ גיבוי אמיתי משמר מעטפת וארכיון ואינו דורס ספר מקומי"
+      ]
+    }
+  ],
+  "l10n": [
+    "2026-11-30T06:02:21.5040537Z 02:39 +513 ~1: /home/runner/work/otzaria/otzaria/test/settings/l10n/settings_l10n_test.dart: סנכרון בין הקוד לקטלוג [en] לכל מפתח בקוד יש תרגום"
+  ]
+}

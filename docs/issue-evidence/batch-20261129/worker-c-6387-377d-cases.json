@@ -1,0 +1,402 @@
+{
+  "head": "377d832bc2c94da0db89c20c023a617117478b65",
+  "run": 46362938921,
+  "workflowAttempt": 1,
+  "firstPass": true,
+  "feature": [
+    {
+      "path": "test/shamor_zachor/mishnah_progress_test.dart",
+      "count": 20,
+      "category": "storage",
+      "job": 141662078446,
+      "passed": 20,
+      "lines": [
+        "2026-11-30T06:07:41.3919146Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: chapters remain the default and reading does not migrate storage",
+        "2026-11-30T06:07:41.4094136Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: opt-in copies five first-chapter units and preserves all archived fields",
+        "2026-11-30T06:07:41.4125520Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: record snapshots are independent of mutable marks and exported JSON",
+        "2026-11-30T06:07:41.4277717Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: retry preserves the same record after before failure",
+        "2026-11-30T06:07:41.4429932Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: retry preserves the same record after after failure",
+        "2026-11-30T06:07:41.4637590Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: retry preserves the same record after flush failure",
+        "2026-11-30T06:07:41.4700305Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: a second view cannot adopt a record while its durability check fails",
+        "2026-11-30T06:07:41.4742779Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: a changed catalog during flush prevents publication",
+        "2026-11-30T06:07:41.4798483Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: disposal while flushing emits neither notification nor completion",
+        "2026-11-30T06:07:41.4840612Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: retry cannot revive a record after external delete",
+        "2026-11-30T06:07:41.4895788Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: retry cannot revive a record after external replace",
+        "2026-11-30T06:07:41.4939758Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: conflict before pending cannot be cleared by a no-op retry",
+        "2026-11-30T06:07:41.5034941Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: another edit cannot replace the pending candidate",
+        "2026-11-30T06:07:41.5082164Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: stable IDs keep marks when positions move and reject reused identities",
+        "2026-11-30T06:07:41.5208310Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: unknown version remains opaque through unrelated legacy saves",
+        "2026-11-30T06:07:41.5269594Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: an old chapter view cannot write numeric keys over a converted book",
+        "2026-11-30T06:07:41.5406639Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: chapter, range, and all controls use the same stable unit keys",
+        "2026-11-30T06:07:41.5474975Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: completion retry emits once and preserves candidate timestamps",
+        "2026-11-30T06:07:41.5536946Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: clear keeps the mode and archived chapters across restart",
+        "2026-11-30T06:07:41.5621742Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_progress_test.dart: backup merge keeps whole envelopes and local ownership"
+      ]
+    },
+    {
+      "path": "test/shamor_zachor/mishnah_tracking_catalog_test.dart",
+      "count": 19,
+      "category": "catalog",
+      "job": 141662078474,
+      "passed": 19,
+      "lines": [
+        "2026-11-30T06:07:50.9137771Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: nested TOC uses the same DFS chapters without changing their indices",
+        "2026-11-30T06:07:50.9171581Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: flat and nested chapter trees produce the same optional catalog",
+        "2026-11-30T06:07:50.9194141Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: ambiguous catalog is rejected: foreign book ID",
+        "2026-11-30T06:07:50.9225347Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: ambiguous catalog is rejected: non-positive line ID",
+        "2026-11-30T06:07:50.9244734Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: ambiguous catalog is rejected: duplicate line ID",
+        "2026-11-30T06:07:50.9262343Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: ambiguous catalog is rejected: duplicate line index",
+        "2026-11-30T06:07:50.9280697Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: ambiguous catalog is rejected: another book reference",
+        "2026-11-30T06:07:50.9293907Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: ambiguous catalog is rejected: missing Mishnah number",
+        "2026-11-30T06:07:50.9309065Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: ambiguous catalog is rejected: missing first Mishnah",
+        "2026-11-30T06:07:50.9333234Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: ambiguous catalog is rejected: number gap",
+        "2026-11-30T06:07:50.9340261Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: ambiguous catalog is rejected: unknown chapter",
+        "2026-11-30T06:07:50.9355536Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: ambiguous catalog is rejected: chapter outside its TOC range",
+        "2026-11-30T06:07:50.9370158Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: ambiguous catalog is rejected: uncovered chapter",
+        "2026-11-30T06:07:50.9383827Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: ambiguous catalog is rejected: noncanonical number",
+        "2026-11-30T06:07:51.0225586Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: SQLite catalog ignores structural headings and leaves the database unchanged",
+        "2026-11-30T06:07:51.0270558Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: source, ownership, and book reference must all be verified",
+        "2026-11-30T06:07:51.0296482Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: missing source or line metadata keeps ordinary chapter tracking available",
+        "2026-11-30T06:07:51.4611893Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: worker keeps original TOC and transfers verified catalog: false",
+        "2026-11-30T06:07:51.9105991Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/mishnah_tracking_catalog_test.dart: worker keeps original TOC and transfers verified catalog: true"
+      ]
+    },
+    {
+      "path": "test/shamor_zachor/screens/mishnah_tracking_screen_test.dart",
+      "count": 15,
+      "category": "ui",
+      "job": 141662078473,
+      "passed": 15,
+      "lines": [
+        "2026-11-30T06:07:41.4585187Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: chapter default and cancelled opt-in preserve the exact saved record",
+        "2026-11-30T06:07:41.7664456Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: Escape cancels conversion without changing chapter progress",
+        "2026-11-30T06:07:42.0038684Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: Enter on focused Cancel preserves the saved chapter record",
+        "2026-11-30T06:07:42.5638876Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: confirmed mode starts collapsed and supports individual and whole-chapter marking",
+        "2026-11-30T06:07:43.7742346Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: write failure keeps retry reachable inside the real main screen",
+        "2026-11-30T06:07:44.2845430Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: conflict before pending exposes reload instead of a no-op retry",
+        "2026-11-30T06:07:44.3386008Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: unknown record cannot fall back to chapter checkboxes",
+        "2026-11-30T06:07:44.5813048Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: catalog replacement while consent is open cannot convert the replacement",
+        "2026-11-30T06:07:44.7334282Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: unmount during consent leaves chapter storage unchanged",
+        "2026-11-30T06:07:44.8580198Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: compact controls remain reachable at 360 and 1.3: SettingsLanguage.hebrew/light",
+        "2026-11-30T06:07:45.0203474Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: compact controls remain reachable at 360 and 1.3: SettingsLanguage.hebrew/dark",
+        "2026-11-30T06:07:45.2943907Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: compact controls remain reachable at 360 and 1.3: SettingsLanguage.hebrew/white",
+        "2026-11-30T06:07:45.5118728Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: compact controls remain reachable at 360 and 1.3: SettingsLanguage.english/light",
+        "2026-11-30T06:07:45.7096453Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: compact controls remain reachable at 360 and 1.3: SettingsLanguage.english/dark",
+        "2026-11-30T06:07:45.8494753Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: compact controls remain reachable at 360 and 1.3: SettingsLanguage.english/white"
+      ]
+    },
+    {
+      "path": "test/settings/services/backup_service_test.dart",
+      "count": 5,
+      "category": "backup",
+      "onlyNames": [
+        "רשומת משניות זהה אינה שינוי אך סימון ראשון מצדיק גיבוי",
+        "סף חצי מחושב מכל שמונה המשניות ולא רק מהסימונים שנשמרו",
+        "המרת יחידת המעקב ושינוי מקור מצדיקים גיבוי גם בלי סימונים",
+        "רשומה בגרסה לא מוכרת מושווית בשלמותה בלי לפרש אינדקסים",
+        "קובץ גיבוי אמיתי משמר מעטפת וארכיון ואינו דורס ספר מקומי"
+      ],
+      "job": 141662078473,
+      "passed": 5,
+      "lines": [
+        "2026-11-30T06:07:33.6500065Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus רשומת משניות זהה אינה שינוי אך סימון ראשון מצדיק גיבוי",
+        "2026-11-30T06:07:33.6618653Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus סף חצי מחושב מכל שמונה המשניות ולא רק מהסימונים שנשמרו",
+        "2026-11-30T06:07:33.6801410Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus המרת יחידת המעקב ושינוי מקור מצדיקים גיבוי גם בלי סימונים",
+        "2026-11-30T06:07:33.6998584Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus רשומה בגרסה לא מוכרת מושווית בשלמותה בלי לפרש אינדקסים",
+        "2026-11-30T06:07:33.7254806Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus קובץ גיבוי אמיתי משמר מעטפת וארכיון ואינו דורס ספר מקומי"
+      ]
+    },
+    {
+      "path": "test/text_book/view/reader_mishnah_progress_test.dart",
+      "count": 10,
+      "category": "reader",
+      "job": 141662078499,
+      "passed": 10,
+      "lines": [
+        "2026-11-30T06:10:22.2760466Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/reader_mishnah_progress_test.dart: reader marks the exact Mishnah and then its next review slot",
+        "2026-11-30T06:10:22.3167931Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/reader_mishnah_progress_test.dart: chapter mode keeps the existing whole-chapter reader action",
+        "2026-11-30T06:10:22.3795528Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/view/reader_mishnah_progress_test.dart: chapter heading cannot fall back to a numeric Mishnah index",
+        "2026-11-30T06:10:22.4246255Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/reader_mishnah_progress_test.dart: reader tab during catalog load cancels the captured mark",
+        "2026-11-30T06:10:22.4550345Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/reader_mishnah_progress_test.dart: reader line during catalog load cancels the captured mark",
+        "2026-11-30T06:10:22.4892766Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/reader_mishnah_progress_test.dart: reader unmount during catalog load cancels the captured mark",
+        "2026-11-30T06:10:22.5160465Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/reader_mishnah_progress_test.dart: reader tab during progress load cancels the captured mark",
+        "2026-11-30T06:10:22.5400207Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/reader_mishnah_progress_test.dart: reader line during progress load cancels the captured mark",
+        "2026-11-30T06:10:22.5650560Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/reader_mishnah_progress_test.dart: reader unmount during progress load cancels the captured mark",
+        "2026-11-30T06:10:22.5918714Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/reader_mishnah_progress_test.dart: a different loaded reader state invalidates the captured mark"
+      ]
+    }
+  ],
+  "support": [
+    {
+      "path": "test/update/update_check_concurrency_test.dart",
+      "count": 6,
+      "support": "f3074e46728c7aaa0d4fdb19df7893eaf7b1236e",
+      "job": 141662078446,
+      "passed": 6,
+      "lines": [
+        "2026-11-30T06:11:02.7106917Z ✅ /home/runner/work/otzaria/otzaria/test/update/update_check_concurrency_test.dart: manual check joins the real automatic check",
+        "2026-11-30T06:11:02.8081752Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/update/update_check_concurrency_test.dart: manual check preserves active download",
+        "2026-11-30T06:11:02.9327005Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/update/update_check_concurrency_test.dart: manual check preserves prepared installer",
+        "2026-11-30T06:11:03.0038978Z ✅ /home/runner/work/otzaria/otzaria/test/update/update_check_concurrency_test.dart: ending a tour before the next due date preserves a manual result",
+        "2026-11-30T06:11:03.0757713Z ✅ /home/runner/work/otzaria/otzaria/test/update/update_check_concurrency_test.dart: ending a tour waits for a pending manual check despite frequency",
+        "2026-11-30T06:11:03.1421185Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/update/update_check_concurrency_test.dart: prepared installer before tour completion keeps startup priority"
+      ]
+    },
+    {
+      "path": "test/empty_library/library_replace_worker_busy_test.dart",
+      "count": 2,
+      "support": "44a7b9f7596c4b38e82c3f72d72820db6c3a295d",
+      "job": 141662078510,
+      "passed": 2,
+      "lines": [
+        "2026-11-30T06:01:04.0779203Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/empty_library/library_replace_worker_busy_test.dart: הורדה מחדש כשתור הבקרה מלא: הודעה ברורה, בלי כתיבה, וניסיון חוזר מצליח",
+        "2026-11-30T06:01:04.1405319Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/empty_library/library_replace_worker_busy_test.dart: השגיאה שנזרקת כשהתור מלא מוצגת בייבוא ובעדכון בלי טקסט חריגה גולמי"
+      ]
+    },
+    {
+      "path": "test/find_ref/find_ref_personal_books_test.dart",
+      "count": 30,
+      "support": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
+      "job": 141662078473,
+      "passed": 30,
+      "lines": [
+        "2026-11-30T06:01:28.1312016Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: שמות הספרים האישיים מנורמלים פעם אחת בטעינה, לא בכל הקלדה",
+        "2026-11-30T06:01:28.1394148Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן העניינים נבדק בכל הספרים האישיים שהשם שלהם תאם",
+        "2026-11-30T06:01:28.1479619Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: כרך שהשם שלו כיסה יותר מהשאילתה נמצא בין עשרים כרכים",
+        "2026-11-30T06:01:28.1935208Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: מאות ספרים תואמים — חיפוש תוכן העניינים חסום כמו בקטלוג הרשמי",
+        "2026-11-30T06:01:28.1995739Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שאילתה שמופיעה באמצע השם מוצאת את הספר",
+        "2026-11-30T06:01:28.2027545Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי התאמה באמצע השם ממשיכה לתוכן העניינים עם טוקני הקטע",
+        "2026-11-30T06:01:28.2057946Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שגיאת כתיב בשם — התאמה מקורבת",
+        "2026-11-30T06:01:28.2094143Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי התאמה מקורבת של ספר אישי יורדת מתחת להתאמה מילולית",
+        "2026-11-30T06:01:28.2144177Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספר מתאים לתיקייה בשם ספר, אך לא לספר זמנים",
+        "2026-11-30T06:01:28.2202291Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי מילת תיקייה נדרשת במלואה: \"רא\"ש\" אינו תחילית של \"ראשונים\"",
+        "2026-11-30T06:01:28.2316102Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שם תיקייה מקונן: כתיב מלא/חסר, ה\"א לפני ראשי-תיבות ותחילית",
+        "2026-11-30T06:01:28.2366983Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי תחילית אוספת תיקיות שונות בסדר הספרים וללא כפילויות",
+        "2026-11-30T06:01:28.2438366Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספר רשמי קודם לספר אישי כשהרלוונטיות שווה",
+        "2026-11-30T06:01:28.2509234Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספרייה אישית גדולה נבנית ב-isolate עם אותן תוצאות",
+        "2026-11-30T06:01:28.8419031Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker כותרת שנוספה למסד אחרי הטעינה נמצאת",
+        "2026-11-30T06:01:28.8923506Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker 13 ספרים באותו שם — הכותרת שבספר האחרון נמצאת",
+        "2026-11-30T06:01:29.1940384Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker 200 ספרים באותו שם — הכותרת שבספר האחרון נמצאת",
+        "2026-11-30T06:01:30.1575027Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר מתיקייה אישית: הכותרת נפתחת בשורה שלה (#1902)",
+        "2026-11-30T06:01:30.2056071Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר אישי: כותרת מקובץ הכותרות (\"פרשת ויצא\") נמצאת",
+        "2026-11-30T06:01:30.2463041Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר אישי: כותרת פרשה ישנה בלי שורה נפתחת בצאצא הראשון",
+        "2026-11-30T06:01:30.2876444Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר שנוסף למסד אחרי החיפוש הראשון נמצא",
+        "2026-11-30T06:01:30.3111286Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר שנמחק מהמסד אינו מוצע עוד",
+        "2026-11-30T06:01:30.3365705Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker שינוי בזמן שמסד הספרים האישיים סגור נראה בחיפוש הבא",
+        "2026-11-30T06:01:32.3808807Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker כשיש אינדקס, החיפוש אינו ממתין ל-worker עסוק",
+        "2026-11-30T06:01:33.1219844Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker נתיב מוחלט של ספר אישי נשמר בתוצאה (#4183)",
+        "2026-11-30T06:01:33.1401181Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker קטלוג אישי שנקרא מעבר לזמן הקריאה הרגיל נטען (#4183)",
+        "2026-11-30T06:01:33.1572944Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker קריאת קטלוג שחרגה מהזמן אינה משביתה את הספרים האישיים",
+        "2026-11-30T06:01:33.1799736Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker שינוי שם ספר בין חיבורים נראה בחיפוש הבא",
+        "2026-11-30T06:01:33.2099907Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker חיבור חדש לאותו תוכן אינו בונה את האינדקס מחדש",
+        "2026-11-30T06:01:33.2246224Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: אינדקס שנבנה בזמן שהחיפוש בוטל נשמר לחיפוש הבא"
+      ]
+    }
+  ],
+  "jobs": [
+    {
+      "job": 141662078446,
+      "failedReporterGroups": [],
+      "retry": [],
+      "summary": [
+        "2026-11-30T06:12:49.8673059Z 🎉 5903 tests passed, 30 skipped."
+      ]
+    },
+    {
+      "job": 141662078474,
+      "failedReporterGroups": [],
+      "retry": [],
+      "summary": [
+        "2026-11-30T06:13:00.1588075Z 🎉 6807 tests passed, 35 skipped."
+      ]
+    },
+    {
+      "job": 141662078510,
+      "failedReporterGroups": [],
+      "retry": [],
+      "summary": [
+        "2026-11-30T06:09:25.0174329Z 🎉 6359 tests passed, 28 skipped."
+      ]
+    },
+    {
+      "job": 141662078473,
+      "failedReporterGroups": [],
+      "retry": [],
+      "summary": [
+        "2026-11-30T06:12:59.2981134Z 🎉 6924 tests passed, 24 skipped."
+      ]
+    },
+    {
+      "job": 141662078499,
+      "failedReporterGroups": [],
+      "retry": [],
+      "summary": [
+        "2026-11-30T06:13:30.7029343Z 🎉 5846 tests passed, 21 skipped."
+      ]
+    },
+    {
+      "job": 141662078342,
+      "failedReporterGroups": [],
+      "retry": [],
+      "summary": [
+        "2026-11-30T06:10:41.9253781Z 🎉 3763 tests passed, 7 skipped.",
+        "2026-11-30T06:10:53.5565081Z 🎉 5 tests passed."
+      ]
+    }
+  ],
+  "featureTotal": 69,
+  "supportTotal": 38,
+  "qa": {
+    "head": "377d832bc2c94da0db89c20c023a617117478b65",
+    "run": 46362938973,
+    "job": 141662013390,
+    "conclusion": "success",
+    "summary": [
+      "2026-11-30T05:58:11.0227973Z No issues found! (ran in 4.7s)",
+      "2026-11-30T06:03:45.2229333Z 04:03 +851 ~1: All tests passed!",
+      "2026-11-30T06:03:52.7017444Z No issues found!",
+      "2026-11-30T06:04:02.3073439Z 00:00 +4: All tests passed!",
+      "2026-11-30T06:05:01.6054467Z 00:00 +5: All tests passed!",
+      "2026-11-30T06:05:07.3550907Z Formatted 41 files (0 changed) in 0.42 seconds."
+    ],
+    "backupCases": [
+      {
+        "name": "רשומת משניות זהה אינה שינוי אך סימון ראשון מצדיק גיבוי",
+        "lines": [
+          "2026-11-30T06:02:03.8504816Z 02:22 +423 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus רשומת משניות זהה אינה שינוי אך סימון ראשון מצדיק גיבוי"
+        ]
+      },
+      {
+        "name": "סף חצי מחושב מכל שמונה המשניות ולא רק מהסימונים שנשמרו",
+        "lines": [
+          "2026-11-30T06:02:03.8619658Z 02:22 +424 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus סף חצי מחושב מכל שמונה המשניות ולא רק מהסימונים שנשמרו"
+        ]
+      },
+      {
+        "name": "המרת יחידת המעקב ושינוי מקור מצדיקים גיבוי גם בלי סימונים",
+        "lines": [
+          "2026-11-30T06:02:03.8683715Z 02:22 +425 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus המרת יחידת המעקב ושינוי מקור מצדיקים גיבוי גם בלי סימונים"
+        ]
+      },
+      {
+        "name": "רשומה בגרסה לא מוכרת מושווית בשלמותה בלי לפרש אינדקסים",
+        "lines": [
+          "2026-11-30T06:02:03.8747348Z 02:22 +426 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus רשומה בגרסה לא מוכרת מושווית בשלמותה בלי לפרש אינדקסים"
+        ]
+      },
+      {
+        "name": "קובץ גיבוי אמיתי משמר מעטפת וארכיון ואינו דורס ספר מקומי",
+        "lines": [
+          "2026-11-30T06:02:03.8809334Z 02:22 +427 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus קובץ גיבוי אמיתי משמר מעטפת וארכיון ואינו דורס ספר מקומי"
+        ]
+      }
+    ],
+    "l10n": [
+      "2026-11-30T06:02:21.5040537Z 02:39 +513 ~1: /home/runner/work/otzaria/otzaria/test/settings/l10n/settings_l10n_test.dart: סנכרון בין הקוד לקטלוג [en] לכל מפתח בקוד יש תרגום"
+    ]
+  },
+  "analyze": {
+    "head": "377d832bc2c94da0db89c20c023a617117478b65",
+    "run": 46362938921,
+    "job": 141662030625,
+    "conclusion": "success",
+    "summary": [
+      "2026-11-30T06:01:48.8210985Z No issues found! (ran in 97.7s)",
+      "2026-11-30T06:01:50.4021504Z No issues found!",
+      "2026-11-30T06:02:02.3538927Z Formatted 24 files (0 changed) in 0.11 seconds.",
+      "2026-11-30T06:02:08.0444723Z No issues found! (ran in 5.2s)"
+    ]
+  },
+  "mainJobs": [
+    {
+      "id": 141662030625,
+      "name": "Analyze",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662030919,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078325,
+      "name": "Goldens (Windows)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078336,
+      "name": "Build (Windows)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078342,
+      "name": "Test (Windows)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078372,
+      "name": "Detect native changes",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078419,
+      "name": "Build (Linux)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078446,
+      "name": "Test (shard 0/5)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078473,
+      "name": "Test (shard 3/5)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078474,
+      "name": "Test (shard 1/5)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078499,
+      "name": "Test (shard 4/5)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662078510,
+      "name": "Test (shard 2/5)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141662168777,
+      "name": "Native updater and download assistant (macOS)",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "id": 141662168857,
+      "name": "Native updater and download assistant (Linux)",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "id": 141668378680,
+      "name": "CI result",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ]
+}

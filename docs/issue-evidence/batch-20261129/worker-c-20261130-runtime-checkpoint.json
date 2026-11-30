@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "owner": "worker_c",
-  "as_of": "2026-11-30T05:58:38Z",
-  "prior_checkpoint_commit": "91bc6ed84d94211b5fb9eb70f34d954d8478a752",
+  "as_of": "2026-11-30T06:17:28Z",
+  "prior_checkpoint_commit": "f61cdd012f890bbe8bc7591076dd6d531e5435a6",
   "runtime": {
     "flutter": "3.47.9",
     "dart": "3.13.7",
@@ -468,13 +468,13 @@
     "total_paths_vs_dev": 54,
     "validation": {
       "local_execution_after_disconnect": false,
-      "formatter": false,
-      "analyzer": false,
-      "flutter": false,
+      "formatter": true,
+      "analyzer": true,
+      "flutter": true,
       "rendered_ui": false,
       "official_v41_database_available": false,
       "prepared_new_cases": 69,
-      "executed_new_cases": 0,
+      "executed_new_cases": 69,
       "categories": {
         "progress_storage": 20,
         "catalog_sqlite_worker": 19,
@@ -492,9 +492,9 @@
           "status": "worker_a clean source review: same Focus.of contract as existing dialog tests; focus proven before Enter; unchanged record/mode and existing cleanup."
         }
       },
-      "ci": "Final377d fullCI active/queued; verify69feature,2busy,30FindRef,6update andallgates, with exacthead attribution.",
+      "ci": "Flutter Tests success:13successfuljobs+2expectedskips. QA851passed+1skip,helper4+5; format41/0; Analyze success. Remaining native/resource workflows pending.",
       "unavailable_checks": "No merge-tree, combined-tree tests or before/after rendering while executor unavailable. These are explicit limitations, not passing results.",
-      "execution_counts_status": "Final377d published; current-head69cases not yet verified. Historicala09569first-pass stored separately.",
+      "execution_counts_status": "All69 featurecases and38 separate supportcases passed once on current377d; no failed reporter group or retry in any of six completed testjob logs. Workflow attempt1.",
       "historical18cb": {
         "ui_passed": 15,
         "backup_passed": 4,
@@ -565,8 +565,8 @@
         "scope": "Historical canceled run; do not attribute to current head"
       },
       "ci_actual_head": "377d832bc2c94da0db89c20c023a617117478b65",
-      "ci_actual_evidence_file": "docs/issue-evidence/batch-20261129/worker-c-6387-a095-cases.json",
-      "ci_qa_evidence_file": "docs/issue-evidence/batch-20261129/worker-c-6387-a095-qa.json",
+      "ci_actual_evidence_file": "docs/issue-evidence/batch-20261129/worker-c-6387-377d-cases.json",
+      "ci_qa_evidence_file": "docs/issue-evidence/batch-20261129/worker-c-6387-377d-qa.json",
       "unrelated_retry_evidence_file": "docs/issue-evidence/batch-20261129/worker-c-6387-a095-update-retry.json",
       "local_formatter": false,
       "local_analyzer": false,
@@ -600,6 +600,14 @@
           "format": "39files/0changed"
         },
         "source": "worker-c-6387-a095-cases.json and worker-c-6387-a095-qa.json"
+      },
+      "verification_method": "GitHub CI on current377d only; local formatter/analyzer/Flutter remain false.",
+      "support_cases": {
+        "busy": 2,
+        "findref": 30,
+        "update": 6,
+        "total": 38,
+        "first_pass": true
       }
     },
     "overlap": {
@@ -619,9 +627,9 @@
       "combined_tests_run": false
     },
     "remaining": [
-      "Verify69feature+2busy+30FindRef+6update,formatter,Analyze andallactualCI jobs on377d",
-      "Read freshhead/comments/reviews beforeReady; no duplicated mutation",
-      "Keep absent localrender/merge-tree/officialv41 data explicit"
+      "Collect actual Windowsresource,WPE,Apple receipts on377d andremaining freshchecks",
+      "Verify currenthead/comments/reviews thenReady ifno newmaterialgate",
+      "Preserve explicit limits: no localruntime,UIrender,combinedtree orofficialv41 validation"
     ],
     "historical_pre_loss_checkpoint": {
       "issue": 2737,
@@ -960,7 +968,7 @@
         "published": true,
         "assertions_unchanged": true
       },
-      "pending": "Validate new-head formatting, feature cases and all actual jobs; old QA was still running reporting tests before its formatter.",
+      "pending": "Only final Windowsresource/WPE/Apple actualjobs andfreshhead/discipline gate verification; no pending source delta.",
       "new_runs": {
         "Flutter": 46355840790,
         "ReportingQA": 46355840878
