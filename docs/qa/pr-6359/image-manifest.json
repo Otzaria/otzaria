@@ -1,0 +1,655 @@
+{
+  "screenshots": [
+    {
+      "sourceName": "before-menu-combined-he-light-360.png",
+      "sourceSha256": "077d28e58d4f7d09c2febe2f74a66221d2a186dbab54ddd4694bb3e834ba3728",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout with only the two reader files replaced by their pre-feature blobs",
+      "sheet": "before-menu-narrow.png",
+      "rectangle": [
+        0,
+        32,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "before-menu-combined-he-dark-360.png",
+      "sourceSha256": "78dfd2fbb92106ea8d072ea96568d8a40b05bd27b5e5efe36705b84ebc363bc0",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout with only the two reader files replaced by their pre-feature blobs",
+      "sheet": "before-menu-narrow.png",
+      "rectangle": [
+        360,
+        32,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "before-menu-combined-he-white-360.png",
+      "sourceSha256": "1d3f13b76a44f2f2de97643578a12590740c74136609796be0d485095e98d026",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout with only the two reader files replaced by their pre-feature blobs",
+      "sheet": "before-menu-narrow.png",
+      "rectangle": [
+        720,
+        32,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "before-menu-combined-en-light-360.png",
+      "sourceSha256": "077d28e58d4f7d09c2febe2f74a66221d2a186dbab54ddd4694bb3e834ba3728",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout with only the two reader files replaced by their pre-feature blobs",
+      "sheet": "before-menu-narrow.png",
+      "rectangle": [
+        0,
+        864,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "before-menu-combined-en-dark-360.png",
+      "sourceSha256": "78dfd2fbb92106ea8d072ea96568d8a40b05bd27b5e5efe36705b84ebc363bc0",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout with only the two reader files replaced by their pre-feature blobs",
+      "sheet": "before-menu-narrow.png",
+      "rectangle": [
+        360,
+        864,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "before-menu-combined-en-white-360.png",
+      "sourceSha256": "1d3f13b76a44f2f2de97643578a12590740c74136609796be0d485095e98d026",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout with only the two reader files replaced by their pre-feature blobs",
+      "sheet": "before-menu-narrow.png",
+      "rectangle": [
+        720,
+        864,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "before-menu-page-he-light-360.png",
+      "sourceSha256": "935021e35552095361277fe5d401c144502448c367c984ca58427529ba693207",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout with only the two reader files replaced by their pre-feature blobs",
+      "sheet": "before-menu-narrow.png",
+      "rectangle": [
+        0,
+        1696,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "before-menu-page-he-dark-360.png",
+      "sourceSha256": "d977475140fc94bbbb9db21454f949f64ec66422304b3e40bf1bbb1a1406b6ee",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout with only the two reader files replaced by their pre-feature blobs",
+      "sheet": "before-menu-narrow.png",
+      "rectangle": [
+        360,
+        1696,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "before-menu-page-he-white-360.png",
+      "sourceSha256": "b7b4450d82aacd326686dc3ac7e764a8b4324d948d4c082531b449e37f51f9f1",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout with only the two reader files replaced by their pre-feature blobs",
+      "sheet": "before-menu-narrow.png",
+      "rectangle": [
+        720,
+        1696,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "before-menu-page-en-light-360.png",
+      "sourceSha256": "935021e35552095361277fe5d401c144502448c367c984ca58427529ba693207",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout with only the two reader files replaced by their pre-feature blobs",
+      "sheet": "before-menu-narrow.png",
+      "rectangle": [
+        0,
+        2528,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "before-menu-page-en-dark-360.png",
+      "sourceSha256": "d977475140fc94bbbb9db21454f949f64ec66422304b3e40bf1bbb1a1406b6ee",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout with only the two reader files replaced by their pre-feature blobs",
+      "sheet": "before-menu-narrow.png",
+      "rectangle": [
+        360,
+        2528,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "before-menu-page-en-white-360.png",
+      "sourceSha256": "b7b4450d82aacd326686dc3ac7e764a8b4324d948d4c082531b449e37f51f9f1",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout with only the two reader files replaced by their pre-feature blobs",
+      "sheet": "before-menu-narrow.png",
+      "rectangle": [
+        720,
+        2528,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "before-menu-combined-he-light-1000.png",
+      "sourceSha256": "94341a342d8382c9f2d6799b9a6a29fa67b7aa1ed974670153a519c00a3e5ce4",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout with only the two reader files replaced by their pre-feature blobs",
+      "sheet": "before-menu-wide.png",
+      "rectangle": [
+        0,
+        32,
+        1000,
+        800
+      ]
+    },
+    {
+      "sourceName": "before-menu-page-he-light-1000.png",
+      "sourceSha256": "8d9a0a1bdbfd87e4f959997be0a902d10d830d3c0f9498ac8efbbfc93e0fbfa7",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout with only the two reader files replaced by their pre-feature blobs",
+      "sheet": "before-menu-wide.png",
+      "rectangle": [
+        1000,
+        32,
+        1000,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-menu-combined-he-light-360.png",
+      "sourceSha256": "eec31a8c893f99da41620228a92a5a405d4c4e273c551762b673daae7be4980c",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout; reader/menu blobs verified identical to final head",
+      "sheet": "after-menu-narrow.png",
+      "rectangle": [
+        0,
+        32,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-menu-combined-he-dark-360.png",
+      "sourceSha256": "67c06bdb0dab1786f9d0ad7bd026dd6d69fb114c9285382dbf03155c38f911f8",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout; reader/menu blobs verified identical to final head",
+      "sheet": "after-menu-narrow.png",
+      "rectangle": [
+        360,
+        32,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-menu-combined-he-white-360.png",
+      "sourceSha256": "75f0023fa86182a9347bbbaa915dbe02d559709f756ee45c61c8b9a58195e919",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout; reader/menu blobs verified identical to final head",
+      "sheet": "after-menu-narrow.png",
+      "rectangle": [
+        720,
+        32,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-menu-combined-en-light-360.png",
+      "sourceSha256": "eec31a8c893f99da41620228a92a5a405d4c4e273c551762b673daae7be4980c",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout; reader/menu blobs verified identical to final head",
+      "sheet": "after-menu-narrow.png",
+      "rectangle": [
+        0,
+        864,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-menu-combined-en-dark-360.png",
+      "sourceSha256": "67c06bdb0dab1786f9d0ad7bd026dd6d69fb114c9285382dbf03155c38f911f8",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout; reader/menu blobs verified identical to final head",
+      "sheet": "after-menu-narrow.png",
+      "rectangle": [
+        360,
+        864,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-menu-combined-en-white-360.png",
+      "sourceSha256": "75f0023fa86182a9347bbbaa915dbe02d559709f756ee45c61c8b9a58195e919",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout; reader/menu blobs verified identical to final head",
+      "sheet": "after-menu-narrow.png",
+      "rectangle": [
+        720,
+        864,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-menu-page-he-light-360.png",
+      "sourceSha256": "7baaeef2fa3ad94801c5d593de40cc4e91baf6c778fec859869d08be6b45159f",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout; reader/menu blobs verified identical to final head",
+      "sheet": "after-menu-narrow.png",
+      "rectangle": [
+        0,
+        1696,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-menu-page-he-dark-360.png",
+      "sourceSha256": "fdd35dec168a9170ae4227d59ef362796e36cc01b32ed6d6f371789800b96f5c",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout; reader/menu blobs verified identical to final head",
+      "sheet": "after-menu-narrow.png",
+      "rectangle": [
+        360,
+        1696,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-menu-page-he-white-360.png",
+      "sourceSha256": "500ba1e8de752be7335e5046b3053ca97018efcf497089b84c15b3730e000b82",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout; reader/menu blobs verified identical to final head",
+      "sheet": "after-menu-narrow.png",
+      "rectangle": [
+        720,
+        1696,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-menu-page-en-light-360.png",
+      "sourceSha256": "7baaeef2fa3ad94801c5d593de40cc4e91baf6c778fec859869d08be6b45159f",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout; reader/menu blobs verified identical to final head",
+      "sheet": "after-menu-narrow.png",
+      "rectangle": [
+        0,
+        2528,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-menu-page-en-dark-360.png",
+      "sourceSha256": "fdd35dec168a9170ae4227d59ef362796e36cc01b32ed6d6f371789800b96f5c",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout; reader/menu blobs verified identical to final head",
+      "sheet": "after-menu-narrow.png",
+      "rectangle": [
+        360,
+        2528,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-menu-page-en-white-360.png",
+      "sourceSha256": "500ba1e8de752be7335e5046b3053ca97018efcf497089b84c15b3730e000b82",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout; reader/menu blobs verified identical to final head",
+      "sheet": "after-menu-narrow.png",
+      "rectangle": [
+        720,
+        2528,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-menu-combined-he-light-1000.png",
+      "sourceSha256": "63a9bc14d3c37704e377cd3a52668a8af46af844fdb758969e932c7cd39f0109",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout; reader/menu blobs verified identical to final head",
+      "sheet": "after-menu-wide.png",
+      "rectangle": [
+        0,
+        32,
+        1000,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-menu-page-he-light-1000.png",
+      "sourceSha256": "6f0f4a66e57f0733ded845880147880660f9f99c30ff7aa1a00afd7815e053a0",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Historical checkout; reader/menu blobs verified identical to final head",
+      "sheet": "after-menu-wide.png",
+      "rectangle": [
+        1000,
+        32,
+        1000,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-combined-he-light-360.png",
+      "sourceSha256": "f5c4f71abb2f3b216383cc28a448fbb4d0f71405c804dbefac490fc1a82f186d",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Exact final production head",
+      "sheet": "after-form-narrow.png",
+      "rectangle": [
+        0,
+        32,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-combined-he-dark-360.png",
+      "sourceSha256": "8aae58ed3e82060997c23dee95ba35b9bda5ef711000bbc70b3fd41484904a82",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Exact final production head",
+      "sheet": "after-form-narrow.png",
+      "rectangle": [
+        360,
+        32,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-combined-he-white-360.png",
+      "sourceSha256": "5ac133a93b816b0f098ebf4c42b2a26f870ccd25d8e3a9b9bc75a27d7845c654",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Exact final production head",
+      "sheet": "after-form-narrow.png",
+      "rectangle": [
+        720,
+        32,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-combined-en-light-360.png",
+      "sourceSha256": "ffa19374fd4cb6034fd3cc82731e35b63f5560fcdadd0c5be5198451132b6219",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Exact final production head",
+      "sheet": "after-form-narrow.png",
+      "rectangle": [
+        0,
+        864,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-combined-en-dark-360.png",
+      "sourceSha256": "1ecdc69b8d7d3a8b64c8266817fd359b5f8af650e2482663abd13c5ced50d004",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Exact final production head",
+      "sheet": "after-form-narrow.png",
+      "rectangle": [
+        360,
+        864,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-combined-en-white-360.png",
+      "sourceSha256": "6fc5bb81c9127f758eeed4a41f645623ec64230597b7ff22edeebefb87ac2535",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Exact final production head",
+      "sheet": "after-form-narrow.png",
+      "rectangle": [
+        720,
+        864,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-page-he-light-360.png",
+      "sourceSha256": "373db1682c0c32cb61a950dff7817407b6e8a8e1a7cdc1857cb0e1aa7ce3a140",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Exact final production head",
+      "sheet": "after-form-narrow.png",
+      "rectangle": [
+        0,
+        1696,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-page-he-dark-360.png",
+      "sourceSha256": "3f0d7afcf5636543808841860fd55898dea989b5bf13cb885407225c7a483063",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Exact final production head",
+      "sheet": "after-form-narrow.png",
+      "rectangle": [
+        360,
+        1696,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-page-he-white-360.png",
+      "sourceSha256": "42f6f9f8157a3b0e19fba43a14f0d7109eaee5a98cd2fae0cd03150b26dd417d",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Exact final production head",
+      "sheet": "after-form-narrow.png",
+      "rectangle": [
+        720,
+        1696,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-page-en-light-360.png",
+      "sourceSha256": "8917bcf50061cffe820ad560664c06ae398ea2dee3e19f4ba40d0f3e120ce24a",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Exact final production head",
+      "sheet": "after-form-narrow.png",
+      "rectangle": [
+        0,
+        2528,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-page-en-dark-360.png",
+      "sourceSha256": "a207eccf99fbd1c2a4d836794bc1a9ad0bb66fc32c2b93b6a906c9a889964f18",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Exact final production head",
+      "sheet": "after-form-narrow.png",
+      "rectangle": [
+        360,
+        2528,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-page-en-white-360.png",
+      "sourceSha256": "9cc5f928e3131679612354703e85c282e9568632229ee865be55690fc86c20b1",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Exact final production head",
+      "sheet": "after-form-narrow.png",
+      "rectangle": [
+        720,
+        2528,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-combined-he-light-1000.png",
+      "sourceSha256": "8c990ee4fc707a8cfbbe2f79fb1db54bdcf1cdf453229420df6651372c5fe7b2",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Exact final production head",
+      "sheet": "after-form-wide.png",
+      "rectangle": [
+        0,
+        32,
+        1000,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-page-he-light-1000.png",
+      "sourceSha256": "d726a777deb630c9851ecd35fee779482b1ced61e2e6d84bcaf7ab57d006a148",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Exact final production head",
+      "sheet": "after-form-wide.png",
+      "rectangle": [
+        1000,
+        32,
+        1000,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-combined-he-white-360.png",
+      "sourceSha256": "6338c7d3597bbb0cb4f182269edeafe5f7f7f7de8434a3fb3215906b7a332342",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Selected quotation in the actual suggestion form",
+      "sheet": "contrast-white-before-after.png",
+      "rectangle": [
+        0,
+        32,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-combined-he-white-360.png",
+      "sourceSha256": "5ac133a93b816b0f098ebf4c42b2a26f870ccd25d8e3a9b9bc75a27d7845c654",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Selected quotation in the actual suggestion form",
+      "sheet": "contrast-white-before-after.png",
+      "rectangle": [
+        360,
+        32,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-combined-en-white-360.png",
+      "sourceSha256": "e30791182a3cfe1b60c455a6bd3fa25d2c615f26dd8ea183c22d3b5487292771",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Selected quotation in the actual suggestion form",
+      "sheet": "contrast-white-before-after.png",
+      "rectangle": [
+        0,
+        864,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-combined-en-white-360.png",
+      "sourceSha256": "6fc5bb81c9127f758eeed4a41f645623ec64230597b7ff22edeebefb87ac2535",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Selected quotation in the actual suggestion form",
+      "sheet": "contrast-white-before-after.png",
+      "rectangle": [
+        360,
+        864,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-page-he-white-360.png",
+      "sourceSha256": "a0396a5097338bc615d8e827295bdb82d30e9d51d56c5f96e04abc9a62ebba18",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Selected quotation in the actual suggestion form",
+      "sheet": "contrast-white-before-after.png",
+      "rectangle": [
+        0,
+        1696,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-page-he-white-360.png",
+      "sourceSha256": "42f6f9f8157a3b0e19fba43a14f0d7109eaee5a98cd2fae0cd03150b26dd417d",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Selected quotation in the actual suggestion form",
+      "sheet": "contrast-white-before-after.png",
+      "rectangle": [
+        360,
+        1696,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-page-en-white-360.png",
+      "sourceSha256": "224d78b0a5ccdfbda0ef8a2545f878b756fe6ce211d2590de7f2c0e20ca0b5eb",
+      "sourceHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "sourceContext": "Selected quotation in the actual suggestion form",
+      "sheet": "contrast-white-before-after.png",
+      "rectangle": [
+        0,
+        2528,
+        360,
+        800
+      ]
+    },
+    {
+      "sourceName": "after-form-page-en-white-360.png",
+      "sourceSha256": "9cc5f928e3131679612354703e85c282e9568632229ee865be55690fc86c20b1",
+      "sourceHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "sourceContext": "Selected quotation in the actual suggestion form",
+      "sheet": "contrast-white-before-after.png",
+      "rectangle": [
+        360,
+        2528,
+        360,
+        800
+      ]
+    }
+  ],
+  "composition": "Lossless RGB placement at original pixel resolution; no scaling or cropping of screenshots."
+}

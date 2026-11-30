@@ -1,0 +1,87 @@
+{
+  "historicalBeforeMenus": {
+    "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+    "directExit": 0,
+    "supervisorExit": 0,
+    "initialFreeBytes": 2701791232,
+    "oomDelta": 0,
+    "remainingOwnedProcesses": {},
+    "sourceRestoredAndVerified": true,
+    "passedTests": 14,
+    "logSha256": "01c1c4dba0893cc04c9a2df8e6409b0cf3566ef7bf9148340d804666642578f3"
+  },
+  "historicalAfterMenusAndForms": {
+    "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+    "directExit": 0,
+    "supervisorExit": 0,
+    "initialFreeBytes": 1634549760,
+    "oomDelta": 0,
+    "remainingOwnedProcesses": {},
+    "sourceRestoredAndVerified": true,
+    "passedTests": 14,
+    "logSha256": "851867ebf6b8770fdb03adee5cbfd56840afa3dca9976c89a0a878b60e7ca005"
+  },
+  "finalForms": {
+    "head": "8740d224bc040b208450a1ce86100a08bf205a21",
+    "directExit": 0,
+    "supervisorExit": 0,
+    "initialFreeBytes": 2600345600,
+    "oomDelta": 0,
+    "remainingOwnedProcesses": {},
+    "sourceRestoredAndVerified": true,
+    "passedTests": 14,
+    "logSha256": "63e4256ccf271d65f1f3e07b2d336fea59936aa0e548ebc448ea6441bfecea24"
+  },
+  "contrastRed": {
+    "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
+    "directExit": 1,
+    "supervisorExit": 1,
+    "initialFreeBytes": 1776599040,
+    "oomDelta": 0,
+    "remainingOwnedProcesses": {},
+    "sourceUnchangedAndVerified": true,
+    "sourceBlobs": {
+      "lib/text_book/view/error_report_dialog.dart": "0f3526b1f527b67340821bac516534a89eb3b77b",
+      "test/reports/link_suggestion_report_dialog_test.dart": "0f20a022bb3e975ac363525d57dda7c5986986b5"
+    },
+    "passedTests": 4,
+    "logSha256": "c05f3d90a902cffebf1290063375cd18f4d81f57d125a620802babe12f2255a9",
+    "failedTests": 2,
+    "expectedFailure": "White theme selected quotation contrast below 4.5:1, Hebrew and English."
+  },
+  "contrastGreen": {
+    "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
+    "directExit": 0,
+    "supervisorExit": 0,
+    "initialFreeBytes": 1766223872,
+    "oomDelta": 0,
+    "remainingOwnedProcesses": {},
+    "sourceUnchangedAndVerified": true,
+    "sourceBlobs": {
+      "lib/text_book/view/error_report_dialog.dart": "75f9a773f6d7fdb7cf51dd285d34b135f9ee6807",
+      "test/reports/link_suggestion_report_dialog_test.dart": "0f20a022bb3e975ac363525d57dda7c5986986b5"
+    },
+    "passedTests": 31,
+    "logSha256": "4235042935bcfc6bd641c59f0a1615970fe45b6d9e1a510ada1fdc43e37591de"
+  },
+  "analysis": {
+    "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
+    "directExit": 0,
+    "supervisorExit": 0,
+    "initialFreeBytes": 1916395520,
+    "oomDelta": 0,
+    "remainingOwnedProcesses": {},
+    "sourceUnchangedAndVerified": true,
+    "sourceBlobs": {
+      "lib/text_book/view/error_report_dialog.dart": "75f9a773f6d7fdb7cf51dd285d34b135f9ee6807",
+      "test/reports/link_suggestion_report_dialog_test.dart": "0f20a022bb3e975ac363525d57dda7c5986986b5"
+    },
+    "passedTests": null,
+    "logSha256": "61419eb378816778f5786175f2c6dc3605d043f9abeb81515a844a8e7ec4cabf"
+  },
+  "capturedAtUtc": "2026-11-30T02:24:07.323686+00:00",
+  "fixtures": {
+    "capture-test.dart.txt": "efff71a791c706945ca62ac1453c5618daa75bf06dc6285d5b9f9e8ae546401c",
+    "before-capture-test.dart.txt": "95ed86991c45f393753fed2215c9cdff7e26c643224625dfe13976912cb3fa8c"
+  }
+}

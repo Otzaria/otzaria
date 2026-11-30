@@ -1,0 +1,21 @@
+{
+  "head": "8740d224bc040b208450a1ce86100a08bf205a21",
+  "before": "f4bdfd8e353acaed169c5227c33b07343750d637",
+  "readerSources": [
+    {
+      "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
+      "afterBlob": "4b7cd6699a7f9c7e524f892c92d6170d07c21612",
+      "beforeBlob": "c9e98b2f15f354378018aca321dd7203528821de"
+    },
+    {
+      "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+      "afterBlob": "81f89e03fa5cd4255dd1ef912898e1d2ce981a16",
+      "beforeBlob": "037006586d8e910d4af781f2e5300a61e1c8b702"
+    }
+  ],
+  "nativeAssetsPreserved": true,
+  "dependencyLockIdentical": true,
+  "historicalBaseHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+  "menuAfterHead": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+  "contrastBaseHead": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf"
+}

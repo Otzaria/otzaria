@@ -1,0 +1,17 @@
+{
+  "reviewedAtUtc": "2026-11-30T02:25:54.978872+00:00",
+  "productionHead": "8740d224bc040b208450a1ce86100a08bf205a21",
+  "reviewedFinalFormImages": 14,
+  "historicalMenuImages": 28,
+  "whiteComparisonImages": 8,
+  "findings": [
+    "White-theme quotation is legible after onPrimaryContainer correction.",
+    "Header, target and email fields and four actions remain visible in narrow and wide forms.",
+    "RTL/LTR form direction and translated labels match the requested settings."
+  ],
+  "limitations": [
+    "Linux Flutter widget rendering with Windows TargetPlatformVariant, not a physical Windows run.",
+    "Bundled Rubik fonts substitute for Segoe UI in the test harness."
+  ],
+  "result": "no remaining visual blocker in captured scenarios"
+}
