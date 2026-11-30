@@ -1,0 +1,66 @@
+{
+  "issue": 6351,
+  "repository": "Otzaria/otzaria_search_engine",
+  "recordedAt": "2026-11-30 03:44:19 UTC",
+  "exactPatchBase": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
+  "reviewedPatchEvidenceCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+  "artifacts": [
+    "worker-a-6351.patch",
+    "worker-a-6351-patch.json",
+    "worker-a-6351-review-delta.json"
+  ],
+  "preparedRegressionCases": 28,
+  "rustExecuted": false,
+  "review": {
+    "worker_b": {
+      "reviewedCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+      "scope": "Planner, bounded enumeration, normalized option keys, OrderedWindow/scorer and query/scope integration.",
+      "result": "Clean after two concrete findings were fixed. No Rust execution."
+    },
+    "worker_c": {
+      "reviewedCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+      "scope": "Matcher, display highlight, two API entries, snippets; final normalization delta, PDF threshold and negative alternative regressions.",
+      "result": "Clean after adding direct PDF API coverage. No Rust execution."
+    }
+  },
+  "authorization": {
+    "enginePublication": "blocked by connector403 Resource not accessible by integration",
+    "alternativeCredentialsOrRoute": "not attempted and not authorized",
+    "readOnlyLocalValidation": "authorized, but executor disconnected before any engine build"
+  },
+  "newOpenPrSourceReview": [
+    {
+      "pr": 105,
+      "head": "c8b1838383b4364b92f791c2d2b037bf2d3e4243",
+      "base": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
+      "overlap": [
+        "rust/src/lib.rs",
+        "rust/src/api/search_engine.rs",
+        "rust/src/api/search_engine_tests.rs"
+      ],
+      "contract": "BookLineRange/line_ranges is applied before ranking/count/pagination and included in cache identity. Eventual integration must thread the new range argument through all alternative search/count and new test calls, preserving the source generation and bounded range filters."
+    },
+    {
+      "pr": 107,
+      "head": "4321d7788ff328b277c50b81c82ba4fd50415311",
+      "base": "5970e176f0ac76b31cdcbaf913e73febd8cfdb01",
+      "basePr": 104,
+      "overlap": [
+        "rust/src/api/search_engine.rs",
+        "rust/src/api/search_engine_tests.rs"
+      ],
+      "contract": "TermExpansionScope pins a shared searcher snapshot and selected-book filters before variant budget collection. Each phrase alternative must inherit that scope and cancellation; normalized sorted/deduplicated facet cache identity and the scoped term scan budget must remain. This PR inherits104 bold-search changes; a clean application against df8bb cannot establish integration with107."
+    }
+  ],
+  "integrationClaims": {
+    "actualMergeTree": false,
+    "compiledAgainstNewPrs": false,
+    "sourceOnly": true,
+    "patchRebased": false
+  },
+  "nextValidation": [
+    "When execution returns, materialize the exact reviewed patch against its recorded base and run Rust1.99 fmt/clippy/locked all-target tests.",
+    "Separately resolve and test semantic overlaps with105/107 at their then-current heads; preserve selected-book/range scoping before expansion and result counting.",
+    "Do not publish engine code, release binaries or move the app pin without authorized repository access and existing binary gates."
+  ]
+}
