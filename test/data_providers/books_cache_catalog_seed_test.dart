@@ -381,7 +381,10 @@ class _ObservedFuture<T> implements Future<T> {
   final void Function() _onListen;
 
   @override
-  Future<R> then<R>(FutureOr<R> Function(T value) onValue, {Function? onError}) {
+  Future<R> then<R>(
+    FutureOr<R> Function(T value) onValue, {
+    Function? onError,
+  }) {
     final result = _future.then(onValue, onError: onError);
     _onListen();
     return result;
