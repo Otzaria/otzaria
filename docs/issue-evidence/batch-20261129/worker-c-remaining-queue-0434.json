@@ -1,0 +1,70 @@
+{
+  "as_of": "2026-11-30 04:35:38 UTC",
+  "source": "Historical queue_outcomes; fresh ownership/coverage required",
+  "candidates": [
+    {
+      "issue": 1620,
+      "title": "הצעת ייעול | הוספת סימן זעיר לפיסקה שיש בה קישורים",
+      "state": "open",
+      "assignees": [],
+      "url": "https://github.com/Otzaria/otzaria/issues/1620",
+      "comments": 5,
+      "outcome": "implementation_pending_executor",
+      "checked_at": "2026-11-29T09:58:30.873Z",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/1620#issuecomment-5936424950",
+        "https://github.com/Otzaria/otzaria/issues/1620#issuecomment-6604165928"
+      ],
+      "details": "Maintainer ultimately leaves priority to contributor, no blanket prohibition. Add small paragraph reference indicator using same links-pane filter and original line identities, updating async links and opening selectedline links tab. Coordinate2788/6250/6011; excludecommentary-only and inline-link-only cases; handle mergedparagraphs."
+    },
+    {
+      "issue": 2856,
+      "title": "[דיווח מהתוכנה] סינון בספריה לפי מחבר או קטגוריה",
+      "state": "open",
+      "assignees": [],
+      "url": "https://github.com/Otzaria/otzaria/issues/2856",
+      "comments": 2,
+      "outcome": "implementation_pending_executor",
+      "checked_at": "2026-11-29T09:58:12.685Z",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/2856#issuecomment-7247326333"
+      ],
+      "details": "Current ShowAuthorBooks clears query, so not requested narrowing. Add author/category constraints preserving original query/result frame with removable chips in grid/list; use authors array and full category identity, define descendant inclusion; keep other context actions."
+    },
+    {
+      "issue": 4457,
+      "title": "[דיווח מהתוכנה] חיפוש מוגבל לכותרות",
+      "state": "open",
+      "assignees": [],
+      "url": "https://github.com/Otzaria/otzaria/issues/4457",
+      "comments": 1,
+      "outcome": "implementation_pending_executor",
+      "checked_at": "2026-11-29T09:57:21.395Z",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/4457#issuecomment-7247195300"
+      ],
+      "details": "Add source-line [start,end) TOC range selectors in in-book search, include end-of-book and duplicate-title identities. Existing exact/regex accept range; advanced currently postfilters capped results and must be made complete/paged before claiming range support. Test late in-range matches, cancellation and stale book."
+    }
+  ],
+  "issue6162_subitem9": {
+    "status": "implementation_pending_executor",
+    "details": "Separate default-off absolute one-unit square-bracket style across both renderers preserving font-independent cache and source/copy. DOM/source-highlight parity required."
+  },
+  "current_6029": {
+    "issue": 6029,
+    "status": "Preflight complete; data role contract missing, no safe general code fix proven",
+    "source": "worker_c current Generator/LinkTypes/query review",
+    "finding": "Provenance0/1/2 and source base_text_titles do not establish per-link base-vs-citation role.REFERENCE/OTHER/RELATED are bidirectional;LINKER is directional but not returned by reverse query. Local anchor proves one mention only.",
+    "example": "Beit Yosef→Tur vs cited Maharik; rejected title heuristic6214 remains rejected",
+    "required": "Explicit source/citation role data contract with producer and consumer evidence",
+    "code_or_pr_created": false
+  },
+  "known_covered": {
+    "2737": "Otzaria/otzaria#6387",
+    "4450": "ExternalOtzaria/otzaria#6379",
+    "4928": "ExternalOtzaria/SeforimLibrary#169",
+    "5518": "Otzaria/otzaria#6324",
+    "6080": "Otzaria/otzaria#6314",
+    "6162/2": "Otzaria/otzaria#6370"
+  }
+}
