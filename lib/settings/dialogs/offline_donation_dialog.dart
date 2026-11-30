@@ -9,12 +9,11 @@ import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// כתובת דף התרומה של אוצריא בנדרים+.
-const String kNedarimDonationUrl = 'https://nedar.im/ezOd';
+const String _fundName = 'אוצריא - סעיף 46';
+const String _fundNumber = '7019807';
 
-const String _fundName = 'קרן צרכי הרבים - קרנות';
-const String _fundNumber = '7001976';
-const String _fundCategory = 'אוצריא - מאגר תורני חינמי (146)';
+/// כתובת דף התרומה של אוצריא בנדרים+.
+const String kNedarimDonationUrl = 'https://nedar.im/$_fundNumber';
 
 /// בלי canLaunchUrl — באנדרואיד 11+ הוא מחזיר false ל-https ומשתיק את הפתיחה.
 Future<void> _launchDonationPage() async {
@@ -52,7 +51,6 @@ class _DonationInstructions extends StatelessWidget {
     final details = [
       '${context.settingsText('שם הקופה:')} $_fundName',
       '${context.settingsText('מספר קופה:')} $_fundNumber',
-      '${context.settingsText('קטגוריה:')} $_fundCategory',
       kNedarimDonationUrl,
     ].join('\n');
     try {
@@ -91,11 +89,6 @@ class _DonationInstructions extends StatelessWidget {
                     icon: FluentIcons.number_symbol_24_regular,
                     title: context.settingsText('מספר קופה:'),
                     value: _fundNumber,
-                  ),
-                  DetailsInfoSection(
-                    icon: FluentIcons.folder_24_regular,
-                    title: context.settingsText('קטגוריה:'),
-                    value: _fundCategory,
                   ),
                 ],
               ),
