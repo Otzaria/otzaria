@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-11-30T04:10:00Z",
+  "recordedAt": "2026-11-30T04:42:44Z",
   "engine_6351": {
     "issue": 6351,
     "repository": "Otzaria/otzaria_search_engine",
@@ -293,13 +293,13 @@
     "app": {
       "pr": 6378,
       "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
-      "status": "draft_general_formatter_and_ci_pending",
+      "status": "draft_flutter_formatter_passed_platforms_pending",
       "previousFailure": "b28 production query referenced b.heRef on legacy/minimal schemas",
       "change": "Probe exact identity schema before SQL; absent split returns empty registry; advertised incomplete split fails closed",
       "newRegressionCases": 14,
       "priorFeatureCasesPassed": 35,
       "review": "C production, B fixtures, both clean",
-      "execution": "No local execution after executor loss; 02b5 passed real CI, b153 awaits its own gates",
+      "execution": "Actual b153 Flutter15jobs success;49 registry cases first pass; formatter26/0 and Analyze pass. No local run after runtime loss.",
       "formatSupport": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
       "featureBlobsUnchanged": true,
       "previousHeadProof": {
@@ -314,7 +314,38 @@
         },
         "builtinRetry": false,
         "evidence": "worker-a-4991-schema-ci.json"
-      }
+      },
+      "finalHeadProof": {
+        "recordedAt": "2026-11-30T04:42:44Z",
+        "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
+        "pr": 6378,
+        "flutterRun": 46351464187,
+        "flutterJobs": 15,
+        "flutterConclusion": "success",
+        "featureCases": 49,
+        "newSchemaCases": 14,
+        "featureJob": 141625785089,
+        "firstPass": true,
+        "builtinRetry": false,
+        "analyzeJob": 141625749284,
+        "format": {
+          "flutter": "3.47.9",
+          "files": 26,
+          "changed": 0,
+          "includes": [
+            "lib/data/repository/peri_megadim_location_registry.dart",
+            "test/data/repository/peri_megadim_location_registry_test.dart"
+          ]
+        },
+        "ciTreeIdentity": {
+          "checkout": "122e68bb91e62fd67f98cbe0ccce6138a1916ba2",
+          "tree": "12fea3fb6d6cd24adfee7ac76409c2dc3f7237cb",
+          "method": "GitHub Git commit API confirms checkout tree equals PR tree; not git merge-tree"
+        },
+        "remaining": "Platform gates and fresh final state/head/comments",
+        "localRun": false
+      },
+      "evidence": "worker-a-4991-ci-b153.json"
     },
     "rollout": "App migration must precede split library release; per-part Back plus archived original cross-part history; no full cross-book Back claim",
     "evidence": "worker-a-4991-schema-ci.json"
@@ -323,29 +354,78 @@
     "pr": 6381,
     "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
     "base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
-    "status": "draft_general_formatter_and_ci_pending",
+    "status": "draft_flutter_formatter_passed_platforms_pending",
     "cases": 9,
     "productionChanges": false,
     "review": "C fixture/gate clean, B exact formatter delta clean",
     "observedCi": "a576 actual formatter failed with exact Future.then diff; cf9 applies identical output",
     "manualReruns": 0,
-    "execution": "No local execution; final-head CI pending",
+    "execution": "9 cases first pass on9288; formatter17/0 and Analyze pass; all15Flutterjobs success; remaining platforms pending",
     "evidence": "worker-a-catalog-read-barrier.json",
-    "formatSupport": "11d08a56861bf4e3b422f4223354c4b20103bd7b"
+    "formatSupport": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
+    "finalHeadProof": {
+      "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
+      "flutterRun": 46351459326,
+      "flutterJobs": 15,
+      "flutterConclusion": "success",
+      "featureJob": 141625767983,
+      "featureCases": 9,
+      "firstPass": true,
+      "builtinRetry": false,
+      "namedCases": [
+        "2026-11-30T04:17:30.1808769Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: בניית הקטלוג לבדה זורעת את BooksCache בכל הספרים",
+        "2026-11-30T04:17:30.4037909Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: warmUp במקביל לבניית הקטלוג קורא את טבלת book פעם אחת (warmUp ראשון)",
+        "2026-11-30T04:17:30.4643831Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: warmUp במקביל לבניית הקטלוג קורא את טבלת book פעם אחת (הקטלוג ראשון)",
+        "2026-11-30T04:17:30.5352391Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: קטלוג שמתחיל אחרי warmUp שהסתיים קורא נתונים עדכניים",
+        "2026-11-30T04:17:30.6063699Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: warmUp לבדו (בלי קטלוג) טוען את הקאש",
+        "2026-11-30T04:17:30.6874462Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: תור קריאות זמניות מלא: warmUp נופל ל-FindRef ולא נשאר ריק",
+        "2026-11-30T04:17:30.7577106Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: clear במהלך הקריאה המשותפת פוסל את הזריעה מהקטלוג",
+        "2026-11-30T04:17:30.8558077Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: closeForExternalWrite משהה גם את ה-worker, ו-reopen מחזיר אותו",
+        "2026-11-30T04:17:31.2976422Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: ניתוב ה-TOC בפתיחת ספר ספר seforim.db נקרא דרך ה-isolate; ספר משתמש לא"
+      ],
+      "summary": "6018 passed, 37 skipped",
+      "analyzeJob": 141625733870,
+      "format": {
+        "files": 17,
+        "changed": 0,
+        "flutter": "3.47.9",
+        "scope": "Exact PR diff vs event base 678; includes shared cache fixture"
+      },
+      "ciTreeIdentity": {
+        "checkout": "d73ad222aed619d38f272064670b7c5172cfe635",
+        "tree": "dfa7cb4e187ff39b6a0545ca1e6edab8854f235a",
+        "method": "GitHub Git commit API confirms checkout tree equals PR tree; no git merge-tree execution"
+      },
+      "remaining": [
+        "Installed plugin resource Windows/Linux WPE",
+        "Apple native smoke",
+        "Fresh final checks/head/comments before Ready"
+      ]
+    }
   },
   "nextCandidate": {
     "issue": 6014,
-    "status": "unclaimed_source_preflight",
+    "status": "wip_source_and_regressions_backed_up_peer_review_in_progress",
     "repository": "Otzaria/Otzaria_Offline_update",
     "base": "057cce8a04295346b59cc0fbe834a1d65eed1fcc",
-    "openPrs": 0,
-    "note": "Existing downloadAll and queued-report upload identified. Launcher/semantic/batch confirmation boundaries require explicit narrow contract; no collection/upload/execution performed. C reviews consent boundary."
+    "head": "661396860ff710a14c2b7f80eddc03583a8508be",
+    "branch": "codex/wip-6014-explicit-synchronization",
+    "ownership": {
+      "login": "yom-chadash",
+      "claimedBy": "worker_a",
+      "claimedAt": "2026-11-30T04:21:24Z",
+      "before": "open and unassigned",
+      "coverage": "0 open updater PRs; org-wide numeric 6014 open PR search returned 0"
+    },
+    "preparedCases": 43,
+    "executedCases": 0,
+    "evidence": "worker-a-6014-updater-sync.json",
+    "scope": "Refs6014; selected downloads, same-machine restart continuation, existing outbox only"
   },
   "currentPriority": [
-    "Collect actual formatter/CI on 6381/9288 and 6378/b153; fix concrete output only",
-    "Verify 9 cache and 49 registry cases on final heads, plus required gates",
-    "6014 updater orchestration and consent source review",
-    "6351 remains permissions/runtime blocked; execute reviewed patch when runtime returns"
+    "Finish remaining platform gates on6381/9288 and6378/b153",
+    "Complete6014 peer reviews and preserve exact local verification requirement",
+    "6351 remains403/runtime blocked; no publication bypass"
   ],
   "ci_format_support": {
     "head": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
@@ -355,6 +435,7 @@
       ".github/workflows/flutter_tests.yml"
     ],
     "blob": "abd6877eef65b13be9fde0a96585575072bfaa34",
-    "featureCode": false
+    "featureCode": false,
+    "actual": "Passed on exact CI trees:17/0 for6381 and26/0 for6378; API tree identity only"
   }
 }
