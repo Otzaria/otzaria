@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "as_of": "2026-11-30 01:31:51 UTC",
+  "as_of": "2026-11-30 01:34:41 UTC",
   "purpose": "Compact current checkpoint. Full history is in recovery-ledger.json; no missing evidence is implied complete.",
   "root_ledger": {
     "branch": "codex/evidence-recovery-20261129-094923",
     "path": "docs/issue-evidence/batch-20261129/recovery-ledger.json",
-    "sha": "41b48706c33fb3b6b51ddfb3f296875e72392328"
+    "sha": "795223b232cd48fb1779d26089dd3e171d9f2ee6"
   },
   "counts": {
     "managed": 73,
@@ -25,7 +25,7 @@
       "scope": "PriMegadimsplit with preservedbook/line/linkidentity",
       "status": "Generator connected after DB save; coordinated app identity/history migration in progress. No PR yet.",
       "helper_repo": "Otzaria/SeforimLibrary",
-      "helper_commit": "1cc393674ad90ee777969a15ef802621829db586",
+      "helper_commit": "20f9f96593a232f4938b751c6212790419194c1f",
       "branch": "codex/wip-4991-peri-megadim-split",
       "plan_url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-worker-a-recovery-20261129-095232/docs/issue-evidence/batch-20261129/worker-a-4991-plan.json",
       "plan_commit_prefix": "e5664c80",
@@ -33,13 +33,13 @@
       "acceptance": "Denseindexes,movedandretainedlegacybookId/index, stablelineIDs, bothlinkdirections andeditions",
       "history_contract": "Versionedcatalog-boundbefore/afterbackup preservesanchors; post-splitnewreadingpositionreverse-mappedusingliveoffset, notoverwrittenbystalesnapshot; untouchedhistorymayrestorefrombefore; retainedbackupwhenunmatched",
       "identity_validation": "Hashes oforiginalandbothpartlineIDsequences;boundedread foronebook, notfullcatalog/textscan",
-      "review": "B/C contract and source review pending",
+      "review": "Worker C production/identity-signature review clean; worker B fixtures/cleanup review clean",
       "generator_files": 3,
       "generator_tests": {
-        "prepared": 9,
-        "executed": false,
-        "limit": "JDK 25 and Gradle 9.8 needed; system JDK 21"
-      }
+        "prepared": 10,
+        "executed": false
+      },
+      "app_status": "Registry, TextBookTab factory, Bookmark and existing RefreshCatalogTitles migration written locally; SQLite/tab regressions and source review pending"
     },
     "worker_b": {
       "issue": 4165,
@@ -343,6 +343,15 @@
         "remaining": [],
         "method": "Latest per workflow_id and event by created_at/id; metadata, with actual execution evidence recorded separately"
       },
+      "gate": {
+        "type": "Explicit project dependency and release sequencing before Ready",
+        "source_url": "https://github.com/Otzaria/otzaria/pull/6361#issuecomment-7264522769",
+        "root_verified_at": "2026-11-30 01:32 UTC",
+        "ci": "All 13 latest workflows passed; actual iOS job141550089955 and macOS job141550089938 passed",
+        "dependency": "otzaria-library#1821 remains open, Ready, unmerged",
+        "release_order": "Compatible application must be available before or together with renamed catalog",
+        "action": "Keep Draft according to explicit comment until dependency is completed; do not merge either PR."
+      },
       "feature_execution": {
         "head": "850d547d2854160daeffd18b5d1978355a38610c",
         "run": 46327341276,
@@ -522,6 +531,25 @@
         },
         "review": "WorkerAclean includingfinallycleanup",
         "remaining": "Targeted5672titlefixtureoverlap check andfreshheadlease beforepublication"
+      },
+      "external_native_retry": {
+        "head": "8e1fe668269131a47ce757f042de58aeb6d5efbf",
+        "run": 46330918674,
+        "attempt": 2,
+        "created_at": "2026-11-30T01:25:15Z",
+        "actor": "yom-chadash",
+        "triggering_actor": "yom-chadash",
+        "initiated_by_team": false,
+        "attribution_limit": "Same-account actor cannot identify external initiator or their reason.",
+        "first_attempt": {
+          "ios_job": 141560507533,
+          "phase": "Before install/driver",
+          "error": "xcrun simctl list -j runtimes exceeded 120 seconds",
+          "pdf_contracts_passed": 97,
+          "macos_job": 141560507604,
+          "macos_conclusion": "success"
+        },
+        "limit": "Not first-pass Apple; no feature regression proven."
       }
     },
     {
@@ -1097,6 +1125,55 @@
     "worker_c": {
       "commit": "5932fe721d1b6560a20798491f65ea7a4653d015",
       "url": "https://github.com/Otzaria/otzaria/commit/5932fe721d1b6560a20798491f65ea7a4653d015"
+    }
+  },
+  "next": {
+    "worker_b": {
+      "as_of": "2026-11-30 01:32:38 UTC",
+      "after": 4165,
+      "candidates": [
+        {
+          "issue": 3195,
+          "state": "open",
+          "assignees": []
+        },
+        {
+          "issue": 4451,
+          "state": "open",
+          "assignees": []
+        }
+      ],
+      "excluded": [
+        {
+          "issue": 6046,
+          "reason": "Assigned Y-PLONI externally"
+        },
+        {
+          "issue": 3433,
+          "reason": "Same-account assignment at18:32; team ownership not yet verified"
+        }
+      ]
+    },
+    "worker_c": {
+      "as_of": "2026-11-30 01:32:38 UTC",
+      "after": 3577,
+      "candidates": [
+        {
+          "issue": 2737,
+          "state": "open",
+          "assignees": []
+        }
+      ],
+      "excluded": [
+        {
+          "issue": 4450,
+          "reason": "Assigned Y-PLONI externally"
+        },
+        {
+          "issue": 4928,
+          "reason": "Covered external SeforimLibrary169"
+        }
+      ]
     }
   }
 }
