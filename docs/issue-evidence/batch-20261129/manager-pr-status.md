@@ -1,14 +1,14 @@
 # מעקב PRs ותיקוני CI — Otzaria
 
-עדכון: **2026-11-30 05:26:28 UTC**. המנהל מתאם שלושה סוכנים; המימושים, סקירות הקוד וקריאת הלוגים מחולקים ביניהם.
+עדכון: **2026-11-30 05:38:02 UTC**. המנהל מתאם שלושה סוכנים; המימושים, סקירות הקוד וקריאת הלוגים מחולקים ביניהם.
 
 ## תמונת מצב
 
 | מדד | כמות |
 |---|---:|
 | PRs במעקב הצוות לאורך העבודה | 83 |
-| פתוחים ב־Review | 55 |
-| פתוחים ב־Draft | 9 |
+| פתוחים ב־Review | 56 |
+| פתוחים ב־Draft | 8 |
 | מוזגו בידי אחרים | 12 |
 | יושמו ידנית ונסגרו | 3 |
 | נסגרו ללא שילוב | 4 |
@@ -16,6 +16,8 @@
 64 PRs פתוחים כעת. מספר הפריטים שנחקרו או סווגו בתור אינו מספר בעיות שתוקנו. אין פעולת merge או auto-merge מטעם צוות זה.
 
 ## המעברים האחרונים ל־Review
+
+**[#6388](https://github.com/Otzaria/otzaria/pull/6388)** — הועבר ל־Review ב־ 05:36:23 UTC על `de166b77b491`, ואומת בידי המנהל ב־ 05:36:52. כל 13 ה־workflows המעשיים הצליחו; אחרי המעבר Automerge דולג, ולא הופעל auto-merge. כל 30 מקרי FindRef עברו בביצוע הראשון, פורמט 17/0 עבר, וגם Apple ו־Windows בשתי הארכיטקטורות עברו. בדיקות Windows כללו 384assertions ו־ 50 מחזורי lifecycle בכל ארכיטקטורה.
 
 **[#6378](https://github.com/Otzaria/otzaria/pull/6378)** — הראש `b1538dad62fb` הועבר ל־Review ואומת עצמאית בידי המנהל ב־ 2026-11-30 05:09:16 UTC. כל 14 ה־workflows הרלוונטיים הצליחו; Automerge דולג כצפוי. 49 בדיקות הרישום והמיגרציה עברו בפועל על הראש הזה: 35 מקוריות ו־ 14 רגרסיות סכמה. שער הפורמט עיבד 26 קובצי Dart ללא שינוי. macOS ו־iOS עברו. בריצה הקודמת של תיקון הסכמה נבדקו לפי שמותיהם גם 269 מקרי Linux ו־ 8 מקרי Windows שנכשלו קודם; ספירות פלטפורמה אלו אינן מוצגות כמקרים ייחודיים נוספים.
 
@@ -31,15 +33,14 @@
 
 | PR | השלב שנותר |
 |---|---|
-| [Otzaria/otzaria#6334](https://github.com/Otzaria/otzaria/pull/6334) | CI עבר; נדרשת בדיקת Windows 11 touch וטקסט מוגן לפי הערת הסקירה. |
+| [Otzaria/otzaria#6334](https://github.com/Otzaria/otzaria/pull/6334) | CI עבר; בדיקת Windows 11 touch וטקסט מוגן, יישור הבסיס לאחר #6290 וחפיפות #6309/#5740 לפי הערת הסקירה. |
 | [Otzaria/otzaria#6348](https://github.com/Otzaria/otzaria/pull/6348) | CI עבר; נדרשת גרירה בפועל מ־Windows אל Word. |
-| [Otzaria/otzaria#6358](https://github.com/Otzaria/otzaria/pull/6358) | CI והראיות עברו; נדרשת החלטת היקף מוצר מפורשת. |
-| [Otzaria/otzaria#6361](https://github.com/Otzaria/otzaria/pull/6361) | CI עבר; תלוי בהשלמת library#1821, שעודנו פתוח ולא ממוזג. |
+| [Otzaria/otzaria#6358](https://github.com/Otzaria/otzaria/pull/6358) | CI והראיות הושלמו; נדרשת החלטת היקף מוצר מפורשת. |
+| [Otzaria/otzaria#6361](https://github.com/Otzaria/otzaria/pull/6361) | CI עבר; תלוי ב־library#1821 שעודנו פתוח ולא ממוזג. |
 | [Otzaria/otzaria#6368](https://github.com/Otzaria/otzaria/pull/6368) | CI עבר; נדרשת החלטת היקף וחוויית הגדרות. |
-| [Otzaria/otzaria#6385](https://github.com/Otzaria/otzaria/pull/6385) | 59/59 מקרי תכונה עברו על 71b בניסיון הראשון; 13/14 workflows עברו, ורק Apple נותר. |
-| [Otzaria/otzaria#6387](https://github.com/Otzaria/otzaria/pull/6387) | a095 כולל תיקוני Analyze, פורמט, שני fixtures ומפתח תרגום קיים, בסקירות עמיתים; נדרשים 69 מקרי תכונה ושני מקרי busy על הראש הסופי וכל שערי CI. |
-| [Otzaria/Otzaria_Offline_update#358](https://github.com/Otzaria/Otzaria_Offline_update/pull/358) | 4ddd כולל תיקוני fixtures מסוקרים; Analyze עבר בראש הקודם, ונדרש CI מלא על הראש החדש. AGENTS דורש גם בדיקות מקומיות, שטרם התאפשרו. |
-| [Otzaria/otzaria#6388](https://github.com/Otzaria/otzaria/pull/6388) | de166: כל 30 מקרי FindRef עברו בביצוע הראשון; Flutter מלא ו־formatter17/0 עברו; יתר שערי הפלטפורמה עדיין נדרשים. |
+| [Otzaria/otzaria#6385](https://github.com/Otzaria/otzaria/pull/6385) | 59/59 מקרי התכונה וכל יתר השערים עברו על 71b; macOS עבר, iOS עדיין פעיל. |
+| [Otzaria/otzaria#6387](https://github.com/Otzaria/otzaria/pull/6387) | a095 עבר Analyze, QA851+1skip ופורמט 39/0; ממתינים לעשר בדיקות הקורא לפני פרסום תיקון FindRef המוכן ולפני CI מלא על הראש הסופי. |
+| [Otzaria/Otzaria_Offline_update#358](https://github.com/Otzaria/Otzaria_Offline_update/pull/358) | כל CI עבר על 4ddd:8 עבודות הצליחו ו־ 2 דולגו לפי התכנית. Draft נותר בשל בדיקות מקומיות הנדרשות במפורש ב־AGENTS. |
 
 ב־#6385, 39 מקרי repository עברו ב־job141638629094 ו־ 20 מקרי UI עברו ב־job141638629048. שני כשלי ציפיית נתיב LTR הישנים תוקנו ושמרו על מלוא בדיקת התוכן והכיווניות. 59 המקרים עברו בביצוע הראשון ללא retry של קובצי התכונה.
 
@@ -47,7 +48,7 @@
 
 ב־#6388, התיקון שולט בסדר אירועי הדדליין בבדיקת FindRef, ומשמר 30 מקרים קיימים. כל 30 המקרים עברו בפועל בביצוע הראשון ב־job141643186417, כולל מקרה הדדליין, וכל 15 עבודות Flutter הושלמו. שער הפורמט עיבד 17 קבצים ללא שינוי. אין שינוי ייצור או timeout. Reporting QA אינו מופעל בהיקף זה; הפורמט נבדק בשער Flutter Tests.
 
-ב־updater#358, הטיפול מוגבל לסנכרון מפורש של הרכיבים שנבחרו ולדוחות שכבר ניתנה הסכמה לשליחתם. אין איסוף דוחות אוטומטי חדש. ה־PR נשאר Draft: מלבד תיקון ה־CI, הוראת AGENTS המקומית מחייבת format, analyze ובדיקות ממוקדות בחבילות שנגעו בהן, ואינה מגדירה CI כתחליף לבדיקות המקומיות.
+ב־updater#358, הטיפול מוגבל לסנכרון מפורש של הרכיבים שנבחרו ולדוחות שכבר ניתנה הסכמה לשליחתם. אין איסוף דוחות אוטומטי חדש. כל CI עבר על 4ddd בריצה 46359143977:8 עבודות הצליחו ו־ 2 עבודות native דולגו לפי התכנית הקיימת. הכיסוי הכולל הוא 89.59%. תיעוד 43 התרחישים משלב מפת job+blob זהה והצלחת הראש הסופי; אין טענה שכל 43 השמות הודפסו בלוג יחיד של הראש הסופי. ה־PR נשאר Draft: הוראת AGENTS מחייבת format, analyze ובדיקות ממוקדות מקומיות בחבילות שנגעו בהן, ואינה מגדירה CI כתחליף.
 
 ## סביבת העבודה והגבלות האימות
 
@@ -68,7 +69,7 @@
 | PR | נושא | מצב שנצפה | ראש |
 |---|---|---|---|
 | [Otzaria/flutter-quill#1](https://github.com/Otzaria/flutter-quill/pull/1) | תיקון קיצורי מקלדת שמשנים עורך לקריאה בלבד (#6108) | Review | `de9bf2658ddd` |
-| [Otzaria/otzaria#6388](https://github.com/Otzaria/otzaria/pull/6388) | CI: לסנכרן את פקיעת זמן קטלוג FindRef בבדיקה | Draft | `de166b77b491` |
+| [Otzaria/otzaria#6388](https://github.com/Otzaria/otzaria/pull/6388) | CI: לסנכרן את פקיעת זמן קטלוג FindRef בבדיקה | Review | `de166b77b491` |
 | [Otzaria/otzaria#6387](https://github.com/Otzaria/otzaria/pull/6387) | שמור וזכור: מעקב אופציונלי לפי משניות ושמירת סימונים קיימים | Draft | `a0959a262f4b` |
 | [Otzaria/otzaria#6385](https://github.com/Otzaria/otzaria/pull/6385) | ספריות מצורפות: בחירת מיקום חדש לתיקיית מסדים מקושרים (#6158) | Draft | `71b73a3cd464` |
 | [Otzaria/otzaria#6381](https://github.com/Otzaria/otzaria/pull/6381) | בדיקות: מחסום דטרמיניסטי לקריאת הקטלוג המשותפת | Review | `9288fe17b9b9` |
