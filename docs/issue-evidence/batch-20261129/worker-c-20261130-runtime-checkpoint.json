@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "owner": "worker_c",
-  "as_of": "2026-11-30T04:30:31Z",
-  "prior_checkpoint_commit": "042231c8bf198be2c0b40a1c82c75d95548bcbb3",
+  "as_of": "2026-11-30T04:49:00Z",
+  "prior_checkpoint_commit": "3237947ef39963cb3ac431a08d4f40ba99ccea58",
   "runtime": {
     "flutter": "3.47.9",
     "dart": "3.13.7",
@@ -204,11 +204,66 @@
     "6348": "Windows drag into Word acceptance required"
   },
   "queue": [
-    "2737 active",
-    "fresh prior actionable queue; 4450 owned by Y-PLONI and 4928 external SeforimLibrary169 are not duplicate work"
+    "2737 / PR6387: active current-head CI repair",
+    "6162 item9: product decision required by comment7255376450; source-only investigation, no edits",
+    "6029: reliable relationship data unavailable; closed6214 counterexample remains; no title/provenance heuristic",
+    "1620 external6320;2856 external6297;4457 external6313: covered, no duplicate implementation"
   ],
   "external_coverage": {
-    "4928": "SeforimLibrary PR169 candidate; semantic/product scope still needs checking; no duplicate"
+    "1620": {
+      "pr": 6320,
+      "head": "810a849b973ed2a805ab008b1e3e09cce59a1784",
+      "scope": "Paragraph reference indicators in both readers, source identity and source-line filters",
+      "attribution": "external Ready, source-reviewed coverage"
+    },
+    "2856": {
+      "pr": 6297,
+      "head": "1a0fc408c2705f51012c1f46968379f1748a81f5",
+      "scope": "Structured library author/category filters preserving query and descendants",
+      "attribution": "external Ready; issue owned by Y-PLONI"
+    },
+    "4457": {
+      "pr": 6313,
+      "head": "eea440abedf3e6fd276926e424c66543347506f5",
+      "scope": "Explicit TOC-bounded in-book search, start/end boundaries and result pagination",
+      "attribution": "external Ready, explicitly Fixes4457; not the bold-only scope of6384"
+    },
+    "4928": "SeforimLibrary PR169 candidate; semantic/product scope still needs checking; no duplicate",
+    "6029": {
+      "issue": 6029,
+      "state": "open",
+      "assignee": "yom-chadash",
+      "duplicate_open_prs": 0,
+      "rejected_prior_pr": {
+        "number": 6214,
+        "head": "605f38b8c0830856e5570d38befe51080d4e2049",
+        "comment": 7256338867,
+        "url": "https://github.com/Otzaria/otzaria/pull/6214#issuecomment-7256338867",
+        "reason": "SOURCE can be a reversed citation, not a paragraph base; both real Tur and cited Maharik have provenance 0 in exact example. Neither provenance nor target book classification repairs this reliably."
+      },
+      "latest_published_catalog": {
+        "tag": "v41-20261126162443",
+        "commit": "adb91b287dc6085d702819ff9a20d14d6da666bc",
+        "published_at": "2026-11-26T19:55:13Z"
+      },
+      "current_consumer": "dev678/353f models Link retains baseProvenance and local/linked anchor distinctions; paragraph cache preserves nondependent links and era sort; renderer filters exact displayed source identity then displays one list. No independent paragraph-base/citation-role field is available to renderer.",
+      "safe_partial": "Local anchored LINKER proves a detected reference in the currently displayed text only. Separating such entries would not implement the requested distinction between the actual base and a reversed citation.",
+      "decision": "Do not restore closed SOURCE->LINKER grouping or infer from titles. No code change/PR. A reliable relation source is still needed for the full requested classification.",
+      "runtime_blocker": false
+    },
+    "6162/9": {
+      "issue": 6162,
+      "item": 9,
+      "status": "product_decision_required",
+      "evidence": "https://github.com/Otzaria/otzaria/issues/6162#issuecomment-7255376450",
+      "choices": [
+        "uniform reduction",
+        "separate setting",
+        "keep current behavior"
+      ],
+      "decisionByRoot": "Do not treat absence of prohibition as product decision; do not add new preference without later answer.",
+      "work": "source-only reading of renderer/cache/FWFH; no edits, commits, or new preference"
+    }
   },
   "proof_lines": [
     {
@@ -437,8 +492,9 @@
           "status": "worker_a clean source review: same Focus.of contract as existing dialog tests; focus proven before Enter; unchanged record/mode and existing cleanup."
         }
       },
-      "ci": "Draft #6387 opened and run-ci applied; actual jobs/tests pending.",
-      "unavailable_checks": "No merge-tree, combined-tree tests or before/after rendering while executor unavailable. These are explicit limitations, not passing results."
+      "ci": "Published703 current workflow attempt2 has Analyze8 diagnostics and three build/golden jobs blocked by same missing third _getProgress argument. Other shards and Reporting QA still running; complete feature execution counts unverified.",
+      "unavailable_checks": "No merge-tree, combined-tree tests or before/after rendering while executor unavailable. These are explicit limitations, not passing results.",
+      "execution_counts_status": "0 new cases verified from completed logs so far; this is not a claim that no independent case has run in still-active shards."
     },
     "overlap": {
       "source_map": {
@@ -759,6 +815,56 @@
     "draft": true,
     "merged": false,
     "mergeable": true,
-    "published_at": "2026-11-30T04:30:22Z"
+    "published_at": "2026-11-30T04:30:22Z",
+    "ci_repair": {
+      "current_head": "703cf29ef62780e0a0a84e9de1861ab03f2261c2",
+      "run": 46353687843,
+      "completed_failed_jobs": [
+        {
+          "id": 141633215419,
+          "name": "Analyze",
+          "evidence": "8 diagnostics: one positional-argument error plus7 analyzer/lint notes"
+        },
+        {
+          "id": 141633420347,
+          "name": "Build Linux",
+          "evidence": "_getProgress line704:3 positional required,2given; before app build"
+        },
+        {
+          "id": 141633420391,
+          "name": "Build Windows native-assets test",
+          "evidence": "same compile error;0tests passed/1 failed loading"
+        },
+        {
+          "id": 141633420348,
+          "name": "Goldens Windows",
+          "evidence": "same compile error and secondary compiler exits;0tests passed/11failed loading"
+        }
+      ],
+      "candidate": {
+        "commit": {
+          "sha": "18cb9c8c6c07e62e027ed335b9e214bc38298d46"
+        },
+        "tree": "cdbe28159a8e20a0cb0e48cd66e84d7d75144702",
+        "files": 6,
+        "peer_review": {
+          "peer": "worker_b",
+          "sha": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+          "status": "clean source review; six production files, no assertion/timeout changes; all _getProgress callers read",
+          "execution": false
+        },
+        "published": false,
+        "assertions_unchanged": true
+      },
+      "pending": "Collect QA formatter and current shard failures before one focused reviewed head update; no blind retry"
+    }
+  },
+  "peer_review_6014": {
+    "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+    "repo": "Otzaria/Otzaria_Offline_update",
+    "production_scope": "uploadReports/stopReports/reports_upload_flow/session_prompts/AppShell source review clean",
+    "tests_scope": "5explicit outbox upload +12Home UI source review clean after nested cleanup fix",
+    "execution": false,
+    "orchestration_review_owner": "worker_b"
   }
 }
