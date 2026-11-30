@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-29 23:50:46 UTC",
+  "as_of": "2026-11-30 00:21:45 UTC",
   "rows": [
     {
       "number": 6348,
@@ -3804,7 +3804,7 @@
     {
       "number": 6360,
       "title": "הגדרות: הגדלת הממשק כולו עם תמיכת WebView בקנה מידה (#2542)",
-      "head": "c7f32e739b0100baef32c156d48a02b7bee50a35",
+      "head": "3790c98475bb33490e069913f117d39597df6015",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -3871,7 +3871,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 23:27:00 UTC"
+      "checked_at": "2026-11-30 00:21:45 UTC"
     },
     {
       "number": 6357,
@@ -3886,7 +3886,7 @@
     {
       "number": 6361,
       "title": "ספרים: שימור כרטיסיות והערות במעבר לשם שו״ת מהר״ם לובלין",
-      "head": "8ebc7213d86a13c2a5cf3d7ab7b0c8caf1f60bf5",
+      "head": "850d547d2854160daeffd18b5d1978355a38610c",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -3925,7 +3925,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 22:34:51 UTC"
+      "checked_at": "2026-11-30 00:21:45 UTC"
     },
     {
       "number": 6362,
@@ -3942,7 +3942,7 @@
     {
       "number": 6368,
       "title": "תצוגת טקסט: מעבר מפורש להגדרות לכל הספרים (#6033)",
-      "head": "582786e17ada72673f6e883b4009f926c100326f",
+      "head": "93f151452c85f7fe17606036d6aa6a0e39b885d2",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -3980,7 +3980,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 23:10:54 UTC"
+      "checked_at": "2026-11-30 00:21:45 UTC"
     },
     {
       "number": 6369,
@@ -4265,7 +4265,7 @@
     {
       "number": 6371,
       "title": "ספרייה: תצוגת ארון ספרים לבחירה (#4449)",
-      "head": "196f91508adc55fcffcce866efc588320e955c82",
+      "head": "96ca9a75397892450dccd40a00d3633b84f9a29e",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -4309,7 +4309,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 23:53 UTC"
+      "checked_at": "2026-11-30 00:21:45 UTC"
     }
   ],
   "errors": [],
