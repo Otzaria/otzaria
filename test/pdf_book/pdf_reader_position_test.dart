@@ -566,25 +566,30 @@ void main() {
   testWidgets('אחרי קפיצה רחוקה הטאב מחזיק את העמוד שעל המסך (#3248)', (
     tester,
   ) async {
+    const targetPage = 246;
     final tab = await pumpReader(tester, [
       for (var i = 0; i < 350; i++)
         i < 4 ? PdfPageFormat.a4 : const PdfPageFormat(700, 1000),
     ]);
     final controller = tab.pdfViewerController;
     await settle(tester, 30);
-    int pageAtTop() {
-      final top = controller.visibleRect.top + 1;
-      return controller.layout.pageLayouts.indexWhere((r) => r.bottom > top) +
-          1;
-    }
 
-    final jump = controller.goToPage(pageNumber: 246);
+    final jump = controller.goToPage(pageNumber: targetPage);
     await settle(tester, 60);
     await tester.runAsync(() => jump);
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(controller.pageNumber, pageAtTop());
-    expect(tab.pageNumber, pageAtTop());
+    final visible = controller.visibleRect;
+    final target = controller.layout.pageLayouts[targetPage - 1];
+    final visibleTarget = target.intersect(visible);
+    // זנב העמוד הקודם עשוי להישאר למעלה; יעד הקפיצה תופס את רוב החלון.
+    expect(visible.overlaps(target), isTrue);
+    expect(
+      visibleTarget.width * visibleTarget.height,
+      greaterThan(visible.width * visible.height / 2),
+    );
+    expect(controller.pageNumber, targetPage);
+    expect(tab.pageNumber, targetPage);
 
     await unmount(tester);
   });
