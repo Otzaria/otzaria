@@ -1,0 +1,282 @@
+{
+  "issue": 4449,
+  "pull_request": 6371,
+  "before": "f4bdfd8e353acaed169c5227c33b07343750d637",
+  "after": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+  "harness": "library_bookshelf_visual_qa_test.dart",
+  "harness_sha256": "33858e89000abd589acacc37a5c73d6922feaffacb98ea6509ac90652f45d67a",
+  "runtime": {
+    "flutter": "3.47.9",
+    "dart": "3.13.7",
+    "renderer": "Linux flutter_test with desktop TargetPlatform.windows override; not a native Windows application window",
+    "fonts": "Rubik loaded through the existing golden-font helper; app theme tokens retained"
+  },
+  "matrix": {
+    "width": [
+      360,
+      1440
+    ],
+    "height": 900,
+    "textScale": [
+      1.0,
+      1.3
+    ],
+    "theme": [
+      "light",
+      "dark",
+      "white"
+    ]
+  },
+  "result": {
+    "before_passed": 12,
+    "after_passed": 12,
+    "failures": 0
+  },
+  "manual_review": {
+    "worker_a": [
+      "after-360-1.3-light.png",
+      "after-1440-1.3-dark.png",
+      "before-1440-1.3-dark.png",
+      "before-360-1.3-white.png",
+      "after-360-1.3-white.png",
+      "before-360-1.3-light.png",
+      "after-360-1.3-dark.png",
+      "after-360-1.0-dark.png",
+      "after-1440-1.0-light.png",
+      "after-1440-1.3-white.png",
+      "after-360-1.0-white.png",
+      "after-1440-1.0-dark.png",
+      "after-1440-1.3-light.png"
+    ],
+    "worker_c": [
+      "before-360-1.0-light.png",
+      "after-360-1.0-light.png",
+      "before-1440-1.0-white.png",
+      "after-1440-1.0-white.png"
+    ],
+    "findings": "All twelve after variations were visually inspected across both reviewers. Folders retain broad cards, spines form a separate RTL row/grid; readable title/author, separate type/info controls, long title ellipsis within its card, no horizontal overflow. Narrow lower content scrolls normally."
+  },
+  "limits": [
+    "Fixture library data in the real LibraryBrowser, not a full production catalog.",
+    "These are actual Flutter renderer captures, not native Windows/macOS/mobile manual testing.",
+    "No claim that every before image was manually inspected; exact inspected image lists are recorded."
+  ],
+  "images": [
+    {
+      "file": "after-1440-1.0-dark.png",
+      "bytes": 58630,
+      "sha256": "c0347a3633bfe454b864a20e894dd496bf4e8ef4c58534106777a0fca4af7206",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "file": "after-1440-1.0-light.png",
+      "bytes": 58662,
+      "sha256": "7f35705f8ff7f10e299a94f81939c5a73df8c50dde4f34594bfd320193d1fd9f",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "file": "after-1440-1.0-white.png",
+      "bytes": 55260,
+      "sha256": "4788e97ee78a8edbbf3291710dbb6bcc290e502bd1b4688b6456eb705f5bb91a",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "file": "after-1440-1.3-dark.png",
+      "bytes": 67159,
+      "sha256": "4c66e0b5407910a50220cd18f6314be86bef509b4195d92a93856bd01fdeebef",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "file": "after-1440-1.3-light.png",
+      "bytes": 68310,
+      "sha256": "7bf6afc436776b2c2b1f96ab0a44cb67923d0491b4b3333b0a40689019a6c4ee",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "file": "after-1440-1.3-white.png",
+      "bytes": 64930,
+      "sha256": "4f0fd1c09cc723227a193f0081610f4d9f92033c5fbab48a0d6e796a0f883859",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "file": "after-360-1.0-dark.png",
+      "bytes": 37328,
+      "sha256": "8bdbe3e885f75e4738ce9a915dd9d93083a9861bd5825a5d3a1f48cf7a0dae96",
+      "dimensions": [
+        360,
+        900
+      ]
+    },
+    {
+      "file": "after-360-1.0-light.png",
+      "bytes": 37425,
+      "sha256": "7031e85d3660636b03a5bb1b9a2284119fb0517ae7bb563921402636a1ea8e2f",
+      "dimensions": [
+        360,
+        900
+      ]
+    },
+    {
+      "file": "after-360-1.0-white.png",
+      "bytes": 35623,
+      "sha256": "c427b8fec832dcb88b5b6f1bbf4585512482834129de498e12692cbcc4dd7a72",
+      "dimensions": [
+        360,
+        900
+      ]
+    },
+    {
+      "file": "after-360-1.3-dark.png",
+      "bytes": 35585,
+      "sha256": "90c67ef04e32f243f67ed3c0357f56aa2d16d823b3993d5b827687ae99c6c17f",
+      "dimensions": [
+        360,
+        900
+      ]
+    },
+    {
+      "file": "after-360-1.3-light.png",
+      "bytes": 36159,
+      "sha256": "b71fb66316797abe28030c037f95fa799fe1a7c817a96f728a0516ecfc5bfe0d",
+      "dimensions": [
+        360,
+        900
+      ]
+    },
+    {
+      "file": "after-360-1.3-white.png",
+      "bytes": 34265,
+      "sha256": "c48b6811d53ca162161f76de27464847555b2165c03b8b16bc4cb49487b0ca1a",
+      "dimensions": [
+        360,
+        900
+      ]
+    },
+    {
+      "file": "before-1440-1.0-dark.png",
+      "bytes": 57970,
+      "sha256": "70e10f00b9b649d75c7108e29531d26d6d469aac15ae39e69de0dc65a5774491",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "file": "before-1440-1.0-light.png",
+      "bytes": 57120,
+      "sha256": "aaa982682fc9d3bd0d2edf8dcec85281b26ee52dbcc82382c9a8c69bd510bc3b",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "file": "before-1440-1.0-white.png",
+      "bytes": 54143,
+      "sha256": "b6620f12f18dcc36322ba4e3dc42f23191e7b40a4807724bf6d64b2247ec5d74",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "file": "before-1440-1.3-dark.png",
+      "bytes": 67223,
+      "sha256": "c006bff7fa7e38e7ca27a3b5d04d672f7e1e6317020887e1d22bddd2bc991eff",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "file": "before-1440-1.3-light.png",
+      "bytes": 68539,
+      "sha256": "3af125a8b32a98ddf9c5cd18febfb378e0575b18f3738a9f8e41bda5da9a6d4c",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "file": "before-1440-1.3-white.png",
+      "bytes": 63175,
+      "sha256": "2d1caf9a3420f6ed44dceeae054759f542fb431e68cec994d2e9379f3bd4f9ca",
+      "dimensions": [
+        1440,
+        900
+      ]
+    },
+    {
+      "file": "before-360-1.0-dark.png",
+      "bytes": 42336,
+      "sha256": "854af61648c0f49373d07f6f70459cfe02d8fbb207a775e272f17233d26213fc",
+      "dimensions": [
+        360,
+        900
+      ]
+    },
+    {
+      "file": "before-360-1.0-light.png",
+      "bytes": 41831,
+      "sha256": "e5c922ad5751fad7d799c6fefe019b70351bef65c02f184663fa977d8834e9a1",
+      "dimensions": [
+        360,
+        900
+      ]
+    },
+    {
+      "file": "before-360-1.0-white.png",
+      "bytes": 38998,
+      "sha256": "0b3085104cbfdfbe458e844cee7b5521e6111aa19e5716d4eee9bd4f1ccb0f4d",
+      "dimensions": [
+        360,
+        900
+      ]
+    },
+    {
+      "file": "before-360-1.3-dark.png",
+      "bytes": 43451,
+      "sha256": "0239b15d23cd18681058252c5f44b648ca6e17aacb9f936899f82ba99258aada",
+      "dimensions": [
+        360,
+        900
+      ]
+    },
+    {
+      "file": "before-360-1.3-light.png",
+      "bytes": 44090,
+      "sha256": "66707b0398c015d8629818594b75fcf05a80929f6cfc57dddfc34fd85c157900",
+      "dimensions": [
+        360,
+        900
+      ]
+    },
+    {
+      "file": "before-360-1.3-white.png",
+      "bytes": 40950,
+      "sha256": "ec08d6387170482ff53180917f61f63afabee7addffc4484f883eefe0b0a6936",
+      "dimensions": [
+        360,
+        900
+      ]
+    }
+  ]
+}

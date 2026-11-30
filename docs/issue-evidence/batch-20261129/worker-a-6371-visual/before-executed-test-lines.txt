@@ -1,0 +1,16 @@
+00:00 +0: loading /workspace/scratch/dae21e8d5432/worker-a-live-app/test/qa/library_bookshelf_visual_qa_test.dart
+00:00 +0: (setUpAll)
+00:00 +0: before library 360.0/1.0/light
+00:01 +1: before library 360.0/1.0/dark
+00:02 +2: before library 360.0/1.0/white
+00:02 +3: before library 360.0/1.3/light
+00:02 +4: before library 360.0/1.3/dark
+00:03 +5: before library 360.0/1.3/white
+00:03 +6: before library 1440.0/1.0/light
+00:03 +7: before library 1440.0/1.0/dark
+00:03 +8: before library 1440.0/1.0/white
+00:03 +9: before library 1440.0/1.3/light
+00:04 +10: before library 1440.0/1.3/dark
+00:04 +11: before library 1440.0/1.3/white
+00:04 +12: (tearDownAll)
+00:04 +12: All tests passed!
