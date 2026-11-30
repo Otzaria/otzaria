@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of": "2026-11-30 05:26:28 UTC",
+  "as_of": "2026-11-30 05:38:02 UTC",
   "purpose": "Compact current checkpoint. Full history is in recovery-ledger.json; no missing evidence is implied complete.",
   "root_ledger": {
     "branch": "codex/evidence-recovery-20261129-094923",
@@ -9,16 +9,16 @@
   },
   "counts": {
     "managed": 83,
-    "open_ready": 55,
-    "open_draft": 9,
+    "open_ready": 56,
+    "open_draft": 8,
     "merged": 12,
     "manual_apply_closed": 3,
     "closed_without_integration": 4
   },
   "active": {
-    "worker_a": "updater358/4ddd: revised AppShell fixture; currentCI pending; local AGENTS gate remains.6378+6381 Ready",
-    "worker_b": "6385/71b:59cases+13/14workflows passed, Apple remains;6388/de166:30cases+formatter+allFlutter passed, platformCI remains",
-    "worker_c": "6387/a095: reviewed existing translation key correction, no further known failures; verify69cases+2busy cases+fullCI"
+    "worker_a": "358/4ddd fullCI passed; localAGENTS gate remains; final evidence complete and available for review",
+    "worker_b": "6388 Ready;6385/71b onlyApple remains",
+    "worker_c": "6387/a095 QA851+1skip andformatter39/0 passed; wait10reader cases before publishing prepared canonicalFindRef supported8"
   },
   "drafts": [
     {
@@ -242,16 +242,6 @@
         "publication": "Draft authorized by user's PR request; local requirement remains unresolved before Ready",
         "sdk": "Flutter3.47.2"
       }
-    },
-    {
-      "repo": "Otzaria/otzaria",
-      "number": 6388,
-      "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-      "url": "https://github.com/Otzaria/otzaria/pull/6388",
-      "gate": [
-        "Add already-reviewed generalformatter support11d preservingfixture",
-        "Actual formatter/30cases/fullcurrentCI"
-      ]
     }
   ],
   "ready_ci_audit": {
@@ -349,11 +339,10 @@
     }
   },
   "next": [
-    "Verify6385/71b Apple and freshQA then Ready ifclear",
-    "Verify6388/de166 full platformCI and freshQA then Ready ifclear",
-    "Verify6387/a095 69feature+2busy cases,QA/formatter andfullCI",
-    "Verifyupdater358/4ddd all packageCI andactualscenario names; retain explicitAGENTS localgate",
-    "Keep five explicit app reviewholds; queue refreshed98unassigned,no newcandidate"
+    "Verify6385/71b finalApple and freshcomments then Ready",
+    "Wait6387/a09510reader cases then publish exactreviewedFindRef fixture and verifyfullCI",
+    "Keep six completedCI reviewholds explicit; no localexecutor available",
+    "Finalliveaudit before handoff"
   ],
   "latest_targeted_ci": [
     {
@@ -1189,7 +1178,7 @@
       "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
       "url": "https://github.com/Otzaria/otzaria/pull/6388",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false
     }
   ],
@@ -1549,7 +1538,7 @@
     "code_or_pr_created": true,
     "pr": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
     "repo": "Otzaria/Otzaria_Offline_update",
-    "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
+    "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
     "files": 16,
     "prepared_cases": {
       "new_cases": 42,
@@ -1558,7 +1547,20 @@
     },
     "ci_run": 46357897943,
     "local_gate": "Required by updater AGENTS; unavailable, not replaced by CI",
-    "current_ci": "Fixture repairs submitted; await current run"
+    "current_ci": "Fixture repairs submitted; await current run",
+    "ci_complete": {
+      "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
+      "run": 46359143977,
+      "status": "success",
+      "jobs": {
+        "success": 8,
+        "skipped": 2
+      },
+      "coverage_percent": 89.59,
+      "evidence_commit": "bfdd58950412daf20ba872164244e18002888eea",
+      "scenario_evidence": "43scenario mapping by job+identicalblob and finalhead fullsuccess; not43names printedinonefinal log",
+      "remaining": "Explicit local package checks inAGENTS; unavailableexecutor"
+    }
   },
   "shared_findref": {
     "pr": 6388,
@@ -1614,5 +1616,50 @@
     },
     "feature_cases": 9,
     "formatter_files": 17
+  },
+  "recent_ready_6388": {
+    "by": "worker_b",
+    "performed_at": "2026-11-30 05:36:23 UTC",
+    "root_verified_at": "2026-11-30 05:36:52 UTC",
+    "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+    "workflows": {
+      "success": 13
+    },
+    "checks": {
+      "total": 60,
+      "success": 59,
+      "skipped": 1
+    },
+    "pending": 0,
+    "failures": 0,
+    "comments": 0,
+    "reviews": 0,
+    "actual_tests": 30,
+    "formatter": {
+      "files": 17,
+      "changed": 0
+    },
+    "windows": {
+      "x64_completed": "2026-11-30T05:32:37Z",
+      "arm64_completed": "2026-11-30T05:34:14Z",
+      "each": {
+        "assertions": 384,
+        "lifecycle_cycles": 50
+      }
+    },
+    "apple": {
+      "macos": {
+        "job": 141644078140,
+        "completed": "2026-11-30T05:30:11Z"
+      },
+      "ios": {
+        "job": 141644078104,
+        "completed": "2026-11-30T05:30:48Z"
+      },
+      "reports": "passed includingrealPDF",
+      "ci_merge": "dcc278f",
+      "tree_matches_head": true,
+      "remaining": "Windows installedplugin runtime; do not labelApplepending"
+    }
   }
 }
