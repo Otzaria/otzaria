@@ -264,11 +264,15 @@ void main() {
     expect(publications, 1);
     expectMoved(input);
     final opened = await registry.repositoryFor('alpha');
-    expect(opened, isNotNull);
-    expect(registry.isOpen('alpha'), isTrue);
-    await registry.close('alpha');
-    expect(registry.isOpen('alpha'), isFalse);
-    expect(Directory(input.selection.path).existsSync(), isFalse);
+    try {
+      expect(opened, isNotNull);
+      expect(registry.isOpen('alpha'), isTrue);
+      await registry.close('alpha');
+      expect(registry.isOpen('alpha'), isFalse);
+      expect(Directory(input.selection.path).existsSync(), isFalse);
+    } finally {
+      await opened?.database.closeInBackground();
+    }
   });
 
   test('צילום הבחירה מעתיק את הרשימה ואוסר שינוי שלה', () async {
@@ -647,6 +651,7 @@ void main() {
       registry.update(_store.loadLibrariesOrNull()!);
     } finally {
       if (!release.isCompleted) release.complete();
+      await operation;
     }
     expect((await operation).problem,
         AttachedLibraryLocationProblem.selectionChanged);
@@ -743,6 +748,7 @@ void main() {
       expect(registry.pathFor(BookSource.attached('beta')), isNull);
     } finally {
       if (!release.isCompleted) release.complete();
+      await operation;
     }
     expect((await operation).isOk, isTrue);
     expect(publications, 1);
