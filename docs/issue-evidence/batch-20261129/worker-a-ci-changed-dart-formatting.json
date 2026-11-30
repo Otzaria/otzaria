@@ -1,0 +1,94 @@
+{
+  "recordedAt": "2026-11-30T04:10:00Z",
+  "repository": "Otzaria/otzaria",
+  "support": {
+    "head": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
+    "branch": "codex/ci-format-changed-dart-20261130",
+    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "files": [
+      ".github/workflows/flutter_tests.yml"
+    ],
+    "blob": "abd6877eef65b13be9fde0a96585575072bfaa34",
+    "featureCode": false
+  },
+  "contract": {
+    "event": "pull_request",
+    "base": "validated event base SHA; fetched explicitly",
+    "selection": "NUL-separated git diff, ACMRT, temporary file; failed diff aborts",
+    "vendorExclusion": "packages/super_native_extensions/** (same policy as Reporting QA)",
+    "format": "dart format on ./-prefixed array entries with pinned Flutter 3.47.9",
+    "gate": "git --literal-pathspecs diff --exit-code",
+    "unchanged": [
+      "permissions",
+      "jobs",
+      "timeouts",
+      "assertions"
+    ],
+    "legacyFocusedGate": "Replaced, not retained or bypassed"
+  },
+  "reviews": {
+    "generalGate": "C: source review clean on 11d08; no Bash/Dart execution",
+    "cacheFormatter": "B: cf9f8068 clean; exact formatter output, no logic changes"
+  },
+  "observedFormatter": {
+    "priorHead": "a5767322968214b834f6066596054d13320d43da",
+    "run": 46349291464,
+    "job": 141619807564,
+    "outcome": "failed, 1 file changed; exact Future.then signature diff",
+    "correction": "cf9f80687728b9fd3698b4e83d8ee4ccc14b29c2",
+    "correctedBlob": "0eb7a78bcf172816d13308b2be9af5035b938f97"
+  },
+  "consumers": [
+    {
+      "pr": 6381,
+      "previous": "a5767322968214b834f6066596054d13320d43da",
+      "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
+      "tree": "dfa7cb4e187ff39b6a0545ca1e6edab8854f235a",
+      "delta": [
+        ".github/workflows/flutter_tests.yml",
+        "test/data_providers/books_cache_catalog_seed_test.dart"
+      ],
+      "state": "open_draft_unmerged",
+      "required": "actual formatter, 9 fixture cases and full required CI on this head"
+    },
+    {
+      "pr": 6378,
+      "previous": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+      "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
+      "tree": "12fea3fb6d6cd24adfee7ac76409c2dc3f7237cb",
+      "delta": [
+        ".github/workflows/flutter_tests.yml"
+      ],
+      "featureBlobs": "all identical to 02b5",
+      "cacheFixtureIncluded": false,
+      "state": "open_draft_unmerged",
+      "required": "actual changed-file formatter and full CI on this head"
+    }
+  ],
+  "previous6378Proof": {
+    "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+    "run": 46347408078,
+    "registryJob": 141612906435,
+    "cases": 49,
+    "newSchemaCases": 14,
+    "previousFailuresRecovered": {
+      "linux": 269,
+      "windows": 8
+    },
+    "builtinRetry": false,
+    "evidence": "worker-a-4991-schema-ci.json"
+  },
+  "overlap": {
+    "snapshot": "root 2026-11-30 04:02, 124 open app PRs",
+    "workflowOnlyOtherPr": 5740,
+    "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+    "assessment": "source hunk review; prior UI-lint insertion differs, Analyze boundary remains",
+    "mergeTreeExecuted": false
+  },
+  "execution": {
+    "local": false,
+    "reason": "executor disconnected; browser bootstrap reports originating context absent",
+    "finalHeadCi": "pending",
+    "manualReruns": 0
+  }
+}
