@@ -313,6 +313,134 @@ void main() {
     },
   );
 
+  group('שמות סדרות אחידים (#6234)', () {
+    for (final rename in [
+      (
+        id: 1963,
+        oldTitle: 'חידושי רמב"ן על שבת',
+        title: 'חידושי הרמב"ן על שבת',
+      ),
+      (
+        id: 2116,
+        oldTitle: 'תוספות רי"ד על כתובות',
+        title: 'תוספות הרי"ד על כתובות',
+      ),
+      (
+        id: 7418,
+        oldTitle: 'חידושי רמב״ן על כתובות',
+        title: 'חידושי הרמב״ן על כתובות',
+      ),
+    ]) {
+      test(
+        'הערות ישנות וחדשות נשמרות יחד בלי כפילות: ${rename.oldTitle}',
+        () async {
+          final old = _note('old', rename.oldTitle, 7, 'שורה ישנה').copyWith(
+            endLineNumber: 8,
+            anchorText: 'מילים',
+            anchorPrefix: 'לפני',
+            anchorSuffix: 'אחרי',
+            anchorStart: 2,
+            anchorEnd: 7,
+          );
+          final current = _note('current', rename.title, 9, 'שורה חדשה');
+          await database.insertNote(old);
+          await database.insertNote(current);
+          final library = _library([
+            TextBook(id: rename.id, title: rename.title),
+          ]);
+          final service = migration(catalogVersion: '42');
+
+          await service.assignPending(library);
+          expect(await idsUnder(rename.oldTitle), isEmpty);
+          final merged = await database.loadNotes(rename.title);
+          expect(merged.map((note) => note.id).toSet(), {'old', 'current'});
+          expect(merged.firstWhere((note) => note.id == 'old').toJson(), {
+            ...old.toJson(),
+            'bookId': rename.title,
+          });
+          expect(merged.firstWhere((note) => note.id == 'current'), current);
+
+          await service.assignPending(library);
+          await database.setUserBookKeysPending(true);
+          await service.assignPending(library);
+          expect(await database.loadNotes(rename.title), merged);
+          final moves = (await database.database).select(
+            'SELECT from_key, to_key, note_ids FROM personal_notes_key_moves',
+          );
+          expect(moves.map((row) => [...row.values]), [
+            [rename.oldTitle, rename.title, '["old"]'],
+          ]);
+        },
+      );
+    }
+
+    test(
+      'אפליקציה לפני קטלוג: שם שטרם עודכן נשאר ממתין גם באותה גרסה',
+      () async {
+        const oldTitle = 'חידושי רמב״ן על כתובות';
+        const title = 'חידושי הרמב״ן על כתובות';
+        await database.insertNote(_note('waiting', oldTitle, 1, 'שורה'));
+        final service = migration(catalogVersion: '42');
+
+        await service.assignPending(
+          _library([TextBook(id: 7418, title: oldTitle)]),
+        );
+        expect(await idsUnder(oldTitle), {'waiting'});
+        expect(await database.metaValue('renamed_titles_checked'), isNull);
+
+        await service.assignPending(
+          _library([TextBook(id: 7418, title: title)]),
+        );
+        expect(await idsUnder(oldTitle), isEmpty);
+        expect(await idsUnder(title), {'waiting'});
+      },
+    );
+
+    test(
+      'קטלוג לפני אפליקציה: סמן מהמיפוי הישן אינו מדלג על המרה חדשה',
+      () async {
+        const oldTitle = 'תוספות רי"ד על כתובות';
+        const title = 'תוספות הרי"ד על כתובות';
+        await database.insertNote(_note('waiting', oldTitle, 1, 'שורה'));
+        await database.setMetaValue(
+          'renamed_titles_checked',
+          '42|${await database.userBookKeysGeneration()}|2',
+        );
+
+        await migration(catalogVersion: '42')
+            .assignPending(_library([TextBook(id: 2116, title: title)]));
+        expect(await idsUnder(oldTitle), isEmpty);
+        expect(await idsUnder(title), {'waiting'});
+      },
+    );
+
+    for (final book in [
+      TextBook(id: 99999, title: 'חידושי הרמב״ן על כתובות'),
+      TextBook(
+        id: 7418,
+        title: 'חידושי הרמב״ן על כתובות',
+        source: BookSource.user,
+      ),
+      TextBook(
+        id: 7418,
+        title: 'חידושי הרמב״ן על כתובות',
+        source: BookSource.attached('review'),
+      ),
+    ]) {
+      test(
+        'שם חדש בספר אחר אינו מושך הערות: ${book.id} ${book.source}',
+        () async {
+          await database.insertNote(
+            _note('kept', 'חידושי רמב״ן על כתובות', 1, 'שורה'),
+          );
+          await migration(catalogVersion: '42').assignPending(_library([book]));
+          expect(await idsUnder('חידושי רמב״ן על כתובות'), {'kept'});
+          expect(await idsUnder('חידושי הרמב״ן על כתובות'), isEmpty);
+        },
+      );
+    }
+  });
+
   group('כותרת שתוקנה בגרשיים (#2766)', () {
     test('נשמרים מפתחות ממסד מצורף ושמות מחוץ לדלתא', () async {
       final attached = BookSource.attached('review');

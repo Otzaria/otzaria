@@ -469,6 +469,44 @@ void main() {
         return categoryId;
       }
 
+      for (final rename in [
+        (
+          id: 1963,
+          oldTitle: 'חידושי רמב"ן על שבת',
+          title: 'חידושי הרמב"ן על שבת',
+        ),
+        (
+          id: 2116,
+          oldTitle: 'תוספות רי"ד על כתובות',
+          title: 'תוספות הרי"ד על כתובות',
+        ),
+        (
+          id: 7418,
+          oldTitle: 'חידושי רמב״ן על כתובות',
+          title: 'חידושי הרמב״ן על כתובות',
+        ),
+      ]) {
+        test(
+          'שם סדרה שמור פותח רק את הספר הרשמי המאומת (#6234): ${rename.oldTitle}',
+          () async {
+            await insertBookFor(repo: seforimRepo, title: rename.title);
+            expect(await resolvedTitle(rename.oldTitle), isNull);
+            await seforimRepo.executeRawQuery(
+              'UPDATE book SET id = ${rename.id}',
+            );
+
+            expect(
+              await resolvedTitle(rename.oldTitle, categoryId: 99999),
+              rename.title,
+            );
+            await seforimRepo.executeRawQuery(
+              "UPDATE book SET title = 'ספר אחר'",
+            );
+            expect(await resolvedTitle(rename.oldTitle), isNull);
+          },
+        );
+      }
+
       test('התאמה מדויקת במסד מאוחר גוברת על כותרת ישנה רשמית', () async {
         await addOfficialRename();
         await insertBookFor(repo: userBooksRepo, title: 'שות באר מרדכי');

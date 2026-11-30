@@ -37,6 +37,84 @@ void main() {
 
   tearDown(manager.resetForTesting);
 
+  group('שמות סדרות אחידים (#6234)', () {
+    for (final rename in [
+      (
+        id: 1963,
+        oldTitle: 'חידושי רמב"ן על שבת',
+        title: 'חידושי הרמב"ן על שבת',
+      ),
+      (
+        id: 2116,
+        oldTitle: 'תוספות רי"ד על כתובות',
+        title: 'תוספות הרי"ד על כתובות',
+      ),
+      (
+        id: 7418,
+        oldTitle: 'חידושי רמב״ן על כתובות',
+        title: 'חידושי הרמב״ן על כתובות',
+      ),
+    ]) {
+      test(
+        'כותרת שמורה נפתרת למזהה ולכותרת המאומתים: ${rename.oldTitle}',
+        () async {
+          final provider = _Provider();
+          final key = _key(rename.title, 7);
+          manager.seedMappingsForTesting(
+            mapping: {key: provider},
+            providers: [provider],
+            bookIds: {key: rename.id},
+          );
+
+          expect(await manager.getBookText(rename.oldTitle), 'טקסט');
+          expect(provider.requestedTitles, [rename.title]);
+          expect(
+            manager.catalogTitleFor(
+              rename.oldTitle,
+              source: BookSource.official,
+              bookId: rename.id,
+            ),
+            rename.title,
+          );
+          expect(
+            manager.catalogTitleFor(
+              rename.oldTitle,
+              source: BookSource.official,
+              bookId: 99999,
+            ),
+            isNull,
+          );
+          for (final source in [
+            BookSource.user,
+            BookSource.attached('review'),
+          ]) {
+            expect(
+              manager.catalogTitleFor(
+                rename.oldTitle,
+                source: source,
+                bookId: rename.id,
+              ),
+              isNull,
+            );
+          }
+        },
+      );
+    }
+
+    test('כתובות נפתר בגרשיים המקוריים בלבד, בלי ניחוש כותרת', () async {
+      final provider = _Provider();
+      final key = _key('חידושי הרמב״ן על כתובות', 7);
+      manager.seedMappingsForTesting(
+        mapping: {key: provider},
+        providers: [provider],
+        bookIds: {key: 7418},
+      );
+
+      expect(await manager.getBookText('חידושי רמב"ן על כתובות'), isNull);
+      expect(await manager.getBookText('חידושי רמבן על כתובות'), isNull);
+    });
+  });
+
   group('כותרת שנשמרה בלי גרשיים (#2766)', () {
     test('כותרת ישנה נפתרת רק לספר הרשמי המאומת', () async {
       final provider = _Provider();
