@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -11,6 +12,7 @@ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 import 'package:otzaria/widgets/text/rtl_text_field.dart';
 import 'package:otzaria/widgets/layout/app_card.dart';
@@ -19,6 +21,7 @@ import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/view/workspace_switcher_dialog.dart';
+import 'package:otzaria/workspaces/view/shared_workspace_dialog.dart';
 import 'package:otzaria/workspaces/workspace.dart';
 
 import '../helpers/memory_settings_cache.dart';
@@ -574,6 +577,103 @@ void main() {
   });
 
   group('תצוגת הכרטיסיות של שולחן העבודה הפעיל', () {
+    for (final pinned in [false, true]) {
+      testWidgets(
+        'sharing the active workspace captures live tabs, pinned=$pinned',
+        (tester) async {
+          final saved = TextBookTab(
+            book: TextBook(id: 80, title: 'עותק שמור'),
+            index: 30,
+          );
+          final first = TextBookTab(
+            book: TextBook(id: 7, title: 'בראשית'),
+            index: 4,
+          );
+          final second = TextBookTab(
+            book: TextBook(id: 8, title: 'שמות'),
+            index: 10,
+          );
+          final workspace = Workspace(
+            name: 'שולחן פעיל',
+            tabs: [saved],
+            isPinned: pinned,
+          );
+          final workspaceBloc = _TestWorkspaceBloc(
+            WorkspaceState(
+              workspaces: [workspace],
+              isLoading: false,
+              activeWorkspaceId: workspace.id,
+            ),
+          );
+          final live = TabsState(tabs: [first, second], currentTabIndex: 1);
+          final tabsBloc = _TestTabsBloc(live);
+          final navigationBloc = _TestNavigationBloc(
+            const NavigationState(currentScreen: Screen.reading),
+          );
+          addTearDown(() async {
+            try {
+              await tester.pumpWidget(const SizedBox.shrink());
+              await tester.pump();
+            } finally {
+              try {
+                await Future.wait([
+                  workspaceBloc.close(),
+                  tabsBloc.close(),
+                  navigationBloc.close(),
+                ]);
+              } finally {
+                // These test Cubits do not own or dispose their tab snapshots.
+                saved.dispose();
+                first.dispose();
+                second.dispose();
+              }
+            }
+          });
+          tester.view.physicalSize = const Size(1200, 1600);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(
+            MultiBlocProvider(
+              providers: [
+                BlocProvider<WorkspaceBloc>.value(value: workspaceBloc),
+                BlocProvider<TabsBloc>.value(value: tabsBloc),
+                BlocProvider<NavigationBloc>.value(value: navigationBloc),
+              ],
+              child: const MaterialApp(
+                home: Scaffold(body: WorkspaceSwitcherDialog()),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final share = find.byKey(ValueKey('share-workspace-${workspace.id}'));
+          expect(share.hitTestable(), findsOneWidget);
+          await tester.tap(share);
+          await tester.pumpAndSettle();
+          final dialog = tester.widget<SharedWorkspaceExportDialog>(
+            find.byType(SharedWorkspaceExportDialog),
+          );
+          final capture = dialog.capture!;
+          expect(capture.excludedCount, 0);
+          expect(capture.link!.name, workspace.name);
+          expect(capture.link!.books.map((book) => book.id), [7, 8]);
+          expect(capture.link!.books.map((book) => book.position), [4, 10]);
+          expect(capture.link!.activeIndex, 1);
+          expect(dialog.url, capture.link!.toUri().toString());
+          expect(workspace.tabs, [same(saved)]);
+          expect(workspace.isPinned, pinned);
+          expect(tabsBloc.state, same(live));
+          expect(workspaceBloc.addedEvents, [isA<LoadWorkspaces>()]);
+          expect(navigationBloc.state.currentScreen, Screen.reading);
+          Navigator.of(
+            tester.element(find.byType(SharedWorkspaceExportDialog)),
+          ).pop();
+          await tester.pumpAndSettle();
+          expect(find.byType(SharedWorkspaceExportDialog), findsNothing);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
     testWidgets(
       'שולחן חדש ופעיל מציג את הכרטיסיות הפתוחות בו לפני שעוזבים אותו '
       '(issue #1984)',

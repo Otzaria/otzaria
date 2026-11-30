@@ -272,27 +272,31 @@ void main() {
     'preview shows unavailable books and only explicit import adds a workspace',
     (tester) async {
       final harness = await _mount(tester);
-      final original = harness.repository.workspaces.single;
-      await harness.openImport();
-      expect(find.text('בראשית'), findsOneWidget);
-      expect(find.text('דפוס'), findsOneWidget);
-      expect(find.text('שורת מקור 5'), findsOneWidget);
-      expect(find.text('עמוד 3'), findsOneWidget);
-      expect(find.text('לא נמצא בספרייה המותקנת'), findsOneWidget);
-      expect(harness.repository.writes, 0);
-      await tester.tap(find.byKey(_importKey));
-      await tester.pumpAndSettle();
-      expect(find.byType(SharedWorkspaceImportDialog), findsNothing);
-      expect(harness.repository.writes, 1);
-      expect(harness.repository.workspaces.first, same(original));
-      expect(harness.repository.workspaces.last.tabs, hasLength(1));
-      expect(
-        (harness.repository.workspaces.last.tabs.single as TextBookTab).index,
-        4,
-      );
-      expect(harness.bloc.state.activeWorkspaceId, original.id);
-      expect(harness.switches, 0);
-      expect(tester.takeException(), isNull);
+      try {
+        final original = harness.repository.workspaces.single;
+        await harness.openImport();
+        expect(find.text('בראשית'), findsOneWidget);
+        expect(find.text('דפוס'), findsOneWidget);
+        expect(find.text('שורת מקור 5'), findsOneWidget);
+        expect(find.text('עמוד 3'), findsOneWidget);
+        expect(find.text('לא נמצא בספרייה המותקנת'), findsOneWidget);
+        expect(harness.repository.writes, 0);
+        await tester.tap(find.byKey(_importKey));
+        await tester.pumpAndSettle();
+        expect(find.byType(SharedWorkspaceImportDialog), findsNothing);
+        expect(harness.repository.writes, 1);
+        expect(harness.repository.workspaces.first, same(original));
+        expect(harness.repository.workspaces.last.tabs, hasLength(1));
+        expect(
+          (harness.repository.workspaces.last.tabs.single as TextBookTab).index,
+          4,
+        );
+        expect(harness.bloc.state.activeWorkspaceId, original.id);
+        expect(harness.switches, 0);
+        expect(tester.takeException(), isNull);
+      } finally {
+        UiSnack.hide(window: harness.keys);
+      }
     },
   );
 
@@ -300,26 +304,30 @@ void main() {
     'catalog replacement refreshes the preview and needs a second explicit click',
     (tester) async {
       final harness = await _mount(tester);
-      await harness.openImport();
-      harness.catalog = SharedWorkspaceCatalog(
-        identity: Object(),
-        books: [PdfBook(id: 8, title: 'דפוס', path: '/recipient/volume.pdf')],
-        isCurrent: () => true,
-      );
-      await tester.tap(find.byKey(_importKey));
-      await tester.pumpAndSettle();
-      expect(harness.repository.writes, 0);
-      expect(
-        find.text('הספרייה השתנתה. בדוק שוב את הספרים לפני ההוספה.'),
-        findsOneWidget,
-      );
-      expect(find.byType(SharedWorkspaceImportDialog), findsOneWidget);
-      await tester.tap(find.byKey(_importKey));
-      await tester.pumpAndSettle();
-      expect(harness.repository.writes, 1);
-      expect(harness.repository.workspaces.last.tabs.single.title, 'דפוס');
-      expect(harness.switches, 0);
-      expect(tester.takeException(), isNull);
+      try {
+        await harness.openImport();
+        harness.catalog = SharedWorkspaceCatalog(
+          identity: Object(),
+          books: [PdfBook(id: 8, title: 'דפוס', path: '/recipient/volume.pdf')],
+          isCurrent: () => true,
+        );
+        await tester.tap(find.byKey(_importKey));
+        await tester.pumpAndSettle();
+        expect(harness.repository.writes, 0);
+        expect(
+          find.text('הספרייה השתנתה. בדוק שוב את הספרים לפני ההוספה.'),
+          findsOneWidget,
+        );
+        expect(find.byType(SharedWorkspaceImportDialog), findsOneWidget);
+        await tester.tap(find.byKey(_importKey));
+        await tester.pumpAndSettle();
+        expect(harness.repository.writes, 1);
+        expect(harness.repository.workspaces.last.tabs.single.title, 'דפוס');
+        expect(harness.switches, 0);
+        expect(tester.takeException(), isNull);
+      } finally {
+        UiSnack.hide(window: harness.keys);
+      }
     },
   );
 
@@ -343,21 +351,28 @@ void main() {
     'write failure keeps the dialog and retry does not switch the active workspace',
     (tester) async {
       final harness = await _mount(tester);
-      harness.repository.failWrite = true;
-      await harness.openImport();
-      await tester.tap(find.byKey(_importKey));
-      await tester.pumpAndSettle();
-      expect(find.byType(SharedWorkspaceImportDialog), findsOneWidget);
-      expect(harness.repository.writes, 0);
-      expect(_action(tester, _importKey).onPressed, isNull);
-      harness.repository.failWrite = false;
-      await tester.tap(find.text('נסה שוב'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(_importKey));
-      await tester.pumpAndSettle();
-      expect(harness.repository.writes, 1);
-      expect(harness.bloc.state.activeWorkspaceId, harness.repository.activeId);
-      expect(harness.switches, 0);
+      try {
+        harness.repository.failWrite = true;
+        await harness.openImport();
+        await tester.tap(find.byKey(_importKey));
+        await tester.pumpAndSettle();
+        expect(find.byType(SharedWorkspaceImportDialog), findsOneWidget);
+        expect(harness.repository.writes, 0);
+        expect(_action(tester, _importKey).onPressed, isNull);
+        harness.repository.failWrite = false;
+        await tester.tap(find.text('נסה שוב'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(_importKey));
+        await tester.pumpAndSettle();
+        expect(harness.repository.writes, 1);
+        expect(
+          harness.bloc.state.activeWorkspaceId,
+          harness.repository.activeId,
+        );
+        expect(harness.switches, 0);
+      } finally {
+        UiSnack.hide(window: harness.keys);
+      }
     },
   );
 
@@ -381,25 +396,31 @@ void main() {
     'saving prevents duplicate confirmation, escape and barrier dismissal',
     (tester) async {
       final harness = await _mount(tester);
-      harness.repository.pauseWrite = true;
-      await harness.openImport();
-      await tester.tap(find.byKey(_importKey));
-      await _finish(tester, harness.repository.writeEntered.future);
-      expect(_action(tester, _importKey).onPressed, isNull);
-      expect(
-        tester.widget<AppDialogFrame>(find.byType(AppDialogFrame)).closeEnabled,
-        isFalse,
-      );
-      await tester.tap(find.byKey(_importKey));
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.tapAt(const Offset(2, 2));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(SharedWorkspaceImportDialog), findsOneWidget);
-      expect(harness.repository.writes, 0);
-      harness.repository.releaseWrite.complete();
-      await tester.pumpAndSettle();
-      expect(harness.repository.writes, 1);
-      expect(find.byType(SharedWorkspaceImportDialog), findsNothing);
+      try {
+        harness.repository.pauseWrite = true;
+        await harness.openImport();
+        await tester.tap(find.byKey(_importKey));
+        await _finish(tester, harness.repository.writeEntered.future);
+        expect(_action(tester, _importKey).onPressed, isNull);
+        expect(
+          tester
+              .widget<AppDialogFrame>(find.byType(AppDialogFrame))
+              .closeEnabled,
+          isFalse,
+        );
+        await tester.tap(find.byKey(_importKey));
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.tapAt(const Offset(2, 2));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(SharedWorkspaceImportDialog), findsOneWidget);
+        expect(harness.repository.writes, 0);
+        harness.repository.releaseWrite.complete();
+        await tester.pumpAndSettle();
+        expect(harness.repository.writes, 1);
+        expect(find.byType(SharedWorkspaceImportDialog), findsNothing);
+      } finally {
+        UiSnack.hide(window: harness.keys);
+      }
     },
   );
 
@@ -407,42 +428,46 @@ void main() {
     tester,
   ) async {
     final harness = await _mount(tester);
-    final source = TextBookTab(
-      book: TextBook(id: 7, title: 'בראשית'),
-      index: 4,
-    );
-    addTearDown(source.dispose);
-    final replacement = TextBookTab(
-      book: TextBook(id: 42, title: 'שם אחר'),
-      index: 30,
-    );
-    addTearDown(replacement.dispose);
-    final sourceTabs = <OpenedTab>[source];
-    final capture = captureSharedWorkspace(
-      name: 'לימוד',
-      tabs: sourceTabs,
-      activeTabIndex: 0,
-    );
-    final copied = <String>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied.add((call.arguments as Map)['text'] as String);
-        }
-        return null;
-      },
-    );
-    await harness.openExport(capture);
-    await source.lines.jumpToLine(18);
-    sourceTabs[0] = replacement;
-    expect(source.index, 18);
-    await tester.tap(find.byKey(_copyKey));
-    await tester.pumpAndSettle();
-    expect(copied, [capture.link!.toUri().toString()]);
-    expect(capture.link!.books.single.title, 'בראשית');
-    expect(capture.link!.books.single.position, 4);
-    expect(find.byType(SharedWorkspaceExportDialog), findsNothing);
+    try {
+      final source = TextBookTab(
+        book: TextBook(id: 7, title: 'בראשית'),
+        index: 4,
+      );
+      addTearDown(source.dispose);
+      final replacement = TextBookTab(
+        book: TextBook(id: 42, title: 'שם אחר'),
+        index: 30,
+      );
+      addTearDown(replacement.dispose);
+      final sourceTabs = <OpenedTab>[source];
+      final capture = captureSharedWorkspace(
+        name: 'לימוד',
+        tabs: sourceTabs,
+        activeTabIndex: 0,
+      );
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      await harness.openExport(capture);
+      await source.lines.jumpToLine(18);
+      sourceTabs[0] = replacement;
+      expect(source.index, 18);
+      await tester.tap(find.byKey(_copyKey));
+      await tester.pumpAndSettle();
+      expect(copied, [capture.link!.toUri().toString()]);
+      expect(capture.link!.books.single.title, 'בראשית');
+      expect(capture.link!.books.single.position, 4);
+      expect(find.byType(SharedWorkspaceExportDialog), findsNothing);
+    } finally {
+      UiSnack.hide(window: harness.keys);
+    }
   });
 
   testWidgets(
@@ -492,36 +517,40 @@ void main() {
     tester,
   ) async {
     final harness = await _mount(tester);
-    var fail = true;
-    var attempts = 0;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') {
-          attempts++;
-          if (fail) throw PlatformException(code: 'clipboard-unavailable');
-        }
-        return null;
-      },
-    );
-    await harness.openExport(
-      SharedWorkspaceCapture(link: _link(), excludedCount: 0),
-    );
-    AppWindowKeys.activate(
-      AppWindowKeys(id: const AppWindowId('other-window')),
-    );
-    await tester.tap(find.byKey(_copyKey));
-    await tester.pumpAndSettle();
-    expect(find.byType(SharedWorkspaceExportDialog), findsOneWidget);
-    expect(find.text(CommonMessages.clipboardCopyError), findsOneWidget);
-    expect(_action(tester, _copyKey).onPressed, isNotNull);
-    fail = false;
-    await tester.tap(find.byKey(_copyKey));
-    await tester.pumpAndSettle();
-    expect(attempts, 2);
-    expect(find.byType(SharedWorkspaceExportDialog), findsNothing);
-    expect(find.text(CommonMessages.linkCopied), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    try {
+      var fail = true;
+      var attempts = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            attempts++;
+            if (fail) throw PlatformException(code: 'clipboard-unavailable');
+          }
+          return null;
+        },
+      );
+      await harness.openExport(
+        SharedWorkspaceCapture(link: _link(), excludedCount: 0),
+      );
+      AppWindowKeys.activate(
+        AppWindowKeys(id: const AppWindowId('other-window')),
+      );
+      await tester.tap(find.byKey(_copyKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(SharedWorkspaceExportDialog), findsOneWidget);
+      expect(find.text(CommonMessages.clipboardCopyError), findsOneWidget);
+      expect(_action(tester, _copyKey).onPressed, isNotNull);
+      fail = false;
+      await tester.tap(find.byKey(_copyKey));
+      await tester.pumpAndSettle();
+      expect(attempts, 2);
+      expect(find.byType(SharedWorkspaceExportDialog), findsNothing);
+      expect(find.text(CommonMessages.linkCopied), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      UiSnack.hide(window: harness.keys);
+    }
   });
 
   for (final language in SettingsLanguage.values) {
