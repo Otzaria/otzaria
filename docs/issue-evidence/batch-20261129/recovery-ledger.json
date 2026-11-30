@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-29 23:57:51 UTC",
+  "as_of_utc": "2026-11-30 00:08:52 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -9690,6 +9690,14 @@
           141528884340
         ],
         "source": "worker_a completed logs; no full current-head CI completion claim yet"
+      },
+      "infra_failure_latest": {
+        "job": 141530999740,
+        "phase": "pub get beforebuild/tests",
+        "reason": "Git clone petitparser/dart-petitparser couldnotreadUsername,Device notconfigured,exit69",
+        "verified_dependency": "Publicrepo/main andpinc5eb8c0349a02142fc7577f784ebdf01a1d1daf8 exist; normalgitlsremote laterpassed",
+        "root_cause": "No featureor sourcefix established",
+        "action": "No credentialfallback orblindrerun; iOSpending"
       }
     },
     {
@@ -10862,7 +10870,19 @@
       },
       "pending": [
         "Current-head CI"
-      ]
+      ],
+      "local_validation_latest": {
+        "source": "worker_a actuallocalSDK3.47.9",
+        "analyze": "flutter analyze --no-pub passed60.8s",
+        "format": "5changedfiles formatted; exactdelta underpeerreview, notyetpublished"
+      },
+      "infra_failure": {
+        "workflow": "PR labels",
+        "job": 141543452552,
+        "time": "2026-11-29T23:58:24Z",
+        "reason": "Rate limit exceeded installation182213465,HTTP403",
+        "recovery": "Await evidence of sameinstallation recovery before anydiagnosedtransientrerun"
+      }
     }
   ],
   "initial_issue_snapshot": [
@@ -18239,9 +18259,9 @@
     "local_execution_claimed": false
   },
   "active_work": {
-    "worker_a": "6371 bookshelf Draft published28newcases,6358 all32featurecasespassed andApplepending; fresh4346/2846 preflight.",
-    "worker_b": "6341Ready;6359fullCIpassed but newexplicitUIevidence hold;6368 one-fileformatterrepair;4165 implementation45tests.",
-    "worker_c": "6361iOSVMService discovery timeout under investigation;6370CIpending;3577explicit copy compatibility implementation;6334/6348manualholds.",
+    "worker_a": "6371localanalyzeclean,5fileformatterdelta pending;6358macOS dependencyfetchfailed, iOSpending;2846newexternalownership observed, chooseanothereligibleissue;6351actualRusttestpreparation whenroom.",
+    "worker_b": "6368realanalyzeclean,3navigationfixturefailures underlocalreproduction;6359visualcapturecandidate formatted butnotpublished/rendered; own445MBcheckouts movedtotmpfsafterprocessesended;4165saved45cases.",
+    "worker_c": "6361failure-onlysimulatorvisibility53actualPythonchecks pass including8new; peerreviewbeforepublish;3577implementation;6370CIpending.",
     "worker_a_3855": {
       "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
       "status": "Published Draft; current-head CI in progress",
@@ -22191,6 +22211,13 @@
       "assigned_at": "2026-11-29T21:04:30Z",
       "source": "worker_b live issue events",
       "status": "Existing external undertaking; do not duplicate"
+    },
+    "2846_20261130": {
+      "issue": 2846,
+      "assignee": "yom-chadash",
+      "assigned_at": "2026-11-30T00:06:40Z",
+      "classification": "Sameaccount externalownership; notrootorassignedB/Cwork",
+      "action": "WorkerA preservesresearch, no duplicatepublication"
     }
   },
   "late_discovered_issues": {
@@ -27701,14 +27728,29 @@
     "evidence_path": "docs/issue-evidence/batch-20261129/pr-file-coverage-website-live.json"
   },
   "latest_executor_probe": {
-    "as_of": "2026-11-29 23:38:39 UTC",
-    "result": "exec-server CreateProcess No such file or directory (-32603), technical failure not approval rejection",
-    "followup": "Read-only cwd=/ shell=/bin/sh probe interrupted by runtime reset; outcome unobserved; no mutation"
+    "as_of": "2026-11-30 00:00 UTC",
+    "result": "Working with shell=bash, login=false and explicitexistingworkdir; originalrequestedcwd didnotexist andwascreated",
+    "verified_commands": [
+      "pwd",
+      "git ls-remote publicapp",
+      "gh auth status (notloggedin)"
+    ],
+    "runtime": {
+      "flutter": "3.47.9",
+      "dart": "3.13.7",
+      "rust": "1.99.0",
+      "sdk_path": "/workspace/scratch/259c305608cc/flutter",
+      "own_root": "/workspace/scratch/dae21e8d5432"
+    },
+    "scope_limit": "Linux only; noWindows/Word/hardwaretouch proof; engineconnector403 remains"
   },
   "runtime_recovery": {
     "as_of": "2026-11-29 23:49:19 UTC",
     "status": "Restored latest durable ledger through github_fetch contents URL after fetch_file returned empty large content; all smallcoverage artifacts restored; post23:29 agent evidence reconciled",
-    "interruption": "Read-only calls; active implementation heads backed up"
+    "interruption": "Read-only calls; active implementation heads backed up",
+    "local_executor_restored": true,
+    "local_checkpoint": "/workspace/scratch/dae21e8d5432/manager-evidence/docs/issue-evidence/batch-20261129/recovery-ledger.json",
+    "resource_observation": "Workspace20G nearlyfull; ownmanager sparsecheckoutfreed~98MB. Nootherworkspace cleanup. /tmp4.9GBtmpfs coordinatedforfocusedBtests; no parallelheavyRustbuild."
   },
   "draft_ci_metadata_audit": {
     "as_of": "2026-11-29 20:03:09 UTC",
