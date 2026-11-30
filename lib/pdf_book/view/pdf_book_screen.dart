@@ -4875,6 +4875,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                       _chapterStarts,
                     ]),
                     builder: (context, child) => OutlineView(
+                      book: widget.tab.book,
                       outline: _navigationOutline(widget.tab.outline.value),
                       title: widget.tab.book.title,
                       controller: widget.tab.pdfViewerController,
