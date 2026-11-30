@@ -21,7 +21,13 @@ class AttachedLibraryPortability {
   static const journalKey =
       SettingsRepository.keyAttachedLibraryPortableMigration;
   static const _rootPrefix = 'root:';
-  static const _relocatedFields = ['path', 'origin', 'immutable'];
+  static const _relocatedFields = [
+    'path',
+    'origin',
+    'immutable',
+    'status',
+    'problem',
+  ];
 
   final Future<bool> Function(String) _pathExists;
   final Duration ioTimeout;
@@ -117,7 +123,13 @@ class AttachedLibraryPortability {
       }
       final before = move.before!;
       final after = move.after!;
-      final current = _readSettings();
+      var current = _readSettings();
+      if (move.explicitFolder &&
+          !await _verifyFolderRelocation(before, after, probe)) {
+        move = await _reconcile(move, _readSettings(), before, after);
+        continue;
+      }
+      current = _readSettings();
       if (!_canApply(current, before, after)) {
         move = await _reconcile(move, current, before, after);
         continue;
@@ -149,6 +161,147 @@ class AttachedLibraryPortability {
     publish();
     _pendingFileRelocation = null;
     _needsPublication = false;
+  }
+
+
+  /// מפסיק פרסום ופתיחת מסדים עוד לפני סגירת החיבורים לתיקייה הישנה.
+  void deferFolderRelocation() {
+    if (hasPending) {
+      throw StateError('An attached library relocation is already pending');
+    }
+    _needsPublication = true;
+  }
+
+  /// הזוג נכתב תחילה ליומן הקיים; recover מפרסם רק אחרי שתי הכתיבות ו-flush.
+  Future<void> persistFolderRelocation({
+    required String currentRoot,
+    required ({String? libraries, String? folders}) before,
+    required ({String? libraries, String? folders}) after,
+  }) async {
+    if (!_needsPublication ||
+        _unrecordedMove != null ||
+        _readMove() != null ||
+        _readSettings() != before) {
+      throw StateError('Attached folder changed before saving');
+    }
+    final root = _settledRoot(_savedState) ?? currentRoot;
+    await _writeMove(
+      _PortableMove(
+        root,
+        root,
+        before: before,
+        after: after,
+        explicitFolder: true,
+      ),
+    );
+  }
+
+  /// גם חזרה לאחר עצירת התהליך מאמתת את כל המסדים, ולא רק את שם התיקייה.
+  Future<bool> _verifyFolderRelocation(
+    _PathSettings before,
+    _PathSettings after,
+    Future<AttachedLibraryProbeResult> Function(String) probe,
+  ) async {
+    try {
+      final oldFolders = _list(before.folders);
+      final newFolders = _list(after.folders);
+      if (oldFolders.length != newFolders.length) return false;
+      final changed = [
+        for (var index = 0; index < oldFolders.length; index++)
+          if (oldFolders[index] != newFolders[index]) index,
+      ];
+      if (changed.length != 1) return false;
+      final oldFolder = oldFolders[changed.single];
+      final newFolder = newFolders[changed.single];
+      if (oldFolder is! String ||
+          newFolder is! String ||
+          !p.isAbsolute(oldFolder) ||
+          !p.isAbsolute(newFolder) ||
+          p.equals(oldFolder, newFolder) ||
+          await _pathExists(oldFolder).timeout(ioTimeout)) {
+        return false;
+      }
+      final oldEntries = _list(before.libraries);
+      final newEntries = _list(after.libraries);
+      if (oldEntries.length != newEntries.length) return false;
+      final members = <(AttachedLibrary, AttachedLibrary)>[];
+      for (var index = 0; index < oldEntries.length; index++) {
+        final previous = AttachedLibrary.fromJson(
+          Map<String, dynamic>.from(oldEntries[index] as Map),
+        );
+        if (previous.folderPath == null ||
+            !p.equals(previous.folderPath!, oldFolder)) {
+          continue;
+        }
+        final next = AttachedLibrary.fromJson(
+          Map<String, dynamic>.from(newEntries[index] as Map),
+        );
+        if (previous.mode != AttachedLibraryMode.link ||
+            previous.fingerprint == null ||
+            !p.equals(p.dirname(previous.path), oldFolder) ||
+            next.folderPath == null ||
+            !p.equals(next.folderPath!, newFolder) ||
+            !p.equals(
+              next.path,
+              p.join(newFolder, p.basename(previous.path)),
+            ) ||
+            next.slug != previous.slug ||
+            next.addedAt != previous.addedAt ||
+            next.mode != previous.mode ||
+            next.fingerprint != previous.fingerprint) {
+          return false;
+        }
+        members.add((previous, next));
+      }
+      if (members.isEmpty) return false;
+      Future<bool> sameFiles() async {
+        final files = await Directory(newFolder)
+            .list(followLinks: false)
+            .where(
+              (entry) =>
+                  entry is File && entry.path.toLowerCase().endsWith('.db'),
+            )
+            .map((entry) => entry.path)
+            .toList()
+            .timeout(ioTimeout);
+        return files.length == members.length &&
+            members.every(
+              (pair) => files.any((file) => p.equals(file, pair.$2.path)),
+            );
+      }
+
+      if (!await sameFiles()) return false;
+      for (final (previous, next) in members) {
+        final result = await probe(next.path).timeout(ioTimeout);
+        if (!result.isOk ||
+            result.slug != previous.slug ||
+            result.fingerprint != previous.fingerprint ||
+            result.bookCount != previous.bookCount ||
+            !setEquals(result.capabilities, previous.capabilities) ||
+            previous.rootFolderProbed &&
+                result.rootFolder != previous.rootFolder ||
+            previous.updateSourceProbed &&
+                result.updateSource != previous.updateSource) {
+          return false;
+        }
+      }
+      // קובץ מוקדם יכול להשתנות בזמן בדיקת מסד אחר.
+      for (final (previous, next) in members) {
+        final stat = await File(next.path).stat().timeout(ioTimeout);
+        if (stat.type != FileSystemEntityType.file ||
+            previous.fingerprint!.fileDiffers(
+              size: stat.size,
+              modifiedMs: stat.modified.millisecondsSinceEpoch,
+            )) {
+          return false;
+        }
+      }
+      return !await _pathExists(oldFolder).timeout(ioTimeout) &&
+          await sameFiles();
+    } catch (error) {
+      debugPrint('[AttachedLibraryPortability] folder verification: $error');
+      return false;
+    }
   }
 
   /// הרשימה נכתבת במפתח יחיד; גם כשל לאחר כתיבה מחייב פרסום חוזר.
@@ -578,6 +731,7 @@ class _PortableMove {
     this.intermediateRoots = const {},
     this.before,
     this.after,
+    this.explicitFolder = false,
   });
 
   final String oldRoot;
@@ -586,6 +740,7 @@ class _PortableMove {
   final Set<String> intermediateRoots;
   final _PathSettings? before;
   final _PathSettings? after;
+  final bool explicitFolder;
 
   Set<String> get roots => {oldRoot, newRoot, ?nextRoot, ...intermediateRoots};
 
@@ -595,6 +750,10 @@ class _PortableMove {
       'oldRoot': final String oldRoot,
       'newRoot': final String newRoot,
     }) {
+      final explicitFolder = value['explicitFolder'] ?? false;
+      if (explicitFolder is! bool || explicitFolder && oldRoot != newRoot) {
+        throw const FormatException('Invalid explicit folder relocation');
+      }
       final next = value['nextRoot'];
       if (next != null && next is! String) {
         throw const FormatException('Invalid next portable root');
@@ -605,6 +764,9 @@ class _PortableMove {
       final before = value['before'];
       final after = value['after'];
       if (before == null && after == null) {
+        if (explicitFolder) {
+          throw const FormatException('Missing explicit folder snapshot');
+        }
         return _PortableMove(
           oldRoot,
           newRoot,
@@ -624,6 +786,7 @@ class _PortableMove {
             intermediateRoots: intermediateRoots,
             before: (libraries: libraries, folders: folders),
             after: (libraries: nextLibraries, folders: nextFolders),
+            explicitFolder: explicitFolder,
           );
         }
       }
@@ -648,6 +811,7 @@ class _PortableMove {
       intermediateRoots: known..remove(newRoot),
       before: before,
       after: after,
+      explicitFolder: explicitFolder,
     );
   }
 
@@ -668,12 +832,14 @@ class _PortableMove {
         intermediateRoots: intermediateRoots,
         before: saved,
         after: moved,
+        explicitFolder: explicitFolder,
       );
 
   Map<String, dynamic> toJson() => {
     'version': 1,
     'oldRoot': oldRoot,
     'newRoot': newRoot,
+    if (explicitFolder) 'explicitFolder': true,
     if (nextRoot != null) 'nextRoot': nextRoot,
     if (intermediateRoots.isNotEmpty)
       'intermediateRoots': intermediateRoots.toList(),
