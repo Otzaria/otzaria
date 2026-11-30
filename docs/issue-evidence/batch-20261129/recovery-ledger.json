@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-30 01:40:10 UTC",
+  "as_of_utc": "2026-11-30 01:45:01 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -25009,471 +25009,426 @@
     }
   },
   "ready_ci_metadata_audit": {
-    "as_of": "2026-11-30 01:04:11 UTC",
-    "targets": 46,
-    "method": "CurrentmanagedReadyhead,latestcreated_at/id perworkflow+event; statusread only, no reruns",
-    "results": [
+    "as_of": "2026-11-30 01:43:50 UTC",
+    "checked": 46,
+    "expected": 46,
+    "rows": [
       {
         "repo": "Otzaria/otzaria",
         "number": 6225,
         "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
-        "total": 8,
-        "success": 7,
-        "skipped": 1,
+        "runs": 8,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6224,
         "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
-        "total": 8,
-        "success": 7,
-        "skipped": 1,
+        "runs": 8,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6223,
         "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
-        "total": 15,
-        "success": 14,
-        "skipped": 1,
+        "runs": 15,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6222,
         "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6221,
         "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6220,
         "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
-        "total": 12,
-        "success": 11,
-        "skipped": 1,
+        "runs": 12,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6217,
         "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
-        "total": 6,
-        "success": 5,
-        "skipped": 1,
+        "runs": 6,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6216,
         "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6215,
         "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
-        "total": 8,
-        "success": 7,
-        "skipped": 1,
+        "runs": 8,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6212,
         "head": "110befba42b58814127caf681cb4acea1f7b2f93",
-        "total": 12,
-        "success": 11,
-        "skipped": 1,
+        "runs": 12,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6210,
         "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6208,
         "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
-        "total": 8,
-        "success": 7,
-        "skipped": 1,
+        "runs": 8,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6207,
         "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6205,
         "head": "63e47b5da148eba210c58f10a91e93794de61908",
-        "total": 8,
-        "success": 7,
-        "skipped": 1,
+        "runs": 8,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6204,
         "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6202,
         "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
-        "total": 6,
-        "success": 5,
-        "skipped": 1,
+        "runs": 6,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/flutter-quill",
         "number": 1,
         "head": "de9bf2658dddd5bea63f895d6cab3691323a0c9f",
-        "total": 0,
-        "success": 0,
-        "skipped": 0,
+        "runs": 0,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": true
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6243,
         "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6244,
         "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6251,
         "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6254,
         "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6259,
         "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
-        "total": 7,
-        "success": 6,
-        "skipped": 1,
+        "runs": 7,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6268,
         "head": "9365b985b4544af9e95fac9279d530256eae57b2",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6273,
         "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6278,
         "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
-        "total": 9,
-        "success": 8,
-        "skipped": 1,
+        "runs": 9,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria-library",
         "number": 1707,
         "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
-        "total": 2,
-        "success": 2,
-        "skipped": 0,
+        "runs": 2,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria-library",
         "number": 1716,
         "head": "58d569ab9a2897c966829ee7047d499c0a762804",
-        "total": 2,
-        "success": 2,
-        "skipped": 0,
+        "runs": 2,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria-library",
         "number": 1722,
         "head": "4285952891425a561c02e55710205e860bd786a2",
-        "total": 2,
-        "success": 2,
-        "skipped": 0,
+        "runs": 2,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6290,
         "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
-        "total": 9,
-        "success": 8,
-        "skipped": 1,
+        "runs": 9,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6296,
         "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6298,
         "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
-        "total": 9,
-        "success": 8,
-        "skipped": 1,
+        "runs": 9,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/SeforimLibrary",
         "number": 168,
         "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
-        "total": 2,
-        "success": 2,
-        "skipped": 0,
+        "runs": 2,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6304,
         "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
-        "total": 14,
-        "success": 13,
-        "skipped": 1,
+        "runs": 14,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6310,
         "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
-        "total": 9,
-        "success": 8,
-        "skipped": 1,
+        "runs": 9,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6311,
         "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6314,
         "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
-        "total": 9,
-        "success": 8,
-        "skipped": 1,
+        "runs": 9,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6319,
         "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6324,
         "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6325,
         "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
-        "total": 11,
-        "success": 10,
-        "skipped": 1,
+        "runs": 11,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6326,
         "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
-        "total": 16,
-        "success": 15,
-        "skipped": 1,
+        "runs": 16,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/Otzaria_Website",
         "number": 333,
         "head": "e46a874353ee0c1974df8520f3d2370ad5619f45",
-        "total": 1,
-        "success": 1,
-        "skipped": 0,
+        "runs": 1,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria-library",
         "number": 1746,
         "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718",
-        "total": 2,
-        "success": 2,
-        "skipped": 0,
+        "runs": 2,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6333,
         "head": "94d66a451692734bc421b70deb818d060600dbe5",
-        "total": 10,
-        "success": 9,
-        "skipped": 1,
+        "runs": 10,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6341,
         "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
-        "total": 16,
-        "success": 15,
-        "skipped": 1,
+        "runs": 16,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6347,
         "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
-        "total": 16,
-        "success": 15,
-        "skipped": 1,
+        "runs": 16,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       },
       {
         "repo": "Otzaria/otzaria-library",
         "number": 1821,
         "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
-        "total": 5,
-        "success": 5,
-        "skipped": 0,
+        "runs": 5,
+        "bad": [],
         "pending": [],
-        "bad": []
+        "no_workflows": false
       }
-    ]
+    ],
+    "method": "Latest run by created_at/id per workflow_id and event; current exact head; skipped/neutral not called failed. Metadata audit, not local execution."
   },
   "latest_file_coverage": {
     "app": {
@@ -26649,10 +26604,10 @@
     "consolidated_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46"
   },
   "managed_metadata_audit_latest": {
-    "as_of": "2026-11-30 00:59:55 UTC",
-    "managed_total": 73,
+    "as_of": "2026-11-30 01:42:00 UTC",
+    "managed_total": 74,
     "open_counts": {
-      "Otzaria/otzaria": 113,
+      "Otzaria/otzaria": 115,
       "Otzaria/otzaria-library": 87,
       "Otzaria/Otzaria_Website": 19,
       "Otzaria/SeforimLibrary": 4,
@@ -26661,7 +26616,7 @@
       "Otzaria/otzaria_search_engine": 4
     },
     "drift": [],
-    "method": "Fullpaginated7repo openPR inventory",
+    "method": "Full paginated 7-repository open PR inventory",
     "reopened_managed": []
   },
   "targeted_4991_coverage": {
