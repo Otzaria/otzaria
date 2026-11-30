@@ -80,6 +80,7 @@ import 'package:otzaria/text_book/view/selection/enhanced_gesture_detector.dart'
 import 'package:otzaria/text_book/view/selection/selection_persistence.dart';
 import 'package:otzaria/book_common/selection/selection_hit_test.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
+import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
 import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
 import 'package:otzaria/book_common/selection/selected_text_restore.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
@@ -607,6 +608,55 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   // תת-התפריט "מפרשים נוספים על הדף" — רק בטקסט הראשי (ספר המפרש הנקרא).
   SiblingCommentariesController? _siblingController;
   final Object _selectionOwner = Object();
+  ReaderSelectionCopyRegistration? _copyRegistration;
+  int _copySelectionRevision = 0;
+
+  void _registerSelectionCopy() {
+    _copyRegistration?.dispose();
+    final tab = widget.tab;
+    _copyRegistration = widget.isMainText && tab is TextBookTab
+        ? ReaderSelectionCopyRegistry.instance.register(
+            tab,
+            surface: ReaderSelectionCopySurface.pageShape,
+            capture: _captureSelectionCopy,
+          )
+        : null;
+  }
+
+  ReaderSelectionCopySnapshot? _captureSelectionCopy() {
+    if (!mounted || _disposed || !widget.isMainText) return null;
+    final bloc = context.read<TextBookBloc>();
+    final state = bloc.state;
+    final text = _savedSelectedText;
+    if (state is! TextBookLoaded ||
+        !state.showPageShapeView ||
+        text == null ||
+        text.trim().isEmpty) {
+      return null;
+    }
+    final revision = _copySelectionRevision;
+    final tab = widget.tab;
+    final settings = context.read<SettingsBloc>().state;
+    return ReaderSelectionCopySnapshot(
+      state: state,
+      settings: settings,
+      plainText: text,
+      lineStart: _selectionLineStart,
+      lineEnd: _selectionLineEnd,
+      source: _sourceSelection,
+      fontFamily: widget.fontFamily ?? settings.fontFamily,
+      fontSize: widget.fontSize,
+      isCurrent: () =>
+          mounted &&
+          !_disposed &&
+          widget.isMainText &&
+          revision == _copySelectionRevision &&
+          identical(tab, widget.tab) &&
+          identical(state, bloc.state) &&
+          _savedSelectedText == text,
+    );
+  }
+
   final GlobalKey<SelectableRegionState> _selectionRegionKey = GlobalKey();
   late final FocusNode _selectionFocusNode;
 
@@ -1098,6 +1148,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   @override
   void initState() {
     super.initState();
+    _registerSelectionCopy();
     _previewWindow = AppWindowKeys.of(context);
     _activeCommentarySlot = AppWindowKeys.of(context)._activeCommentary;
     _focus = FocusRepository.of(context);
@@ -1276,6 +1327,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
 
   @override
   void dispose() {
+    _copyRegistration?.dispose();
     PluginHighlightRevealService.instance.removeListener(
       _handlePluginHighlightReveal,
     );
@@ -1317,6 +1369,11 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
   @override
   void didUpdateWidget(covariant SimpleTextViewer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.tab, widget.tab) ||
+        oldWidget.isMainText != widget.isMainText) {
+      _copySelectionRevision++;
+      _registerSelectionCopy();
+    }
     if (oldWidget.selectionSyncController != widget.selectionSyncController) {
       oldWidget.selectionSyncController?.removeListener(
         _handleExternalSelectionChange,
@@ -1590,6 +1647,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     trackRtlSelection(plainText);
     // שינוי בחירה זמני בזמן priming — לא לעבד.
     if (rtlSelectionPriming) return;
+    _copySelectionRevision++;
     final persistedText = resolvePersistedSelectedText(
       previousSelectedText: _savedSelectedText,
       latestSelectedText: plainText,

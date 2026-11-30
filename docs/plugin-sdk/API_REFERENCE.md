@@ -320,6 +320,7 @@ if (response.success) {
 | `reader.closeTab` | 0.9.97 |
 | `reader.activateTab` | 0.9.97 |
 | `reader.getSelection` | 0.9.89 |
+| `reader.copySelection` | 0.9.99 |
 | `reader.getActiveCommentators` | 0.9.97 |
 | `reader.setActiveCommentators` | 0.9.97 |
 | `reader.getPageShapeLayout` | 0.9.97 |
@@ -2683,6 +2684,63 @@ const { data } = await Otzaria.call('reader.getCurrentRef');
 //   currentRef: "בראשית פרק ג"
 // }
 ```
+
+### `reader.copySelection`
+
+**הרשאה:** `reader.open` · **מגרסה:** `0.9.99`
+
+מעתיקה ללוח את הבחירה בטקסט הראשי של קורא הטקסט הרגיל או צורת הדף. המקור הוא
+חלונית הקריאה של החלון שממנו הגיעה הקריאה; כאשר כרטיסיית כלי פעילה, זהו הקשר
+הקריאה האחרון באותו חלון. אין תמיכה במסלול זה בבחירת PDF, עמודת מפרשים, תצוגה
+מקדימה, קורא שמסופק בידי תוסף או נוסח מתוקן מקומי שאינו ממופה למקור.
+
+יש לבצע את הקריאה ישירות מ־click handler. המארח מבצע את בדיקת הפעלת המשתמש
+הקיימת של מסלול ההדפסה, ואינו סומך על דגל שמוסר התוסף. נדרשת הרשאת `reader.open`
+גם לפני הכנת העותק וגם לפני הכתיבה. שינוי בחירה, כרטיסייה, קטלוג או דף תוסף
+בזמן ההכנה, וכן פירוק חלון המקור, מבטלים את הפעולה. מעבר לחלון אחר אינו מנתב
+אליו את הבקשה, ובקשה ישנה אינה מועברת לבחירה חדשה.
+
+```javascript
+copyButton.addEventListener('click', async () => {
+  const result = await Otzaria.call('reader.copySelection', {
+    profile: { nikud: 'hide', teamim: 'hide', anchorMarkers: 'hide' },
+    headers: 'none',
+    plainTextOnly: true,
+  });
+  // result.data === { copied: true } only after a successful clipboard write.
+});
+```
+
+כל האפשרויות אופציונליות. השדות החסרים יורשים את פרופיל **ההעתקה** של המשתמש
+לאותו ספר ומצב תצוגה, ואת העדפת הכותרות. האפשרויות אינן נשמרות ואינן משנות את
+התצוגה או את תוכן הספר. מסלול ההעתקה המשותף מטפל בכותרות, HTML, ציוני מפרשים
+ושמות הקודש; בקשה זו אינה מבטיחה שחזור סימנים שאינם קיימים בבחירה המוצגת.
+
+| שדה | ערכים |
+|---|---|
+| `profile.nikud`, `profile.punctuation`, `profile.anchorMarkers` | `show` / `hide` |
+| `profile.teamim` | `show` / `hide` / `followNikud` |
+| `profile.holyName` | `asIs` / `kufKuf` / `hehApostrophe` / `doubleYod` / `daletDalet` |
+| `profile.divineNames` | `asIs` / `substitute` |
+| `headers` | `none` / `book_name` / `book_and_path` |
+| `plainTextOnly` | `true` כותב טקסט פשוט בלבד; `false` גם HTML מעוצב |
+
+המארח לוכד בעצמו את הטקסט ואת טווח שורות המקור; אי אפשר למסור `text`, `bookId`,
+נתיב, או טווח חלופי. בספר מוגן מותר להעתיק עד 40 שורות מקור. חריגה נדחית במלואה,
+ללא חיתוך סמוי; גם בחירה רציפה ללא מעברי שורה נספרת לפי שורות המקור. טווח שאינו
+ידוע או שלא נטען במלואו נדחה. אין עקיפה של הגבלת המו״ל באמצעות אפשרויות העיצוב.
+
+`{ copied: false }` משאיר את הלוח ללא שינוי כשאין בחירה או כשהסרת הציונים לא
+משאירה טקסט. תגובת הצלחה אינה מחזירה את תוכן הבחירה לתוסף. קודי השגיאה:
+
+| קוד | משמעות |
+|---|---|
+| `error.invalid_params` | שדה, טיפוס או ערך אפשרות אינו מוכר |
+| `error.forbidden` | חסרה הרשאה/הפעלת משתמש, ההרשאה בוטלה, או העתקה קודמת עדיין ממתינה |
+| `error.unsupported_context` | המשטח או טווח המקור אינם מתאימים להעתקה זו |
+| `error.copy_restricted` | הבחירה חורגת ממגבלת המו״ל |
+| `error.selection_changed` | מקור הפעולה השתנה לפני הכתיבה |
+| `error.clipboard_write` | הכתיבה ללוח נכשלה; לא מוחזר `copied: true` |
 
 ### `reader.getSelection`
 **הרשאה:** `reader.open`
