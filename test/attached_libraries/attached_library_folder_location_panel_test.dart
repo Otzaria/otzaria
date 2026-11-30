@@ -24,11 +24,12 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/theme/app_seed_colors.dart';
 import 'package:otzaria/theme/app_theme_data.dart';
+import 'package:path/path.dart' as p;
 
 import '../test_helpers/memory_cache_provider.dart';
 
-const _oldPath = '/previous';
-const _newPath = '/selected';
+final _oldPath = p.join(Directory.systemTemp.path, 'previous');
+final _newPath = p.join(Directory.systemTemp.path, 'selected');
 
 AttachedLibrary _library({
   AttachedLibraryMode mode = AttachedLibraryMode.link,
@@ -37,7 +38,7 @@ AttachedLibrary _library({
 }) => AttachedLibrary(
   slug: slug,
   displayName: 'מסד שנשמר',
-  path: '$_oldPath/$slug.db',
+  path: p.join(_oldPath, '$slug.db'),
   folderPath: _oldPath,
   mode: mode,
   status: AttachedLibraryStatus.unreachable,
@@ -88,7 +89,7 @@ class _Repository extends AttachedLibrariesRepository {
       for (final library in selection.libraries)
         AttachedLibrary.fromJson({
           ...library.toJson(),
-          'path': '$path/${library.slug}.db',
+          'path': p.join(path, '${library.slug}.db'),
           'origin': 'folder:$path',
           'status': AttachedLibraryStatus.ok.name,
         }..remove('problem')),
