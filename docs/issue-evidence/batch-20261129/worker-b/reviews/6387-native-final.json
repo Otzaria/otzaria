@@ -1,0 +1,584 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-11-30 06:29:17 UTC",
+  "repository": "Otzaria/otzaria",
+  "pullRequest": 6387,
+  "scope": "Windows resource46362938904 and Linux WPE46362939048 only. No source edits or reruns; Apple owned by worker_c.",
+  "head": "377d832bc2c94da0db89c20c023a617117478b65",
+  "tree": "9f05b072c0180057c90b7b3a175003b3a9663a9f",
+  "syntheticMerge": {
+    "sha": "64126f46a10e4c2606d09b7a87902489917930c7",
+    "parents": [
+      "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "377d832bc2c94da0db89c20c023a617117478b65"
+    ],
+    "tree": "9f05b072c0180057c90b7b3a175003b3a9663a9f",
+    "identicalTree": true
+  },
+  "workflows": [
+    {
+      "id": 46362938904,
+      "name": "Installed plugin resource scenario",
+      "head": "377d832bc2c94da0db89c20c023a617117478b65",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1
+    },
+    {
+      "id": 46362939048,
+      "name": "Installed plugin resource scenario (Linux WPE)",
+      "head": "377d832bc2c94da0db89c20c023a617117478b65",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1
+    }
+  ],
+  "results": [
+    {
+      "jobId": 141662012564,
+      "runId": 46362939048,
+      "name": "Actual app / Linux WPE arm64 / profile",
+      "url": "https://github.com/Otzaria/otzaria/actions/runs/46362939048/job/141662012564",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "377d832bc2c94da0db89c20c023a617117478b65",
+      "startedAt": "2026-11-30T05:56:51Z",
+      "completedAt": "2026-11-30T06:10:14Z",
+      "functionalCase": "installed plugins discard and restore through real app hosts",
+      "runnerEvents": [
+        "2026-11-30T06:03:19.3942040Z 00:19 +128: /__w/otzaria/otzaria/test/core/window_listener_hide_on_exit_test.dart: (tearDownAll)",
+        "2026-11-30T06:03:19.4311404Z 00:19 +128: All tests passed!",
+        "2026-11-30T06:06:43.9678962Z 00:00 +0: installed plugins discard and restore through real app hosts",
+        "2026-11-30T06:10:07.9908214Z 03:24 +1: (tearDownAll)",
+        "2026-11-30T06:10:08.0358254Z 03:24 +2: All tests passed!"
+      ],
+      "runnerCountCaveat": "The native runner ends at+2 including tearDownAll; this is not counted as two independent functional cases.",
+      "lifecycle": [],
+      "controls": [],
+      "receiptsAndReports": [
+        {
+          "line": 6474,
+          "endLine": 6522,
+          "data": {
+            "schemaVersion": 1,
+            "status": "passed",
+            "platform": "linux",
+            "architecture": "arm64",
+            "commit": "64126f46a10e4c2606d09b7a87902489917930c7",
+            "pid": 19853,
+            "runId": "19853-1796018803960550",
+            "executable": {
+              "path": "/__w/otzaria/otzaria/build/linux/arm64/profile/bundle/otzaria",
+              "bytes": 85408,
+              "sha256": "6afc6923a7401fba8da361f620fadbe72f644a163d74a6a55476f85b5c443aff",
+              "format": "ELF",
+              "machine": 183,
+              "architecture": "arm64"
+            },
+            "modules": [
+              {
+                "name": "libpdfium.so",
+                "path": "/__w/otzaria/otzaria/build/linux/arm64/profile/bundle/lib/libpdfium.so",
+                "bytes": 8127624,
+                "sha256": "8cdc437dce84a6493b9ec6c4f5ad9ff2c299e505acfd7b0ad38cb440805b2c70",
+                "format": "ELF",
+                "machine": 183,
+                "architecture": "arm64"
+              },
+              {
+                "name": "libpdfium_printing.so",
+                "path": "/__w/otzaria/otzaria/build/linux/arm64/profile/bundle/lib/libpdfium_printing.so",
+                "bytes": 5723016,
+                "sha256": "47a642b9172e6f239a7fc454409d3cea7fb74b699d181c3390d7e65b3534ef39",
+                "format": "ELF",
+                "machine": 183,
+                "architecture": "arm64"
+              },
+              {
+                "name": "libprinting_plugin.so",
+                "path": "/__w/otzaria/otzaria/build/linux/arm64/profile/bundle/lib/libprinting_plugin.so",
+                "bytes": 85496,
+                "sha256": "251f54e6e8dab87c07c7e888eac0ac3154f14bf471f5b57abf792ae7dafd1db4",
+                "format": "ELF",
+                "machine": 183,
+                "architecture": "arm64"
+              }
+            ],
+            "scope": "Native file headers and mapped PDF modules from the completed Q02 run",
+            "report": "/__w/_temp/installed-plugin-linux-46362939048-1/host/run-KBBOUD/report.json",
+            "reportSha256": "70c3d70865e2f848a04c6df26abcba6b3ca1068313f2b772b3a74bed58b9cb1d"
+          }
+        }
+      ],
+      "checkoutLines": [
+        "2026-11-30T05:57:09.1564112Z HEAD is now at 64126f4 Merge 377d832bc2c94da0db89c20c023a617117478b65 into 678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "2026-11-30T06:10:08.3118819Z   \"commit\": \"64126f46a10e4c2606d09b7a87902489917930c7\","
+      ]
+    },
+    {
+      "jobId": 141662012565,
+      "runId": 46362939048,
+      "name": "Actual app / Linux WPE x64 / profile",
+      "url": "https://github.com/Otzaria/otzaria/actions/runs/46362939048/job/141662012565",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "377d832bc2c94da0db89c20c023a617117478b65",
+      "startedAt": "2026-11-30T05:56:49Z",
+      "completedAt": "2026-11-30T06:24:09Z",
+      "functionalCase": "installed plugins discard and restore through real app hosts",
+      "runnerEvents": [
+        "2026-11-30T06:04:38.9906189Z 00:30 +128: /__w/otzaria/otzaria/test/core/window_listener_hide_on_exit_test.dart: (tearDownAll)",
+        "2026-11-30T06:04:39.0287889Z 00:30 +128: All tests passed!",
+        "2026-11-30T06:08:30.6228693Z 00:00 +0: installed plugins discard and restore through real app hosts",
+        "2026-11-30T06:18:50.4254999Z 10:19 +1: (tearDownAll)",
+        "2026-11-30T06:18:50.4715027Z 10:19 +2: All tests passed!"
+      ],
+      "runnerCountCaveat": "The native runner ends at+2 including tearDownAll; this is not counted as two independent functional cases.",
+      "lifecycle": [],
+      "controls": [],
+      "receiptsAndReports": [
+        {
+          "line": 6550,
+          "endLine": 6598,
+          "data": {
+            "schemaVersion": 1,
+            "status": "passed",
+            "platform": "linux",
+            "architecture": "x64",
+            "commit": "64126f46a10e4c2606d09b7a87902489917930c7",
+            "pid": 20425,
+            "runId": "20425-1796018910615244",
+            "executable": {
+              "path": "/__w/otzaria/otzaria/build/linux/x64/profile/bundle/otzaria",
+              "bytes": 62800,
+              "sha256": "0ca16720488aa262d29001f2c0f211702c72c9b2062f3b1579a7a88ae6a26df5",
+              "format": "ELF",
+              "machine": 62,
+              "architecture": "x64"
+            },
+            "modules": [
+              {
+                "name": "libpdfium.so",
+                "path": "/__w/otzaria/otzaria/build/linux/x64/profile/bundle/lib/libpdfium.so",
+                "bytes": 8049768,
+                "sha256": "1c251efce460d67437a4c76d4be9033ae2f17bf5603f5bff1af10209b94ca723",
+                "format": "ELF",
+                "machine": 62,
+                "architecture": "x64"
+              },
+              {
+                "name": "libpdfium_printing.so",
+                "path": "/__w/otzaria/otzaria/build/linux/x64/profile/bundle/lib/libpdfium_printing.so",
+                "bytes": 5576776,
+                "sha256": "d585300f4a8ce25cfb3a290fdd16caeedf102bb89194a0d3835f27a9ca09bd24",
+                "format": "ELF",
+                "machine": 62,
+                "architecture": "x64"
+              },
+              {
+                "name": "libprinting_plugin.so",
+                "path": "/__w/otzaria/otzaria/build/linux/x64/profile/bundle/lib/libprinting_plugin.so",
+                "bytes": 62080,
+                "sha256": "93765d521939ec050714ec3f9993c17d9ead53f085ce21e74f594c5f913cf6d6",
+                "format": "ELF",
+                "machine": 62,
+                "architecture": "x64"
+              }
+            ],
+            "scope": "Native file headers and mapped PDF modules from the completed Q02 run",
+            "report": "/__w/_temp/installed-plugin-linux-46362939048-1/host/run-ZRQTQB/report.json",
+            "reportSha256": "261915fec92631aac982e1a3c3fff123cbddebe81185925e61d150937ae7165a"
+          }
+        },
+        {
+          "line": 6711,
+          "endLine": 6784,
+          "data": {
+            "status": "passed",
+            "platform": "linux",
+            "commit": "64126f46a10e4c2606d09b7a87902489917930c7",
+            "fixtureId": "synthetic-v4-pdf-cases:b5a0ff3d92b2ef26fba687a2f07f76bd58c8e8d6615ca40e311e23fc4812cec1",
+            "bindingMode": "framework",
+            "pdfSha256": "1cf676791adda4b67a29a952df8cba2c909cd788ac174109e54cd533a0b82dac",
+            "pdfReaderCase": {
+              "schemaVersion": 1,
+              "source": {
+                "kind": "generated",
+                "pageCount": 600,
+                "mixedPageSizes": true
+              },
+              "navigation": {
+                "initialPage": 1,
+                "forwardPage": 450,
+                "backwardPage": 60,
+                "zoomFactor": 2,
+                "zoomPage": 60,
+                "zoomAnchor": "pageCenter"
+              }
+            },
+            "checkpointsMs": {
+              "controller_ready": {
+                "count": 1,
+                "min": 3503.838,
+                "mean": 3503.838,
+                "p50": 3503.838,
+                "p95": 3503.838,
+                "p99": 3503.838,
+                "max": 3503.838
+              },
+              "final_image_ready": {
+                "count": 1,
+                "min": 6775.446,
+                "mean": 6775.446,
+                "p50": 6775.446,
+                "p95": 6775.446,
+                "p99": 6775.446,
+                "max": 6775.446
+              }
+            },
+            "idleResources": {
+              "sampledTicks": 6,
+              "cpuIntervalCount": 5,
+              "cpuCorePercent": {
+                "count": 5,
+                "min": 385.74943568250336,
+                "mean": 394.11727882732913,
+                "p50": 397.70282849249384,
+                "p95": 401.70615676682723,
+                "p99": 401.70615676682723,
+                "max": 401.70615676682723
+              },
+              "cpuAverageCorePercent": 394.11735259233683,
+              "sampledCpuSeconds": 9.86,
+              "cpuCoveredMs": 2501.7929140001324,
+              "phaseWindowMs": 3002,
+              "cpuCoverageFraction": 0.8333753877415497,
+              "treeWorkingSetPeakBytes": 748228608,
+              "treePrivatePeakBytes": null,
+              "handlesPeak": null,
+              "threadsPeak": 45,
+              "processesPeak": 1,
+              "maxTreeAgeMs": null,
+              "unavailable": [
+                "private memory לא נמדד",
+                "handles לא נמדדו"
+              ]
+            },
+            "scope": "owned-root-process-only",
+            "comparison": "not performed; one functional smoke launch"
+          }
+        },
+        {
+          "line": 6785,
+          "endLine": 6861,
+          "data": {
+            "status": "passed",
+            "commit": "64126f46a10e4c2606d09b7a87902489917930c7",
+            "platform": "linux",
+            "buildMode": "profile",
+            "bindingMode": "framework",
+            "fixtureId": "synthetic-v4-pdf-cases:b1fb1baa6095850ea72f9c8a1e4abcd84c289db881960c4340219b4f2662c9b6",
+            "sourceSha256": "5631ea3fa04ccf80b71a75961720cd41af35ba991724e72f6fef9fab1fd1d867",
+            "engineIdentity": {
+              "schemaVersion": 1,
+              "platform": "linux",
+              "buildMode": "profile",
+              "binaryName": "libflutter_linux_gtk.so",
+              "bytes": 18138632,
+              "bundleSha256": "83df7e718fd4292630e8883147fff9968884167d174cc8089876d6c4261d504c"
+            },
+            "steps": [
+              "open",
+              "concurrentWork",
+              "minimizeRestore",
+              "closeSecondary",
+              "reopen",
+              "closeReopened",
+              "teardown"
+            ],
+            "primary": {
+              "path": "/__w/_temp/perf-posix-linux/multi-window-run/data/cold-0/pdf/reader-mixed.pdf",
+              "targetPage": 1,
+              "visibleRenderState": "ready",
+              "targetCenterVisible": true,
+              "documentUnchanged": true,
+              "windowVisible": true,
+              "windowMinimized": false,
+              "viewId": 0,
+              "screenViewId": 0,
+              "nativeHandle": 106608874971808,
+              "liveViewIds": [
+                0,
+                1
+              ]
+            },
+            "secondary": {
+              "path": "/__w/_temp/perf-posix-linux/multi-window-run/launch-000/pdf-multi-window-EDFJFX/secondary.pdf",
+              "targetPage": 2,
+              "visibleRenderState": "ready",
+              "targetCenterVisible": true,
+              "documentUnchanged": true,
+              "windowVisible": true,
+              "windowMinimized": false,
+              "viewId": 1,
+              "screenViewId": 1,
+              "nativeHandle": 106608899966208,
+              "liveViewIds": [
+                0,
+                1
+              ]
+            },
+            "teardown": {
+              "status": "passed",
+              "primaryDocumentEventsClosed": true,
+              "primaryNativeDisposeAwaited": true,
+              "ownedWindowsRemaining": 0,
+              "ownedDocumentsRemaining": 0,
+              "pendingOperations": 0,
+              "indexingActive": false,
+              "finalViewIds": [
+                0
+              ],
+              "durationUs": 1367796
+            },
+            "limitations": [
+              "One functional smoke; no baseline comparison or performance threshold.",
+              "Final image is in the layer tree, not a GPU presentation timestamp.",
+              "Submitted operation intervals do not prove native parallel execution.",
+              "Physical sleep and a physical printer were not exercised."
+            ]
+          }
+        }
+      ],
+      "checkoutLines": [
+        "2026-11-30T05:57:07.7626181Z HEAD is now at 64126f4 Merge 377d832bc2c94da0db89c20c023a617117478b65 into 678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "2026-11-30T06:18:50.7849178Z   \"commit\": \"64126f46a10e4c2606d09b7a87902489917930c7\",",
+        "2026-11-30T06:23:57.9932731Z   \"commit\": \"64126f46a10e4c2606d09b7a87902489917930c7\",",
+        "2026-11-30T06:23:58.4951263Z   \"commit\": \"64126f46a10e4c2606d09b7a87902489917930c7\","
+      ]
+    },
+    {
+      "jobId": 141662017305,
+      "runId": 46362938904,
+      "name": "Actual app / windows x64 / profile",
+      "url": "https://github.com/Otzaria/otzaria/actions/runs/46362938904/job/141662017305",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "377d832bc2c94da0db89c20c023a617117478b65",
+      "startedAt": "2026-11-30T05:56:51Z",
+      "completedAt": "2026-11-30T06:25:05Z",
+      "functionalCase": "installed plugins discard and restore through real app hosts",
+      "runnerEvents": [
+        "2026-11-30T06:24:00.3763354Z 00:00 +0: installed plugins discard and restore through real app hosts\r",
+        "2026-11-30T06:24:56.4194553Z 00:56 +1: (tearDownAll)\r",
+        "2026-11-30T06:24:56.4561677Z 00:56 +2: All tests passed!\r"
+      ],
+      "runnerCountCaveat": "The native runner ends at+2 including tearDownAll; this is not counted as two independent functional cases.",
+      "lifecycle": [
+        {
+          "timestamp": "2026-11-30T06:24:58.8915486Z",
+          "data": {
+            "report": "D:\\a\\_temp\\installed-plugin-probe\\host\\run-c19395c5\\report.json",
+            "desktopLifecycle": {
+              "status": "passed",
+              "nativeTransitions": [
+                "hide",
+                "minimize",
+                "resize",
+                "switchSecondary",
+                "switchPrimary",
+                "memoryPressure"
+              ],
+              "windowRestored": true,
+              "secondaryNativeCloseCompleted": true
+            },
+            "repeatedLifecycle": {
+              "status": "passed",
+              "completedCycles": 50
+            }
+          }
+        }
+      ],
+      "controls": [
+        "2026-11-30T06:07:14.9183195Z Passed 67 crash diagnostic assertions.\r",
+        "2026-11-30T06:07:21.3505745Z Passed 130 portable native-control report assertions; actual CIM is tested separately on Windows.\r",
+        "2026-11-30T06:07:24.3825226Z Native Windows event control: passed; evidence: D:\\a\\_temp/installed-plugin-probe/native-exit-control.json\r",
+        "2026-11-30T06:08:37.8504924Z Native Windows idle control: passed; evidence: D:\\a\\_temp/installed-plugin-probe/native-exit-control.idle.json\r",
+        "2026-11-30T06:08:37.8586416Z Passed 352 Windows exit evidence assertions.\r"
+      ],
+      "receiptsAndReports": [
+        {
+          "line": 1418,
+          "endLine": 1466,
+          "data": {
+            "schemaVersion": 1,
+            "status": "passed",
+            "platform": "windows",
+            "architecture": "x64",
+            "commit": "64126f46a10e4c2606d09b7a87902489917930c7",
+            "pid": 2160,
+            "runId": "2160-1796019840372594",
+            "executable": {
+              "path": "D:\\a\\otzaria\\otzaria\\build\\windows\\x64\\runner\\Profile\\otzaria.exe",
+              "bytes": 4846080,
+              "sha256": "80686f4bf1239191941654b5c1b58f348655a224c38537d5dc9afd7c88789405",
+              "format": "PE",
+              "machine": 34404,
+              "architecture": "x64"
+            },
+            "modules": [
+              {
+                "name": "pdfium.dll",
+                "path": "D:\\a\\otzaria\\otzaria\\build\\windows\\x64\\runner\\Profile\\pdfium.dll",
+                "bytes": 7586816,
+                "sha256": "4b0dec92555d69437bef0df37be630181ab3e83a6823ca264ede355a4f2ef994",
+                "format": "PE",
+                "machine": 34404,
+                "architecture": "x64"
+              },
+              {
+                "name": "pdfium_printing.dll",
+                "path": "D:\\a\\otzaria\\otzaria\\build\\windows\\x64\\runner\\Profile\\pdfium_printing.dll",
+                "bytes": 7176704,
+                "sha256": "019b6ee6e54e5508002e43c5199b00f6caca26d32dd23c7bb229ff6855cd5394",
+                "format": "PE",
+                "machine": 34404,
+                "architecture": "x64"
+              },
+              {
+                "name": "printing_plugin.dll",
+                "path": "D:\\a\\otzaria\\otzaria\\build\\windows\\x64\\runner\\Profile\\printing_plugin.dll",
+                "bytes": 175616,
+                "sha256": "bec07c65792436e1b5d1dcf6e595f64e200e558f827276459607e311fdfa4593",
+                "format": "PE",
+                "machine": 34404,
+                "architecture": "x64"
+              }
+            ],
+            "scope": "Native file headers and mapped PDF modules from the completed Q02 run",
+            "report": "D:\\a\\_temp\\installed-plugin-probe\\host\\run-c19395c5\\report.json",
+            "reportSha256": "fab4fdf423ed0827cde84fad8cefd60ebe11e2522140b6cc6b3ed20a260f1a82"
+          }
+        }
+      ],
+      "checkoutLines": [
+        "2026-11-30T05:57:02.0573631Z HEAD is now at 64126f4 Merge 377d832bc2c94da0db89c20c023a617117478b65 into 678ac7f834a16e253b24b07b9bdfdb9c443aaaaf\r",
+        "2026-11-30T06:24:59.4389756Z   \"commit\": \"64126f46a10e4c2606d09b7a87902489917930c7\",\r"
+      ]
+    },
+    {
+      "jobId": 141662017264,
+      "runId": 46362938904,
+      "name": "Actual app / windows arm64 / profile",
+      "url": "https://github.com/Otzaria/otzaria/actions/runs/46362938904/job/141662017264",
+      "status": "completed",
+      "conclusion": "success",
+      "head": "377d832bc2c94da0db89c20c023a617117478b65",
+      "startedAt": "2026-11-30T05:56:50Z",
+      "completedAt": "2026-11-30T06:26:20Z",
+      "functionalCase": "installed plugins discard and restore through real app hosts",
+      "runnerEvents": [
+        "2026-11-30T06:25:11.7380554Z 00:00 +0: installed plugins discard and restore through real app hosts\r",
+        "2026-11-30T06:26:01.1053558Z 00:49 +1: (tearDownAll)\r",
+        "2026-11-30T06:26:01.1509368Z 00:49 +2: All tests passed!\r"
+      ],
+      "runnerCountCaveat": "The native runner ends at+2 including tearDownAll; this is not counted as two independent functional cases.",
+      "lifecycle": [
+        {
+          "timestamp": "2026-11-30T06:26:02.4639284Z",
+          "data": {
+            "report": "C:\\a\\_temp\\installed-plugin-probe\\host\\run-e698221b\\report.json",
+            "desktopLifecycle": {
+              "status": "passed",
+              "nativeTransitions": [
+                "hide",
+                "minimize",
+                "resize",
+                "switchSecondary",
+                "switchPrimary",
+                "memoryPressure"
+              ],
+              "windowRestored": true,
+              "secondaryNativeCloseCompleted": true
+            },
+            "repeatedLifecycle": {
+              "status": "passed",
+              "completedCycles": 50
+            }
+          }
+        }
+      ],
+      "controls": [
+        "2026-11-30T06:06:19.1393797Z Passed 67 crash diagnostic assertions.\r",
+        "2026-11-30T06:06:25.3627510Z Passed 130 portable native-control report assertions; actual CIM is tested separately on Windows.\r",
+        "2026-11-30T06:06:29.4066566Z Native Windows event control: passed; evidence: C:\\a\\_temp/installed-plugin-probe/native-exit-control.json\r",
+        "2026-11-30T06:07:42.3427761Z Native Windows idle control: passed; evidence: C:\\a\\_temp/installed-plugin-probe/native-exit-control.idle.json\r",
+        "2026-11-30T06:07:42.3517710Z Passed 352 Windows exit evidence assertions.\r"
+      ],
+      "receiptsAndReports": [
+        {
+          "line": 1411,
+          "endLine": 1459,
+          "data": {
+            "schemaVersion": 1,
+            "status": "passed",
+            "platform": "windows",
+            "architecture": "arm64",
+            "commit": "64126f46a10e4c2606d09b7a87902489917930c7",
+            "pid": 2588,
+            "runId": "2588-1796019911733836",
+            "executable": {
+              "path": "C:\\a\\otzaria\\otzaria\\build\\windows\\arm64\\runner\\Profile\\otzaria.exe",
+              "bytes": 4847616,
+              "sha256": "b91ddb4052b1261bebe1472609c87b55095f0b6fb5beb391e3bb366b550cacf1",
+              "format": "PE",
+              "machine": 43620,
+              "architecture": "arm64"
+            },
+            "modules": [
+              {
+                "name": "pdfium.dll",
+                "path": "C:\\a\\otzaria\\otzaria\\build\\windows\\arm64\\runner\\Profile\\pdfium.dll",
+                "bytes": 6898176,
+                "sha256": "61b3500520d2f7ec2f8074851ba941b1470e85b8849e6efe5966ef2ce676c1f3",
+                "format": "PE",
+                "machine": 43620,
+                "architecture": "arm64"
+              },
+              {
+                "name": "pdfium_printing.dll",
+                "path": "C:\\a\\otzaria\\otzaria\\build\\windows\\arm64\\runner\\Profile\\pdfium_printing.dll",
+                "bytes": 6631424,
+                "sha256": "0b4b52d6efe1858d565c600164af870c9954b8446e1a4a042b13a81672d23143",
+                "format": "PE",
+                "machine": 43620,
+                "architecture": "arm64"
+              },
+              {
+                "name": "printing_plugin.dll",
+                "path": "C:\\a\\otzaria\\otzaria\\build\\windows\\arm64\\runner\\Profile\\printing_plugin.dll",
+                "bytes": 189952,
+                "sha256": "36c8adab87809ffb7f4cbe7c2ba57b6202a234802f56be3cc6b004856a39a898",
+                "format": "PE",
+                "machine": 43620,
+                "architecture": "arm64"
+              }
+            ],
+            "scope": "Native file headers and mapped PDF modules from the completed Q02 run",
+            "report": "C:\\a\\_temp\\installed-plugin-probe\\host\\run-e698221b\\report.json",
+            "reportSha256": "29aa5dd7a7fb59ee01d5a96f477c423e4342e8e749d386483410783130d62078"
+          }
+        }
+      ],
+      "checkoutLines": [
+        "2026-11-30T05:57:11.7285261Z HEAD is now at 64126f4 Merge 377d832bc2c94da0db89c20c023a617117478b65 into 678ac7f834a16e253b24b07b9bdfdb9c443aaaaf\r",
+        "2026-11-30T06:26:03.1140209Z   \"commit\": \"64126f46a10e4c2606d09b7a87902489917930c7\",\r"
+      ]
+    }
+  ],
+  "claimLimits": [
+    "Results read from final job logs, including validation receipts and reported SHA256 values; archived full report files were not separately downloaded.",
+    "No physical touch hardware or manual acceptance validation is claimed.",
+    "Linux x64 printed additional PDF-reader and multi-window reports; those extra reports are not attributed to Linux arm64."
+  ]
+}
