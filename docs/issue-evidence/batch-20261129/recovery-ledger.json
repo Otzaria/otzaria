@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-30 03:56:17 UTC",
+  "as_of_utc": "2026-11-30 04:03:18 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "GitHub APIs and CI available; local executor unavailable since2026-11-30~03:16UTC, no repeated probes",
   "managed_prs": [
@@ -19657,11 +19657,17 @@
       "exact_catalog_blob_prefix": "49e92ccd",
       "new_implementation_commit_prefix": "9c1a3c0f",
       "new_implementation_scope": "Model/storage implemented anew explicitly, distinct from2exact restored files",
-      "review": "B persistence protocol clean; provider/lifecycle guards underreview",
-      "latest_wip": "25af88b3d23a22ca0a23c38f3fb48211ea8810ee",
+      "review": "B core/loader/provider/UI andpendingdeletefix reviewed; fixing reader state snapshot beforeawait;A19catalogcontrols review",
+      "latest_wip": "ae41c9c035c14b514b68e4f0a7373866090d5c47",
       "local_execution": false,
       "historical_pre_outage_test_cases_written": 29,
-      "current_reimplementation_test_count": "Pending"
+      "current_reimplementation_test_count": 39,
+      "implementation": "Opt-in confirmation,collapsiblechapters,booklevelretry/reload,cards/backup,translations andreaderconnection persisted",
+      "current_test_suites": {
+        "persistence_migration_restore": 20,
+        "catalog_sqlite_worker": 19
+      },
+      "remaining": "Reader/UI tests,peerreviews,freshpreflight beforeDraft"
     },
     "worker_a_shared_cache_ci": {
       "priority": "After6371Ready, before6351 validation",
@@ -19699,7 +19705,14 @@
       "ownership": "Existing team claim remains; no new claim required",
       "duplicate_check": "Fresh openPR search and6311source/body reviewed byB; no equivalentfolder flow",
       "status": "Assigned implementation; source backed remotely incrementally, peer review thenCI",
-      "local_execution_available": false
+      "local_execution_available": false,
+      "head": "33a130f37642299cf086c3b4c9b1d2225eaf7d1a",
+      "branch": "codex/6158-folder-location-recovery",
+      "implementation": "Folder relocation core,before/after journal,UIconnection,8translations persisted",
+      "tests_prepared": 39,
+      "tests_executed": false,
+      "review": "A repository clean after hiddenDBfilterfix; A UI and C journal/fixtures inprogress",
+      "remaining": "UI tests,closepeerreviews,freshownership/overlaps beforeDraft"
     },
     "worker_a_6014": {
       "issue": 6014,
@@ -28197,6 +28210,15 @@
       "root_verified_at": "2026-11-30 02:44:50 UTC",
       "scope": "30 distinct shared support files, updating2 existingPythonblobs. No feature code; no greenPR rewritten merely foruniformity.",
       "prior_evidence": "8bc actualWindows384assertions+50cycles;353f100ApplePython contracts. No new combined native runtime claim."
+    },
+    "changed_dart_formatter": {
+      "status": "Worker A preparing isolated support change ondev678; notpublished/currently unvalidated",
+      "scope": "Format only changed PR Dartfiles, useeventbaseSHA,NUL-safe gitdiff andexisting vendorexclusions; no permissions/jobs/timeouts changed",
+      "review": "B/C required before publishing",
+      "consumers": [
+        6378,
+        6381
+      ]
     }
   },
   "website_pr_file_coverage": {
@@ -28351,9 +28373,9 @@
     "consolidated_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46"
   },
   "managed_metadata_audit_latest": {
-    "as_of": "2026-11-30 03:30:24 UTC",
+    "as_of": "2026-11-30 04:02:14 UTC",
     "counts": {
-      "Otzaria/otzaria": 123,
+      "Otzaria/otzaria": 124,
       "Otzaria/otzaria-library": 87,
       "Otzaria/Otzaria_Website": 19,
       "Otzaria/SeforimLibrary": 5,
@@ -28361,18 +28383,8 @@
       "Otzaria/flutter-quill": 1,
       "Otzaria/LinkerToOtzaria": 0
     },
-    "managed_changes": [
-      {
-        "repo": "Otzaria/otzaria",
-        "n": 6378,
-        "oldHead": "b28c59652e9eac812380fce309ac03c95e7da495",
-        "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
-        "oldDraft": true,
-        "draft": true
-      }
-    ],
+    "managed_changes": [],
     "missing": [],
-    "linker_verified_at": "2026-11-30 03:33:11 UTC",
     "errors": []
   },
   "targeted_4991_coverage": {
