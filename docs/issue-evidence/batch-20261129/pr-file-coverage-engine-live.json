@@ -1,7 +1,7 @@
 {
   "repo": "Otzaria/otzaria_search_engine",
-  "as_of": "2026-11-30 01:01:07 UTC",
-  "full_inventory_as_of": "2026-11-29 22:18:08 UTC",
+  "as_of": "2026-11-30 02:43:57 UTC",
+  "full_inventory_as_of": "2026-11-30 02:43:57 UTC",
   "rows": [
     {
       "number": 104,
@@ -92,7 +92,7 @@
     {
       "number": 105,
       "title": "חיפוש: סינון טווחי כותרות לפני דירוג ועימוד (#2445)",
-      "head": "388328f39ee5983e4a899a8fd09e2361802d0310",
+      "head": "c8b1838383b4364b92f791c2d2b037bf2d3e4243",
       "baseSha": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
       "files": [
         "API_DOCUMENTATION.md",
@@ -157,7 +157,20 @@
         "test/semantic_order_ffi_test.dart",
         "tool/measure_indexing_responsiveness.py"
       ],
-      "checked_at": "2026-11-30 01:01:07 UTC"
+      "checked_at": "2026-11-30 02:43:57 UTC"
+    },
+    {
+      "number": 107,
+      "title": "חיפוש: תקציב הרחבות לפי הספרים שנבחרו (#5903)",
+      "head": "3745f13d9a64495f5fa2a7acbd2389d7a8f9a173",
+      "baseSha": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
+      "files": [
+        "rust/src/api/search_concurrency_tests.rs",
+        "rust/src/api/search_engine.rs",
+        "rust/src/api/search_engine_tests.rs",
+        "rust/src/term_automaton.rs"
+      ],
+      "checked_at": "2026-11-30 02:43:57 UTC"
     }
   ],
   "errors": []
