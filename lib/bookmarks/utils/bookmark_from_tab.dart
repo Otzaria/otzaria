@@ -59,6 +59,7 @@ Future<Bookmark?> bookmarkFromReadingTab(
         commentatorsToShow: selected,
         workspaceName: workspaceName,
         targetKind: BookmarkTargetKind.commentators,
+        bookSplitRecovery: tab.sourceTab.bookSplitRecovery,
       );
     }
     if (!useStoredPositionFallback) return null;
@@ -78,6 +79,7 @@ Future<Bookmark?> bookmarkFromReadingTab(
       commentatorsToShow: selected,
       workspaceName: workspaceName,
       targetKind: BookmarkTargetKind.commentators,
+      bookSplitRecovery: source.bookSplitRecovery,
     );
   }
 
@@ -96,6 +98,7 @@ Future<Bookmark?> bookmarkFromReadingTab(
         book: blocState.book,
         index: index,
         readingAnchor: anchor,
+        bookSplitRecovery: tab.bookSplitRecovery,
         commentatorsToShow: blocState.activeCommentators,
         hasExplicitCommentators: blocState.hasExplicitCommentators,
         workspaceName: workspaceName,
@@ -112,6 +115,7 @@ Future<Bookmark?> bookmarkFromReadingTab(
       book: tab.book,
       index: index,
       readingAnchor: anchor,
+      bookSplitRecovery: tab.bookSplitRecovery,
       commentatorsToShow: tab.commentators ?? const [],
       hasExplicitCommentators: tab.commentators != null,
       workspaceName: workspaceName,
@@ -173,6 +177,7 @@ Future<Bookmark?> bookmarkFromReadingTab(
 /// ונגזר ממנו PdfCommentatorsTab/CommentatorsTab; אחרת — טאב הספר עצמו.
 /// [screenWidth] — רוחב החלון הפותח (ראה [readingLayoutWidthOf]).
 OpenedTab tabFromBookmark(Bookmark bookmark, {double? screenWidth}) {
+  bookmark = bookmark.forCurrentCatalog;
   final openLeftPane = shouldAutoOpenReadingLeftPane(screenWidth: screenWidth);
   if (bookmark.targetKind == BookmarkTargetKind.commentators) {
     if (bookmark.book is PdfBook) {
@@ -185,14 +190,15 @@ OpenedTab tabFromBookmark(Bookmark bookmark, {double? screenWidth}) {
       return PdfCommentatorsTab(sourceTab: sourceTab);
     }
 
-    final sourceTab =
-        OpenedTab.fromBook(
-              bookmark.book,
-              bookmark.index,
-              commentators: bookmark.commentatorsToShow,
-              openLeftPane: openLeftPane,
-            )
-            as TextBookTab;
+    final sourceTab = OpenedTab.fromBook(
+      bookmark.book,
+      bookmark.index,
+      commentators: bookmark.commentatorsToShow,
+      openLeftPane: openLeftPane,
+      initialReadingAnchor: bookmark.readingAnchor,
+      navigationHistory: bookmark.navigationHistory,
+      bookSplitRecovery: bookmark.bookSplitRecovery,
+    ) as TextBookTab;
     return CommentatorsTab(sourceTab: sourceTab)
       ..applyBookSelection = false
       ..selectedCommentators = List.of(bookmark.commentatorsToShow);
@@ -207,6 +213,8 @@ OpenedTab tabFromBookmark(Bookmark bookmark, {double? screenWidth}) {
         ? null
         : bookmark.commentatorsToShow,
     openLeftPane: openLeftPane,
+    navigationHistory: bookmark.navigationHistory,
+    bookSplitRecovery: bookmark.bookSplitRecovery,
   )..historySlot = bookmark.historySlot;
   restoreReadingTabNavigationHistory(tab, bookmark.navigationHistory);
   return tab;

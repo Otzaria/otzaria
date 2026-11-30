@@ -6,6 +6,7 @@ import 'package:otzaria/plugins/services/plugin_correction_session_service.dart'
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
+import 'package:otzaria/data/repository/peri_megadim_location_registry.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
 import 'package:otzaria/models/books.dart';
@@ -29,6 +30,11 @@ import 'package:otzaria/text_book/utils/section_search_utils.dart'
 class TextBookTab extends OpenedTab {
   /// The text book.
   final TextBook book;
+
+  /// The original saved location remains available after a catalog split. Local
+  /// Back/Forward stacks contain only anchors belonging to this tab's one book.
+  Map<String, dynamic>? get bookSplitRecovery => _bookSplitRecovery;
+  Map<String, dynamic>? _bookSplitRecovery;
 
   /// שורת המקור הנוכחית. נכתבת רק מ-[LineScrollController.position].
   int get index => _index;
@@ -193,7 +199,108 @@ class TextBookTab extends OpenedTab {
 
   /// [book] שנשמר בכותרת ישנה מקבל את הכותרת שבקטלוג, כדי שהטאב, ההערות
   /// והשמירה יחלקו אותה כותרת.
-  TextBookTab({
+  factory TextBookTab({
+    required TextBook book,
+    required int index,
+    ReadingAnchor? initialReadingAnchor,
+    String searchText = '',
+    InBookSearchOrigin searchOrigin = InBookSearchOrigin.inBook,
+    InBookSearchTemplate? searchTemplate,
+    String highlightText = '',
+    TextHighlightRange? highlightRange,
+    int? permanentHighlightLine,
+    Map<String, Map<String, bool>> searchOptions = const {},
+    Map<int, List<String>> alternativeWords = const {},
+    Map<String, String> spacingValues = const {},
+    SearchMode searchMode = SearchMode.exact,
+    int searchDistance = 0,
+    SearchMatchPolicy matchPolicy = SearchMatchPolicy.standard,
+    Set<int>? initialSearchResultLines,
+    List<String>? commentators,
+    bool openLeftPane = false,
+    bool? splitedView,
+    bool? showPageShapeView,
+    bool isPinned = false,
+    String? dedupeKey,
+    String? pinpointHighlight,
+    int? pinpointHighlightSectionIndex,
+    int? linkSelectedLine,
+    String? markerReference,
+    Object? navigationHistory,
+    Map<String, dynamic>? bookSplitRecovery,
+    @visibleForTesting TextBookBloc? blocOverride,
+  }) {
+    final original = <String, dynamic>{
+      'book': book.toJson(),
+      'initalIndex': index,
+      'readingAnchor': initialReadingAnchor?.toJson(),
+      'highlightRange': highlightRange?.toJson(),
+      'permanentHighlightLine': permanentHighlightLine,
+      'initialSearchResultLines': initialSearchResultLines?.toList(),
+      'pinpointHighlight': pinpointHighlight,
+      'pinpointHighlightSectionIndex': pinpointHighlightSectionIndex,
+      'linkSelectedLine': linkSelectedLine,
+      'navigationHistory': navigationHistory,
+      periMegadimRecoveryKey: ?bookSplitRecovery,
+    };
+    final location = PeriMegadimLocationRegistry.current.normalize(
+      original,
+      indexKey: 'initalIndex',
+    );
+    final movedBook = location['book'] as Map;
+    final relocated = !identical(location, original);
+    final tab =
+        TextBookTab._(
+            book: relocated
+                ? book.copyWith(
+                    id: movedBook['id'] as int,
+                    title: movedBook['title'] as String,
+                    categoryId: movedBook['categoryId'] as int?,
+                  )
+                : book,
+            index: location['initalIndex'] as int,
+            initialReadingAnchor: relocated
+                ? ReadingAnchor.tryFromJson(location['readingAnchor'])
+                : initialReadingAnchor,
+            searchText: searchText,
+            searchOrigin: searchOrigin,
+            searchTemplate: searchTemplate,
+            highlightText: highlightText,
+            highlightRange: relocated
+                ? TextHighlightRange.tryFromJson(location['highlightRange'])
+                : highlightRange,
+            permanentHighlightLine: location['permanentHighlightLine'] as int?,
+            searchOptions: searchOptions,
+            alternativeWords: alternativeWords,
+            spacingValues: spacingValues,
+            searchMode: searchMode,
+            searchDistance: searchDistance,
+            matchPolicy: matchPolicy,
+            initialSearchResultLines: relocated
+                ? (location['initialSearchResultLines'] as List?)
+                      ?.whereType<int>()
+                      .toSet()
+                : initialSearchResultLines,
+            commentators: commentators,
+            openLeftPane: openLeftPane,
+            splitedView: splitedView,
+            showPageShapeView: showPageShapeView,
+            isPinned: isPinned,
+            dedupeKey: dedupeKey,
+            pinpointHighlight: location['pinpointHighlight'] as String?,
+            pinpointHighlightSectionIndex:
+                location['pinpointHighlightSectionIndex'] as int?,
+            linkSelectedLine: location['linkSelectedLine'] as int?,
+            markerReference: markerReference,
+            blocOverride: blocOverride,
+          )
+          .._bookSplitRecovery =
+              location[periMegadimRecoveryKey] as Map<String, dynamic>?;
+    tab.lines.restoreHistory(location['navigationHistory']);
+    return tab;
+  }
+
+  TextBookTab._({
     required TextBook book,
     required int index,
     ReadingAnchor? initialReadingAnchor,
@@ -408,8 +515,11 @@ class TextBookTab extends OpenedTab {
       searchMode: searchState.searchMode,
       searchDistance: searchState.searchDistance,
       matchPolicy: searchState.matchPolicy,
+      navigationHistory: json['navigationHistory'],
+      bookSplitRecovery: json[periMegadimRecoveryKey] is Map
+          ? Map<String, dynamic>.from(json[periMegadimRecoveryKey] as Map)
+          : null,
     )..historySlot = json['historySlot'] as String?;
-    tab.lines.restoreHistory(json['navigationHistory']);
     return tab;
   }
 
@@ -423,6 +533,7 @@ class TextReadingSnapshot {
     final state = tab.blocState;
     _book = tab.book;
     _persistedBook = state is TextBookLoaded ? state.book : tab.book;
+    _bookSplitRecovery = tab.bookSplitRecovery;
     _title = tab.title;
     _readingAnchor = tab.lines.captureAnchor();
     _navigationHistory = tab.lines.historyToJson();
@@ -525,6 +636,7 @@ class TextReadingSnapshot {
 
   late final TextBook _book;
   late final TextBook _persistedBook;
+  Map<String, dynamic>? _bookSplitRecovery;
   late final String _title;
   late final int _index;
   late final ReadingAnchor? _readingAnchor;
@@ -576,8 +688,9 @@ class TextReadingSnapshot {
       showPageShapeView: _pageShapeView,
       isPinned: _isPinned,
       dedupeKey: _dedupeKey,
+      navigationHistory: _navigationHistory,
+      bookSplitRecovery: _bookSplitRecovery,
     )..historySlot = _historySlot;
-    tab.lines.restoreHistory(_navigationHistory);
     return tab;
   }
 
@@ -596,6 +709,7 @@ class TextReadingSnapshot {
     'type': 'TextBookTab',
     'historySlot': ?_historySlot,
     'navigationHistory': ?_navigationHistory,
+    periMegadimRecoveryKey: ?_bookSplitRecovery,
     if (_highlightText.isNotEmpty) 'highlightText': _highlightText,
     if (_highlightRange != null) 'highlightRange': _highlightRange!.toJson(),
     'permanentHighlightLine': ?_permanentHighlightLine,

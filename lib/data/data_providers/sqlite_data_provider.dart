@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart'
     show ValueListenable, ValueNotifier, debugPrint, visibleForTesting;
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
 import 'package:otzaria/data/data_providers/book_database_resolver.dart';
+import 'package:otzaria/data/repository/peri_megadim_location_registry.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/data/data_providers/book_text_reader.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
@@ -137,6 +139,17 @@ class SqliteDataProvider {
       }
       _repository = SeforimRepository(database);
       await _repository.ensureInitialized();
+      // Saved book/index locations must be resolved before tabs or listeners see
+      // the new catalog. This reads only the one versioned split, if present.
+      try {
+        PeriMegadimLocationRegistry.current =
+            PeriMegadimLocationRegistry.fromDatabase(await database.database);
+      } catch (_) {
+        PeriMegadimLocationRegistry.current =
+            const PeriMegadimLocationRegistry.empty();
+        database.close();
+        rethrow;
+      }
       _isInitialized = true;
       _canReopenAfterClose = true;
       DbReadWorker.allowReopen();
@@ -208,6 +221,8 @@ class SqliteDataProvider {
   Future<void> _dispose({required bool waitForWorker}) async {
     // אחרי החלפת ספרייה החסימה נבדקת מחדש רק בפתיחה הבאה.
     _unsupportedDbSchemaVersion = null;
+    PeriMegadimLocationRegistry.current =
+        const PeriMegadimLocationRegistry.empty();
     if (_isInitialized) {
       _repository.database.close();
       _isInitialized = false;

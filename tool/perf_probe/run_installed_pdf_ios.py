@@ -109,6 +109,28 @@ def cleanup_simulator(receipt):
     receipt["cleanup"] = "deletedOwnedSimulator"
 
 
+DRIVER_TIMEOUT_LOG_BYTES = 16 * 1024
+
+
+def print_timeout_log_tail(path):
+    """Expose partial driver output without replacing its timeout failure."""
+    try:
+        with path.open("rb") as log:
+            log.seek(0, os.SEEK_END)
+            size = log.tell()
+            log.seek(max(0, size - DRIVER_TIMEOUT_LOG_BYTES))
+            tail = log.read(DRIVER_TIMEOUT_LOG_BYTES).decode("utf-8", errors="replace")
+        # JSON keeps untrusted driver output on one line, including CI commands.
+        print("IOS PDF DRIVER TIMEOUT LOG: " + json.dumps({
+            "path": path.name,
+            "truncated": size > DRIVER_TIMEOUT_LOG_BYTES,
+            "tail": tail,
+        }, ensure_ascii=True), file=sys.stderr, flush=True)
+    except (OSError, UnicodeError, ValueError):
+        # Diagnostics are best effort; the caller re-raises the original timeout.
+        return
+
+
 def run_driver(root, receipt, commit):
     environment = {**os.environ, "INSTALLED_PROBE_REPORTS": str(root / "host")}
     args = ["flutter", "drive", "--verbose", "--debug", "-d", receipt["udid"], "--no-dds", "--no-pub",
@@ -120,9 +142,13 @@ def run_driver(root, receipt, commit):
             "--dart-define=INSTALLED_PDF_IOS_CAMPAIGN=" + receipt["campaign"]]
     save(root / "driver-command.json", args)
     print("Running actual iOS PDF app on", receipt["udid"], flush=True)
-    with (root / "run.log").open("w", encoding="utf-8") as log:
-        result = subprocess.run(args, stdout=log, stderr=subprocess.STDOUT, env=environment,
-                                text=True, timeout=35 * 60, check=False)
+    try:
+        with (root / "run.log").open("w", encoding="utf-8") as log:
+            result = subprocess.run(args, stdout=log, stderr=subprocess.STDOUT, env=environment,
+                                    text=True, timeout=35 * 60, check=False)
+    except subprocess.TimeoutExpired:
+        print_timeout_log_tail(root / "run.log")
+        raise
     print("\n".join((root / "run.log").read_text(encoding="utf-8").splitlines()[-100:]), flush=True)
     return result.returncode
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:path/path.dart' as p;
 import 'package:otzaria/core/user_state/user_state_slot.dart';
 import 'package:otzaria/core/user_state/window_session_store.dart';
@@ -9,6 +10,7 @@ import 'package:otzaria/tabs/models/combined_tab.dart';
 import 'package:otzaria/tabs/models/commentators_tab.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/data/repository/peri_megadim_location_registry.dart';
 import 'package:otzaria/utils/file/hive_utils.dart';
 import 'package:flutter/foundation.dart';
 
@@ -181,7 +183,9 @@ class TabsRepository {
   ];
 
   static bool _hasRenamedTextBook(OpenedTab tab) => switch (tab) {
-    TextBookTab(:final book) => !identical(book.withCatalogTitle(), book),
+    TextBookTab(:final book) =>
+      !identical(book.withCatalogTitle(), book) ||
+          PeriMegadimLocationRegistry.current.needsRefresh(tab.toJson()),
     CommentatorsTab(:final sourceTab) => _hasRenamedTextBook(sourceTab),
     CombinedTab(:final panes) => panes.any(_hasRenamedTextBook),
     _ => false,

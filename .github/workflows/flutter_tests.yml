@@ -193,7 +193,35 @@ jobs:
         continue-on-error: true
         run: dart tool/ui_lint_cli.dart --format=github
 
-      # בדיקות ה־CI: analyze + test (פורמט נבדק locally ב־lint).
+      - name: Check changed Dart formatting
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::Missing or invalid pull request base SHA'
+            exit 1
+          fi
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          format_file_list=$(mktemp)
+          trap 'rm -f "$format_file_list"' EXIT
+          # A failed diff must fail the step, rather than yield an empty list.
+          git diff --name-only -z --diff-filter=ACMRT "$BASE_SHA" HEAD -- \
+            '*.dart' ':!packages/super_native_extensions/**' > "$format_file_list"
+          mapfile -d '' changed < "$format_file_list"
+          if [ "${#changed[@]}" -eq 0 ]; then
+            echo 'No changed Dart files to format.'
+            exit 0
+          fi
+          format_paths=()
+          for path in "${changed[@]}"; do
+            format_paths+=("./$path")
+          done
+          dart format "${format_paths[@]}"
+          git --literal-pathspecs diff --exit-code -- "${changed[@]}"
+
       - name: Analyze
         run: flutter analyze
 

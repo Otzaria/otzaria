@@ -506,6 +506,7 @@ class RunnerTests(unittest.TestCase):
                 self.assertEqual(argv[argv.index("--flavor") + 1], "direct")
                 self.assertEqual(kwargs["env"]["ORG_GRADLE_PROJECT_otzariaInstalledProbe"], "true")
                 self.assertNotIn("ORG_GRADLE_PROJECT_otzariaStartupProbe", kwargs["env"])
+                self.assertIs(kwargs["build_stderr_tail"], True)
                 apk.write_bytes(payload)
             elif argv == ["git", "rev-parse", "HEAD"]:
                 out = COMMIT.encode()
@@ -547,6 +548,70 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(stale.read_bytes(), b"stale unflavored APK")
         install.assert_called_once_with(apk)
 
+    def test_failed_apk_build_emits_only_bounded_stderr_tail_and_keeps_full_receipt(self):
+        payload = b"discarded prefix\n" + b"x" * probe.BUILD_STDERR_TAIL_LIMIT + b"\ninvalid:\xff\nGradle failed\n"
+        program = f"import sys; sys.stderr.buffer.write({payload!r}); sys.exit(23)"
+        diagnostics = io.StringIO()
+        with redirect_stderr(diagnostics), self.assertRaisesRegex(RuntimeError, r"failed \(23\)") as caught:
+            self.runner.command([sys.executable, "-c", program], capture=False, build_stderr_tail=True)
+        record = self.runner.commands[-1]
+        self.assertEqual(record["exitCode"], 23)
+        self.assertIn(record["stderr"], str(caught.exception))
+        self.assertEqual((self.runner.output / record["stderr"]).read_bytes(), payload)
+        diagnostic = json.loads(diagnostics.getvalue())
+        self.assertEqual(diagnostic, {
+            "type": "installedPluginApkBuildStderr", "command": record["number"],
+            "stderr": record["stderr"], "truncated": True,
+            "tail": payload[-probe.BUILD_STDERR_TAIL_LIMIT:].decode("utf-8", errors="replace"),
+        })
+        self.assertNotIn("discarded prefix", diagnostics.getvalue())
+        receipt = json.loads((self.runner.output / "commands.jsonl").read_text().splitlines()[-1])
+        self.assertEqual(receipt["exitCode"], 23)
+        self.assertEqual(receipt["stderr"], record["stderr"])
+
+    def test_successful_build_and_other_failed_commands_do_not_emit_diagnostics(self):
+        for exit_code, enabled in ((0, True), (23, False)):
+            with self.subTest(exit_code=exit_code, enabled=enabled):
+                program = f'import sys; print("retained stderr", file=sys.stderr); sys.exit({exit_code})'
+                diagnostics = io.StringIO()
+                with redirect_stderr(diagnostics):
+                    if exit_code:
+                        with self.assertRaisesRegex(RuntimeError, r"failed \(23\)"):
+                            self.runner.command([sys.executable, "-c", program])
+                    else:
+                        result = self.runner.command([sys.executable, "-c", program], build_stderr_tail=enabled)
+                        self.assertEqual(result.returncode, 0)
+                self.assertEqual(diagnostics.getvalue(), "")
+                record = self.runner.commands[-1]
+                self.assertEqual((self.runner.output / record["stderr"]).read_text(), "retained stderr\n")
+
+    def test_failed_build_diagnostic_read_error_preserves_the_command_error(self):
+        original_open = Path.open
+
+        def open_file(path, mode="r", *args, **kwargs):
+            if mode == "rb" and path.suffix == ".stderr":
+                raise OSError("controlled diagnostic read failure")
+            return original_open(path, mode, *args, **kwargs)
+
+        diagnostics = io.StringIO()
+        with patch.object(Path, "open", open_file), redirect_stderr(diagnostics), \
+                self.assertRaisesRegex(RuntimeError, r"failed \(23\)"):
+            self.runner.command([sys.executable, "-c", "import sys; sys.exit(23)"], build_stderr_tail=True)
+        self.assertEqual(diagnostics.getvalue(), "")
+        record = self.runner.commands[-1]
+        self.assertEqual(record["exitCode"], 23)
+        self.assertIn("controlled diagnostic read failure", record["stderrDiagnosticError"])
+
+    def test_failed_build_diagnostic_write_error_preserves_the_command_error(self):
+        class BrokenStderr(io.StringIO):
+            def write(self, value):
+                raise OSError("controlled diagnostic write failure")
+
+        with redirect_stderr(BrokenStderr()), self.assertRaisesRegex(RuntimeError, r"failed \(23\)"):
+            self.runner.command([sys.executable, "-c", "import sys; sys.exit(23)"], build_stderr_tail=True)
+        record = self.runner.commands[-1]
+        self.assertEqual(record["exitCode"], 23)
+        self.assertIn("controlled diagnostic write failure", record["stderrDiagnosticError"])
 
     def event_stream(self, *, close_error=False, changed_after_receipt=False):
         runner, directory = self.runner, self.directory
