@@ -1,0 +1,87 @@
+No Visual Studio installation found with the requested Microsoft.VisualStudio.Component.VC.Tools.x86.x64 component.
+
+00:00 +0: loading /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart
+00:00 +0: /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart: an unselected paragraph keeps its source and 1-based location
+00:00 +1: /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart: a reverse selection retains both source lines without parsing text
+00:00 +2: /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart: later source mutations cannot alter the captured report
+00:00 +3: /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart: a cleared selection ignores an obsolete selection range
+00:00 +4: /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart: an unknown selection range keeps the clicked paragraph as context
+00:00 +5: /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart: an invalid paragraph cannot produce a report: -1
+00:00 +6: /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart: an invalid paragraph cannot produce a report: 2
+00:00 +7: /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart: an empty reader cannot produce a source snapshot
+00:00 +8: /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart: an obsolete selection is rejected: (first: -1, last: 1)
+00:00 +9: /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart: an obsolete selection is rejected: (first: 0, last: 2)
+00:00 +10: /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart: a personal namespace is not an official source: BookSource(u)
+00:00 +11: /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart: a personal namespace is not an official source: BookSource(d:personal)
+00:00 +12: /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart: a file-backed official-shaped book remains excluded
+00:00 +13: /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart: a remote catalogue entry remains excluded
+00:00 +14: /workspace/scratch/dae21e8d5432/worker-b-6359/test/text_book/models/link_suggestion_report_context_test.dart: (tearDownAll)
+00:00 +14: loading /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart
+00:01 +14: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: a new link suggestion has a frozen source and requires a target: he
+💾 DatabaseLibraryProvider initialized
+✅ Initialized provider: מסד נתונים
+📁 FileSystemLibraryProvider initialized
+✅ Initialized provider: קבצים
+📚 LibraryProviderManager initialized with 2 providers
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:04 +15: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: a new link suggestion has a frozen source and requires a target: en
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:05 +16: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: a source from another provider still sends link suggestions to Otzaria: 8
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:07 +17: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: a source from another provider still sends link suggestions to Otzaria: 9
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:08 +18: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: restoring a suggestion preserves its exact edited form: ספר היעד, סימן ג: ראיה לאותו עניין
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:11 +19: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: restoring a suggestion preserves its exact edited form: 
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:13 +20: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: queueing preserves the proposal purpose and structured source
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:15 +21: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: unmounting during source lookup does not open or save a draft
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:16 +22: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: an obsolete id does not acquire a different structured source
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:18 +23: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: an old reader menu retains its source and selection: pageShape=false
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:20 +24: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: an old reader menu retains its source and selection: pageShape=true
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:21 +25: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: the suggestion form fits 360px at 1.3 scale: he/light
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:23 +26: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: the suggestion form fits 360px at 1.3 scale: he/dark
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:24 +27: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: the suggestion form fits 360px at 1.3 scale: he/white
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:25 +28: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: the suggestion form fits 360px at 1.3 scale: en/light
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:27 +29: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: the suggestion form fits 360px at 1.3 scale: en/dark
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:28 +30: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: the suggestion form fits 360px at 1.3 scale: en/white
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:30 +31: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: visual evidence compares the ordinary and suggestion flows: he
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:33 +32: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: visual evidence compares the ordinary and suggestion flows: en
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:36 +33: /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart: (tearDownAll)
+00:36 +33: All tests passed!

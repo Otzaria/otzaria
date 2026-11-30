@@ -1,0 +1,88 @@
+{
+  "source_commit": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
+  "source_tree": "b409f8f116dbee008194ea2f01eb899cea8c1c92",
+  "fixture_blob": "279e9c555dea5a8813915692217f26455b86843d",
+  "base_commit": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+  "comparison": "Existing ordinary report flow and new link-proposal flow on the same source commit; not a historical before/after comparison.",
+  "renderer": {
+    "platform": "Linux",
+    "tool": "Flutter widget tests",
+    "flutter": "3.47.9",
+    "dart": "3.13.7",
+    "pixelRatio": 1,
+    "ui_fonts": "Roboto with bundled Rubik fallback, matching the existing reporting_visual_qa fixture",
+    "native_manual_interaction": false
+  },
+  "tests": {
+    "command": "flutter test --no-pub --concurrency=1 --reporter expanded test/text_book/models/link_suggestion_report_context_test.dart test/reports/link_suggestion_report_dialog_test.dart",
+    "passed": 33,
+    "model_cases": 14,
+    "ui_cases": 19,
+    "render_cases_included_in_ui": 2,
+    "duration_seconds": 36,
+    "exit_code": 0,
+    "environment": {
+      "OTZARIA_REQUIRE_SEARCH_ENGINE": "1",
+      "CARGO_BUILD_JOBS": "1"
+    },
+    "analyze": "2 files; no issues; 11.1 seconds; exit 0",
+    "format": "2 files, 0 changes; exit 0"
+  },
+  "visual_inspection": {
+    "images_reviewed": 6,
+    "result": "Hebrew and English UI labels render correctly. Wide comparison preserves the same fixture book and source selection. Proposal title, selected source, required target field, and four footer actions are legible. At 360x800 and text scale 1.3 all four footer actions remain within the view.",
+    "scroll_and_focus_evidence": "Both render cases scroll the sender email field into view using ensureVisible, require hitTestable and its full bottom edge above the footer actions, then tap and assert the actual EditableText focus node has focus. No controller assignment is used to establish reachability.",
+    "pixel_identity": "The final fbe921 render output has identical SHA-256 values to all six images inspected on the preceding 1a16 candidate; final JSON metadata records fbe921.",
+    "limitations": "Widget-render inspection is not native manual interaction, OS dialog validation, or proof of the historical pre-change appearance. Rendering evidence covers light theme; existing functional bounds tests cover light/dark/white in both languages."
+  },
+  "images": [
+    {
+      "name": "link-proposal-en-existing-report.png",
+      "bytes": 85463,
+      "sha256": "e058c5a42d5f6ed7552e8bd121e4130339dfc2409cbd18b56bcd865dec73cda2",
+      "width": 1100,
+      "height": 760,
+      "blob": "d613524038577278e015ea915f4fea91a7f73f1d"
+    },
+    {
+      "name": "link-proposal-en-proposed-link-compact.png",
+      "bytes": 67748,
+      "sha256": "b74bd76ba446342fa53a1b11fbe9e7e4bb82532048d087bf3f6544278b4e0b84",
+      "width": 360,
+      "height": 800,
+      "blob": "44bd1024a996f52f657f24502d76b8f21b4b121c"
+    },
+    {
+      "name": "link-proposal-en-proposed-link.png",
+      "bytes": 65922,
+      "sha256": "c692c7a4a49290c029451d0885e3ff9678956ce03019c40c7b68130888a478f0",
+      "width": 1100,
+      "height": 760,
+      "blob": "32fac1e212acb06136b119eded72b1ee13194e65"
+    },
+    {
+      "name": "link-proposal-he-existing-report.png",
+      "bytes": 73814,
+      "sha256": "0846f915a59f7380a881e6ec9b8aedc19db83634381270fd82e5840d970e8bc3",
+      "width": 1100,
+      "height": 760,
+      "blob": "1a753b5d0fbef2dc85f59d215216b6e3d0f2cb87"
+    },
+    {
+      "name": "link-proposal-he-proposed-link-compact.png",
+      "bytes": 55647,
+      "sha256": "a3bd6fd67aebd3d4637aa629fdf7710271591181bc5d979e1a4cb4612e53bf42",
+      "width": 360,
+      "height": 800,
+      "blob": "f37ac6d093728213ddf9794b5df7b4b775451cb6"
+    },
+    {
+      "name": "link-proposal-he-proposed-link.png",
+      "bytes": 53607,
+      "sha256": "b111292fe69a9ab6f2ad4a97f17fe1865a38225dd2ee0c0e543839da12c8fb57",
+      "width": 1100,
+      "height": 760,
+      "blob": "77ee8d47e77d20a535d5198b115e878d98a57cdf"
+    }
+  ]
+}
