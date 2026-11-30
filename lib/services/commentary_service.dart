@@ -5,6 +5,7 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
+
 import 'dart:isolate';
 
 /// מייצג קבוצת קטעי פירוש רצופים מאותו ספר
@@ -390,9 +391,31 @@ class CommentaryService {
       for (final title in present) title: _notesBaseInSet(title, present),
     };
 
+    // ציטוט מעוגן קודם רק בספר שבו הפניה כללית (טווח בלי עוגן) מכסה אותו;
+    // בשאר הספרים זוגות OTHER+LINKER לאותו קטע נשארים בסדר הקטעים.
+    final anchoredFirst = <String>{
+      for (final general in links)
+        if (general.index2End case final end?
+            when rangeAnchorSpans(general).isEmpty &&
+                links.any(
+                  (link) =>
+                      link.path2 == general.path2 &&
+                      link.index2 >= general.index2 &&
+                      link.index2 <= end &&
+                      rangeAnchorSpans(link).isNotEmpty,
+                ))
+          titlesByPath[general.path2]!,
+    };
     final sorted = List<Link>.from(links);
     sorted.sort(
-      (a, b) => _compareLinksByEra(a, b, titlesByPath, eraMap, baseByTitle),
+      (a, b) => _compareLinksByEra(
+        a,
+        b,
+        titlesByPath,
+        eraMap,
+        baseByTitle,
+        anchoredFirst,
+      ),
     );
     return sorted;
   }
@@ -405,6 +428,7 @@ class CommentaryService {
     Map<String, String> titlesByPath,
     Map<String, CommentaryEra> eraMap,
     Map<String, String?> baseByTitle,
+    Set<String> anchoredFirst,
   ) {
     final baseA = LinkTypes.normalize(a.connectionType) == LinkTypes.source;
     final baseB = LinkTypes.normalize(b.connectionType) == LinkTypes.source;
@@ -438,8 +462,10 @@ class CommentaryService {
     if (titleCompare != 0) return titleCompare;
 
     // באותו ספר - ציטוט מעוגן (למשל סעיף) לפני הפניה כללית, ואז סדר הקטעים
-    final rangeA = rangeAnchorSpans(a).isNotEmpty;
-    if (rangeA != rangeAnchorSpans(b).isNotEmpty) return rangeA ? -1 : 1;
+    if (anchoredFirst.contains(titleA)) {
+      final rangeA = rangeAnchorSpans(a).isNotEmpty;
+      if (rangeA != rangeAnchorSpans(b).isNotEmpty) return rangeA ? -1 : 1;
+    }
     return a.index2.compareTo(b.index2);
   }
 
