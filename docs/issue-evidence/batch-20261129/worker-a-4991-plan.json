@@ -10,7 +10,20 @@
     "base": "5e1945856c573989fecde0838367214ef699d98e",
     "branch": "codex/wip-4991-peri-megadim-split",
     "wipCommit": "0a908f35586aa40f2d0f220bbea16b05f11e90bd",
-    "state": "unwired helper only; not compiled, executed or peer-reviewed; no PR"
+    "state": "unwired helper only; not compiled, executed or peer-reviewed; no PR",
+    "head": "20f9f96593a232f4938b751c6212790419194c1f",
+    "pr": null,
+    "validation": {
+      "local": {
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "jvm": "25",
+        "gradle": "9.8.0"
+      },
+      "evidence": "docs/issue-evidence/batch-20261129/worker-a-4991-local-validation.json"
+    }
   },
   "source": {
     "title": "Peri Megadim on Orach Chayim",
@@ -93,5 +106,27 @@
     "source": "root inspected all four Seforim PRs #169/#168/#105/#100",
     "result": "No overlap in GenerateSefariaSqlite.kt or the new SefariaPeriMegadimSplit/Tests filenames",
     "limit": "File-level only; no merge-tree or runtime claim"
+  },
+  "application": {
+    "head": "c30830180e520984f4fc92e54d16ba63f19d95b6",
+    "branch": "codex/wip-4991-saved-locations",
+    "pr": null,
+    "localTests": {
+      "new": 35,
+      "existing": 15,
+      "passed": 50
+    },
+    "analyze": "10 files clean",
+    "reviews": {
+      "worker_b": "clean integration/factory/snapshot/Bookmark/TabsRepository",
+      "worker_c": "clean registry and provider lifecycle; canonical recovery index verified"
+    },
+    "pending": "Two Bookmark-to-Tab rollback controls added after this tested head, not executed yet."
+  },
+  "fordb": {
+    "base": "408615fd71142365700f785f20d05b16fdc09552",
+    "state": "contract_design_in_progress",
+    "finding": "book_info, metadata description and strict book_move refer to the combined source title. Changing only data names would fail the last-released-DB gate; changing only the generator would drop/fail these rows.",
+    "candidate": "Resolve exact old ForDB source rows through verified split metadata only, while explicit new-title rows win; no workflow or validator weakening."
   }
 }
