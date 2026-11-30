@@ -10,9 +10,8 @@ class SharedWorkspaceCatalog {
   SharedWorkspaceCatalog({
     required this.identity,
     required Iterable<Book> books,
-    required bool Function() isCurrent,
-  }) : books = List.unmodifiable(books),
-       _isCurrent = isCurrent;
+    required this._isCurrent,
+  }) : books = List.unmodifiable(books);
 
   final Object identity;
   final List<Book> books;
