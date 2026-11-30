@@ -3979,11 +3979,11 @@
           "head_sha": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
           "url": "https://api.github.com/repos/Otzaria/otzaria/actions/jobs/141638628995",
           "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46355357133/job/141638628995",
-          "status": "in_progress",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "created_at": "2026-11-30T04:48:07Z",
           "started_at": "2026-11-30T04:49:13Z",
-          "completed_at": null,
+          "completed_at": "2026-11-30T05:01:38Z",
           "name": "Build (Windows)",
           "steps": [
             {
@@ -4068,67 +4068,75 @@
             },
             {
               "name": "Build Windows (debug)",
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "success",
               "number": 11,
               "started_at": "2026-11-30T04:55:10Z",
-              "completed_at": null
+              "completed_at": "2026-11-30T04:58:50Z"
             },
             {
               "name": "Engine SQLite integration test (Windows)",
-              "status": "pending",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "success",
               "number": 12,
-              "started_at": null,
-              "completed_at": null
+              "started_at": "2026-11-30T04:58:50Z",
+              "completed_at": "2026-11-30T04:59:43Z"
             },
             {
               "name": "Native report clipboard and keyboard (Windows)",
-              "status": "pending",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "success",
               "number": 13,
-              "started_at": null,
-              "completed_at": null
+              "started_at": "2026-11-30T04:59:43Z",
+              "completed_at": "2026-11-30T05:00:38Z"
             },
             {
               "name": "Upload native clipboard evidence",
-              "status": "pending",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "success",
               "number": 14,
-              "started_at": null,
-              "completed_at": null
+              "started_at": "2026-11-30T05:00:38Z",
+              "completed_at": "2026-11-30T05:00:39Z"
             },
             {
               "name": "Multiview smoke (Windows)",
-              "status": "pending",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "success",
               "number": 15,
-              "started_at": null,
-              "completed_at": null
+              "started_at": "2026-11-30T05:00:39Z",
+              "completed_at": "2026-11-30T05:01:35Z"
             },
             {
               "name": "Upload build logs on failure",
-              "status": "pending",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "skipped",
               "number": 16,
-              "started_at": null,
-              "completed_at": null
+              "started_at": "2026-11-30T05:01:35Z",
+              "completed_at": "2026-11-30T05:01:35Z"
             },
             {
               "name": "Post Setup Flutter",
-              "status": "pending",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "success",
               "number": 31,
-              "started_at": null,
-              "completed_at": null
+              "started_at": "2026-11-30T05:01:35Z",
+              "completed_at": "2026-11-30T05:01:35Z"
             },
             {
               "name": "Post Checkout code",
-              "status": "pending",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "success",
               "number": 32,
-              "started_at": null,
-              "completed_at": null
+              "started_at": "2026-11-30T05:01:35Z",
+              "completed_at": "2026-11-30T05:01:36Z"
+            },
+            {
+              "name": "Complete job",
+              "status": "completed",
+              "conclusion": "success",
+              "number": 33,
+              "started_at": "2026-11-30T05:01:36Z",
+              "completed_at": "2026-11-30T05:01:37Z"
             }
           ],
           "check_run_url": "https://api.github.com/repos/Otzaria/otzaria/check-runs/141638628995",
@@ -5386,7 +5394,9 @@
       },
       "featureCases": "39 repository +20 UI: awaiting current-head shard logs; historical evidence remains separate",
       "ready": false
-    }
+    },
+    "jobsObservedAt": "2026-11-30T05:02:41Z",
+    "workflowSnapshotObservedAt": "2026-11-30T04:55:33Z"
   },
   "find_ref_disclosure": {
     "job": 141630649425,
@@ -5419,11 +5429,11 @@
     "findRefRetried": true,
     "isolatedFollowup": {
       "pr": 6388,
-      "head": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
+      "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
       "branch": "codex/ci-find-ref-catalog-deadline-20261130",
       "state": "Draft/run-ci",
       "doesNotChange6385": true
     }
   },
-  "checkpoint_at": "2026-11-30 04:59:57 UTC"
+  "checkpoint_at": "2026-11-30 05:03:20 UTC"
 }

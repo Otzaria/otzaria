@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-30 04:59:57 UTC",
+  "updatedAt": "2026-11-30 05:03:20 UTC",
   "pullRequest": 6388,
   "url": "https://github.com/Otzaria/otzaria/pull/6388",
   "state": "Draft; actual CI pending",
-  "head": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
-  "tree": "6aa4a620079f3ee10a0f8ec07c6653dd44f11876",
+  "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+  "tree": "063fdee575de3788980ecf3c9036fe988614c2fb",
   "branch": "codex/ci-find-ref-catalog-deadline-20261130",
   "parent": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
   "dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -19,8 +19,10 @@
     "testCountUnchanged": true,
     "productionChange": false,
     "timeoutChange": false,
-    "workflowChange": false,
-    "changeTo6385": false
+    "workflowChange": true,
+    "changeTo6385": false,
+    "workflowChangeDescription": "Include the reviewed canonical changed-Dart format gate, identical workflow blob abd6877eef65b13be9fde0a96585575072bfaa34 from independent support 11d08a56861bf4e3b422f4223354c4b20103bd7b. The FindRef fixture and all 30 previous support blobs are unchanged.",
+    "pathsAgainstDev": 32
   },
   "originalFailure": {
     "pr": 6385,
@@ -46,7 +48,12 @@
       "real parent timer and callback retained",
       "isActive and cancellation before callback",
       "one expiration; no index; recovery outside zone"
-    ]
+    ],
+    "formatSupportIdentity": {
+      "agent": "worker_c",
+      "result": "exact two parents; only the canonical workflow changed relative to a196; fixture preserved",
+      "run": false
+    }
   },
   "sdkSource": "https://github.com/dart-lang/sdk/blob/3.13.7/sdk/lib/async/timer.dart",
   "preflight": {
@@ -208,12 +215,197 @@
         "sha": "eb3407b91745f019cbd9148d051db28aca9133fd",
         "parent": "eb3407b91745f019cbd9148d051db28aca9133fd"
       }
-    ]
+    ],
+    "formatSupport": {
+      "commit": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
+      "parents": [
+        "2ccbbd870a5a5a77a1e7dd8e692412b60d3a935a"
+      ],
+      "actualMergeDelta": [
+        {
+          "path": ".github/workflows/flutter_tests.yml",
+          "sha": "abd6877eef65b13be9fde0a96585575072bfaa34"
+        }
+      ],
+      "fullTreeChecks": {
+        "truncated": false,
+        "oldSupportsVerified": 30,
+        "fixture": "158ba619bdddb8d7cb2ac1460e0fa63865689e24",
+        "workflow": "abd6877eef65b13be9fde0a96585575072bfaa34"
+      },
+      "refUpdate": "successful compare-and-swap from a196"
+    }
   },
   "execution": {
     "local": "not run: executor unavailable since approximately 03:16 UTC; no repeated capability probe",
     "actualCurrentHeadTests": "pending",
     "initialWorkflowSnapshot": [
+      {
+        "id": 46356907985,
+        "name": "Signing Real Artifacts Smoke",
+        "status": "queued",
+        "conclusion": null,
+        "attempt": 1
+      },
+      {
+        "id": 46356908026,
+        "name": "Goldens Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46356908136,
+        "name": "Apple native smoke (WebView and installed PDF)",
+        "status": "queued",
+        "conclusion": null,
+        "attempt": 1
+      },
+      {
+        "id": 46356908083,
+        "name": "Signing Guard",
+        "status": "queued",
+        "conclusion": null,
+        "attempt": 1
+      },
+      {
+        "id": 46356908108,
+        "name": "UI Baseline Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46356908042,
+        "name": "Installed plugin Android lifecycle and PDF runtime",
+        "status": "queued",
+        "conclusion": null,
+        "attempt": 1
+      },
+      {
+        "id": 46356908025,
+        "name": "Flutter Tests",
+        "status": "queued",
+        "conclusion": null,
+        "attempt": 1
+      },
+      {
+        "id": 46356908031,
+        "name": "Lockfile Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46356908078,
+        "name": "Installed plugin resource scenario",
+        "status": "queued",
+        "conclusion": null,
+        "attempt": 1
+      },
+      {
+        "id": 46356908148,
+        "name": "Signing Native Smoke",
+        "status": "queued",
+        "conclusion": null,
+        "attempt": 1
+      },
+      {
+        "id": 46356908089,
+        "name": "Performance probe tools",
+        "status": "queued",
+        "conclusion": null,
+        "attempt": 1
+      },
+      {
+        "id": 46356908176,
+        "name": "Installed plugin resource scenario (Linux WPE)",
+        "status": "queued",
+        "conclusion": null,
+        "attempt": 1
+      },
+      {
+        "id": 46356903005,
+        "name": "PR labels",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      }
+    ],
+    "automatedRerunAttribution": "not yet inspected on this PR; do not infer test failures from cancelled queued workflows",
+    "observedAt": "2026-11-30T05:02:41Z",
+    "reportingQA": "Not triggered for this scope; no result claimed. The changed-Dart formatter is explicitly included in Flutter CI."
+  },
+  "sourceEvidenceLines": [
+    "2026-11-30T04:29:21.7777026Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: שמות הספרים האישיים מנורמלים פעם אחת בטעינה, לא בכל הקלדה",
+    "2026-11-30T04:29:21.8198207Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן העניינים נבדק בכל הספרים האישיים שהשם שלהם תאם",
+    "2026-11-30T04:29:21.8500341Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: כרך שהשם שלו כיסה יותר מהשאילתה נמצא בין עשרים כרכים",
+    "2026-11-30T04:29:21.9766684Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: מאות ספרים תואמים — חיפוש תוכן העניינים חסום כמו בקטלוג הרשמי",
+    "2026-11-30T04:29:21.9896166Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שאילתה שמופיעה באמצע השם מוצאת את הספר",
+    "2026-11-30T04:29:21.9990508Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי התאמה באמצע השם ממשיכה לתוכן העניינים עם טוקני הקטע",
+    "2026-11-30T04:29:22.0066636Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שגיאת כתיב בשם — התאמה מקורבת",
+    "2026-11-30T04:29:22.0220532Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי התאמה מקורבת של ספר אישי יורדת מתחת להתאמה מילולית",
+    "2026-11-30T04:29:22.0611698Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספר מתאים לתיקייה בשם ספר, אך לא לספר זמנים",
+    "2026-11-30T04:29:22.0616831Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי מילת תיקייה נדרשת במלואה: \"רא\"ש\" אינו תחילית של \"ראשונים\"",
+    "2026-11-30T04:29:22.1002189Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שם תיקייה מקונן: כתיב מלא/חסר, ה\"א לפני ראשי-תיבות ותחילית",
+    "2026-11-30T04:29:22.1662203Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי תחילית אוספת תיקיות שונות בסדר הספרים וללא כפילויות",
+    "2026-11-30T04:29:22.1993779Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספר רשמי קודם לספר אישי כשהרלוונטיות שווה",
+    "2026-11-30T04:29:22.2350397Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספרייה אישית גדולה נבנית ב-isolate עם אותן תוצאות",
+    "2026-11-30T04:29:22.5418822Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker כותרת שנוספה למסד אחרי הטעינה נמצאת",
+    "2026-11-30T04:29:22.6130051Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker 13 ספרים באותו שם — הכותרת שבספר האחרון נמצאת",
+    "2026-11-30T04:29:23.0098261Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker 200 ספרים באותו שם — הכותרת שבספר האחרון נמצאת",
+    "2026-11-30T04:29:23.1866513Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר מתיקייה אישית: הכותרת נפתחת בשורה שלה (#1902)",
+    "2026-11-30T04:29:23.2402216Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר אישי: כותרת מקובץ הכותרות (\"פרשת ויצא\") נמצאת",
+    "2026-11-30T04:29:23.2929580Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר אישי: כותרת פרשה ישנה בלי שורה נפתחת בצאצא הראשון",
+    "2026-11-30T04:29:23.3553651Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר שנוסף למסד אחרי החיפוש הראשון נמצא",
+    "2026-11-30T04:29:23.4023309Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר שנמחק מהמסד אינו מוצע עוד",
+    "2026-11-30T04:29:23.4501508Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker שינוי בזמן שמסד הספרים האישיים סגור נראה בחיפוש הבא",
+    "2026-11-30T04:29:25.5220488Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker כשיש אינדקס, החיפוש אינו ממתין ל-worker עסוק",
+    "2026-11-30T04:29:25.5493264Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker נתיב מוחלט של ספר אישי נשמר בתוצאה (#4183)",
+    "2026-11-30T04:29:25.5697461Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker קטלוג אישי שנקרא מעבר לזמן הקריאה הרגיל נטען (#4183)",
+    "2026-11-30T04:29:25.8724021Z ##[group]❌ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker קריאת קטלוג שחרגה מהזמן אינה משביתה את הספרים האישיים (failed)",
+    "2026-11-30T04:29:25.8819031Z test/find_ref/find_ref_personal_books_test.dart 708:7  main.<fn>.<fn>",
+    "2026-11-30T04:29:25.9027475Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker שינוי שם ספר בין חיבורים נראה בחיפוש הבא",
+    "2026-11-30T04:29:25.9378366Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker חיבור חדש לאותו תוכן אינו בונה את האינדקס מחדש",
+    "2026-11-30T04:29:25.9590483Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: אינדקס שנבנה בזמן שהחיפוש בוטל נשמר לחיפוש הבא",
+    "2026-11-30T04:39:57.4974843Z   /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart",
+    "2026-11-30T04:40:07.1655536Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: שמות הספרים האישיים מנורמלים פעם אחת בטעינה, לא בכל הקלדה",
+    "2026-11-30T04:40:07.1750245Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן העניינים נבדק בכל הספרים האישיים שהשם שלהם תאם",
+    "2026-11-30T04:40:07.1849589Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: כרך שהשם שלו כיסה יותר מהשאילתה נמצא בין עשרים כרכים",
+    "2026-11-30T04:40:07.2463174Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: מאות ספרים תואמים — חיפוש תוכן העניינים חסום כמו בקטלוג הרשמי",
+    "2026-11-30T04:40:07.2550244Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שאילתה שמופיעה באמצע השם מוצאת את הספר",
+    "2026-11-30T04:40:07.2592435Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי התאמה באמצע השם ממשיכה לתוכן העניינים עם טוקני הקטע",
+    "2026-11-30T04:40:07.2636689Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שגיאת כתיב בשם — התאמה מקורבת",
+    "2026-11-30T04:40:07.2686053Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי התאמה מקורבת של ספר אישי יורדת מתחת להתאמה מילולית",
+    "2026-11-30T04:40:07.2748511Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספר מתאים לתיקייה בשם ספר, אך לא לספר זמנים",
+    "2026-11-30T04:40:07.2822705Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי מילת תיקייה נדרשת במלואה: \"רא\"ש\" אינו תחילית של \"ראשונים\"",
+    "2026-11-30T04:40:07.2954993Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שם תיקייה מקונן: כתיב מלא/חסר, ה\"א לפני ראשי-תיבות ותחילית",
+    "2026-11-30T04:40:07.3019785Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי תחילית אוספת תיקיות שונות בסדר הספרים וללא כפילויות",
+    "2026-11-30T04:40:07.3103675Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספר רשמי קודם לספר אישי כשהרלוונטיות שווה",
+    "2026-11-30T04:40:07.3192855Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספרייה אישית גדולה נבנית ב-isolate עם אותן תוצאות",
+    "2026-11-30T04:40:07.4316452Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker כותרת שנוספה למסד אחרי הטעינה נמצאת",
+    "2026-11-30T04:40:07.4782963Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker 13 ספרים באותו שם — הכותרת שבספר האחרון נמצאת",
+    "2026-11-30T04:40:07.7811863Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker 200 ספרים באותו שם — הכותרת שבספר האחרון נמצאת",
+    "2026-11-30T04:40:07.8019012Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר מתיקייה אישית: הכותרת נפתחת בשורה שלה (#1902)",
+    "2026-11-30T04:40:07.8519630Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר אישי: כותרת מקובץ הכותרות (\"פרשת ויצא\") נמצאת",
+    "2026-11-30T04:40:07.9078256Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר אישי: כותרת פרשה ישנה בלי שורה נפתחת בצאצא הראשון",
+    "2026-11-30T04:40:07.9422466Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר שנוסף למסד אחרי החיפוש הראשון נמצא",
+    "2026-11-30T04:40:07.9674015Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר שנמחק מהמסד אינו מוצע עוד",
+    "2026-11-30T04:40:07.9969188Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker שינוי בזמן שמסד הספרים האישיים סגור נראה בחיפוש הבא",
+    "2026-11-30T04:40:10.0330640Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker כשיש אינדקס, החיפוש אינו ממתין ל-worker עסוק",
+    "2026-11-30T04:40:10.0548847Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker נתיב מוחלט של ספר אישי נשמר בתוצאה (#4183)",
+    "2026-11-30T04:40:10.0747575Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker קטלוג אישי שנקרא מעבר לזמן הקריאה הרגיל נטען (#4183)",
+    "2026-11-30T04:40:10.0977162Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker קריאת קטלוג שחרגה מהזמן אינה משביתה את הספרים האישיים",
+    "2026-11-30T04:40:10.1243887Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker שינוי שם ספר בין חיבורים נראה בחיפוש הבא",
+    "2026-11-30T04:40:10.1445672Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker חיבור חדש לאותו תוכן אינו בונה את האינדקס מחדש",
+    "2026-11-30T04:40:10.1557183Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: אינדקס שנבנה בזמן שהחיפוש בוטל נשמר לחיפוש הבא"
+  ],
+  "body": "Refs #6385\n\n## הבעיה והראיה\n\nבדיקת פקיעת הזמן של קטלוג הספרים האישיים הניחה ש־Timer(Duration.zero) יופעל לפני תוצאת ה־worker. הטיימר נוצר רק אחרי הודעת _Started, אך בזמן שה־isolate הראשי מטפל בה ייתכן שכבר ממתינה בתור גם התוצאה. לכן אפס מילישניות אינו מחסום תזמון דטרמיניסטי.\n\nהכשל נצפה ב־#6385 על הראש e4de2acd37d5cca67ac760f6796034876b7b2f43, בריצת Flutter 46352484222, שארד 3/5, [job 141630649425](https://github.com/Otzaria/otzaria/actions/runs/46352484222/job/141630649425). ב־30 בנובמבר 2026, 04:29:25 UTC, הבדיקה ציפתה לרשימה ריקה וקיבלה את כותרת רש״י; ב־04:40:10 אותו מקרה עבר בניסיון החוזר האוטומטי. בקובץ היו 30 מקרים בכל ניסיון. זהו מעקב CI עצמאי; השינוי אינו נכלל בענף #6385.\n\n## השינוי\n\nתיקון FindRef עצמו מוגבל ל־test/find_ref/find_ref_personal_books_test.dart:\n\n- הקריאה הראשונה עטופה ב־Zone מקומי. כל טיימר נוצר ב־parent עם אותו משך ואותו callback; רק הטיימר בעל Duration.zero מקבל מיקרו־משימה שמקדימה את הודעת הפורט הבאה.\n- המיקרו־משימה מפעילה את callback פקיעת הזמן המקורי רק אם הטיימר עדיין פעיל, ומבטלת אותו קודם כדי לשמור על הפעלה יחידה ועל ביטול תקין.\n- הבדיקה דורשת פקיעה אחת, אותה תוצאת fallback ריקה, והיעדר אינדקס שפורסם בעקבות הקריאה שפקעה.\n- לאחר שחזור משך הזמן, החיפוש השני רץ מחוץ ל־Zone ודורש למצוא שוב את הספר. בקרת ההתאוששות נשמרת.\n\nאין שינוי לייצור, למשכי הזמן, לספירת המקרים או לציפיות הקיימות. מנגנון ה־timeout וה־worker האמיתי ממשיכים לפעול.\n\nבנוסף צורף שער formatter כללי ומסוקר מתוך קומיט התמיכה העצמאי 11d08a56861bf4e3b422f4223354c4b20103bd7b. הוא מפעיל את dart format על קובצי Dart שהשתנו ודורש diff ריק, כדי שגם הקובץ הזה ייבדק כאשר סביבת הביצוע המקומית אינה זמינה. קובץ workflow יחיד מועתק בשלמותו; אין ירושה של fixture #6381 או תכונה אחרת. ה־blob של בדיקת FindRef נשמר ללא שינוי.\n\n## סקירה ואימות\n\n- סקירת עמית של גבול ה־Zone, isActive/cancel, callback הייצור וההתאוששות הסתיימה ללא ממצא חוסם.\n- נקרא גם Timer.dart ב־Dart 3.13.7: הבנאי מקשר את ה־callback ל־Zone באמצעות bindCallbackGuarded.\n- אין הרצה מקומית של הדלתה: סביבת הביצוע אינה זמינה מאז 03:16 UTC. אין כאן טענת analyze, formatter או הצלחת בדיקות על הראש החדש.\n- ה־PR נשאר Draft עד מעבר CI על הראש המדויק, כולל כל 30 מקרי הקובץ, שער formatter, Analyze ושאר השערים החלים על השינוי. תוצאות הכשל והניסיון החוזר לעיל הן ראיה היסטורית בלבד.\n\n## בסיס והיקף\n\nראש: de166b77b491d6517e77f4af4e6170e1f8073a3a. עץ: 063fdee575de3788980ecf3c9036fe988614c2fb.\n\nהורים: תיקון ה־fixture המבודד a1969b374550bb3225195a0a1dffb3968e1eaf22 על בסיס התמיכה המצטבר 8b29b295752ca0639e5f4d12cd909e4b2349d879, ושער הפורמט העצמאי 11d08a56861bf4e3b422f4223354c4b20103bd7b. מול a196 השתנה רק .github/workflows/flutter_tests.yml ל־blob abd6877eef65b13be9fde0a96585575072bfaa34. בדיקת FindRef נשארה blob158ba619bdddb8d7cb2ac1460e0fa63865689e24 (+24/−1 לעומת הבסיס).\n\nמול dev678ac7f יש 32 נתיבים: 30 נתיבי התמיכה זהים בדיוק ל־8b29, שער הפורמט זהה בדיוק ל־11d, ועוד הבדיקה הזו. הזהויות אומתו מול עץ GitHub המלא. אין ירושה של תכונת #6158 או תכונה אחרת מהענף שבו התגלה הכשל.\n\nבדיקת בעלות וכיסוי: מפת 129 ה־PRs שנבדקה ב־04:39:24 UTC אינה כוללת PR פתוח שמשנה את קובץ הבדיקה הזה. לפני הפרסום אומתו שוב dev, ראש הענף, דלתת הקומיט והיעדר PR קודם לענף.",
+  "historicalInitialHead": {
+    "head": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
+    "tree": "6aa4a620079f3ee10a0f8ec07c6653dd44f11876",
+    "parent": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+    "initialRuns": [
       {
         "id": 46356550304,
         "name": "Lockfile Guard",
@@ -333,72 +525,10 @@
         "conclusion": null,
         "attempt": 1
       }
-    ],
-    "automatedRerunAttribution": "not yet inspected on this PR; do not infer test failures from cancelled queued workflows"
+    ]
   },
-  "sourceEvidenceLines": [
-    "2026-11-30T04:29:21.7777026Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: שמות הספרים האישיים מנורמלים פעם אחת בטעינה, לא בכל הקלדה",
-    "2026-11-30T04:29:21.8198207Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן העניינים נבדק בכל הספרים האישיים שהשם שלהם תאם",
-    "2026-11-30T04:29:21.8500341Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: כרך שהשם שלו כיסה יותר מהשאילתה נמצא בין עשרים כרכים",
-    "2026-11-30T04:29:21.9766684Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: מאות ספרים תואמים — חיפוש תוכן העניינים חסום כמו בקטלוג הרשמי",
-    "2026-11-30T04:29:21.9896166Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שאילתה שמופיעה באמצע השם מוצאת את הספר",
-    "2026-11-30T04:29:21.9990508Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי התאמה באמצע השם ממשיכה לתוכן העניינים עם טוקני הקטע",
-    "2026-11-30T04:29:22.0066636Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שגיאת כתיב בשם — התאמה מקורבת",
-    "2026-11-30T04:29:22.0220532Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי התאמה מקורבת של ספר אישי יורדת מתחת להתאמה מילולית",
-    "2026-11-30T04:29:22.0611698Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספר מתאים לתיקייה בשם ספר, אך לא לספר זמנים",
-    "2026-11-30T04:29:22.0616831Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי מילת תיקייה נדרשת במלואה: \"רא\"ש\" אינו תחילית של \"ראשונים\"",
-    "2026-11-30T04:29:22.1002189Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שם תיקייה מקונן: כתיב מלא/חסר, ה\"א לפני ראשי-תיבות ותחילית",
-    "2026-11-30T04:29:22.1662203Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי תחילית אוספת תיקיות שונות בסדר הספרים וללא כפילויות",
-    "2026-11-30T04:29:22.1993779Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספר רשמי קודם לספר אישי כשהרלוונטיות שווה",
-    "2026-11-30T04:29:22.2350397Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספרייה אישית גדולה נבנית ב-isolate עם אותן תוצאות",
-    "2026-11-30T04:29:22.5418822Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker כותרת שנוספה למסד אחרי הטעינה נמצאת",
-    "2026-11-30T04:29:22.6130051Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker 13 ספרים באותו שם — הכותרת שבספר האחרון נמצאת",
-    "2026-11-30T04:29:23.0098261Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker 200 ספרים באותו שם — הכותרת שבספר האחרון נמצאת",
-    "2026-11-30T04:29:23.1866513Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר מתיקייה אישית: הכותרת נפתחת בשורה שלה (#1902)",
-    "2026-11-30T04:29:23.2402216Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר אישי: כותרת מקובץ הכותרות (\"פרשת ויצא\") נמצאת",
-    "2026-11-30T04:29:23.2929580Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר אישי: כותרת פרשה ישנה בלי שורה נפתחת בצאצא הראשון",
-    "2026-11-30T04:29:23.3553651Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר שנוסף למסד אחרי החיפוש הראשון נמצא",
-    "2026-11-30T04:29:23.4023309Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר שנמחק מהמסד אינו מוצע עוד",
-    "2026-11-30T04:29:23.4501508Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker שינוי בזמן שמסד הספרים האישיים סגור נראה בחיפוש הבא",
-    "2026-11-30T04:29:25.5220488Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker כשיש אינדקס, החיפוש אינו ממתין ל-worker עסוק",
-    "2026-11-30T04:29:25.5493264Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker נתיב מוחלט של ספר אישי נשמר בתוצאה (#4183)",
-    "2026-11-30T04:29:25.5697461Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker קטלוג אישי שנקרא מעבר לזמן הקריאה הרגיל נטען (#4183)",
-    "2026-11-30T04:29:25.8724021Z ##[group]❌ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker קריאת קטלוג שחרגה מהזמן אינה משביתה את הספרים האישיים (failed)",
-    "2026-11-30T04:29:25.8819031Z test/find_ref/find_ref_personal_books_test.dart 708:7  main.<fn>.<fn>",
-    "2026-11-30T04:29:25.9027475Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker שינוי שם ספר בין חיבורים נראה בחיפוש הבא",
-    "2026-11-30T04:29:25.9378366Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker חיבור חדש לאותו תוכן אינו בונה את האינדקס מחדש",
-    "2026-11-30T04:29:25.9590483Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: אינדקס שנבנה בזמן שהחיפוש בוטל נשמר לחיפוש הבא",
-    "2026-11-30T04:39:57.4974843Z   /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart",
-    "2026-11-30T04:40:07.1655536Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: שמות הספרים האישיים מנורמלים פעם אחת בטעינה, לא בכל הקלדה",
-    "2026-11-30T04:40:07.1750245Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן העניינים נבדק בכל הספרים האישיים שהשם שלהם תאם",
-    "2026-11-30T04:40:07.1849589Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: כרך שהשם שלו כיסה יותר מהשאילתה נמצא בין עשרים כרכים",
-    "2026-11-30T04:40:07.2463174Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: מאות ספרים תואמים — חיפוש תוכן העניינים חסום כמו בקטלוג הרשמי",
-    "2026-11-30T04:40:07.2550244Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שאילתה שמופיעה באמצע השם מוצאת את הספר",
-    "2026-11-30T04:40:07.2592435Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי התאמה באמצע השם ממשיכה לתוכן העניינים עם טוקני הקטע",
-    "2026-11-30T04:40:07.2636689Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שגיאת כתיב בשם — התאמה מקורבת",
-    "2026-11-30T04:40:07.2686053Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי התאמה מקורבת של ספר אישי יורדת מתחת להתאמה מילולית",
-    "2026-11-30T04:40:07.2748511Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספר מתאים לתיקייה בשם ספר, אך לא לספר זמנים",
-    "2026-11-30T04:40:07.2822705Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי מילת תיקייה נדרשת במלואה: \"רא\"ש\" אינו תחילית של \"ראשונים\"",
-    "2026-11-30T04:40:07.2954993Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי שם תיקייה מקונן: כתיב מלא/חסר, ה\"א לפני ראשי-תיבות ותחילית",
-    "2026-11-30T04:40:07.3019785Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי תחילית אוספת תיקיות שונות בסדר הספרים וללא כפילויות",
-    "2026-11-30T04:40:07.3103675Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספר רשמי קודם לספר אישי כשהרלוונטיות שווה",
-    "2026-11-30T04:40:07.3192855Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: ספרים אישיים עוברים את מנוע ההתאמה של הקטלוג הרשמי ספרייה אישית גדולה נבנית ב-isolate עם אותן תוצאות",
-    "2026-11-30T04:40:07.4316452Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker כותרת שנוספה למסד אחרי הטעינה נמצאת",
-    "2026-11-30T04:40:07.4782963Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker 13 ספרים באותו שם — הכותרת שבספר האחרון נמצאת",
-    "2026-11-30T04:40:07.7811863Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker 200 ספרים באותו שם — הכותרת שבספר האחרון נמצאת",
-    "2026-11-30T04:40:07.8019012Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר מתיקייה אישית: הכותרת נפתחת בשורה שלה (#1902)",
-    "2026-11-30T04:40:07.8519630Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר אישי: כותרת מקובץ הכותרות (\"פרשת ויצא\") נמצאת",
-    "2026-11-30T04:40:07.9078256Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר אישי: כותרת פרשה ישנה בלי שורה נפתחת בצאצא הראשון",
-    "2026-11-30T04:40:07.9422466Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר שנוסף למסד אחרי החיפוש הראשון נמצא",
-    "2026-11-30T04:40:07.9674015Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker ספר שנמחק מהמסד אינו מוצע עוד",
-    "2026-11-30T04:40:07.9969188Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker שינוי בזמן שמסד הספרים האישיים סגור נראה בחיפוש הבא",
-    "2026-11-30T04:40:10.0330640Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker כשיש אינדקס, החיפוש אינו ממתין ל-worker עסוק",
-    "2026-11-30T04:40:10.0548847Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker נתיב מוחלט של ספר אישי נשמר בתוצאה (#4183)",
-    "2026-11-30T04:40:10.0747575Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker קטלוג אישי שנקרא מעבר לזמן הקריאה הרגיל נטען (#4183)",
-    "2026-11-30T04:40:10.0977162Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker קריאת קטלוג שחרגה מהזמן אינה משביתה את הספרים האישיים",
-    "2026-11-30T04:40:10.1243887Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker שינוי שם ספר בין חיבורים נראה בחיפוש הבא",
-    "2026-11-30T04:40:10.1445672Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: תוכן עניינים של ספר אישי ב-worker חיבור חדש לאותו תוכן אינו בונה את האינדקס מחדש",
-    "2026-11-30T04:40:10.1557183Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/find_ref/find_ref_personal_books_test.dart: אינדקס שנבנה בזמן שהחיפוש בוטל נשמר לחיפוש הבא"
-  ],
-  "body": "Refs #6385\n\n## הבעיה והראיה\n\nבדיקת פקיעת הזמן של קטלוג הספרים האישיים הניחה ש־Timer(Duration.zero) יופעל לפני תוצאת ה־worker. הטיימר נוצר רק אחרי הודעת _Started, אך בזמן שה־isolate הראשי מטפל בה ייתכן שכבר ממתינה בתור גם התוצאה. לכן אפס מילישניות אינו מחסום תזמון דטרמיניסטי.\n\nהכשל נצפה ב־#6385 על הראש e4de2acd37d5cca67ac760f6796034876b7b2f43, בריצת Flutter 46352484222, שארד 3/5, [job 141630649425](https://github.com/Otzaria/otzaria/actions/runs/46352484222/job/141630649425). ב־30 בנובמבר 2026, 04:29:25 UTC, הבדיקה ציפתה לרשימה ריקה וקיבלה את כותרת רש״י; ב־04:40:10 אותו מקרה עבר בניסיון החוזר האוטומטי. בקובץ היו 30 מקרים בכל ניסיון. זהו מעקב CI עצמאי; השינוי אינו נכלל בענף #6385.\n\n## השינוי\n\nרק test/find_ref/find_ref_personal_books_test.dart משתנה מעבר לבסיס התמיכה:\n\n- הקריאה הראשונה עטופה ב־Zone מקומי. כל טיימר נוצר ב־parent עם אותו משך ואותו callback; רק הטיימר בעל Duration.zero מקבל מיקרו־משימה שמקדימה את הודעת הפורט הבאה.\n- המיקרו־משימה מפעילה את callback פקיעת הזמן המקורי רק אם הטיימר עדיין פעיל, ומבטלת אותו קודם כדי לשמור על הפעלה יחידה ועל ביטול תקין.\n- הבדיקה דורשת פקיעה אחת, אותה תוצאת fallback ריקה, והיעדר אינדקס שפורסם בעקבות הקריאה שפקעה.\n- לאחר שחזור משך הזמן, החיפוש השני רץ מחוץ ל־Zone ודורש למצוא שוב את הספר. בקרת ההתאוששות נשמרת.\n\nאין שינוי לייצור, ל־workflow, למשכי הזמן, לספירת המקרים או לציפיות הקיימות. מנגנון ה־timeout וה־worker האמיתי ממשיכים לפעול.\n\n## סקירה ואימות\n\n- סקירת עמית של גבול ה־Zone, isActive/cancel, callback הייצור וההתאוששות הסתיימה ללא ממצא חוסם.\n- נקרא גם Timer.dart ב־Dart 3.13.7: הבנאי מקשר את ה־callback ל־Zone באמצעות bindCallbackGuarded.\n- אין הרצה מקומית של הדלתה: סביבת הביצוע אינה זמינה מאז 03:16 UTC. אין כאן טענת analyze, formatter או הצלחת בדיקות על הראש החדש.\n- ה־PR נשאר Draft עד מעבר CI על הראש המדויק, כולל כל 30 מקרי הקובץ, Analyze, Reporting QA ושאר השערים החלים. תוצאות הכשל והניסיון החוזר לעיל הן ראיה היסטורית בלבד.\n\n## בסיס והיקף\n\nראש: a1969b374550bb3225195a0a1dffb3968e1eaf22. עץ: 6aa4a620079f3ee10a0f8ec07c6653dd44f11876.\n\nהורה: בסיס התמיכה המצטבר 8b29b295752ca0639e5f4d12cd909e4b2349d879. מולו זהו commit אחד וקובץ בדיקה אחד בלבד (+24/−1), blob158ba619bdddb8d7cb2ac1460e0fa63865689e24. מול dev678ac7f יש 31 נתיבים: 30 נתיבי התמיכה זהים בדיוק ל־blobs של ההורה, ועוד הבדיקה הזו. אין ירושה של תכונת #6158 או תכונה אחרת מהענף שבו התגלה הכשל.\n\nבדיקת בעלות וכיסוי: מפת 129 ה־PRs שנבדקה ב־04:39:24 UTC אינה כוללת PR פתוח שמשנה את קובץ הבדיקה הזה. לפני הפרסום אומתו שוב dev, ראש הענף, דלתת הקומיט והיעדר PR קודם לענף."
+  "parents": [
+    "a1969b374550bb3225195a0a1dffb3968e1eaf22",
+    "11d08a56861bf4e3b422f4223354c4b20103bd7b"
+  ]
 }
