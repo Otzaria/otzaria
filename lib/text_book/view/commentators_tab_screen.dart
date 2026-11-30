@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/book_common/view/commentators_tab_top_bar.dart';
@@ -444,9 +445,11 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
   // בלשונית הצדדית שמסך זה בונה בעוד הרשימה מסוננת ברכיב הבן.
   final _typeSelection = CommentaryTypeSelection();
   bool _navPaneOpen = false;
+  bool _navigationFocusRequested = false;
   final _navPeek = NavPanelPeekController();
   // רשימת המפרשים הנבחרים (עצמאית לחלונית זו, מסונכרנת פעם אחת עם מקור הפתיחה)
   List<String>? _selectedCommentatorsOverride;
+  Future<void> _bookSelectionFuture = Future<void>.value();
   final _commentarySearchController = TextEditingController();
   final _searchFocusNode = FocusNode();
   final _tocSearchController = TextEditingController();
@@ -478,6 +481,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
     );
     _navTabController.addListener(() {
       _searchHost.activeTab = _navTabController.index;
+      if (_navTabController.index != 0) _navigationFocusRequested = false;
       if (_navTabController.indexIsChanging) return;
       if (_navTabController.index == _searchTabIndex) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -498,7 +502,7 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
     }
     if (widget.tab.applyBookSelection) {
       widget.tab.applyBookSelection = false;
-      _applyBookSelection(savedCommentators);
+      _bookSelectionFuture = _applyBookSelection(savedCommentators);
     }
     // טעינת הספר והמפרשים ב-BLoC העצמאי
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -804,8 +808,10 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
                             NavSidePanel(
                               isOpen: _navPaneOpen,
                               peek: _navPeek,
-                              onClose: () =>
-                                  setState(() => _navPaneOpen = false),
+                              onClose: () => setState(() {
+                                _navPaneOpen = false;
+                                _navigationFocusRequested = false;
+                              }),
                               alignment: AlignmentDirectional.centerEnd,
                               paneWidth: _kNavPaneWidth,
                               minMainContentWidth: _kNavMinMainContentWidth,
@@ -972,6 +978,15 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
   void _navigateToNextVerse(List<TocEntry> chapters) =>
       _navigateVerse(chapters, forward: true);
 
+  void _openNavigationPane() {
+    if (!mounted) return;
+    setState(() => _navPaneOpen = true);
+    _navigationFocusRequested = true;
+    _navTabController.animateTo(0);
+    _scrollNavToSelectedChapter();
+    _focusNavigationSearch();
+  }
+
   void _openSearchPane() {
     setState(() => _navPaneOpen = true);
     _navTabController.animateTo(_searchTabIndex);
@@ -981,7 +996,10 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
   }
 
   void _toggleNavPane() {
-    setState(() => _navPaneOpen = !_navPaneOpen);
+    setState(() {
+      _navPaneOpen = !_navPaneOpen;
+      if (!_navPaneOpen) _navigationFocusRequested = false;
+    });
     if (_navPaneOpen && _navTabController.index == 0) {
       _scrollNavToSelectedChapter();
       _focusNavigationSearch();
@@ -990,16 +1008,25 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
 
   void _focusNavigationSearch() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted ||
-          !_navPaneOpen ||
+      if (!mounted) return;
+      if (!_navPaneOpen ||
           _navTabController.index != 0 ||
           !TickerMode.valuesOf(context).enabled ||
-          ModalRoute.of(context)?.isCurrent == false ||
-          !NavPanelSearch.isWide(context)) {
+          ModalRoute.of(context)?.isCurrent == false) {
+        _navigationFocusRequested = false;
         return;
       }
       final activePane = context.read<TabsBloc?>()?.state.activePane;
-      if (activePane != null && !identical(activePane, widget.tab)) return;
+      if (activePane != null && !identical(activePane, widget.tab)) {
+        _navigationFocusRequested = false;
+        return;
+      }
+      // TabBarView mounts a distant page during its transition. The listener
+      // retries after animateTo completes, when the search opener is registered.
+      if (_navTabController.indexIsChanging) return;
+      final explicitRequest = _navigationFocusRequested;
+      _navigationFocusRequested = false;
+      if (!explicitRequest && !NavPanelSearch.isWide(context)) return;
       _searchHost.openCollapsibleSearch(0);
     });
   }
@@ -1007,6 +1034,24 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
   void _openCommentatorsSelectionPane() {
     setState(() => _navPaneOpen = true);
     _navTabController.animateTo(_commentatorsTabIndex);
+  }
+
+  Future<void> _sortCommentatorsByEra() async {
+    if (!mounted) return;
+    await _bookSelectionFuture;
+    if (!mounted) return;
+    final state = widget.tab.bloc.state;
+    if (state is! TextBookLoaded) return;
+    final selected =
+        _selectedCommentatorsOverride ??
+        [
+          for (final group in state.commentatorGroups) ...group.commentators,
+        ];
+    final sorted = sortSelectedCommentatorsByEra(
+      selected,
+      state.commentatorGroups,
+    );
+    if (!listEquals(selected, sorted)) _updateSelectedCommentators(sorted);
   }
 
   /// טוען את הבחירה האחרונה של כרטיסיית מפרשים לספר, אלא אם הקורא כבר שינה.
@@ -1128,6 +1173,8 @@ class _CommentatorsTabScreenState extends State<CommentatorsTabScreen>
       ),
       onPrint: () => _commentaryKey.currentState?.printDisplayedCommentaries(),
       onSearch: _openSearchPane,
+      onGoToLocation: _openNavigationPane,
+      onSortCommentatorsByEra: _sortCommentatorsByEra,
       allExpanded: _allExpandedInChild,
       onToggleAllExpanded: () =>
           _commentaryKey.currentState?.toggleAllExpanded(),

@@ -155,6 +155,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
 
   /// האם חלונית הניווט פתוחה בלחיצה (דוחקת את התוכן).
   bool _navPaneOpen = false;
+  bool _navigationFocusRequested = false;
   final _navPeek = NavPanelPeekController();
 
   /// קבוצות המפרשים ללשונית הבחירה (נטענות מתוך links של ה-sourceTab)
@@ -258,6 +259,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
   void _handleTabChanged() {
     if (!mounted) return;
     _searchHost.activeTab = _navTabController.index;
+    if (_navTabController.index != 0) _navigationFocusRequested = false;
     setState(() {});
     if (_navTabController.indexIsChanging) return;
     if (_navTabController.index == _searchTabIndex) {
@@ -389,6 +391,15 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       lines.addAll(_linesForNavItem(i, _kAllPara));
     }
     return lines;
+  }
+
+  void _openNavigationPane() {
+    if (!mounted) return;
+    setState(() => _navPaneOpen = true);
+    _navigationFocusRequested = true;
+    _navTabController.animateTo(0);
+    _scrollNavToSelectedHeading();
+    _focusNavigationSearch();
   }
 
   void _openSearchPanel() {
@@ -756,7 +767,10 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
                 peek: _navPeek,
                 alignment: AlignmentDirectional.centerEnd,
                 paneWidth: _kNavPaneWidth,
-                onClose: () => setState(() => _navPaneOpen = false),
+                onClose: () => setState(() {
+                  _navPaneOpen = false;
+                  _navigationFocusRequested = false;
+                }),
                 paneContent: NavPanelSearchScope(
                   host: _searchHost,
                   child: _buildSidePane(context),
@@ -830,7 +844,10 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
   }
 
   void _toggleNavPane() {
-    setState(() => _navPaneOpen = !_navPaneOpen);
+    setState(() {
+      _navPaneOpen = !_navPaneOpen;
+      if (!_navPaneOpen) _navigationFocusRequested = false;
+    });
     if (_navPaneOpen && _navTabController.index == 0) {
       _scrollNavToSelectedHeading();
       _focusNavigationSearch();
@@ -839,16 +856,25 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
 
   void _focusNavigationSearch() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted ||
-          !_navPaneOpen ||
+      if (!mounted) return;
+      if (!_navPaneOpen ||
           _navTabController.index != 0 ||
           !TickerMode.valuesOf(context).enabled ||
-          ModalRoute.of(context)?.isCurrent == false ||
-          !NavPanelSearch.isWide(context)) {
+          ModalRoute.of(context)?.isCurrent == false) {
+        _navigationFocusRequested = false;
         return;
       }
       final activePane = context.read<TabsBloc?>()?.state.activePane;
-      if (activePane != null && !identical(activePane, widget.tab)) return;
+      if (activePane != null && !identical(activePane, widget.tab)) {
+        _navigationFocusRequested = false;
+        return;
+      }
+      // TabBarView mounts a distant page during its transition. The listener
+      // retries after animateTo completes, when the search opener is registered.
+      if (_navTabController.indexIsChanging) return;
+      final explicitRequest = _navigationFocusRequested;
+      _navigationFocusRequested = false;
+      if (!explicitRequest && !NavPanelSearch.isWide(context)) return;
       _searchHost.openCollapsibleSearch(0);
     });
   }
@@ -990,6 +1016,7 @@ class _PdfCommentatorsTabScreenState extends State<PdfCommentatorsTabScreen>
       ),
       onPrint: () => _panelKey.currentState?.printDisplayedCommentaries(),
       onSearch: _openSearchPanel,
+      onGoToLocation: _openNavigationPane,
       allExpanded: _allExpandedInChild,
       onToggleAllExpanded: () => _panelKey.currentState?.toggleAllExpanded(),
       onAddBookmark: () => _addBookmark(context),
