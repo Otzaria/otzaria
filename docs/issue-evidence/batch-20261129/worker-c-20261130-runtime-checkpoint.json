@@ -1,36 +1,125 @@
 {
   "schema": 1,
   "owner": "worker_c",
-  "as_of": "2026-11-30 01:02:34 UTC",
-  "prior_checkpoint_commit": "5a576cf35330b97ff590626d1a5fa6e138d535dd",
+  "as_of": "2026-11-30 03:22:40 UTC",
+  "prior_checkpoint_commit": "a2f5c02bf337026140ffe4559528dd920e23b3f6",
   "runtime": {
     "flutter": "3.47.9",
     "dart": "3.13.7",
-    "working_executor": true,
-    "shared_flutter_slot": "worker_b/4165; C idle",
+    "working_executor": false,
+    "status": "Executor disconnected at approximately 03:17 UTC. Root confirmed no usable environment; no repeated local probes.",
+    "filesystem_status": "Local source was written successfully before disconnect; its continued availability cannot currently be inspected.",
     "no_native_windows_touch_or_word_proof": true
   },
   "pr6370": {
-    "head": "8e1fe668269131a47ce757f042de58aeb6d5efbf",
-    "tree": "d09f051c530bd72ef979b93d5f51b169518c9749",
-    "state": "open Draft awaiting current-head CI",
+    "head": "e2f4f8871e829a3ab70286c6f4d176fe92589df8",
+    "merge_commit": "fa1006b52a14b6480a2cd84116eaede04c763f56",
+    "state": "open Ready, unmerged; fresh API verified 2026-11-30 03:18-03:22 UTC",
+    "draft": false,
+    "merged": false,
+    "ready_updated_at": "2026-11-30T03:17:48Z",
+    "body_final_section": "אימות סופי על הראש הנוכחי — 30.11",
+    "latest_workflows": {
+      "success": 15,
+      "pending": 0,
+      "failure": 0
+    },
+    "actual_jobs": {
+      "success": 61,
+      "skipped": 3,
+      "total": 64
+    },
+    "feature_current_head": {
+      "linux_cases": 38,
+      "windows_cases": 38,
+      "first_execution": true,
+      "flutter_run": 46338355669,
+      "attempt": 1,
+      "linux_jobs": {
+        "cache_10": 141584744121,
+        "tooltip_21": 141584744145,
+        "strip_7": 141584744077
+      },
+      "windows_job": 141584744102
+    },
+    "unrelated_automatic_retry": {
+      "file": "test/data_providers/books_cache_catalog_seed_test.dart",
+      "job": 141584744074,
+      "first": {
+        "passed": 6809,
+        "failed": 1,
+        "skipped": 31
+      },
+      "error": "Bad state: Future already completed; countReads callback line 135, warmUp-first overlap case",
+      "built_in_retry": {
+        "passed": 8
+      },
+      "manual_rerun": false,
+      "diagnosis_owner": "worker_a"
+    },
     "local": {
       "tests": 213,
       "feature_subset": 38,
-      "existing": 175,
       "full_analyze_seconds": 109.8,
       "final_focused_analyze_seconds": 4.5,
       "formatter_files": 10,
-      "formatter_changes": 0,
-      "log": "worker-c/6370-targeted-tests-final.log"
+      "formatter_changes": 0
     },
-    "scope": "Removed redundant import/formatted, restored collapsed-column theme long-press behavior, aligned meaningful hover/semantics tests, fixed SemanticsHandle ownership",
-    "review": "worker_a clean source review, no peer execution",
-    "limitations": "Local Flutter widget tests with TargetPlatform.windows, not native Windows; before/after visual captures pending"
+    "actual_native": {
+      "apple_run": 46338355516,
+      "attempt": 1,
+      "ios_job": 141584904479,
+      "macos_job": 141584904502,
+      "windows_webview_run": 46338355646,
+      "windows_webview_job": 141584718391,
+      "windows_pdf_profile_job": 141583904580,
+      "windows_pdf_multiwindow_job": 141583904574,
+      "windows_installed_jobs": [
+        141583892570,
+        141583892590
+      ],
+      "wpe_jobs": [
+        141583880244,
+        141583880312
+      ],
+      "android_jobs": [
+        141584702371,
+        141584702378
+      ],
+      "macos_runner_job": 141583882625,
+      "observed_receipt_commit": "fa1006b52a14b6480a2cd84116eaede04c763f56",
+      "owned_teardown": {
+        "windows": 0,
+        "documents": 0,
+        "pending_operations": 0,
+        "indexing_active": false
+      }
+    },
+    "ui": "4 before and 4 after actual ReadingTabStrip/TabTitleTooltip renders with synthetic book contents; not native Windows WebView/PDF hover captures",
+    "integration": {
+      "pr6360": {
+        "head": "0c5adc0c78002828145879ce3ae11582cf0a8a14",
+        "merge_tree": "0a9955b787be8fa234a68eb2ce01544f370facee",
+        "full_merged_tests": 246,
+        "analyze_files": 13,
+        "analyze_seconds": 11.2
+      },
+      "pr5740": {
+        "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+        "focused_tests": 85,
+        "new_controls": 4,
+        "full_merge": false,
+        "unresolved_baseline_conflicts": 25,
+        "patch_scope": "BarButton.isTouch triggerMode only plus four touch/hover controls; unpublished focused overlay"
+      },
+      "evidence_commit": "a2f5c02bf337026140ffe4559528dd920e23b3f6",
+      "evidence_directory": "docs/issue-evidence/batch-20261129/integration/6370/"
+    },
+    "limitations": "iOS diagnostic support improves failure evidence only; later green runs do not establish a root-cause recovery fix. The native platform tests and fixture strip renders are different evidence. No full PR5740 integration claim."
   },
   "pr6361": {
     "head": "850d547d2854160daeffd18b5d1978355a38610c",
-    "state": "open Draft; Apple/Signing Real queued at last read",
+    "state": "open Draft; full CI complete on 850d547d, held by explicit comment 7264522769 until dependency/release order is complete",
     "flutter": {
       "id": 46327341276,
       "head_sha": "850d547d2854160daeffd18b5d1978355a38610c",
@@ -68,30 +157,55 @@
       "run": 46318424675,
       "job": 141525281287,
       "summary": "97 contracts passed; build/install and PID observed; VM service not discovered before unchanged 2100s timeout; cause unproven"
+    },
+    "dependency": {
+      "data_pr": 1821,
+      "data_state": "Ready is not merged or released",
+      "order": "application compatibility must ship before or with renamed catalog"
     }
   },
   "issue3577": {
-    "assignment": "yom-chadash 2026-11-29T23:43:27Z",
-    "state": "local WIP no PR",
-    "base": "3c849814693cf9cbfd321ea4adeb95e2148562db",
-    "patch": "worker-c-3577-wip.patch",
+    "issue": 3577,
+    "pr": 6375,
+    "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+    "state": "open Ready, unmerged; verified 02:55:12 UTC",
     "scope": "Opt-in U+05C7 to U+05B8 on copy only; false default; plain+HTML text nodes; source/display/printing unchanged; copy-as-displayed explicit false",
-    "prepared_cases": 34,
-    "execution": "Not yet run. Direct formatter ran but package configuration absent; package get/analyze/tests still required.",
-    "reviews": {
-      "core": "worker_b clean; includes copies/readers/search",
-      "settings": "requested worker_a; pending"
+    "local": {
+      "passed": 157,
+      "new_cases": 34,
+      "settings_search_rerun": 7,
+      "settings_search_is_subset_of_157": true
     },
-    "next": "offline pub get, formatter with package context, targeted analyze/tests; peer fixture review; fresh ownership/coverage; Draft/actual CI"
+    "current_head_ci": {
+      "flutter_run": 46337191194,
+      "workflow_attempt": 2,
+      "new_cases": 34,
+      "case_first_execution": true,
+      "jobs": [
+        141580551105,
+        141580551170,
+        141580551270,
+        141580551107
+      ]
+    },
+    "all_actual_workflows_success": 14,
+    "expected_skipped_workflows": 1,
+    "apple": {
+      "run": 46337191164,
+      "attempt": 2,
+      "ios_job": 141581489694,
+      "macos_job": 141581489703,
+      "receipt_merge_commit": "30e2bd72a865877f60431041c0f30a4bc6b3d39e"
+    },
+    "limitations": "No claim of reproducing or fixing Word font rendering; copy transformation and settings/UI tested directly."
   },
   "manual_holds": {
     "6334": "Windows 11 protected-text touch and base/integration acceptance; do not infer hardware from widget tests",
     "6348": "Windows drag into Word acceptance required"
   },
   "queue": [
-    "3577",
-    "2737 (refresh ownership/coverage)",
-    "4450 (refresh ownership/coverage)"
+    "2737 active",
+    "fresh prior actionable queue; 4450 owned by Y-PLONI and 4928 external SeforimLibrary169 are not duplicate work"
   ],
   "external_coverage": {
     "4928": "SeforimLibrary PR169 candidate; semantic/product scope still needs checking; no duplicate"
@@ -132,5 +246,298 @@
         "2026-11-30T00:28:18.9920322Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/book_database_resolver_test.dart: BookDatabaseResolver.resolveBookInCandidates responsa title chain (#5950) text aliases do not replace a saved PDF request"
       ]
     }
-  ]
+  ],
+  "issue2737": {
+    "issue": 2737,
+    "url": "https://github.com/Otzaria/otzaria/issues/2737",
+    "assignment": {
+      "account": "yom-chadash",
+      "at": "2026-11-30T02:31:00Z",
+      "fresh_state": "open and assigned to our account at 03:22:40 UTC"
+    },
+    "base": "353f735094d199585ca7b37e251bcbeb161dc7d9",
+    "live_dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "local_checkout": "/workspace/scratch/dae21e8d5432/worker-c/otzaria",
+    "local_branch": "codex/local-2737-mishnah-tracking",
+    "state": "Local uncommitted WIP only. No feature PR. No complete exact source backup is available in this checkpoint.",
+    "recovery_limit": "The current compacted conversation retains design, path inventory, prepared case descriptions and verified base blobs, but none of the 13 edited/new files as complete exact source. Do not present this checkpoint as a recovered patch, code commit, compilation or test result. Recover local files when the executor returns, or explicitly implement a new candidate from the verified base.",
+    "files": [
+      {
+        "path": "lib/settings/services/backup_service.dart",
+        "base_blob": "51264588a30c61503e1739eb47cdbb4bd20b90fa",
+        "status": "modified locally",
+        "modified_blob": null,
+        "exact_modified_content_preserved_here": false
+      },
+      {
+        "path": "lib/tools/shamor_zachor/models/book_model.dart",
+        "base_blob": "f5baabd9d9be0a31109b79b7c8dc9bcc140e4efe",
+        "status": "modified locally",
+        "modified_blob": null,
+        "exact_modified_content_preserved_here": false
+      },
+      {
+        "path": "lib/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart",
+        "base_blob": "9988d7192ccc61aa79a2462ae5899ba7a20861d8",
+        "status": "modified locally",
+        "modified_blob": null,
+        "exact_modified_content_preserved_here": false
+      },
+      {
+        "path": "lib/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart",
+        "base_blob": "6767e488277eb2105b9fb910b29997458a19eb94",
+        "status": "modified locally",
+        "modified_blob": null,
+        "exact_modified_content_preserved_here": false
+      },
+      {
+        "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+        "base_blob": "abd57d71bb845d894b3bc3254cab48e700a11003",
+        "status": "modified locally",
+        "modified_blob": null,
+        "exact_modified_content_preserved_here": false
+      },
+      {
+        "path": "lib/tools/shamor_zachor/services/progress_service.dart",
+        "base_blob": "c7b912dc42555bd85c9c3b1381ce14f207299cbb",
+        "status": "modified locally",
+        "modified_blob": null,
+        "exact_modified_content_preserved_here": false
+      },
+      {
+        "path": "lib/tools/shamor_zachor/services/shamor_zachor_bootstrap_worker.dart",
+        "base_blob": "957fc59577a911b313623440b9e60d4b07ce89fe",
+        "status": "modified locally",
+        "modified_blob": null,
+        "exact_modified_content_preserved_here": false
+      },
+      {
+        "path": "lib/tools/shamor_zachor/widgets/book_card_widget.dart",
+        "base_blob": "701a1bf31fb8466a14cae337156feda73f3683d6",
+        "status": "modified locally",
+        "modified_blob": null,
+        "exact_modified_content_preserved_here": false
+      },
+      {
+        "path": "lib/tools/shamor_zachor/models/mishnah_progress_record.dart",
+        "base_blob": null,
+        "status": "new locally",
+        "modified_blob": null,
+        "exact_modified_content_preserved_here": false
+      },
+      {
+        "path": "lib/tools/shamor_zachor/services/mishnah_tracking_catalog.dart",
+        "base_blob": null,
+        "status": "new locally",
+        "modified_blob": null,
+        "exact_modified_content_preserved_here": false
+      },
+      {
+        "path": "test/shamor_zachor/support/mishnah_tracking_fixture.dart",
+        "base_blob": null,
+        "status": "new locally",
+        "modified_blob": null,
+        "exact_modified_content_preserved_here": false
+      },
+      {
+        "path": "test/shamor_zachor/mishnah_tracking_progress_test.dart",
+        "base_blob": null,
+        "status": "new locally",
+        "modified_blob": null,
+        "exact_modified_content_preserved_here": false
+      },
+      {
+        "path": "test/shamor_zachor/mishnah_tracking_catalog_test.dart",
+        "base_blob": null,
+        "status": "new locally",
+        "modified_blob": null,
+        "exact_modified_content_preserved_here": false
+      }
+    ],
+    "validation": {
+      "production_dart_format_before_later_edits": {
+        "files": 10,
+        "seconds": 0.27
+      },
+      "later_dfs_live_guard_flush_changes_formatted": false,
+      "prepared_progress_cases": 18,
+      "prepared_catalog_cases": 11,
+      "prepared_cases_executed": 0,
+      "analyze": false,
+      "flutter_tests": false,
+      "ui_tests_written": false,
+      "l10n_completed": false,
+      "peer_review": {
+        "record": "worker_b clean static review",
+        "catalog_dfs": "worker_b clean static review",
+        "fixtures": "not yet peer reviewed"
+      },
+      "official_v41_database_available": false,
+      "primary_generator_read": "SefariaBookPayloadReader emits book root h1 plus chapter h2 and leaf heRef 'משנה ברכות, א, א'; SefariaTocInserter preserves nested book-root TOC. This is source inspection, not a v41 DB execution."
+    },
+    "product_contract": {
+      "opt_in": "Per-book optional Mishnah tracking; chapter groups initially collapsed; old chapter tracking remains default",
+      "identity": "Stable official line IDs verified against current book/source/heRef; never reinterpret old numeric indices as Mishnah indices",
+      "migration": "Explicit confirmation fans each marked legacy chapter out to all currently verified Mishnayot in that chapter. Preserve an immutable archive of original marks, completion dates, column dates and last index.",
+      "publisher_or_database": "No generator/data writes; no content parsing heuristic",
+      "unknown_versions": "Preserve unknown versioned records and do not parse their numeric keys as legacy progress",
+      "restore": "Verify each restored ID belongs to the current official book and has the same unit heRef before displaying marks or navigating"
+    },
+    "implemented_local_contracts": {
+      "book_model": "BookSection recursive JSON; optional mishnahSections/source/unitReferences; cached forMishnahTracking projection; progressKey returns stable key only for projected mode. Existing learnable leaf order is DFS.",
+      "catalog": "Official Sefaria/nonpersonal/base book only; flatten TOC leaves in DFS order; query ordered line IDs/index/heRef; strict 3-part Hebrew reference, contiguous chapter Mishnah numbers, positive unique IDs, current chapter range, all chapter leaves covered. Heading lines excluded. Results carry keys mishnah:<id>.",
+      "envelope": {
+        "storage_key": "sz:progress_by_id",
+        "format": "mishnah-v1",
+        "source": "JSON [bookId, Sefaria, bookHeRef]",
+        "fields": [
+          "unitReferences",
+          "progress",
+          "completionDate",
+          "columnCompletionDates",
+          "lastTouchedKey",
+          "legacy"
+        ],
+        "legacy_fields": [
+          "progress",
+          "completionDate",
+          "columnCompletionDates",
+          "lastTouchedIndex"
+        ],
+        "type_validation": "Strict version/source/ID/ref/mark/date validation; deep copied archive",
+        "projection": "Only unchanged current ID+heRef pairs count. Orphan marks are retained in storage without being displayed or retargeted."
+      },
+      "service": "One queued candidate per book. Snapshot current stored before-value and merge only this book into fresh storage. Accept fresh value equal to before or the same candidate for idempotent retry. Install pending before setValue; await Settings.flush; recheck current identity before publishing. Preserve pending through write/flush failures and exact timestamps on retry. Loading existing versioned records flushes before adoption.",
+      "provider": "ensureLoaded idempotent even empty; details-aware progress/last index and summary cache keyed also by BookDetails identity; queue activation and edits; clear retains mode/archive; reject stale chapter callbacks; propagate isCurrent through individual/range/section/select-all edits.",
+      "screen": "Explicit conversion action/confirmation; capture current BookDetails; collapsed chapter groups in new mode; active last unit may open its own chapter; unavailable/unknown records show an error while retaining storage; book cards use projected counts.",
+      "backup": "Whole-book envelopes already merge/import atomically; significant-change comparison unwraps known version progress and does not flatten unknown versions."
+    },
+    "fixture_data": {
+      "progress": {
+        "book_id": 42,
+        "book_ref": "משנה ברכות",
+        "old_chapters": [
+          {
+            "id": 10,
+            "start": 0,
+            "end": 2
+          },
+          {
+            "id": 20,
+            "start": 3,
+            "end": 5
+          }
+        ],
+        "new_line_ids": [
+          101,
+          102,
+          201,
+          202
+        ],
+        "legacy_mark_index": 1,
+        "legacy_columns": [
+          "learn",
+          "review1",
+          "custom"
+        ],
+        "legacy_completion": "2026-10-12T10:11:12.000",
+        "legacy_last_index": 1
+      },
+      "catalog": {
+        "source_id": 2,
+        "source": "Sefaria",
+        "category_id": 3,
+        "book_id": 42,
+        "total_lines": 7,
+        "line_ids_in_index_order": [
+          100,
+          110,
+          101,
+          102,
+          210,
+          201,
+          202
+        ],
+        "headings": [
+          100,
+          110,
+          210
+        ],
+        "toc_root": 30,
+        "toc_chapters": [
+          10,
+          20
+        ],
+        "uses_real_sqlite_and_bootstrap_worker": true
+      }
+    },
+    "prepared_progress_cases": [
+      "legacy unchanged before opt-in",
+      "legacy chapter two maps to IDs201/202, preserving archive/custom marks/dates and last unit",
+      "publication waits for successful flush",
+      "failure before write with idempotent retry and another book's concurrent edit preserved",
+      "failure after write with same-candidate retry",
+      "flush failure with same-candidate retry",
+      "stale legacy chapter callback rejected",
+      "individual/range/chapter edits use stable keys and correct counts",
+      "failed edit remains unpublished and retry preserves its completion time",
+      "clear preserves mode/archive and does not resurrect on reload",
+      "same line ID with different heRef not displayed or navigated",
+      "missing/moved line ID not counted or marked",
+      "catalog change during conversion flush does not publish to stale view",
+      "unknown version with numeric keys is retained and not parsed as legacy",
+      "external record replacement blocks conversion until reload",
+      "backup merge/import preserves entire envelope and archive",
+      "second view cannot publish a versioned record whose flush still fails",
+      "catalog change during edit flush does not publish to stale view"
+    ],
+    "prepared_catalog_cases": [
+      "query-only read returns stable IDs/normalized refs and leaves source/TOC unchanged",
+      "real bootstrap worker hydrates the optional nested catalog",
+      "wrong source rejected",
+      "nonbase book rejected",
+      "unrelated book reference rejected",
+      "noncontiguous Mishnah number rejected",
+      "duplicate reference rejected",
+      "uncovered chapter rejected",
+      "unit inside wrong chapter range rejected",
+      "personal book rejected",
+      "flat and book-root nested TOC agree; reversed chapters rejected"
+    ],
+    "concrete_remaining_fixes": [
+      {
+        "problem": "New-mode write failure currently sets the global progressProvider.error. MainScreen then replaces all content with ToolScaffold.loadError, hiding the local retry action. Global retry cannot reload over a pending candidate.",
+        "verified_base_evidence": {
+          "path": "lib/tools/shamor_zachor/screens/shamor_zachor_main_screen.dart",
+          "base_blob": "a9d93a9d2d9ac5dc5ae545b52baad4e38cb59a56",
+          "lines_observed": "454-490"
+        },
+        "planned_not_implemented": "Separate per-book Mishnah write errors and explicit retry of the same pending record; preserve global load and legacy error behavior. Clear per-book error only after successful adoption. Keep retry accessible in the book detail body."
+      },
+      {
+        "problem": "Pending record must be validated against the current catalog BEFORE any commit, not after retry publishes it",
+        "planned_not_implemented": "Expose/read pending identity and verify source/unit references before retry or mutation"
+      },
+      {
+        "problem": "Delete, restore or external replacement can invalidate a pending candidate",
+        "peer_note": "worker_b: validate the stored before/candidate values as well as catalog identity before write and before publish; never replace the pending candidate under the label of retry"
+      },
+      {
+        "problem": "A completion event from a failed write can be lost on pending retry",
+        "planned_not_implemented": "Compare old published and newly adopted completion dates once; do not emit on plain load or initial activation"
+      },
+      {
+        "problem": "Prepared write-failure tests assert global error",
+        "planned_not_implemented": "After scoped-error implementation require local error, global error null and reachable retry"
+      }
+    ],
+    "remaining_work": [
+      "Recover exact local source before claiming a backup, or implement a clearly labelled new candidate",
+      "Complete the scoped write-error/retry fixes and review them",
+      "Add normal provider hydration/fallback and real BackupService significance coverage where concrete",
+      "Add UI tests for opt-in confirmation, collapsed chapters, failure/retry reachability, restored identity and narrow layout; l10n/search integration",
+      "Format/analyze and run meaningful targeted tests; inspect real before/after UI evidence",
+      "Refresh current ownership/coverage, merge-tree relevant PR5740 hunks, peer review and publish Draft with exact untested/tested boundaries"
+    ]
+  }
 }
