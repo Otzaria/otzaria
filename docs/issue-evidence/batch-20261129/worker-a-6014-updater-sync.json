@@ -1,9 +1,9 @@
 {
   "issue": "Otzaria/otzaria#6014",
-  "recordedAt": "2026-11-30T05:23:00Z",
+  "recordedAt": "2026-11-30T05:36:19Z",
   "repository": "Otzaria/Otzaria_Offline_update",
   "base": "057cce8a04295346b59cc0fbe834a1d65eed1fcc",
-  "status": "draft_layout_fixture_fix_ci_pending_local_gate_open",
+  "status": "draft_all_final_head_ci_passed_local_AGENTS_gate_open",
   "ownership": {
     "login": "yom-chadash",
     "claimedBy": "worker_a",
@@ -77,7 +77,7 @@
     "localExecuted": false,
     "repoInstructions": "AGENTS.md §3 requires local format/analyze and focused tests and explicitly does not defer these to CI. The source and meaningful regressions will be prepared and reviewed; this requirement remains an explicit execution gap.",
     "toolchain": "Updater CI pins Flutter 3.47.2; main application Flutter 3.47.9 cannot be attributed to this repository.",
-    "performed": "Actual first-head CI read and diagnosed; no local execution or real operational collection/upload/download/install.",
+    "performed": "Actual final-head GitHub CI and coverage verified; no local execution, local formatter, local renderer, or operational collection/upload/download/install.",
     "publicationDecision": "Task authorization permits Draft publication for existing CI; AGENTS §3 local execution requirement remains explicit and open, not replaced or bypassed. No workflow, hooks or toolchain changes.",
     "ciFirst": {
       "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
@@ -94,7 +94,7 @@
         "Home plugins tile outside 1000x672 viewport after new content",
         "Restart fixture disposed resumed session before unawaited plugin _load completion"
       ],
-      "finalHeadExecutionPending": true
+      "finalHeadExecutionPending": false
     },
     "ciSecond": {
       "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
@@ -130,12 +130,124 @@
       ],
       "namedFeatureFailures": [],
       "limit": "Two rapid Home cases not printed by expanded reporter; no43explicit-name passing claim."
+    },
+    "finalCI": {
+      "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
+      "id": 46359143977,
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "checks": {
+        "success": 8,
+        "skipped": 2,
+        "total": 10
+      },
+      "jobs": [
+        {
+          "id": 141650079750,
+          "name": "analyze + native zstd (linux)",
+          "conclusion": "success"
+        },
+        {
+          "id": 141650080081,
+          "name": "tests + coverage (windows, dart_a)",
+          "conclusion": "success"
+        },
+        {
+          "id": 141650080120,
+          "name": "tests + coverage (windows, launcher_app)",
+          "conclusion": "success"
+        },
+        {
+          "id": 141650080162,
+          "name": "tests + coverage (windows, flutter_packages)",
+          "conclusion": "success"
+        },
+        {
+          "id": 141650080169,
+          "name": "next version",
+          "conclusion": "success"
+        },
+        {
+          "id": 141650080181,
+          "name": "tests + coverage (windows, dart_b)",
+          "conclusion": "success"
+        },
+        {
+          "id": 141653074837,
+          "name": "tests + coverage (total)",
+          "conclusion": "success"
+        },
+        {
+          "id": 141653192017,
+          "name": "CI required",
+          "conclusion": "success"
+        },
+        {
+          "id": 141653193837,
+          "name": "launcher_app + packages (macos tests + build)",
+          "conclusion": "skipped"
+        },
+        {
+          "id": 141653194658,
+          "name": "launcher_app (windows build)",
+          "conclusion": "skipped"
+        }
+      ],
+      "coverage": {
+        "requiredMinimumPackage": 60,
+        "requiredTotal": 80,
+        "total": 89.59,
+        "excludingL10n": 88.32,
+        "launcherApp": 90.31,
+        "packages": {
+          "otzaria_downloads": 69.97,
+          "otzaria_l10n": 98.94,
+          "otzaria_manager": 84.59,
+          "plugins_manager": 95.61,
+          "custom_apps_manager": 95.4,
+          "error_reports_manager": 94.58,
+          "library_manager": 78.68,
+          "launcher_app": 90.31
+        },
+        "job": 141653074837
+      },
+      "plannedSkips": {
+        "source": "CI required/job141653192017 ran tool/ci/native_plan.py check",
+        "outputs": {
+          "macos": false,
+          "macos_build": false,
+          "windows_build": false
+        },
+        "notClaimed": "No macOS tests/build or Windows executable build on this run."
+      },
+      "ciCheckoutIdentity": {
+        "checkout": "ecb037fefde1e730d36d86f04d08b75316c4928a",
+        "tree": "4e98e8a63488270adee58d5b25ec09c78c9dfca8",
+        "parents": [
+          "057cce8a04295346b59cc0fbe834a1d65eed1fcc",
+          "4dddcc03a3cf472f6ee1ff527237ea7cea833b39"
+        ],
+        "equalToHeadTree": true,
+        "method": "GitHub Git commit API; not git merge-tree execution"
+      },
+      "evidencePath": "worker-a-6014-final-ci.json",
+      "evidenceCommit": "bfdd58950412daf20ba872164244e18002888eea"
+    },
+    "remainingGate": {
+      "instruction": "AGENTS.md §3",
+      "localFormat": false,
+      "localAnalyze": false,
+      "localTests": false,
+      "toolchain": "Flutter3.47.2/Dart3.13.2",
+      "reason": "Executor unavailable; CI not a substitute under repository instructions",
+      "ready": false
     }
   },
   "next": [
-    "Read exact-head CI for4dddcc03 and verify remaining AppShell case plus feature-case names",
-    "Keep local Flutter3.47.2 format/analyze/tests requirement open underAGENTS§3",
-    "KeepDraft pending all gates and local validation"
+    "Keep Draft while AGENTS §3 local validation remains unmet.",
+    "When runtime returns, use the updater's pinned toolchain for required local checks; no change to AGENTS/hooks/workflows.",
+    "No rerun solely to print test names; final job+source-blob provenance is preserved."
   ],
   "branch": "codex/wip-6014-explicit-synchronization",
   "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
@@ -167,7 +279,7 @@
       "homeUi": 12
     },
     "localExecuted": 0,
-    "interpretation": "42 newly written test cases plus one added enum-loop instantiation; exact final passing names still require final-head CI, not inferred from source counts.",
+    "interpretation": "42 newly written cases plus one enum-loop instantiation. Final full launcher_app package passed;43 unique names attributed through prior logs and unchanged test blobs, not43 names printed in one final log.",
     "firstCiNamedCases": {
       "store": [
         "combined continuation is bound to the same machine and account",
@@ -398,7 +510,16 @@
         "file": "error_reports_test.dart",
         "name": "explicit outbox upload controller Stop cancels an explicit upload between batches"
       }
-    ]
+    ],
+    "finalVerification": {
+      "total": 43,
+      "packageJob": 141650080120,
+      "run": 46359143977,
+      "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
+      "method": "41 explicit case names from c4d job141646175499, 2 Home names from c6cb job141639332574; source blobs match final head. Final full launcher_app job141650080120 succeeded with unchanged test inventory; success run log is retained in the artifact but not printed by tool/coverage.dart. Not a claim that all43names were printed in one final-head log.",
+      "evidencePath": "worker-a-6014-final-ci.json",
+      "localExecuted": 0
+    }
   },
   "pr": {
     "number": 358,
@@ -407,6 +528,9 @@
     "mergeable": true,
     "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
     "ciRun": 46359143977,
-    "ciStatus": "in_progress"
+    "ciStatus": "completed",
+    "state": "open",
+    "merged": false,
+    "ciConclusion": "success"
   }
 }
