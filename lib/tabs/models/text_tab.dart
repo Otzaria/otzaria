@@ -12,6 +12,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/utils/text/text_highlight_range.dart';
 import 'package:otzaria/tabs/models/reading_tab_search_state.dart';
 import 'package:otzaria/tabs/models/tab.dart';
+import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_plugin_api.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
@@ -184,6 +185,8 @@ class TextBookTab extends OpenedTab {
   final PageShapePluginController pageShapePluginController =
       PageShapePluginController();
 
+  final pageShapeLayout = TabPageShapeLayout();
+
   List<String>? commentators;
   bool _lastSplitView = false;
   bool _lastShowPageShapeView = false;
@@ -288,6 +291,7 @@ class TextBookTab extends OpenedTab {
         linkSelectedLine: linkSelectedLine,
         readingNavigationEpoch: lines.navigationEpoch,
         initialBookmarkHighlight: _initialBookmarkHighlight,
+        pageShapeLayout: pageShapeLayout,
       ),
     );
     if (_isDisposed) created.close();
@@ -316,6 +320,11 @@ class TextBookTab extends OpenedTab {
   @override
   OpenedTab clone() => TextReadingSnapshot._capture(this).createTab();
 
+  /// לשונית משוכפלת בצורת הדף שומרת לעצמה את המפרשים שהוצגו במקור.
+  void detachPageShapeLayout() {
+    if (_lastShowPageShapeView) pageShapeLayout.detachFromShared();
+  }
+
   /// Cleanup when the tab is disposed
   @override
   void dispose() {
@@ -334,6 +343,7 @@ class TextBookTab extends OpenedTab {
     navNextTocNotifier.dispose();
     dynamicCopyRequestNotifier.dispose();
     pageShapePluginController.detach();
+    pageShapeLayout.dispose();
     lines.position.removeListener(_onReadingPosition);
     _bloc?.close();
     lines.dispose();
@@ -410,6 +420,9 @@ class TextBookTab extends OpenedTab {
       matchPolicy: searchState.matchPolicy,
     )..historySlot = json['historySlot'] as String?;
     tab.lines.restoreHistory(json['navigationHistory']);
+    tab.pageShapeLayout.setOverride(
+      PageShapeTabLayout.tryFromJson(json['pageShapeLayout']),
+    );
     return tab;
   }
 
@@ -430,6 +443,8 @@ class TextReadingSnapshot {
     _isPinned = tab.isPinned;
     _dedupeKey = tab.dedupeKey;
     _historySlot = tab.historySlot;
+    _pageShapeLayout = tab.pageShapeLayout.override;
+    _pageShapeShown = tab.pageShapeLayout.shown;
     _showLeftPane = state.showLeftPane;
     _commentators = tab.commentators;
     _persistedSplitView = tab._lastSplitView;
@@ -532,6 +547,8 @@ class TextReadingSnapshot {
   late final bool _isPinned;
   late final String? _dedupeKey;
   late final String? _historySlot;
+  late final PageShapeTabLayout? _pageShapeLayout;
+  late final PageShapeTabLayout? _pageShapeShown;
   late final bool _showLeftPane;
   late final ReadingTabSearchState _search;
   List<String>? _commentators;
@@ -578,6 +595,9 @@ class TextReadingSnapshot {
       dedupeKey: _dedupeKey,
     )..historySlot = _historySlot;
     tab.lines.restoreHistory(_navigationHistory);
+    tab.pageShapeLayout
+      ..setOverride(_pageShapeLayout)
+      ..noteShown(_pageShapeShown);
     return tab;
   }
 
@@ -595,6 +615,7 @@ class TextReadingSnapshot {
     'isPinned': _isPinned,
     'type': 'TextBookTab',
     'historySlot': ?_historySlot,
+    'pageShapeLayout': ?_pageShapeLayout?.toJson(),
     'navigationHistory': ?_navigationHistory,
     if (_highlightText.isNotEmpty) 'highlightText': _highlightText,
     if (_highlightRange != null) 'highlightRange': _highlightRange!.toJson(),

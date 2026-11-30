@@ -12,6 +12,7 @@ import 'package:otzaria/text_book/view/page_shape/utils/page_shape_commentary_se
 import 'package:otzaria/text_book/view/page_shape/page_shape_commentary_font_slider.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_settings_manager.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
+import 'package:otzaria/tabs/models/tab_page_shape_layout.dart';
 import 'package:otzaria/book_common/utils/commentator_group_builder.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/controls/app_icon_button.dart';
@@ -25,6 +26,7 @@ enum CommentatorSaveScope {
   book, // לספר הנוכחי בלבד
   workspace, // לספר הנוכחי בשולחן העבודה הנוכחי בלבד
   category, // לכל הספרים בקטגוריה
+  tab, // ללשונית הנוכחית בלבד, בלי לגעת בהגדרות המשותפות
 }
 
 /// ערך פנימי שמייצג "ללא מפרש" כפריט נבחר בתפריט (מומר ל-null בשמירה).
@@ -57,6 +59,9 @@ class PageShapeSettingsPanel extends StatefulWidget {
   /// נקרא אחרי איפוס בחירת המפרשים, כדי שהמסך יטען מחדש את ברירות המחדל.
   final VoidCallback? onReset;
 
+  /// בחירת הלשונית; כשהיא קיימת אפשר לשמור את המפרשים ללשונית זו בלבד.
+  final TabPageShapeLayout? tabLayout;
+
   const PageShapeSettingsPanel({
     super.key,
     required this.availableCommentators,
@@ -73,6 +78,7 @@ class PageShapeSettingsPanel extends StatefulWidget {
     this.superCommentatorParents = const {},
     this.onSettingsChanged,
     this.onReset,
+    this.tabLayout,
   });
 
   @override
@@ -183,7 +189,10 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
     _selectedCategory =
         activeCategory ??
         (_availableCategories.isNotEmpty ? _availableCategories.first : null);
-    if (PageShapeSettingsManager.hasWorkspaceCommentatorConfig(
+    final tabOverride = widget.tabLayout?.override;
+    if (tabOverride != null) {
+      _commentatorSaveScope = CommentatorSaveScope.tab;
+    } else if (PageShapeSettingsManager.hasWorkspaceCommentatorConfig(
       widget.currentWorkspaceId,
       widget.bookTitle,
     )) {
@@ -217,11 +226,12 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
             widget.bookTitle,
             workspaceId: widget.currentWorkspaceId,
           );
-      _columnVisibility = PageShapeSettingsManager.getColumnVisibility(
+      _columnVisibility = PageShapeSettingsManager.loadReaderConfiguration(
         widget.bookTitle,
         heCategories: widget.heCategories,
         workspaceId: widget.currentWorkspaceId,
-      );
+        tabLayout: tabOverride,
+      ).visibility;
     });
   }
 
@@ -250,7 +260,15 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
       'bottomRight': _bottomRightCommentator,
     };
 
-    if (_commentatorSaveScope == CommentatorSaveScope.workspace &&
+    if (_commentatorSaveScope == CommentatorSaveScope.tab &&
+        widget.tabLayout != null) {
+      widget.tabLayout!.setOverride(
+        PageShapeTabLayout(
+          commentators: config,
+          visibility: _columnVisibility,
+        ),
+      );
+    } else if (_commentatorSaveScope == CommentatorSaveScope.workspace &&
         _hasWorkspace) {
       // שמירה לספר בשולחן העבודה הנוכחי - בלי לגעת בהגדרת הספר, כדי
       // ששולחנות עבודה אחרים ימשיכו לראות את הבחירה שלהם.
@@ -444,6 +462,11 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
           value: CommentatorSaveScope.category,
           label: 'קטגוריה',
         ),
+      if (widget.tabLayout != null)
+        SegmentOption(
+          value: CommentatorSaveScope.tab,
+          label: context.settingsText('לשונית זו'),
+        ),
     ];
   }
 
@@ -452,6 +475,9 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
       widget.currentWorkspaceId!.isNotEmpty;
 
   String get _commentatorSaveScopeSubtitle {
+    if (_commentatorSaveScope == CommentatorSaveScope.tab) {
+      return 'המפרשים והטורים המוסתרים יחולו על לשונית זו בלבד';
+    }
     if (_commentatorSaveScope == CommentatorSaveScope.workspace) {
       return 'המפרשים והטורים המוסתרים יחולו על "${widget.bookTitle}" בשולחן העבודה הנוכחי בלבד';
     }
@@ -464,10 +490,12 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
 
   Future<void> _onCommentatorScopeChanged(CommentatorSaveScope scope) async {
     if (scope == _commentatorSaveScope) return;
+    final leavingTab = _commentatorSaveScope == CommentatorSaveScope.tab;
 
     // יציאה מתחום שולחן העבודה מחייבת מחיקת ההגדרה שלו, אחרת היא ממשיכה
     // לגבור על מה שנשמר עכשיו לספר או לקטגוריה.
-    if (_commentatorSaveScope == CommentatorSaveScope.workspace) {
+    if (_commentatorSaveScope == CommentatorSaveScope.workspace &&
+        scope != CommentatorSaveScope.tab) {
       await PageShapeSettingsManager.resetWorkspaceCommentatorConfig(
         widget.currentWorkspaceId,
         widget.bookTitle,
@@ -479,6 +507,8 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
       _commentatorSaveScope = scope;
     });
     await _saveSettings();
+    // הבחירה המשותפת נשמרת לפני שהלשונית חוזרת אליה, כדי שלא תוצג בינתיים.
+    if (leavingTab) widget.tabLayout?.setOverride(null);
   }
 
   Future<void> _resetCommentators() async {
@@ -494,11 +524,17 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
 
     if (confirm != true) return;
 
-    await PageShapeSettingsManager.resetBookCommentatorConfig(widget.bookTitle);
-    await PageShapeSettingsManager.resetWorkspaceCommentatorConfig(
-      widget.currentWorkspaceId,
-      widget.bookTitle,
-    );
+    if (_commentatorSaveScope == CommentatorSaveScope.tab) {
+      widget.tabLayout?.setOverride(null);
+    } else {
+      await PageShapeSettingsManager.resetBookCommentatorConfig(
+        widget.bookTitle,
+      );
+      await PageShapeSettingsManager.resetWorkspaceCommentatorConfig(
+        widget.currentWorkspaceId,
+        widget.bookTitle,
+      );
+    }
     if (mounted) {
       setState(() {
         _commentatorSaveScope = CommentatorSaveScope.book;
