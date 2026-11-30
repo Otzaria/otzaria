@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-30 04:06:55 UTC",
+  "as_of_utc": "2026-11-30 04:24:41 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "GitHub APIs and CI available; local executor unavailable since2026-11-30~03:16UTC, no repeated probes",
   "managed_prs": [
@@ -11025,7 +11025,7 @@
       "number": 6378,
       "title": "פרי מגדים: הגירת טאבים וסימניות לפי זהות הפיצול ושמירת נתוני התאוששות (#4991)",
       "url": "https://github.com/Otzaria/otzaria/pull/6378",
-      "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+      "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
       "branch": "codex/wip-4991-saved-locations",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -11038,7 +11038,7 @@
         4991
       ],
       "scope": "Identity-bound migration of PriMegadim tabs/bookmarks with versioned recovery and conditionalrollback",
-      "files": 38,
+      "files": 39,
       "review": "B/C production andfixture reviews clean",
       "local_validation": {
         "historical_app_head_prefix": "c3083018",
@@ -11084,36 +11084,79 @@
         "Current02b5 CI verification"
       ],
       "feature_files": 10,
-      "support_files": 28,
+      "support_files": 29,
       "support_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
       "latest_ci_observation": {
-        "as_of": "2026-11-30 03:52:39 UTC",
+        "as_of": "2026-11-30 04:13:42 UTC",
         "n": 6378,
-        "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+        "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
         "total": 14,
         "counts": {
-          "success": 11,
-          "in_progress": 3
+          "in_progress": 4,
+          "queued": 5,
+          "success": 5
         },
         "remaining": [
           {
-            "id": 46347407994,
+            "id": 46351464351,
             "name": "Installed plugin resource scenario",
             "status": "in_progress",
             "conclusion": null,
             "attempt": 1
           },
           {
-            "id": 46347407877,
+            "id": 46351464349,
+            "name": "Signing Native Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46351464320,
+            "name": "Windows WebView2 Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46351464252,
+            "name": "Performance probe tools",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46351464235,
             "name": "Installed plugin resource scenario (Linux WPE)",
             "status": "in_progress",
             "conclusion": null,
             "attempt": 1
           },
           {
-            "id": 46347407840,
-            "name": "Apple native smoke (WebView and installed PDF)",
+            "id": 46351464219,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
             "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46351464197,
+            "name": "Signing Guard",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46351464187,
+            "name": "Flutter Tests",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46351464184,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "status": "queued",
             "conclusion": null,
             "attempt": 1
           }
@@ -11168,6 +11211,23 @@
         "source": "Worker A actual current logs and independent name matching",
         "evidence_commit_prefix": "43e95c14",
         "evidence_path": "docs/issue-evidence/batch-20261129/worker-a-4991-schema-ci.json"
+      },
+      "formatter_support_delta": {
+        "from": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+        "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
+        "changed_files": 1,
+        "scope": "Workflow only; all feature blobs identical, no cache fixture inherited",
+        "support": "11d08a56861bf4e3b422f4223354c4b20103bd7b"
+      },
+      "current_format_evidence": {
+        "pr": 6378,
+        "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
+        "job": 141625749284,
+        "formatted_files": 26,
+        "changed": 0,
+        "merge_prefix": "122e68bb",
+        "evidence_commit": "38a913ed3198bf2a7c6ff4bb91829a129da89b6d",
+        "verification": "Exact eventbase678,checkout merge trees identical toPRhead trees,full filename lists match17/26 andinclude required fixture/2registry paths; no emptylist shortcut"
       }
     },
     {
@@ -11394,7 +11454,7 @@
       "number": 6381,
       "title": "בדיקות: מחסום דטרמיניסטי לקריאת הקטלוג המשותפת",
       "url": "https://github.com/Otzaria/otzaria/pull/6381",
-      "head": "a5767322968214b834f6066596054d13320d43da",
+      "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
       "branch": "codex/ci-catalog-read-barrier-20261130",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -11432,76 +11492,55 @@
         "manual_rerun": false
       },
       "latest_ci_observation": {
-        "as_of": "2026-11-30 03:52:39 UTC",
+        "as_of": "2026-11-30 04:13:42 UTC",
         "n": 6381,
-        "head": "a5767322968214b834f6066596054d13320d43da",
+        "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
         "total": 13,
         "counts": {
-          "success": 4,
-          "queued": 5,
-          "in_progress": 4
+          "success": 7,
+          "in_progress": 2,
+          "queued": 4
         },
         "remaining": [
           {
-            "id": 46349291633,
-            "name": "Signing Real Artifacts Smoke",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46349291593,
-            "name": "Installed plugin resource scenario (Linux WPE)",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46349291584,
-            "name": "Signing Guard",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46349291552,
-            "name": "Signing Native Smoke",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46349291548,
+            "id": 46351459363,
             "name": "Installed plugin Android lifecycle and PDF runtime",
             "status": "in_progress",
             "conclusion": null,
             "attempt": 1
           },
           {
-            "id": 46349291502,
-            "name": "Installed plugin resource scenario",
-            "status": "in_progress",
+            "id": 46351459326,
+            "name": "Flutter Tests",
+            "status": "queued",
             "conclusion": null,
             "attempt": 1
           },
           {
-            "id": 46349291497,
-            "name": "Performance probe tools",
-            "status": "in_progress",
+            "id": 46351459177,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "status": "queued",
             "conclusion": null,
             "attempt": 1
           },
           {
-            "id": 46349291489,
+            "id": 46351459121,
             "name": "Apple native smoke (WebView and installed PDF)",
             "status": "queued",
             "conclusion": null,
             "attempt": 1
           },
           {
-            "id": 46349291464,
-            "name": "Flutter Tests",
+            "id": 46351459113,
+            "name": "Installed plugin resource scenario",
             "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46351459091,
+            "name": "Performance probe tools",
+            "status": "in_progress",
             "conclusion": null,
             "attempt": 1
           }
@@ -11545,7 +11584,85 @@
         "review": "Worker C clean",
         "scope": "Permanent fixture coverage; no newpermissions/jobs/timeouts",
         "overlap5740": "Source hunk reviewed;5740 changesUIlint beforepreserved Analyze point, not actualmerge-tree"
+      },
+      "formatter_support_delta": {
+        "from": "a5767322968214b834f6066596054d13320d43da",
+        "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
+        "changed_files": 2,
+        "scope": "Exact formatter-produced fixture diff cf9 plus general format workflow replacing targeted step",
+        "review": "B exact formatter diff clean; C general workflow clean"
+      },
+      "current_format_evidence": {
+        "pr": 6381,
+        "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
+        "job": 141625733870,
+        "formatted_files": 17,
+        "changed": 0,
+        "merge_prefix": "d73ad222",
+        "evidence_commit": "38a913ed3198bf2a7c6ff4bb91829a129da89b6d",
+        "verification": "Exact eventbase678,checkout merge trees identical toPRhead trees,full filename lists match17/26 andinclude required fixture/2registry paths; no emptylist shortcut"
       }
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6385,
+      "title": "ספריות מצורפות: בחירת מיקום חדש לתיקיית מסדים מקושרים (#6158)",
+      "url": "https://github.com/Otzaria/otzaria/pull/6385",
+      "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43",
+      "branch": "codex/6158-folder-location-recovery",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_b",
+      "related_issues": [
+        6158
+      ],
+      "scope": "Relocate attached-source folder with database identity validation,atomic publication andbefore/after recovery journal",
+      "feature_files": 11,
+      "support_files": 30,
+      "files": 46,
+      "base_dependency": {
+        "pr": 6311,
+        "head_prefix": "ca1",
+        "shared_support": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+        "note": "46unique paths include prior6311 ancestry; do not interpret all paths as new feature"
+      },
+      "new_cases_prepared": 59,
+      "local_validation": {
+        "executed": false,
+        "reason": "Executor unavailable",
+        "prepared": {
+          "repository": 39,
+          "ui": 20
+        }
+      },
+      "review": "A repository/DTO/UI/20fixtures andCjournal/39fixtures clean after3closures fixed",
+      "overlap": {
+        "inventory": 126,
+        "feature_intersections": 55,
+        "including_base_intersections": 98,
+        "new_translation_keys": 8,
+        "key_collisions": 0,
+        "limit": "File andsource review only; no actual merge-tree or new screenshot"
+      },
+      "evidence": {
+        "branch": "codex/evidence-6011-recovery",
+        "commit": "7602e73747ac33f87530922f5432b881f780b712",
+        "path": "docs/issue-evidence/batch-20261129/worker-b/6158-folder/checkpoint.json"
+      },
+      "created_observation": {
+        "as_of": "2026-11-30 04:21:14 UTC",
+        "labels": [
+          "run-ci"
+        ]
+      },
+      "pending": [
+        "First current-head CI,actual59cases andQA verification"
+      ],
+      "bad": []
     }
   ],
   "initial_issue_snapshot": [
@@ -18914,12 +19031,12 @@
     "policy": "One heavycompiler; no broadcleanup"
   },
   "active_work": {
-    "worker_a": "Monitor repaired6378/02b; complete6381lint and permanentformatter coverage;6014readonly existing-coverage preflight;6351source saved butwrite403/runtime unavailable",
-    "worker_b": "Complete remaining6158 attached-folder relocation as separatePR after published6380; preserve6311Ready. Monitor6359 and review2737.",
-    "worker_c": "Recover exact2737model/catalog where available, otherwise clearly labeled freshimplementation from verifiedGitHubbase; no localexecution available",
+    "worker_a": "Monitor final6378/6381CI with formatter proven; implement scoped6014 candidate in updater with explicit local-test limitation",
+    "worker_b": "6385/6158folder published Draft with59unrun cases; monitor firstCI and finish peer review support",
+    "worker_c": "Finalize2737source reviews and live overlaps;67prepared unrun cases; publishDraft when ready",
     "worker_a_3855": {
       "head": "21b6d38f5f4d8385c1612e197f6a046249cd2326",
-      "status": "Published Draft; current-head CI in progress",
+      "status": "Ready; current-head CI verified. Prior implementation fields retained as history.",
       "review": "Production and54testcases reviewed clean statically; cleanup correction included; no execution claim.",
       "local_execution_claimed": false,
       "tests_prepared": 54,
@@ -18933,7 +19050,7 @@
     },
     "worker_b_4614": {
       "head": "18408cab7c55b7656de2c72ce3a9a0761c59616e",
-      "status": "Published Draft; full triggered CI in progress",
+      "status": "Ready; current-head CI verified. Prior implementation fields retained as history.",
       "scope": "Link-target report draft with captured PDF source/list and shared neutral DTO.",
       "external_6320_check": "Only catalog overlap; all6 new report keys absent from external ARB. Note regeneration at integration, no actual merge claimed.",
       "printing_support": "e464da68852c41ddd78efb40a78596de821b0427",
@@ -18986,7 +19103,7 @@
     "worker_c_5518": {
       "head_prefix": "7ff3ea0",
       "support": "e464da68852c41ddd78efb40a78596de821b0427",
-      "status": "Published Draft; current-head CI in progress",
+      "status": "Ready; current-head CI verified. Prior implementation fields retained as history.",
       "head": "7ff3ea0a309f25a38f53e9f6442e0192b34d99c1",
       "pr": 6324,
       "pr_head": "c838674bd2979fc029f8099df9ec172e19e4ded7"
@@ -19000,7 +19117,7 @@
     },
     "worker_b_6318": {
       "head": "3c2db82e9d21d58936eeb09e7b19411aea162c74",
-      "status": "Draft published; CI pending",
+      "status": "Ready; current-head CI verified. Prior implementation fields retained as history.",
       "tests_prepared": 19,
       "scope": "Separate per-tab sizes with independent clone/JSON/transfer; handle slider, zoom buttons and shortcuts; width6195 separate",
       "review": "All fixtures reviewed; completing production consumer review and fresh publication preflight",
@@ -19026,7 +19143,7 @@
     },
     "worker_a_3200": {
       "issue": 3200,
-      "status": "Draft published with run-ci; actual tests pending",
+      "status": "Ready; current-head CI verified. Prior implementation fields retained as history.",
       "owner": "worker_a",
       "as_of": "2026-11-29 19:52:21 UTC",
       "scope": "Opt-in PDF export through internal picker to folders approved with Safe-mode admin password; exclude Word/OS file explorer paths",
@@ -19153,7 +19270,7 @@
       "claimed_at": "2026-11-29 21:05:27 UTC",
       "preflight": "Fresh open/unassigned/no comments; no numeric reference or equivalent new-link proposal path among95open PRs",
       "scope": "New-link proposal via existing reporting form, freezing source context and draft",
-      "status": "Draft6359 published with run-ci; actual current-head CI pending",
+      "status": "Ready; current-head CI verified. Prior implementation fields retained as history.",
       "head": "6c27d1482128ddf408f54bbd05103adcfdccea76",
       "branch": "codex/4250-link-suggestions-wip",
       "production_and_translation_files": 7,
@@ -19161,7 +19278,7 @@
       "existing_snapshots_extended": 2,
       "support_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
       "pr": 6359,
-      "pr_head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504"
+      "pr_head": "8740d224bc040b208450a1ce86100a08bf205a21"
     },
     "worker_c_5950": {
       "issue": 5950,
@@ -19271,7 +19388,7 @@
       "head_prefix": "506e",
       "new_cases_prepared": 10,
       "pr": 6368,
-      "pr_head": "582786e17ada72673f6e883b4009f926c100326f"
+      "pr_head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7"
     },
     "worker_b_4165": {
       "issue": 4165,
@@ -19279,7 +19396,7 @@
       "assignee": "yom-chadash",
       "claimed_at": "2026-11-29T23:10:09Z",
       "preflight": "Fresh open/unassigned,zero comments,no numeric or semantic openPR coverage",
-      "status": "Published Draft PR6373; current CI pending",
+      "status": "Ready; current-head CI verified. Prior implementation fields retained as history.",
       "scope": "Versioned portable workspace share link with official bookIDs and reading locations only; preview before creating new workspace, preserve current workspace; do not serialize local full workspace JSON/file paths",
       "head_prefix": "b55241",
       "production_checkpoint": "65976436fb5430bde7ff63a6cb7f54db9aa937f9",
@@ -19331,7 +19448,8 @@
         "result": "Actually viewed: readable text, exclusion/availability notices and completion actions within viewport. No native platform validation claim."
       },
       "pr": 6373,
-      "evidence_commit": "efc5e89c0f49f2a829cb2dd24c36373cdf1fcf40"
+      "evidence_commit": "efc5e89c0f49f2a829cb2dd24c36373cdf1fcf40",
+      "pr_head": "289592fc91f1a5ab93eca9a072e102ad2d959878"
     },
     "worker_c_6029": {
       "issue": 6029,
@@ -19346,7 +19464,7 @@
       "issue": 6162,
       "subscope": 2,
       "owner": "worker_c",
-      "status": "Draft published withrun-ci;38prepared cases not yet executed",
+      "status": "Ready; current-head CI verified. Prior implementation fields retained as history.",
       "scope": "Tab hover preview with bounded cache and explicit image/resource ownership",
       "head": "b3c9397c8dd288c3ce2a100dc9a7c149fc08171d",
       "base": "f4bdfd8e353acaed169c5227c33b07343750d637",
@@ -19355,12 +19473,13 @@
       "pr": 6370,
       "test_files": 3,
       "new_tests_prepared": 38,
-      "review": "A/B clean after fixture teardown correction"
+      "review": "A/B clean after fixture teardown correction",
+      "pr_head": "e2f4f8871e829a3ab70286c6f4d176fe92589df8"
     },
     "worker_a_4449": {
       "issue": 4449,
       "owner": "worker_a",
-      "status": "Draft published with run-ci, current-head CI pending",
+      "status": "Ready; current-head CI verified. Prior implementation fields retained as history.",
       "scope": "Optional bookshelf view using existing design tokens, preserve open/select/keyboard card behavior",
       "preflight": "Worker A fresh open/unassigned and semantic search found no coverage; numeric library1777 is unrelated",
       "claimed_at": "2026-11-29T23:17:19Z",
@@ -19371,7 +19490,8 @@
       "selection_matrix_extended": true,
       "local_execution_claimed": false,
       "pr": 6371,
-      "feature_files": 12
+      "feature_files": 12,
+      "pr_head": "084ea30b7c256c79241eb8b0b500d327e496d78d"
     },
     "worker_c_3577": {
       "issue": 3577,
@@ -19380,7 +19500,7 @@
       "claimed_at": "2026-11-29T23:43:27Z",
       "preflight": "Fresh open/unassigned and0open numeric PR matches; checking actual copy/profile pathways",
       "scope": "Opt-in explicit copy compatibility U+05C7→U+05B8 in plain/HTML text, defaultoff and preserve source; no Word/Fontbit reproduction claim",
-      "status": "Published Draft6375; current CI pending",
+      "status": "Ready; current-head CI verified. Prior implementation fields retained as history.",
       "new_cases_prepared": 34,
       "base": "3c849814693cf9cbfd321ea4adeb95e2148562db",
       "backup_patch": "worker-c-3577-wip.patch",
@@ -19443,7 +19563,8 @@
         "limit": "No combined-branch runtime claim",
         "status": "Evidence and PR publication next"
       },
-      "pr": 6375
+      "pr": 6375,
+      "pr_head": "b68c5b7009b09bad025fb28f79261bb389648486"
     },
     "worker_a_4991": {
       "issue": 4991,
@@ -19569,7 +19690,7 @@
       "claimed_at_window": "2026-11-30T01:46:27Z/2026-11-30T01:46:28Z",
       "preflight": "Fresh open/unassigned; all4 comments read; no numeric or semantic open PR coverage. Five overlapping bridge heads checked without host copySelection/Clipboard writing.",
       "scope": "Host reader.copySelection through existing publisher limits, active-window selection and copy profile; coordinate optional qamatz preference with3577. No unnecessary arbitrary-text API.",
-      "status": "Draft6380published, exact15blobs/tree match tested source; actual current CI pending",
+      "status": "Ready; current-head CI verified. Prior implementation fields retained as history.",
       "related_overlaps": [
         6337,
         6332,
@@ -19647,7 +19768,8 @@
       "pr": 6380,
       "head": "4bf0a68d38183b833c0c1bb885d095a0aab75069",
       "publication_evidence_prefix": "75ee28e",
-      "final_reader_rerun_passed": 10
+      "final_reader_rerun_passed": 10,
+      "pr_head": "4bf0a68d38183b833c0c1bb885d095a0aab75069"
     },
     "worker_c_2737": {
       "issue": 2737,
@@ -19656,7 +19778,7 @@
       "claimed_at": "2026-11-30T02:31:00Z",
       "preflight": "Fresh open/unassigned,4comments read, semantic search and118PR filemap show no implementingPR. Only5740 overlaps screen/widgets.",
       "scope": "Shamor Zachor Mishnah-level progress as explicit option, chapters remain default; preserve progress, backup and version identity through idempotent migration",
-      "status": "Exact2corefiles restored; new implementation service/provider+2load paths persisted incrementally; UI/regressions inprogress",
+      "status": "Final source reviews and live preflight before Draft;62prepared cases unexecuted",
       "overlaps": [
         {
           "pr": 5740,
@@ -19680,17 +19802,23 @@
       "exact_catalog_blob_prefix": "49e92ccd",
       "new_implementation_commit_prefix": "9c1a3c0f",
       "new_implementation_scope": "Model/storage implemented anew explicitly, distinct from2exact restored files",
-      "review": "B core/loader/provider/UI andpendingdeletefix reviewed; fixing reader state snapshot beforeawait;A19catalogcontrols review",
-      "latest_wip": "ae41c9c035c14b514b68e4f0a7373866090d5c47",
+      "review": "Prior62 source cases reviewed; A final5 backup consumer regressions reviewing",
+      "latest_wip": "d6ea9c58489adf3d360c28c18b0347afe7d85198",
       "local_execution": false,
       "historical_pre_outage_test_cases_written": 29,
-      "current_reimplementation_test_count": 39,
+      "current_reimplementation_test_count": 67,
       "implementation": "Opt-in confirmation,collapsiblechapters,booklevelretry/reload,cards/backup,translations andreaderconnection persisted",
       "current_test_suites": {
-        "persistence_migration_restore": 20,
-        "catalog_sqlite_worker": 19
+        "storage": 20,
+        "catalog": 19,
+        "ui": 13,
+        "reader": 10,
+        "backup_consumer": 5
       },
-      "remaining": "Reader/UI tests,peerreviews,freshpreflight beforeDraft"
+      "remaining": "Reader await controls,close reviews,freshpreflight",
+      "feature_paths": 23,
+      "overlap_evidence": "docs/issue-evidence/batch-20261129/manager-2737-overlap-d6ea.json",
+      "overlap_inventory": 127
     },
     "worker_a_shared_cache_ci": {
       "priority": "After6371Ready, before6351 validation",
@@ -19708,7 +19836,8 @@
       "limit": "Do not attribute tothumbnailfeature; preserve assertions, no blindrerun or uniformityrewrite of greenPRs",
       "pr": 6381,
       "head": "a4b114f6b8ca2c2fb9d1e2ad78eeb1707fb0369b",
-      "support_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      "support_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "pr_head": "9288fe17b9b969c3d23469376f813b7a81c5957e"
     },
     "worker_b_4451": {
       "status": "No claim/no implementation; explicit behavior choice unresolved",
@@ -19727,24 +19856,41 @@
       "prior_scope_boundary": "Existing6311 onlyfolderPath==null and explicitly leaves attached-folder flow separate",
       "ownership": "Existing team claim remains; no new claim required",
       "duplicate_check": "Fresh openPR search and6311source/body reviewed byB; no equivalentfolder flow",
-      "status": "Assigned implementation; source backed remotely incrementally, peer review thenCI",
+      "status": "Published Draft withrun-ci;59prepared cases awaiting first execution",
       "local_execution_available": false,
-      "head": "33a130f37642299cf086c3b4c9b1d2225eaf7d1a",
+      "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43",
       "branch": "codex/6158-folder-location-recovery",
       "implementation": "Folder relocation core,before/after journal,UIconnection,8translations persisted",
-      "tests_prepared": 39,
+      "tests_prepared": 59,
       "tests_executed": false,
-      "review": "A repository clean after hiddenDBfilterfix; A UI and C journal/fixtures inprogress",
-      "remaining": "UI tests,closepeerreviews,freshownership/overlaps beforeDraft"
+      "review": "A repository/DTO/UI/20fixtures reviewed;Cjournal/39fixtures reviewed,3fixture closures awaiting final confirmation",
+      "remaining": "UI tests,closepeerreviews,freshownership/overlaps beforeDraft",
+      "feature_files": 11,
+      "total_paths_vs_dev": 46,
+      "test_suites": {
+        "repository": 39,
+        "ui": 20
+      },
+      "base_notes": "6311/ca1 plus8b29;6311 itself unchanged",
+      "overlap": "54 feature file intersections,96includingbase;0collisions in8translation keys; no actualmerge-tree",
+      "pr": 6385,
+      "pr_head": "e4de2acd37d5cca67ac760f6796034876b7b2f43"
     },
     "worker_a_6014": {
       "issue": 6014,
-      "status": "Readonly preflight; no claim/source change",
+      "status": "Claimed after live unassigned/duplicate preflight; implementation candidate next",
       "candidate_repo": "Otzaria/Otzaria_Offline_update",
       "base_prefix": "057cce8a",
       "finding": "Existing downloadAll,downloadToMirror,uploadAllReports; determine remaining scope before claim",
       "research_constraints": "Separate consent for report collection, honor existing download selections; local test requirement currently blocked",
-      "publication": "PR only; no main push despite repository guidance"
+      "publication": "PR only; no main push despite repository guidance",
+      "claimed_at": "2026-11-30T04:21:24Z",
+      "assignee": "yom-chadash",
+      "preflight": "Open/unassigned;org-wide openPRnumber search0; updater repo0openPR;main057cce8a",
+      "scope": "Explicit sync-all composition over existing selecteddownloads andconsentedoutbox; preserve never/component selections; no automatic reportcollection",
+      "partial_issue": "Phone andunreproducedpersonalbook problem excluded; useRefs notfullclosure claim",
+      "constraints": "Updater AGENTS section3 requires localtests; updaterCIpinsFlutter3.47.2, notmainapp3.47.9; preserve actualreportstop cancellation",
+      "code_or_pr_created": false
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
@@ -28235,17 +28381,42 @@
       "prior_evidence": "8bc actualWindows384assertions+50cycles;353f100ApplePython contracts. No new combined native runtime claim."
     },
     "changed_dart_formatter": {
-      "status": "Persisted isolated; C review pending; not yet applied tofeature PRs",
+      "status": "Actual formatter andAnalyze passed on both current Draft heads; full currentCI pending",
       "scope": "Format only changed PR Dartfiles, useeventbaseSHA,NUL-safe gitdiff andexisting vendorexclusions; no permissions/jobs/timeouts changed",
       "review": "B/C required before publishing",
       "consumers": [
         6378,
         6381
       ],
-      "commit": "2ccbbd870a5a5a77a1e7dd8e692412b60d3a935a",
+      "commit": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
       "branch": "codex/ci-format-changed-dart-20261130",
       "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-      "files": 1
+      "files": 1,
+      "predecessor": "2ccbbd870a5a5a77a1e7dd8e692412b60d3a935a",
+      "review_scope": "Checkout,baseSHA,fetch+diff,NUL paths,literal pathspecs,./ prefix andvendor exclusions; failures cannot become emptylist",
+      "local_execution": false,
+      "evidence_commit": "38a913ed3198bf2a7c6ff4bb91829a129da89b6d",
+      "evidence_path": "docs/issue-evidence/batch-20261129/worker-a-ci-changed-dart-formatting.json",
+      "actual": [
+        {
+          "pr": 6381,
+          "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
+          "job": 141625733870,
+          "formatted_files": 17,
+          "changed": 0,
+          "merge_prefix": "d73ad222"
+        },
+        {
+          "pr": 6378,
+          "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
+          "job": 141625749284,
+          "formatted_files": 26,
+          "changed": 0,
+          "merge_prefix": "122e68bb"
+        }
+      ],
+      "verification": "Exact eventbase678,checkout merge trees identical toPRhead trees,full filename lists match17/26 andinclude required fixture/2registry paths; no emptylist shortcut",
+      "sdk": "Flutter3.47.9/Dart3.13.7"
     }
   },
   "website_pr_file_coverage": {
@@ -28402,7 +28573,7 @@
   "managed_metadata_audit_latest": {
     "as_of": "2026-11-30 04:02:14 UTC",
     "counts": {
-      "Otzaria/otzaria": 124,
+      "Otzaria/otzaria": 126,
       "Otzaria/otzaria-library": 87,
       "Otzaria/Otzaria_Website": 19,
       "Otzaria/SeforimLibrary": 5,
@@ -28412,7 +28583,8 @@
     },
     "managed_changes": [],
     "missing": [],
-    "errors": []
+    "errors": [],
+    "app_refreshed_at": "2026-11-30 04:18:50 UTC"
   },
   "targeted_4991_coverage": {
     "as_of": "2026-11-30 00:32:46 UTC",
