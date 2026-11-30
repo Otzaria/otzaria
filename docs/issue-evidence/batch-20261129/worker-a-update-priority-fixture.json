@@ -260,6 +260,25 @@
     "localFormatter": false,
     "localAnalyze": false,
     "candidateTestsExecuted": false,
-    "next": "C will integrate exact fixture blob with f307 as isolated parent into its prepared FindRef candidate ed8c582511a42196dcf8376d41251f41d57c82cd. Require actual6 file cases, changed-file formatter and Analyze on the combined final head; do not call support proven until then."
+    "next": "Integrated by C into377d832bc2c94da0db89c20c023a617117478b65. Wait for actual six first-pass file cases, changed-file formatter and Analyze; no manual rerun or new PR."
+  },
+  "integrated": {
+    "verifiedAt": "2026-11-30 05:58:03 UTC",
+    "pr": 6387,
+    "head": "377d832bc2c94da0db89c20c023a617117478b65",
+    "state": "open",
+    "draft": true,
+    "deltaFromObservedHead": [
+      {
+        "path": "test/find_ref/find_ref_personal_books_test.dart",
+        "blob": "158ba619bdddb8d7cb2ac1460e0fa63865689e24"
+      },
+      {
+        "path": "test/update/update_check_concurrency_test.dart",
+        "blob": "d6c16d1a0504b023a3d3ac78225bf921134ea408"
+      }
+    ],
+    "method": "Fresh PR metadata and full two-file compare confirm exact canonical fixture blobs; no production/workflow changes.",
+    "execution": "Pending final-head CI;C owns collection of six first-pass fixture cases and formatter/Analyze."
   }
 }
