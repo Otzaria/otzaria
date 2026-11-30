@@ -461,4 +461,147 @@ void main() {
       expect(await idsUnder('שות דברי חיים'), {'ambiguous'});
     });
   });
+
+  group('responsa title chain (#5950)', () {
+    const oldTitle = 'מהרם לובלין';
+    const intermediateTitle = 'מהר״ם לובלין';
+    const currentTitle = 'שו״ת מהר״ם לובלין';
+
+    test('both earlier titles keep note IDs and contents', () async {
+      await database.insertNote(_note('plain', oldTitle, 1, 'שורה א'));
+      await database.insertNote(
+        _note('quoted', intermediateTitle, 2, 'שורה ב'),
+      );
+      await database.insertNote(_note('current', currentTitle, 3, 'שורה ג'));
+
+      await migration(catalogVersion: '42').assignPending(
+        _library([TextBook(id: 6292, title: currentTitle)]),
+      );
+
+      expect(await idsUnder(oldTitle), isEmpty);
+      expect(await idsUnder(intermediateTitle), isEmpty);
+      expect(await idsUnder(currentTitle), {'plain', 'quoted', 'current'});
+      final notes = {
+        for (final note in await database.loadNotes(currentTitle))
+          note.id: note,
+      };
+      expect(notes['plain']!.lineNumber, 1);
+      expect(notes['quoted']!.lineNumber, 2);
+      expect(notes['plain']!.content, 'תוכן plain');
+      expect(notes['quoted']!.content, 'תוכן quoted');
+      final moves = (await database.database).select(
+        'SELECT from_key, to_key FROM personal_notes_key_moves',
+      );
+      expect(
+        moves.map((row) => [row['from_key'], row['to_key']]),
+        unorderedEquals([
+          [oldTitle, currentTitle],
+          [intermediateTitle, currentTitle],
+        ]),
+      );
+    });
+
+    test('intermediate catalogs wait for the next title', () async {
+      await database.insertNote(_note('plain', oldTitle, 1, 'שורה'));
+      await database.insertNote(
+        _note('quoted', intermediateTitle, 2, 'שורה'),
+      );
+      final service = migration(catalogVersion: '42');
+      await service.assignPending(
+        _library([TextBook(id: 6292, title: intermediateTitle)]),
+      );
+      expect(await idsUnder(oldTitle), isEmpty);
+      expect(await idsUnder(intermediateTitle), {'plain', 'quoted'});
+      expect(
+        await database.metaValue('renamed_titles_checked'),
+        isNull,
+      );
+
+      await service.assignPending(
+        _library([TextBook(id: 6292, title: currentTitle)]),
+      );
+      expect(await idsUnder(currentTitle), {'plain', 'quoted'});
+      expect(await idsUnder(intermediateTitle), isEmpty);
+    });
+
+    test('old completion markers do not skip the new alias', () async {
+      await database.insertNote(
+        _note('already-checked', intermediateTitle, 1, 'שורה'),
+      );
+      final generation = await database.userBookKeysGeneration();
+      await database.setMetaValue(
+        'renamed_titles_checked',
+        '42|$generation',
+      );
+      await migration(catalogVersion: '42').assignPending(
+        _library([TextBook(id: 6292, title: currentTitle)]),
+      );
+      expect(await idsUnder(currentTitle), {'already-checked'});
+      expect(await idsUnder(intermediateTitle), isEmpty);
+      expect(
+        await database.metaValue('renamed_titles_checked'),
+        isNot('42|$generation'),
+      );
+    });
+
+    test('ID and source mismatches leave the note pending', () async {
+      await database.insertNote(_note('kept', intermediateTitle, 1, 'שורה'));
+      final service = migration(catalogVersion: '42');
+      for (final book in [
+        TextBook(id: 6293, title: currentTitle),
+        TextBook(
+          id: 6292,
+          title: currentTitle,
+          source: BookSource.attached('other-library'),
+        ),
+        TextBook(id: 6292, title: 'ספר אחר'),
+      ]) {
+        await service.assignPending(_library([book]));
+        expect(await idsUnder(intermediateTitle), {'kept'});
+        expect(await idsUnder(currentTitle), isEmpty);
+      }
+      await service.assignPending(
+        _library([TextBook(id: 6292, title: currentTitle)]),
+      );
+      expect(await idsUnder(currentTitle), {'kept'});
+    });
+
+    test('an exact book reusing the earlier title keeps its notes', () async {
+      await database.insertNote(_note('reused', oldTitle, 1, 'שורה'));
+      await migration(catalogVersion: '42').assignPending(
+        _library([
+          TextBook(id: 6292, title: currentTitle),
+          TextBook(id: 9000, title: oldTitle),
+        ]),
+      );
+      expect(await idsUnder(oldTitle), {'reused'});
+      expect(await idsUnder(currentTitle), isEmpty);
+    });
+
+    test('personal title conflicts are resolved without guessing', () async {
+      await database.insertNote(
+        _note('mine', intermediateTitle, 1, 'שורה אישית'),
+      );
+      await database.insertNote(
+        _note('official', intermediateTitle, 1, 'שורה רשמית'),
+      );
+      await database.insertNote(
+        _note('unknown', intermediateTitle, 1, 'שורה אחרת'),
+      );
+      await migration(
+        content: {
+          currentTitle: 'שורה רשמית',
+          '$intermediateTitle|user': 'שורה אישית',
+        },
+      ).assignPending(
+        _library([
+          TextBook(id: 6292, title: currentTitle),
+          TextBook(id: 9, title: intermediateTitle, source: BookSource.user),
+        ]),
+      );
+      expect(await idsUnder('$intermediateTitle|user'), {'mine'});
+      expect(await idsUnder(currentTitle), {'official'});
+      expect(await idsUnder(intermediateTitle), {'unknown'});
+    });
+  });
 }
