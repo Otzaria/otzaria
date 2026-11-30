@@ -1,0 +1,48 @@
+{
+  "issue": "shared CI regression",
+  "pr": 6381,
+  "head": "a4b114f6b8ca2c2fb9d1e2ad78eeb1707fb0369b",
+  "base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+  "branch": "codex/ci-catalog-read-barrier-20261130",
+  "path": "test/data_providers/books_cache_catalog_seed_test.dart",
+  "oldBlob": "fe0bb57a4ff0777e92466f3210476d3a21023096",
+  "newBlob": "8018b290684ac18587d88f94a8be8082364a4161",
+  "observed": {
+    "pr": 6370,
+    "head": "e2f4f8871e829a3ab70286c6f4d176fe92589df8",
+    "run": 46338355669,
+    "job": 141584744074,
+    "firstPass": {
+      "passed": 6809,
+      "failed": 1,
+      "skipped": 31
+    },
+    "builtInRetry": {
+      "fileCasesPassed": 8
+    },
+    "excerpt": "2026-11-30T02:09:14.0893953Z ##[endgroup]\n2026-11-30T02:09:14.0895373Z ##[group]❌ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: warmUp במקביל לבניית הקטלוג קורא את טבלת book פעם אחת (warmUp ראשון) (failed)\n2026-11-30T02:09:14.0896030Z 💾 Database cache cleared\n2026-11-30T02:09:14.0896782Z [journal_mode] Could not normalise journal mode of /tmp/otzaria_catalog_seedEKFFWC/library/seforim.db (directory may be read-only): SqliteException(5): while executing, database is locked, database is locked (code 5)\n2026-11-30T02:09:14.0897869Z   Causing statement: PRAGMA journal_mode=DELETE, parameters: \n2026-11-30T02:09:14.0898452Z 💾 Building library catalog from database...\n2026-11-30T02:09:14.0898870Z [BooksCache] Loaded 1 books into shared cache\n2026-11-30T02:09:14.0899343Z 💾 Database cache cleared\n2026-11-30T02:09:14.0899668Z Bad state: Future already completed\n2026-11-30T02:09:14.0900089Z dart:async                                                                  _AsyncCompleter.complete\n2026-11-30T02:09:14.0900672Z test/data_providers/books_cache_catalog_seed_test.dart 135:22               main.countReads.<fn>\n2026-11-30T02:09:14.0901344Z package:otzaria/data/data_providers/official_catalog_rows.dart 22:37        sharedOfficialCatalogRows\n2026-11-30T02:09:14.0902110Z package:otzaria/data/data_providers/database_library_provider.dart 3702:15  DatabaseLibraryProvider.buildLibraryCatalog\n2026-11-30T02:09:14.0903066Z ##[endgroup]\n2026-11-30T02:09:14.1321155Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart: warmUp במקביל לבניית הקטלוג קורא את טבלת book פעם אחת (הקטלוג ראשון)\n2026-11-30T02:09:14.1337574Z 💾 Database cache cleared\n2026-11-30T02:09:14.1347391Z [journal_mode] Could not normalise journal mode of /tmp/otzaria_catalog_seedLQMJFR/library/seforim.db (directory may be read-only): SqliteException(5): while executing, database is locked, database is locked (code 5)"
+  },
+  "diagnosis": "The first catalog read can finish while buildLibraryCatalog awaits bundled-PDF discovery. The in-flight future is then released before the second consumer requests it, making a second legitimate read call the fixture's one-shot Completer.complete again. A database-locked journal normalization warning is also present in passing tests and is not identified as the cause.",
+  "fix": "Hold the real row future until its release listener plus the two consumers have subscribed. Preserve both original start orders and single-read assertions. Add a serialized-read control requiring a newly inserted book to be observed.",
+  "review": {
+    "agent": "worker_c",
+    "commit": "a4b114f6b8ca2c2fb9d1e2ad78eeb1707fb0369b",
+    "result": "clean source review of Future listeners, both consumers, cleanup, type promotion and serialized control",
+    "execution": false
+  },
+  "validation": {
+    "preparedCases": 9,
+    "localRun": false,
+    "formatter": false,
+    "analyze": false,
+    "reason": "exec-server transport disconnected and runtime unavailable",
+    "CI": "Draft + run-ci; results pending"
+  },
+  "overlap": {
+    "source": "root full120-PR filename inventory",
+    "fileOverlaps": [],
+    "actualNewMergeTree": false,
+    "reason": "runtime unavailable"
+  },
+  "next": "Observe actual Analyze and all9 file cases on the final head; preserve Draft until gates and required overlap validation are complete. Do not change Ready feature heads merely to adopt this support."
+}
