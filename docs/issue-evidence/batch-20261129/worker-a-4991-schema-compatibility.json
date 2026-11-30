@@ -1,0 +1,176 @@
+{
+  "pr": 6378,
+  "oldHead": "b28c59652e9eac812380fce309ac03c95e7da495",
+  "newHead": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+  "run": 46343947699,
+  "failedJobs": [
+    {
+      "job": 141601926468,
+      "uniqueFailedCases": 8,
+      "failedBlocksIncludingRetry": 8,
+      "files": [
+        "D:/a/otzaria/otzaria/test/personal_notes/personal_notes_file_backed_book_test.dart"
+      ],
+      "signature": "no such column: b.heRef"
+    },
+    {
+      "job": 141601926534,
+      "uniqueFailedCases": 52,
+      "failedBlocksIncludingRetry": 104,
+      "files": [
+        "/home/runner/work/otzaria/otzaria/test/data_providers/incoming_links_range_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/data_providers/book_text_reader_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/find_ref/acronyms_cache_isolate_warmup_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/indexing/repository/load_text_book_source_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/library_update/library_runtime_refresh_service_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/shamor_zachor/shamor_zachor_library_refresh_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/text_book/companion/tur_shulchan_aruch_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/text_book/view/combined_view/section_marker_admission_test.dart"
+      ],
+      "signature": "no such column: b.heRef"
+    },
+    {
+      "job": 141601926570,
+      "uniqueFailedCases": 75,
+      "failedBlocksIncludingRetry": 150,
+      "files": [
+        "/home/runner/work/otzaria/otzaria/test/data/repository/text_book_repository_toc_source_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/data_providers/books_cache_catalog_seed_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_has_book_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/data_providers/db_read_worker_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/indexing/repository/indexing_repository_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/indexing/utils/book_facet_metadata_cache_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/text_book/view/page_shape/page_shape_super_commentary_wait_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/tools/gematria/gematria_search_multi_db_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/widgets/commentary/links_list_view_era_recovery_test.dart"
+      ],
+      "signature": "no such column: b.heRef"
+    },
+    {
+      "job": 141601926586,
+      "uniqueFailedCases": 46,
+      "failedBlocksIncludingRetry": 92,
+      "files": [
+        "/home/runner/work/otzaria/otzaria/test/data/book_locator_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/indexing/utils/book_source_hashes_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/models/pdf_headings_database_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/personal_notes/personal_notes_file_backed_book_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/text_book/view/note_error_report_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/utils/split_by_era_test.dart"
+      ],
+      "signature": "no such column: b.heRef"
+    },
+    {
+      "job": 141601926620,
+      "uniqueFailedCases": 47,
+      "failedBlocksIncludingRetry": 94,
+      "files": [
+        "/home/runner/work/otzaria/otzaria/test/data/repository/book_toc_loader_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_category_id_collision_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/data_providers/line_codec_isolate_placement_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/data_providers/sqlite_data_provider_quick_preview_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/data_providers/sqlite_data_provider_write_session_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/shamor_zachor/shamor_zachor_data_provider_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/text_book/utils/he_categories_enricher_test.dart"
+      ],
+      "signature": "no such column: b.heRef"
+    },
+    {
+      "job": 141601926627,
+      "uniqueFailedCases": 49,
+      "failedBlocksIncludingRetry": 98,
+      "files": [
+        "/home/runner/work/otzaria/otzaria/test/data_providers/book_database_resolver_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/data_providers/database_library_provider_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/data_providers/user_books_merge_scan_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/search/book_facet_database_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/services/commentary_group_era_sort_test.dart",
+        "/home/runner/work/otzaria/otzaria/test/text_book/view/selection/section_marks_selection_test.dart"
+      ],
+      "signature": "no such column: b.heRef"
+    }
+  ],
+  "everyFailedBlockContainsSignature": true,
+  "originalFeatureEvidence": {
+    "job": 141601926534,
+    "passed": 35,
+    "firstAttempt": true,
+    "cases": [
+      "rt: old index 0 reaches the same line ID in the correct dense book",
+      "rt: old index 1 reaches the same line ID in the correct dense book",
+      "rt: old index 2 reaches the same line ID in the correct dense book",
+      "rt: old index 3 reaches the same line ID in the correct dense book",
+      "rt: old index 4 reaches the same line ID in the correct dense book",
+      "rt: old index 5 reaches the same line ID in the correct dense book",
+      "rt: old index 6 reaches the same line ID in the correct dense book",
+      "rt: old index 7 reaches the same line ID in the correct dense book",
+      "rt: old index 8 reaches the same line ID in the correct dense book",
+      "rt: old index 9 reaches the same line ID in the correct dense book",
+      "rt: all line-based highlights and only this part of both stacks are moved",
+      "rt: a range or explicit pinpoint crossing into another book is not misapplied",
+      "rt: user is outside this exact catalog migration",
+      "rt: attached is outside this exact catalog migration",
+      "rt: external is outside this exact catalog migration",
+      "rt: file is outside this exact catalog migration",
+      "rt: version is outside this exact catalog migration",
+      "rt: id is outside this exact catalog migration",
+      "rt: title is outside this exact catalog migration",
+      "rt: pdf is outside this exact catalog migration",
+      "rt: search is outside this exact catalog migration",
+      "rt: out-of-range is outside this exact catalog migration",
+      "rt: unchanged part 3 rolls back with every original navigation anchor",
+      "rt: unchanged part 8 rolls back with every original navigation anchor",
+      "rt: navigation after splitting survives rollback without a stale before-image",
+      "rt: a same-title legacy catalog with different line identities cannot restore a backup",
+      "rt: a mismatched split hash is rejected before exposing the catalog",
+      "rt: a mismatched split order is rejected before exposing the catalog",
+      "rt: a mismatched split title is rejected before exposing the catalog",
+      "rt: a mismatched split source is rejected before exposing the catalog",
+      "rt: a mismatched split boundary is rejected before exposing the catalog",
+      "rt: tab restore and clone retain edition, anchors, search ranges and recovery",
+      "rt: live catalog refresh replaces only affected tabs and also reverses newer positions",
+      "rt: bookmark/history 3 keeps label, slot and original anchors across a live split",
+      "rt: bookmark/history 8 keeps label, slot and original anchors across a live split"
+    ]
+  },
+  "diagnosis": "The migration's legacy-catalog lookup ran during SqliteDataProvider.initialize on minimal supported schemas that contain book/source/line but omit book.heRef. This is a production compatibility regression, not a test-schema defect or infrastructure failure.",
+  "correction": "Probe DbCapabilities before identity SQL. Unadvertised incomplete catalogs yield an empty registry with no retarget; an advertised split with missing identity or metadata-value columns throws FormatException. Optional version reads use the same verified capabilities.",
+  "files": [
+    {
+      "path": "lib/data/repository/peri_megadim_location_registry.dart",
+      "sha": "b591ff7e027eb3cb30ff5631ecd0385c0acad26a",
+      "mode": "100644",
+      "type": "blob"
+    },
+    {
+      "path": "test/data/repository/peri_megadim_location_registry_test.dart",
+      "sha": "b552b5654dea02a5dba072d9d48bbe7efc616f60",
+      "mode": "100644",
+      "type": "blob"
+    }
+  ],
+  "newTests": {
+    "prepared": 14,
+    "coverage": "Six missing columns/tables in both legacy and split mode; advertised metadata without value; verified legacy rollback without metadata table.",
+    "localExecution": false
+  },
+  "peerReviews": [
+    {
+      "agent": "worker_c",
+      "scope": "production + DbCapabilities",
+      "result": "clean source review"
+    },
+    {
+      "agent": "worker_b",
+      "scope": "14 fixture cases, SQLite DDL, cleanup and expectations",
+      "result": "clean source review"
+    }
+  ],
+  "executionLimit": "Runtime disconnected; no new local format, analyze or test claim. CI on02b is required; historical50/50 local result belongs to prior feature code.",
+  "publication": {
+    "method": "non-force update with expected b28 SHA",
+    "verifiedHead": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+    "draft": true,
+    "runCi": true
+  }
+}
