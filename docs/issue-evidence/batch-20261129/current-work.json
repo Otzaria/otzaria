@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of": "2026-11-30 06:17:32 UTC",
+  "as_of": "2026-11-30 06:36:42 UTC",
   "purpose": "Compact current checkpoint. Full history is in recovery-ledger.json; no missing evidence is implied complete.",
   "root_ledger": {
     "branch": "codex/evidence-recovery-20261129-094923",
@@ -9,16 +9,16 @@
   },
   "counts": {
     "managed": 83,
-    "open_ready": 56,
-    "open_draft": 8,
+    "open_ready": 57,
+    "open_draft": 7,
     "merged": 12,
     "manual_apply_closed": 3,
     "closed_without_integration": 4
   },
   "active": {
-    "worker_a": "All repairs and narrow updatepriority fixture review complete; awaiting integratedCI",
-    "worker_b": "6388 Ready;6385 allCIpassed andexplicitphysicalgate retained; review complete",
-    "worker_c": "377d: all69feature+38support cases passed firstexecution, no file retry;QA851+1,format41/0,Analyze and12workflows passed; Windows/WPE/Apple remain"
+    "worker_a": "Completed; updater358 CIgreen/Draft underAGENTS localgate; engine6351 patchblockedby403/unrunRust",
+    "worker_b": "Completed;6388Ready and6385CIgreen/Draft underphysicalvalidationgate",
+    "worker_c": "Completed;6387Ready, allfinalCIpassed; no pendingcode"
   },
   "drafts": [
     {
@@ -225,15 +225,6 @@
       ]
     },
     {
-      "repo": "Otzaria/otzaria",
-      "number": 6387,
-      "head": "377d832bc2c94da0db89c20c023a617117478b65",
-      "url": "https://github.com/Otzaria/otzaria/pull/6387",
-      "gate": [
-        "Current-head first CI and actual69cases; QA verification"
-      ]
-    },
-    {
       "repo": "Otzaria/Otzaria_Offline_update",
       "number": 358,
       "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
@@ -248,17 +239,18 @@
     }
   ],
   "ready_ci_audit": {
-    "as_of": "2026-11-30 06:11:12 UTC",
-    "count": 56,
-    "all_success_or_expected_skip": 55,
+    "as_of": "2026-11-30 06:31:56 UTC",
+    "open": 64,
+    "ready": 57,
+    "draft": 7,
+    "all_success_or_expected_skip": 63,
     "no_workflows": [
       {
         "repo": "Otzaria/flutter-quill",
-        "n": 1
+        "number": 1
       }
     ],
     "deviations": [],
-    "live_metadata_changes": [],
     "missing": [],
     "errors": []
   },
@@ -313,14 +305,12 @@
     "new_unpreflighted": [],
     "existing_dispositions_preserved": true,
     "pending_preflight_known": [],
-    "current_unassigned": 98,
-    "unassigned_as_of": "2026-11-30 05:20:35 UTC",
+    "current_unassigned": 95,
+    "unassigned_as_of": "2026-11-30 06:31:56 UTC",
     "removed_since_previous": [
-      6233,
-      6192,
-      6014,
-      4451,
-      3327
+      5595,
+      4859,
+      4363
     ]
   },
   "runtime": {
@@ -345,9 +335,9 @@
     }
   },
   "next": [
-    "Verify finalWindows/WPE/Apple on6387/377d; readfreshhead/comments andReady ifclear",
-    "Preserve seven explicit completedCI reviewholds",
-    "Finalliveinventory/CI confirmation andhandoff"
+    "Seven Draft PRs require the documented physical validation,productdecision,dependency orlocalAGENTS evidence",
+    "Issue6351 needs enginewrite access and actualRustexecution",
+    "No active CI repair or agreed unassigned coding candidate remains; no background work promised"
   ],
   "latest_targeted_ci": [
     {
@@ -1165,7 +1155,7 @@
       "head": "377d832bc2c94da0db89c20c023a617117478b65",
       "url": "https://github.com/Otzaria/otzaria/pull/6387",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false
     },
     {
@@ -1668,18 +1658,19 @@
     }
   },
   "latest_repair_evidence": {
-    "as_of": "2026-11-30 05:59:18 UTC",
+    "as_of": "2026-11-30 06:36:42 UTC",
     "worker_a": {
       "updater_final": "bfdd58950412daf20ba872164244e18002888eea",
       "update_priority_fixture": "abca206566e9224259bfb10002d0fdda49405d9a"
     },
     "worker_b": {
       "completed_ci_6385": "1ba27a0b5a7f2955796193e4233c8aeb8ea0d2ca",
-      "ready_6388": "d4855704cbf1b9ed24ac5af31955f287e24290a9"
+      "ready_6388": "d4855704cbf1b9ed24ac5af31955f287e24290a9",
+      "final6387native": "11ca413866b8f9b7ed26dc640128e0acd51c4e3e"
     },
     "worker_c": {
-      "current377d": "f61cdd012f890bbe8bc7591076dd6d531e5435a6",
-      "prior69cases": "91bc6ed84d94211b5fb9eb70f34d954d8478a752"
+      "ready": "9e526974114a8ad71b9ccb51a41b0d20b3c83946",
+      "all_cases": "f2b2c2fe68b3525982566f0c11339ce6c970cf9c"
     }
   },
   "latest_live_refresh": {
@@ -1744,5 +1735,79 @@
     },
     "analyze": "passed",
     "full_platform_ci": "pending"
+  },
+  "final6387_apple": {
+    "head": "377d832bc2c94da0db89c20c023a617117478b65",
+    "as_of": "2026-11-30 06:24:19 UTC",
+    "ios_job": 141662074277,
+    "macos_job": 141662074299,
+    "python_contract_job": 141662018706,
+    "merge_prefix": "64126f46",
+    "expected_parents": [
+      "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "377d832bc2c94da0db89c20c023a617117478b65"
+    ],
+    "ios": {
+      "dart_contracts": 97,
+      "driver_tests": 2,
+      "receipt": "passed",
+      "bundle_abi": "passed",
+      "owned_simulator_removed": true
+    },
+    "macos": {
+      "passed_receipts": 4,
+      "scopes": [
+        "syntheticWKWebView15phases",
+        "installedPDF",
+        "PDFreader",
+        "multiwindow"
+      ],
+      "owned_windows": 0,
+      "owned_documents": 0,
+      "pending": 0,
+      "nativeDisposeAwaited": true
+    },
+    "limits": "iOS Simulator/smoke/synthetic asreported; no physical printer/device claim"
+  },
+  "recent_ready_6387": {
+    "by": "worker_c",
+    "performed_at": "2026-11-30 06:30:04 UTC",
+    "agent_verified_at": "2026-11-30 06:30:44 UTC",
+    "root_verified_at": "2026-11-30 06:31:56 UTC",
+    "head": "377d832bc2c94da0db89c20c023a617117478b65",
+    "workflows": {
+      "success": 15,
+      "skipped": 1
+    },
+    "checks": {
+      "total": 68,
+      "success": 63,
+      "skipped": 5
+    },
+    "workflow_attempt": 1,
+    "feature_cases": 69,
+    "support_cases": 38,
+    "all_first_execution": true,
+    "no_retry_in5shards_or_windows": true,
+    "qa": {
+      "passed": 851,
+      "skipped": 1,
+      "additional_groups": [
+        4,
+        5
+      ],
+      "formatter_files": 41,
+      "formatter_changed": 0
+    },
+    "comments": 0,
+    "reviews": 0,
+    "evidence_commit": "9e526974114a8ad71b9ccb51a41b0d20b3c83946",
+    "native_evidence_commit": "11ca413866b8f9b7ed26dc640128e0acd51c4e3e",
+    "limits": [
+      "No local execution after environment outage",
+      "No physical touchscreen/printer claim",
+      "No actual combined git merge-tree fornew work afteroutage",
+      "No actual officialv41 Mishnah dataset execution or screenshots"
+    ]
   }
 }
