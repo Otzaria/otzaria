@@ -160,7 +160,7 @@ class _SharedWorkspaceExportDialogState
             AppInfoBanner(
               tone: AppInfoBannerTone.warning,
               message: context.settingsText(
-                '{count} כרטיסיות אינן נכללות בקישור: ספרים אישיים או מצורפים, מהדורות חלופיות ותוכן שאינו ספר רשמי.',
+                'כרטיסיות שאינן נכללות בקישור: {count}. ספרים אישיים או מצורפים, מהדורות חלופיות ותוכן שאינו ספר רשמי.',
                 args: {'count': capture!.excludedCount},
               ),
             ),

@@ -1917,7 +1917,7 @@
   "הקישור משתף שמות ספרים ומיקומי קריאה. הוא אינו כולל הערות, חיפושים או הגדרות תצוגה. חלוניות מפוצלות ייפתחו ככרטיסיות נפרדות.": "The link shares book titles and reading locations. It does not include notes, searches, or display settings. Split panes will open as separate tabs.",
   "שולחן העבודה גדול מדי לקישור. אפשר לשתף עד {count} ספרים ובאורך קישור מוגבל.": "This workspace is too large for a link. You can share up to {count} books, subject to the link length limit.",
   "אין בשולחן ספרים שניתן לשתף. שיתוף זמין לספרי טקסט ו־PDF מהספרייה הרשמית, בנוסח הראשי.": "There are no shareable books in this workspace. Sharing supports text and PDF books from the official library, using the standard text.",
-  "{count} כרטיסיות אינן נכללות בקישור: ספרים אישיים או מצורפים, מהדורות חלופיות ותוכן שאינו ספר רשמי.": "{count} tabs are not included: personal or attached books, alternate editions, and content other than official books.",
+  "כרטיסיות שאינן נכללות בקישור: {count}. ספרים אישיים או מצורפים, מהדורות חלופיות ותוכן שאינו ספר רשמי.": "Tabs not included in the link: {count}. Personal or attached books, alternate editions, and content other than official books.",
   "הוספת שולחן עבודה מקישור": "Add a workspace from a link",
   "הוסף לשולחנות העבודה": "Add to workspaces",
   "ייווצר שולחן חדש עם הספרים שנמצאו בספרייה שלך. שולחן העבודה הפעיל יישאר ללא שינוי.": "A new workspace will be created with the books found in your library. Your active workspace will stay as it is.",

@@ -533,7 +533,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.textContaining('2 כרטיסיות אינן נכללות בקישור'),
+        find.textContaining('כרטיסיות שאינן נכללות בקישור: 2'),
         findsOneWidget,
       );
     },
