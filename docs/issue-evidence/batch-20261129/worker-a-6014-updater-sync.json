@@ -153,7 +153,6 @@
         "cancellation while checking the updater prevents install and upload",
         "cancel while saving restart intent removes a late marker and never installs",
         "self-update records same-machine intent before restart and resumes once",
-        "self-update records same-machine intent before restart and resumes once [E]",
         "manual-restart platform continues in this process without another prompt",
         "read-only, initial-scope and active report work refuse the action",
         "a failed upload releases the one-step guard without masking the error"
@@ -172,7 +171,18 @@
         "unavailable sync remains disabled",
         "running sync exposes cancellation and cannot start again"
       ],
-      "enum": []
+      "enum": [
+        "הורדה: חיפוש חכם, בדיקה מחודשת וקבצים שנכשלו הכפתור הראשי מעדכן את הכלי קודם סגירה בזמן שאלת העלייה מבטלת המשך synchronizeAll"
+      ]
+    },
+    "firstCiCoverage": {
+      "observedUniqueCaseNames": 38,
+      "withinThoseFailed": [
+        "self-update records same-machine intent before restart and resumes once"
+      ],
+      "uploadFlowCasesNotLoaded": 5,
+      "finalHeadPassCount": null,
+      "evidence": "Progress names and failure markers on first-head Windows log, not a final-head passing count."
     }
   },
   "pr": {
