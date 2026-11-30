@@ -133,6 +133,77 @@ void main() {
     LibraryProviderManager.instance.resetForTesting();
   });
 
+  for (final missing in [
+    ('book', 'heRef'),
+    ('book', 'totalLines'),
+    ('source', 'name'),
+    ('line', 'lineIndex'),
+    ('book_version', 'versionTitle'),
+    ('source', null),
+  ]) {
+    for (final split in [false, true]) {
+      test(
+        'missing ${missing.$1}.${missing.$2} keeps legacy usable and split strict: $split',
+        () {
+          final db = _database(split: split);
+          final column = missing.$2;
+          db.execute(
+            column == null
+                ? 'DROP TABLE ${missing.$1}'
+                : 'ALTER TABLE ${missing.$1} DROP COLUMN $column',
+          );
+          if (split) {
+            expect(
+              () => PeriMegadimLocationRegistry.fromDatabase(db),
+              throwsFormatException,
+            );
+          } else {
+            final migrated = PeriMegadimLocationRegistry.fromDatabase(
+              _database(),
+            ).normalize(_saved(8), indexKey: 'initalIndex');
+            final registry = PeriMegadimLocationRegistry.fromDatabase(db);
+            final saved = _saved(8);
+            expect(
+              registry.normalize(saved, indexKey: 'initalIndex'),
+              same(saved),
+            );
+            expect(
+              registry.normalize(migrated, indexKey: 'initalIndex'),
+              same(migrated),
+            );
+            expect(migrated[periMegadimRecoveryKey]['original'], isNotNull);
+          }
+        },
+      );
+    }
+  }
+
+  test('advertised split without a metadata value is rejected', () {
+    final db = _database();
+    db.execute('ALTER TABLE schema_meta DROP COLUMN value');
+    expect(
+      () => PeriMegadimLocationRegistry.fromDatabase(db),
+      throwsFormatException,
+    );
+  });
+
+  test(
+    'legacy catalog without split metadata still restores verified locations',
+    () {
+      final migrated = PeriMegadimLocationRegistry.fromDatabase(
+        _database(),
+      ).normalize(_saved(8), indexKey: 'initalIndex');
+      final db = _database(split: false);
+      db.execute('DROP TABLE schema_meta');
+      final registry = PeriMegadimLocationRegistry.fromDatabase(db);
+      final restored = registry.normalize(migrated, indexKey: 'initalIndex');
+      expect(restored['book']['id'], _sourceId);
+      expect(restored['initalIndex'], 8);
+      expect(restored['readingAnchor'], _anchor(8));
+      expect(restored['navigationHistory'], _saved(8)['navigationHistory']);
+    },
+  );
+
   for (var index = 0; index < _count; index++) {
     test(
       'old index $index reaches the same line ID in the correct dense book',

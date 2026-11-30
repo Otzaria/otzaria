@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:crypto/crypto.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
+import 'package:otzaria/migration/database/db_capabilities.dart';
 import 'package:otzaria/models/books.dart';
 
 const periMegadimSplitMetadataKey = 'otzaria.book_split.peri_megadim_oc.v1';
@@ -29,14 +30,35 @@ class PeriMegadimLocationRegistry {
   /// Reads IDs for this one work, never the text or all books in the library.
   /// Invalid split metadata fails before a repository with wrong locations opens.
   factory PeriMegadimLocationRegistry.fromDatabase(Database database) {
-    bool hasTable(String table) => database.select(
-      'SELECT 1 FROM sqlite_master WHERE type=\'table\' AND name=?',
-      [table],
-    ).isNotEmpty;
-    if (!hasTable('book') || !hasTable('source') || !hasTable('line')) {
+    final capabilities = DbCapabilities.probe(database);
+    bool hasColumns(String table, List<String> columns) =>
+        columns.every((column) => capabilities.hasColumn(table, column));
+    final advertisesSplit =
+        capabilities.hasColumn('schema_meta', 'key') &&
+        database.select('SELECT 1 FROM schema_meta WHERE key=?', [
+          periMegadimSplitMetadataKey,
+        ]).isNotEmpty;
+    final supportsIdentity =
+        hasColumns('book', [
+          'id',
+          'title',
+          'categoryId',
+          'totalLines',
+          'heRef',
+          'sourceId',
+        ]) &&
+        hasColumns('source', ['id', 'name']) &&
+        hasColumns('line', ['id', 'bookId', 'lineIndex']) &&
+        (!capabilities.has('book_version') ||
+            hasColumns('book_version', ['bookId', 'versionTitle']));
+    if (!supportsIdentity ||
+        (advertisesSplit && !capabilities.hasColumn('schema_meta', 'value'))) {
+      if (advertisesSplit) {
+        throw const FormatException('Book split schema is incomplete');
+      }
       return const PeriMegadimLocationRegistry.empty();
     }
-    final metadata = hasTable('schema_meta')
+    final metadata = advertisesSplit
         ? database.select('SELECT value FROM schema_meta WHERE key=?', [
             periMegadimSplitMetadataKey,
           ])
@@ -52,7 +74,11 @@ class PeriMegadimLocationRegistry {
       }
       return PeriMegadimLocationRegistry._(
         null,
-        _CatalogBook.read(database, originals.single['id'] as int),
+        _CatalogBook.read(
+          database,
+          originals.single['id'] as int,
+          capabilities,
+        ),
       );
     }
     if (metadata.length != 1) {
@@ -63,7 +89,7 @@ class PeriMegadimLocationRegistry {
     );
     final allIds = <int>[];
     for (final part in split.parts) {
-      final book = _CatalogBook.read(database, part.id);
+      final book = _CatalogBook.read(database, part.id, capabilities);
       if (book.title != part.title ||
           book.count != part.count ||
           book.lineIdsHash != part.lineIdsHash ||
@@ -310,7 +336,11 @@ class _CatalogBook {
   bool supportsVersion(String? title) =>
       title == null || versions.contains(title);
 
-  factory _CatalogBook.read(Database db, int id) {
+  factory _CatalogBook.read(
+    Database db,
+    int id,
+    DbCapabilities capabilities,
+  ) {
     final rows = db.select(
       'SELECT b.title,b.categoryId,b.totalLines,b.heRef FROM book b '
       'JOIN source s ON s.id=b.sourceId WHERE b.id=? AND s.name=\'Sefaria\'',
@@ -330,11 +360,7 @@ class _CatalogBook {
         throw const FormatException('Invalid split line order');
       }
     }
-    final hasVersions = db
-        .select(
-          "SELECT 1 FROM sqlite_master WHERE type='table' AND name='book_version'",
-        )
-        .isNotEmpty;
+    final hasVersions = capabilities.has('book_version');
     return _CatalogBook(
       id,
       row['title'] as String,
