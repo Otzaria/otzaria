@@ -1,10 +1,10 @@
 {
-  "recordedAt": "2026-11-29 23:19:48 UTC",
+  "recordedAt": "2026-11-30 03:38:36 UTC",
   "engine_6351": {
     "issue": 6351,
     "repository": "Otzaria/otzaria_search_engine",
     "base": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
-    "status": "peer_reviewed_unexecuted_patch_publication_blocked",
+    "status": "reviewed_patch_publication_blocked_403_execution_unavailable",
     "preparedRustTests": 28,
     "localExecution": false,
     "engineCI": false,
@@ -28,11 +28,19 @@
         "result": "Clean after adding direct PDF API coverage. No Rust execution."
       }
     },
-    "next": "Engine write authorization is required before publication and execution in its existing CI. Continue other eligible issues."
+    "next": "Engine write authorization is required before publication and execution in its existing CI. Continue other eligible issues.",
+    "reviewedEvidenceCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+    "preparedRustCases": 28,
+    "executedRustCases": 0,
+    "newIntegrationCandidates": {
+      "105": "c8b1838383b4364b92f791c2d2b037bf2d3e4243",
+      "107": "4321d7788ff328b277c50b81c82ba4fd50415311"
+    },
+    "boundary": "Do not bypass engine connector 403 using alternate credentials or publication routes. Read-only local Rust validation remains authorized when runtime recovers."
   },
   "active_6347": {
-    "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
-    "status": "draft_ci_green_explicit_qa_hold",
+    "head": "2501 (see existing full evidence)",
+    "status": "ready_external_qa_preserved",
     "verifiedAt": "2026-11-29 23:19:48 UTC",
     "workflows": 15,
     "checkRuns": {
@@ -64,7 +72,8 @@
       ],
       "visual": "Before/after screenshots or manual UI validation",
       "satisfied": false
-    }
+    },
+    "note": "External Ready transition and supplied merge-tree/manual Flutter visual evidence reconciled; do not reverse or claim our native picker execution."
   },
   "active_6358": {
     "issue": 6328,
@@ -131,16 +140,14 @@
     ],
     "branch": "codex/wip-6328-print-selected-excerpt",
     "validation": {
-      "flutterRun": 46317179003,
-      "allJobs": "success",
-      "qaRun": 46317179039,
-      "qaJob": 141517417818,
-      "qaTests": "846 passed +1skip",
-      "qaFailure": "formatter5files",
-      "review": "B clean static review; exact blob prefixes match CI output"
+      "latestWorkflows": 14,
+      "allSuccess": true,
+      "localTests": "43/43 = 32 new + 11 existing",
+      "analyze": "8 files, 12.4s",
+      "mergeTree": "91 comparisons: 77 clean / 14 conflict / 0 errors"
     },
     "support": "f4bdfd8e353acaed169c5227c33b07343750d637",
-    "status": "draft_waiting_current_head_ci",
+    "status": "draft_explicit_product_scope_hold",
     "published_at": "2026-11-29T22:19:51Z",
     "preparedCases": 32,
     "reviews": {
@@ -201,7 +208,12 @@
       "run": 46320301599,
       "status": "queued"
     },
-    "localExecution": false
+    "localExecution": false,
+    "holdComments": [
+      "7264507788",
+      "7261011081"
+    ],
+    "note": "No additional retry, code changes or Ready transition until product scope is resolved."
   },
   "covered_4922": {
     "status": "externally_owned_and_covered_by_open_pr",
@@ -243,16 +255,77 @@
   },
   "next_4449": {
     "issue": "https://github.com/Otzaria/otzaria/issues/4449",
-    "status": "claimed_preparing_optional_bookshelf_view",
+    "status": "completed_ready",
     "assignee": "yom-chadash",
     "claimedAt": "2026-11-29T23:17:19Z",
     "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "evidence": [
-      "https://github.com/Otzaria/otzaria/issues/4449",
-      "https://github.com/Otzaria/otzaria/issues/4449#issuecomment-6711769665"
-    ],
+    "evidence": "worker-a-6371-final-qa.json",
     "scope": "Optional bookshelf/spine presentation using the existing library settings and book-card interaction contracts. Existing grid/list defaults, identity, preview/open, selection and keyboard behavior remain.",
     "preflight": "Open and unassigned immediately before the claim. No open app PR with the issue number or exact bookshelf phrase; numeric library#1777 is unrelated.",
-    "next": "Read remaining settings/UI callers, map overlaps, implement with existing design tokens, peer review and actual CI."
-  }
+    "next": "Read remaining settings/UI callers, map overlaps, implement with existing design tokens, peer review and actual CI.",
+    "pr": 6371,
+    "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+    "readyAt": "2026-11-30 approximately 03:13 UTC",
+    "validation": {
+      "workflows": "14 success",
+      "checks": "59 success + 3 expected skips",
+      "newCases": "28 first-pass CI",
+      "visuals": "24 actual PNG before/after; 12 after inspected; C reviewed 2 pairs",
+      "mergeTree": "91 actual: 75 clean / 16 conflicts / 0 errors",
+      "pairIntegration": "6366:187+1skip; 6360:69; 6276:188+1skip; 5740 scoped only:71"
+    }
+  },
+  "runtime": {
+    "status": "unavailable",
+    "lastFailure": "exec-server transport disconnected; recovery timed out",
+    "sharedProbe": "Root confirmed once; do not repeat until availability changes",
+    "sourceAndEvidence": "GitHub preserved; local execution unavailable for subsequent candidates"
+  },
+  "active_4991": {
+    "generator": {
+      "repository": "Otzaria/SeforimLibrary",
+      "pr": 170,
+      "head": "3ee4e6d8654e2a668589223519f8c786c29b7039",
+      "status": "ready",
+      "local": "40/40",
+      "ci": "1973 pass, 0 fail, 1 skip, 253 classes; 15 feature cases named in actual HTML report"
+    },
+    "app": {
+      "pr": 6378,
+      "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+      "status": "draft_ci_running",
+      "previousFailure": "b28 production query referenced b.heRef on legacy/minimal schemas",
+      "change": "Probe exact identity schema before SQL; absent split returns empty registry; advertised incomplete split fails closed",
+      "newRegressionCases": 14,
+      "priorFeatureCasesPassed": 35,
+      "review": "C production, B fixtures, both clean",
+      "execution": "No local execution of 02b after executor loss"
+    },
+    "rollout": "App migration must precede split library release; per-part Back plus archived original cross-part history; no full cross-book Back claim",
+    "evidence": "worker-a-4991-schema-compatibility.json"
+  },
+  "active_cache_support": {
+    "pr": 6381,
+    "head": "a4b114f6b8ca2c2fb9d1e2ad78eeb1707fb0369b",
+    "base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+    "status": "draft_ci_running_lint_fix_preparing",
+    "cases": 9,
+    "productionChanges": false,
+    "review": "C clean",
+    "observedCi": "Analyze + Windows x64/arm64 + WPE x64/arm64 + Android host all fail on the same two use_null_aware_elements infos, lines237-238",
+    "manualReruns": 0,
+    "execution": "No local execution; Flutter shards running",
+    "evidence": "worker-a-catalog-read-barrier.json"
+  },
+  "nextCandidate": {
+    "issue": 6014,
+    "status": "fresh_unassigned_and_no_numeric_open_pr_match; source/semantic preflight pending",
+    "note": "Maintainer says handle here; inspect existing sync/update and queued report orchestration before defining or claiming scope. No speculative install-all or telephone service."
+  },
+  "currentPriority": [
+    "Fix observed 6381 lint and monitor 6378 schema CI",
+    "Validate 9 cache and 49 registry cases on final heads, plus required gates",
+    "6351 read-only integration review / execution when runtime returns",
+    "6014 focused feasibility and coverage preflight"
+  ]
 }
