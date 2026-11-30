@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show positionDependentBox;
 import 'package:otzaria/core/windowing/tab_drag_preview.dart';
 import 'package:otzaria/core/windowing/tab_thumbnail_cache.dart';
 import 'package:otzaria/theme/app_tokens.dart';
@@ -141,7 +140,8 @@ class _TabThumbnailBodyState extends State<_TabThumbnailBody> {
     final theme = TooltipTheme.of(context);
     final image = _image;
     return Padding(
-      padding: theme.margin ??
+      padding:
+          theme.margin ??
           const EdgeInsets.symmetric(horizontal: AppTokens.spaceSM),
       child: DecoratedBox(
         decoration: theme.decoration ?? const BoxDecoration(),

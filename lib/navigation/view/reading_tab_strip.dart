@@ -282,10 +282,12 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
         boundary.debugNeedsPaint) {
       return null;
     }
-    final ratio = math.min(
-      kMiniPreviewWidth / boundary.size.width,
-      kMiniPreviewMaxHeight / boundary.size.height,
-    ) * math.min(MediaQuery.devicePixelRatioOf(context), 2);
+    final ratio =
+        math.min(
+          kMiniPreviewWidth / boundary.size.width,
+          kMiniPreviewMaxHeight / boundary.size.height,
+        ) *
+        math.min(MediaQuery.devicePixelRatioOf(context), 2);
     final image = await captureBoundary(key, ratio);
     if (image == null) return null;
     if (!mounted ||

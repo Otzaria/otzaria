@@ -160,33 +160,43 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('semantics exposes the full title once without an object marker', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    addTearDown(handle.dispose);
-    final tab = Object();
-    final original = (await tester.runAsync(_image))!;
-    final cache = await _cached(tab, original);
-    await tester.pumpWidget(_host(tab: tab, cache: cache));
-    await _hover(tester);
+  testWidgets(
+    'semantics exposes the full title once without an object marker',
+    (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      addTearDown(handle.dispose);
+      final tab = Object();
+      final original = (await tester.runAsync(_image))!;
+      final cache = await _cached(tab, original);
+      await tester.pumpWidget(_host(tab: tab, cache: cache));
+      await _hover(tester);
 
-    final tooltip = find.byTooltip(_message);
-    expect(tooltip, findsOneWidget);
-    expect(tester.getSemantics(tooltip), isSemantics(tooltip: _message));
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is Semantics && widget.properties.tooltip == _message,
-      ),
-      findsOneWidget,
-    );
-    expect(tester.getSemantics(tooltip).toStringDeep(), isNot(contains('\uFFFC')));
-    expect(
-      find.ancestor(of: find.text(_message), matching: find.byType(ExcludeSemantics)),
-      findsWidgets,
-    );
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+      final tooltip = find.byTooltip(_message);
+      expect(tooltip, findsOneWidget);
+      expect(tester.getSemantics(tooltip), isSemantics(tooltip: _message));
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics && widget.properties.tooltip == _message,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getSemantics(tooltip).toStringDeep(),
+        isNot(contains('\uFFFC')),
+      );
+      expect(
+        find.ancestor(
+          of: find.text(_message),
+          matching: find.byType(ExcludeSemantics),
+        ),
+        findsWidgets,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   for (final fails in [false, true]) {
     testWidgets('missing image keeps the title available: error=$fails', (
@@ -232,35 +242,39 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('closing only the overlay keeps a late image owned by the cache', (
-    tester,
-  ) async {
-    final tab = Object();
-    final pending = Completer<ui.Image?>();
-    var calls = 0;
-    final cache = TabThumbnailCache(
-      capture: (_) => calls++ == 0 ? pending.future : Future<ui.Image?>.value(),
-    );
-    _caches.add(cache);
-    cache.retainOnly([tab]);
-    final arriving = (await tester.runAsync(_image))!;
-    try {
-      await tester.pumpWidget(_host(tab: tab, cache: cache));
-      final mouse = await _hover(tester);
-      await mouse.moveTo(const Offset(5, 500));
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pumpAndSettle();
-      expect(find.text(_message), findsNothing);
-    } finally {
-      pending.complete(arriving);
-      await tester.pump();
-    }
-    expect(arriving.debugDisposed, isFalse);
-    expect(cache.length, 1);
-    expect(find.byType(RawImage), findsNothing);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+  testWidgets(
+    'closing only the overlay keeps a late image owned by the cache',
+    (
+      tester,
+    ) async {
+      final tab = Object();
+      final pending = Completer<ui.Image?>();
+      var calls = 0;
+      final cache = TabThumbnailCache(
+        capture: (_) =>
+            calls++ == 0 ? pending.future : Future<ui.Image?>.value(),
+      );
+      _caches.add(cache);
+      cache.retainOnly([tab]);
+      final arriving = (await tester.runAsync(_image))!;
+      try {
+        await tester.pumpWidget(_host(tab: tab, cache: cache));
+        final mouse = await _hover(tester);
+        await mouse.moveTo(const Offset(5, 500));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(find.text(_message), findsNothing);
+      } finally {
+        pending.complete(arriving);
+        await tester.pump();
+      }
+      expect(arriving.debugDisposed, isFalse);
+      expect(cache.length, 1);
+      expect(find.byType(RawImage), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('touch long press remains available to the tab context action', (
     tester,
@@ -308,22 +322,25 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a title tooltip outside a reading strip keeps its text behavior', (
-    tester,
-  ) async {
-    final tab = Object();
-    final cache = TabThumbnailCache(
-      capture: (_) => throw StateError('outside strip must not capture'),
-    );
-    _caches.add(cache);
-    await tester.pumpWidget(_host(tab: tab, cache: cache, scoped: false));
-    await _hover(tester);
-    expect(find.text(_message), findsOneWidget);
-    expect(find.byType(TabThumbnailTooltip), findsNothing);
-    expect(find.byType(RawImage), findsNothing);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+  testWidgets(
+    'a title tooltip outside a reading strip keeps its text behavior',
+    (
+      tester,
+    ) async {
+      final tab = Object();
+      final cache = TabThumbnailCache(
+        capture: (_) => throw StateError('outside strip must not capture'),
+      );
+      _caches.add(cache);
+      await tester.pumpWidget(_host(tab: tab, cache: cache, scoped: false));
+      await _hover(tester);
+      expect(find.text(_message), findsOneWidget);
+      expect(find.byType(TabThumbnailTooltip), findsNothing);
+      expect(find.byType(RawImage), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   for (final name in ['light', 'dark', 'white']) {
     for (final width in [360.0, 1440.0]) {
@@ -352,10 +369,12 @@ void main() {
             expect(rect.bottom, lessThanOrEqualTo(800));
           }
           final decoration = tester.widget<DecoratedBox>(
-            find.ancestor(
-              of: find.text(_message),
-              matching: find.byType(DecoratedBox),
-            ).first,
+            find
+                .ancestor(
+                  of: find.text(_message),
+                  matching: find.byType(DecoratedBox),
+                )
+                .first,
           );
           expect(decoration.decoration, theme.tooltipTheme.decoration);
           expect(tester.takeException(), isNull);
