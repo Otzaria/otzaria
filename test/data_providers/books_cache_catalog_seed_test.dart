@@ -234,8 +234,8 @@ void main() {
         } finally {
           if (!releaseRead.isCompleted) releaseRead.complete();
           await Future.wait<Object?>([
-            if (warmUp != null) warmUp,
-            if (catalog != null) catalog,
+            ?warmUp,
+            ?catalog,
           ]);
         }
       },
