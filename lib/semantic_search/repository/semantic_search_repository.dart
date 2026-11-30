@@ -62,16 +62,15 @@ const String kSemanticWarmUpFacet = '/תנ״ך';
 
 /// הורדת קובץ עם resume ואימות SHA-256, כמו
 /// [CompanionAssetsService.downloadVerifiedFile].
-typedef SemanticFileDownloader =
-    Future<void> Function({
-      required String url,
-      required String destPath,
-      required String resumeIdentity,
-      int? expectedSize,
-      String? expectedSha256,
-      void Function(int received, int? total)? onProgress,
-      bool Function()? isCancelled,
-    });
+typedef SemanticFileDownloader = Future<void> Function({
+  required String url,
+  required String destPath,
+  required String resumeIdentity,
+  int? expectedSize,
+  String? expectedSha256,
+  void Function(int received, int? total)? onProgress,
+  bool Function()? isCancelled,
+});
 
 /// מחזור החיים של החיפוש הסמנטי: זמינות, הורדה והתקנה, פתיחה עצלה וחיפוש.
 ///
@@ -1370,11 +1369,13 @@ class SemanticSearchRepository {
     if (routineUpdateBlocked && release == null) {
       // הווקטורים ממתינים לתדירות, אבל רכיב החיפוש שנבחר (למשל דיוק אחר) יורד.
       final model = await _missingModelFiles(paths, quantization);
-      if (model.missing.isEmpty) return;
       _jobModelBytes = model.missing.fold(0, (sum, t) => sum + t.file.size);
       _jobTotalBytes = _jobModelBytes;
-      _jobSteps = const [SemanticDownloadItem.model];
+      _jobSteps = [
+        if (model.missing.isNotEmpty) SemanticDownloadItem.model,
+      ];
       await _ensureModel(paths, modelIdentity, quantization, model);
+      if (!_jobCancel.isCancelled) await _removeLegacyModels(paths);
       return;
     }
 
