@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-30T04:59:00Z",
+  "recorded_at": "2026-11-30T05:15:00Z",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -95,7 +95,7 @@
       "review": "B and C clean, including current CI corrections",
       "updated_at": "2026-11-29 14:22:20 UTC",
       "current_ci_run": 46266386150,
-      "next": "Integrate reviewed common support from PR6290, preserving new dev changes; run full CI on final head before Ready.",
+      "next": "Implementation and required validation completed; preserve reviewed Ready head, await maintainer integration. No additional implementation or rerun solely for uniformity.",
       "previous_functional_ci": {
         "head": "1eba334eb304a078e45a40e0e01d66f6e22a0f8b",
         "run": 46266386150,
@@ -431,7 +431,7 @@
       "issue": 3855,
       "evidence": "https://github.com/Otzaria/otzaria/issues/3855#issuecomment-6610960717",
       "finding": "Requested optional top navigation can reuse _onNavTap but must preserve active marker, pinnedtools, overflow and window drag region; verticaltabs currently coexist withrail. No reproducedbugclaim.",
-      "next": "Read current titlebar/mainwindow/design DD and5740 overlap; implement optional setting with zero side-rail width, focus/state and narrow overflow tests if still absent. Not skipped for size.",
+      "next": "Implementation and required validation completed; preserve reviewed Ready head, await maintainer integration. No additional implementation or rerun solely for uniformity.",
       "base": "dev",
       "claimedAt": "2026-11-29T17:24:01Z",
       "owner": "yom-chadash",
@@ -708,7 +708,7 @@
       "issue": "https://github.com/Otzaria/otzaria/issues/4023",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4023#issuecomment-7245849064",
       "finding": "Pinned source links4.csv row82157 incorrectly maps RambanShabbat141b:2 toShabbat141b:16. Exact intended target141b:28–142a:1 and two actuallineindices3624/3626 verified in research. App already reads link_coverage.",
-      "next": "Publish only after #1705 is Ready; peer B review complete, existing allTests/contract workflows must validate12 new tests and full suite.",
+      "next": "Implementation and required validation completed; preserve reviewed Ready head, await maintainer integration. No additional implementation or rerun solely for uniformity.",
       "branch": "codex/fix-4023-ramban-shabbat-link-20261129",
       "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
       "files": [
@@ -785,7 +785,7 @@
       "issue": "https://github.com/Otzaria/otzaria/issues/4172",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4172#issuecomment-6798038883",
       "finding": "The authoritative row in ForDB/sefaria_category_changes.csv has been verified. Exactly heShortDescNew and heDescNew change to the editor-approved text: דרשות ודרושים על סדר המקרא. Runtime parser confirmed; all other 1,249 data rows/fields unchanged.",
-      "next": "Verify both Python and ForDB runtime workflows on06e87e36; mark Ready only after complete green CI.",
+      "next": "Applied and PR closed; no reopening or repeat publication.",
       "branch": "codex/fix-4172-category-description-20261129",
       "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
       "files": [
@@ -864,7 +864,7 @@
       ],
       "scope": "Optional bookshelf/spine presentation using the existing library settings and book-card interaction contracts. Existing grid/list defaults, identity, preview/open, selection and keyboard behavior remain.",
       "preflight": "Open and unassigned immediately before the claim. No open app PR with the issue number or exact bookshelf phrase; numeric library#1777 is unrelated.",
-      "next": "Observe current-head CI; fix concrete failures and complete required QA before Ready.",
+      "next": "Implementation and required validation completed; preserve reviewed Ready head, await maintainer integration. No additional implementation or rerun solely for uniformity.",
       "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
       "branch": "codex/wip-4449-library-bookshelf",
       "ownership": {
@@ -1065,11 +1065,11 @@
       "attribution": "Metadata and PR scope read; external validation not executed by worker_a"
     },
     "4991": {
-      "status": "generator_ready_app_all_flutter_and_format_passed_apple_pending",
+      "status": "generator_and_app_ready_final_head_gates_passed",
       "issue": "https://github.com/Otzaria/otzaria/issues/4991",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4991",
       "finding": "5 introductory units plus Mishbezot Zahav and Eshel Avraham; exact structural boundaries confirmed",
-      "next": "Verify final Apple and fresh metadata/comments before Ready; app migration precedes split library release.",
+      "next": "Preserve release ordering: app migration before split library. Generator170 and app6378 are Ready; no release performed.",
       "assignee": "yom-chadash",
       "claimedAt": "2026-11-30T00:08:28Z",
       "coverage": "open/unassigned and org-wide open numeric PR search0 before claim",
@@ -1096,7 +1096,7 @@
       "issue": "https://github.com/Otzaria/otzaria/issues/5272",
       "evidence": "https://github.com/Otzaria/otzaria/issues/5272#issuecomment-7242385514",
       "finding": "Pinned-v41 research found87 candidate occurrences, not blanket errors. One verified against1905 Hoffmann printed page52: MekhiltaDeRabbiShimonBenYochai book286/line216095/index105/text[\"\"][13][22], יהורה→יהודה in רבי...ביר שמעון. Other candidates remain unverified.",
-      "next": "Inspect narrow edition/address/context correction path in generator and preserve raw line-key hash/IDs; no blanket replacement. C confirms lineKeyHashOverrides exists but no existing edition+address correction abstraction. Larger proofreading workflow still needs design.",
+      "next": "Implementation and required validation completed; preserve reviewed Ready head, await maintainer integration. No additional implementation or rerun solely for uniformity.",
       "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
       "branch": "codex/wip-5272-mekhilta-reviewed-text-20261129",
       "scope": "One verified Hoffmann1905 14:23 paragraph; Refs only; original identities retained",
@@ -1269,7 +1269,7 @@
       "evidence": "https://github.com/Otzaria/otzaria/issues/5938#issuecomment-7242664994",
       "verified_head": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
       "finding": "Live dialog still places EmptyLibraryError after target/storage components inside a scrollable body. Confirm already dispatches DownloadLibraryRequested and loading disables duplicate confirm. Visible-error regression can be constructed in a short dialog without knowing original network failure.",
-      "next": "After6112, implement focused error visibility and lifecycle regressions on a fresh live ownership/coverage check. Existing CI can validate; do not attribute original download failure without its log.",
+      "next": "Implementation and required validation completed; preserve reviewed Ready head, await maintainer integration. No additional implementation or rerun solely for uniformity.",
       "plan": {
         "issue": 5938,
         "scope": "Refs only: make existing download failure visible in a short setup dialog. Do not claim original network/download cause is proven.",
@@ -1658,7 +1658,14 @@
         "https://github.com/Otzaria/otzaria/pull/5833"
       ],
       "finding": "Live PR5833 is merged since2026-11-24T19:40:25Z, head d18e7db772097c426582d08f111a7fe75e97d02c. It changes matchFractionInLine to prefer complete phrase over partial first hit; no exact personal file/query/result from5969 proves same root cause. Old audit's active-PR status is stale.",
-      "next": "Retest exact sample on build containing5833; separately inspect loss of per-occurrence offset for repeated full matches. Do not declare issue fixed from related merge alone."
+      "next": "Retest exact sample on build containing5833; separately inspect loss of per-occurrence offset for repeated full matches. Do not declare issue fixed from related merge alone.",
+      "freshPreflight": {
+        "at": "2026-11-30T05:14:00Z",
+        "state": "open",
+        "assignees": [],
+        "comments": 1,
+        "change": "No new exact query/file/result evidence; original administrator report access gap remains. No implementation or new claim."
+      }
     },
     "5999": {
       "status": "blocked_private_event_report_and_windows_reproduction",
@@ -1683,14 +1690,14 @@
       "next": "Reproduce specified input/book/view when available; no speculative auto-advance policy."
     },
     "6014": {
-      "status": "draft_updater358_ci_pending_local_gate_open",
+      "status": "draft_updater358_reviewed_fixture_fix_ci_running_local_gate_open",
       "issue": "https://github.com/Otzaria/otzaria/issues/6014",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/6014#issuecomment-7200915389",
         "https://github.com/Otzaria/otzaria/issues/6014#issuecomment-7242371660"
       ],
       "finding": "Original search-position symptom has no file/query and reporter says no recent recurrence. Maintainer explicitly says handle requests here. Do not skip sync-all merely because prior audit excluded large features; updater/download/report contracts still need inspection. Telephone response delivery needs destination/provider scope that report does not specify.",
-      "next": "Existing downloadAll and queued-report upload identified. Launcher/semantic/batch confirmation boundaries require explicit narrow contract; no collection/upload/execution performed. C reviews consent boundary.",
+      "next": "Read actual CI46357897943 on c4d681f8; keep AGENTS§3 local verification requirement explicit.",
       "checkedAt": "2026-11-30 03:38:36 UTC",
       "openPrNumericReferenceCount": 0,
       "maintainerInstruction": "7200915389: handle here; close only parts lacking obtainable evidence",
@@ -1972,9 +1979,12 @@
       "noDuplicateImplementation": true
     },
     "6192": {
-      "status": "awaiting_visual_reproduction_and_scope",
+      "status": "covered_by_external_open_pr",
       "evidence": "https://github.com/Otzaria/otzaria/issues/6192#issuecomment-7246454787",
-      "finding": "grid_items.dart uses min-height centered folder text versus max-height start-aligned book column. Comment identifies folder/book difference, maintainer asks what change is intended. Report images inaccessible; do not invent unified alignment."
+      "finding": "grid_items.dart uses min-height centered folder text versus max-height start-aligned book column. Comment identifies folder/book difference, maintainer asks what change is intended. Report images inaccessible; do not invent unified alignment.",
+      "pr": "https://github.com/Otzaria/otzaria/pull/6386",
+      "head": "1ebf68f3559433a808259266fd18ed48e90198f1",
+      "coverage": "External PR6192; narrow grid_items delta centers existing grid text column. Not a duplicate of optional bookshelf mode."
     },
     "6196": {
       "status": "excluded_external_assignee",
@@ -2030,7 +2040,7 @@
     "6235": {
       "status": "ready_all_current_head_ci_success",
       "finding": "Actual ForDB validator created the Sifra category leaf and moved only the two requested commentaries, preserving book IDs3129/287. Base Sifra remains in Halakha, which matches the explicit issue scope.",
-      "next": "Await maintainer review; no further implementation required for this request.",
+      "next": "Implementation and required validation completed; preserve reviewed Ready head, await maintainer integration. No additional implementation or rerun solely for uniformity.",
       "issue": "https://github.com/Otzaria/otzaria/issues/6235",
       "live_state": "open",
       "live_assignees": [],
@@ -2143,7 +2153,7 @@
     "6237": {
       "status": "coordinated_prs_ready",
       "finding": "Category browsing uses Book.order and normalized category.order. book_info generationName currently has only broad eras, but subGenerationName already includes גאונים; Emunot VeDeot is currently broad ראשונים with empty subtype. Generator accepts and seeds generationName strings, while app CommentaryEra sends unknown גאונים to other. An integrated data/UI treatment is possible and is not blocked merely by its cross-repository scope.",
-      "next": "Inspect existing גאונים subtype rows and the consumers of per-book periods/category paths to derive an exact rule; coordinate with C6162/8 and B6002. Separate changing/optionally selecting catalogue order from introducing the requested Geonim group; only mark a product decision pending if the required choice remains genuinely unspecified.",
+      "next": "Implementation and required validation completed; preserve reviewed Ready head, await maintainer integration. No additional implementation or rerun solely for uniformity.",
       "issue": "https://github.com/Otzaria/otzaria/issues/6237",
       "live_state": "open",
       "live_assignees": [
@@ -2695,7 +2705,7 @@
           "Flutter CI result"
         ]
       },
-      "next": "Await Apple platform jobs and CI-result then complete all checks/jobs/head verification.",
+      "next": "Await explicit product scope decision in existing comments; CI/local/overlap evidence already complete. Do not promote from green CI alone.",
       "scopeHold": {
         "comments": [
           7264507788,
@@ -2813,148 +2823,13 @@
     6157
   ],
   "active_next_pr": {
-    "issue": 6328,
-    "pr": 6358,
-    "url": "https://github.com/Otzaria/otzaria/pull/6358",
-    "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
-    "tree": "b3b0dc2fe91bd12e9f97ead538c83eecc1bb901d",
-    "base": "8b4c949818e56f33a9cbe3689abf0653d9144c46",
-    "entries": [
-      {
-        "path": "lib/text_book/view/selection/selected_text_print.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "3f78e99b90d9a640ad79e7bd1363b9f36f746914"
-      },
-      {
-        "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "fadacb97397140437346073c2e9dbe9c22bf21b3"
-      },
-      {
-        "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "f5081d2133f4afe7c1070a2d0d903aef3506ed2e"
-      },
-      {
-        "path": "lib/core/messages/pdf_messages.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "d1d7171492ae9d6eb2ad271bf2a216468fad1c5b"
-      },
-      {
-        "path": "lib/settings/l10n/settings_en.arb",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "1aaae3492f9f70ed1ce36a4d47a76e5072bbbddb"
-      },
-      {
-        "path": "lib/settings/l10n/settings_catalogs.g.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "3b53c423cbe26935b6228ca6494402acec1c4c14"
-      },
-      {
-        "path": "test/text_book/view/selection/selected_text_print_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "bbb42059c2431acd149809b4e0a699c2f3290368"
-      },
-      {
-        "path": "test/text_book/view/selection/selected_text_print_reader_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "a2b995ed29ba1283b0061e3ba10004c88a774d8b"
-      },
-      {
-        "path": "test/printing/printing_screen_export_profile_test.dart",
-        "mode": "100644",
-        "type": "blob",
-        "sha": "5f4291f66b0c364cdac0bea3f9870f8d5b4f1cf3"
-      }
-    ],
-    "branch": "codex/wip-6328-print-selected-excerpt",
-    "validation": {
-      "flutterRun": 46317179003,
-      "allJobs": "success",
-      "qaRun": 46317179039,
-      "qaJob": 141517417818,
-      "qaTests": "846 passed +1skip",
-      "qaFailure": "formatter5files",
-      "review": "B clean static review; exact blob prefixes match CI output"
-    },
-    "support": "f4bdfd8e353acaed169c5227c33b07343750d637",
-    "status": "draft_all_ci_green_product_scope_hold",
-    "published_at": "2026-11-29T22:19:51Z",
-    "preparedCases": 32,
-    "reviews": {
-      "productionAndPdfWord": "C clean",
-      "captureAndReaderFixtures": "B clean",
-      "subtypeFinders": "C clean"
-    },
-    "overlap": "100-PR snapshot 22:15:40; numeric coverage fresh empty before publication; relevant hunks read including 6356 delta. 15 output fixtures have canonical base blob, new ARB keys do not collide with inspected patches.",
+    "number": 358,
+    "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
     "draft": true,
-    "candidate": {
-      "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
-      "tree": "1ace72283a64db51b144e8aa73d298aff40d5bb9",
-      "entries": [
-        {
-          "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "f8c5da75f43bb903416b3a5e168a075e70fc2320"
-        },
-        {
-          "path": "lib/text_book/view/selection/selected_text_print.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "5d321cc6b02d5a543655328599b88d83628ac494"
-        },
-        {
-          "path": "test/printing/printing_screen_export_profile_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "cf12271a580abbe98ed0c6dd229d7da296034619"
-        },
-        {
-          "path": "test/text_book/view/selection/selected_text_print_reader_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "33e14736c7d6a896d6ad83dc16363b8746065b78"
-        },
-        {
-          "path": "test/text_book/view/selection/selected_text_print_test.dart",
-          "mode": "100644",
-          "type": "blob",
-          "sha": "0c0d810829c3da0fedc72d425e905747025d6981"
-        }
-      ]
-    },
-    "refUpdateError": "GitHub GraphQL updateRefs server/twirp errors; live head remains61be, no approval rejection.",
-    "formatCommit": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
-    "previousFlutter": {
-      "head": "61be84ba65d377daf41fef6a32565c86bde520ad",
-      "run": 46317179003,
-      "result": "success"
-    },
-    "currentQA": {
-      "run": 46320301597,
-      "result": "success"
-    },
-    "currentFlutter": {
-      "run": 46320301599,
-      "status": "queued"
-    },
-    "localExecution": false,
-    "scopeHold": {
-      "comments": [
-        7264507788,
-        7261011081
-      ],
-      "next": "Maintainer scope decision remains explicit; all14CIgreen and local43/43 + actual scoped merge-tree proof already saved."
-    }
+    "mergeable": true,
+    "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
+    "ciRun": 46357897943,
+    "ciStatus": "queued"
   },
   "additional_preflight": {
     "6328": {
@@ -3071,7 +2946,7 @@
     },
     "6351": {
       "number": 6351,
-      "status": "claimed_engine_first_implementation_next",
+      "status": "reviewed_patch_publication_403_and_runtime_blocked",
       "observed_at": "2026-11-29T22:18:00Z",
       "owner": "yom-chadash",
       "issue": "https://github.com/Otzaria/otzaria/issues/6351",
@@ -3086,7 +2961,7 @@
       },
       "finding": "App keeps the multiword alternate string per word position. Engine prepare_advanced_query_impl routes each original query word plus its alternates into a single whole-term WordPattern. The space-containing alternative therefore does not become a phrase across indexed terms. Existing acronym phrase branches are a separate constrained path, not a general replacement.",
       "coverage": "No open org PR references 6351. All three open engine PRs read: #102 gap defaults, #103 semantic era sorting, #104 source-bold scope; none covers phrase alternatives.",
-      "next": "Define contiguous multiword alternatives at one query position, preserving gaps to neighboring positions and matching snippet/highlight behavior. Add real indexed positive/negative cases for י״א vs אחד עשר, neighboring gaps, options/vocalization, and repeats. Engine-first PR can be validated independently; app adoption requires a released package or exact git commit with complete published signed binaries under the existing gate.",
+      "next": "Preserved exact-base patch and28tests; no repetition or unauthorized publication.",
       "notRun": "Read-only preflight complete; implementation now authorized. No Rust/Flutter execution, release, or engine code changes yet.",
       "scope": "Not resolved by rejecting spaces in the UI, nor by expanding the phrase as independent OR words.",
       "claimed_at": "2026-11-29T22:20:05Z"
@@ -6646,20 +6521,23 @@
       }
     },
     "rollout": "App migration must precede split library release; per-part Back plus archived original cross-part history; no full cross-book Back claim",
-    "evidence": "worker-a-4991-schema-ci.json"
+    "evidence": "worker-a-4991-schema-ci.json",
+    "appStatus": "ready",
+    "appHead": "b1538dad62fb450012edf48e78339e72d8a2942a",
+    "finalEvidence": "worker-a-6378-6381-ready.json"
   },
   "active_cache_support": {
     "pr": 6381,
     "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
     "base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
-    "status": "all15_flutter_jobs_success_9_first_pass_platforms_pending",
+    "status": "ready_all_final_head_gates_passed",
     "cases": 9,
     "productionChanges": false,
     "review": "C fixture/gate clean, B exact formatter delta clean",
     "observedCi": "a576 actual formatter failed with exact Future.then diff; cf9 applies identical output",
     "manualReruns": 0,
     "execution": "No local execution; final-head CI pending",
-    "evidence": "worker-a-catalog-read-barrier.json",
+    "evidence": "worker-a-6378-6381-ready.json",
     "formatSupport": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
     "format": {
       "selected": 17,
@@ -6669,9 +6547,9 @@
     "featureJob": 141625767983
   },
   "next_three": [
-    "Read updater358 actual CI; local AGENTS gate remains open",
-    "Complete final macOS gates for6378 and6381; all other tested platforms green",
-    "No new issue claimed:1692 scope exists,6196 assigned,5826/4941 covered,6155 explicit product objection; engine6351 execution/write boundaries remain"
+    "Finish updater358 CI on reviewed fixture correction; keep local AGENTS§3 gate open",
+    "Finish requested peer reviews; no unassigned unscreened issue in parent's fresh inventory",
+    "Engine6351 remains reviewed patch: actual Rust execution blocked by runtime, publication by403; no workaround"
   ],
   "ci_format_support": {
     "head": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
