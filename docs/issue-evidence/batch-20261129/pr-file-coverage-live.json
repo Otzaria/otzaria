@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-30 02:15 UTC",
+  "as_of": "2026-11-30 02:18:50 UTC",
   "rows": [
     {
       "number": 6348,
@@ -3943,7 +3943,7 @@
     {
       "number": 6368,
       "title": "תצוגת טקסט: מעבר מפורש להגדרות לכל הספרים (#6033)",
-      "head": "82c34e0318670e81d582ebc6b452c8a5e7596950",
+      "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -3981,7 +3981,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-30 01:01:07 UTC"
+      "checked_at": "2026-11-30 02:18:50 UTC"
     },
     {
       "number": 6369,
