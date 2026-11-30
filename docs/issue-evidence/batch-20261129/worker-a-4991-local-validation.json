@@ -231,7 +231,7 @@
       "contract": "Verified split source rows inherit into the two actual parts. Explicit per-part rows win, including empty BookInfo rows before filtering. Old unsplit DB retains exact matching. No CSV/workflow/gate change.",
       "peerReview": {
         "fixtures": "worker_b clean, static review only",
-        "production": "worker_c in progress"
+        "production": "worker_c clean: verified v1/source/heRef/IDs/dense counts/hashes, exact two-part expansion and explicit-row precedence; source review only"
       }
     }
   },
@@ -254,8 +254,14 @@
     "dart": "3.13.7"
   },
   "limitations": [
-    "No full-corpus generation or released DB mutation.",
-    "No PR opened for the split yet.",
-    "ForDB production delta is pending peer review; no PR published yet. Neither local fixture suite is a full published-corpus regeneration."
-  ]
+    "Local focused tests are executed evidence; final-head CI remains required before Ready.",
+    "Full production library regeneration and release have not been performed.",
+    "Per-tab Back remains within one part. Original cross-part history is archived for guarded recovery; it is not silently discarded or presented as cross-book Back.",
+    "The application migration must be distributed before a split library is released."
+  ],
+  "currentHeads": {
+    "app": "b28c59652e9eac812380fce309ac03c95e7da495",
+    "generator": "3ee4e6d8654e2a668589223519f8c786c29b7039"
+  },
+  "overlapAudit": "worker-a-4991-overlap-audit.json"
 }
