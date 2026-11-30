@@ -449,7 +449,7 @@ class AttachedLibrariesRepository {
           ({
             ...saved.rawLibraries[index],
             'path': p.join(targetPath, p.basename(saved.libraries[index].path)),
-            'origin': 'folder:${targetPath}',
+            'origin': 'folder:$targetPath',
             'immutable': checked.probes[saved.libraries[index].path]!.immutable,
             'status': AttachedLibraryStatus.ok.name,
           }..remove('problem'))
