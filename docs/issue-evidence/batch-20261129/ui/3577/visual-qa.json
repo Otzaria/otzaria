@@ -1,0 +1,691 @@
+{
+  "issue": 3577,
+  "feature_head": "b68c5b7009b09bad025fb28f79261bb389648486",
+  "feature_tree": "d112c98d0cb30693715798cd0569d624793884e3",
+  "before_head": "3c849814693cf9cbfd321ea4adeb95e2148562db",
+  "framework": {
+    "flutter": "3.47.9",
+    "dart": "3.13.7",
+    "framework_revision": "c197ca5199e9ee5661e865596c9c07294dfab51c",
+    "execution_host": "Linux",
+    "test_theme_platform": "windows",
+    "font": "Repository Rubik test font, not native Segoe UI"
+  },
+  "scope": "Production TextSettingsTab in a widget-test host. No reader book or Word application was mounted. This is not Windows hardware or Word font reproduction.",
+  "cases": {
+    "targeted_suite": {
+      "passed": 157,
+      "new_feature_cases": 34,
+      "log": "3577-targeted-tests-second.log"
+    },
+    "search_integration_rerun": {
+      "passed": 7,
+      "subset_of_targeted_suite": true,
+      "new_cases": 0,
+      "change": "Added generated-index/card anchor assertions in the same two existing switch cases."
+    },
+    "required_gates": {
+      "initial_passed": 290,
+      "initial_failed": 1,
+      "failure": "Unused old heading translation, removed then regenerated using the actual generator.",
+      "affected_l10n_rerun_passed": 40,
+      "ui_lint_and_all_keys": "Passed in initial gate run; their production inputs were unchanged by deleting the unused catalog key."
+    },
+    "visual_before": 14,
+    "visual_after": 14
+  },
+  "analyze": {
+    "feature23files": "passed 12.3 s",
+    "post_fixture_and_search_three_files": "passed 9.0 s",
+    "last_search_fixture": "passed 4.4 s",
+    "visual_harness": "passed 4.8 s"
+  },
+  "initial_targeted_failures": {
+    "period_expectation": "Existing copyWithoutNikud contract keeps final period; expectation fixed without changing production behavior.",
+    "ui_fixture": "Awaiting replacement fake Bloc close inside widget body stalled; fixture now emits state through the same owned fake Bloc, preserves all feature assertions. Own initial run stopped, then all157 passed."
+  },
+  "generation": "Actual l10n generator produced1904entries. Actual settings search generator reported up-to-date12declarations.",
+  "visual_assertions": [
+    "New switch default false",
+    "Switch hit-testable and within viewport",
+    "Copy card horizontally bounded and scrolled into view",
+    "Exactly one settings event after tapping the switch",
+    "No Flutter rendering exception"
+  ],
+  "visual_review": "Compact Hebrew light/dark/white, English light/dark and wide Hebrew frame inspected. Entire new explanatory subtitle visible; heading ellipsis follows existing SettingsSwitchTile. Root independently reviewed compact Hebrew before/after. No full-subtitle rectangle assertion is claimed.",
+  "reproduction": {
+    "copy_harness_to": "test/settings/copy_settings_visual_qa_test.dart",
+    "environment": [
+      "COPY_SETTINGS_QA_OUTPUT_DIR=<output directory>",
+      "COPY_SETTINGS_QA_STAGE=before|after"
+    ],
+    "command": "flutter test --no-pub --concurrency=1 --reporter=expanded test/settings/copy_settings_visual_qa_test.dart",
+    "harness_peer_review": "worker_a source review clean"
+  },
+  "screenshots": [
+    {
+      "stage": "after",
+      "theme": "dark",
+      "language": "en",
+      "textScale": 1.3,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 93859,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_after_en_dark_360_1p3.png"
+    },
+    {
+      "stage": "after",
+      "theme": "light",
+      "language": "en",
+      "textScale": 1.3,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 94415,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_after_en_light_360_1p3.png"
+    },
+    {
+      "stage": "after",
+      "theme": "dark",
+      "language": "he",
+      "textScale": 1.0,
+      "viewportWidth": 1000.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 1000,
+      "pixelHeight": 900,
+      "bytes": 88544,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_after_he_dark_1000_1p0.png"
+    },
+    {
+      "stage": "after",
+      "theme": "dark",
+      "language": "he",
+      "textScale": 1.3,
+      "viewportWidth": 1000.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 1000,
+      "pixelHeight": 900,
+      "bytes": 99000,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_after_he_dark_1000_1p3.png"
+    },
+    {
+      "stage": "after",
+      "theme": "dark",
+      "language": "he",
+      "textScale": 1.0,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 64722,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_after_he_dark_360_1p0.png"
+    },
+    {
+      "stage": "after",
+      "theme": "dark",
+      "language": "he",
+      "textScale": 1.3,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 67649,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_after_he_dark_360_1p3.png"
+    },
+    {
+      "stage": "after",
+      "theme": "light",
+      "language": "he",
+      "textScale": 1.0,
+      "viewportWidth": 1000.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 1000,
+      "pixelHeight": 900,
+      "bytes": 87338,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_after_he_light_1000_1p0.png"
+    },
+    {
+      "stage": "after",
+      "theme": "light",
+      "language": "he",
+      "textScale": 1.3,
+      "viewportWidth": 1000.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 1000,
+      "pixelHeight": 900,
+      "bytes": 99938,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_after_he_light_1000_1p3.png"
+    },
+    {
+      "stage": "after",
+      "theme": "light",
+      "language": "he",
+      "textScale": 1.0,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 63926,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_after_he_light_360_1p0.png"
+    },
+    {
+      "stage": "after",
+      "theme": "light",
+      "language": "he",
+      "textScale": 1.3,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 68458,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_after_he_light_360_1p3.png"
+    },
+    {
+      "stage": "after",
+      "theme": "white",
+      "language": "he",
+      "textScale": 1.0,
+      "viewportWidth": 1000.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 1000,
+      "pixelHeight": 900,
+      "bytes": 82893,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_after_he_white_1000_1p0.png"
+    },
+    {
+      "stage": "after",
+      "theme": "white",
+      "language": "he",
+      "textScale": 1.3,
+      "viewportWidth": 1000.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 1000,
+      "pixelHeight": 900,
+      "bytes": 93811,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_after_he_white_1000_1p3.png"
+    },
+    {
+      "stage": "after",
+      "theme": "white",
+      "language": "he",
+      "textScale": 1.0,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 60591,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_after_he_white_360_1p0.png"
+    },
+    {
+      "stage": "after",
+      "theme": "white",
+      "language": "he",
+      "textScale": 1.3,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 63850,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_after_he_white_360_1p3.png"
+    },
+    {
+      "stage": "before",
+      "theme": "dark",
+      "language": "en",
+      "textScale": 1.3,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 91693,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_before_en_dark_360_1p3.png"
+    },
+    {
+      "stage": "before",
+      "theme": "light",
+      "language": "en",
+      "textScale": 1.3,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 91953,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_before_en_light_360_1p3.png"
+    },
+    {
+      "stage": "before",
+      "theme": "dark",
+      "language": "he",
+      "textScale": 1.0,
+      "viewportWidth": 1000.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 1000,
+      "pixelHeight": 900,
+      "bytes": 84516,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_before_he_dark_1000_1p0.png"
+    },
+    {
+      "stage": "before",
+      "theme": "dark",
+      "language": "he",
+      "textScale": 1.3,
+      "viewportWidth": 1000.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 1000,
+      "pixelHeight": 900,
+      "bytes": 94521,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_before_he_dark_1000_1p3.png"
+    },
+    {
+      "stage": "before",
+      "theme": "dark",
+      "language": "he",
+      "textScale": 1.0,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 60123,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_before_he_dark_360_1p0.png"
+    },
+    {
+      "stage": "before",
+      "theme": "dark",
+      "language": "he",
+      "textScale": 1.3,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 63868,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_before_he_dark_360_1p3.png"
+    },
+    {
+      "stage": "before",
+      "theme": "light",
+      "language": "he",
+      "textScale": 1.0,
+      "viewportWidth": 1000.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 1000,
+      "pixelHeight": 900,
+      "bytes": 83696,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_before_he_light_1000_1p0.png"
+    },
+    {
+      "stage": "before",
+      "theme": "light",
+      "language": "he",
+      "textScale": 1.3,
+      "viewportWidth": 1000.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 1000,
+      "pixelHeight": 900,
+      "bytes": 95529,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_before_he_light_1000_1p3.png"
+    },
+    {
+      "stage": "before",
+      "theme": "light",
+      "language": "he",
+      "textScale": 1.0,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 59684,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_before_he_light_360_1p0.png"
+    },
+    {
+      "stage": "before",
+      "theme": "light",
+      "language": "he",
+      "textScale": 1.3,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 64643,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_before_he_light_360_1p3.png"
+    },
+    {
+      "stage": "before",
+      "theme": "white",
+      "language": "he",
+      "textScale": 1.0,
+      "viewportWidth": 1000.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 1000,
+      "pixelHeight": 900,
+      "bytes": 79213,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_before_he_white_1000_1p0.png"
+    },
+    {
+      "stage": "before",
+      "theme": "white",
+      "language": "he",
+      "textScale": 1.3,
+      "viewportWidth": 1000.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 1000,
+      "pixelHeight": 900,
+      "bytes": 88959,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_before_he_white_1000_1p3.png"
+    },
+    {
+      "stage": "before",
+      "theme": "white",
+      "language": "he",
+      "textScale": 1.0,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 56440,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_before_he_white_360_1p0.png"
+    },
+    {
+      "stage": "before",
+      "theme": "white",
+      "language": "he",
+      "textScale": 1.3,
+      "viewportWidth": 360.0,
+      "viewportHeight": 900.0,
+      "defaultPreferenceEnabled": false,
+      "sourceBookOrWordApplicationMounted": false,
+      "pixelWidth": 360,
+      "pixelHeight": 900,
+      "bytes": 60162,
+      "scope": "Production TextSettingsTab in a widget-test host",
+      "uiFont": "Repository Rubik test font, not native Segoe UI",
+      "file": "copy-settings_before_he_white_360_1p3.png"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_after_en_dark_360_1p3.png",
+      "bytes": 93859,
+      "sha256": "91718de12b18d407481df5ba18dbb3fba4a38615c22603a3d9cb0ebef1ae4e51",
+      "git_blob": "39c7d4385a874ca6a4f8cd9f7637ba6a66dbedfa"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_after_en_light_360_1p3.png",
+      "bytes": 94415,
+      "sha256": "8a1cf60e5d5f6741289868618f597cd27c3f17b784b5225208512019d30e9c9a",
+      "git_blob": "d69d012931fbf3ea072a583eacaa46e2b05d16b9"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_after_he_dark_1000_1p0.png",
+      "bytes": 88544,
+      "sha256": "4b8e39b878cb9fee41696128f7dfc9d1d0aafc5e16162035c881686310910ec7",
+      "git_blob": "c144919e8a8bdd27ac137736d52368cce30e12f8"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_after_he_dark_1000_1p3.png",
+      "bytes": 99000,
+      "sha256": "96d20c10061b25014b0bce8987a8befee693fe682232694be3793c99174b2e48",
+      "git_blob": "5d56347040df706ab8a381705461f69aca2c29d2"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_after_he_dark_360_1p0.png",
+      "bytes": 64722,
+      "sha256": "f2df7996895ca313bc6a199dbc0ebe1ae7d872373bd560e029187497ca032c5a",
+      "git_blob": "2604aa3908c0eafa528a59494b84c5eed1736eaf"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_after_he_dark_360_1p3.png",
+      "bytes": 67649,
+      "sha256": "4a2b0abef005c32fa0c8d6a008749a37dbaa64b5c91bb2c86099195d0a4e82c7",
+      "git_blob": "696a793b21487dd0a7c4f637a242c4b8b7acbf0a"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_after_he_light_1000_1p0.png",
+      "bytes": 87338,
+      "sha256": "bb7f9dffcc5be64aba0e3a4dbfc4ca659e1f18b8aee68a2c61d399158bda7dc5",
+      "git_blob": "f9bdf7412effaa2c435a2f7e86112b9b19ca70bb"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_after_he_light_1000_1p3.png",
+      "bytes": 99938,
+      "sha256": "fc15bda04f5d9a82fda03070c606a5ffccc9c05a52c2079cc7841f349b7ad8c4",
+      "git_blob": "7e7c1433dcd790913fb9b791938ca4bec6732529"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_after_he_light_360_1p0.png",
+      "bytes": 63926,
+      "sha256": "542be71baad19073f62a98d2cad038a54f3f90b561a3ef70beebd312a46c392f",
+      "git_blob": "69afb56914376b1cecdaf2b85afed8abad97312b"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_after_he_light_360_1p3.png",
+      "bytes": 68458,
+      "sha256": "4693e2a5c3302ca638abc79ab1fee7367c28a7a600d3a34aedeb7f85a7d259b9",
+      "git_blob": "a0b4a61776c042ecaf79d829a43cbe0e996396ad"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_after_he_white_1000_1p0.png",
+      "bytes": 82893,
+      "sha256": "b55fb5f2174adf12a0ae4a79decf8f041dce48473317cbed5af16d8d40aad66e",
+      "git_blob": "5a3fb76565ae87132e45958f8fcdeeeb1b3d48c0"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_after_he_white_1000_1p3.png",
+      "bytes": 93811,
+      "sha256": "53a76d3168bb2fb4500522c6a7253110222ccbab7ae9aae58155fba08fd45ce7",
+      "git_blob": "7b92339afebf4f0b8231c55eca70da6fb85b6107"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_after_he_white_360_1p0.png",
+      "bytes": 60591,
+      "sha256": "ecff0f9a6f6d0ad1c65772a5b7725870bd76187e9f5e9e1375e0ae025149a6a2",
+      "git_blob": "37a1ffcdc6617c6a0fc33754fa968dce89e50254"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_after_he_white_360_1p3.png",
+      "bytes": 63850,
+      "sha256": "4e4245b4f9677608f0309eacc1333d2163d6f7012f14215986f7cbc4a5ce4834",
+      "git_blob": "796aece01930a2be5f856f723d99723562f873fc"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_before_en_dark_360_1p3.png",
+      "bytes": 91693,
+      "sha256": "9189447692c0e11d37efd4785adfd4165856f73c8b4766f1785a7ace93c10417",
+      "git_blob": "c96f9620f25ba31dfbcd16be925eb283b93369ef"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_before_en_light_360_1p3.png",
+      "bytes": 91953,
+      "sha256": "d8d608af65e833888c505106513548e179f1470662b62c105a99588cffc085c9",
+      "git_blob": "b737d4236b8cf38667273a799daa2eb17e69f38b"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_before_he_dark_1000_1p0.png",
+      "bytes": 84516,
+      "sha256": "cf74aa77f6abcfa9ba5f40ac1d5ea88ee2e8b3acfd68168e608a44eaa41d09c5",
+      "git_blob": "e32228e0be598a3f4c0209ec1029ca7b5be48394"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_before_he_dark_1000_1p3.png",
+      "bytes": 94521,
+      "sha256": "5cb94ac6d3be231a23aedd78825f92a7713e41932d067264f8c7fe9595db1c75",
+      "git_blob": "23a28a2b6cd772a726856e6eacc76e046a2bcfe2"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_before_he_dark_360_1p0.png",
+      "bytes": 60123,
+      "sha256": "d556a7f0bdd50fb1129bbfafbb3842447e3a9551458b11e92c6580bd9da92fee",
+      "git_blob": "8645af62bea6b884ebbd023a71cfdff68fda026e"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_before_he_dark_360_1p3.png",
+      "bytes": 63868,
+      "sha256": "0e15a68c79c575494820ed8374d3e551ffd746b3e22096361a744af61e61b9d3",
+      "git_blob": "df4b609bf424d7ed78c00a172680329b632cf060"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_before_he_light_1000_1p0.png",
+      "bytes": 83696,
+      "sha256": "1bc2bb746758c6cd2dcd82615d47c1c77f0abb50be7a3a015b60221ad8c2a4fc",
+      "git_blob": "9f01aceb9f2ec17761f2df22dfe09b0593b72fdb"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_before_he_light_1000_1p3.png",
+      "bytes": 95529,
+      "sha256": "8e3a9db321d5f184276a07972e2bd37e400f2f27e309a14a8904a958f99ad8c0",
+      "git_blob": "a2ee2bcc11de778d455c83702d21aadfc323b83b"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_before_he_light_360_1p0.png",
+      "bytes": 59684,
+      "sha256": "bb2fefa09374d5fd853b2ae5801c77f9a5de54c295b0ce5f714551dee64b8ced",
+      "git_blob": "59258a960a2199da7b09ad02473a86f181cd9975"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_before_he_light_360_1p3.png",
+      "bytes": 64643,
+      "sha256": "3c558f190f953667e4ba60337ff1b40f17a8f2611c5bc1047e4c2a473bce4ac3",
+      "git_blob": "f825983922482c5dbee2135bc5a9ab933deea4b1"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_before_he_white_1000_1p0.png",
+      "bytes": 79213,
+      "sha256": "72d432b3a347ac8a092afe4649ee5a2f34774c7e0d5744894f1c63e409d1a6fb",
+      "git_blob": "6eaefbfd395f607e1215dafa979fd01db9a3ae60"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_before_he_white_1000_1p3.png",
+      "bytes": 88959,
+      "sha256": "03afea6f43aca7b06c07ed2626f100559bbbdb0cd9e10e73983ed53375f76b59",
+      "git_blob": "6e4c71b94ce84a579be589f48db7025649f06e2f"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_before_he_white_360_1p0.png",
+      "bytes": 56440,
+      "sha256": "ab0c9a68fd42fa5a8608cbd72dba6ac67e083f3d19b0821bd0dc279ecc58309c",
+      "git_blob": "0dbac26349e9a616f363397223e52dad794f51d0"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy-settings_before_he_white_360_1p3.png",
+      "bytes": 60162,
+      "sha256": "949b59bc461b4562e9424735880b27f1afe54bac8e2ae10f2e0f5de1fd38b54b",
+      "git_blob": "0c1f02006abab35020ea2f275263e94653d8033d"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/3577/copy_settings_visual_qa_test.dart",
+      "bytes": 8710,
+      "sha256": "362c5819921798d920bc33a277b24838f83f61bb9b375374ed77cee1dc9d5f7f",
+      "git_blob": "ea204086cb2038a506e92a9baa76c6b335827cd6"
+    }
+  ]
+}

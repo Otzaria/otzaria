@@ -1,0 +1,153 @@
+{
+  "head": "abf8e751e6954471172984c396ba01160e70a1f2",
+  "base": "3c849814693cf9cbfd321ea4adeb95e2148562db",
+  "paths": [
+    {
+      "path": "lib/search/utils/search_result_copy.dart",
+      "git_blob": "548a9d1d0e4b2ac13bceca8f65886b41a6cc9095",
+      "sha256": "8d1b9c537568e66fedaf0445c9506ef4d88da0e4ddfad4e3b6733e8feb4b6cbb",
+      "bytes": 1624
+    },
+    {
+      "path": "lib/semantic_search/view/semantic_search_results_screen.dart",
+      "git_blob": "c3e5fe429123ef276c1b688403bb1d30136092f5",
+      "sha256": "d92560eb2bcb6cf525a4601e8595e9ee99cb8dcdc5829bfeb37e2c31adf41d26",
+      "bytes": 36962
+    },
+    {
+      "path": "lib/settings/engine/settings_bloc.dart",
+      "git_blob": "600c64a63a3547a3bf0c28677aef7ff07cad7da8",
+      "sha256": "35723d3823e1f2eac50358f448386d4eeabe701c10fe00d80e868093890d8338",
+      "bytes": 34349
+    },
+    {
+      "path": "lib/settings/engine/settings_event.dart",
+      "git_blob": "cc482cbaae0818a4e6ab07f985822d7b5506fcb7",
+      "sha256": "b5ab50a65ab791fc14788daeb2d0d8b18faa39684ac21c1710aefa06ba357fb5",
+      "bytes": 15730
+    },
+    {
+      "path": "lib/settings/engine/settings_repository.dart",
+      "git_blob": "2b1a7bab2c9c1df454762df99098a7ba807b6d67",
+      "sha256": "6a971c5ab21ab5b43ada383db807efb43538cd27ea7769803f30ebd44486fc3c",
+      "bytes": 59492
+    },
+    {
+      "path": "lib/settings/engine/settings_state.dart",
+      "git_blob": "00f71a04ab5c86d6e25957628e588422f23745ec",
+      "sha256": "60324fdc4aa4dc5d3c81f7cd054afcb8be9ab01a1ef51ea97f1e11717fd9f1ed",
+      "bytes": 23203
+    },
+    {
+      "path": "lib/settings/l10n/settings_catalogs.g.dart",
+      "git_blob": "1b5e380f15eda4b86d6bcb855854f7561a2987c7",
+      "sha256": "655b121b4b6dc83cdf2f8bb0d02228331c8fb9278b96ee98def02188a5ecc007",
+      "bytes": 195108
+    },
+    {
+      "path": "lib/settings/l10n/settings_en.arb",
+      "git_blob": "9ec931161fca6b7ded7ad6e31ea220b513732ea8",
+      "sha256": "fa045ff2767d94142906a88ebc5b023c3c4f08cf77de0d2a2f34189a2a4805f4",
+      "bytes": 192478
+    },
+    {
+      "path": "lib/settings/tabs/text_settings_tab.dart",
+      "git_blob": "ede914f04d5b6f49e9679b92b8ce797e4ed41840",
+      "sha256": "3c4869ec606ddbd56814d5fc7518abeec732681c40914a84145c024c83c83149",
+      "bytes": 30332
+    },
+    {
+      "path": "lib/text_book/utils/reader_paragraph_copy.dart",
+      "git_blob": "56e75cc23ae64f1f2dffb19ebaf2e46ab12ecebf",
+      "sha256": "06b1ff1ff5a0b947ce9d189220dbfe5a388822128093fdea4015d4adc4377a40",
+      "bytes": 2938
+    },
+    {
+      "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
+      "git_blob": "409f726c7ae8bcc5f354ffe5e033baf51d216f34",
+      "sha256": "025af742c961b1a37e24c75aa234ed8b27aefea33e851c4bb0a559516bb54e2b",
+      "bytes": 154747
+    },
+    {
+      "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+      "git_blob": "dfc9e4aa905e55725986cf1531fa5292fb9373cc",
+      "sha256": "038567fc29a70d43e249e6ce3d7bd11541965ea2a82777bd71085dd814ca7f03",
+      "bytes": 153060
+    },
+    {
+      "path": "lib/text_book/view/selection/selected_text_copy.dart",
+      "git_blob": "b56f51f622bcc702075fa219fa06559b7f326888",
+      "sha256": "808aaf9e38a61974a8e318a988722cc71244fc2815004bb90448795130c63649",
+      "bytes": 11024
+    },
+    {
+      "path": "lib/text_display/view/copy_as_menu.dart",
+      "git_blob": "f7664f7e3880e3ac5c41a86a4eb45f066a7b31b8",
+      "sha256": "3c84350b708e85f76ec3c888f2ec658fc0480c0c392ee4dfe24ce0450b6c74c2",
+      "bytes": 3915
+    },
+    {
+      "path": "lib/utils/text/copy_utils.dart",
+      "git_blob": "76c58638c9d1f19d22bf6ee3ecd6a91b66a80e56",
+      "sha256": "d4307128edfbb47149dcf54eaae854fd43e66109d0e7f6b108c6beff8d5804a9",
+      "bytes": 17991
+    },
+    {
+      "path": "lib/utils/ui/context_menu_utils.dart",
+      "git_blob": "24fbeffcb685e053e12a5c1919a2f9e6d2d02563",
+      "sha256": "297c45656301fa23161ed8afc0d43bbd94caa7da5c36274032b775948c2b875a",
+      "bytes": 22570
+    },
+    {
+      "path": "test/search/tantivy_search_results_test.dart",
+      "git_blob": "6452a21fedb76a0099609c80653a9ed38171a904",
+      "sha256": "a420c92e4a27e1dbae3157967668633581c062bc51834ef53f05f1d3a480c70e",
+      "bytes": 37559
+    },
+    {
+      "path": "test/semantic_search/semantic_results_screen_test.dart",
+      "git_blob": "82b8e8677e39ccde80f38c4e3d51fe4e01fb4b83",
+      "sha256": "9a39e1a75556d68bf3d0e9aab05a44e0f318b8109a54d10a0d2b63956603da48",
+      "bytes": 49629
+    },
+    {
+      "path": "test/settings/text_settings_scope_test.dart",
+      "git_blob": "c4870fa8d2c393cfeb18a940dabae81268c902cb",
+      "sha256": "c42d43e98045897844dd1798c0dcb76016ff417d09cea76f8841b689636a5fd6",
+      "bytes": 8719
+    },
+    {
+      "path": "test/text_book/utils/reader_paragraph_copy_test.dart",
+      "git_blob": "36f176f3aa57c5d15efc611327762005df714bc1",
+      "sha256": "871a24f14a60d9246cae432e90bd7214fba4637d1594a031fe6ec3d15c8e45eb",
+      "bytes": 4551
+    },
+    {
+      "path": "test/text_book/view/selection/selected_text_copy_test.dart",
+      "git_blob": "5320027e6aab9c111c04c28e782c3fda79fa10b3",
+      "sha256": "18f01ccab3df3953c91d7258d83d3379fed2ebad4731566bb215c1f7c13727ec",
+      "bytes": 25589
+    },
+    {
+      "path": "test/text_display/copy_as_menu_test.dart",
+      "git_blob": "1ff3b69a69141bd16b743a0abe52a92406ee6b46",
+      "sha256": "c5ee8f49ca61ad981ccc9d591fdf3e544aa354ff14b68841a7035f58fd03f83a",
+      "bytes": 8294
+    },
+    {
+      "path": "test/settings/engine/copy_qamats_qatan_settings_test.dart",
+      "git_blob": "988fe1938b36c78e839d89f8e9d2d726db43b1fa",
+      "sha256": "0df4e0e260e859cc42b86bfd7f950bad05f80f839f998a08abb45cbb64814d02",
+      "bytes": 5341
+    },
+    {
+      "path": "test/utils/copy_qamats_qatan_test.dart",
+      "git_blob": "4748c6a65853ada63dc0f6e7ae589f64130891a5",
+      "sha256": "db4b49527602583257d853b80a5592103e2b1c013b96905a5e57a7bb769507ee",
+      "bytes": 5358
+    }
+  ],
+  "remote_head": "b68c5b7009b09bad025fb28f79261bb389648486",
+  "remote_tree": "d112c98d0cb30693715798cd0569d624793884e3",
+  "same_tree_as_local": true
+}

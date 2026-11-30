@@ -1,0 +1,125 @@
+{
+  "issue": 6162,
+  "part": "Tab hover thumbnails",
+  "pull_request": 6370,
+  "after_head": "8e1fe668269131a47ce757f042de58aeb6d5efbf",
+  "before_head": "f4bdfd8e353acaed169c5227c33b07343750d637",
+  "framework": {
+    "flutter": "3.47.9",
+    "dart": "3.13.7",
+    "execution_host": "Linux",
+    "theme_platform": "windows",
+    "font": "Repository golden test fonts"
+  },
+  "scope": "Production ReadingTabStrip and TabTitleTooltip with synthetic book-page content in a widget-test host. Caption: רצועת טאבים עם תוכן בדיקה. Not a native Windows hardware run.",
+  "visual_cases": {
+    "before_passed": 4,
+    "after_passed": 4,
+    "widths": [
+      360,
+      1000
+    ],
+    "height": 700,
+    "themes": [
+      "light",
+      "dark"
+    ],
+    "analyze": "passed11.6s",
+    "peer_review": "worker_a harness review clean"
+  },
+  "assertions": [
+    "Page1 remains selected while hovering page0",
+    "Selection callback count remains unchanged",
+    "Full title displayed once",
+    "Before:no RawImage; after:one RawImage from actual tab content boundary",
+    "Preview and title within viewport",
+    "No rendering exception"
+  ],
+  "local_feature_suite": {
+    "passed": 213,
+    "new_subset": 38,
+    "existing": 175
+  },
+  "current_head_ci": {
+    "flutter_run": 46330918478,
+    "jobs": {
+      "linux_cache_and_sidepanel": 141560303760,
+      "linux_tooltip": 141560303786,
+      "linux_strip": 141560303799,
+      "linux_titlebar": 141560303775,
+      "windows_all213": 141560303746
+    },
+    "new38_first_test_execution": true,
+    "all213_also_windows": true
+  },
+  "apple_history": {
+    "run": 46330918674,
+    "attempt1_failed_job": 141560507533,
+    "failure": "xcrun simctl list -j runtimes timed out after120seconds before install/driver;97contracts passed.",
+    "attempt2": "External rerun on unchanged head8e. GitHub actor and triggering_actor yom-chadash do not identify which human/team initiated it; worker_c did not request rerun. Final native status tracked separately."
+  },
+  "reproduction": {
+    "copy_harness_to": "test/navigation/tab_hover_visual_qa_test.dart",
+    "environment": [
+      "TAB_HOVER_QA_OUTPUT_DIR=<output directory>",
+      "TAB_HOVER_QA_STAGE=before|after"
+    ],
+    "command": "flutter test --no-pub --concurrency=1 --reporter=expanded test/navigation/tab_hover_visual_qa_test.dart"
+  },
+  "artifacts": [
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/6370/after-1000-dark.png",
+      "bytes": 37589,
+      "sha256": "f8e63167097348fe2886ae71d6ca40ea0d310e78449c5c44fd945c3b8673b81d",
+      "git_blob": "09e87d2bc191f40c71c30aac142a49d8298dc48d"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/6370/after-1000-light.png",
+      "bytes": 37313,
+      "sha256": "36785e46d855abc9fd297f67b5181c15d042a58ffad05550a4ae6d00025d7ee8",
+      "git_blob": "4fd65b31a5babaf2599a9d07a3bd5fb367869767"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/6370/after-360-dark.png",
+      "bytes": 32148,
+      "sha256": "ea1cd58ca2d2efc7984d72ecaab13f25dba9f35230417b38c56a1f0a59f27002",
+      "git_blob": "6ea476bb88193b69eeb95f1452709de9f7e3109f"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/6370/after-360-light.png",
+      "bytes": 31821,
+      "sha256": "314b2728c2287081ef94a5124515f36cdaf7995c787375e9bef181f34175ebb8",
+      "git_blob": "b0c1ed3bfa24865f4b49f2e00b3fb2c859da0e02"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/6370/before-1000-dark.png",
+      "bytes": 40599,
+      "sha256": "77dbacb09c4f9115826d6f659b5694a1054a0a7ffd91ba822e483a09e71ba143",
+      "git_blob": "8ff5587f9022626b482d0079cc726c41322be6ad"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/6370/before-1000-light.png",
+      "bytes": 40011,
+      "sha256": "dda79ac9e4edb6d93f0ffc72be77b1cb592bcdde31e7e608d683fb6f2018aba6",
+      "git_blob": "7af3bedf5c6252900efd86ac466a4f69754a4f2e"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/6370/before-360-dark.png",
+      "bytes": 38427,
+      "sha256": "f6ac036ea58f6e2fc021118ee924b55f6a2cb882a9e69de375c07dbc7d339abc",
+      "git_blob": "a4ae1b4de1577c0ef3a47947380ea29f5eedc951"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/6370/before-360-light.png",
+      "bytes": 37652,
+      "sha256": "5fc6c7978e432e361c55250d94b90a134b029a8065c1153b91551e08ff078d90",
+      "git_blob": "0ae04eb9898abd2d716317ca0de5856eeb25bd83"
+    },
+    {
+      "path": "docs/issue-evidence/batch-20261129/ui/6370/tab_hover_visual_qa_test.dart",
+      "bytes": 10929,
+      "sha256": "b7a90e791fb81d401891ffdabca138bbaf948bfaba2e45b131430dbad39516ac",
+      "git_blob": "7480d0a1fb31885d038301ebad990649f2f0a8c7"
+    }
+  ]
+}
