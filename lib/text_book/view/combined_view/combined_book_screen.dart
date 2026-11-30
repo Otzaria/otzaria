@@ -17,10 +17,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show ValueListenable, ValueNotifier, listEquals;
-import 'package:flutter/gestures.dart' show PointerScrollEvent, kPrimaryMouseButton;
+import 'package:flutter/gestures.dart' show kPrimaryMouseButton;
 import 'package:flutter/material.dart';
 import 'package:otzaria/text_book/view/reading_viewport/line_scroll_controller.dart';
 import 'package:otzaria/text_book/view/reading_viewport/reading_scrollbar_label.dart';
+import 'package:otzaria/text_book/view/split_book_edge_scroll.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
@@ -36,10 +37,7 @@ import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
-import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
-import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
-import 'package:otzaria/text_book/utils/split_book_parts.dart';
 import 'package:otzaria/text_book/models/commentary_scroll_request.dart';
 import 'package:otzaria/text_book/view/commentary_list_base.dart';
 import 'package:otzaria/text_book/view/sibling_commentaries_menu.dart';
@@ -53,9 +51,6 @@ import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
-import 'package:otzaria/data/data_providers/file_system_data_provider.dart';
-import 'package:otzaria/data/repository/data_repository.dart';
-import 'package:otzaria/data/repository/text_book_repository.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
 import 'package:otzaria/utils/navigation/talmud_bavli_open_format.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
@@ -2741,100 +2736,21 @@ class _CombinedViewState extends State<CombinedView> {
       _commentaryStorage,
       exceptPointer: event.pointer,
     ),
-    onPointerSignal: (event) {
-      EnhancedGestureDetector.cancelPendingTap(_commentaryStorage);
-      if (event is PointerScrollEvent) _onEdgeScroll(event.scrollDelta.dy);
-    },
+    onPointerSignal: (_) =>
+        EnhancedGestureDetector.cancelPendingTap(_commentaryStorage),
     child: NotificationListener<ScrollStartNotification>(
       onNotification: (notification) {
         if (notification.depth == 0) _cancelCommentaryReveal();
         return false;
       },
-      child: NotificationListener<OverscrollNotification>(
-        onNotification: (notification) {
-          // גרירה (מגע) אל מעבר לקצה; הגלגלת מטופלת ב-onPointerSignal.
-          if (notification.depth == 0 && notification.dragDetails != null) {
-            _onEdgeScroll(notification.overscroll);
-          }
-          return false;
-        },
+      child: SplitBookEdgeScroll(
+        tab: widget.tab,
+        content: widget.data,
+        enabled: !widget.isPreviewMode,
         child: widget.tab.lines.trackUserScroll(child),
       ),
     ),
   );
-
-  final SplitBookEdgeTracker _splitEdge = SplitBookEdgeTracker();
-  bool _openingSplitPart = false;
-
-  /// ספר מקרא מחולק (שמואל, מלכים, דברי הימים, עזרא ונחמיה): דחיפה אל מעבר
-  /// לסוף החלק הראשון ממשיכה לתחילת השני, ומעבר לתחילת השני — לסוף הראשון.
-  void _onEdgeScroll(double delta) {
-    if (_openingSplitPart || widget.isPreviewMode) return;
-    final state = _textBookBloc.state;
-    if (state is! TextBookLoaded || !state.isTanach) return;
-    if (!identical(widget.data, state.content)) return;
-    final title = state.book.title;
-    final next = splitBookNextPart(title);
-    final previous = splitBookPreviousPart(title);
-    if (next == null && previous == null) return;
-    final scroll = widget.tab.lines.itemController.scrollController;
-    if (scroll == null || !scroll.hasClients) return;
-    final position = scroll.position;
-    final step = _splitEdge.push(
-      delta,
-      atStart: previous != null && position.extentBefore <= 0.5,
-      atEnd: next != null && position.extentAfter <= 0.5,
-    );
-    if (step == null) return;
-    _openSplitPart(
-      state,
-      step == SplitBookStep.next ? next! : previous!,
-      toEnd: step == SplitBookStep.previous,
-    );
-  }
-
-  Future<void> _openSplitPart(
-    TextBookLoaded state,
-    String title, {
-    required bool toEnd,
-  }) async {
-    _openingSplitPart = true;
-    try {
-      final library = await DataRepository.instance.library;
-      final book = findTextBookByExactCategory(
-        library,
-        title,
-        state.book.categoryId,
-      );
-      if (book == null || !mounted) return;
-      var line = 0;
-      if (toEnd) {
-        final range = await TextBookRepository(
-          fileSystem: FileSystemData.instance,
-        ).getBookContentRange(book, startLine: 0, endLine: 0);
-        final total = range?.totalLines ?? 0;
-        if (total <= 0 || !mounted) return;
-        line = total - 1;
-      }
-      final tab = TextBookTab(
-        book: book,
-        index: line,
-        // אחורה — בסוף החלק הראשון, השורה האחרונה בתחתית המסך.
-        initialReadingAnchor: toEnd
-            ? ReadingAnchor(line: line, alignment: 1)
-            : null,
-        commentators: List.of(state.activeCommentators),
-        openLeftPane: state.showLeftPane,
-        splitedView: state.showSplitView,
-        showPageShapeView: state.showPageShapeView,
-        isPinned: widget.tab.isPinned,
-      );
-      if (!mounted) return;
-      context.read<TabsBloc>().add(ReplaceTab(oldTab: widget.tab, newTab: tab));
-    } finally {
-      _openingSplitPart = false;
-    }
-  }
 
   Widget buildExpansiomTile(
     int index,

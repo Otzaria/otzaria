@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:math' as math;
 
+import 'package:otzaria/text_book/view/split_book_edge_scroll.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_default_commentators.dart';
 import 'package:otzaria/book_common/utils/commentator_name_matching.dart';
 import 'package:flutter/material.dart';
@@ -1342,36 +1343,45 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     },
   );
 
-  /// הטקסט הראשי; לחיצה בו ממקדת את הערות הספר.
-  Widget _buildMainText(TextBookLoaded state) => Listener(
-    onPointerDown: (_) => _focusMainBookNotes(),
-    child: SimpleTextViewer(
-      key: _mainTextViewerKey,
-      content: state.content,
-      fontSize: state.fontSize,
-      selectionSyncController: _selectionSyncController,
-      openBookCallback: widget.openBookCallback,
-      lines: widget.tab?.lines,
-      isMainText: true,
-      isPersonalNotesTabActive:
-          _isLeftSidebarOpen && _leftSidebarTabIndex == kNotesTabIndex,
-      isCommentatorsTabActive:
-          _isLeftSidebarOpen && _leftSidebarTabIndex == kCommentaryTabIndex,
-      isLinksTabActive:
-          _isLeftSidebarOpen && _leftSidebarTabIndex == kLinksTabIndex,
-      onOpenCommentatorsPane: _openCommentatorsPane,
-      onOpenCommentatorsPaneWithFilter: _openCommentatorsPaneWithFilter,
-      onCommentatorPicked: _requestCommentaryScroll,
-      tab: widget.tab,
-      labelForIndex: state.tableOfContents.isEmpty
-          ? null
-          : (index) => readingScrollbarLabel(
-              state,
-              index,
-            ),
-      onOpenSidebarTab: _openLeftSidebarTab,
-      onOpenSearch: widget.onOpenSearch,
-    ),
+  /// הטקסט הראשי; לחיצה בו ממקדת את הערות הספר. בספר מקרא מחולק — רצף
+  /// הגלילה אל החלק הסמוך, כבמסך העיון.
+  Widget _buildMainText(TextBookLoaded state) {
+    final tab = widget.tab;
+    final text = _buildMainTextViewer(state);
+    return Listener(
+      onPointerDown: (_) => _focusMainBookNotes(),
+      child: tab == null
+          ? text
+          : SplitBookEdgeScroll(tab: tab, content: state.content, child: text),
+    );
+  }
+
+  Widget _buildMainTextViewer(TextBookLoaded state) => SimpleTextViewer(
+    key: _mainTextViewerKey,
+    content: state.content,
+    fontSize: state.fontSize,
+    selectionSyncController: _selectionSyncController,
+    openBookCallback: widget.openBookCallback,
+    lines: widget.tab?.lines,
+    isMainText: true,
+    isPersonalNotesTabActive:
+        _isLeftSidebarOpen && _leftSidebarTabIndex == kNotesTabIndex,
+    isCommentatorsTabActive:
+        _isLeftSidebarOpen && _leftSidebarTabIndex == kCommentaryTabIndex,
+    isLinksTabActive:
+        _isLeftSidebarOpen && _leftSidebarTabIndex == kLinksTabIndex,
+    onOpenCommentatorsPane: _openCommentatorsPane,
+    onOpenCommentatorsPaneWithFilter: _openCommentatorsPaneWithFilter,
+    onCommentatorPicked: _requestCommentaryScroll,
+    tab: widget.tab,
+    labelForIndex: state.tableOfContents.isEmpty
+        ? null
+        : (index) => readingScrollbarLabel(
+            state,
+            index,
+          ),
+    onOpenSidebarTab: _openLeftSidebarTab,
+    onOpenSearch: widget.onOpenSearch,
   );
 
   /// פאנל הגדרות צורת הדף — overlay צף בצד הימני הויזואלי.
