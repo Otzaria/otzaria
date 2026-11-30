@@ -28,6 +28,25 @@ enum PersonalNoteContentFormat {
   quillDelta,
 }
 
+final _tagWhitespace = RegExp(r'\s+');
+
+/// מפתח להשוואה וסינון; הכתיב המקורי נשמר בנפרד לתצוגה.
+String personalNoteTagKey(String tag) =>
+    tag.trim().replaceAll(_tagWhitespace, ' ').toLowerCase();
+
+/// תגיות שטוחות: רווחים אחידים, בלי תגיות ריקות או כפילויות.
+List<String> normalizePersonalNoteTags(Iterable<String> tags) {
+  final keys = <String>{};
+  final normalized = <String>[];
+  for (final raw in tags) {
+    final tag = raw.trim().replaceAll(_tagWhitespace, ' ');
+    if (tag.isNotEmpty && keys.add(personalNoteTagKey(tag))) {
+      normalized.add(tag);
+    }
+  }
+  return List.unmodifiable(normalized);
+}
+
 /// Represents a stored personal note.
 class PersonalNote extends Equatable {
   /// מפתח שמור להערות שאינן שייכות לספר.
@@ -88,6 +107,9 @@ class PersonalNote extends Equatable {
   /// Content format.
   final PersonalNoteContentFormat contentFormat;
 
+  /// תגיות נפרדות מתוכן ההערה ומהעוגן שלה.
+  final List<String> tags;
+
   /// Creation timestamp.
   final DateTime createdAt;
 
@@ -111,6 +133,7 @@ class PersonalNote extends Equatable {
     required this.content,
     required this.contentPlain,
     required this.contentFormat,
+    this.tags = const [],
     required this.createdAt,
     required this.updatedAt,
   });
@@ -142,6 +165,9 @@ class PersonalNote extends Equatable {
         json['contentFormat'] as String? ??
             PersonalNoteContentFormat.plain.name,
       ),
+      tags: normalizePersonalNoteTags(
+        (json['tags'] as List?)?.cast<String>() ?? const [],
+      ),
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: DateTime.parse(json['updatedAt'] as String),
     );
@@ -166,6 +192,7 @@ class PersonalNote extends Equatable {
       'content': content,
       'contentPlain': contentPlain,
       'contentFormat': contentFormat.name,
+      'tags': normalizePersonalNoteTags(tags),
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
@@ -235,6 +262,7 @@ class PersonalNote extends Equatable {
     String? content,
     String? contentPlain,
     PersonalNoteContentFormat? contentFormat,
+    List<String>? tags,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -261,6 +289,7 @@ class PersonalNote extends Equatable {
       content: content ?? this.content,
       contentPlain: contentPlain ?? this.contentPlain,
       contentFormat: contentFormat ?? this.contentFormat,
+      tags: tags == null ? this.tags : normalizePersonalNoteTags(tags),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -284,6 +313,7 @@ class PersonalNote extends Equatable {
     content,
     contentPlain,
     contentFormat,
+    tags,
     createdAt,
     updatedAt,
   ];

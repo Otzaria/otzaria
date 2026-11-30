@@ -37,6 +37,7 @@ class PersonalNotesDatabase {
   static const _columnContent = 'content';
   static const _columnContentPlain = 'content_plain';
   static const _columnContentFormat = 'content_format';
+  static const _columnTags = 'tags';
   static const _columnCreatedAt = 'created_at';
   static const _columnUpdatedAt = 'updated_at';
 
@@ -139,6 +140,7 @@ class PersonalNotesDatabase {
         $_columnContent TEXT NOT NULL,
         $_columnContentPlain TEXT NOT NULL DEFAULT '',
         $_columnContentFormat TEXT NOT NULL DEFAULT 'plain',
+        $_columnTags TEXT NOT NULL DEFAULT '[]',
         $_columnCreatedAt TEXT NOT NULL,
         $_columnUpdatedAt TEXT NOT NULL
       )
@@ -151,14 +153,14 @@ class PersonalNotesDatabase {
     );
   }
 
-  /// מוסיף עמודות עוגן ל-DB קיים (התקנות ישנות) אם הן חסרות.
+  /// מוסיף עמודות ל-DB קיים (התקנות ישנות) אם הן חסרות.
   static void _migrateSchema(Database db) {
     final existing = db
         .select('PRAGMA table_info($_tableNotes)')
         .map((row) => row['name'] as String)
         .toSet();
 
-    const anchorColumns = <String, String>{
+    const additionalColumns = <String, String>{
       'anchor_text': 'TEXT',
       'anchor_prefix': 'TEXT',
       'anchor_suffix': 'TEXT',
@@ -170,9 +172,10 @@ class PersonalNotesDatabase {
       'pdf_document_id': 'TEXT',
       'end_line_number': 'INTEGER',
       'scope': 'TEXT',
+      _columnTags: "TEXT NOT NULL DEFAULT '[]'",
     };
 
-    for (final entry in anchorColumns.entries) {
+    for (final entry in additionalColumns.entries) {
       if (!existing.contains(entry.key)) {
         db.execute(
           'ALTER TABLE $_tableNotes ADD COLUMN ${entry.key} ${entry.value}',
@@ -475,6 +478,7 @@ class PersonalNotesDatabase {
       _columnContent: note.content,
       _columnContentPlain: note.contentPlain,
       _columnContentFormat: note.contentFormat.name,
+      _columnTags: jsonEncode(normalizePersonalNoteTags(note.tags)),
       _columnCreatedAt: note.createdAt.toIso8601String(),
       _columnUpdatedAt: note.updatedAt.toIso8601String(),
     };
@@ -513,6 +517,10 @@ class PersonalNotesDatabase {
       contentFormat: PersonalNoteContentFormat.values.byName(
         map[_columnContentFormat] as String? ??
             PersonalNoteContentFormat.plain.name,
+      ),
+      tags: normalizePersonalNoteTags(
+        (jsonDecode(map[_columnTags] as String? ?? '[]') as List)
+            .cast<String>(),
       ),
       createdAt: DateTime.parse(map[_columnCreatedAt] as String),
       updatedAt: DateTime.parse(map[_columnUpdatedAt] as String),
