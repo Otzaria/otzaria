@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-30 05:26:28 UTC",
+  "as_of_utc": "2026-11-30 05:38:02 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "GitHub APIs and CI available; local executor unavailable since2026-11-30~03:16UTC, no repeated probes",
   "managed_prs": [
@@ -12224,8 +12224,7 @@
         "branch": "codex/evidence-worker-a-recovery-20261129-095232"
       },
       "pending": [
-        "CI46355753948 actual results",
-        "Local validation requirement"
+        "AGENTS requires local package format/analyze/focused tests; not executed due unavailable environment"
       ],
       "created_observation": {
         "as_of": "2026-11-30 05:01:05 UTC",
@@ -12245,7 +12244,20 @@
         ],
         "local_execution": false
       },
-      "metadata_checked_at": "2026-11-30 05:25:21 UTC"
+      "metadata_checked_at": "2026-11-30 05:25:21 UTC",
+      "current_ci_complete": {
+        "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
+        "run": 46359143977,
+        "status": "success",
+        "jobs": {
+          "success": 8,
+          "skipped": 2
+        },
+        "coverage_percent": 89.59,
+        "evidence_commit": "bfdd58950412daf20ba872164244e18002888eea",
+        "scenario_evidence": "43scenario mapping by job+identicalblob and finalhead fullsuccess; not43names printedinonefinal log",
+        "remaining": "Explicit local package checks inAGENTS; unavailableexecutor"
+      }
     },
     {
       "repo": "Otzaria/otzaria",
@@ -12257,7 +12269,7 @@
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "files": 32,
@@ -12278,17 +12290,14 @@
         "matches": 0,
         "as_of": "2026-11-30 04:39:24 UTC"
       },
-      "pending": [
-        "Add already-reviewed generalformatter support11d preservingfixture",
-        "Actual formatter/30cases/fullcurrentCI"
-      ],
+      "pending": [],
       "created_observation": {
         "as_of": "2026-11-30 05:01:05 UTC",
         "labels": [
           "run-ci"
         ]
       },
-      "metadata_checked_at": "2026-11-30 05:09:16 UTC",
+      "metadata_checked_at": "2026-11-30 05:36:52 UTC",
       "actual_current_formatter": {
         "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
         "job": 141643098281,
@@ -12309,7 +12318,59 @@
         "started": "2026-11-30T05:09:53.524Z",
         "completed": "2026-11-30T05:09:58.992Z",
         "deadline_case_passed": "2026-11-30T05:09:58.931Z"
-      }
+      },
+      "ready_transition": {
+        "by": "worker_b",
+        "performed_at": "2026-11-30 05:36:23 UTC",
+        "root_verified_at": "2026-11-30 05:36:52 UTC",
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "workflows": {
+          "success": 13
+        },
+        "checks": {
+          "total": 60,
+          "success": 59,
+          "skipped": 1
+        },
+        "pending": 0,
+        "failures": 0,
+        "comments": 0,
+        "reviews": 0,
+        "actual_tests": 30,
+        "formatter": {
+          "files": 17,
+          "changed": 0
+        },
+        "windows": {
+          "x64_completed": "2026-11-30T05:32:37Z",
+          "arm64_completed": "2026-11-30T05:34:14Z",
+          "each": {
+            "assertions": 384,
+            "lifecycle_cycles": 50
+          }
+        },
+        "apple": {
+          "macos": {
+            "job": 141644078140,
+            "completed": "2026-11-30T05:30:11Z"
+          },
+          "ios": {
+            "job": 141644078104,
+            "completed": "2026-11-30T05:30:48Z"
+          },
+          "reports": "passed includingrealPDF",
+          "ci_merge": "dcc278f",
+          "tree_matches_head": true,
+          "remaining": "Windows installedplugin runtime; do not labelApplepending"
+        },
+        "checks_after_ready": {
+          "total": 62,
+          "success": 59,
+          "skipped": 3,
+          "auto_merge_enabled": false
+        }
+      },
+      "bad": []
     }
   ],
   "initial_issue_snapshot": [
@@ -19302,10 +19363,10 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-30 05:26:28 UTC",
+    "as_of": "2026-11-30 05:36:52 UTC",
     "managed_total": 83,
-    "open_ready": 55,
-    "open_draft": 9,
+    "open_ready": 56,
+    "open_draft": 8,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
@@ -19313,82 +19374,49 @@
         "repo": "Otzaria/otzaria",
         "number": 6334,
         "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
-        "url": "https://github.com/Otzaria/otzaria/pull/6334",
-        "state": "open",
-        "draft": true,
-        "merged": false
+        "url": "https://github.com/Otzaria/otzaria/pull/6334"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6348,
         "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
-        "url": "https://github.com/Otzaria/otzaria/pull/6348",
-        "state": "open",
-        "draft": true,
-        "merged": false
+        "url": "https://github.com/Otzaria/otzaria/pull/6348"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6358,
         "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
-        "url": "https://github.com/Otzaria/otzaria/pull/6358",
-        "state": "open",
-        "draft": true,
-        "merged": false
+        "url": "https://github.com/Otzaria/otzaria/pull/6358"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6361,
         "head": "850d547d2854160daeffd18b5d1978355a38610c",
-        "url": "https://github.com/Otzaria/otzaria/pull/6361",
-        "state": "open",
-        "draft": true,
-        "merged": false
+        "url": "https://github.com/Otzaria/otzaria/pull/6361"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6368,
         "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
-        "url": "https://github.com/Otzaria/otzaria/pull/6368",
-        "state": "open",
-        "draft": true,
-        "merged": false
+        "url": "https://github.com/Otzaria/otzaria/pull/6368"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6385,
         "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
-        "url": "https://github.com/Otzaria/otzaria/pull/6385",
-        "state": "open",
-        "draft": true,
-        "merged": false
+        "url": "https://github.com/Otzaria/otzaria/pull/6385"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6387,
         "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
-        "url": "https://github.com/Otzaria/otzaria/pull/6387",
-        "state": "open",
-        "draft": true,
-        "merged": false
+        "url": "https://github.com/Otzaria/otzaria/pull/6387"
       },
       {
         "repo": "Otzaria/Otzaria_Offline_update",
         "number": 358,
         "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
-        "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
-        "state": "open",
-        "draft": true,
-        "merged": false
-      },
-      {
-        "repo": "Otzaria/otzaria",
-        "number": 6388,
-        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://github.com/Otzaria/otzaria/pull/6388",
-        "state": "open",
-        "draft": true,
-        "merged": false
+        "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358"
       }
     ],
     "no_configured_checks": [
@@ -19507,16 +19535,20 @@
           "action": "CompleteCI/reviewableproposal, preserveDraftpendingdocumenteddecision; nooutreach"
         },
         "review_hold_reconfirmed_at": "2026-11-30 05:13:56 UTC"
+      },
+      {
+        "repo": "Otzaria/Otzaria_Offline_update",
+        "number": 358,
+        "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
+        "ci_complete": true,
+        "reason": "AGENTS requires local package format/analyze/focused tests; not executed due unavailable environment",
+        "source_url": "https://github.com/Otzaria/Otzaria_Offline_update/blob/main/AGENTS.md"
       }
     ],
     "active_ci_repair": [
       {
         "repo": "Otzaria/otzaria",
         "number": 6387
-      },
-      {
-        "repo": "Otzaria/Otzaria_Offline_update",
-        "number": 358
       }
     ],
     "new_pr_ci_pending": [
@@ -19524,37 +19556,13 @@
         "repo": "Otzaria/otzaria",
         "number": 6385,
         "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
-        "url": "https://github.com/Otzaria/otzaria/pull/6385",
-        "state": "open",
-        "draft": true,
-        "merged": false
+        "url": "https://github.com/Otzaria/otzaria/pull/6385"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6387,
         "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
-        "url": "https://github.com/Otzaria/otzaria/pull/6387",
-        "state": "open",
-        "draft": true,
-        "merged": false
-      },
-      {
-        "repo": "Otzaria/Otzaria_Offline_update",
-        "number": 358,
-        "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
-        "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
-        "state": "open",
-        "draft": true,
-        "merged": false
-      },
-      {
-        "repo": "Otzaria/otzaria",
-        "number": 6388,
-        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://github.com/Otzaria/otzaria/pull/6388",
-        "state": "open",
-        "draft": true,
-        "merged": false
+        "url": "https://github.com/Otzaria/otzaria/pull/6387"
       }
     ],
     "scope_decision_pending": [
@@ -20698,6 +20706,37 @@
           "files": 39,
           "changed": 0
         }
+      },
+      "current_actual_qa": {
+        "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+        "main_suite": {
+          "passed": 851,
+          "skipped": 1,
+          "failed": 0
+        },
+        "additional_groups": [
+          4,
+          5
+        ],
+        "formatter": {
+          "files": 39,
+          "changed": 0
+        },
+        "analyze": "passed",
+        "backup_cases": 5,
+        "translation_keys": "all passed",
+        "reader_cases": "await10actual cases before next head"
+      },
+      "prepared_next_support": {
+        "commit": "ed8c582511a42196dcf8376d41251f41d57c82cd",
+        "published_to_pr": false,
+        "scope": "Exact canonical FindRef fixture blob158ba619 froma196/de166",
+        "prior_actual_validation": {
+          "pr": 6388,
+          "job": 141643186417,
+          "cases": 30
+        },
+        "publish_condition": "Wait currentQA plus10reader cases; then combine all proven needed fixes"
       }
     },
     "worker_a_shared_cache_ci": {
@@ -20776,11 +20815,26 @@
         "reporting_qa_job": 141638601479,
         "formatter": "31 files, 0 changed",
         "full_ci": "pending"
+      },
+      "native_latest": {
+        "windows": "x64+arm64 each384assertions and50lifecyclecycles passed",
+        "macos": {
+          "job": 141639695538,
+          "completed": "2026-11-30T05:27:21Z",
+          "actual_reports": "passed; zero pendingwindows/documents/operations",
+          "ci_merge": "f00bd099",
+          "tree_matches_head": true
+        },
+        "ios": {
+          "job": 141639695631,
+          "started": "2026-11-30T05:25:22Z",
+          "status": "running atworkerB observation"
+        }
       }
     },
     "worker_a_6014": {
       "issue": 6014,
-      "status": "Draft on4ddd after two reviewed frame-pump fixture additions; actualcurrentCI pending; AGENTS localgate remains",
+      "status": "All currenthead CI passed on4ddd; Draft solely for explicitAGENTS localvalidationgate",
       "candidate_repo": "Otzaria/Otzaria_Offline_update",
       "base_prefix": "057cce8a",
       "finding": "Existing downloadAll,downloadToMirror,uploadAllReports; determine remaining scope before claim",
@@ -20816,8 +20870,22 @@
       "pr": 6388,
       "head": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
       "scope": "Singlefixture deadline race repair",
-      "status": "6388 Draft on de166;formatter17/0+Analyze passed;30cases/fullCI pending.",
-      "current_head": "de166b77b491d6517e77f4af4e6170e1f8073a3a"
+      "status": "6388 Ready on de166 at05:36:23;30cases+formatter17/0+allcurrentplatformCI passed",
+      "current_head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+      "native_latest": {
+        "macos": {
+          "job": 141644078140,
+          "completed": "2026-11-30T05:30:11Z"
+        },
+        "ios": {
+          "job": 141644078104,
+          "completed": "2026-11-30T05:30:48Z"
+        },
+        "reports": "passed includingrealPDF",
+        "ci_merge": "dcc278f",
+        "tree_matches_head": true,
+        "remaining": "Windows installedplugin runtime; do not labelApplepending"
+      }
     },
     "worker_a_recent_triage": {
       "as_of": "2026-11-30 05:03:51 UTC",
@@ -36655,11 +36723,11 @@
     }
   },
   "current_status_snapshot": {
-    "as_of": "2026-11-30 05:26:28 UTC",
+    "as_of": "2026-11-30 05:38:02 UTC",
     "counts": {
       "managed": 83,
-      "open_ready": 55,
-      "open_draft": 9,
+      "open_ready": 56,
+      "open_draft": 8,
       "merged": 12,
       "manual_apply_closed": 3,
       "closed_without_integration": 4
@@ -37409,7 +37477,7 @@
         "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
         "url": "https://github.com/Otzaria/otzaria/pull/6388",
         "state": "open",
-        "draft": true,
+        "draft": false,
         "merged": false
       }
     ],
@@ -37423,20 +37491,8 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6387,
-        "head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
+        "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
         "url": "https://github.com/Otzaria/otzaria/pull/6387"
-      },
-      {
-        "repo": "Otzaria/otzaria",
-        "number": 6388,
-        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
-        "url": "https://github.com/Otzaria/otzaria/pull/6388"
-      },
-      {
-        "repo": "Otzaria/Otzaria_Offline_update",
-        "number": 358,
-        "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
-        "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358"
       }
     ],
     "explicit_holds": [
@@ -37544,6 +37600,14 @@
           "action": "CompleteCI/reviewableproposal, preserveDraftpendingdocumenteddecision; nooutreach"
         },
         "review_hold_reconfirmed_at": "2026-11-30 05:13:56 UTC"
+      },
+      {
+        "repo": "Otzaria/Otzaria_Offline_update",
+        "number": 358,
+        "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
+        "ci_complete": true,
+        "reason": "AGENTS requires local package format/analyze/focused tests; not executed due unavailable environment",
+        "source_url": "https://github.com/Otzaria/Otzaria_Offline_update/blob/main/AGENTS.md"
       }
     ],
     "local_execution_gate": {
