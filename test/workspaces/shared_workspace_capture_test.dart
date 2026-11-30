@@ -87,7 +87,9 @@ void main() {
       tabs.clear();
       final link = capture.link!;
       final wire = utf8.decode(
-        base64Url.decode(link.toUri().queryParameters['data']!),
+        base64Url.decode(
+          base64Url.normalize(link.toUri().queryParameters['data']!),
+        ),
       );
       expect(link.books.map((book) => book.position), [9, 12]);
       expect(link.activeIndex, 1);

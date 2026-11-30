@@ -8,7 +8,7 @@ Map<String, Object?> _payload() => {
   'version': 1,
   'name': 'מראי מקומות — "א"',
   'active': 1,
-  'books': [
+  'books': <Map<String, Object?>>[
     {'kind': 'text', 'id': 7, 'title': 'בראשית', 'position': 0},
     {'kind': 'pdf', 'id': 8, 'title': 'דפוס ישן', 'position': 3},
   ],
@@ -84,8 +84,8 @@ void main() {
   for (final entry in invalidBook.entries) {
     test('rejects book ${entry.key}', () {
       final value = _payload();
-      final books = value['books']! as List;
-      books[0] = {...(books[0] as Map), ...entry.value};
+      final books = value['books']! as List<Map<String, Object?>>;
+      books[0] = {...books[0], ...entry.value};
       expect(SharedWorkspaceLink.decode(_encode(value)), isNull);
     });
   }
