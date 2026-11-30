@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -31,6 +33,29 @@ import '../navigation/small_screens/small_screens_fixture.dart';
 import '../support/golden_fonts.dart';
 
 const _globalAction = ValueKey('text-display-global-settings');
+const _runnerChannel = MethodChannel('otzaria/multiwindow');
+
+class _RaiseWindowGate {
+  _RaiseWindowGate(this.keys);
+
+  final AppWindowKeys keys;
+  final _release = Completer<void>();
+  int requests = 0;
+  bool popupWasClosed = false;
+
+  Future<Object?> handle(MethodCall call) async {
+    if (call.method == 'raiseSelf') {
+      requests++;
+      popupWasClosed = !(keys.navigator.currentState?.canPop() ?? true);
+      await _release.future;
+    }
+    return null;
+  }
+
+  void release() {
+    if (!_release.isCompleted) _release.complete();
+  }
+}
 
 class _SettingsBloc extends Bloc<SettingsEvent, SettingsState>
     implements SettingsBloc {
@@ -64,6 +89,7 @@ class _ReaderFixture {
     required this.navigation,
     required this.reader,
     required this.snapshot,
+    required this.raiseWindow,
   });
 
   final AppWindowKeys keys;
@@ -71,6 +97,7 @@ class _ReaderFixture {
   final NavigationBloc navigation;
   final TextBookBloc reader;
   final TextBookLoaded snapshot;
+  final _RaiseWindowGate raiseWindow;
 }
 
 Future<_ReaderFixture> _mountReader(
@@ -131,6 +158,15 @@ Future<_ReaderFixture> _mountReader(
       ),
     ),
   ) as AppWindowScope;
+  // The internal deep link first raises its owner through the runner. Keep
+  // this native boundary under the widget clock and observe its ordering.
+  final raiseWindow = _RaiseWindowGate(keys);
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(_runnerChannel, raiseWindow.handle);
+  addTearDown(() {
+    raiseWindow.release();
+    messenger.setMockMethodCallHandler(_runnerChannel, null);
+  });
   await tester.pumpWidget(
     AppWindowScope(
       controller: wrapped.controller,
@@ -172,6 +208,7 @@ Future<_ReaderFixture> _mountReader(
     navigation: context.read<NavigationBloc>(),
     reader: reader,
     snapshot: snapshot,
+    raiseWindow: raiseWindow,
   );
 }
 
@@ -181,6 +218,21 @@ Future<void> _openPopup(WidgetTester tester) async {
   expect(find.byType(TextDisplayPopupPanel), findsOneWidget);
   await tester.ensureVisible(find.byKey(_globalAction));
   await tester.pumpAndSettle();
+}
+
+Future<void> _openGlobalSettings(
+  WidgetTester tester,
+  _ReaderFixture fixture,
+) async {
+  expect(fixture.raiseWindow.requests, 0);
+  await tester.tap(find.byKey(_globalAction));
+  await _frames(tester);
+  expect(fixture.raiseWindow.requests, 1);
+  expect(fixture.raiseWindow.popupWasClosed, isTrue);
+  expect(find.byType(TextDisplayPopupPanel), findsNothing);
+  expect(fixture.navigation.state.currentScreen, Screen.reading);
+  fixture.raiseWindow.release();
+  await _frames(tester);
 }
 
 void main() {
@@ -207,8 +259,7 @@ void main() {
           id: const AppWindowId('other-display-settings-window'),
         );
         AppWindowKeys.activate(otherWindow);
-        await tester.tap(find.byKey(_globalAction));
-        await _frames(tester);
+        await _openGlobalSettings(tester, fixture);
 
         expect(find.byType(TextDisplayPopupPanel), findsNothing);
         expect(fixture.keys.navigator.currentState!.canPop(), isFalse);
@@ -244,8 +295,7 @@ void main() {
       final fixture = await _mountReader(tester, saferMode: true);
       final policy = fixture.settings.state.textDisplayPolicy;
       await _openPopup(tester);
-      await tester.tap(find.byKey(_globalAction));
-      await _frames(tester);
+      await _openGlobalSettings(tester, fixture);
 
       expect(find.byType(TextDisplayPopupPanel), findsNothing);
       expect(fixture.navigation.state.currentScreen, Screen.settings);
