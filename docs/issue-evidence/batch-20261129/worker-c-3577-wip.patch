@@ -1,0 +1,1834 @@
+diff --git a/lib/search/utils/search_result_copy.dart b/lib/search/utils/search_result_copy.dart
+index e9f0ef4f2..548a9d1d0 100644
+--- a/lib/search/utils/search_result_copy.dart
++++ b/lib/search/utils/search_result_copy.dart
+@@ -30,6 +30,14 @@ void copySearchResultText({
+       reference: titleText,
+     ),
+   );
+-  Clipboard.setData(ClipboardData(text: textToCopy));
++  Clipboard.setData(
++    ClipboardData(
++      text: CopyUtils.applyCopyPreferences(
++        text: textToCopy,
++        replaceHolyNames: false,
++        convertQamatsQatan: settingsState.copyQamatsQatanAsQamats,
++      ),
++    ),
++  );
+   UiSnack.show(UiSnack.textCopied);
+ }
+diff --git a/lib/semantic_search/view/semantic_search_results_screen.dart b/lib/semantic_search/view/semantic_search_results_screen.dart
+index 166ac102b..c3e5fe429 100644
+--- a/lib/semantic_search/view/semantic_search_results_screen.dart
++++ b/lib/semantic_search/view/semantic_search_results_screen.dart
+@@ -274,10 +274,7 @@ class _SemanticSearchResultsScreenState
+               in staleBooks.entries) {
+             if (!mounted || searchId != _bloc.state.searchId) return;
+             final resolution = await widget.tab.searchBloc
+-                .resolveBookForIndexedPath(
+-                  filePath,
+-                  indexedTitle: title,
+-                );
++                .resolveBookForIndexedPath(filePath, indexedTitle: title);
+             if (!mounted || searchId != _bloc.state.searchId) return;
+             final book = resolution.book;
+             if (book is TextBook) {
+@@ -500,15 +497,19 @@ class _SemanticSearchResultsScreenState
+         : item.title;
+     Clipboard.setData(
+       ClipboardData(
+-        text: CopyUtils.formatTextWithHeaders(
+-          originalText: plainText,
+-          copyWithHeaders: settings.copyWithHeaders,
+-          copyHeaderFormat: settings.copyHeaderFormat,
+-          bookName: bookName,
+-          currentPath: CopyUtils.referencePath(
++        text: CopyUtils.applyCopyPreferences(
++          text: CopyUtils.formatTextWithHeaders(
++            originalText: plainText,
++            copyWithHeaders: settings.copyWithHeaders,
++            copyHeaderFormat: settings.copyHeaderFormat,
+             bookName: bookName,
+-            reference: ref,
++            currentPath: CopyUtils.referencePath(
++              bookName: bookName,
++              reference: ref,
++            ),
+           ),
++          replaceHolyNames: false,
++          convertQamatsQatan: settings.copyQamatsQatanAsQamats,
+         ),
+       ),
+     );
+diff --git a/lib/settings/engine/settings_bloc.dart b/lib/settings/engine/settings_bloc.dart
+index ff8ce829f..600c64a63 100644
+--- a/lib/settings/engine/settings_bloc.dart
++++ b/lib/settings/engine/settings_bloc.dart
+@@ -79,6 +79,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
+     on<UpdateCommentaryPaneWidth>(_onUpdateCommentaryPaneWidth);
+     on<UpdateCopyWithHeaders>(_onUpdateCopyWithHeaders);
+     on<UpdateCopyHeaderFormat>(_onUpdateCopyHeaderFormat);
++    on<UpdateCopyQamatsQatanAsQamats>(
++      _onUpdateCopyQamatsQatanAsQamats,
++      transformer: sequential(),
++    );
+     on<UpdateLibraryViewMode>(_onUpdateLibraryViewMode);
+     on<UpdateLibraryShowPreview>(_onUpdateLibraryShowPreview);
+     on<UpdateSearchShowPreview>(_onUpdateSearchShowPreview);
+@@ -218,6 +222,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
+       commentaryPaneWidth: settings['commentaryPaneWidth'],
+       copyWithHeaders: settings['copyWithHeaders'],
+       copyHeaderFormat: settings['copyHeaderFormat'],
++      copyQamatsQatanAsQamats: settings['copyQamatsQatanAsQamats'] ?? false,
+       libraryViewMode: settings['libraryViewMode'],
+       libraryShowPreview: settings['libraryShowPreview'],
+       libraryShowPreviewShortWindow: settings['libraryShowPreviewShortWindow'],
+@@ -823,6 +828,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
+     emit(state.copyWith(copyHeaderFormat: event.copyHeaderFormat));
+   }
+ 
++  Future<void> _onUpdateCopyQamatsQatanAsQamats(
++    UpdateCopyQamatsQatanAsQamats event,
++    Emitter<SettingsState> emit,
++  ) async {
++    await _repository.updateCopyQamatsQatanAsQamats(event.value);
++    emit(state.copyWith(copyQamatsQatanAsQamats: event.value));
++  }
++
+   Future<void> _onUpdateLibraryViewMode(
+     UpdateLibraryViewMode event,
+     Emitter<SettingsState> emit,
+@@ -863,9 +876,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
+     await _repository.resetShortcuts();
+     final shortcuts = await _repository.getShortcuts();
+     emit(
+-      state.copyWith(
+-        shortcuts: Map<String, String>.unmodifiable(shortcuts),
+-      ),
++      state.copyWith(shortcuts: Map<String, String>.unmodifiable(shortcuts)),
+     );
+   }
+ 
+@@ -876,9 +887,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
+     await _repository.updateShortcut(event.key, event.value);
+     final shortcuts = await _repository.getShortcuts();
+     emit(
+-      state.copyWith(
+-        shortcuts: Map<String, String>.unmodifiable(shortcuts),
+-      ),
++      state.copyWith(shortcuts: Map<String, String>.unmodifiable(shortcuts)),
+     );
+   }
+ 
+diff --git a/lib/settings/engine/settings_event.dart b/lib/settings/engine/settings_event.dart
+index ff3cfb21c..cc482cbaa 100644
+--- a/lib/settings/engine/settings_event.dart
++++ b/lib/settings/engine/settings_event.dart
+@@ -311,6 +311,15 @@ class UpdateCopyHeaderFormat extends SettingsEvent {
+   List<Object?> get props => [copyHeaderFormat];
+ }
+ 
++class UpdateCopyQamatsQatanAsQamats extends SettingsEvent {
++  const UpdateCopyQamatsQatanAsQamats(this.value);
++
++  final bool value;
++
++  @override
++  List<Object?> get props => [value];
++}
++
+ class UpdateLibraryViewMode extends SettingsEvent {
+   final String libraryViewMode;
+ 
+diff --git a/lib/settings/engine/settings_repository.dart b/lib/settings/engine/settings_repository.dart
+index 25aa4cb78..2b1a7bab2 100644
+--- a/lib/settings/engine/settings_repository.dart
++++ b/lib/settings/engine/settings_repository.dart
+@@ -73,6 +73,8 @@ class SettingsRepository {
+   static const String keyCalendarEvents = 'key-calendar-events';
+   static const String keyCopyWithHeaders = 'key-copy-with-headers';
+   static const String keyCopyHeaderFormat = 'key-copy-header-format';
++  static const String keyCopyQamatsQatanAsQamats =
++      'key-copy-qamats-qatan-as-qamats';
+   static const String keyIsFullscreen = 'key-is-fullscreen';
+   static const String keyRestoreAllWindows = 'key-restore-all-windows';
+   static const String keyLibraryViewMode = 'key-library-view-mode';
+@@ -356,6 +358,7 @@ class SettingsRepository {
+     keyCalendarEvents,
+     keyCopyWithHeaders,
+     keyCopyHeaderFormat,
++    keyCopyQamatsQatanAsQamats,
+     keyIsFullscreen,
+     keyRestoreAllWindows,
+     keyLibraryViewMode,
+@@ -612,6 +615,10 @@ class SettingsRepository {
+         keyCopyHeaderFormat,
+         defaultValue: 'same_line_after_brackets',
+       ),
++      'copyQamatsQatanAsQamats': _settings.getValue<bool>(
++        keyCopyQamatsQatanAsQamats,
++        defaultValue: false,
++      ),
+       'libraryViewMode': _settings.getValue<String>(
+         keyLibraryViewMode,
+         defaultValue: 'grid',
+@@ -723,10 +730,7 @@ class SettingsRepository {
+         defaultValue: false,
+       ),
+       'hiddenBuiltInToolIds': _parseToolIdSet(
+-        _settings.getValue<String>(
+-          keyHiddenBuiltInToolIds,
+-          defaultValue: '',
+-        ),
++        _settings.getValue<String>(keyHiddenBuiltInToolIds, defaultValue: ''),
+       ),
+       'builtInToolsPinnedToNavRail': _parseToolIdSet(
+         _settings.getValue<String>(
+@@ -735,10 +739,7 @@ class SettingsRepository {
+         ),
+       ),
+       'builtInToolsOrder': _parseToolIdList(
+-        _settings.getValue<String>(
+-          keyBuiltInToolsOrder,
+-          defaultValue: '',
+-        ),
++        _settings.getValue<String>(keyBuiltInToolsOrder, defaultValue: ''),
+       ),
+ 
+       // Protected Mode
+@@ -915,9 +916,7 @@ class SettingsRepository {
+       try {
+         final decoded = jsonDecode(raw);
+         if (decoded is Map) {
+-          return TextDisplayPolicy.fromJson(
+-            Map<String, dynamic>.from(decoded),
+-          );
++          return TextDisplayPolicy.fromJson(Map<String, dynamic>.from(decoded));
+         }
+       } catch (_) {
+         // JSON פגום — נופלים למפתחות הישנים.
+@@ -948,10 +947,7 @@ class SettingsRepository {
+   }
+ 
+   Future<void> updateTextDisplayPolicy(TextDisplayPolicy policy) async {
+-    await _settings.setValue(
+-      keyTextDisplayPolicy,
+-      jsonEncode(policy.toJson()),
+-    );
++    await _settings.setValue(keyTextDisplayPolicy, jsonEncode(policy.toJson()));
+   }
+ 
+   Future<void> updateDefaultContinuousReadingMode(bool value) async {
+@@ -1010,6 +1006,10 @@ class SettingsRepository {
+     await _settings.setValue(keyCopyHeaderFormat, value);
+   }
+ 
++  Future<void> updateCopyQamatsQatanAsQamats(bool value) async {
++    await _settings.setValue(keyCopyQamatsQatanAsQamats, value);
++  }
++
+   Future<void> updateIsFullscreen(bool value) async {
+     await _settings.setValue(keyIsFullscreen, value);
+   }
+diff --git a/lib/settings/engine/settings_state.dart b/lib/settings/engine/settings_state.dart
+index 91a54f00c..00f71a04a 100644
+--- a/lib/settings/engine/settings_state.dart
++++ b/lib/settings/engine/settings_state.dart
+@@ -71,6 +71,7 @@ class SettingsState extends Equatable {
+   final double commentaryPaneWidth;
+   final String copyWithHeaders;
+   final String copyHeaderFormat;
++  final bool copyQamatsQatanAsQamats;
+   final String libraryViewMode;
+   final bool libraryShowPreview;
+ 
+@@ -184,6 +185,7 @@ class SettingsState extends Equatable {
+     required this.commentaryPaneWidth,
+     required this.copyWithHeaders,
+     required this.copyHeaderFormat,
++    this.copyQamatsQatanAsQamats = false,
+     required this.libraryViewMode,
+     required this.libraryShowPreview,
+     this.libraryShowPreviewShortWindow,
+@@ -311,6 +313,7 @@ class SettingsState extends Equatable {
+     double? commentaryPaneWidth,
+     String? copyWithHeaders,
+     String? copyHeaderFormat,
++    bool? copyQamatsQatanAsQamats,
+     String? libraryViewMode,
+     bool? libraryShowPreview,
+     bool? libraryShowPreviewShortWindow,
+@@ -404,6 +407,8 @@ class SettingsState extends Equatable {
+       commentaryPaneWidth: commentaryPaneWidth ?? this.commentaryPaneWidth,
+       copyWithHeaders: copyWithHeaders ?? this.copyWithHeaders,
+       copyHeaderFormat: copyHeaderFormat ?? this.copyHeaderFormat,
++      copyQamatsQatanAsQamats:
++          copyQamatsQatanAsQamats ?? this.copyQamatsQatanAsQamats,
+       libraryViewMode: libraryViewMode ?? this.libraryViewMode,
+       libraryShowPreview: libraryShowPreview ?? this.libraryShowPreview,
+       libraryShowPreviewShortWindow:
+@@ -510,6 +515,7 @@ class SettingsState extends Equatable {
+     commentaryPaneWidth,
+     copyWithHeaders,
+     copyHeaderFormat,
++    copyQamatsQatanAsQamats,
+     libraryViewMode,
+     libraryShowPreview,
+     libraryShowPreviewShortWindow,
+diff --git a/lib/settings/l10n/settings_catalogs.g.dart b/lib/settings/l10n/settings_catalogs.g.dart
+index 17a6b41b4..7a8535213 100644
+--- a/lib/settings/l10n/settings_catalogs.g.dart
++++ b/lib/settings/l10n/settings_catalogs.g.dart
+@@ -682,6 +682,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
+     'העתקה': 'Copy',
+     'העתקת בחירה': 'Copy Selection',
+     'העתקת הכותרת': 'Select Sources to Copy',
++    'העתקת טקסט': 'Copy text',
+     'העתקת טקסט פשוט בלבד, בלי גופן ועיצוב': 'Copy plain text only, without font or formatting',
+     'העתקת כותרות ופרקים': 'Sources in Copied Text',
+     'העתקת פסקה': 'Copy Paragraph',
+@@ -1296,6 +1297,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
+     'מלא': 'Full',
+     'ממוזג': 'Merged',
+     'ממוזגת': 'merged',
++    'ממיר קמץ קטן לקמץ רגיל בעותק בלבד, לתאימות עם גופנים מסוימים.': 'Convert qamats qatan to regular qamats in copied text only, for compatibility with some fonts.',
+     'ממתין לחיבור WiFi': 'Waiting for WiFi',
+     'ממתין לנתוני מייבין; החיפוש הנוכחי ממשיך להשתמש בפרדס.': 'Waiting for Meivin data; the current search keeps using Pardes.',
+     'ממתין לנתוני פרדס; החיפוש הנוכחי ממשיך להשתמש במייבין.': 'Waiting for Pardes data; the current search keeps using Meivin.',
+@@ -1855,6 +1857,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
+     'שרת הדיווחים החזיר {status}. הדיווח יישמר להמשך.': 'The report server returned {status}. The report will be saved for another attempt.',
+     'שרת הדיווחים החזיר {status}. הדיווח לא נשמר להמשך כי נראה שיש בעיה קבועה בנתונים שנשלחו.': 'The report server returned {status}. The data appears to need correction and was not queued for automatic retry.',
+     'שרת ההורדות חסם זמנית את הבקשות. נסו שוב בעוד כשעה.': 'The download server is temporarily blocking requests. Try again in about an hour.',
++    'תאימות קמץ קטן בהעתקה': 'Qamats qatan compatibility when copying',
+     'תארו את העניין שאתם מחפשים ולחצו על "חפש".': 'Describe the topic you are looking for and click "Search".',
+     'תארו במילים שלכם את העניין שאתם מחפשים': 'Describe in your own words the topic you are looking for',
+     'תדירות בדיקת עדכונים': 'Update Check Frequency',
+diff --git a/lib/settings/l10n/settings_en.arb b/lib/settings/l10n/settings_en.arb
+index bc58194c3..72c21165f 100644
+--- a/lib/settings/l10n/settings_en.arb
++++ b/lib/settings/l10n/settings_en.arb
+@@ -988,6 +988,9 @@
+   "יי": "Double Yud (יי)",
+   "הצגת טעמי המקרא": "Show Taamim",
+   "העתקת כותרות ופרקים": "Sources in Copied Text",
++  "העתקת טקסט": "Copy text",
++  "תאימות קמץ קטן בהעתקה": "Qamats qatan compatibility when copying",
++  "ממיר קמץ קטן לקמץ רגיל בעותק בלבד, לתאימות עם גופנים מסוימים.": "Convert qamats qatan to regular qamats in copied text only, for compatibility with some fonts.",
+   "העתקת הכותרת": "Select Sources to Copy",
+   "ללא": "Nothing",
+   "הטקסט יועתק ללא כותרות": "The text is copied without Mareh Mekomos",
+diff --git a/lib/settings/tabs/text_settings_tab.dart b/lib/settings/tabs/text_settings_tab.dart
+index 37fe6ae22..554be1ca2 100644
+--- a/lib/settings/tabs/text_settings_tab.dart
++++ b/lib/settings/tabs/text_settings_tab.dart
+@@ -131,30 +131,15 @@ class TextSettingsTab extends StatelessWidget {
+       subtitle: 'הצגת השורות ברצף או בנפרד',
+       tab: SettingsTab.text,
+       cardId: 'text.font',
+-      keywords: [
+-        'רצף',
+-        'רציף',
+-        'שורות בודדות',
+-        'קריאה',
+-        'תנך',
+-        'תלמוד',
+-      ],
++      keywords: ['רצף', 'רציף', 'שורות בודדות', 'קריאה', 'תנך', 'תלמוד'],
+     ),
+     SettingsSearchEntry(
+       id: 'text.nikud.display_mode',
+       title: 'תצוגת הטקסט',
+-      subtitle:
+-          'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
++      subtitle: 'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
+       tab: SettingsTab.text,
+       cardId: 'text.nikud',
+-      keywords: [
+-        'ניקוד',
+-        'תנך',
+-        'הצג תמיד',
+-        'הצג בתנך',
+-        'אל תציג',
+-        'הסתר',
+-      ],
++      keywords: ['ניקוד', 'תנך', 'הצג תמיד', 'הצג בתנך', 'אל תציג', 'הסתר'],
+     ),
+     SettingsSearchEntry(
+       id: 'text.nikud.punctuation',
+@@ -162,13 +147,7 @@ class TextSettingsTab extends StatelessWidget {
+       subtitle: 'הצג / הסתר סימני פיסוק בכל הספרים',
+       tab: SettingsTab.text,
+       cardId: 'text.nikud',
+-      keywords: [
+-        'פיסוק',
+-        'פסיק',
+-        'נקודה',
+-        'הצג',
+-        'הסתר',
+-      ],
++      keywords: ['פיסוק', 'פסיק', 'נקודה', 'הצג', 'הסתר'],
+     ),
+     SettingsSearchEntry(
+       id: 'text.nikud.holy_names',
+@@ -193,14 +172,7 @@ class TextSettingsTab extends StatelessWidget {
+       subtitle: 'הצג טעמים בתנ"ך',
+       tab: SettingsTab.text,
+       cardId: 'text.nikud',
+-      keywords: [
+-        'טעמים',
+-        'מקרא',
+-        'עם טעמים',
+-        'ללא טעמים',
+-        'מופעל',
+-        'לא מופעל',
+-      ],
++      keywords: ['טעמים', 'מקרא', 'עם טעמים', 'ללא טעמים', 'מופעל', 'לא מופעל'],
+     ),
+     SettingsSearchEntry(
+       id: 'text.copy.with_headers',
+@@ -208,14 +180,7 @@ class TextSettingsTab extends StatelessWidget {
+       subtitle: 'העתקת הטקסט עם שם הספר וכותרות',
+       tab: SettingsTab.text,
+       cardId: 'text.copy',
+-      keywords: [
+-        'העתק',
+-        'כותרת',
+-        'ללא',
+-        'שם הספר',
+-        'שם וכותרת',
+-        'נתיב',
+-      ],
++      keywords: ['העתק', 'כותרת', 'ללא', 'שם הספר', 'שם וכותרת', 'נתיב'],
+     ),
+     SettingsSearchEntry(
+       id: 'text.copy.format',
+@@ -238,12 +203,7 @@ class TextSettingsTab extends StatelessWidget {
+       subtitle: 'שינויי תצוגה ייחודיים לכל ספר',
+       tab: SettingsTab.text,
+       cardId: 'text.per_book',
+-      keywords: [
+-        'ספר נפרד',
+-        'התאמה אישית',
+-        'מופעל',
+-        'לא מופעל',
+-      ],
++      keywords: ['ספר נפרד', 'התאמה אישית', 'מופעל', 'לא מופעל'],
+     ),
+     SettingsSearchEntry(
+       id: 'text.per_book.reset',
+@@ -481,8 +441,19 @@ class TextSettingsTab extends StatelessWidget {
+   Widget _buildCopySection(BuildContext context, SettingsState state) {
+     return SettingsCard(
+       cardId: 'text.copy',
+-      title: context.settingsText('העתקת כותרות ופרקים'),
++      title: context.settingsText('העתקת טקסט'),
+       children: [
++        SettingsSwitchTile(
++          icon: FluentIcons.copy_24_regular,
++          title: context.settingsText('תאימות קמץ קטן בהעתקה'),
++          subtitle: context.settingsText(
++            'ממיר קמץ קטן לקמץ רגיל בעותק בלבד, לתאימות עם גופנים מסוימים.',
++          ),
++          value: state.copyQamatsQatanAsQamats,
++          onChanged: (value) => context.read<SettingsBloc>().add(
++            UpdateCopyQamatsQatanAsQamats(value),
++          ),
++        ),
+         SettingsSegmentedTile<String>(
+           icon: FluentIcons.copy_24_regular,
+           title: context.settingsText('העתקת הכותרת'),
+@@ -725,17 +696,11 @@ class _FontDropdown extends StatelessWidget {
+         const SizedBox(width: 8),
+         SizedBox(
+           width: 100,
+-          child: Text(
+-            label,
+-            style: AppTextStyles.settingTitle,
+-          ),
++          child: Text(label, style: AppTextStyles.settingTitle),
+         ),
+         const SizedBox(width: 12),
+         Expanded(
+-          child: FontDropdownField(
+-            value: value,
+-            onChanged: onChanged,
+-          ),
++          child: FontDropdownField(value: value, onChanged: onChanged),
+         ),
+         const SizedBox(width: 8),
+         IconButton(
+diff --git a/lib/text_book/utils/reader_paragraph_copy.dart b/lib/text_book/utils/reader_paragraph_copy.dart
+index acd436e35..56e75cc23 100644
+--- a/lib/text_book/utils/reader_paragraph_copy.dart
++++ b/lib/text_book/utils/reader_paragraph_copy.dart
+@@ -3,11 +3,8 @@ import 'package:otzaria/utils/text/copy_utils.dart';
+ import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
+ import 'package:super_clipboard/super_clipboard.dart';
+ 
+-/// The plain and HTML text that copying paragraph [index] puts on the
+-/// clipboard: [processedText], the paragraph as the copy profile renders it,
+-/// with the headers that [copyWithHeaders] asks for. The headers name
+-/// [headerBook] and its path in [bookContent]; without a book there are no
+-/// headers.
++/// Builds the copied paragraph with its requested source headers.
++/// Copy-only compatibility changes also apply to the headers.
+ Future<({String plainText, String htmlText})> buildParagraphCopyText({
+   required String processedText,
+   required int index,
+@@ -16,6 +13,7 @@ Future<({String plainText, String htmlText})> buildParagraphCopyText({
+   TextBook? headerBook,
+   List<String>? bookContent,
+   bool Function(int)? isLineLoaded,
++  bool convertQamatsQatan = false,
+ }) async {
+   final plainText = utils.stripHtmlIfNeeded(processedText);
+   var finalText = plainText;
+@@ -50,6 +48,7 @@ Future<({String plainText, String htmlText})> buildParagraphCopyText({
+     plainText: finalText,
+     htmlText: finalHtmlText,
+     replaceHolyNames: false,
++    convertQamatsQatan: convertQamatsQatan,
+   );
+   return (plainText: copyContent.plainText, htmlText: copyContent.htmlText);
+ }
+@@ -67,6 +66,7 @@ Future<void> copyParagraphToClipboard({
+   List<String>? bookContent,
+   bool Function(int)? isLineLoaded,
+   bool plainTextOnly = false,
++  bool convertQamatsQatan = false,
+ }) async {
+   final text = await buildParagraphCopyText(
+     processedText: processedText,
+@@ -76,6 +76,7 @@ Future<void> copyParagraphToClipboard({
+     headerBook: headerBook,
+     bookContent: bookContent,
+     isLineLoaded: isLineLoaded,
++    convertQamatsQatan: convertQamatsQatan,
+   );
+   await SystemClipboard.instance?.write([
+     CopyUtils.buildClipboardItem(
+diff --git a/lib/text_book/view/combined_view/combined_book_screen.dart b/lib/text_book/view/combined_view/combined_book_screen.dart
+index c9e98b2f1..409f726c7 100644
+--- a/lib/text_book/view/combined_view/combined_book_screen.dart
++++ b/lib/text_book/view/combined_view/combined_book_screen.dart
+@@ -1740,6 +1740,7 @@ class _CombinedViewState extends State<CombinedView> {
+       index: index,
+       copyWithHeaders: settingsState.copyWithHeaders,
+       copyHeaderFormat: settingsState.copyHeaderFormat,
++      convertQamatsQatan: settingsState.copyQamatsQatanAsQamats,
+       headerBook: loaded?.book,
+       bookContent: loaded?.content,
+       isLineLoaded: loaded?.isContentLineLoaded,
+@@ -1761,6 +1762,8 @@ class _CombinedViewState extends State<CombinedView> {
+     ),
+     selectedText: selectedText,
+     onCopy: (profile) => _copyFormattedText(selectedText, false, profile),
++    onCopyAsDisplayed: (profile) =>
++        _copyFormattedText(selectedText, false, profile, false, false),
+   );
+ 
+   /// בקשת העתקה מקיצור דינמי (ראה DynamicShortcutDispatcher).
+@@ -1793,6 +1796,7 @@ class _CombinedViewState extends State<CombinedView> {
+     bool removeNikud = false,
+     TextDisplayProfile? profile,
+     bool plainTextOnly = false,
++    bool? convertQamatsQatan,
+   ]) async {
+     final plainText = capturedText ?? _savedSelectedText.value;
+ 
+@@ -1818,6 +1822,7 @@ class _CombinedViewState extends State<CombinedView> {
+           ),
+           link: commentarySelection.link,
+           removeNikud: removeNikud,
++          convertQamatsQatan: convertQamatsQatan,
+           copyProfile: profile,
+           plainTextOnly: plainTextOnly,
+           protection: guard?.protection,
+@@ -1853,6 +1858,7 @@ class _CombinedViewState extends State<CombinedView> {
+         fontFamily: settingsState.fontFamily,
+         fontSize: widget.textSize,
+         removeNikud: removeNikud,
++        convertQamatsQatan: convertQamatsQatan,
+         copyProfile: profile,
+         copyTarget: TextTarget.body,
+         source: _sourceSelection,
+diff --git a/lib/text_book/view/page_shape/simple_text_viewer.dart b/lib/text_book/view/page_shape/simple_text_viewer.dart
+index 037006586..dfc9e4aa9 100644
+--- a/lib/text_book/view/page_shape/simple_text_viewer.dart
++++ b/lib/text_book/view/page_shape/simple_text_viewer.dart
+@@ -670,9 +670,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
+       dbNotes: state.bookNotes,
+     );
+     // סמני-מספר מודפסים, למשל (9), שההערה שלהם בספר "הערות על…" המקושר כמפרש.
+-    if (numberedNoteLinks(
+-      state.linksByLine[lineIndex + 1] ?? const <Link>[],
+-    ).isNotEmpty) {
++    if (numberedNoteLinks(state.linksByLine[lineIndex + 1] ?? const <Link>[])
++        .isNotEmpty) {
+       result = addNumberedNoteMarkerLinks(result, lineIndex: lineIndex);
+     }
+     return _injectBodyAnchorMarkers(result, lineIndex, state);
+@@ -2009,10 +2008,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
+     final sourceEntry = sourceController?.buildSourceEntry(
+       sourceLink: sourceLink,
+       pendingLinks: sourceLink == null
+-          ? _paragraphCommentatorsCache.pendingReferenceLinks(
+-              state.book,
+-              index,
+-            )
++          ? _paragraphCommentatorsCache.pendingReferenceLinks(state.book, index)
+           : null,
+       displayProfile: state.commentaryDisplayProfile,
+       maxFontSize: widget.fontSize,
+@@ -2783,6 +2779,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
+       index: _sourceIndex(index)!,
+       copyWithHeaders: settingsState.copyWithHeaders,
+       copyHeaderFormat: settingsState.copyHeaderFormat,
++      convertQamatsQatan: settingsState.copyQamatsQatanAsQamats,
+       headerBook: loaded == null ? null : (widget.reportBook ?? loaded.book),
+       bookContent: widget.reportBook != null ? widget.content : loaded?.content,
+       isLineLoaded: widget.reportBook == null
+@@ -2803,6 +2800,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
+     base: state.displayProfile(target: _textTarget, channel: TextChannel.copy),
+     selectedText: selectedText,
+     onCopy: (profile) => _copyFormattedText(selectedText, false, profile),
++    onCopyAsDisplayed: (profile) =>
++        _copyFormattedText(selectedText, false, profile, false, false),
+   );
+ 
+   /// בקשת העתקה מקיצור דינמי — הגוף מנתב למפרש הפעיל באותו מסך.
+@@ -2868,6 +2867,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
+     bool removeNikud = false,
+     TextDisplayProfile? profile,
+     bool plainTextOnly = false,
++    bool? convertQamatsQatan,
+   ]) async {
+     // מפרש כבר טיפל בהעתקה - לא נדרוס
+     if (widget.isMainText && _commentaryCopyHandled) return;
+@@ -2917,6 +2917,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
+             ? sourceWidget.content
+             : null,
+         removeNikud: removeNikud,
++        convertQamatsQatan: convertQamatsQatan,
+         copyProfile: profile,
+         copyTarget: copyTarget,
+         source: source,
+diff --git a/lib/text_book/view/selection/selected_text_copy.dart b/lib/text_book/view/selection/selected_text_copy.dart
+index a09f4d8b9..b56f51f62 100644
+--- a/lib/text_book/view/selection/selected_text_copy.dart
++++ b/lib/text_book/view/selection/selected_text_copy.dart
+@@ -72,10 +72,7 @@ String resolveHtmlTextForSelection({
+     return originalData;
+   }
+ 
+-  return sliceHtmlBySelection(
+-        html: originalData,
+-        selectedText: plainText,
+-      ) ??
++  return sliceHtmlBySelection(html: originalData, selectedText: plainText) ??
+       plainText;
+ }
+ 
+@@ -106,6 +103,7 @@ Future<void> copySelectedTextForBook({
+   List<String>? headerContentOverride,
+   int? headerIndexOverride,
+   bool removeNikud = false,
++  bool? convertQamatsQatan,
+   TextDisplayProfile? copyProfile,
+   TextTarget? copyTarget,
+   SourceSelection? source,
+@@ -131,6 +129,7 @@ Future<void> copySelectedTextForBook({
+     headerContentOverride: headerContentOverride,
+     headerIndexOverride: headerIndexOverride,
+     removeNikud: removeNikud,
++    convertQamatsQatan: convertQamatsQatan,
+     copyProfile: copyProfile,
+     copyTarget: copyTarget,
+     source: source,
+@@ -167,10 +166,13 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
+   List<String>? headerContentOverride,
+   int? headerIndexOverride,
+   bool removeNikud = false,
++  bool? convertQamatsQatan,
+   TextDisplayProfile? copyProfile,
+   TextTarget? copyTarget,
+   SourceSelection? source,
+ }) async {
++  final convertQamats =
++      convertQamatsQatan ?? settingsState.copyQamatsQatanAsQamats;
+   var profile = copyProfile;
+   if (profile == null && copyTarget != null && textBookState != null) {
+     profile = textBookState.displayProfile(
+@@ -210,6 +212,7 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
+     replaceHolyNames: settingsState.replaceHolyNames,
+     holyNameStyle: settingsState.holyNameStyle,
+     removeNikud: removeNikud,
++    convertQamatsQatan: convertQamats,
+     profile: profile,
+   );
+ 
+@@ -239,8 +242,18 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
+       final copy = applyPreferences(plainText, htmlContentToUse);
+       plainText = copy.plainText;
+       htmlContentToUse = copy.htmlText;
+-      bookName = applyTextDisplayProfile(bookName, profile);
+-      currentPath = applyTextDisplayProfile(currentPath, profile);
++      bookName = CopyUtils.applyCopyPreferences(
++        text: bookName,
++        replaceHolyNames: false,
++        convertQamatsQatan: convertQamats,
++        profile: profile,
++      );
++      currentPath = CopyUtils.applyCopyPreferences(
++        text: currentPath,
++        replaceHolyNames: false,
++        convertQamatsQatan: convertQamats,
++        profile: profile,
++      );
+       processedSeparately = true;
+     }
+ 
+diff --git a/lib/text_display/view/copy_as_menu.dart b/lib/text_display/view/copy_as_menu.dart
+index 6de136d69..f7664f7e3 100644
+--- a/lib/text_display/view/copy_as_menu.dart
++++ b/lib/text_display/view/copy_as_menu.dart
+@@ -10,6 +10,7 @@ List<AppContextMenuEntry> buildCopyAsMenuEntries({
+   required bool hasSelection,
+   required void Function(TextDisplayProfile draft) onDraftChanged,
+   required void Function(TextDisplayProfile profile) onCopy,
++  void Function(TextDisplayProfile profile)? onCopyAsDisplayed,
+ }) {
+   AppContextMenuEntry checkbox(
+     String label, {
+@@ -80,7 +81,7 @@ List<AppContextMenuEntry> buildCopyAsMenuEntries({
+       label: 'כמו בתצוגה',
+       icon: OtzariaIcons.alef_eye_24_filled,
+       enabled: hasSelection,
+-      onTap: () => onCopy(base),
++      onTap: () => (onCopyAsDisplayed ?? onCopy)(base),
+     ),
+   ];
+ }
+@@ -91,6 +92,7 @@ AppContextMenuEntry buildCopyAsMenuEntry({
+   required TextDisplayProfile base,
+   required String? selectedText,
+   required void Function(TextDisplayProfile profile) onCopy,
++  void Function(TextDisplayProfile profile)? onCopyAsDisplayed,
+ }) {
+   final hasSelection = selectedText != null && selectedText.trim().isNotEmpty;
+   var draft = base;
+@@ -104,6 +106,7 @@ AppContextMenuEntry buildCopyAsMenuEntry({
+       hasSelection: hasSelection,
+       onDraftChanged: (next) => draft = next,
+       onCopy: onCopy,
++      onCopyAsDisplayed: onCopyAsDisplayed,
+     ),
+   );
+ }
+diff --git a/lib/utils/text/copy_utils.dart b/lib/utils/text/copy_utils.dart
+index 244aeda40..76c58638c 100644
+--- a/lib/utils/text/copy_utils.dart
++++ b/lib/utils/text/copy_utils.dart
+@@ -16,29 +16,30 @@ class CopyUtils {
+   @visibleForTesting
+   static int debugHtmlParseCount = 0;
+ 
+-  /// מחיל העדפות תצוגה על טקסט שמיועד להעתקה.
+-  ///
+-  /// [removeNikud] מסיר ניקוד וטעמים מהעותק בלבד (פעולת "העתק בלי ניקוד",
+-  /// issue #851) — התצוגה עצמה לא משתנה. ההסרה רצה לפני החלפת שמות הקודש
+-  /// כדי שההחלפה תפעל על טקסט נקי.
++  /// מחיל העדפות על העותק בלבד; המרת קמץ קטן אינה משנה את התצוגה.
++  /// הסרת ניקוד קודמת להחלפת שמות הקודש כדי שההחלפה תפעל על טקסט נקי.
+   static String applyCopyPreferences({
+     required String text,
+     required bool replaceHolyNames,
+     text_utils.HolyNameStyle holyNameStyle = text_utils.HolyNameStyle.kufKuf,
+     bool removeNikud = false,
++    bool convertQamatsQatan = false,
+     TextDisplayProfile? profile,
+   }) {
+     if (text.isEmpty) return text;
+     // פרופיל מלא (ערוץ ההעתקה / "העתק כ...") מחליף את הדגלים הבודדים.
+-    if (profile != null) return applyTextDisplayProfile(text, profile);
+-    var result = text;
+-    if (removeNikud) {
+-      result = text_utils.removeVolwels(result);
+-    }
+-    if (replaceHolyNames) {
+-      result = text_utils.replaceHolyNames(result, style: holyNameStyle);
++    var result = profile == null
++        ? text
++        : applyTextDisplayProfile(text, profile);
++    if (profile == null) {
++      if (removeNikud) {
++        result = text_utils.removeVolwels(result);
++      }
++      if (replaceHolyNames) {
++        result = text_utils.replaceHolyNames(result, style: holyNameStyle);
++      }
+     }
+-    return result;
++    return convertQamatsQatan ? result.replaceAll('\u05c7', '\u05b8') : result;
+   }
+ 
+   /// מחיל העדפות העתקה על plain text ועל HTML יחד,
+@@ -50,6 +51,7 @@ class CopyUtils {
+     required bool replaceHolyNames,
+     text_utils.HolyNameStyle holyNameStyle = text_utils.HolyNameStyle.kufKuf,
+     bool removeNikud = false,
++    bool convertQamatsQatan = false,
+     TextDisplayProfile? profile,
+   }) {
+     final processedPlainText = applyCopyPreferences(
+@@ -57,10 +59,14 @@ class CopyUtils {
+       replaceHolyNames: replaceHolyNames,
+       holyNameStyle: holyNameStyle,
+       removeNikud: removeNikud,
++      convertQamatsQatan: convertQamatsQatan,
+       profile: profile,
+     );
+ 
+-    if ((!replaceHolyNames && !removeNikud && profile == null) ||
++    if ((!replaceHolyNames &&
++            !removeNikud &&
++            !convertQamatsQatan &&
++            profile == null) ||
+         htmlText.isEmpty) {
+       return (plainText: processedPlainText, htmlText: htmlText);
+     }
+@@ -78,6 +84,7 @@ class CopyUtils {
+       replaceHolyNames: replaceHolyNames,
+       holyNameStyle: holyNameStyle,
+       removeNikud: removeNikud,
++      convertQamatsQatan: convertQamatsQatan,
+       profile: profile,
+     );
+ 
+@@ -87,16 +94,10 @@ class CopyUtils {
+     );
+ 
+     if (normalizedHtmlText != normalizedPlainText) {
+-      return (
+-        plainText: processedPlainText,
+-        htmlText: processedPlainText,
+-      );
++      return (plainText: processedPlainText, htmlText: processedPlainText);
+     }
+ 
+-    return (
+-      plainText: processedPlainText,
+-      htmlText: processedHtmlText,
+-    );
++    return (plainText: processedPlainText, htmlText: processedHtmlText);
+   }
+ 
+   /// מחלץ את שם הספר
+@@ -374,9 +375,7 @@ class CopyUtils {
+         try {
+           final level = int.parse(match.group(1)!);
+           if (level <= 1) continue; // רמה 1 = שם הספר, כבר מכוסה ע"י bookName
+-          final text = _cleanHtml(
+-            stripInlineNotesFromHeading(match.group(2)!),
+-          );
++          final text = _cleanHtml(stripInlineNotesFromHeading(match.group(2)!));
+ 
+           // בסריקה אחורה רק כותרת רדודה מכל מה שנמצא היא הורה; עמוקה שייכת לקטע קודם.
+           final isAncestor = lastHeaderByLevel.keys.every((l) => level < l);
+@@ -427,10 +426,14 @@ class CopyUtils {
+     required bool replaceHolyNames,
+     required text_utils.HolyNameStyle holyNameStyle,
+     bool removeNikud = false,
++    bool convertQamatsQatan = false,
+     TextDisplayProfile? profile,
+   }) {
+     if (htmlText.isEmpty ||
+-        (!replaceHolyNames && !removeNikud && profile == null)) {
++        (!replaceHolyNames &&
++            !removeNikud &&
++            !convertQamatsQatan &&
++            profile == null)) {
+       return htmlText;
+     }
+ 
+@@ -441,6 +444,7 @@ class CopyUtils {
+       replaceHolyNames: replaceHolyNames,
+       removeNikud: removeNikud,
+       holyNameStyle: holyNameStyle,
++      convertQamatsQatan: convertQamatsQatan,
+       profile: profile,
+     );
+     final container = html_dom.Element.tag('div')..nodes.addAll(fragment.nodes);
+@@ -451,6 +455,7 @@ class CopyUtils {
+     List<html_dom.Node> nodes, {
+     required bool replaceHolyNames,
+     required bool removeNikud,
++    required bool convertQamatsQatan,
+     required text_utils.HolyNameStyle holyNameStyle,
+     TextDisplayProfile? profile,
+   }) {
+@@ -463,6 +468,7 @@ class CopyUtils {
+             replaceHolyNames: replaceHolyNames,
+             holyNameStyle: holyNameStyle,
+             removeNikud: removeNikud,
++            convertQamatsQatan: convertQamatsQatan,
+             profile: profile,
+           );
+         }
+@@ -474,6 +480,7 @@ class CopyUtils {
+         replaceHolyNames: replaceHolyNames,
+         removeNikud: removeNikud,
+         holyNameStyle: holyNameStyle,
++        convertQamatsQatan: convertQamatsQatan,
+         profile: profile,
+       );
+     }
+diff --git a/lib/utils/ui/context_menu_utils.dart b/lib/utils/ui/context_menu_utils.dart
+index 4ef6942e7..24fbeffcb 100644
+--- a/lib/utils/ui/context_menu_utils.dart
++++ b/lib/utils/ui/context_menu_utils.dart
+@@ -476,6 +476,7 @@ class ContextMenuUtils {
+         htmlText: finalHtmlText,
+         replaceHolyNames: displayProfile.replaceHolyNames,
+         holyNameStyle: displayProfile.holyNameStyle,
++        convertQamatsQatan: settingsState.copyQamatsQatanAsQamats,
+       );
+ 
+       final htmlText = CopyUtils.buildStyledHtml(
+@@ -515,6 +516,7 @@ class ContextMenuUtils {
+     required double fontSize,
+     Link? link,
+     bool removeNikud = false,
++    bool? convertQamatsQatan,
+     TextDisplayProfile? copyProfile,
+     bool plainTextOnly = false,
+     BookProtection? protection,
+@@ -560,6 +562,7 @@ class ContextMenuUtils {
+         fontSize: fontSize,
+         headerBookOverride: link == null ? null : _targetBookFromLink(link),
+         removeNikud: removeNikud,
++        convertQamatsQatan: convertQamatsQatan,
+         copyProfile: copyProfile,
+         copyTarget: TextTarget.commentary,
+         plainTextOnly: plainTextOnly,
+diff --git a/test/search/tantivy_search_results_test.dart b/test/search/tantivy_search_results_test.dart
+index 9574d5712..6452a21fe 100644
+--- a/test/search/tantivy_search_results_test.dart
++++ b/test/search/tantivy_search_results_test.dart
+@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
+ import 'package:otzaria/settings/engine/app_settings_store.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:otzaria/core/messages/library_messages.dart';
++import 'package:otzaria/core/ui_snack.dart';
+ import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+ import 'package:otzaria/data/repository/data_repository.dart';
+ import 'package:otzaria/library/models/library.dart';
+@@ -433,6 +434,88 @@ void main() {
+       expect(keptOffset, scrolledOffset);
+     });
+ 
++    for (final enabled in [false, true]) {
++      testWidgets('תוצאת חיפוש ממירה קמץ רק בעותק כשההעדפה $enabled', (
++        tester,
++      ) async {
++        const original = 'ט\u05c7הֳרָתוֹ';
++        const title = 'כ\u05c7ל התורה';
++        String? copied;
++        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++          SystemChannels.platform,
++          (call) async {
++            if (call.method == 'Clipboard.setData') {
++              copied = (call.arguments as Map)['text'] as String?;
++            }
++            return null;
++          },
++        );
++        whenListen(
++          settingsBloc,
++          const Stream<SettingsState>.empty(),
++          initialState: SettingsState.initial().copyWith(
++            copyQamatsQatanAsQamats: enabled,
++            copyWithHeaders: 'book_name',
++          ),
++        );
++        searchBloc.emitState(
++          searchBloc.state.copyWith(
++            totalResults: 1,
++            results: [
++              SearchResult(
++                id: BigInt.one,
++                title: title,
++                reference: 'פרק א',
++                text: '<font>$original</font>',
++                segment: BigInt.zero,
++                isPdf: false,
++                filePath: 'id:1',
++                mergedCount: 1,
++                merged: const [],
++                textStatus: TextStatus.ok,
++                continuesToNextLine: false,
++              ),
++            ],
++          ),
++        );
++        try {
++          await tester.pumpWidget(buildWidget());
++          await tester.pump();
++          expect(
++            tester
++                .widgetList<RichText>(find.byType(RichText))
++                .any(
++                  (widget) =>
++                      _allTextFromInlineSpan(widget.text).contains(original),
++                ),
++            isTrue,
++          );
++          await tester.tap(
++            find.byWidgetPredicate(
++              (widget) =>
++                  widget is Icon && widget.icon == FluentIcons.copy_24_regular,
++            ),
++          );
++          await tester.pump();
++          expect(
++            copied,
++            enabled ? 'ט\u05b8הֳרָתוֹ (כ\u05b8ל התורה)' : '$original ($title)',
++          );
++          expect(
++            searchBloc.state.results.single.text,
++            '<font>$original</font>',
++          );
++        } finally {
++          UiSnack.hide();
++          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++            SystemChannels.platform,
++            null,
++          );
++          await tester.pumpWidget(const SizedBox.shrink());
++        }
++      });
++    }
++
+     testWidgets('כפתור העתקה מוצג בכרטיסי תוצאות', (tester) async {
+       await tester.pumpWidget(buildWidget());
+       await tester.pump();
+diff --git a/test/semantic_search/semantic_results_screen_test.dart b/test/semantic_search/semantic_results_screen_test.dart
+index 425c9934e..82b8e8677 100644
+--- a/test/semantic_search/semantic_results_screen_test.dart
++++ b/test/semantic_search/semantic_results_screen_test.dart
+@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
+ import 'package:otzaria/settings/engine/app_settings_store.dart';
+ import 'package:flutter_test/flutter_test.dart';
+ import 'package:otzaria/core/messages/library_messages.dart';
++import 'package:otzaria/core/ui_snack.dart';
+ import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
+ import 'package:otzaria/data/repository/data_repository.dart';
+ import 'package:otzaria/library/bloc/library_bloc.dart';
+@@ -174,6 +175,7 @@ void main() {
+     bool runOnFirstShow = true,
+     bool preview = false,
+     bool? replaceHolyNames,
++    bool copyQamatsQatanAsQamats = false,
+     utils.HolyNameStyle? holyNameStyle,
+     FakeResultsSource? injectedSource,
+     SemanticQueryOptions? initialOptions,
+@@ -200,10 +202,8 @@ void main() {
+       runOnFirstShow: runOnFirstShow,
+       options: initialOptions ?? SemanticQueryOptions(query: query),
+       lockedBookFacet: lockedBookFacet,
+-      createResultsBloc: (_) => buildResultsBloc(
+-        source: source,
+-        recorder: recorder,
+-      ),
++      createResultsBloc: (_) =>
++          buildResultsBloc(source: source, recorder: recorder),
+     );
+     final settings = _MockSettingsBloc();
+     whenListen(
+@@ -212,6 +212,7 @@ void main() {
+       initialState: SettingsState.initial().copyWith(
+         searchShowPreview: preview,
+         replaceHolyNames: replaceHolyNames,
++        copyQamatsQatanAsQamats: copyQamatsQatanAsQamats,
+         holyNameStyle: holyNameStyle,
+       ),
+     );
+@@ -618,6 +619,62 @@ void main() {
+     );
+   });
+ 
++  for (final enabled in [false, true]) {
++    testWidgets('תוצאה סמנטית ממירה קמץ רק בעותק כשההעדפה $enabled', (
++      tester,
++    ) async {
++      const original = 'ט\u05c7הֳרָתוֹ';
++      String? copied;
++      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++        SystemChannels.platform,
++        (call) async {
++          if (call.method == 'Clipboard.setData') {
++            copied = (call.arguments as Map)['text'] as String?;
++          }
++          return null;
++        },
++      );
++      final source = FakeResultsSource(
++        items: [
++          resultItem(
++            1,
++            source: SemanticResultSource.lexical,
++            html: '<font>$original</font>',
++          ),
++        ],
++      );
++      try {
++        await pumpScreen(
++          tester,
++          injectedSource: source,
++          copyQamatsQatanAsQamats: enabled,
++        );
++        final card = tester.widget<SemanticResultCard>(
++          find.byKey(const ValueKey('semantic-result-0')),
++        );
++        expect(
++          card.snippetSpans.cast<TextSpan>().map((span) => span.text).join(),
++          original,
++        );
++        card.onCopy();
++        await settle(tester);
++        expect(copied, enabled ? 'ט\u05b8הֳרָתוֹ' : original);
++        expect(
++          card.snippetSpans.cast<TextSpan>().map((span) => span.text).join(),
++          original,
++        );
++      } finally {
++        SemanticDwellBinding.resetForTesting();
++        UiSnack.hide();
++        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++          SystemChannels.platform,
++          null,
++        );
++        await tester.pumpWidget(const SizedBox.shrink());
++      }
++    });
++  }
++
+   testWidgets('העתקה מעתיקה את הקטע המוצג, גם כשהוא מסומן', (tester) async {
+     String? copied;
+     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+@@ -1113,9 +1170,8 @@ void main() {
+     tester,
+   ) async {
+     final harness = await pumpScreen(tester);
+-    SemanticFacetFiltering tree() => tester.widget(
+-      find.byType(SemanticFacetFiltering, skipOffstage: false),
+-    );
++    SemanticFacetFiltering tree() =>
++        tester.widget(find.byType(SemanticFacetFiltering, skipOffstage: false));
+     tree().onSetFacet('/ספרים אישיים/uid:4');
+     await settle(tester);
+     expect(harness.tab.resultsBloc.state.options!.facets, [
+@@ -1133,11 +1189,7 @@ void main() {
+   testWidgets('צמצום בחיפוש חכם בלבד ממתין לספרים המכוסים (issue #1963)', (
+     tester,
+   ) async {
+-    final personal = TextBook(
+-      id: 4,
+-      title: 'חידושים',
+-      source: BookSource.user,
+-    );
++    final personal = TextBook(id: 4, title: 'חידושים', source: BookSource.user);
+     final uncovered = TextBook(id: 1, title: 'ספר 1');
+     Category category(String title, Book book) => Category(
+       title: title,
+@@ -1166,9 +1218,8 @@ void main() {
+       ),
+       semanticRepository: repository,
+     );
+-    SemanticFacetFiltering tree() => tester.widget(
+-      find.byType(SemanticFacetFiltering, skipOffstage: false),
+-    );
++    SemanticFacetFiltering tree() =>
++        tester.widget(find.byType(SemanticFacetFiltering, skipOffstage: false));
+ 
+     tree().onSetFacet(facetOf(personal));
+     await settle(tester);
+@@ -1209,9 +1260,8 @@ void main() {
+       ),
+       lockedBookFacet: bookFacet,
+     );
+-    SemanticFacetFiltering tree() => tester.widget(
+-      find.byType(SemanticFacetFiltering, skipOffstage: false),
+-    );
++    SemanticFacetFiltering tree() =>
++        tester.widget(find.byType(SemanticFacetFiltering, skipOffstage: false));
+ 
+     tree().onSetFacet('/הלכה');
+     tree().onToggleFacet('/הלכה/id:2');
+diff --git a/test/settings/text_settings_scope_test.dart b/test/settings/text_settings_scope_test.dart
+index 1eab0159e..bf7cb6540 100644
+--- a/test/settings/text_settings_scope_test.dart
++++ b/test/settings/text_settings_scope_test.dart
+@@ -29,7 +29,7 @@ const _shared = [
+   'מרווח בין שורות',
+   'מצב קריאה בתנ"ך ובתלמוד',
+   'תצוגת הטקסט',
+-  'העתקת כותרות ופרקים',
++  'העתקת טקסט',
+   'הגדרות לפי ספר',
+ ];
+ 
+@@ -91,6 +91,33 @@ void main() {
+     expect(find.text('20'), findsOneWidget);
+   });
+ 
++  for (final enabled in [false, true]) {
++    testWidgets('תאימות קמץ קטן מוצגת במצב $enabled ושולחת שינוי מפורש', (
++      tester,
++    ) async {
++      await settings.close();
++      settings = _TestSettingsBloc(
++        SettingsState.initial().copyWith(copyQamatsQatanAsQamats: enabled),
++      );
++      await pump(tester, const TextSettingsTab());
++      final tile = find.ancestor(
++        of: find.text('תאימות קמץ קטן בהעתקה'),
++        matching: find.byType(SettingsSwitchTile),
++      );
++      expect(tester.widget<SettingsSwitchTile>(tile).value, enabled);
++      expect(
++        find.text(
++          'ממיר קמץ קטן לקמץ רגיל בעותק בלבד, לתאימות עם גופנים מסוימים.',
++        ),
++        findsOneWidget,
++      );
++      final toggle = find.descendant(of: tile, matching: find.byType(Switch));
++      await tester.tap(toggle);
++      await tester.pump();
++      expect(settings.events, [UpdateCopyQamatsQatanAsQamats(!enabled)]);
++    });
++  }
++
+   testWidgets('כרטיסיית חיפוש: רק מה שחל על התוצאות ועל התצוגה המקדימה', (
+     tester,
+   ) async {
+diff --git a/test/text_book/utils/reader_paragraph_copy_test.dart b/test/text_book/utils/reader_paragraph_copy_test.dart
+index 2df79748a..36f176f3a 100644
+--- a/test/text_book/utils/reader_paragraph_copy_test.dart
++++ b/test/text_book/utils/reader_paragraph_copy_test.dart
+@@ -14,6 +14,30 @@ void main() {
+   });
+ 
+   group('buildParagraphCopyText', () {
++    for (final enabled in [false, true]) {
++      test(
++        'qamats compatibility $enabled applies to the paragraph and its source',
++        () async {
++          const original = 'ט\u05c7הֳרָתוֹ';
++          final word = enabled ? 'ט\u05b8הֳרָתוֹ' : original;
++          final text = await buildParagraphCopyText(
++            processedText: '<b>$original</b>',
++            index: 1,
++            copyWithHeaders: 'book_and_path',
++            copyHeaderFormat: 'separate_line_before',
++            headerBook: TextBook(title: 'כ\u05c7ל התורה'),
++            bookContent: const ['<h2>פרק כ\u05c7ל</h2>', '<b>$original</b>'],
++            convertQamatsQatan: enabled,
++          );
++          final header = enabled
++              ? 'כ\u05b8ל התורה, פרק כ\u05b8ל'
++              : 'כ\u05c7ל התורה, פרק כ\u05c7ל';
++          expect(text.plainText, '$header\n$word');
++          expect(text.htmlText, '$header\n<b>$word</b>');
++        },
++      );
++    }
++
+     test('without headers copies the paragraph as rendered', () async {
+       final text = await buildParagraphCopyText(
+         processedText: '<b>בראשית</b> ברא',
+diff --git a/test/text_book/view/selection/selected_text_copy_test.dart b/test/text_book/view/selection/selected_text_copy_test.dart
+index 56b00e900..5320027e6 100644
+--- a/test/text_book/view/selection/selected_text_copy_test.dart
++++ b/test/text_book/view/selection/selected_text_copy_test.dart
+@@ -12,42 +12,154 @@ import 'package:otzaria/text_display/text_display_exports.dart';
+ import 'package:otzaria/widgets/smart_text/render_settings.dart';
+ 
+ void main() {
+-  group('rich copy across source rows (#5290)', () {
+-    const rows = [
+-      '<a href="outside">before</a>',
+-      'skip <a href="one">first </a>',
+-      '<i>middle</i>',
+-      '<a href="two">last</a> skip',
+-    ];
+-    for (final gap in ['\n', ' ']) {
++  group('copy-only qamats qatan compatibility (#3577)', () {
++    const word = 'ט\u05c7הֳרָתוֹ';
++    const converted = 'ט\u05b8הֳרָתוֹ';
++    const rows = ['<b>$word</b> ביום'];
++
++    for (final enabled in [false, true]) {
+       test(
+-        'copies both hrefs using the selected separator ${gap.codeUnits}',
++        'the selected word follows the explicit preference $enabled',
+         () async {
+-          final plain = ['first', 'middle', 'last'].join(gap);
+           final copy = await buildSelectedTextCopy(
+-            plainText: plain,
+-            selectedIndex: 1,
+-            selectionLineStart: 1,
+-            selectionLineEnd: 3,
++            plainText: word,
++            selectedIndex: 0,
+             sourceContent: rows,
+             textBookState: null,
+-            settingsState: SettingsState.initial(),
++            settingsState: SettingsState.initial().copyWith(
++              copyQamatsQatanAsQamats: enabled,
++            ),
+           );
+-          expect(copy!.plainText, plain);
++          final expected = enabled ? converted : word;
++          expect(copy!.plainText, expected);
++          expect(copy.htmlText, '<b>$expected</b>');
++          expect(rows, ['<b>$word</b> ביום']);
++        },
++      );
++    }
++
++    test(
++      'as displayed preserves the original despite the enabled preference',
++      () async {
++        final copy = await buildSelectedTextCopy(
++          plainText: word,
++          selectedIndex: 0,
++          sourceContent: rows,
++          textBookState: null,
++          settingsState: SettingsState.initial().copyWith(
++            copyQamatsQatanAsQamats: true,
++          ),
++          copyProfile: const TextDisplayProfile(),
++          convertQamatsQatan: false,
++        );
++        expect(copy!.plainText, word);
++        expect(copy.htmlText, '<b>$word</b>');
++      },
++    );
++
++    test('selection inside a word converts only the selected copy', () async {
++      const selected = '\u05c7הֳרָ';
++      final copy = await buildSelectedTextCopy(
++        plainText: selected,
++        selectedIndex: 0,
++        sourceContent: rows,
++        textBookState: null,
++        settingsState: SettingsState.initial().copyWith(
++          copyQamatsQatanAsQamats: true,
++        ),
++      );
++      expect(copy!.plainText, '\u05b8הֳרָ');
++      expect(copy.htmlText, '<b>\u05b8הֳרָ</b>');
++      expect(rows, ['<b>$word</b> ביום']);
++    });
++
++    test(
++      'copy without vowels stays without vowels when compatibility is on',
++      () async {
++        final copy = await buildSelectedTextCopy(
++          plainText: word,
++          selectedIndex: 0,
++          sourceContent: rows,
++          textBookState: null,
++          settingsState: SettingsState.initial().copyWith(
++            copyQamatsQatanAsQamats: true,
++          ),
++          removeNikud: true,
++        );
++        expect(copy!.plainText, 'טהרתו');
++        expect(copy.htmlText, '<b>טהרתו</b>');
++      },
++    );
++
++    for (final format in ['separate_line_before', 'separate_line_after']) {
++      test(
++        'separate source headers also convert when punctuation is hidden: $format',
++        () async {
++          final copy = await buildSelectedTextCopy(
++            plainText: word,
++            selectedIndex: 1,
++            sourceContent: const ['<h2>כ\u05c7ל, פרק</h2>', '<b>$word</b>'],
++            textBookState: null,
++            settingsState: SettingsState.initial().copyWith(
++              copyQamatsQatanAsQamats: true,
++              copyWithHeaders: 'book_and_path',
++              copyHeaderFormat: format,
++            ),
++            headerBookOverride: TextBook(title: 'כ\u05c7ל התורה'),
++            copyProfile: const TextDisplayProfile(
++              punctuation: MarkVisibility.hide,
++            ),
++          );
++          const header = 'כ\u05b8ל התורה, כ\u05b8ל פרק';
++          final before = format == 'separate_line_before';
+           expect(
+-            copy.htmlText,
+-            '<a href="one">first</a>$gap<i>middle</i>$gap<a href="two">last</a>',
++            copy!.plainText,
++            before ? '$header\n$converted' : '$converted\n$header',
+           );
+-          final html = CopyUtils.buildStyledHtml(
+-            htmlText: copy.htmlText,
+-            fontFamily: 'Arial',
+-            fontSize: 16,
++          expect(
++            copy.htmlText,
++            before
++                ? '$header\n<b>$converted</b>'
++                : '<b>$converted</b>\n$header',
+           );
+-          expect(html, contains('<a href="one">first</a>'));
+-          expect(html, contains('<a href="two">last</a>'));
+         },
+       );
+     }
++  });
++
++  group('rich copy across source rows (#5290)', () {
++    const rows = [
++      '<a href="outside">before</a>',
++      'skip <a href="one">first </a>',
++      '<i>middle</i>',
++      '<a href="two">last</a> skip',
++    ];
++    for (final gap in ['\n', ' ']) {
++      test('copies both hrefs using the selected separator ${gap.codeUnits}', () async {
++        final plain = ['first', 'middle', 'last'].join(gap);
++        final copy = await buildSelectedTextCopy(
++          plainText: plain,
++          selectedIndex: 1,
++          selectionLineStart: 1,
++          selectionLineEnd: 3,
++          sourceContent: rows,
++          textBookState: null,
++          settingsState: SettingsState.initial(),
++        );
++        expect(copy!.plainText, plain);
++        expect(
++          copy.htmlText,
++          '<a href="one">first</a>$gap<i>middle</i>$gap<a href="two">last</a>',
++        );
++        final html = CopyUtils.buildStyledHtml(
++          htmlText: copy.htmlText,
++          fontFamily: 'Arial',
++          fontSize: 16,
++        );
++        expect(html, contains('<a href="one">first</a>'));
++        expect(html, contains('<a href="two">last</a>'));
++      });
++    }
+ 
+     test('uses displayed text when punctuation is hidden in the source', () {
+       expect(
+@@ -124,22 +236,19 @@ void main() {
+       );
+     });
+ 
+-    test(
+-      'different markup on repeated matches across the same boundary is ambiguous',
+-      () {
+-        const selected = 'one one one';
+-        expect(
+-          resolveHtmlTextForSelection(
+-            plainText: selected,
+-            selectedIndex: 0,
+-            selectionLineStart: 0,
+-            selectionLineEnd: 1,
+-            sourceContent: const ['one <a href="a">one</a>', '<b>one</b> one'],
+-          ),
+-          selected,
+-        );
+-      },
+-    );
++    test('different markup on repeated matches across the same boundary is ambiguous', () {
++      const selected = 'one one one';
++      expect(
++        resolveHtmlTextForSelection(
++          plainText: selected,
++          selectedIndex: 0,
++          selectionLineStart: 0,
++          selectionLineEnd: 1,
++          sourceContent: const ['one <a href="a">one</a>', '<b>one</b> one'],
++        ),
++        selected,
++      );
++    });
+   });
+ 
+   group('resolveHtmlTextForSelection', () {
+@@ -441,9 +550,11 @@ void main() {
+     });
+ 
+     test('חיפוש זמינות מבחין בגבולות ובטווח חסר, ומאפשר מידע חסר', () {
+-      final state = _state('טקסט', link, const TextDisplayPatch()).copyWith(
+-        loadedLineFlags: const [true, true, false, false, true, true],
+-      );
++      final state = _state(
++        'טקסט',
++        link,
++        const TextDisplayPatch(),
++      ).copyWith(loadedLineFlags: const [true, true, false, false, true, true]);
+       for (final i in [-1, 0, 1, 4, 5, 6]) {
+         expect(state.isContentLineLoaded(i), isTrue, reason: 'index=$i');
+       }
+diff --git a/test/text_display/copy_as_menu_test.dart b/test/text_display/copy_as_menu_test.dart
+index 2aede28bb..1ff3b69a6 100644
+--- a/test/text_display/copy_as_menu_test.dart
++++ b/test/text_display/copy_as_menu_test.dart
+@@ -87,6 +87,25 @@ void main() {
+   });
+ 
+   group('buildCopyAsMenuEntry — העתקה', () {
++    test('כמו בתצוגה מפעיל את המסלול השומר את המקור, בלי טיוטת ההעתקה', () {
++      const base = TextDisplayProfile();
++      final ordinary = <TextDisplayProfile>[];
++      final displayed = <TextDisplayProfile>[];
++      final entry = buildCopyAsMenuEntry(
++        base: base,
++        selectedText: 'ט\u05c7הֳרָתוֹ',
++        onCopy: ordinary.add,
++        onCopyAsDisplayed: displayed.add,
++      );
++      AppContextMenuEntry item(String label) =>
++          entry.childrenBuilder!().singleWhere((entry) => entry.label == label);
++      item('פיסוק').onTap!();
++      item('העתק').onTap!();
++      item('כמו בתצוגה').onTap!();
++      expect(ordinary, [base.copyWith(punctuation: MarkVisibility.hide)]);
++      expect(displayed, [base]);
++    });
++
+     test('"העתק" בלי שינוי נותן בדיוק את הבסיס, כמו "כמו בתצוגה"', () {
+       const base = TextDisplayProfile(
+         teamim: TeamimVisibility.followNikud,
+diff --git a/test/settings/engine/copy_qamats_qatan_settings_test.dart b/test/settings/engine/copy_qamats_qatan_settings_test.dart
+new file mode 100644
+--- /dev/null
++++ b/test/settings/engine/copy_qamats_qatan_settings_test.dart
+@@ -0,0 +1,146 @@
++import 'dart:async';
++
++import 'package:flutter_test/flutter_test.dart';
++import 'package:otzaria/settings/engine/app_settings_store.dart';
++import 'package:otzaria/settings/engine/settings_bloc.dart';
++import 'package:otzaria/settings/engine/settings_event.dart';
++import 'package:otzaria/settings/engine/settings_repository.dart';
++import 'package:otzaria/settings/engine/settings_state.dart';
++import 'package:otzaria/settings/engine/settings_wrapper.dart';
++
++import '../../helpers/memory_settings_cache.dart';
++
++void main() {
++  setUp(() async {
++    await Settings.init(cacheProvider: MemorySettingsCache());
++  });
++
++  SettingsBloc newBloc(
++    SettingsRepository repository, {
++    Stream<String>? externalChanges,
++  }) {
++    final bloc = SettingsBloc(
++      repository: repository,
++      initialSettings: repository.readSettings(),
++      externalChanges: externalChanges,
++      ensureFontLoaded: (_) async {},
++    );
++    addTearDown(bloc.close);
++    return bloc;
++  }
++
++  test('an existing installation keeps the original qamats by default', () {
++    final repository = SettingsRepository();
++    expect(SettingsState.initial().copyQamatsQatanAsQamats, isFalse);
++    expect(repository.readSettings()['copyQamatsQatanAsQamats'], isFalse);
++    expect(newBloc(repository).state.copyQamatsQatanAsQamats, isFalse);
++    expect(
++      Settings.containsKey(SettingsRepository.keyCopyQamatsQatanAsQamats),
++      isFalse,
++    );
++  });
++
++  for (final value in [true, false]) {
++    test(
++      'the explicit preference $value survives a new repository and Bloc',
++      () async {
++        final repository = SettingsRepository();
++        await repository.updateCopyQamatsQatanAsQamats(!value);
++        await repository.updateCopyQamatsQatanAsQamats(value);
++        final reloaded = SettingsRepository();
++        expect(reloaded.readSettings()['copyQamatsQatanAsQamats'], value);
++        expect(newBloc(reloaded).state.copyQamatsQatanAsQamats, value);
++        expect(
++          SettingsRepository.allKeys,
++          contains(SettingsRepository.keyCopyQamatsQatanAsQamats),
++        );
++      },
++    );
++  }
++
++  test(
++    'copyWith and equality retain the preference independently of display',
++    () {
++      final original = SettingsState.initial();
++      final enabled = original.copyWith(copyQamatsQatanAsQamats: true);
++      expect(enabled, isNot(original));
++      expect(enabled.copyWith(fontSize: 24).copyQamatsQatanAsQamats, isTrue);
++      expect(enabled.copyWith(copyQamatsQatanAsQamats: false), original);
++      expect(enabled.textDisplayPolicy, original.textDisplayPolicy);
++    },
++  );
++
++  test('the event persists before publishing the enabled state', () async {
++    final repository = SettingsRepository();
++    final bloc = newBloc(repository);
++    final enabled = bloc.stream.firstWhere((s) => s.copyQamatsQatanAsQamats);
++    bloc.add(const UpdateCopyQamatsQatanAsQamats(true));
++    await enabled;
++    expect(repository.readSettings()['copyQamatsQatanAsQamats'], isTrue);
++    expect(newBloc(SettingsRepository()).state.copyQamatsQatanAsQamats, isTrue);
++  });
++
++  test('a later toggle cannot overtake a delayed earlier write', () async {
++    final gate = _DelayedQamatsSettings();
++    final repository = SettingsRepository(settings: gate);
++    final bloc = newBloc(repository);
++    final published = <bool>[];
++    final completed = Completer<void>();
++    final subscription = bloc.stream.listen((state) {
++      published.add(state.copyQamatsQatanAsQamats);
++      if (published.length == 2) completed.complete();
++    });
++    addTearDown(subscription.cancel);
++    try {
++      bloc
++        ..add(const UpdateCopyQamatsQatanAsQamats(true))
++        ..add(const UpdateCopyQamatsQatanAsQamats(false));
++      await gate.started.future;
++      await pumpEventQueue();
++      expect(gate.writes, [true]);
++      expect(bloc.state.copyQamatsQatanAsQamats, isFalse);
++      expect(repository.readSettings()['copyQamatsQatanAsQamats'], isFalse);
++      gate.release.complete();
++      await completed.future;
++      expect(gate.writes, [true, false]);
++      expect(published, [true, false]);
++      expect(repository.readSettings()['copyQamatsQatanAsQamats'], isFalse);
++    } finally {
++      if (!gate.release.isCompleted) gate.release.complete();
++      await pumpEventQueue();
++    }
++  });
++
++  test('an external settings update refreshes the live preference', () async {
++    final changes = StreamController<String>.broadcast();
++    addTearDown(changes.close);
++    final repository = SettingsRepository();
++    final bloc = newBloc(repository, externalChanges: changes.stream);
++    final changed = bloc.stream.firstWhere((s) => s.copyQamatsQatanAsQamats);
++    await Settings.setValue<bool>(
++      SettingsRepository.keyCopyQamatsQatanAsQamats,
++      true,
++    );
++    changes.add(SettingsRepository.keyCopyQamatsQatanAsQamats);
++    await changed;
++    expect(bloc.state.copyQamatsQatanAsQamats, isTrue);
++  });
++}
++
++class _DelayedQamatsSettings extends SettingsWrapper {
++  final started = Completer<void>();
++  final release = Completer<void>();
++  final writes = <bool>[];
++
++  @override
++  Future<void> setValue<T>(String key, T value) async {
++    if (key == SettingsRepository.keyCopyQamatsQatanAsQamats) {
++      writes.add(value as bool);
++      if (writes.length == 1) {
++        started.complete();
++        await release.future;
++      }
++    }
++    await super.setValue<T>(key, value);
++  }
++}
+diff --git a/test/utils/copy_qamats_qatan_test.dart b/test/utils/copy_qamats_qatan_test.dart
+new file mode 100644
+--- /dev/null
++++ b/test/utils/copy_qamats_qatan_test.dart
+@@ -0,0 +1,164 @@
++import 'package:flutter_test/flutter_test.dart';
++import 'package:html/parser.dart' as html_parser;
++import 'package:otzaria/text_display/text_display_exports.dart';
++import 'package:otzaria/utils/text/copy_utils.dart';
++
++void main() {
++  const source = 'כ\u05c7ּל־הָעָ֖ם שָׁמַע';
++  const compatible = 'כ\u05b8ּל־הָעָ֖ם שָׁמַע';
++
++  test('the default preserves qamats qatan and all other marks', () {
++    expect(
++      CopyUtils.applyCopyPreferences(text: source, replaceHolyNames: false),
++      source,
++    );
++    final pair = CopyUtils.applyCopyPreferencesForClipboard(
++      plainText: source,
++      htmlText: '<b>$source</b>',
++      replaceHolyNames: false,
++    );
++    expect(pair.plainText, source);
++    expect(pair.htmlText, '<b>$source</b>');
++  });
++
++  test('the explicit preference changes only U+05C7 in the copy', () {
++    expect(
++      CopyUtils.applyCopyPreferences(
++        text: source,
++        replaceHolyNames: false,
++        convertQamatsQatan: true,
++      ),
++      compatible,
++    );
++    expect(source.codeUnits.where((unit) => unit == 0x05c7), hasLength(1));
++  });
++
++  test('regular qamats, other vowels and unvocalized text stay unchanged', () {
++    const text = 'בָּרָ֣א בְּרֵאשִׁ֖ית אֱלֹהִ֑ים; שלום 123';
++    expect(
++      CopyUtils.applyCopyPreferences(
++        text: text,
++        replaceHolyNames: false,
++        convertQamatsQatan: true,
++      ),
++      text,
++    );
++  });
++
++  test('empty text and empty HTML remain empty', () {
++    final pair = CopyUtils.applyCopyPreferencesForClipboard(
++      plainText: '',
++      htmlText: '',
++      replaceHolyNames: false,
++      convertQamatsQatan: true,
++    );
++    expect(pair, (plainText: '', htmlText: ''));
++  });
++
++  test('HTML converts visible text without changing attributes or links', () {
++    const attribute = 'כ\u05c7ל';
++    final pair = CopyUtils.applyCopyPreferencesForClipboard(
++      plainText: source,
++      htmlText:
++          '<a href="https://example.test/$attribute" '
++          'title="$attribute"><span data-source="$attribute">$source</span></a>',
++      replaceHolyNames: false,
++      convertQamatsQatan: true,
++    );
++    final fragment = html_parser.parseFragment(pair.htmlText);
++    expect(pair.plainText, compatible);
++    expect(fragment.text, compatible);
++    expect(
++      fragment.querySelector('span')!.attributes['data-source'],
++      attribute,
++    );
++    expect(fragment.querySelector('a')!.attributes['title'], attribute);
++    expect(
++      fragment.querySelector('a')!.attributes['href'],
++      'https://example.test/$attribute',
++    );
++  });
++
++  test('an entity in a text node is converted with inline markup intact', () {
++    final pair = CopyUtils.applyCopyPreferencesForClipboard(
++      plainText: 'כ\u05c7ל & עָם',
++      htmlText: '<b>כ&#1479;ל</b> &amp; <i>עָם</i>',
++      replaceHolyNames: false,
++      convertQamatsQatan: true,
++    );
++    final fragment = html_parser.parseFragment(pair.htmlText);
++    expect(pair.plainText, 'כ\u05b8ל & עָם');
++    expect(fragment.text, pair.plainText);
++    expect(fragment.querySelector('b')!.text, 'כ\u05b8ל');
++    expect(fragment.querySelector('i')!.text, 'עָם');
++  });
++
++  test('qamats separated from the letter by markup is converted', () {
++    final pair = CopyUtils.applyCopyPreferencesForClipboard(
++      plainText: 'כ\u05c7ל',
++      htmlText: '<b>כ</b><i>\u05c7</i>ל',
++      replaceHolyNames: false,
++      convertQamatsQatan: true,
++    );
++    final fragment = html_parser.parseFragment(pair.htmlText);
++    expect(pair.plainText, 'כ\u05b8ל');
++    expect(fragment.text, pair.plainText);
++    expect(fragment.querySelector('b')!.text, 'כ');
++    expect(fragment.querySelector('i')!.text, '\u05b8');
++  });
++
++  test('plain multiline HTML payload keeps the same line breaks', () {
++    const text = '$source\n$source';
++    final pair = CopyUtils.applyCopyPreferencesForClipboard(
++      plainText: text,
++      htmlText: text,
++      replaceHolyNames: false,
++      convertQamatsQatan: true,
++    );
++    expect(pair.plainText, '$compatible\n$compatible');
++    expect(pair.htmlText, pair.plainText);
++  });
++
++  test(
++    'removing vowels still removes qamats qatan instead of restoring it',
++    () {
++      expect(
++        CopyUtils.applyCopyPreferences(
++          text: 'כ\u05c7ּל הָעָם',
++          replaceHolyNames: false,
++          removeNikud: true,
++          convertQamatsQatan: true,
++        ),
++        'כל העם',
++      );
++    },
++  );
++
++  test('a full copy profile and the compatibility preference compose', () {
++    const profile = TextDisplayProfile(punctuation: MarkVisibility.hide);
++    expect(
++      CopyUtils.applyCopyPreferences(
++        text: 'כ\u05c7ל, עָם.',
++        replaceHolyNames: false,
++        profile: profile,
++        convertQamatsQatan: true,
++      ),
++      'כ\u05b8ל עָם',
++    );
++  });
++
++  test('display profile application preserves the source qamats', () {
++    const profile = TextDisplayProfile();
++    expect(applyTextDisplayProfile(source, profile), source);
++    expect(
++      CopyUtils.applyCopyPreferences(
++        text: source,
++        replaceHolyNames: false,
++        profile: profile,
++        convertQamatsQatan: true,
++      ),
++      compatible,
++    );
++    expect(applyTextDisplayProfile(source, profile), source);
++  });
++}

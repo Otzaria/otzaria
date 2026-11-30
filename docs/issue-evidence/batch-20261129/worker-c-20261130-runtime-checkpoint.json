@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "owner": "worker_c",
+  "as_of": "2026-11-30 01:02:34 UTC",
+  "prior_checkpoint_commit": "5a576cf35330b97ff590626d1a5fa6e138d535dd",
+  "runtime": {
+    "flutter": "3.47.9",
+    "dart": "3.13.7",
+    "working_executor": true,
+    "shared_flutter_slot": "worker_b/4165; C idle",
+    "no_native_windows_touch_or_word_proof": true
+  },
+  "pr6370": {
+    "head": "8e1fe668269131a47ce757f042de58aeb6d5efbf",
+    "tree": "d09f051c530bd72ef979b93d5f51b169518c9749",
+    "state": "open Draft awaiting current-head CI",
+    "local": {
+      "tests": 213,
+      "feature_subset": 38,
+      "existing": 175,
+      "full_analyze_seconds": 109.8,
+      "final_focused_analyze_seconds": 4.5,
+      "formatter_files": 10,
+      "formatter_changes": 0,
+      "log": "worker-c/6370-targeted-tests-final.log"
+    },
+    "scope": "Removed redundant import/formatted, restored collapsed-column theme long-press behavior, aligned meaningful hover/semantics tests, fixed SemanticsHandle ownership",
+    "review": "worker_a clean source review, no peer execution",
+    "limitations": "Local Flutter widget tests with TargetPlatform.windows, not native Windows; before/after visual captures pending"
+  },
+  "pr6361": {
+    "head": "850d547d2854160daeffd18b5d1978355a38610c",
+    "state": "open Draft; Apple/Signing Real queued at last read",
+    "flutter": {
+      "id": 46327341276,
+      "head_sha": "850d547d2854160daeffd18b5d1978355a38610c",
+      "run_attempt": 1,
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/Otzaria/otzaria/actions/runs/46327341276"
+    },
+    "feature_tests": 20,
+    "feature_first_execution": true,
+    "jobs": {
+      "resolver": {
+        "id": 141550765716,
+        "cases": 9
+      },
+      "provider": {
+        "id": 141550765715,
+        "cases": 5
+      },
+      "notes": {
+        "id": 141550765693,
+        "cases": 6
+      },
+      "windows_notes": {
+        "id": 141550765639,
+        "cases": 6
+      }
+    },
+    "new_support": "3c849814693cf9cbfd321ea4adeb95e2148562db",
+    "python_local_pass": 53,
+    "apple_contracts_local_pass": 97,
+    "diagnostic_only": true,
+    "old_ios_failure": {
+      "head": "8ebc7213",
+      "run": 46318424675,
+      "job": 141525281287,
+      "summary": "97 contracts passed; build/install and PID observed; VM service not discovered before unchanged 2100s timeout; cause unproven"
+    }
+  },
+  "issue3577": {
+    "assignment": "yom-chadash 2026-11-29T23:43:27Z",
+    "state": "local WIP no PR",
+    "base": "3c849814693cf9cbfd321ea4adeb95e2148562db",
+    "patch": "worker-c-3577-wip.patch",
+    "scope": "Opt-in U+05C7 to U+05B8 on copy only; false default; plain+HTML text nodes; source/display/printing unchanged; copy-as-displayed explicit false",
+    "prepared_cases": 34,
+    "execution": "Not yet run. Direct formatter ran but package configuration absent; package get/analyze/tests still required.",
+    "reviews": {
+      "core": "worker_b clean; includes copies/readers/search",
+      "settings": "requested worker_a; pending"
+    },
+    "next": "offline pub get, formatter with package context, targeted analyze/tests; peer fixture review; fresh ownership/coverage; Draft/actual CI"
+  },
+  "manual_holds": {
+    "6334": "Windows 11 protected-text touch and base/integration acceptance; do not infer hardware from widget tests",
+    "6348": "Windows drag into Word acceptance required"
+  },
+  "queue": [
+    "3577",
+    "2737 (refresh ownership/coverage)",
+    "4450 (refresh ownership/coverage)"
+  ],
+  "external_coverage": {
+    "4928": "SeforimLibrary PR169 candidate; semantic/product scope still needs checking; no duplicate"
+  },
+  "proof_lines": [
+    {
+      "id": 141550765693,
+      "lines": [
+        "2026-11-30T00:32:36.9158384Z ✅ /home/runner/work/otzaria/otzaria/test/personal_notes/personal_notes_user_book_keys_test.dart: responsa title chain (#5950) both earlier titles keep note IDs and contents",
+        "2026-11-30T00:32:36.9516569Z ✅ /home/runner/work/otzaria/otzaria/test/personal_notes/personal_notes_user_book_keys_test.dart: responsa title chain (#5950) intermediate catalogs wait for the next title",
+        "2026-11-30T00:32:36.9663522Z ✅ /home/runner/work/otzaria/otzaria/test/personal_notes/personal_notes_user_book_keys_test.dart: responsa title chain (#5950) old completion markers do not skip the new alias",
+        "2026-11-30T00:32:36.9799640Z ✅ /home/runner/work/otzaria/otzaria/test/personal_notes/personal_notes_user_book_keys_test.dart: responsa title chain (#5950) ID and source mismatches leave the note pending",
+        "2026-11-30T00:32:36.9911075Z ✅ /home/runner/work/otzaria/otzaria/test/personal_notes/personal_notes_user_book_keys_test.dart: responsa title chain (#5950) an exact book reusing the earlier title keeps its notes",
+        "2026-11-30T00:32:37.0110178Z ✅ /home/runner/work/otzaria/otzaria/test/personal_notes/personal_notes_user_book_keys_test.dart: responsa title chain (#5950) personal title conflicts are resolved without guessing"
+      ]
+    },
+    {
+      "id": 141550765715,
+      "lines": [
+        "2026-11-30T00:28:31.0796844Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/library_provider_manager_title_quotes_test.dart: responsa title chain (#5950) both earlier titles load the current official content",
+        "2026-11-30T00:28:31.0829698Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/library_provider_manager_title_quotes_test.dart: responsa title chain (#5950) saved book metadata survives the title upgrade",
+        "2026-11-30T00:28:31.0842247Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/library_provider_manager_title_quotes_test.dart: responsa title chain (#5950) intermediate catalogs and replacement catalogs both work",
+        "2026-11-30T00:28:31.0859623Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/library_provider_manager_title_quotes_test.dart: responsa title chain (#5950) wrong ID or source cannot retarget a saved book",
+        "2026-11-30T00:28:31.0871631Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/library_provider_manager_title_quotes_test.dart: responsa title chain (#5950) a reused old title keeps its exact provider"
+      ]
+    },
+    {
+      "id": 141550765716,
+      "lines": [
+        "2026-11-30T00:28:17.5660885Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/book_database_resolver_test.dart: BookDatabaseResolver.resolveBookInCandidates responsa title chain (#5950) both saved titles reach the same official book",
+        "2026-11-30T00:28:17.6254818Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/book_database_resolver_test.dart: BookDatabaseResolver.resolveBookInCandidates responsa title chain (#5950) intermediate catalogs still open the earlier title",
+        "2026-11-30T00:28:17.6882011Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/book_database_resolver_test.dart: BookDatabaseResolver.resolveBookInCandidates responsa title chain (#5950) the target title under a different ID is not an alias",
+        "2026-11-30T00:28:17.7479353Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/book_database_resolver_test.dart: BookDatabaseResolver.resolveBookInCandidates responsa title chain (#5950) the expected ID with an unrelated title is not an alias",
+        "2026-11-30T00:28:17.8032617Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/book_database_resolver_test.dart: BookDatabaseResolver.resolveBookInCandidates responsa title chain (#5950) an alias does not retarget a BookSource(u) candidate",
+        "2026-11-30T00:28:18.7504450Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/book_database_resolver_test.dart: BookDatabaseResolver.resolveBookInCandidates responsa title chain (#5950) an alias does not retarget a BookSource(d:fixture) candidate",
+        "2026-11-30T00:28:18.8282861Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/book_database_resolver_test.dart: BookDatabaseResolver.resolveBookInCandidates responsa title chain (#5950) an exact personal book keeps the earlier title",
+        "2026-11-30T00:28:18.9145950Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/book_database_resolver_test.dart: BookDatabaseResolver.resolveBookInCandidates responsa title chain (#5950) a reused intermediate title belongs to its exact book",
+        "2026-11-30T00:28:18.9920322Z ✅ /home/runner/work/otzaria/otzaria/test/data_providers/book_database_resolver_test.dart: BookDatabaseResolver.resolveBookInCandidates responsa title chain (#5950) text aliases do not replace a saved PDF request"
+      ]
+    }
+  ]
+}
