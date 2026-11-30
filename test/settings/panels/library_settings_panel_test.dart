@@ -100,9 +100,12 @@ void main() {
       tester,
     ) async {
       final repository = SettingsRepository();
+      // Complete first-launch defaults before exercising a later user choice.
+      final initialSettings = await repository.loadSettings();
+      cache.writes.clear();
       final bloc = SettingsBloc(
         repository: repository,
-        initialSettings: repository.readSettings(),
+        initialSettings: initialSettings,
         externalChanges: const Stream<String>.empty(),
         ensureFontLoaded: (_) async {},
       );
