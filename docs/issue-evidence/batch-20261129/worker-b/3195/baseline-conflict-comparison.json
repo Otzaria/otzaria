@@ -1,0 +1,103 @@
+[
+  {
+    "number": 6326,
+    "baseline_exit_code": 1,
+    "baseline_tree": "8c4c507b10adc24d653b9f76508bb6d8262458f1",
+    "baseline_conflicts": [
+      "tool/perf_probe/run_installed_pdf_ios.py"
+    ],
+    "new_conflicted_paths": []
+  },
+  {
+    "number": 6312,
+    "baseline_exit_code": 0,
+    "baseline_tree": "114f386db41ea4288cc466d4fb76c1ad7a3733c0",
+    "baseline_conflicts": [],
+    "new_conflicted_paths": [
+      "test/plugins/models/plugin_api_catalog_test.dart"
+    ]
+  },
+  {
+    "number": 5740,
+    "baseline_exit_code": 1,
+    "baseline_tree": "35ba2528d9f7f7dcf8f13fcff5a6e89b7d6e975f",
+    "baseline_conflicts": [
+      "lib/library/view/category_preview_panel.dart",
+      "lib/library_update/changes_notes/library_changes_dialog.dart",
+      "lib/pdf_book/bloc/pdf_book_bloc.dart",
+      "lib/pdf_book/view/pdf_book_screen.dart",
+      "lib/pdf_book/view/pdf_commentary_panel.dart",
+      "lib/pdf_book/view/pdf_commentators_tab_screen.dart",
+      "lib/plugins/services/plugin_host_shortcuts.dart",
+      "lib/semantic_search/view/semantic_search_results_screen.dart",
+      "lib/settings/l10n/settings_catalogs.g.dart",
+      "lib/settings/l10n/settings_en.arb",
+      "lib/settings/panels/tools_management_panel.dart",
+      "lib/text_book/view/commentary_list_base.dart",
+      "lib/text_book/view/commentary_list_items.dart",
+      "lib/text_book/view/commentators_tab_screen.dart",
+      "lib/text_book/view/text_book_screen.dart",
+      "lib/utils/ui/reading_left_pane_policy.dart",
+      "lib/widgets/commentary/links_list_view.dart",
+      "lib/widgets/layout/adaptive_side_pane.dart",
+      "lib/widgets/misc/app_selection_area.dart",
+      "lib/widgets/navigation/app_top_bar.dart",
+      "packages/otzaria_context_menu/lib/src/context_menu_region.dart",
+      "packages/otzaria_context_menu/lib/src/context_menu_rows.dart",
+      "test/library/view/category_preview_panel_test.dart",
+      "test/pdf_book/pdf_commentators_tab_screen_test.dart",
+      "test/pdf_book/pdf_pane_resize_rest_test.dart"
+    ],
+    "new_conflicted_paths": [
+      "lib/text_book/view/combined_view/combined_book_screen.dart"
+    ]
+  },
+  {
+    "number": 3036,
+    "baseline_exit_code": 1,
+    "baseline_tree": "a5714589b883eff37ac941959c9b93a75289950a",
+    "baseline_conflicts": [
+      "lib/core/sqlite_memory_release.dart",
+      "lib/core/windowing/correction_storage_move.dart",
+      "lib/core/windowing/window_bus_host.dart",
+      "lib/pdf_book/view/pdf_book_screen.dart",
+      "lib/personal_notes/services/personal_notes_import_export_service.dart",
+      "lib/personal_notes/widgets/commentary_notes_section.dart",
+      "lib/personal_notes/widgets/personal_note_editor_dialog.dart",
+      "lib/plugins/view/plugin_highlight_frame_overlay.dart",
+      "lib/printing/print_content_models.dart",
+      "lib/printing/view/printing_screen.dart",
+      "lib/printing/word_export_service.dart",
+      "lib/settings/dialogs/change_location_dialog.dart",
+      "lib/settings/l10n/settings_catalogs.g.dart",
+      "lib/settings/l10n/settings_en.arb",
+      "lib/settings/services/backup_service.dart",
+      "lib/settings/tabs/system_settings_tab.dart",
+      "lib/settings/tabs/tools_settings_tab.dart",
+      "lib/text_book/utils/reader_plugin_menu_entries.dart",
+      "lib/text_book/view/combined_view/combined_book_screen.dart",
+      "lib/text_book/view/commentary_list_base.dart",
+      "lib/text_book/view/page_shape/page_shape_screen.dart",
+      "lib/text_book/view/page_shape/simple_text_viewer.dart",
+      "lib/text_book/view/reader_line/reader_line_spec.dart",
+      "lib/text_book/view/tabbed_commentary_panel.dart",
+      "lib/text_book/view/text_book_screen.dart",
+      "lib/widgets/commentary/commentary_content.dart",
+      "lib/widgets/misc/app_popup_menu.dart",
+      "lib/widgets/smart_text/smart_text_widget.dart",
+      "test/personal_notes/widgets/commentary_notes_section_test.dart",
+      "test/settings/services/backup_service_test.dart"
+    ],
+    "new_conflicted_paths": []
+  },
+  {
+    "number": 6358,
+    "baseline_exit_code": 0,
+    "baseline_tree": "febf55e72dd34d7cefe35bc89c8dd8b80b35856f",
+    "baseline_conflicts": [],
+    "new_conflicted_paths": [
+      "lib/text_book/view/combined_view/combined_book_screen.dart",
+      "lib/text_book/view/page_shape/simple_text_viewer.dart"
+    ]
+  }
+]

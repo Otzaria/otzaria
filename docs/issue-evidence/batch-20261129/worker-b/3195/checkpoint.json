@@ -1,0 +1,63 @@
+{
+  "at": "2026-11-30T03:09:09.428896+00:00",
+  "issue": 3195,
+  "local_candidate": {
+    "commit": "d0c7d1db7af56567770255a324b2d064e0b5486d",
+    "tree": "6c89878c2d62c9ed48be2358a2d8177deacde603",
+    "parent": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+    "paths": [
+      "docs/plugin-sdk/API_REFERENCE.md",
+      "docs/plugin-sdk/README.md",
+      "docs/plugin-sdk/otzaria_plugin.d.ts",
+      "docs/plugin-sdk/spec.json",
+      "lib/plugins/bridge/plugin_bridge_adapter.dart",
+      "lib/plugins/bridge/plugin_reader_copy_api.dart",
+      "lib/plugins/models/plugin_api_catalog.dart",
+      "lib/text_book/services/reader_selection_copy_service.dart",
+      "lib/text_book/view/combined_view/combined_book_screen.dart",
+      "lib/text_book/view/page_shape/simple_text_viewer.dart",
+      "test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart",
+      "test/plugins/bridge/plugin_reader_copy_options_test.dart",
+      "test/plugins/models/plugin_api_catalog_test.dart",
+      "test/text_book/reader_selection_copy_service_test.dart",
+      "test/text_book/view/selection/reader_selection_copy_registration_test.dart"
+    ],
+    "publication": false
+  },
+  "baseline_validation": {
+    "tests": 140,
+    "new_cases": 69,
+    "result": "pass",
+    "log": "final-tests.log",
+    "analyze_files": 11,
+    "analyze_seconds": 11.7
+  },
+  "post_baseline_change": {
+    "description": "Two find.byType(SelectableRegion) calls became bySubtype<SelectableRegion>; all text/range assertions preserved. Formatter clean.",
+    "reviewer": "worker_c",
+    "rerun": "pending combined-tree run"
+  },
+  "integration_6375": {
+    "commit": "84e23f456a6e3ca4e2b8b1fa289031bb59724256",
+    "tree": "3c46c1a5e47ee05c900b68272a6d6c225c526474",
+    "parents": [
+      "d0c7d1db7af56567770255a324b2d064e0b5486d",
+      "b68c5b7009b09bad025fb28f79261bb389648486"
+    ],
+    "merge_base": "3c849814693cf9cbfd321ea4adeb95e2148562db",
+    "clean_merge": true,
+    "published": false,
+    "new_controls": 8,
+    "review": "worker_c source review clean",
+    "execution": "not run; waiting for shared Flutter slot"
+  },
+  "merge_audit": {
+    "heads": 79,
+    "unique_actual_merge_bases": 14,
+    "clean": 74,
+    "conflicted": 5,
+    "errors": 0,
+    "baseline_comparison": "baseline-conflict-comparison.json"
+  },
+  "publication": "No PR yet; candidate commit is a local audit object only."
+}

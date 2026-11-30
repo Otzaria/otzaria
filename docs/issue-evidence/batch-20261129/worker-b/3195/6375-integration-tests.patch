@@ -1,0 +1,269 @@
+diff --git a/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart b/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart
+index efa9324..12f0b29 100644
+--- a/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart
++++ b/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart
+@@ -17,6 +17,8 @@ import 'package:otzaria/plugins/models/plugin_manifest.dart';
+ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
+ import 'package:otzaria/search/search_repository.dart';
+ import 'package:otzaria/settings/engine/app_settings_store.dart';
++import 'package:otzaria/settings/engine/settings_bloc.dart';
++import 'package:otzaria/settings/engine/settings_repository.dart';
+ import 'package:otzaria/settings/engine/settings_state.dart';
+ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+ import 'package:otzaria/tabs/bloc/tabs_state.dart';
+@@ -126,11 +128,16 @@ class _Harness {
+     bool pageShape = false,
+     int lines = 1,
+     BookProtection protection = BookProtection.none,
++    String? firstWord,
++    SettingsState? copySettings,
+   }) {
+     final loaded = TextBookLoaded(
+       book: book,
+       showLeftPane: false,
+-      content: List.generate(lines, (i) => '<b>word$i</b>'),
++      content: List.generate(
++        lines,
++        (i) => '<b>${i == 0 && firstWord != null ? firstWord : 'word$i'}</b>',
++      ),
+       fontSize: 18,
+       showSplitView: false,
+       showPageShapeView: pageShape,
+@@ -144,7 +151,10 @@ class _Harness {
+       searchText: '',
+       protection: protection,
+     );
+-    text = List.generate(lines, (i) => 'word$i').join(' ');
++    text = List.generate(
++      lines,
++      (i) => i == 0 && firstWord != null ? firstWord : 'word$i',
++    ).join(' ');
+     reader = _Reader(loaded);
+     tab = TextBookTab(book: book, index: 0, blocOverride: reader);
+     tabs.current = TabsState(tabs: [tab], currentTabIndex: 0);
+@@ -158,7 +168,9 @@ class _Harness {
+         final capturedRevision = revision;
+         return ReaderSelectionCopySnapshot(
+           state: reader.state as TextBookLoaded,
+-          settings: SettingsState.initial().copyWith(copyWithHeaders: 'none'),
++          settings:
++              copySettings ??
++              SettingsState.initial().copyWith(copyWithHeaders: 'none'),
+           plainText: text,
+           lineStart: 0,
+           lineEnd: lines - 1,
+@@ -267,6 +279,56 @@ void main() {
+   }
+ 
+   for (final pageShape in [false, true]) {
++    for (final convertQamats in [false, true]) {
++      test(
++        'integration #6375 copySelection inherits qamats=$convertQamats, pageShape=$pageShape',
++        () async {
++          const original = 'כ\u05C7ל';
++          const normalized = 'כ\u05B8ל';
++          final repository = SettingsRepository();
++          await repository.updateCopyQamatsQatanAsQamats(convertQamats);
++          final settings = SettingsBloc(
++            repository: repository,
++            initialSettings: {
++              ...repository.readSettings(),
++              'copyWithHeaders': 'none',
++            },
++            ensureFontLoaded: (_) async {},
++          );
++          addTearDown(settings.close);
++          final h = _Harness(
++            pageShape: pageShape,
++            firstWord: original,
++            copySettings: settings.state,
++          );
++          addTearDown(h.close);
++          expect(settings.state.copyQamatsQatanAsQamats, convertQamats);
++          final handler = PluginBridgeHandler(
++            _plugin(),
++            adapter: h.adapter,
++            registry: h.permissions,
++          );
++          final response = await handler.handleRpcForTesting([
++            {'method': 'reader.copySelection', 'payload': const {}},
++          ]) as Map<String, dynamic>;
++          expect(response['success'], isTrue);
++          expect(response['data'], {'copied': true});
++          final expected = convertQamats ? normalized : original;
++          expect(h.writes.single.content.plainText, expected);
++          expect(h.writes.single.content.htmlText, '<b>$expected</b>');
++          expect(h.writes.single.plainTextOnly, isFalse);
++          expect(h.text, original);
++          expect((h.reader.state as TextBookLoaded).content, [
++            '<b>$original</b>',
++          ]);
++          expect(
++            repository.readSettings()['copyQamatsQatanAsQamats'],
++            convertQamats,
++          );
++        },
++      );
++    }
++
+     test(
+       'writes native formatted content after permission checks, pageShape=$pageShape',
+       () async {
+diff --git a/test/text_book/view/selection/reader_selection_copy_registration_test.dart b/test/text_book/view/selection/reader_selection_copy_registration_test.dart
+index 1db7b9a..02f4182 100644
+--- a/test/text_book/view/selection/reader_selection_copy_registration_test.dart
++++ b/test/text_book/view/selection/reader_selection_copy_registration_test.dart
+@@ -15,6 +15,7 @@ import 'package:otzaria/personal_notes/bloc/personal_notes_event.dart';
+ import 'package:otzaria/personal_notes/bloc/personal_notes_state.dart';
+ import 'package:otzaria/settings/engine/app_settings_store.dart';
+ import 'package:otzaria/settings/engine/settings_bloc.dart';
++import 'package:otzaria/settings/engine/settings_repository.dart';
+ import 'package:otzaria/settings/engine/settings_state.dart';
+ import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
+ import 'package:otzaria/tabs/bloc/tabs_state.dart';
+@@ -111,12 +112,16 @@ Future<T> _finish<T>(WidgetTester tester, Future<T> operation) async {
+ class _Harness {
+   _Harness({
+     required this.pageShape,
++    this.firstWord = 'FIRST',
++    SettingsBloc? settingsBloc,
+     int lineCount = 3,
+     bool protected = false,
+   }) {
+     content = List.generate(
+       lineCount,
+-      (i) => i == 0 ? '<b>FIRST unique source</b>' : '<b>line$i other text</b>',
++      (i) => i == 0
++          ? '<b>$firstWord unique source</b>'
++          : '<b>line$i other text</b>',
+     );
+     reader = _Reader(
+       TextBookLoaded(
+@@ -142,9 +147,15 @@ class _Harness {
+     );
+     tab = TextBookTab(book: book, index: 0, blocOverride: reader);
+     tabs = StubTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
++    settings =
++        settingsBloc ??
++        StubSettingsBloc(
++          SettingsState.initial().copyWith(copyWithHeaders: 'none'),
++        );
+   }
+ 
+   final bool pageShape;
++  final String firstWord;
+   final book = _Book();
+   late final List<String> content;
+   late final _Reader reader;
+@@ -152,9 +163,7 @@ class _Harness {
+   late final StubTabsBloc tabs;
+   final navigation = StubNavigationBloc();
+   final notes = _Notes();
+-  final settings = StubSettingsBloc(
+-    SettingsState.initial().copyWith(copyWithHeaders: 'none'),
+-  );
++  late final SettingsBloc settings;
+   bool closed = false;
+ 
+   ReaderSelectionCopyRegistration? get registration =>
+@@ -234,11 +243,10 @@ class _Harness {
+   }
+ }
+ 
+-RenderParagraph _firstParagraph(WidgetTester tester) {
++RenderParagraph _firstParagraph(WidgetTester tester, {String word = 'FIRST'}) {
+   RenderParagraph? found;
+   void visit(RenderObject object) {
+-    if (object is RenderParagraph &&
+-        object.text.toPlainText().contains('FIRST')) {
++    if (object is RenderParagraph && object.text.toPlainText().contains(word)) {
+       found ??= object;
+     } else {
+       object.visitChildren(visit);
+@@ -249,12 +257,15 @@ RenderParagraph _firstParagraph(WidgetTester tester) {
+   return found!;
+ }
+ 
+-Future<void> _selectFirstWord(WidgetTester tester) async {
+-  final paragraph = _firstParagraph(tester);
+-  final start = paragraph.text.toPlainText().indexOf('FIRST');
++Future<void> _selectFirstWord(
++  WidgetTester tester, {
++  String word = 'FIRST',
++}) async {
++  final paragraph = _firstParagraph(tester, word: word);
++  final start = paragraph.text.toPlainText().indexOf(word);
+   final box = paragraph
+       .getBoxesForSelection(
+-        TextSelection(baseOffset: start, extentOffset: start + 5),
++        TextSelection(baseOffset: start, extentOffset: start + word.length),
+       )
+       .single
+       .toRect();
+@@ -279,6 +290,66 @@ void main() {
+   setUpAll(() => Settings.init(cacheProvider: MemoryCacheProvider()));
+ 
+   for (final pageShape in [false, true]) {
++    for (final convertQamats in [false, true]) {
++      testWidgets(
++        'integration #6375 real reader inherits qamats=$convertQamats, pageShape=$pageShape',
++        (tester) async {
++          debugDefaultTargetPlatformOverride = TargetPlatform.windows;
++          const original = 'כ\u05C7ל';
++          const normalized = 'כ\u05B8ל';
++          final repository = SettingsRepository();
++          await _finish(
++            tester,
++            repository.updateCopyQamatsQatanAsQamats(convertQamats),
++          );
++          final settings = SettingsBloc(
++            repository: repository,
++            initialSettings: {
++              ...repository.readSettings(),
++              'copyWithHeaders': 'none',
++            },
++            ensureFontLoaded: (_) async {},
++          );
++          final h = _Harness(
++            pageShape: pageShape,
++            firstWord: original,
++            settingsBloc: settings,
++          );
++          try {
++            await h.mount(tester);
++            expect(settings.state.copyQamatsQatanAsQamats, convertQamats);
++            await _selectFirstWord(tester, word: original);
++            final snapshot = h.registration!.capture()!;
++            expect(snapshot.plainText, original);
++            expect(snapshot.lineStart, 0);
++            expect(snapshot.lineEnd, 0);
++            expect(snapshot.settings.copyQamatsQatanAsQamats, convertQamats);
++            final result = await _finish(
++              tester,
++              snapshot.prepare(const ReaderSelectionCopyOptions()),
++            );
++            final expected = convertQamats ? normalized : original;
++            expect(result!.plainText, expected);
++            expect(result.htmlText, contains('<b>$expected</b>'));
++            expect(
++              _firstParagraph(tester, word: original).text.toPlainText(),
++              contains(original),
++            );
++            expect(
++              (h.reader.state as TextBookLoaded).content.first,
++              '<b>$original unique source</b>',
++            );
++            expect(
++              repository.readSettings()['copyQamatsQatanAsQamats'],
++              convertQamats,
++            );
++          } finally {
++            await h.close(tester);
++          }
++        },
++      );
++    }
++
+     testWidgets(
+       'real mouse selection supplies source and HTML, pageShape=$pageShape',
+       (tester) async {

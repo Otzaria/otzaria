@@ -1,0 +1,2120 @@
+{
+  "candidate": {
+    "commit": "d0c7d1db7af56567770255a324b2d064e0b5486d",
+    "tree": "6c89878c2d62c9ed48be2358a2d8177deacde603",
+    "parent": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+    "paths": [
+      "docs/plugin-sdk/API_REFERENCE.md",
+      "docs/plugin-sdk/README.md",
+      "docs/plugin-sdk/otzaria_plugin.d.ts",
+      "docs/plugin-sdk/spec.json",
+      "lib/plugins/bridge/plugin_bridge_adapter.dart",
+      "lib/plugins/bridge/plugin_reader_copy_api.dart",
+      "lib/plugins/models/plugin_api_catalog.dart",
+      "lib/text_book/services/reader_selection_copy_service.dart",
+      "lib/text_book/view/combined_view/combined_book_screen.dart",
+      "lib/text_book/view/page_shape/simple_text_viewer.dart",
+      "test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart",
+      "test/plugins/bridge/plugin_reader_copy_options_test.dart",
+      "test/plugins/models/plugin_api_catalog_test.dart",
+      "test/text_book/reader_selection_copy_service_test.dart",
+      "test/text_book/view/selection/reader_selection_copy_registration_test.dart"
+    ],
+    "publication": false
+  },
+  "inputs": {
+    "candidate_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+    "source_map_commit": "82f454b5f249602419f92927f8a568b857067300",
+    "heads_reconfirmed_by_root_at": "2026-11-30T02:43:57Z",
+    "rows": [
+      {
+        "number": 6348,
+        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+        "base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6347,
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6344,
+        "head": "87504c24c41f1d5d18596cedef0290f339e26d37",
+        "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6341,
+        "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+        "base": "8bc0f1c5c7529a9cb1553c42079771219dc222d7",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/combined_view/combined_book_screen.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6338,
+        "head": "00ea39ff30fdeb3c881cf17b6355635085cc911a",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6337,
+        "head": "ed6309cabaab7a6708ece206d60a3058103ef9ad",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/API_REFERENCE.md",
+          "docs/plugin-sdk/otzaria_plugin.d.ts",
+          "docs/plugin-sdk/spec.json",
+          "lib/plugins/bridge/plugin_bridge_adapter.dart",
+          "lib/plugins/models/plugin_api_catalog.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6336,
+        "head": "3cc1df7582abd88e8967e6def82391054a48c566",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6334,
+        "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+        "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6333,
+        "head": "94d66a451692734bc421b70deb818d060600dbe5",
+        "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6332,
+        "head": "04c43b30fc68eda1b5eab3faeb1696d273dc31e4",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/API_REFERENCE.md",
+          "docs/plugin-sdk/otzaria_plugin.d.ts",
+          "docs/plugin-sdk/spec.json",
+          "lib/plugins/bridge/plugin_bridge_adapter.dart",
+          "lib/plugins/models/plugin_api_catalog.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6330,
+        "head": "3aaabbdb1ab69480eef7d7a7151ce1ea68a34055",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6329,
+        "head": "9c10673f000d76c800504d66a979ae6b3ff75767",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6326,
+        "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+        "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6325,
+        "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+        "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6324,
+        "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
+        "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6323,
+        "head": "18d14df841b9db20046f33f6a8a3c48d904418de",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/API_REFERENCE.md",
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6322,
+        "head": "7376103f798b8f50b87b3099fdeea45d8748c38e",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6320,
+        "head": "810a849b973ed2a805ab008b1e3e09cce59a1784",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6319,
+        "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
+        "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/combined_view/combined_book_screen.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6316,
+        "head": "d76aaab6a240b4e6cd18225f8432acf55e945df0",
+        "base": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6315,
+        "head": "843437a58b46925a6f43fabf7f71077d814eab35",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6314,
+        "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+        "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6313,
+        "head": "eea440abedf3e6fd276926e424c66543347506f5",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6312,
+        "head": "2f69586afbfc7c9f58868a27cc188c4565d37d81",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/API_REFERENCE.md",
+          "docs/plugin-sdk/otzaria_plugin.d.ts",
+          "docs/plugin-sdk/spec.json",
+          "lib/plugins/bridge/plugin_bridge_adapter.dart",
+          "lib/plugins/models/plugin_api_catalog.dart",
+          "test/plugins/models/plugin_api_catalog_test.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6311,
+        "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+        "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6310,
+        "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+        "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6309,
+        "head": "11f16e1e26fa7d9354c76a0dc1ce986b40b275ae",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6307,
+        "head": "9b4ba35553d084a763b0d0346fb7fe603e426b07",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6306,
+        "head": "0c30adac9ba5ecf7dcf7322cd61b5ebc972fb0c2",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6305,
+        "head": "5e7209cbad2592bdb40c6cb45085739d88948481",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6304,
+        "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+        "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6302,
+        "head": "324c03416df6913d8ec1142b7e40f9eed78668c0",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6301,
+        "head": "ff43eeb598a6013562f5da4dcf8c65568c9c8b30",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6300,
+        "head": "75cc84b3516faf6dbe338cc2c64ac023f7813472",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6299,
+        "head": "bb3fd2106a03fdb373942e44eaef7a79c6be71cb",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6298,
+        "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
+        "base": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6297,
+        "head": "1a0fc408c2705f51012c1f46968379f1748a81f5",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6296,
+        "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+        "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6295,
+        "head": "a2a106ff074563f4b79f418d2ad0602f9a28203f",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/plugins/bridge/plugin_bridge_adapter.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6294,
+        "head": "2df2c07eca2aa385cf8954b5359ef7b04ba77ff1",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6290,
+        "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6289,
+        "head": "cd4d37f8530b19e87ff8c503418e5be3a2c51f48",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6283,
+        "head": "11880bc36c801f7928a33d202ef2dbff55c735c1",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6281,
+        "head": "2bdd22a97b7467c426fc98032b8406b62ede06e9",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6278,
+        "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6276,
+        "head": "c37174aed1bf5134c54d9f64493453db1e6cf4fe",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6273,
+        "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6271,
+        "head": "e48b72ba5ca457c46737ad850ae06d1c56b29ec0",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6268,
+        "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6267,
+        "head": "fc739bc3d0f3dba50e5179b668a2c3cb0730ca1f",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6257,
+        "head": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf",
+        "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+        "status": "diverged",
+        "overlap": [
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6223,
+        "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6210,
+        "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 5740,
+        "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+        "base": "bb17ae33688cf550dc5903f41d209c9da168a3ba",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/API_REFERENCE.md",
+          "docs/plugin-sdk/README.md",
+          "docs/plugin-sdk/otzaria_plugin.d.ts",
+          "docs/plugin-sdk/spec.json",
+          "lib/plugins/bridge/plugin_bridge_adapter.dart",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 5676,
+        "head": "56420a954756b84a7fdf710f2f7a9f9b459bb9c4",
+        "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+        "status": "diverged",
+        "overlap": [
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 5658,
+        "head": "38cb403281f00469b53f7921aeaadb2e64bf2405",
+        "base": "7f2b6c4ec126891c863c21503afce514b03200ab",
+        "status": "diverged",
+        "overlap": [
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 3036,
+        "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
+        "base": "457e0532337a6346ee77cf223567cd37e67f24ed",
+        "status": "diverged",
+        "overlap": [
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 2788,
+        "head": "e69610553b363666bd3f1df94f4bee74586406e2",
+        "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "status": "diverged",
+        "overlap": [
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6355,
+        "head": "fa362e01d78f0b60f17efac56e6eb7faa5dee327",
+        "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "status": "diverged",
+        "overlap": [
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6352,
+        "head": "f94233b0dcd8e56b5f59cd6932a6fa05306e8209",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6356,
+        "head": "9be8cd229b2460e3f72e2a6be1d0bc41945f9859",
+        "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "status": "diverged",
+        "overlap": [
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6358,
+        "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+        "base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6359,
+        "head": "8740d224bc040b208450a1ce86100a08bf205a21",
+        "base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6360,
+        "head": "0c5adc0c78002828145879ce3ae11582cf0a8a14",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6361,
+        "head": "850d547d2854160daeffd18b5d1978355a38610c",
+        "base": "3c849814693cf9cbfd321ea4adeb95e2148562db",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6362,
+        "head": "3d2993118c5fcfda7ce5b36eb18c9904fc76fb24",
+        "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "status": "diverged",
+        "overlap": [
+          "lib/text_book/view/combined_view/combined_book_screen.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6368,
+        "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
+        "base": "353f735094d199585ca7b37e251bcbeb161dc7d9",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6369,
+        "head": "9e0487accb847c905f6a9d7e6b3835f499b13b1a",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6366,
+        "head": "77d36bf281d044132327c09945aeba8fa89702d3",
+        "base": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6365,
+        "head": "5c4b0f67c7055437291ebe5184b4a0d6cbf51f4f",
+        "base": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6363,
+        "head": "45f984b366fb6f0f217f58322357091cdc8b84f4",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6370,
+        "head": "e2f4f8871e829a3ab70286c6f4d176fe92589df8",
+        "base": "353f735094d199585ca7b37e251bcbeb161dc7d9",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6371,
+        "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+        "base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6372,
+        "head": "c57d360fac30fff4730ad9c08ba4d38d14490599",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6373,
+        "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+        "base": "8bc0f1c5c7529a9cb1553c42079771219dc222d7",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6374,
+        "head": "8b44716e9c2880d55c4c08c9c8dd350e4afac1ea",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6375,
+        "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+        "base": "3c849814693cf9cbfd321ea4adeb95e2148562db",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json",
+          "lib/text_book/view/combined_view/combined_book_screen.dart",
+          "lib/text_book/view/page_shape/simple_text_viewer.dart"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6376,
+        "head": "c9ee6e282c3647e6f4385b772458aedabb26c7f9",
+        "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+      },
+      {
+        "number": 6378,
+        "head": "b28c59652e9eac812380fce309ac03c95e7da495",
+        "base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+        "status": "diverged",
+        "overlap": [
+          "docs/plugin-sdk/spec.json"
+        ],
+        "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+        "semantic_review": "TextBookTab and catalog replacement consumers reviewed separately; reader registrations use tab and state identity."
+      }
+    ],
+    "new_map_commit": "f4e70963499cd5a236255d89bd8464ada9075719",
+    "new_map_additions": [
+      6378,
+      6377
+    ]
+  },
+  "completed_at": "2026-11-30T03:03:59.482077+00:00",
+  "completed": 79,
+  "results": [
+    {
+      "number": 6348,
+      "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+      "base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "9499c7bd4f0e7f807a917ced83463f76bf33053b",
+      "conflicts": [],
+      "log": "merge-logs/pr-6348.txt"
+    },
+    {
+      "number": 6347,
+      "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+      "base": "342bcc3601d5ae6093b26256d5bcc2404f79d90e",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "d2de4514af56b3746a8083ad8d2606e8b41b75b0",
+      "conflicts": [],
+      "log": "merge-logs/pr-6347.txt"
+    },
+    {
+      "number": 6344,
+      "head": "87504c24c41f1d5d18596cedef0290f339e26d37",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "8d517cf21962a19e5705dcbbff194819ba4b08e3",
+      "conflicts": [],
+      "log": "merge-logs/pr-6344.txt"
+    },
+    {
+      "number": 6341,
+      "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+      "base": "8bc0f1c5c7529a9cb1553c42079771219dc222d7",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/combined_view/combined_book_screen.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "30a1cbb2ec446c7946aff2bb91d52794e239f44d",
+      "conflicts": [],
+      "log": "merge-logs/pr-6341.txt"
+    },
+    {
+      "number": 6338,
+      "head": "00ea39ff30fdeb3c881cf17b6355635085cc911a",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "62757e945b4b303904ec7f8711c6ac25d19012d5",
+      "conflicts": [],
+      "log": "merge-logs/pr-6338.txt"
+    },
+    {
+      "number": 6337,
+      "head": "ed6309cabaab7a6708ece206d60a3058103ef9ad",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/API_REFERENCE.md",
+        "docs/plugin-sdk/otzaria_plugin.d.ts",
+        "docs/plugin-sdk/spec.json",
+        "lib/plugins/bridge/plugin_bridge_adapter.dart",
+        "lib/plugins/models/plugin_api_catalog.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "d9d45de20444c943fd9b5a2616bb2f3bd88d9f11",
+      "conflicts": [],
+      "log": "merge-logs/pr-6337.txt"
+    },
+    {
+      "number": 6336,
+      "head": "3cc1df7582abd88e8967e6def82391054a48c566",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "f4173681c78225ed804db777cd7a44e0c27dab23",
+      "conflicts": [],
+      "log": "merge-logs/pr-6336.txt"
+    },
+    {
+      "number": 6334,
+      "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+      "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "95ca70bb43aca59d9fa5cfa77ea55893284ac575",
+      "conflicts": [],
+      "log": "merge-logs/pr-6334.txt"
+    },
+    {
+      "number": 6333,
+      "head": "94d66a451692734bc421b70deb818d060600dbe5",
+      "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "3bb931d2f7745109c989da015e78b2b2e6979ba0",
+      "conflicts": [],
+      "log": "merge-logs/pr-6333.txt"
+    },
+    {
+      "number": 6332,
+      "head": "04c43b30fc68eda1b5eab3faeb1696d273dc31e4",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/API_REFERENCE.md",
+        "docs/plugin-sdk/otzaria_plugin.d.ts",
+        "docs/plugin-sdk/spec.json",
+        "lib/plugins/bridge/plugin_bridge_adapter.dart",
+        "lib/plugins/models/plugin_api_catalog.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "61122ed948363ee8910a9ae8798f77aa035880e8",
+      "conflicts": [],
+      "log": "merge-logs/pr-6332.txt"
+    },
+    {
+      "number": 6330,
+      "head": "3aaabbdb1ab69480eef7d7a7151ce1ea68a34055",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "7fc24d912a624a8676cd7a43eb4d518734204d1d",
+      "conflicts": [],
+      "log": "merge-logs/pr-6330.txt"
+    },
+    {
+      "number": 6329,
+      "head": "9c10673f000d76c800504d66a979ae6b3ff75767",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "b8f6b3b7d83f9dd687f4dae8eda1601e6a8dcd61",
+      "conflicts": [],
+      "log": "merge-logs/pr-6329.txt"
+    },
+    {
+      "number": 6326,
+      "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+      "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 1,
+      "tree": "7edea96ad679985a4a8c1f3c3edd25765e85e051",
+      "conflicts": [
+        "tool/perf_probe/run_installed_pdf_ios.py"
+      ],
+      "log": "merge-logs/pr-6326.txt"
+    },
+    {
+      "number": 6325,
+      "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+      "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "2823f9e9b7a72b1e1b6c023e3285203019117e52",
+      "conflicts": [],
+      "log": "merge-logs/pr-6325.txt"
+    },
+    {
+      "number": 6324,
+      "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
+      "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "799d29491ed47518436e367dff93fe6bbdfb5e3a",
+      "conflicts": [],
+      "log": "merge-logs/pr-6324.txt"
+    },
+    {
+      "number": 6323,
+      "head": "18d14df841b9db20046f33f6a8a3c48d904418de",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/API_REFERENCE.md",
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "a0ba3067c565beed4186aacf57ef189c44ed977f",
+      "conflicts": [],
+      "log": "merge-logs/pr-6323.txt"
+    },
+    {
+      "number": 6322,
+      "head": "7376103f798b8f50b87b3099fdeea45d8748c38e",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "278df9db24dfbf4df6d1ef8051c84e217457e2d2",
+      "conflicts": [],
+      "log": "merge-logs/pr-6322.txt"
+    },
+    {
+      "number": 6320,
+      "head": "810a849b973ed2a805ab008b1e3e09cce59a1784",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "3c06e7d548b7d424472c684e4ab4c572e70eeb7c",
+      "conflicts": [],
+      "log": "merge-logs/pr-6320.txt"
+    },
+    {
+      "number": 6319,
+      "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
+      "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/combined_view/combined_book_screen.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "051aa70b98a514e116dcf64133a9157dfaee5694",
+      "conflicts": [],
+      "log": "merge-logs/pr-6319.txt"
+    },
+    {
+      "number": 6316,
+      "head": "d76aaab6a240b4e6cd18225f8432acf55e945df0",
+      "base": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "ce6df3aafba1a3a215537b2fddaad0d39e7bb5f8",
+      "conflicts": [],
+      "log": "merge-logs/pr-6316.txt"
+    },
+    {
+      "number": 6315,
+      "head": "843437a58b46925a6f43fabf7f71077d814eab35",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "484242230abd803896f1e558fa71c4597b255433",
+      "conflicts": [],
+      "log": "merge-logs/pr-6315.txt"
+    },
+    {
+      "number": 6314,
+      "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+      "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "086056dcaaf28c3ef689691a12ee1de9d84c6f62",
+      "conflicts": [],
+      "log": "merge-logs/pr-6314.txt"
+    },
+    {
+      "number": 6313,
+      "head": "eea440abedf3e6fd276926e424c66543347506f5",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "f6f0787d23617c82472afdf73f4bb29fe8afd5e0",
+      "conflicts": [],
+      "log": "merge-logs/pr-6313.txt"
+    },
+    {
+      "number": 6312,
+      "head": "2f69586afbfc7c9f58868a27cc188c4565d37d81",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/API_REFERENCE.md",
+        "docs/plugin-sdk/otzaria_plugin.d.ts",
+        "docs/plugin-sdk/spec.json",
+        "lib/plugins/bridge/plugin_bridge_adapter.dart",
+        "lib/plugins/models/plugin_api_catalog.dart",
+        "test/plugins/models/plugin_api_catalog_test.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 1,
+      "tree": "2164287834cb36d7ff27663ed8e91aeca8645f21",
+      "conflicts": [
+        "test/plugins/models/plugin_api_catalog_test.dart"
+      ],
+      "log": "merge-logs/pr-6312.txt"
+    },
+    {
+      "number": 6311,
+      "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+      "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "01220c62daeb29e696c109d52f1abaed0c403c6b",
+      "conflicts": [],
+      "log": "merge-logs/pr-6311.txt"
+    },
+    {
+      "number": 6310,
+      "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+      "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "345bea147192e0bf87548ab98ea343b58b7caf14",
+      "conflicts": [],
+      "log": "merge-logs/pr-6310.txt"
+    },
+    {
+      "number": 6309,
+      "head": "11f16e1e26fa7d9354c76a0dc1ce986b40b275ae",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "f4c0f40197b1eb3a615fbd112c094bf576651070",
+      "conflicts": [],
+      "log": "merge-logs/pr-6309.txt"
+    },
+    {
+      "number": 6307,
+      "head": "9b4ba35553d084a763b0d0346fb7fe603e426b07",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "806525385a75fa86dc9eef453e5bb57d192e5d81",
+      "conflicts": [],
+      "log": "merge-logs/pr-6307.txt"
+    },
+    {
+      "number": 6306,
+      "head": "0c30adac9ba5ecf7dcf7322cd61b5ebc972fb0c2",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "57913e1b154ea231d365010a447fe7b6c50d33aa",
+      "conflicts": [],
+      "log": "merge-logs/pr-6306.txt"
+    },
+    {
+      "number": 6305,
+      "head": "5e7209cbad2592bdb40c6cb45085739d88948481",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "b59448f92c11a9fc4aac2cb51da13d3a3971aee0",
+      "conflicts": [],
+      "log": "merge-logs/pr-6305.txt"
+    },
+    {
+      "number": 6304,
+      "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+      "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "64e60c649e1edd35b68079a4848ce565f3e033df",
+      "conflicts": [],
+      "log": "merge-logs/pr-6304.txt"
+    },
+    {
+      "number": 6302,
+      "head": "324c03416df6913d8ec1142b7e40f9eed78668c0",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "b4bde4e452b8f01108c10a607b50c8e1aca419b0",
+      "conflicts": [],
+      "log": "merge-logs/pr-6302.txt"
+    },
+    {
+      "number": 6301,
+      "head": "ff43eeb598a6013562f5da4dcf8c65568c9c8b30",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "c59e51c6d753c008093353da1cce22637fb6d53a",
+      "conflicts": [],
+      "log": "merge-logs/pr-6301.txt"
+    },
+    {
+      "number": 6300,
+      "head": "75cc84b3516faf6dbe338cc2c64ac023f7813472",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "eb990efebb4721f0683a6bf9c86b2dab023ab200",
+      "conflicts": [],
+      "log": "merge-logs/pr-6300.txt"
+    },
+    {
+      "number": 6299,
+      "head": "bb3fd2106a03fdb373942e44eaef7a79c6be71cb",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "7f8cf86275dc2454ac36c36745f468487b2d71d7",
+      "conflicts": [],
+      "log": "merge-logs/pr-6299.txt"
+    },
+    {
+      "number": 6298,
+      "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
+      "base": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "d5e7192a65d9cec977cb85b303e77740096f195b",
+      "conflicts": [],
+      "log": "merge-logs/pr-6298.txt"
+    },
+    {
+      "number": 6297,
+      "head": "1a0fc408c2705f51012c1f46968379f1748a81f5",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "eb75bb31cc6699ea3522779937b5941b5c8101a2",
+      "conflicts": [],
+      "log": "merge-logs/pr-6297.txt"
+    },
+    {
+      "number": 6296,
+      "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+      "base": "93e312c68c386da2f86a5bab786fd6fd0b85c7f1",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "0a74f7691cc7c014ed037b26c283f768e2696938",
+      "conflicts": [],
+      "log": "merge-logs/pr-6296.txt"
+    },
+    {
+      "number": 6295,
+      "head": "a2a106ff074563f4b79f418d2ad0602f9a28203f",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/plugins/bridge/plugin_bridge_adapter.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "317dd75276d474be2558a374a096508c3323c577",
+      "conflicts": [],
+      "log": "merge-logs/pr-6295.txt"
+    },
+    {
+      "number": 6294,
+      "head": "2df2c07eca2aa385cf8954b5359ef7b04ba77ff1",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "87c2d0210cf1561b25ba373c1e9b4a9346a2e38a",
+      "conflicts": [],
+      "log": "merge-logs/pr-6294.txt"
+    },
+    {
+      "number": 6290,
+      "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "398677c289fcfce390d8a59f09a0061feccbda2d",
+      "conflicts": [],
+      "log": "merge-logs/pr-6290.txt"
+    },
+    {
+      "number": 6289,
+      "head": "cd4d37f8530b19e87ff8c503418e5be3a2c51f48",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "78f41a69cbad95b9e85ea04131addfa3ccbeb747",
+      "conflicts": [],
+      "log": "merge-logs/pr-6289.txt"
+    },
+    {
+      "number": 6283,
+      "head": "11880bc36c801f7928a33d202ef2dbff55c735c1",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "58729c56c5fd6a1a3aac6da0e18d15c90bcec960",
+      "conflicts": [],
+      "log": "merge-logs/pr-6283.txt"
+    },
+    {
+      "number": 6281,
+      "head": "2bdd22a97b7467c426fc98032b8406b62ede06e9",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "b197a8b95efb5822d956f801d402e7df8b469f0d",
+      "conflicts": [],
+      "log": "merge-logs/pr-6281.txt"
+    },
+    {
+      "number": 6278,
+      "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "c297d554144c7ecfb03c53a2be4c85033fc5bcca",
+      "conflicts": [],
+      "log": "merge-logs/pr-6278.txt"
+    },
+    {
+      "number": 6276,
+      "head": "c37174aed1bf5134c54d9f64493453db1e6cf4fe",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "08936bb7f2408407f7956224cdc706740c5bf4e6",
+      "conflicts": [],
+      "log": "merge-logs/pr-6276.txt"
+    },
+    {
+      "number": 6273,
+      "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "dfb5a1ca0049976fdbaed4820c9b494cc6b6c163",
+      "conflicts": [],
+      "log": "merge-logs/pr-6273.txt"
+    },
+    {
+      "number": 6271,
+      "head": "e48b72ba5ca457c46737ad850ae06d1c56b29ec0",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "41ecd4f2e05a1e7214590008c67e90e6917aa172",
+      "conflicts": [],
+      "log": "merge-logs/pr-6271.txt"
+    },
+    {
+      "number": 6268,
+      "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "5fba088eba26089b37ab22677e40e438e1395ed0",
+      "conflicts": [],
+      "log": "merge-logs/pr-6268.txt"
+    },
+    {
+      "number": 6267,
+      "head": "fc739bc3d0f3dba50e5179b668a2c3cb0730ca1f",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "b520376b3059305a381927726178237c1fdc59c9",
+      "conflicts": [],
+      "log": "merge-logs/pr-6267.txt"
+    },
+    {
+      "number": 6257,
+      "head": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf",
+      "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
+      "status": "diverged",
+      "overlap": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "a48c05cbcd7ffd007564aef87913d182ab4bcd48",
+      "conflicts": [],
+      "log": "merge-logs/pr-6257.txt"
+    },
+    {
+      "number": 6223,
+      "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "175aea38ebea5f7bc43d84118d5c34170e85cd14",
+      "conflicts": [],
+      "log": "merge-logs/pr-6223.txt"
+    },
+    {
+      "number": 6210,
+      "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "4cc454293c8cbad3f2f2133725d6ff1dcb270868",
+      "conflicts": [],
+      "log": "merge-logs/pr-6210.txt"
+    },
+    {
+      "number": 5740,
+      "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+      "base": "bb17ae33688cf550dc5903f41d209c9da168a3ba",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/API_REFERENCE.md",
+        "docs/plugin-sdk/README.md",
+        "docs/plugin-sdk/otzaria_plugin.d.ts",
+        "docs/plugin-sdk/spec.json",
+        "lib/plugins/bridge/plugin_bridge_adapter.dart",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 1,
+      "tree": "82dee875769276fde2d4ef72a001e9b02c6bde90",
+      "conflicts": [
+        "lib/library/view/category_preview_panel.dart",
+        "lib/library_update/changes_notes/library_changes_dialog.dart",
+        "lib/pdf_book/bloc/pdf_book_bloc.dart",
+        "lib/pdf_book/view/pdf_book_screen.dart",
+        "lib/pdf_book/view/pdf_commentary_panel.dart",
+        "lib/pdf_book/view/pdf_commentators_tab_screen.dart",
+        "lib/plugins/services/plugin_host_shortcuts.dart",
+        "lib/semantic_search/view/semantic_search_results_screen.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb",
+        "lib/settings/panels/tools_management_panel.dart",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/commentary_list_base.dart",
+        "lib/text_book/view/commentary_list_items.dart",
+        "lib/text_book/view/commentators_tab_screen.dart",
+        "lib/text_book/view/text_book_screen.dart",
+        "lib/utils/ui/reading_left_pane_policy.dart",
+        "lib/widgets/commentary/links_list_view.dart",
+        "lib/widgets/layout/adaptive_side_pane.dart",
+        "lib/widgets/misc/app_selection_area.dart",
+        "lib/widgets/navigation/app_top_bar.dart",
+        "packages/otzaria_context_menu/lib/src/context_menu_region.dart",
+        "packages/otzaria_context_menu/lib/src/context_menu_rows.dart",
+        "test/library/view/category_preview_panel_test.dart",
+        "test/pdf_book/pdf_commentators_tab_screen_test.dart",
+        "test/pdf_book/pdf_pane_resize_rest_test.dart"
+      ],
+      "log": "merge-logs/pr-5740.txt"
+    },
+    {
+      "number": 5676,
+      "head": "56420a954756b84a7fdf710f2f7a9f9b459bb9c4",
+      "base": "341c5b72d17f6aeed8d6b264d189d78af4776bac",
+      "status": "diverged",
+      "overlap": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "3af42733879daaf9f2a4cb9d4444c2c1f9d73290",
+      "conflicts": [],
+      "log": "merge-logs/pr-5676.txt"
+    },
+    {
+      "number": 5658,
+      "head": "38cb403281f00469b53f7921aeaadb2e64bf2405",
+      "base": "7f2b6c4ec126891c863c21503afce514b03200ab",
+      "status": "diverged",
+      "overlap": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "e57dfaf910de1fce4ee04d1d1bc0f0d4a0399b9c",
+      "conflicts": [],
+      "log": "merge-logs/pr-5658.txt"
+    },
+    {
+      "number": 3036,
+      "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
+      "base": "457e0532337a6346ee77cf223567cd37e67f24ed",
+      "status": "diverged",
+      "overlap": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 1,
+      "tree": "8d581bf6628d437418c750ab17933ebbc79c3fd6",
+      "conflicts": [
+        "lib/core/sqlite_memory_release.dart",
+        "lib/core/windowing/correction_storage_move.dart",
+        "lib/core/windowing/window_bus_host.dart",
+        "lib/pdf_book/view/pdf_book_screen.dart",
+        "lib/personal_notes/services/personal_notes_import_export_service.dart",
+        "lib/personal_notes/widgets/commentary_notes_section.dart",
+        "lib/personal_notes/widgets/personal_note_editor_dialog.dart",
+        "lib/plugins/view/plugin_highlight_frame_overlay.dart",
+        "lib/printing/print_content_models.dart",
+        "lib/printing/view/printing_screen.dart",
+        "lib/printing/word_export_service.dart",
+        "lib/settings/dialogs/change_location_dialog.dart",
+        "lib/settings/l10n/settings_catalogs.g.dart",
+        "lib/settings/l10n/settings_en.arb",
+        "lib/settings/services/backup_service.dart",
+        "lib/settings/tabs/system_settings_tab.dart",
+        "lib/settings/tabs/tools_settings_tab.dart",
+        "lib/text_book/utils/reader_plugin_menu_entries.dart",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/commentary_list_base.dart",
+        "lib/text_book/view/page_shape/page_shape_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart",
+        "lib/text_book/view/reader_line/reader_line_spec.dart",
+        "lib/text_book/view/tabbed_commentary_panel.dart",
+        "lib/text_book/view/text_book_screen.dart",
+        "lib/widgets/commentary/commentary_content.dart",
+        "lib/widgets/misc/app_popup_menu.dart",
+        "lib/widgets/smart_text/smart_text_widget.dart",
+        "test/personal_notes/widgets/commentary_notes_section_test.dart",
+        "test/settings/services/backup_service_test.dart"
+      ],
+      "log": "merge-logs/pr-3036.txt"
+    },
+    {
+      "number": 2788,
+      "head": "e69610553b363666bd3f1df94f4bee74586406e2",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "status": "diverged",
+      "overlap": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "74184286f2a58a839347274da3d8e101ffd7fb44",
+      "conflicts": [],
+      "log": "merge-logs/pr-2788.txt"
+    },
+    {
+      "number": 6355,
+      "head": "fa362e01d78f0b60f17efac56e6eb7faa5dee327",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "status": "diverged",
+      "overlap": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "ff6195f572f6edff17f6f55be26b15b266f0dc17",
+      "conflicts": [],
+      "log": "merge-logs/pr-6355.txt"
+    },
+    {
+      "number": 6352,
+      "head": "f94233b0dcd8e56b5f59cd6932a6fa05306e8209",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "e157e37e3d95e533048f59dce46af8ca90999a17",
+      "conflicts": [],
+      "log": "merge-logs/pr-6352.txt"
+    },
+    {
+      "number": 6356,
+      "head": "9be8cd229b2460e3f72e2a6be1d0bc41945f9859",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "status": "diverged",
+      "overlap": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "90f19d15baa821b7f72183a583fea75201b1735d",
+      "conflicts": [],
+      "log": "merge-logs/pr-6356.txt"
+    },
+    {
+      "number": 6358,
+      "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+      "base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 1,
+      "tree": "d36579717bcb849e0f25ed5663dc8ad9d715db52",
+      "conflicts": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "log": "merge-logs/pr-6358.txt"
+    },
+    {
+      "number": 6359,
+      "head": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "c549f0ec2a0e469658bfd1c439469ca8aed4493e",
+      "conflicts": [],
+      "log": "merge-logs/pr-6359.txt"
+    },
+    {
+      "number": 6360,
+      "head": "0c5adc0c78002828145879ce3ae11582cf0a8a14",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "ce4b8eda5bafdb147f0db2a5b9f854d48989cfda",
+      "conflicts": [],
+      "log": "merge-logs/pr-6360.txt"
+    },
+    {
+      "number": 6361,
+      "head": "850d547d2854160daeffd18b5d1978355a38610c",
+      "base": "3c849814693cf9cbfd321ea4adeb95e2148562db",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "1ca70fe0c519ba3eed6b7c63c7a046e674b34857",
+      "conflicts": [],
+      "log": "merge-logs/pr-6361.txt"
+    },
+    {
+      "number": 6362,
+      "head": "3d2993118c5fcfda7ce5b36eb18c9904fc76fb24",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "status": "diverged",
+      "overlap": [
+        "lib/text_book/view/combined_view/combined_book_screen.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "b5622bf09e65a09965f34a96079599bbd62dde69",
+      "conflicts": [],
+      "log": "merge-logs/pr-6362.txt"
+    },
+    {
+      "number": 6368,
+      "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
+      "base": "353f735094d199585ca7b37e251bcbeb161dc7d9",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "684e57e9338f5a914f70bb1a9f7ccc71785f2076",
+      "conflicts": [],
+      "log": "merge-logs/pr-6368.txt"
+    },
+    {
+      "number": 6369,
+      "head": "9e0487accb847c905f6a9d7e6b3835f499b13b1a",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "1a4bcc1f819def3e860ba6fb00efce26b23cf9ef",
+      "conflicts": [],
+      "log": "merge-logs/pr-6369.txt"
+    },
+    {
+      "number": 6366,
+      "head": "77d36bf281d044132327c09945aeba8fa89702d3",
+      "base": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "9c790f48ccb1a27a3768694f0e66b15752db7047",
+      "conflicts": [],
+      "log": "merge-logs/pr-6366.txt"
+    },
+    {
+      "number": 6365,
+      "head": "5c4b0f67c7055437291ebe5184b4a0d6cbf51f4f",
+      "base": "b1053fba655a159a58d7cdf7cbe6bf45a7559ced",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "c569735a562c858e670e80c53fe98de58add7ee0",
+      "conflicts": [],
+      "log": "merge-logs/pr-6365.txt"
+    },
+    {
+      "number": 6363,
+      "head": "45f984b366fb6f0f217f58322357091cdc8b84f4",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "fdb3076e8cd76a2c05cab3e3ff9959ff2b25132f",
+      "conflicts": [],
+      "log": "merge-logs/pr-6363.txt"
+    },
+    {
+      "number": 6370,
+      "head": "e2f4f8871e829a3ab70286c6f4d176fe92589df8",
+      "base": "353f735094d199585ca7b37e251bcbeb161dc7d9",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "711361642f79bc83535be7fc37facfe8e0559c85",
+      "conflicts": [],
+      "log": "merge-logs/pr-6370.txt"
+    },
+    {
+      "number": 6371,
+      "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+      "base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "84992df068b417082713cf4cf71b9fd9f5a10d68",
+      "conflicts": [],
+      "log": "merge-logs/pr-6371.txt"
+    },
+    {
+      "number": 6372,
+      "head": "c57d360fac30fff4730ad9c08ba4d38d14490599",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "250371736e79065e045746dc3947d281be4090d9",
+      "conflicts": [],
+      "log": "merge-logs/pr-6372.txt"
+    },
+    {
+      "number": 6373,
+      "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+      "base": "8bc0f1c5c7529a9cb1553c42079771219dc222d7",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "0f668a4a63b862e9f7122045130035523e01d47f",
+      "conflicts": [],
+      "log": "merge-logs/pr-6373.txt"
+    },
+    {
+      "number": 6374,
+      "head": "8b44716e9c2880d55c4c08c9c8dd350e4afac1ea",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "60233df52f707a4e6ed35c1cfa072c173b4a3116",
+      "conflicts": [],
+      "log": "merge-logs/pr-6374.txt"
+    },
+    {
+      "number": 6375,
+      "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+      "base": "3c849814693cf9cbfd321ea4adeb95e2148562db",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json",
+        "lib/text_book/view/combined_view/combined_book_screen.dart",
+        "lib/text_book/view/page_shape/simple_text_viewer.dart"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "3c46c1a5e47ee05c900b68272a6d6c225c526474",
+      "conflicts": [],
+      "log": "merge-logs/pr-6375.txt"
+    },
+    {
+      "number": 6376,
+      "head": "c9ee6e282c3647e6f4385b772458aedabb26c7f9",
+      "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "exit_code": 0,
+      "tree": "a0019e9dff937108595a1bd4150206eb4896dbc8",
+      "conflicts": [],
+      "log": "merge-logs/pr-6376.txt"
+    },
+    {
+      "number": 6378,
+      "head": "b28c59652e9eac812380fce309ac03c95e7da495",
+      "base": "f4bdfd8e353acaed169c5227c33b07343750d637",
+      "status": "diverged",
+      "overlap": [
+        "docs/plugin-sdk/spec.json"
+      ],
+      "compare_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "semantic_review": "TextBookTab and catalog replacement consumers reviewed separately; reader registrations use tab and state identity.",
+      "exit_code": 0,
+      "tree": "d9188cd9ad05ee3f8cb89ef0451314be484e60cb",
+      "conflicts": [],
+      "log": "merge-logs/pr-6378.txt"
+    }
+  ]
+}
