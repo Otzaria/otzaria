@@ -43,6 +43,7 @@ import 'package:otzaria/utils/file/native_sha256.dart';
 import 'package:otzaria/utils/file/zip_entry_io.dart';
 import 'package:otzaria_search_engine/otzaria_search_engine.dart'
     show
+        SemanticEmbeddingBatch,
         SemanticHighlightTarget,
         SemanticNearestInput,
         SemanticNearestResponse,
@@ -549,18 +550,53 @@ class SemanticSearchRepository {
     checkBackgroundCall(call);
     await ensureOpen();
     checkBackgroundCall(call);
-    final passageGraph = _modelReleases[_openQuantization]?.passageGraph;
-    if (passageGraph != null && input.points.any((point) => point.asPassage)) {
-      final path = (await _paths()).modelFile(SemanticQuantization.fp32);
-      checkBackgroundCall(call);
-      if (!await _verifyPassageModelFile(path, passageGraph)) {
-        throw const SemanticFailure(SemanticFailureKind.notReady);
-      }
+    if (input.points.any((point) => point.asPassage)) {
+      await _requireBackgroundPassageModel(call);
     }
     checkBackgroundCall(call);
     await onSearching();
     checkBackgroundCall(call);
     return _backend.nearest(input, cancel: call);
+  }
+
+  /// תוסף יכול להשתמש רק במודל קטעים שכבר מותקן; אין כאן הורדה אוטומטית.
+  Future<void> _requireBackgroundPassageModel(
+    SemanticBackgroundCall call,
+  ) async {
+    final graph = _modelReleases[_openQuantization]?.passageGraph;
+    if (graph == null) return;
+    final path = (await _paths()).modelFile(SemanticQuantization.fp32);
+    checkBackgroundCall(call);
+    if (!await _verifyPassageModelFile(path, graph)) {
+      throw const SemanticFailure(SemanticFailureKind.notReady);
+    }
+    checkBackgroundCall(call);
+  }
+
+  /// אצווה אחת בתפקיד אחד. תוצאת המנוע נמסרת רק אם הבקשה עדיין פעילה.
+  Future<SemanticEmbeddingBatch> embed(
+    List<String> texts, {
+    required bool asPassage,
+    required SemanticBackgroundCall call,
+  }) async {
+    checkBackgroundCall(call);
+    final epoch = _lifecycleEpoch;
+    await ensureOpen();
+    void check() {
+      if (epoch != _lifecycleEpoch) call.cancel();
+      checkBackgroundCall(call);
+    }
+
+    check();
+    if (asPassage) await _requireBackgroundPassageModel(call);
+    check();
+    final result = await _backend.embed(
+      texts,
+      asPassage: asPassage,
+      cancel: call,
+    );
+    check();
+    return result;
   }
 
   /// אורך כל אחד מ-[texts] כשאילתה, בטוקנים.
@@ -889,6 +925,9 @@ class SemanticSearchRepository {
     // חיפוש נופל למילולי עד הפעלה מחדש של התוכנה.
     if (_openQuantization == quantization &&
         (await _safeStatus()).state != SemanticBackendState.notConfigured) {
+      if (epoch != _lifecycleEpoch || !_isConsentGranted() || _moveInProgress) {
+        throw const SemanticFailure(SemanticFailureKind.cancelled);
+      }
       return;
     }
     await _closeSession(waitForOpening: false, invalidateOpening: false);

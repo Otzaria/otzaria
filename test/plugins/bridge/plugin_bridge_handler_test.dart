@@ -92,6 +92,16 @@ class _BlockingRateLimiter extends RateLimiter {
   }
 }
 
+class _CountingRateLimiter extends RateLimiter {
+  int consumeCalls = 0;
+
+  @override
+  bool consume() {
+    consumeCalls++;
+    return true;
+  }
+}
+
 InstalledPlugin _buildInstalledPlugin({List<String> permissions = const []}) {
   return InstalledPlugin(
     pluginId: 'test.plugin',
@@ -223,6 +233,88 @@ void main() {
       }
     });
 
+    test('embed דורש הרשאה ייעודית ומחייב יחידת קצב אחת לכל אצווה', () async {
+      for (final count in [1, 64]) {
+        for (final (permissions, grant) in [
+          (const ['search.fulltext.read'], true),
+          (const ['search.semantic.read'], false),
+          (const ['search.semantic.read'], true),
+        ]) {
+          final limiter = _CountingRateLimiter();
+          final adapter = _FakeAdapter(
+            result: {'vectors': List.filled(count, 'AAAAAA==')},
+          );
+          final handler = PluginBridgeHandler(
+            _buildInstalledPlugin(permissions: permissions),
+            adapter: adapter,
+            registry: _StubRegistry(grant),
+            rateLimiter: limiter,
+          );
+          final response = await handler.handleRpcForTesting([
+            {
+              'method': 'semantic.embed',
+              'payload': {'texts': List.filled(count, 'אמר רבא')},
+            },
+          ]) as Map;
+          final allowed = grant && permissions.contains('search.semantic.read');
+          expect(response['success'], allowed);
+          expect(adapter.executeCalls, allowed ? 1 : 0);
+          expect(limiter.consumeCalls, 1);
+          if (allowed) {
+            expect(adapter.lastDomain, 'semantic');
+            expect(adapter.lastAction, 'embed');
+          }
+        }
+      }
+      expect(PluginBridgeHandler.hasOwnTimeout('semantic.embed'), isTrue);
+      expect(PluginBridgeHandler.isRateLimitExempt('semantic.embed'), isFalse);
+    });
+
+    test('embed אינו עוקף מגביל קצב מרוקן', () async {
+      final limiter = _BlockingRateLimiter();
+      final adapter = _FakeAdapter();
+      final handler = PluginBridgeHandler(
+        _buildInstalledPlugin(permissions: const ['search.semantic.read']),
+        adapter: adapter,
+        registry: _StubRegistry(true),
+        rateLimiter: limiter,
+      );
+      final response = await handler.handleRpcForTesting([
+        {
+          'method': 'semantic.embed',
+          'payload': {
+            'texts': ['אמר רבא'],
+          },
+        },
+      ]) as Map;
+      expect(response['error']['code'], 'error.rate_limited');
+      expect(adapter.executeCalls, 0);
+      expect(limiter.consumeCalls, 1);
+    });
+
+    test('embed בדף שהוחלף בזמן הרשאה אינו מתחיל עבודה', () async {
+      final adapter = _FakeAdapter();
+      final registry = _PendingRegistry();
+      final handler = PluginBridgeHandler(
+        _buildInstalledPlugin(permissions: const ['search.semantic.read']),
+        adapter: adapter,
+        registry: registry,
+      );
+      final response = handler.handleRpcForTesting([
+        {
+          'method': 'semantic.embed',
+          'payload': {
+            'texts': ['אמר רבא'],
+          },
+        },
+      ]);
+      await registry.checked.future;
+      adapter.pageToken = Object();
+      registry.grant.complete(true);
+      expect((await response as Map)['error']['code'], 'error.unavailable');
+      expect(adapter.executeCalls, 0);
+    });
+
     test('דף שהוחלף בזמן בדיקת ההרשאה לא מתחיל עבודה', () async {
       final adapter = _FakeAdapter();
       final registry = _PendingRegistry();
@@ -331,14 +423,12 @@ void main() {
         registry: _StubRegistry(true),
       );
 
-      final response =
-          await handler.handleRpcForTesting([
-                {
-                  'method': 'network.fetch',
-                  'payload': const {'url': 'https://example.com'},
-                },
-              ])
-              as Map;
+      final response = await handler.handleRpcForTesting([
+        {
+          'method': 'network.fetch',
+          'payload': const {'url': 'https://example.com'},
+        },
+      ]) as Map;
 
       expect(response['success'], isFalse);
       expect(response['error']['code'], 'error.unknown_method');
@@ -428,9 +518,9 @@ void main() {
           adapter: adapter,
         );
 
-        final resp =
-            await handler.handleRpcForTesting(_getBookContentRequest())
-                as Map<String, dynamic>;
+        final resp = await handler.handleRpcForTesting(
+          _getBookContentRequest(),
+        ) as Map<String, dynamic>;
 
         expect(resp['success'], isFalse);
         expect(resp['error']['code'], 'permission_denied');
@@ -448,9 +538,9 @@ void main() {
           adapter: adapter,
         );
 
-        final resp =
-            await handler.handleRpcForTesting(_getBookContentRequest())
-                as Map<String, dynamic>;
+        final resp = await handler.handleRpcForTesting(
+          _getBookContentRequest(),
+        ) as Map<String, dynamic>;
 
         expect(resp['success'], isFalse);
         expect(resp['error']['code'], 'permission_denied');
@@ -469,9 +559,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_shortcutCreateRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _shortcutCreateRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isFalse);
       expect(resp['error']['code'], 'permission_denied');
@@ -503,9 +593,9 @@ void main() {
               granted: granted,
               adapter: adapter,
             );
-            final resp =
-                await handler.handleRpcForTesting(request(method))
-                    as Map<String, dynamic>;
+            final resp = await handler.handleRpcForTesting(
+              request(method),
+            ) as Map<String, dynamic>;
             expect(resp['error']['code'], 'permission_denied', reason: method);
             expect(adapter.executeCalls, 0, reason: method);
           }
@@ -520,9 +610,9 @@ void main() {
             granted: true,
             adapter: adapter,
           );
-          final resp =
-              await handler.handleRpcForTesting(request(method))
-                  as Map<String, dynamic>;
+          final resp = await handler.handleRpcForTesting(
+            request(method),
+          ) as Map<String, dynamic>;
           expect(resp['success'], isTrue, reason: method);
           expect(adapter.lastDomain, 'search');
         }
@@ -541,9 +631,9 @@ void main() {
           adapter: adapter,
         );
 
-        final resp =
-            await handler.handleRpcForTesting(_openOtherRequest())
-                as Map<String, dynamic>;
+        final resp = await handler.handleRpcForTesting(
+          _openOtherRequest(),
+        ) as Map<String, dynamic>;
 
         expect(resp['success'], isFalse);
         expect(resp['error']['code'], 'permission_denied');
@@ -561,9 +651,9 @@ void main() {
           adapter: adapter,
         );
 
-        final resp =
-            await handler.handleRpcForTesting(_openOtherRequest())
-                as Map<String, dynamic>;
+        final resp = await handler.handleRpcForTesting(
+          _openOtherRequest(),
+        ) as Map<String, dynamic>;
 
         expect(resp['success'], isTrue);
         expect(adapter.lastDomain, 'plugin');
@@ -670,9 +760,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_feedbackReportRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _feedbackReportRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isTrue);
       expect(adapter.executeCalls, 1);
@@ -688,11 +778,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting([
-                {'method': 'feedback.hasReporterEmail', 'payload': {}},
-              ])
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting([
+        {'method': 'feedback.hasReporterEmail', 'payload': {}},
+      ]) as Map<String, dynamic>;
 
       expect(resp['success'], isTrue);
       expect(adapter.executeCalls, 1);
@@ -707,9 +795,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_feedbackSendEmailRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _feedbackSendEmailRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isFalse);
       expect(resp['error']['code'], 'permission_denied');
@@ -725,9 +813,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_openUrlRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _openUrlRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isFalse);
       expect(resp['error']['code'], 'permission_denied');
@@ -742,9 +830,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_openUrlRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _openUrlRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isTrue);
       expect(adapter.executeCalls, 1);
@@ -768,9 +856,9 @@ void main() {
           adapter: adapter,
         );
 
-        final resp =
-            await handler.handleRpcForTesting(_getConnectivityRequest())
-                as Map<String, dynamic>;
+        final resp = await handler.handleRpcForTesting(
+          _getConnectivityRequest(),
+        ) as Map<String, dynamic>;
 
         expect(resp['success'], isTrue);
         expect(adapter.executeCalls, 1);
@@ -791,9 +879,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_getConnectivityRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _getConnectivityRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isTrue);
       expect(adapter.lastDomain, 'app');
@@ -809,9 +897,9 @@ void main() {
         adapter: adapter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_getBookContentRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _getBookContentRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isTrue);
       expect(resp['data'], 'תוכן-הספר');
@@ -834,9 +922,9 @@ void main() {
           rateLimiter: limiter,
         );
 
-        final resp =
-            await handler.handleRpcForTesting(_getBookContentRequest())
-                as Map<String, dynamic>;
+        final resp = await handler.handleRpcForTesting(
+          _getBookContentRequest(),
+        ) as Map<String, dynamic>;
 
         expect(
           resp['success'],
@@ -861,9 +949,9 @@ void main() {
         rateLimiter: limiter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_cancelSearchRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _cancelSearchRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isTrue);
       expect(adapter.executeCalls, 1);
@@ -892,11 +980,9 @@ void main() {
         rateLimiter: limiter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(
-                _cancelSearchRequest(includeExtraKey: true),
-              )
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _cancelSearchRequest(includeExtraKey: true),
+      ) as Map<String, dynamic>;
 
       expect(resp['error']['code'], 'error.rate_limited');
       expect(adapter.executeCalls, 0);
@@ -913,18 +999,16 @@ void main() {
         rateLimiter: limiter,
       );
 
-      final cancelled =
-          await handler.handleRpcForTesting(_cancelNetworkFetchRequest())
-              as Map<String, dynamic>;
+      final cancelled = await handler.handleRpcForTesting(
+        _cancelNetworkFetchRequest(),
+      ) as Map<String, dynamic>;
       expect(cancelled['success'], isTrue);
       expect(adapter.executeCalls, 1);
       expect(limiter.consumeCalls, 0);
 
-      final fakeCancellation =
-          await handler.handleRpcForTesting(
-                _cancelNetworkFetchRequest(includeExtraKey: true),
-              )
-              as Map<String, dynamic>;
+      final fakeCancellation = await handler.handleRpcForTesting(
+        _cancelNetworkFetchRequest(includeExtraKey: true),
+      ) as Map<String, dynamic>;
       expect(fakeCancellation['error']['code'], 'error.rate_limited');
       expect(adapter.executeCalls, 1);
       expect(limiter.consumeCalls, 1);
@@ -943,9 +1027,9 @@ void main() {
         rateLimiter: limiter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting(_getBookContentRequest())
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _getBookContentRequest(),
+      ) as Map<String, dynamic>;
 
       expect(resp['success'], isFalse);
       expect(resp['error']['code'], 'error.rate_limited');
@@ -1005,26 +1089,22 @@ void main() {
     test(
       'קידומת error.invalid_params ו-error.not_found ממופות גם הן',
       () async {
-        final invalid =
-            await buildHandler(
-                  _FakeAdapter(
-                    errorToThrow: Exception(
-                      'error.invalid_params: path required',
-                    ),
-                  ),
-                ).handleRpcForTesting(fsDeleteRequest())
-                as Map;
+        final invalid = await buildHandler(
+          _FakeAdapter(
+            errorToThrow: Exception(
+              'error.invalid_params: path required',
+            ),
+          ),
+        ).handleRpcForTesting(fsDeleteRequest()) as Map;
         expect(invalid['error']['code'], 'error.invalid_params');
 
-        final notFound =
-            await buildHandler(
-                  _FakeAdapter(
-                    errorToThrow: Exception(
-                      'error.not_found: zip file does not exist',
-                    ),
-                  ),
-                ).handleRpcForTesting(fsDeleteRequest())
-                as Map;
+        final notFound = await buildHandler(
+          _FakeAdapter(
+            errorToThrow: Exception(
+              'error.not_found: zip file does not exist',
+            ),
+          ),
+        ).handleRpcForTesting(fsDeleteRequest()) as Map;
         expect(notFound['error']['code'], 'error.not_found');
       },
     );
@@ -1050,17 +1130,15 @@ void main() {
           registry: _StubRegistry(true),
         );
 
-        final resp =
-            await handler.handleRpcForTesting([
-                  {
-                    'method': 'search.query',
-                    'payload': {
-                      'query': 'בדיקה',
-                      '__streamId': 'search_test_1',
-                    },
-                  },
-                ])
-                as Map;
+        final resp = await handler.handleRpcForTesting([
+          {
+            'method': 'search.query',
+            'payload': {
+              'query': 'בדיקה',
+              '__streamId': 'search_test_1',
+            },
+          },
+        ]) as Map;
 
         expect(resp['success'], isFalse);
         expect(resp['error']['code'], 'error.timeout');
@@ -1122,11 +1200,9 @@ void main() {
           registry: _StubRegistry(true),
         );
 
-        final resp =
-            await handler.handleRpcForTesting([
-                  {'method': method, 'payload': const <String, dynamic>{}},
-                ])
-                as Map;
+        final resp = await handler.handleRpcForTesting([
+          {'method': method, 'payload': const <String, dynamic>{}},
+        ]) as Map;
 
         expect(resp['success'], isFalse, reason: method);
         expect(resp['error']['code'], 'permission_denied', reason: method);
@@ -1144,14 +1220,12 @@ void main() {
         registry: _StubRegistry(true),
       );
 
-      final resp =
-          await handler.handleRpcForTesting([
-                {
-                  'method': 'fs.commitUserFileWrite',
-                  'payload': {'writeToken': 'x'},
-                },
-              ])
-              as Map;
+      final resp = await handler.handleRpcForTesting([
+        {
+          'method': 'fs.commitUserFileWrite',
+          'payload': {'writeToken': 'x'},
+        },
+      ]) as Map;
 
       expect(resp['success'], isTrue);
       expect(adapter.lastAction, 'commitUserFileWrite');
@@ -1177,14 +1251,12 @@ void main() {
           registry: _StubRegistry(null),
         );
 
-        final resp =
-            await handler.handleRpcForTesting([
-                  {
-                    'method': 'fs.deleteFile',
-                    'payload': {'path': '/tmp/x'},
-                  },
-                ])
-                as Map;
+        final resp = await handler.handleRpcForTesting([
+          {
+            'method': 'fs.deleteFile',
+            'payload': {'path': '/tmp/x'},
+          },
+        ]) as Map;
 
         expect(resp['success'], isTrue);
         expect(adapter.executeCalls, 1);
@@ -1210,12 +1282,10 @@ void main() {
         },
       );
 
-      final resp =
-          await handler.handleRpcForTesting(
-                _getBookContentRequest(),
-                nonce: 'wrong-nonce',
-              )
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting(
+        _getBookContentRequest(),
+        nonce: 'wrong-nonce',
+      ) as Map<String, dynamic>;
 
       expect(resp['error']['code'], 'error.rate_limited');
       expect(limiter.consumeCalls, 1);
@@ -1251,11 +1321,9 @@ void main() {
         rateLimiter: limiter,
       );
 
-      final resp =
-          await handler.handleRpcForTesting([
-                {'method': 'no.such_method', 'payload': {}},
-              ])
-              as Map<String, dynamic>;
+      final resp = await handler.handleRpcForTesting([
+        {'method': 'no.such_method', 'payload': {}},
+      ]) as Map<String, dynamic>;
 
       expect(resp['error']['code'], 'error.rate_limited');
       expect(limiter.consumeCalls, 1);

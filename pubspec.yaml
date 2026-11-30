@@ -118,7 +118,12 @@ dependencies:
   googleapis_auth: ^2.3.7
   characters: ^1.4.1
   collection: ^1.19.1
-  otzaria_search_engine: 7.5.3
+  # semantic.embed מעל #107 (כולל #104); בינאריים חתומים לפי hash ה-crate.
+  # TODO: לחזור לגרסה רשמית הכוללת Otzaria/otzaria_search_engine#108.
+  otzaria_search_engine:
+    git:
+      url: https://github.com/Otzaria/otzaria_search_engine
+      ref: 7820cd2e7fc83c52d86a788118b0b3fab8d1c56f
   # חוזה הדיווחים מול השרת, משותף עם "עדכוני אוצריא" (Dart טהור).
   otzaria_report_contract:
     path: packages/otzaria_report_contract
