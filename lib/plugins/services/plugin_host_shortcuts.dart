@@ -218,10 +218,8 @@ class PluginHostShortcuts {
       _send(ui.KeyEventType.up, physical, staleLogical);
     }
 
-    // גם modifier יכול להשתחרר בתוך ה-WebView בלי ש-Flutter יראה את השחרור.
-    // הדפדפן מתאים את כל הדגלים לצירוף לפני העברתו, ולכן רישום של modifier
-    // שאינו בצירוף מיושן: הוא עלול לחסום את הקיצור או להפוך Ctrl+Tab לאחור.
-    // modifier שכן בצירוף נשאר לחוץ כדי שה-Repeat וה-KeyUp הבאים שלו תקינים.
+    // modifier ששוחרר ב-WebView עלול להישאר לחוץ ב-Flutter ולשנות את הקיצור.
+    // משאירים לחוצים רק modifiers שנדרשים לצירוף, כדי לשמר Repeat ו-KeyUp.
     for (final (inShortcut, left, right) in [
       (
         shortcut.ctrl,
