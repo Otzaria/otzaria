@@ -368,7 +368,6 @@ class AttachedLibrariesRepository {
     return matching?.length == 1 ? matching!.single : null;
   }
 
-
   /// תיקייה ניתנת להעברה רק כאשר כל חבריה מזוהים וקושרו במקומם.
   static bool canSelectNewFolderLocation(
     AttachedLibraryFolderSelection selected,
@@ -481,10 +480,13 @@ class AttachedLibrariesRepository {
     return AttachedLibraryFolderLocationResult.success(relocated);
   });
 
-  Future<({
-    AttachedLibraryLocationProblem? problem,
-    Map<String, AttachedLibraryProbeResult> probes,
-  })> _checkFolderDestination(
+  Future<
+    ({
+      AttachedLibraryLocationProblem? problem,
+      Map<String, AttachedLibraryProbeResult> probes,
+    })
+  >
+  _checkFolderDestination(
     _FolderLocationSettings saved,
     AttachedLibraryFolderSelection selected,
     String targetPath,
@@ -570,8 +572,7 @@ class AttachedLibrariesRepository {
         return null;
       }
       final rawLibraries = [
-        for (final value in libraries)
-          Map<String, dynamic>.from(value as Map),
+        for (final value in libraries) Map<String, dynamic>.from(value as Map),
       ];
       return (
         libraries: [

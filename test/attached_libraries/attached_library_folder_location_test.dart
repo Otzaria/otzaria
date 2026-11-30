@@ -53,7 +53,9 @@ void main() {
   setUp(() async {
     cache = _FaultCache();
     await Settings.init(cacheProvider: cache);
-    temporary = await Directory.systemTemp.createTemp('attached_folder_location_');
+    temporary = await Directory.systemTemp.createTemp(
+      'attached_folder_location_',
+    );
     portability = AttachedLibraryPortability();
     registry = _Registry();
     probed = [];
@@ -138,7 +140,8 @@ void main() {
   }
 
   List<Map<String, dynamic>> rawLibraries() => [
-    for (final value in jsonDecode(Settings.getValue<String>(_librariesKey)!) as List)
+    for (final value
+        in jsonDecode(Settings.getValue<String>(_librariesKey)!) as List)
       Map<String, dynamic>.from(value as Map),
   ];
 
@@ -186,9 +189,11 @@ void main() {
     expect(selection.libraries, hasLength(2));
     expect(
       selection.libraries.every(
-        (library) => library.status == (move
-            ? AttachedLibraryStatus.unreachable
-            : AttachedLibraryStatus.ok),
+        (library) =>
+            library.status ==
+            (move
+                ? AttachedLibraryStatus.unreachable
+                : AttachedLibraryStatus.ok),
       ),
       isTrue,
     );
@@ -246,7 +251,8 @@ void main() {
       publications++;
       expect(_store.loadFolders(), [input.target]);
       expect(
-        libraries.where((library) => library.folderPath != null)
+        libraries
+            .where((library) => library.folderPath != null)
             .map((library) => library.folderPath),
         everyElement(input.target),
       );
@@ -258,8 +264,10 @@ void main() {
     );
     expect(result.isOk, isTrue, reason: result.problem.toString());
     expect(result.selection!.path, input.target);
-    expect(result.selection!.libraries.map((library) => library.slug),
-        unorderedEquals(['alpha', 'beta']));
+    expect(
+      result.selection!.libraries.map((library) => library.slug),
+      unorderedEquals(['alpha', 'beta']),
+    );
     expect(registry.closed, ['alpha', 'beta']);
     expect(publications, 1);
     expectMoved(input);
@@ -296,12 +304,13 @@ void main() {
     final hidden = File(p.join(input.target, '.hidden.db'))
       ..writeAsStringSync('not a database');
     File(p.join(input.target, 'notes.txt')).writeAsStringSync('unchanged');
-    final nested = Directory(p.join(input.target, 'nested'))
-      ..createSync();
+    final nested = Directory(p.join(input.target, 'nested'))..createSync();
     File(p.join(nested.path, 'foreign.db')).writeAsStringSync('ignored');
     expect(
-      (await repository.selectNewFolderLocation(input.selection, input.target))
-          .isOk,
+      (await repository.selectNewFolderLocation(
+        input.selection,
+        input.target,
+      )).isOk,
       isTrue,
     );
     expectMoved(input);
@@ -310,7 +319,12 @@ void main() {
     expect(probed.any((path) => p.dirname(path) == nested.path), isFalse);
   });
 
-  for (final mismatch in ['missing member', 'extra database', 'different identity', 'changed fingerprint']) {
+  for (final mismatch in [
+    'missing member',
+    'extra database',
+    'different identity',
+    'changed fingerprint',
+  ]) {
     test('בחירת תיקייה נדחית לפני כתיבה: $mismatch', () async {
       final input = await folder();
       final target = p.join(input.target, 'beta.db');
@@ -336,8 +350,10 @@ void main() {
       expect(result.problem, AttachedLibraryLocationProblem.identityMismatch);
       expectOriginal(input);
       expect(cache.pathWrites, 0);
-      expect(Settings.getValue<String>(AttachedLibraryPortability.journalKey),
-          beforeJournal);
+      expect(
+        Settings.getValue<String>(AttachedLibraryPortability.journalKey),
+        beforeJournal,
+      );
       expect(portability.hasPending, isFalse);
     });
   }
@@ -370,8 +386,9 @@ void main() {
 
   test('תיקייה רשומה או תיקיית קובץ אחר אינן יעד פנוי', () async {
     final input = await folder();
-    final unrelated = _store.loadLibrariesOrNull()!
-        .singleWhere((library) => library.slug == 'gamma');
+    final unrelated = _store.loadLibrariesOrNull()!.singleWhere(
+      (library) => library.slug == 'gamma',
+    );
     final occupied = await repository.selectNewFolderLocation(
       input.selection,
       p.dirname(unrelated.path),
@@ -386,7 +403,12 @@ void main() {
     expect(rawLibraries(), input.before);
   });
 
-  for (final unsupported in ['empty', 'copy', 'no fingerprint', 'duplicate slug']) {
+  for (final unsupported in [
+    'empty',
+    'copy',
+    'no fingerprint',
+    'duplicate slug',
+  ]) {
     test('קבוצת תיקייה ללא זהות מלאה אינה נתמכת: $unsupported', () async {
       final input = await folder();
       final originals = input.selection.libraries;
@@ -431,8 +453,10 @@ void main() {
             'path': p.join(input.selection.path, 'third.db'),
           });
         case 'changed identity':
-          entries.firstWhere((entry) => entry['slug'] == 'beta')['addedAt'] =
-              DateTime.utc(2031).toIso8601String();
+          entries.firstWhere(
+            (entry) => entry['slug'] == 'beta',
+          )['addedAt'] = DateTime.utc(2031)
+              .toIso8601String();
       }
       await Settings.setValue(_librariesKey, jsonEncode(entries));
       registry.update(_store.loadLibrariesOrNull()!);
@@ -446,15 +470,25 @@ void main() {
     });
   }
 
-  for (final failure in ['journal before', 'journal after', 'libraries before', 'libraries after', 'folders before', 'folders after', 'flush']) {
+  for (final failure in [
+    'journal before',
+    'journal after',
+    'libraries before',
+    'libraries after',
+    'folders before',
+    'folders after',
+    'flush',
+  ]) {
     test('כשל $failure אינו מפרסם זוג חלקי ומאפשר התאוששות', () async {
       final input = await folder();
       var publications = 0;
       registry.onPublish = (_) {
         publications++;
-        final paths = _store.loadLibrariesOrNull()!
+        final paths = _store
+            .loadLibrariesOrNull()!
             .where((library) => library.folderPath != null)
-            .map((library) => library.folderPath).toSet();
+            .map((library) => library.folderPath)
+            .toSet();
         expect(paths, hasLength(1));
         expect(paths.single, _store.loadFolders().single);
       };
@@ -477,8 +511,12 @@ void main() {
       for (final library in input.selection.libraries) {
         expect(registry.pathFor(BookSource.attached(library.slug)), isNull);
       }
-      expect(registry.libraries.where((library) => library.folderPath != null)
-          .map((library) => library.folderPath), everyElement(input.selection.path));
+      expect(
+        registry.libraries
+            .where((library) => library.folderPath != null)
+            .map((library) => library.folderPath),
+        everyElement(input.selection.path),
+      );
       cache.resetFaults();
       await repository.preparePortablePaths();
       if (failure == 'journal before') {
@@ -505,8 +543,13 @@ void main() {
       throwsStateError,
     );
     expect(_store.loadFolders(), [input.selection.path]);
-    expect(_store.loadLibrariesOrNull()!.where((library) => library.folderPath != null)
-        .map((library) => library.folderPath), everyElement(input.target));
+    expect(
+      _store
+          .loadLibrariesOrNull()!
+          .where((library) => library.folderPath != null)
+          .map((library) => library.folderPath),
+      everyElement(input.target),
+    );
     portability = AttachedLibraryPortability();
     AttachedLibraryPortability.instance = portability;
     final fresh = AttachedLibraryRegistry(idleTimeout: null);
@@ -516,14 +559,20 @@ void main() {
       await repository.preparePortablePaths();
       expectMoved(input);
       await fresh.reset();
-      expect(fresh.pathFor(BookSource.attached('alpha')),
-          p.join(input.target, 'alpha.db'));
+      expect(
+        fresh.pathFor(BookSource.attached('alpha')),
+        p.join(input.target, 'alpha.db'),
+      );
     } finally {
       await fresh.closeAll();
     }
   });
 
-  for (final invalidation in ['deleted target', 'changed target', 'old folder reused']) {
+  for (final invalidation in [
+    'deleted target',
+    'changed target',
+    'old folder reused',
+  ]) {
     test('שחזור מאמת מחדש את כל היעדים: $invalidation', () async {
       final input = await folder();
       cache.failKey = _foldersKey;
@@ -562,7 +611,9 @@ void main() {
     changed['futurePreference'] = {'changed': true};
     await Settings.setValue(_librariesKey, jsonEncode(edited));
     await repository.preparePortablePaths();
-    final current = rawLibraries().singleWhere((entry) => entry['slug'] == 'alpha');
+    final current = rawLibraries().singleWhere(
+      (entry) => entry['slug'] == 'alpha',
+    );
     expect(current['path'], p.join(input.selection.path, 'alpha.db'));
     expect(current['origin'], 'folder:${input.selection.path}');
     expect(current['hidden'], isFalse);
@@ -579,18 +630,25 @@ void main() {
       repository.selectNewFolderLocation(input.selection, input.target),
       throwsStateError,
     );
-    await Settings.setValue(_librariesKey, jsonEncode([
-      for (final entry in rawLibraries())
-        if (entry['slug'] == 'gamma') entry,
-    ]));
+    await Settings.setValue(
+      _librariesKey,
+      jsonEncode([
+        for (final entry in rawLibraries())
+          if (entry['slug'] == 'gamma') entry,
+      ]),
+    );
     await _store.saveFolders([]);
     await repository.preparePortablePaths();
-    expect(_store.loadLibrariesOrNull()!.map((library) => library.slug), ['gamma']);
+    expect(_store.loadLibrariesOrNull()!.map((library) => library.slug), [
+      'gamma',
+    ]);
     expect(_store.loadFolders(), isEmpty);
     expect(portability.hasPending, isFalse);
     expect(
-      (await repository.selectNewFolderLocation(input.selection, input.target))
-          .problem,
+      (await repository.selectNewFolderLocation(
+        input.selection,
+        input.target,
+      )).problem,
       AttachedLibraryLocationProblem.selectionChanged,
     );
   });
@@ -646,31 +704,41 @@ void main() {
     try {
       await started.future;
       final remaining = rawLibraries()
-          .where((entry) => entry['slug'] != 'beta').toList();
+          .where((entry) => entry['slug'] != 'beta')
+          .toList();
       await Settings.setValue(_librariesKey, jsonEncode(remaining));
       registry.update(_store.loadLibrariesOrNull()!);
     } finally {
       if (!release.isCompleted) release.complete();
       await operation;
     }
-    expect((await operation).problem,
-        AttachedLibraryLocationProblem.selectionChanged);
-    expect(_store.loadLibrariesOrNull()!.any((library) => library.slug == 'beta'),
-        isFalse);
+    expect(
+      (await operation).problem,
+      AttachedLibraryLocationProblem.selectionChanged,
+    );
+    expect(
+      _store.loadLibrariesOrNull()!.any((library) => library.slug == 'beta'),
+      isFalse,
+    );
     expect(_store.loadFolders(), [input.selection.path]);
   });
 
   test('בחירה ישנה ופעולת העדפה אינן נופלות על תיקייה חדשה בשם הישן', () async {
     final input = await folder();
     expect(
-      (await repository.selectNewFolderLocation(input.selection, input.target))
-          .isOk,
+      (await repository.selectNewFolderLocation(
+        input.selection,
+        input.target,
+      )).isOk,
       isTrue,
     );
     final newFile = fixture('old', slug: 'replacement');
     await repository.addFolder(p.dirname(newFile));
     await repository.setHidden(input.selection.libraries.first, false);
-    expect(registry.libraryFor('alpha')!.path, p.join(input.target, 'alpha.db'));
+    expect(
+      registry.libraryFor('alpha')!.path,
+      p.join(input.target, 'alpha.db'),
+    );
     expect(registry.libraryFor('alpha')!.hidden, isFalse);
     expect(registry.libraryFor('replacement')!.path, newFile);
     final retried = await repository.selectNewFolderLocation(
@@ -739,9 +807,15 @@ void main() {
     try {
       await started.future;
       expect(_store.loadFolders(), [input.target]);
-      expect(_store.loadLibrariesOrNull()!.where(
-        (library) => library.folderPath != null,
-      ).map((library) => library.folderPath), everyElement(input.target));
+      expect(
+        _store
+            .loadLibrariesOrNull()!
+            .where(
+              (library) => library.folderPath != null,
+            )
+            .map((library) => library.folderPath),
+        everyElement(input.target),
+      );
       expect(publications, 0);
       expect(registry.librariesIfKnown, isNull);
       expect(registry.pathFor(BookSource.attached('alpha')), isNull);
@@ -755,22 +829,25 @@ void main() {
     expectMoved(input);
   });
 
-  test('יומן תיקייה אינו מכניס את נתיב התיקייה לרשימת שורשי האפליקציה', () async {
-    final input = await folder();
-    final appRoot = p.join(temporary.path, 'app-root');
-    await portability.recordMove(null, appRoot);
-    cache.failKey = _foldersKey;
-    await expectLater(
-      repository.selectNewFolderLocation(input.selection, input.target),
-      throwsStateError,
-    );
-    expect(portability.knownRoots, [appRoot]);
-    final newAppRoot = p.join(temporary.path, 'new-app-root');
-    await portability.recordMove(appRoot, newAppRoot);
-    await repository.preparePortablePaths();
-    expectMoved(input);
-    expect(portability.knownRoots, [newAppRoot]);
-  });
+  test(
+    'יומן תיקייה אינו מכניס את נתיב התיקייה לרשימת שורשי האפליקציה',
+    () async {
+      final input = await folder();
+      final appRoot = p.join(temporary.path, 'app-root');
+      await portability.recordMove(null, appRoot);
+      cache.failKey = _foldersKey;
+      await expectLater(
+        repository.selectNewFolderLocation(input.selection, input.target),
+        throwsStateError,
+      );
+      expect(portability.knownRoots, [appRoot]);
+      final newAppRoot = p.join(temporary.path, 'new-app-root');
+      await portability.recordMove(appRoot, newAppRoot);
+      await repository.preparePortablePaths();
+      expectMoved(input);
+      expect(portability.knownRoots, [newAppRoot]);
+    },
+  );
 }
 
 class _Registry extends AttachedLibraryRegistry {

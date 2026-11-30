@@ -163,7 +163,6 @@ class AttachedLibraryPortability {
     _needsPublication = false;
   }
 
-
   /// מפסיק פרסום ופתיחת מסדים עוד לפני סגירת החיבורים לתיקייה הישנה.
   void deferFolderRelocation() {
     if (hasPending) {
