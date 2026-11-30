@@ -32,6 +32,34 @@ int? pdfTopmostVisiblePage(Rect visibleRect, List<Rect> pageRects) {
   return low < pageRects.length ? low + 1 : pageRects.length;
 }
 
+/// העמוד בעל השטח הנראה הגדול ביותר; בשוויון נשארים בעמוד הנוכחי.
+/// עיגון לראש דף נשמר גם כשהדף קצר מהחלון.
+int? pdfDominantVisiblePage(
+  Rect visibleRect,
+  List<Rect> pageRects, {
+  int? currentPage,
+}) {
+  final first = pdfTopmostVisiblePage(visibleRect, pageRects);
+  if (first == null) return null;
+  if (pageRects[first - 1].top >= visibleRect.top - 0.5) return first;
+  var best = first;
+  var bestArea = 0.0;
+  for (
+    var i = first - 1;
+    i < pageRects.length && pageRects[i].top < visibleRect.bottom;
+    i++
+  ) {
+    final visible = pageRects[i].intersect(visibleRect);
+    if (visible.isEmpty) continue;
+    final area = visible.width * visible.height;
+    if (area > bestArea || (area == bestArea && i + 1 == currentPage)) {
+      best = i + 1;
+      bestArea = area;
+    }
+  }
+  return best;
+}
+
 /// מחזיר את עמוד ההתחלה של הספירייד שמכיל את [pageNumber].
 /// עם [coverPage] — עמוד 1 עומד לבדו והזוגות הם (2,3), (4,5);
 /// בלעדיו הזוגות מתחילים מהעמוד הראשון — (1,2), (3,4).
