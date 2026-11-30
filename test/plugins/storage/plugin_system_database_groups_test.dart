@@ -431,18 +431,16 @@ void main() {
     () async {
       await db.createPluginGroup('יעד', ['c']);
       final target = await group('יעד');
-      final repository = PluginRegistryRepository(database: db);
-      final first = PluginSystemBloc(repository: repository);
-      final second = PluginSystemBloc(repository: repository);
-      Future<void> load(PluginSystemBloc bloc) async {
-        final plugins = bloc.stream.firstWhere((s) => s is PluginSystemLoaded);
+      final repository = _PausedReloadRepository(database: db);
+      final first = _ObservedPluginSystemBloc(repository: repository);
+      final second = _ObservedPluginSystemBloc(repository: repository);
+      Future<void> load(_ObservedPluginSystemBloc bloc) async {
+        final pluginsDone = bloc.nextLoadCompleted();
         bloc.add(LoadPlugins());
-        await plugins;
-        final groups = bloc.stream.firstWhere(
-          (s) => s is PluginSystemLoaded && s.groupsLoaded,
-        );
-        bloc.add(const LoadPluginGroups());
-        await groups;
+        await pluginsDone;
+        expect(bloc.state, isA<PluginSystemLoaded>());
+        await bloc.finishGroupReads();
+        expect((bloc.state as PluginSystemLoaded).groupsLoaded, isTrue);
       }
 
       try {
@@ -470,13 +468,34 @@ void main() {
         final reordered = second.stream.firstWhere(
           (s) => s is PluginSystemLoaded && s.plugins.first.pluginId == 'a',
         );
+        final reloadStarted = repository.pauseNextReload();
+        var reloadCompleted = false;
+        final reloadDone = first.nextLoadCompleted().then(
+          (_) => reloadCompleted = true,
+        );
         first.add(const ReorderPluginsRequested(['a', 'c', 'b']));
         final otherReordered = await reordered as PluginSystemLoaded;
+        await reloadStarted;
+        expect(reloadCompleted, isFalse);
         expect(otherReordered.groups, saved.groups);
         expect(otherReordered.plugins.map((p) => p.pluginId), ['a', 'c', 'b']);
+        repository.releaseReload();
+        await reloadDone;
+        expect(reloadCompleted, isTrue);
       } finally {
-        await first.close();
-        await second.close();
+        repository.releaseReload();
+        try {
+          await Future.wait([
+            first.waitForPendingLoad(),
+            second.waitForPendingLoad(),
+          ]);
+          await Future.wait([
+            first.finishGroupReads(),
+            second.finishGroupReads(),
+          ]);
+        } finally {
+          await Future.wait([first.close(), second.close()]);
+        }
       }
     },
   );
@@ -618,4 +637,80 @@ void main() {
       expect(after.map((g) => g.id), [before.single.id, 'empty']);
     },
   );
+}
+
+class _ObservedPluginSystemBloc extends PluginSystemBloc {
+  _ObservedPluginSystemBloc({required super.repository});
+
+  Completer<void>? _nextLoad;
+  final _groupCompletions = Map<PluginSystemEvent, Completer<void>>.identity();
+
+  Future<void> nextLoadCompleted() {
+    if (_nextLoad != null) throw StateError('A plugin load is already pending');
+    final completion = Completer<void>();
+    _nextLoad = completion;
+    return completion.future;
+  }
+
+  Future<void> waitForPendingLoad() =>
+      _nextLoad?.future ?? Future<void>.value();
+
+  Future<void> finishGroupReads() {
+    // A distinct event identifies the barrier after all broadcast group reads.
+    // ignore: prefer_const_constructors
+    final event = LoadPluginGroups();
+    final completion = Completer<void>();
+    _groupCompletions[event] = completion;
+    add(event);
+    return completion.future;
+  }
+
+  @override
+  void onDone(
+    PluginSystemEvent event, [
+    Object? error,
+    StackTrace? stackTrace,
+  ]) {
+    super.onDone(event, error, stackTrace);
+    final completion = event is LoadPlugins
+        ? _nextLoad
+        : _groupCompletions.remove(event);
+    if (event is LoadPlugins) _nextLoad = null;
+    if (completion == null) return;
+    if (error != null) {
+      completion.completeError(error, stackTrace);
+    } else {
+      completion.complete();
+    }
+  }
+}
+
+class _PausedReloadRepository extends PluginRegistryRepository {
+  _PausedReloadRepository({required super.database});
+
+  Completer<void>? _reloadStarted;
+  Completer<void>? _reloadRelease;
+
+  Future<void> pauseNextReload() {
+    final started = Completer<void>();
+    _reloadStarted = started;
+    _reloadRelease = Completer<void>();
+    return started.future;
+  }
+
+  void releaseReload() {
+    final release = _reloadRelease;
+    if (release != null && !release.isCompleted) release.complete();
+  }
+
+  @override
+  Future<List<InstalledPlugin>> getAllPlugins() async {
+    final plugins = await super.getAllPlugins();
+    final started = _reloadStarted;
+    if (started != null && !started.isCompleted) {
+      started.complete();
+      await _reloadRelease!.future;
+    }
+    return plugins;
+  }
 }

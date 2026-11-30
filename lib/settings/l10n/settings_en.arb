@@ -1911,5 +1911,20 @@
   "נבחרו {count} תוספים": "{count} plugins selected",
   "אין תוספים לבחירה": "No plugins to choose from",
   "בקבוצה: {name}": "In group: {name}",
-  "מוסתר מלוח הכלים": "Hidden from the tools panel"
+  "מוסתר מלוח הכלים": "Hidden from the tools panel",
+  "שיתוף שולחן עבודה בקישור": "Share a workspace link",
+  "העתק קישור": "Copy link",
+  "הקישור משתף שמות ספרים ומיקומי קריאה. הוא אינו כולל הערות, חיפושים או הגדרות תצוגה. חלוניות מפוצלות ייפתחו ככרטיסיות נפרדות.": "The link shares book titles and reading locations. It does not include notes, searches, or display settings. Split panes will open as separate tabs.",
+  "שולחן העבודה גדול מדי לקישור. אפשר לשתף עד {count} ספרים ובאורך קישור מוגבל.": "This workspace is too large for a link. You can share up to {count} books, subject to the link length limit.",
+  "אין בשולחן ספרים שניתן לשתף. שיתוף זמין לספרי טקסט ו־PDF מהספרייה הרשמית, בנוסח הראשי.": "There are no shareable books in this workspace. Sharing supports text and PDF books from the official library, using the standard text.",
+  "כרטיסיות שאינן נכללות בקישור: {count}. ספרים אישיים או מצורפים, מהדורות חלופיות ותוכן שאינו ספר רשמי.": "Tabs not included in the link: {count}. Personal or attached books, alternate editions, and content other than official books.",
+  "הוספת שולחן עבודה מקישור": "Add a workspace from a link",
+  "הוסף לשולחנות העבודה": "Add to workspaces",
+  "ייווצר שולחן חדש עם הספרים שנמצאו בספרייה שלך. שולחן העבודה הפעיל יישאר ללא שינוי.": "A new workspace will be created with the books found in your library. Your active workspace will stay as it is.",
+  "הספרייה השתנתה. בדוק שוב את הספרים לפני ההוספה.": "The library has changed. Review the books again before adding them.",
+  "לא ניתן להוסיף את שולחן העבודה כרגע. נסה שוב.": "The workspace could not be added. Please try again.",
+  "{found} מתוך {total} ספרים זמינים להוספה": "{found} of {total} books are available to add",
+  "שורת מקור {line}": "Source line {line}",
+  "לא נמצא בספרייה המותקנת": "Not found in the installed library",
+  "שתף שולחן עבודה בקישור": "Share workspace link"
 }

@@ -18,10 +18,18 @@ import 'package:otzaria/search/models/search_configuration.dart'
 import 'package:otzaria/settings/view/settings_screen.dart' show SettingsTab;
 import 'package:otzaria/tools/tool_query.dart' show ToolQuery;
 import 'package:otzaria/utils/book_link_builder.dart';
+import 'package:otzaria/workspaces/shared_workspace_link.dart';
 
 /// פעולה הנגזרת מקישור `otzaria://...` חיצוני.
 sealed class ExternalUriAction {
   const ExternalUriAction();
+}
+
+/// Shows a recipient preview; parsing a link never creates a workspace.
+class OpenSharedWorkspaceAction extends ExternalUriAction {
+  const OpenSharedWorkspaceAction(this.workspace);
+
+  final SharedWorkspaceLink workspace;
 }
 
 /// פתיחת מסך עליון (ספרייה, הגדרות, חיפוש וכו').
@@ -616,6 +624,11 @@ class ExternalUriRouter {
     final firstLower = segments.first.toLowerCase();
 
     if (segments.length == 1) {
+      if (firstLower == 'workspace') {
+        final workspace = SharedWorkspaceLink.fromUri(uri);
+        return workspace == null ? null : OpenSharedWorkspaceAction(workspace);
+      }
+
       // search?q=<text> מקבל טיפול מיוחד — יוצר לשונית ומפעיל חיפוש.
       if (firstLower == 'search') {
         final rawQuery = queryParameters['q']?.trim();

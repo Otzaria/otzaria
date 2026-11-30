@@ -11,6 +11,7 @@ import 'package:otzaria/core/messages/window_messages.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
+import 'package:otzaria/workspaces/shared_workspace_catalog.dart';
 import 'package:otzaria/workspaces/workspace_repository.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 
@@ -72,11 +73,14 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
   /// האם חלון מוצג אחר עומד על השולחן; null — חלון יחיד, בלי אזהרה.
   final bool Function(String workspaceId)? isOpenInOtherWindow;
 
+  final Future<SharedWorkspaceCatalog> Function() sharedWorkspaceCatalogLoader;
+
   WorkspaceBloc({
     required this._repository,
     this.onWorkspaceTabsChanged,
     this.isOpenInOtherWindow,
     AppWindowKeys? windowKeys,
+    this.sharedWorkspaceCatalogLoader = loadSharedWorkspaceCatalog,
   }) : _windowKeys = windowKeys ?? AppWindowKeys.current,
        super(WorkspaceState.initial()) {
     _remoteChanges = _repository.remoteChanges.listen((_) {
@@ -89,6 +93,8 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
         await _onLoadWorkspaces(event, emit);
       } else if (event is AddWorkspace) {
         await _onAddWorkspace(event, emit);
+      } else if (event is ImportSharedWorkspace) {
+        await _onImportSharedWorkspace(event, emit);
       } else if (event is RemoveWorkspace) {
         await _onRemoveWorkspace(event, emit);
       } else if (event is SwitchToWorkspace) {
@@ -202,6 +208,89 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
     } catch (e) {
       UiSnack.showError(NotesMessages.workspaceSaveFailed, window: _windowKeys);
       emit(state.copyWith(error: 'Failed to add workspace: $e'));
+    }
+  }
+
+  Future<void> _onImportSharedWorkspace(
+    ImportSharedWorkspace event,
+    Emitter<WorkspaceState> emit,
+  ) async {
+    var result = SharedWorkspaceImportResult.failed;
+    final created = <OpenedTab>[];
+    var published = false;
+    try {
+      if (isClosed || emit.isDone) {
+        result = SharedWorkspaceImportResult.cancelled;
+        return;
+      }
+      final catalog = await sharedWorkspaceCatalogLoader();
+      if (isClosed || emit.isDone) {
+        result = SharedWorkspaceImportResult.cancelled;
+        return;
+      }
+      if (!identical(catalog.identity, event.catalogIdentity) ||
+          !catalog.isCurrent) {
+        result = SharedWorkspaceImportResult.catalogChanged;
+        return;
+      }
+      final indices = event.includedBookIndices;
+      var previous = -1;
+      var active = 0;
+      if (indices.isEmpty) {
+        result = SharedWorkspaceImportResult.unavailable;
+        return;
+      }
+      for (final index in indices) {
+        if (index <= previous || index >= event.link.books.length) return;
+        previous = index;
+        final reference = event.link.books[index];
+        final book = catalog.resolve(reference);
+        if (book == null) {
+          result = SharedWorkspaceImportResult.unavailable;
+          return;
+        }
+        if (index <= event.link.activeIndex) active = created.length;
+        created.add(createSharedWorkspaceTab(reference, book));
+      }
+      final workspace = Workspace(
+        name: event.link.name,
+        tabs: created,
+        activeTabIndex: active,
+      );
+      final saved = await _repository.mutateWorkspaces((current) {
+        // The list-store may have queued this write behind another window.
+        if (!catalog.isCurrent || isClosed || emit.isDone) {
+          throw const _SharedWorkspaceImportChanged();
+        }
+        final names = current.map((item) => item.name).toSet();
+        var name = workspace.name;
+        var suffix = 2;
+        while (names.contains(name)) {
+          name = '${workspace.name} (${suffix++})';
+        }
+        return [...current, workspace.copyWith(name: name)];
+      });
+      published = true;
+      if (!isClosed && !emit.isDone) {
+        emit(state.copyWith(workspaces: saved, clearError: true));
+      }
+      result = SharedWorkspaceImportResult.created;
+    } on _SharedWorkspaceImportChanged {
+      result = isClosed || emit.isDone
+          ? SharedWorkspaceImportResult.cancelled
+          : SharedWorkspaceImportResult.catalogChanged;
+    } catch (_) {
+      result = SharedWorkspaceImportResult.failed;
+    } finally {
+      try {
+        if (!published) {
+          for (final tab in created) {
+            tab.dispose();
+          }
+        }
+      } finally {
+        event.onCompleted(result);
+      }
     }
   }
 
@@ -552,4 +641,8 @@ class WorkspaceBloc extends Bloc<WorkspaceEvent, WorkspaceState> {
       event.onCompleted?.call(moved);
     }
   }
+}
+
+class _SharedWorkspaceImportChanged implements Exception {
+  const _SharedWorkspaceImportChanged();
 }

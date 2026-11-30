@@ -8,6 +8,9 @@ import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_event.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
 import 'package:otzaria/workspaces/workspace.dart';
+import 'package:otzaria/workspaces/shared_workspace_capture.dart';
+import 'package:otzaria/workspaces/view/shared_workspace_dialog.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/navigation/bloc/navigation_event.dart';
 import 'package:otzaria/navigation/bloc/navigation_state.dart';
@@ -308,6 +311,15 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                AppIconButton(
+                  key: ValueKey('share-workspace-${workspace.id}'),
+                  tooltip: context.settingsText('שתף שולחן עבודה בקישור'),
+                  icon: const Icon(FluentIcons.share_24_regular),
+                  size: AppIconButtonSize.small,
+                  onPressed: switching
+                      ? null
+                      : () => _shareWorkspace(context, workspace.id),
+                ),
                 if (isActive && workspace.isPinned)
                   IconButton(
                     tooltip: 'שמור את הספרים הפתוחים כעת בשולחן המקובע',
@@ -342,6 +354,36 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
         ],
       ),
     );
+  }
+
+  Future<void> _shareWorkspace(
+    BuildContext context,
+    String workspaceId,
+  ) async {
+    final workspaceBloc = context.read<WorkspaceBloc>();
+    final state = workspaceBloc.state;
+    if (state.isChangingTabs || workspaceBloc.isClosed) return;
+    final index = state.workspaces.indexWhere(
+      (workspace) => workspace.id == workspaceId,
+    );
+    if (index < 0) return;
+    final workspace = state.workspaces[index];
+    final live = context.read<TabsBloc>().state;
+    final active = state.activeWorkspaceId == workspaceId;
+    SharedWorkspaceCapture? capture;
+    try {
+      capture = captureSharedWorkspace(
+        name: workspace.name,
+        tabs: state.tabsOf(workspace, live.tabs),
+        activeTabIndex: active
+            ? live.currentTabIndex
+            : workspace.activeTabIndex,
+        activePane: active ? live.activePaneSide : workspace.activePane,
+      );
+    } on ArgumentError {
+      // The export dialog explains the bounded format without truncating it.
+    }
+    await showSharedWorkspaceExport(context, capture: capture);
   }
 
   Future<void> _deleteWorkspace(
