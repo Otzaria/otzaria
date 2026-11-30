@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of": "2026-11-30 03:51:01 UTC",
+  "as_of": "2026-11-30 03:56:17 UTC",
   "purpose": "Compact current checkpoint. Full history is in recovery-ledger.json; no missing evidence is implied complete.",
   "root_ledger": {
     "branch": "codex/evidence-recovery-20261129-094923",
@@ -2190,5 +2190,31 @@
     "duplicate_check": "Fresh openPR search and6311source/body reviewed byB; no equivalentfolder flow",
     "status": "Assigned implementation; source backed remotely incrementally, peer review thenCI",
     "local_execution_available": false
+  },
+  "validation6378": {
+    "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+    "workflow": 46347408078,
+    "job": 141612906435,
+    "attempt": 1,
+    "total": 49,
+    "original_cases": 35,
+    "new_schema_regressions": 14,
+    "result": "All49passed",
+    "historical_failures_rechecked": {
+      "linux_unique_cases": 269,
+      "windows_cases": 8,
+      "result": "All names matched passing current jobs; no missing or failed blocks and no b.heRef errors",
+      "limit": "Platform case counts separate, not277unique cases"
+    },
+    "source": "Worker A actual current logs and independent name matching",
+    "evidence_commit_prefix": "43e95c14",
+    "evidence_path": "docs/issue-evidence/batch-20261129/worker-a-4991-schema-ci.json"
+  },
+  "cache_formatter_status": {
+    "head": "a5767322968214b834f6066596054d13320d43da",
+    "job": 141619807564,
+    "step": "Check shared catalog fixture formatting",
+    "classification": "Actual format enforcement found required changes; Analyze skipped",
+    "resolution": "Worker A applying formatter-emitted diff; current gate already prints diff, no weakening/newgate needed"
   }
 }
