@@ -241,7 +241,7 @@ class TextBookTab extends OpenedTab {
       'pinpointHighlightSectionIndex': pinpointHighlightSectionIndex,
       'linkSelectedLine': linkSelectedLine,
       'navigationHistory': navigationHistory,
-      if (bookSplitRecovery != null) periMegadimRecoveryKey: bookSplitRecovery,
+      periMegadimRecoveryKey: ?bookSplitRecovery,
     };
     final location = PeriMegadimLocationRegistry.current.normalize(
       original,
@@ -259,16 +259,16 @@ class TextBookTab extends OpenedTab {
                   )
                 : book,
             index: location['initalIndex'] as int,
-            initialReadingAnchor: ReadingAnchor.tryFromJson(
-              location['readingAnchor'],
-            ),
+            initialReadingAnchor: relocated
+                ? ReadingAnchor.tryFromJson(location['readingAnchor'])
+                : initialReadingAnchor,
             searchText: searchText,
             searchOrigin: searchOrigin,
             searchTemplate: searchTemplate,
             highlightText: highlightText,
-            highlightRange: TextHighlightRange.tryFromJson(
-              location['highlightRange'],
-            ),
+            highlightRange: relocated
+                ? TextHighlightRange.tryFromJson(location['highlightRange'])
+                : highlightRange,
             permanentHighlightLine: location['permanentHighlightLine'] as int?,
             searchOptions: searchOptions,
             alternativeWords: alternativeWords,
@@ -276,10 +276,11 @@ class TextBookTab extends OpenedTab {
             searchMode: searchMode,
             searchDistance: searchDistance,
             matchPolicy: matchPolicy,
-            initialSearchResultLines:
-                (location['initialSearchResultLines'] as List?)
-                    ?.whereType<int>()
-                    .toSet(),
+            initialSearchResultLines: relocated
+                ? (location['initialSearchResultLines'] as List?)
+                      ?.whereType<int>()
+                      .toSet()
+                : initialSearchResultLines,
             commentators: commentators,
             openLeftPane: openLeftPane,
             splitedView: splitedView,

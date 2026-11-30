@@ -55,8 +55,9 @@ class PeriMegadimLocationRegistry {
         _CatalogBook.read(database, originals.single['id'] as int),
       );
     }
-    if (metadata.length != 1)
+    if (metadata.length != 1) {
       throw const FormatException('Ambiguous book split');
+    }
     final split = _SplitMap.parse(
       jsonDecode(metadata.single['value'] as String),
     );
@@ -145,8 +146,9 @@ class PeriMegadimLocationRegistry {
     if (saved.sourceId != legacy.id ||
         saved.sourceCount != legacy.count ||
         saved.sourceLineIdsHash != legacy.lineIdsHash ||
-        !legacy.supportsVersion(book.versionTitle))
+        !legacy.supportsVersion(book.versionTitle)) {
       return state;
+    }
     final part = saved.parts.firstWhereOrNull(
       (part) => part.id == book.id && part.title == book.title,
     );
@@ -163,7 +165,7 @@ class PeriMegadimLocationRegistry {
     // unchanged after-image can restore the old cross-part navigation stacks.
     if (const DeepCollectionEquality().equals(
       _location(state, indexKey),
-      recovery!['after'],
+      recovery['after'],
     )) {
       final before = _map(recovery['before']);
       if (before != null) {
@@ -268,20 +270,22 @@ Map<String, dynamic> _project(
           };
   }
   final matches = state['initialSearchResultLines'];
-  if (matches is List)
+  if (matches is List) {
     result['initialSearchResultLines'] = [
       for (final value in matches) ?line(value),
     ];
+  }
   final history = _map(state['navigationHistory']);
-  if (history != null)
+  if (history != null) {
     result['navigationHistory'] = {
       for (final key in ['back', 'forward'])
         key: [
           if (history[key] is List)
             for (final value in history[key] as List) ?anchor(value),
         ],
-      if (anchor(history['at']) case final value?) 'at': value,
+      'at': ?anchor(history['at']),
     };
+  }
   return result;
 }
 

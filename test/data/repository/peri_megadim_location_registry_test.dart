@@ -53,7 +53,7 @@ Map<String, dynamic> _metadata() => {
 
 sqlite.Database _database({bool split = true}) {
   final db = sqlite.sqlite3.openInMemory();
-  addTearDown(db.dispose);
+  addTearDown(db.close);
   db.execute('CREATE TABLE source(id INTEGER PRIMARY KEY,name TEXT)');
   db.execute(
     'CREATE TABLE book(id INTEGER PRIMARY KEY,title TEXT,categoryId INTEGER,totalLines INTEGER,heRef TEXT,sourceId INTEGER)',
