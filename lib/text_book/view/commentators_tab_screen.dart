@@ -291,7 +291,8 @@ CommentatorsVerseStep? computeVerseStep(
 }
 
 /// רוחב חלונית הניווט בכרטיסיית המפרשים.
-const double _kNavPaneWidth = 320;
+final double _kNavPaneWidth =
+    SidePaneSpecs.textCommentatorsTabNav.fixedPaneWidth!;
 
 /// המקום המינימלי לתוכן כדי שחלונית הניווט תידחק ליד התוכן. מתחת לזה היא
 /// נפתחת כ-overlay.

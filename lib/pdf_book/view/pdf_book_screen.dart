@@ -4504,8 +4504,8 @@ class _PdfBookScreenState extends State<PdfBookScreen>
                     minMainContentWidth: _kNavMinMainContentWidth,
                     onClose: () => _setLeftPaneVisibility(false),
                     isResizable: true,
-                    minPaneWidth: 200,
-                    maxPaneWidth: 600,
+                    minPaneWidth: SidePaneSpecs.pdfReaderNav.minPaneWidth,
+                    maxPaneWidth: SidePaneSpecs.pdfReaderNav.maxPaneWidth,
                     autoHandleResponsiveVisibility: false,
                     onLayoutModeChanged: (usesPushLayout) {
                       if (_isChoosingPersonalNotePoint &&

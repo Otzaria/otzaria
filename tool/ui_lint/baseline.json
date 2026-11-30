@@ -279,9 +279,6 @@
       ],
       "lib/work_status/work_status_overlay.dart": [
         {"scope":"WorkStatusOverlay.build","fp":"cf73160c","n":1}
-      ],
-      "packages/otzaria_context_menu/lib/src/menu_keyboard.dart": [
-        {"scope":"_KbHighlightState.build","fp":"12f1a54c","n":1}
       ]
     },
     "UIL-017": {
@@ -545,9 +542,6 @@
       ],
       "lib/widgets/text/rtl_text_field.dart": [
         {"scope":"_RtlTextFieldState._buildMenuItem","fp":"a9c1e30c","n":1}
-      ],
-      "packages/otzaria_context_menu/lib/src/context_menu_rows.dart": [
-        {"scope":"_IconRowButton.build","fp":"a6c1de53","n":1}
       ]
     },
     "UIL-020": {
@@ -799,10 +793,6 @@
       ],
       "lib/workspaces/view/workspace_switcher_dialog.dart": [
         {"scope":"_WorkspaceNameFieldState.build","fp":"d1a84c0b","n":1}
-      ],
-      "packages/otzaria_context_menu/lib/src/context_menu_rows.dart": [
-        {"scope":"_HoverableHighlightedRow.build","fp":"a31bdfaa","n":1},
-        {"scope":"_HoverableHighlightedRow.build","fp":"d6bab6c4","n":1}
       ]
     },
     "UIL-021": {
@@ -1110,9 +1100,6 @@
       ],
       "lib/workspaces/view/workspace_switcher_dialog.dart": [
         {"scope":"_WorkspaceSwitcherDialogState._buildWorkspacePreview","fp":"f9f7b292","n":1}
-      ],
-      "packages/otzaria_context_menu/lib/src/context_menu_rows.dart": [
-        {"scope":"_AppContextMenuColorRow.build","fp":"7bf03073","n":1}
       ]
     },
     "UIL-030": {
@@ -1124,9 +1111,6 @@
       ],
       "lib/tools/view/tools_launcher_panel.dart": [
         {"scope":"_MovePulseState.build","fp":"ce1f078a","n":1}
-      ],
-      "packages/otzaria_context_menu/lib/src/context_menu_rows.dart": [
-        {"scope":"_AppContextMenuPanel.build","fp":"b32ac8f7","n":1}
       ]
     }
   }

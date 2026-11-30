@@ -35,7 +35,7 @@ class _AppContextMenuPanel extends StatelessWidget {
             colorScheme.surfaceContainer,
         elevation:
             menuStyle?.elevation?.resolve(const <WidgetState>{})?.toDouble() ??
-            3,
+            AppMenuVisuals.panelElevation,
         shape:
             menuStyle?.shape?.resolve(const <WidgetState>{}) ??
             RoundedRectangleBorder(borderRadius: presentation.borderRadius),
@@ -83,13 +83,13 @@ class _HoverableHighlightedRow extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final primary = colorScheme.primary;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      padding: AppMenuVisuals.highlightedRowMargin,
       child: InkWell(
         onTap: onTap,
         borderRadius: presentation.borderRadius,
         child: Ink(
           height: metrics.itemHeight,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: AppMenuVisuals.highlightedRowPadding,
           decoration: BoxDecoration(
             border: Border.all(color: primary, width: 1.5),
             borderRadius: presentation.borderRadius,
@@ -192,7 +192,7 @@ class _AppContextMenuColorRow extends StatelessWidget {
                                     ? null
                                     : Icon(
                                         action.icon,
-                                        size: 18,
+                                        size: metrics.iconSize,
                                         color: colorScheme.onSurfaceVariant,
                                       ),
                               ),
@@ -313,7 +313,10 @@ class _IconRowButton extends StatelessWidget {
               Flexible(
                 child: Text(
                   action.label ?? action.tooltip ?? '',
-                  style: TextStyle(fontSize: 11, color: color),
+                  style: TextStyle(
+                    fontSize: AppMenuVisuals.iconRowLabelFontSize,
+                    color: color,
+                  ),
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

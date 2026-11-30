@@ -138,6 +138,8 @@ rules:
     exclude:
       - path: packages/otzaria_context_menu/lib/src/menu_rows.dart
         reason: שקיפויות המצב של פריט התפריט (מושבת, hover, לחיצה) לפי M3, בחבילה שאין לה AppSurfaces
+      - path: packages/otzaria_context_menu/lib/src/menu_keyboard.dart
+        reason: הדגשת הפריט הממוקד בניווט מקלדת (שכבת מצב שקופה, כמו hover), בחבילה שאין לה AppSurfaces
       - path: lib/theme/**
         reason: שכבת הטוקנים
       - path: lib/core/windowing/caption_button_colors.dart

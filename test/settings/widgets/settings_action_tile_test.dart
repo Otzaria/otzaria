@@ -106,7 +106,7 @@ void main() {
       );
     });
 
-    testWidgets('title מוגבל לשתי שורות עם ellipsis', (tester) async {
+    testWidgets('title מוגבל לשורה אחת בחלון רחב, ולשתי שורות בחלון צר (א11)', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -124,7 +124,19 @@ void main() {
       );
       await tester.pump();
 
-      final titleWidget = tester.widget<Text>(
+      var titleWidget = tester.widget<Text>(
+        find.text('כותרת ארוכה מאוד שאמורה לגלוש לשורה שנייה אבל לא תוכל'),
+      );
+      // חלון רחב (800) ובטקסט רגיל: שורה אחת.
+      expect(titleWidget.maxLines, 1);
+      expect(titleWidget.overflow, TextOverflow.ellipsis);
+
+      // חלון צר (מתחת ל-600): עד שתי שורות.
+      tester.view.physicalSize = const Size(500, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pump();
+      titleWidget = tester.widget<Text>(
         find.text('כותרת ארוכה מאוד שאמורה לגלוש לשורה שנייה אבל לא תוכל'),
       );
       expect(titleWidget.maxLines, 2);
