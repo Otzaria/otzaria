@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_inappwebview_windows/flutter_inappwebview_windows.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
@@ -10,10 +11,12 @@ import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:collection';
+
 import 'package:path/path.dart' as p;
 import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -56,7 +59,9 @@ import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/utils/ui/fullscreen_helper.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/plugins/services/plugin_text_reader_registry.dart';
+import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
+import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
 
 /// קוד JS שמעדכן בתוסף את רשימת קיצורי התוכנה שהוא מעביר חזרה.
 @visibleForTesting
@@ -126,17 +131,34 @@ Set<Factory<OneSequenceGestureRecognizer>>? pluginTabWebViewGestureRecognizers({
   };
 }
 
-/// ה-WebView ומעליו מחוון טעינה. רשימת הילדים קבועה, כך שהסתרת המחוון אינה
-/// מחליפה את ההורה של ה-WebView — החלפה כזו הורסת אותו וטוענת מאפס.
+/// ה-WebView ומעליו מחוון טעינה או אפשרות לנסות שוב כשהיצירה מתעכבת.
+/// רשימת הילדים קבועה, כך שהחלפת החיווי אינה הורסת את ה-WebView האיטי.
 @visibleForTesting
-Widget buildPluginTabBody({required Widget webView, required bool loading}) =>
-    Stack(
-      fit: StackFit.passthrough,
-      children: [
-        webView,
-        Visibility(visible: loading, child: const LoadingIndicator()),
-      ],
-    );
+Widget buildPluginTabBody({
+  required Widget webView,
+  required bool loading,
+  VoidCallback? onRetry,
+}) => Stack(
+  fit: StackFit.passthrough,
+  children: [
+    webView,
+    Visibility(
+      visible: loading,
+      child: onRetry == null
+          ? const LoadingIndicator()
+          : OtzariaEmptyState(
+              icon: FluentIcons.hourglass_24_regular,
+              title: 'הפעלת התוסף מתעכבת',
+              message: 'אפשר להמתין להשלמת ההפעלה או לנסות שוב.',
+              action: ActionButton.neutral(
+                text: 'נסה שוב',
+                icon: FluentIcons.arrow_clockwise_24_regular,
+                onPressed: onRetry,
+              ),
+            ),
+    ),
+  ],
+);
 
 class PluginTabPage extends StatefulWidget {
   final InstalledPlugin plugin;
@@ -234,9 +256,12 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
   String? _loadErrorDetails;
   String? _devErrorMessage;
 
-  // כשל יצירה native לא מפעיל אף callback ב-Dart — נשאר רק מסך ריק.
-  // השעון נדרך בבניית ה-WebView ומבוטל ב-onWebViewCreated, כדי לרשום ללוג.
+  // יצירה יכולה להתעכב גם בלי callback של כשל. מציעים ניסיון חוזר בלי
+  // להפסיק את ההמתנה למופע הקיים; completion מאוחר עדיין יכול להצליח.
   Timer? _creationWatchdog;
+
+  bool get _creationDelayed =>
+      webViewController == null && _creationWatchdog?.isActive == false;
 
   // כשל היצירה מגיע מהפלאגין כאירוע גלובלי (אין callback על ה-widget).
   StreamSubscription<WindowsWebViewCreationFailure>? _creationFailureSub;
@@ -479,6 +504,17 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         });
       }
     }
+  }
+
+  void _retryDelayedCreation() {
+    if (!mounted || !_creationDelayed) return;
+    setState(() {
+      // מנתקים callbacks ישנים מיד, גם לפני שהפריים הבא בונה מופע חדש.
+      // _crashGuardArmed יסמן את הניסיון החדש לפני סיום הבעלות של הקודם.
+      _webViewKey = GlobalKey();
+      _crashGuardArmedKey = null;
+      _creationWatchdog = null;
+    });
   }
 
   void _onCreationFailure(WindowsWebViewCreationFailure failure) {
@@ -746,11 +782,13 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       // יצירה ראשונה של WebView2 יכולה לכלול הפעלה קרה של תהליך הדפדפן.
       final timeout = Duration(seconds: Platform.isWindows ? 60 : 20);
       _creationWatchdog = Timer(timeout, () {
+        if (!currentAttempt() || webViewController != null) return;
         logPluginWebViewFailure(
-          'Plugin WebView never created (silent blank)',
+          'Plugin WebView creation delayed',
           'onWebViewCreated did not fire within ${timeout.inSeconds}s',
           details: {'Plugin': widget.plugin.pluginId},
         );
+        setState(() {});
       });
       _creationFailureSub ??= WindowsWebViewCreationFailures.stream.listen(
         _onCreationFailure,
@@ -790,6 +828,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       onShowFileChooser: verifyPluginFileChooser,
       onWebViewCreated: (controller) {
         if (!currentAttempt()) return;
+        final wasDelayed = _creationDelayed;
         _creationWatchdog?.cancel();
         unawaited(_creationFailureSub?.cancel());
         _creationFailureSub = null;
@@ -820,6 +859,8 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
           _finishCrashGuardLoad(crashGuardOwner);
           _loadErrorDetails = lastAttachError;
           if (mounted) setState(() => _hasError = true);
+        } else if (wasDelayed) {
+          setState(() {});
         }
       },
       onDownloadStarting: PluginDownloadHandler.onDownloadStarting,
@@ -1040,6 +1081,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         child: buildPluginTabBody(
           webView: webView,
           loading: _awaitingFirstBoot,
+          onRetry: _creationDelayed ? _retryDelayedCreation : null,
         ),
       ),
     );

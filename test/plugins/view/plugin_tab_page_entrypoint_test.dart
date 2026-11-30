@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_inappwebview_windows/flutter_inappwebview_windows.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
@@ -23,6 +24,7 @@ import 'package:otzaria/plugins/services/plugin_file_server.dart';
 import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/plugins/services/plugin_fonts.dart';
 import 'package:otzaria/plugins/storage/plugin_system_database.dart';
+import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/feedback/loading_indicator.dart';
 import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/services/plugin_webview_runtime.dart';
@@ -191,6 +193,7 @@ InstalledPlugin _plugin() => InstalledPlugin(
 class _FakePlatform extends InAppWebViewPlatform {
   final controller = _FakeController();
   int webViewsCreated = 0;
+  int nativeViewsCreated = 0;
   final views = <PlatformInAppWebViewWidgetCreationParams>[];
 
   @override
@@ -203,7 +206,7 @@ class _FakePlatform extends InAppWebViewPlatform {
   ) {
     webViewsCreated++;
     views.add(params);
-    return _FakeWebView(params);
+    return _FakeWebView(params, () => nativeViewsCreated++);
   }
 }
 
@@ -305,10 +308,20 @@ class _FakeController extends PlatformInAppWebViewController {
 }
 
 class _FakeWebView extends PlatformInAppWebViewWidget {
-  _FakeWebView(super.params) : super.implementation();
+  _FakeWebView(super.params, this.onFirstBuild) : super.implementation();
+  final VoidCallback onFirstBuild;
+  bool _built = false;
 
   @override
-  Widget build(BuildContext context) => const Text('התוסף מוכן');
+  Widget build(BuildContext context) {
+    // InAppWebView constructs a platform configuration on every rebuild, but
+    // its State retains the first platform object and only updates its params.
+    if (!_built) {
+      _built = true;
+      onFirstBuild();
+    }
+    return const Text('התוסף מוכן');
+  }
 
   @override
   void dispose() {}
@@ -474,6 +487,151 @@ Future<void> _reload() =>
 
 void main() {
   setUp(() => Settings.init(cacheProvider: MemorySettingsCache()));
+
+  group('הפעלת תוסף מתעכבת (#5917)', () {
+    final creationTimeout = Duration(seconds: Platform.isWindows ? 60 : 20);
+    final delayed = find.text('הפעלת התוסף מתעכבת');
+    final retry = find.text('נסה שוב');
+
+    testWidgets('מציג ניסיון חוזר בסף הקיים בלי ליצור WebView אחר', (
+      tester,
+    ) async {
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.add(Future.value(true));
+      await _run(tester, io, (platform) async {
+        final webView = tester.element(find.byType(InAppWebView));
+        await tester.pump(creationTimeout - const Duration(milliseconds: 1));
+        expect(delayed, findsNothing);
+        expect(retry, findsNothing);
+        expect(find.byType(LoadingIndicator), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(delayed, findsOneWidget);
+        expect(retry, findsOneWidget);
+        expect(
+          find.text('אפשר להמתין להשלמת ההפעלה או לנסות שוב.'),
+          findsOneWidget,
+        );
+        expect(tester.element(find.byType(InAppWebView)), same(webView));
+        expect(platform.nativeViewsCreated, 1);
+        await tester.pump(creationTimeout);
+        expect(platform.nativeViewsCreated, 1);
+        expect(delayed, findsOneWidget);
+      });
+    });
+
+    testWidgets('יצירה ו-boot מאוחרים מצליחים בלי לחיצה על ניסיון חוזר', (
+      tester,
+    ) async {
+      await _runBoot(tester, (platform) async {
+        final view = platform.views.single;
+        final native = platform.controller;
+        final controller = InAppWebViewController.fromPlatform(
+          platform: native,
+        );
+        await tester.pump(creationTimeout);
+        expect(delayed, findsOneWidget);
+        view.onWebViewCreated!(controller);
+        await tester.pump();
+        expect(delayed, findsNothing);
+        expect(retry, findsNothing);
+        expect(find.byType(LoadingIndicator), findsOneWidget);
+        final boot = await _startBoot(
+          tester,
+          view,
+          native,
+          controller,
+          WebUri('file:///install/path/index.html'),
+        );
+        await tester.runAsync(() async {
+          native.fontLoads.single.complete(
+            CallAsyncJavaScriptResult(value: true),
+          );
+          await boot.done;
+        });
+        await tester.pump();
+        expect(find.byType(LoadingIndicator), findsNothing);
+        expect(native.boots, hasLength(1));
+        expect(platform.nativeViewsCreated, 1);
+      });
+    });
+
+    testWidgets('ניסיון חוזר מנתק callback ישן כבר לפני הפריים הבא', (
+      tester,
+    ) async {
+      await _runBoot(tester, (platform) async {
+        final previous = platform.views.single;
+        final native = platform.controller;
+        final controller = InAppWebViewController.fromPlatform(
+          platform: native,
+        );
+        final host =
+            tester.state(find.byType(PluginTabPage)) as PluginWebViewHost;
+        final url = WebUri('file:///install/path/index.html');
+        await tester.pump(creationTimeout);
+        expect(retry, findsOneWidget);
+        final retryButton = tester.widget<ActionButton>(
+          find.byType(ActionButton),
+        );
+        await tester.tap(retry);
+        // גם לחיצה כפולה לפני ציור לא יוצרת ניסיון נוסף.
+        retryButton.onPressed!();
+        previous.onWebViewCreated!(controller);
+        expect(host.webViewController, isNull);
+        await tester.pump();
+        expect(platform.nativeViewsCreated, 2);
+        expect(delayed, findsNothing);
+        final current = platform.views.last;
+        current.onWebViewCreated!(controller);
+        final boot = await _startBoot(tester, current, native, controller, url);
+        previous.onLoadStart!(controller, url);
+        await tester.runAsync(() async {
+          await (Function.apply(previous.onLoadStop!, [controller, url])
+              as Future<void>);
+          native.fontLoads.single.complete(
+            CallAsyncJavaScriptResult(value: true),
+          );
+          await boot.done;
+        });
+        await tester.pump();
+        expect(host.webViewController, same(controller));
+        expect(native.fontLoads, hasLength(1));
+        expect(native.boots, hasLength(1));
+        expect(find.byType(LoadingIndicator), findsNothing);
+        expect(platform.nativeViewsCreated, 2);
+      });
+    });
+
+    testWidgets('יצירה בזמן מבטלת את ההודעה גם אם ה-boot עדיין ממתין', (
+      tester,
+    ) async {
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.add(Future.value(true));
+      await _run(tester, io, (platform) async {
+        platform.views.single.onWebViewCreated!(
+          InAppWebViewController.fromPlatform(platform: platform.controller),
+        );
+        await tester.pump(creationTimeout * 2);
+        expect(delayed, findsNothing);
+        expect(retry, findsNothing);
+        expect(find.byType(LoadingIndicator), findsOneWidget);
+        expect(platform.nativeViewsCreated, 1);
+      });
+    });
+
+    testWidgets('סגירה לפני הסף מבטלת את ההמתנה בלי לבנות מופע חדש', (
+      tester,
+    ) async {
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.add(Future.value(true));
+      await _run(tester, io, (platform) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(creationTimeout * 2);
+        expect(delayed, findsNothing);
+        expect(platform.nativeViewsCreated, 1);
+        expect(tester.takeException(), isNull);
+      });
+    });
+  });
 
   testWidgets(
     'foreground applies log-only changes across creation and stops listening on disposal',
@@ -933,12 +1091,10 @@ void main() {
       late Future<void> done;
       await tester.runAsync(() async {
         native.fontStarted = Completer<void>();
-        done =
-            Function.apply(view.onLoadStop!, [
-                  controller,
-                  WebUri('file:///install/path/index.html'),
-                ])
-                as Future<void>;
+        done = Function.apply(view.onLoadStop!, [
+          controller,
+          WebUri('file:///install/path/index.html'),
+        ]) as Future<void>;
         await Future.any([native.fontStarted!.future, done]);
       });
       expect(native.fontLoads, isEmpty);
@@ -1029,6 +1185,76 @@ void main() {
     tearDown(() {
       AppPaths.debugOverrideDataRootPath(null);
       PluginCrashGuard.resetForTesting();
+    });
+
+    testWidgets('עיכוב וניסיון חוזר משמרים canary עד סיום מתאים (#5917)', (
+      tester,
+    ) async {
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.add(Future.value(true));
+      await _run(tester, io, (platform) async {
+        io.guardWrites.single.done.complete();
+        await tester.pump();
+        final previous = platform.views.single;
+        final controller = InAppWebViewController.fromPlatform(
+          platform: platform.controller,
+        );
+        await tester.pump(Duration(seconds: Platform.isWindows ? 60 : 20));
+        expect(find.text('הפעלת התוסף מתעכבת'), findsOneWidget);
+        expect(
+          io.guardWrites,
+          hasLength(1),
+          reason: 'עיכוב אינו הצלחה או כשל יצירה מאומת',
+        );
+        await tester.tap(find.text('נסה שוב'));
+        expect(previous.key, isA<GlobalKey>());
+        WindowsWebViewCreationFailures.reportFailure(
+          WindowsWebViewCreationFailure(
+            StateError('late native creation failure'),
+            StackTrace.current,
+            creationKey: previous.key,
+            requestedUrl: 'file:///install/path/index.html',
+          ),
+        );
+        previous.onWebViewCreated!(controller);
+        await tester.pump();
+        expect(io.guardWrites, hasLength(2));
+        expect(
+          platform.nativeViewsCreated,
+          1,
+          reason: 'הניסיון החדש ממתין לשמירת הסימון שלו',
+        );
+        expect(
+          (jsonDecode(io.guardWrites.last.contents) as Map)['blocked'],
+          contains('test.plugin'),
+        );
+        previous.onReceivedError!(
+          controller,
+          WebResourceRequest(
+            url: WebUri('file:///install/path/index.html'),
+            isForMainFrame: true,
+          ),
+          WebResourceError(
+            type: WebResourceErrorType.UNKNOWN,
+            description: 'late error from previous creation',
+          ),
+        );
+        io.guardWrites.last.done.complete();
+        await tester.pump();
+        expect(platform.nativeViewsCreated, 2);
+        platform.views.last.onWebViewCreated!(controller);
+        await tester.pump();
+        expect(
+          io.guardWrites,
+          hasLength(2),
+          reason: 'יצירת controller אינה השלמת boot',
+        );
+        expect(find.byType(InAppWebView), findsOneWidget);
+        expect(
+          (jsonDecode(io.guardWrites.last.contents) as Map)['blocked'],
+          contains('test.plugin'),
+        );
+      }, crashGuard: true);
     });
 
     testWidgets('החלפת טאב עם אותו instanceId אינה מנקה את הסימון החדש', (
