@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 23:52:18 UTC",
+  "recorded_at": "2026-11-30 00:19:14 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -328,9 +328,16 @@
       "finding": "Latest maintainer response on 26 November explicitly says not now to the concrete TOC new-tab/window proposal. Do not implement despite technically defined AddTab/WindowOpener paths."
     },
     "2846": {
-      "status": "candidate_requires_plugin_and_file_open_contract",
+      "status": "externally_owned_no_duplicate_implementation",
       "evidence": "https://github.com/Otzaria/otzaria/issues/2846#issuecomment-6606098203",
-      "finding": "Existing host file picker/openBookFile token permission is not Windows DOCX association routing. Feature needs manifest supported extensions, explicit user handler choice, host-to-plugin open-document event, token reuse, cold/running app routing, and actual plugin implementation; no concrete failure in current path identified."
+      "finding": "Existing host file picker/openBookFile token permission is not Windows DOCX association routing. Feature needs manifest supported extensions, explicit user handler choice, host-to-plugin open-document event, token reuse, cold/running app routing, and actual plugin implementation; no concrete failure in current path identified.",
+      "issue": "https://github.com/Otzaria/otzaria/issues/2846",
+      "assignee": "yom-chadash",
+      "assignedObservedAt": "2026-11-30T00:06:40Z",
+      "ownership": "root confirmed it did not claim and B/C have no task; treat same-account assignment as external",
+      "coverage": "org-wide open numeric PR search0",
+      "research": "Host accepts.otzplugin; Word plugin7333dc2750f7e320421355e89a3c54f3d2365f55 acceptsdataUrl transfers but rejects foreign grants; generic handlers need scoped host-created grants and actual consumer",
+      "implementation": "none"
     },
     "2877": {
       "status": "externally_covered_author_display",
@@ -822,15 +829,19 @@
       "next": "Use existing private diagnostic report with authorized access or exact reproducer; no speculative focus/scroll fix."
     },
     "4346": {
-      "status": "research_external_hebrewbooks_search_provider",
+      "status": "existing_local_provider_full_corpus_coverage_unproven",
       "issue": "https://github.com/Otzaria/otzaria/issues/4346",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4346#issuecomment-6927092522",
       "finding": "Existing provider plugin API can merge external results, but framework alone does not prove requested search across online HebrewBooks exists. Local downloaded folder catalog is a different capability.",
-      "next": "Inspect actual HebrewBooks provider/plugin implementation, permissions, enabled state and remote query contract; do not declare request solved merely by generic provider support."
+      "next": "Avoid duplicate provider; verify installed service/index scope for requested all-books scenario",
+      "providerRepository": "Y-PLONI/HebrewBooksPlugin",
+      "providerHead": "a9e7846312926766775f8a3aea7f7efd31add52d",
+      "verified": "Real external-search provider plus36 request/pagination/snippet tests read statically; localhost8080 search/index service; mixed-host checkbox and PDF opening implemented",
+      "limits": "No installed service/corpus or end-to-end evidence; not a claim to search every online HebrewBooks PDF; no tests executed"
     },
     "4449": {
       "issue": "https://github.com/Otzaria/otzaria/issues/4449",
-      "status": "wip_backed_up_reviews_in_progress_no_pr",
+      "status": "draft_ci_running",
       "assignee": "yom-chadash",
       "claimedAt": "2026-11-29T23:17:19Z",
       "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -841,7 +852,7 @@
       "scope": "Optional bookshelf/spine presentation using the existing library settings and book-card interaction contracts. Existing grid/list defaults, identity, preview/open, selection and keyboard behavior remain.",
       "preflight": "Open and unassigned immediately before the claim. No open app PR with the issue number or exact bookshelf phrase; numeric library#1777 is unrelated.",
       "next": "Observe current-head CI; fix concrete failures and complete required QA before Ready.",
-      "head": "196f91508adc55fcffcce866efc588320e955c82",
+      "head": "96ca9a75397892450dccd40a00d3633b84f9a29e",
       "branch": "codex/wip-4449-library-bookshelf",
       "ownership": {
         "account": "yom-chadash",
@@ -854,6 +865,32 @@
       "reviews": {
         "B": "Panel/catalogs and 3 settings fixtures clean; final3 blank lines removed only.",
         "C": "Production geometry/anchors/RTL, same-browser mode regression,7geometry and17widget cases clean on137ae. No execution."
+      },
+      "tree": "96e025446745e42c2e660d0f6e57f20e08cf2b06",
+      "previousHead": "196f91508adc55fcffcce866efc588320e955c82",
+      "localValidation": {
+        "sdk": "Flutter3.47.9 / Dart3.13.7",
+        "pubGet": "offline --enforce-lockfile passed",
+        "format": "11 feature Dart files,5 changed; exact output committed",
+        "analyze": "flutter analyze --no-pub passed,No issues found,60.8s",
+        "tests": "Not run locally yet; shared native build capacity prioritizesB. No screenshot/manual UI claim.",
+        "directory": "/workspace/scratch/dae21e8d5432/worker-a-live-app",
+        "blobs": {
+          "lib/library/view/grid_items.dart": "a283412ab08f23c49e1197b881d2bfcff002900b",
+          "lib/library/view/library_browser.dart": "e386343e90922bedcd76566f12357d92581b55b6",
+          "test/library/view/library_bookshelf_test.dart": "f27accb6c5d055422e1cd7012615d7ac95c043e5",
+          "test/library/view/library_multi_select_open_test.dart": "6f9c728645a835c73c7de768b35dcfb3b5f6b297",
+          "test/settings/panels/library_settings_panel_test.dart": "35f9e7fc9e65952ed2c99fb969d03035fc383de2"
+        }
+      },
+      "review": "B reviewed all5 local formatter diffs and word-diff: clean, values/callbacks/assertions unchanged",
+      "priorCi": {
+        "qaRun": 46325554841,
+        "qaJob": 141545238574,
+        "reason": "only formatting failed; all5 resulting blob prefixes match local/published formatter",
+        "labelsRun": 46325574810,
+        "labelsJob": 141543452552,
+        "reasonLabels": "bot installation182213465 API rate limit HTTP403 at2026-11-29T23:58:24Z; no blind rerun"
       }
     },
     "4453": {
@@ -1008,11 +1045,19 @@
       "next": "Candidate UI/BLoC diagnostics improvement with DNS/HTTP/invalidJSON distinctions, preserving technical log and target. Pair scope with5938 only if clear common error presentation; no network-bypass or guessed asset URL."
     },
     "4991": {
-      "status": "research_source_split_and_identity_migration",
+      "status": "claimed_source_and_identity_design",
       "issue": "https://github.com/Otzaria/otzaria/issues/4991",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4991",
-      "finding": "Concrete request to split PriMegadim EshelAvraham/MishbetzotZahav into separate books; only maintainer mention, no technical audit. Need inspect exact imported source/book composition rather than presume that current title combines both.",
-      "next": "Map source sections and canonical refs, determine current catalogs/duplicates and migration of bookmarks/link IDs; not skipped for size."
+      "finding": "5 introductory units plus Mishbezot Zahav and Eshel Avraham; exact structural boundaries confirmed",
+      "next": "Read actual export/import/delta/reader contracts before implementing lossless split",
+      "assignee": "yom-chadash",
+      "claimedAt": "2026-11-30T00:08:28Z",
+      "coverage": "open/unassigned and org-wide open numeric PR search0 before claim",
+      "generatorBase": "5e1945856c573989fecde0838367214ef699d98e",
+      "libraryMetadataBlob": "3bf31ea8a3a9cebc86ae4ef74336f648b7774399",
+      "source": "https://www.sefaria.org/api/v2/raw/index/Peri_Megadim_on_Orach_Chayim",
+      "identity": "line IDs are allocated per bookId; naive split changes keys and requires migration contract",
+      "implementation": "none yet"
     },
     "5044": {
       "status": "blocked_webview_creation_stage_and_runtime_evidence",
@@ -6421,10 +6466,10 @@
   "active_4449": {
     "issue": 4449,
     "branch": "codex/wip-4449-library-bookshelf",
-    "head": "137ae394177366fe1762fecd571263627e8de340",
+    "head": "96ca9a75397892450dccd40a00d3633b84f9a29e",
     "baseSupport": "f4bdfd8e353acaed169c5227c33b07343750d637",
-    "tree": "e5b5afbfac02fe69d2b6fa7fb79511676dce7250",
-    "status": "wip_backed_up_reviews_in_progress_no_pr",
+    "tree": "96e025446745e42c2e660d0f6e57f20e08cf2b06",
+    "status": "draft_ci_running",
     "paths": [
       "lib/library/view/grid_items.dart",
       "lib/library/view/library_browser.dart",
@@ -6449,6 +6494,31 @@
     "ownership": {
       "account": "yom-chadash",
       "claimedAt": "2026-11-29T23:17:19Z"
+    },
+    "previousHead": "196f91508adc55fcffcce866efc588320e955c82",
+    "localValidation": {
+      "sdk": "Flutter3.47.9 / Dart3.13.7",
+      "pubGet": "offline --enforce-lockfile passed",
+      "format": "11 feature Dart files,5 changed; exact output committed",
+      "analyze": "flutter analyze --no-pub passed,No issues found,60.8s",
+      "tests": "Not run locally yet; shared native build capacity prioritizesB. No screenshot/manual UI claim.",
+      "directory": "/workspace/scratch/dae21e8d5432/worker-a-live-app",
+      "blobs": {
+        "lib/library/view/grid_items.dart": "a283412ab08f23c49e1197b881d2bfcff002900b",
+        "lib/library/view/library_browser.dart": "e386343e90922bedcd76566f12357d92581b55b6",
+        "test/library/view/library_bookshelf_test.dart": "f27accb6c5d055422e1cd7012615d7ac95c043e5",
+        "test/library/view/library_multi_select_open_test.dart": "6f9c728645a835c73c7de768b35dcfb3b5f6b297",
+        "test/settings/panels/library_settings_panel_test.dart": "35f9e7fc9e65952ed2c99fb969d03035fc383de2"
+      }
+    },
+    "review": "B reviewed all5 local formatter diffs and word-diff: clean, values/callbacks/assertions unchanged",
+    "priorCi": {
+      "qaRun": 46325554841,
+      "qaJob": 141545238574,
+      "reason": "only formatting failed; all5 resulting blob prefixes match local/published formatter",
+      "labelsRun": 46325574810,
+      "labelsJob": 141543452552,
+      "reasonLabels": "bot installation182213465 API rate limit HTTP403 at2026-11-29T23:58:24Z; no blind rerun"
     }
   }
 }
