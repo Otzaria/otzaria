@@ -63,7 +63,8 @@ class _Repository extends AttachedLibrariesRepository {
 
   List<AttachedLibrary> items;
   List<String> folderPaths = [_oldPath];
-  final selections = <({AttachedLibraryFolderSelection selection, String path})>[];
+  final selections =
+      <({AttachedLibraryFolderSelection selection, String path})>[];
   Completer<void>? operation;
   AttachedLibraryLocationProblem? problem;
   Object? failure;
@@ -87,12 +88,14 @@ class _Repository extends AttachedLibrariesRepository {
     }
     items = [
       for (final library in selection.libraries)
-        AttachedLibrary.fromJson({
-          ...library.toJson(),
-          'path': p.join(path, '${library.slug}.db'),
-          'origin': 'folder:$path',
-          'status': AttachedLibraryStatus.ok.name,
-        }..remove('problem')),
+        AttachedLibrary.fromJson(
+          {
+            ...library.toJson(),
+            'path': p.join(path, '${library.slug}.db'),
+            'origin': 'folder:$path',
+            'status': AttachedLibraryStatus.ok.name,
+          }..remove('problem'),
+        ),
     ];
     folderPaths = [path];
     return AttachedLibraryFolderLocationResult.success(
@@ -187,7 +190,9 @@ Future<void> _withPanel(
   final previousPicker = FilePickerPlatform.instance;
   final previousWindow = AppWindowKeys.current;
   final previousCatalog = OfficialAttachedLibraries.catalog;
-  final repository = _Repository(libraries ?? [_library(), _library(slug: 'second')]);
+  final repository = _Repository(
+    libraries ?? [_library(), _library(slug: 'second')],
+  );
   final updates = _QuietUpdates(repository);
   final bloc = AttachedLibrariesBloc(
     addLibraryEvent: (_) {},
@@ -503,7 +508,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(fixture.bloc.state.notice!.isError, isTrue);
         expect(
-          find.text('The selected folder does not contain the same linked databases'),
+          find.text(
+            'The selected folder does not contain the same linked databases',
+          ),
           findsOneWidget,
         );
         expect(fixture.repository.folderPaths, [_oldPath]);
@@ -527,7 +534,9 @@ void main() {
         expect(fixture.bloc.state.isBusy, isFalse);
         expect(fixture.bloc.state.notice!.isError, isTrue);
         expect(
-          find.text('The database folder location could not be updated. Try again'),
+          find.text(
+            'The database folder location could not be updated. Try again',
+          ),
           findsOneWidget,
         );
         expect(find.textContaining('/private/cache/error'), findsNothing);

@@ -199,7 +199,9 @@ class AttachedLibrariesBloc
         isError: !result.isOk,
       );
     } catch (error) {
-      debugPrint('[AttachedLibrariesBloc] folder location change failed: $error');
+      debugPrint(
+        '[AttachedLibrariesBloc] folder location change failed: $error',
+      );
       return _notice(
         SettingsMessages.attachedLibraryFolderLocationFailed,
         isError: true,
