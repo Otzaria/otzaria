@@ -595,6 +595,90 @@ void main() {
     expect(xml, contains(applyTextDisplayProfile(_verse, profile)));
   });
 
+  testWidgets(
+    'native PDF verification preserves the original error and stack',
+    (
+      tester,
+    ) async {
+      final failure = StateError('native output failed');
+      final originalStack = StackTrace.fromString('native PDF stack');
+      Object? caughtError;
+      StackTrace? caughtStack;
+      try {
+        await _settlePrinting<String>(
+          tester,
+          Future<String>.error(failure, originalStack),
+        );
+      } catch (error, stack) {
+        caughtError = error;
+        caughtStack = stack;
+      }
+      expect(caughtError, same(failure));
+      expect(caughtStack.toString(), originalStack.toString());
+    },
+  );
+
+  testWidgets(
+    'PDF verification pumps a queued preview before reading native output',
+    (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      final queued = PrintLayoutQueue.run<void>(
+        () => gate.future,
+        isCancelled: () => false,
+      );
+      var frames = 0;
+      var verifying = false;
+      var releasedDuringVerification = false;
+      void releaseAfterFrames(Duration _) {
+        if (gate.isCompleted) return;
+        if (++frames == 40) {
+          releasedDuringVerification = verifying;
+          gate.complete();
+        } else {
+          WidgetsBinding.instance.addPostFrameCallback(releaseAfterFrames);
+          WidgetsBinding.instance.scheduleFrame();
+        }
+      }
+
+      WidgetsBinding.instance.addPostFrameCallback(releaseAfterFrames);
+      try {
+        final xml = await _exportWord(
+          tester,
+          const TextDisplayProfile(),
+          blocks: const [
+            PrintBlock(kind: PrintBlockKind.text, text: 'בדיקת תור'),
+          ],
+          verifyPdf: (tester) async {
+            verifying = true;
+            final dynamic state = tester.state(find.byType(PrintingScreen));
+            final text = await _settlePrinting(tester, () async {
+              final bytes = await (state.createPdf(
+                PdfPageFormat.a4,
+              ) as Future<Uint8List>);
+              final document = await PdfDocument.openData(bytes);
+              try {
+                return (await document.pages.first.loadText())!.fullText;
+              } finally {
+                await document.dispose();
+              }
+            }());
+            expect(text, contains('בדיקת תור'));
+            expect(releasedDuringVerification, isTrue);
+            verifying = false;
+          },
+        );
+        expect(xml, contains('בדיקת תור'));
+      } finally {
+        if (!gate.isCompleted) gate.complete();
+        await tester.pumpWidget(const SizedBox());
+        await drainPrintingRasterQueue(tester);
+        await queued;
+      }
+    },
+  );
+
   testWidgets('בלוקים מוכנים מחילים החלפת שמות בגוף ובהערה ב-Word', (
     tester,
   ) async {
