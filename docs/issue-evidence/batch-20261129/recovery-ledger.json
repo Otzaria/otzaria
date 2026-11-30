@@ -10765,6 +10765,14 @@
           "claim": "No testpass claimbeforecompletion"
         },
         "review": "A reviewedlongpress/accessibilitydelta clean"
+      },
+      "local_test_progress": {
+        "session": 81767,
+        "source": "WorkerCactualtestoutput",
+        "progress": "10cache/7strip andallTooltipexpectations executed; accessibilitycase failscleanup dueSemanticsHandle lifetime",
+        "correction": "DisposeSemanticsHandle inbodyfinally beforebindinginvariants; preserveassertions",
+        "other_tests": "Title/collapsedcolumn tests continuing",
+        "claim": "No fullpassedrunclaimuntilcleanupfixedandruncomplete"
       }
     },
     {
@@ -20809,111 +20817,54 @@
   },
   "seforim_pr_file_coverage": {
     "repo": "Otzaria/SeforimLibrary",
-    "as_of": "2026-11-29 11:48:46 UTC",
+    "as_of": "2026-11-30 00:43:34 UTC",
     "rows": [
       {
-        "number": 166,
-        "title": "ספריא: קישורים מקבילים בין בית יוסף לשולחן ערוך לפי סימן",
-        "head": "8925afcb0a43f66b7b46bc37b2d54f906ef57406",
-        "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb",
+        "number": 169,
+        "head": "1d22c08003d3cb83de221b258c4eb457d7d2ec27",
         "files": [
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBeitYosefParallelLinks.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaDirectImporter.kt",
-          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBeitYosefParallelImportTest.kt",
-          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBeitYosefParallelLinksTest.kt"
-        ]
-      },
-      {
-        "number": 165,
-        "title": "ספריא: סיווג הפניית בועז לטהרות ו, ז כמראה מקום",
-        "head": "47d4e710953d7c346c2aa26cec8f1b03d3b48d79",
-        "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb",
-        "files": [
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinksImporter.kt",
-          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBoazCrossReferenceTest.kt",
-          "generator/sefariasqlite/src/jvmTest/resources/boaz_tahorot_v41/books.json",
-          "generator/sefariasqlite/src/jvmTest/resources/boaz_tahorot_v41/links4.csv"
-        ]
-      },
-      {
-        "number": 163,
-        "title": "fix(sefaria): סדר מספור התשובות והפסקאות ברדב״ז חלק ה",
-        "head": "e104ba58ae1e1236d78201d30b4e88f866ec8105",
-        "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb",
-        "files": [
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/GeneratedTextInsertion.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReader.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaCharLevelAnchors.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaDirectImporter.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaImportModels.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaInlineAnchors.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaRadbazParagraphNumbers.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaSameTractateRefs.kt",
-          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaRadbazAnchorsTest.kt",
-          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaRadbazParagraphNumbersTest.kt",
-          "generator/sefariasqlite/src/jvmTest/resources/radbaz_volume_5_excerpt.json"
-        ]
-      },
-      {
-        "number": 159,
-        "title": "fix(sefaria): restore Tur commentary anchors and correct seif links",
-        "head": "cf7cc0b164e4936bc7bb473f5e09be3543105899",
-        "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb",
-        "files": [
+          ".github/scripts/export_book_links.py",
+          ".github/scripts/test_book_links_catalogue.py",
+          ".github/scripts/test_build_provenance.py",
           ".github/scripts/test_manual_release_workflow.py",
+          ".github/scripts/validate_build_provenance.py",
+          ".github/workflows/ci.yml",
           ".github/workflows/manual-generate-release.yml",
-          "generator/common/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/common/linker/LinkerInputView.kt",
-          "generator/common/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/common/linker/LinkerInputViewTest.kt",
-          "generator/packaging/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/packaging/DumpLinesTest.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/GenerateLinkerLinks.kt",
+          "RELEASE.md"
+        ],
+        "checked_at": "2026-11-30 00:43:34 UTC"
+      },
+      {
+        "number": 168,
+        "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
+        "files": [
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReader.kt",
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaDirectImporter.kt",
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaImportModels.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaInlineAnchors.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTurSeifLinks.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTurSeifMarkers.kt",
-          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/GenerateLinkerLinksTest.kt",
-          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaInlineAnchorsTest.kt",
-          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaParagraphSchemaTest.kt",
-          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTurInlineAnchorsTest.kt",
-          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTurSeifLinksIntegrationTest.kt",
-          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTurSeifLinksTest.kt",
-          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaTurSeifMarkersTest.kt",
-          "generator/sefariasqlite/src/jvmTest/resources/tur_inline_markers.json"
-        ]
-      },
-      {
-        "number": 158,
-        "title": "יכין: אותיות תפארת ישראל במשנה לפי הדיבור המתחיל",
-        "head": "e3a29b1096b95ebb3d7667c936fec9365899917b",
-        "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb",
-        "files": [
-          "build.gradle.kts",
-          "generator/common/build.gradle.kts",
-          "generator/common/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/common/anchors/BuildDibburAnchorsCli.kt",
-          "generator/common/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/common/anchors/DibburMatchedAnchors.kt",
-          "generator/common/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/common/anchors/DibburMatcher.kt",
-          "generator/common/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/common/anchors/DibburMatchedAnchorsTest.kt"
-        ]
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaMekhiltaTextCorrection.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaVersionsImporter.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaMekhiltaTextCorrectionTest.kt",
+          "generator/sefariasqlite/src/jvmTest/resources/mekhilta-5272/README.md",
+          "generator/sefariasqlite/src/jvmTest/resources/mekhilta-5272/paragraph-14-23.html",
+          "generator/sefariasqlite/src/jvmTest/resources/mekhilta-5272/schema.json"
+        ],
+        "checked_at": "2026-11-30 00:43:34 UTC"
       },
       {
         "number": 105,
-        "title": "seedCollectiveTitles: שם המפרש כישות לספרים שאינם מספריא (Otzaria/otzaria#2704)",
         "head": "42742045e35984296d9166f8b07a42124dedb051",
-        "baseSha": "7caabb6f06c014d05edcdd080ef494d8d3ba26ee",
         "files": [
           "build.gradle.kts",
           "generator/sefariasqlite/build.gradle.kts",
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SeedCollectiveTitlesPostProcess.kt",
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/ValidateForDbInputs.kt",
           "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SeedCollectiveTitlesTest.kt"
-        ]
+        ],
+        "checked_at": "2026-11-30 00:43:34 UTC"
       },
       {
         "number": 100,
-        "title": "ספריא: מקום פרסום עברי ושנת פרסום עברית מדויקת",
         "head": "7f92744edb9a9cbc6e1740612d1b89654bb7c9ee",
-        "baseSha": "ea976b82cf7f9be41d1df68a0c14a050cc0085ec",
         "files": [
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReader.kt",
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaDirectImporter.kt",
@@ -20921,18 +20872,8 @@
           "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaImportModels.kt",
           "generator/sefariasqlite/src/jvmMain/resources/pub_dates_he.tsv",
           "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReaderTest.kt"
-        ]
-      },
-      {
-        "number": 167,
-        "title": "ספריא: עיגון רמב״ן שבת קמא: ב לטווח הגמרא הנכון",
-        "head": "6e30e85c42c9d6d55a0221952ea0fb523f73414a",
-        "baseSha": "2a279cc21e945e0d41f2978cecb90b8c746478eb",
-        "files": [
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinkSourceCorrections.kt",
-          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinksImporter.kt",
-          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaLinkSourceCorrectionsTest.kt"
-        ]
+        ],
+        "checked_at": "2026-11-30 00:43:34 UTC"
       }
     ],
     "errors": []
@@ -27921,6 +27862,16 @@
         "head": "1d22c08003d3cb83de221b258c4eb457d7d2ec27"
       }
     ],
-    "method": "Complete4openPRfilelists, notmergetree/runtime"
+    "method": "Complete4openPRfilelists, notmergetree/runtime",
+    "new_connection": {
+      "path": "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/GenerateSefariaSqlite.kt",
+      "checked_at": "2026-11-30 00:43:34 UTC",
+      "overlaps": [],
+      "candidate_new_files": [
+        "SefariaPeriMegadimSplit.kt",
+        "SefariaPeriMegadimSplitTest.kt"
+      ],
+      "new_name_collisions": []
+    }
   }
 }
