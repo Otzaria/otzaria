@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of": "2026-11-30 05:03:51 UTC",
+  "as_of": "2026-11-30 05:09:16 UTC",
   "purpose": "Compact current checkpoint. Full history is in recovery-ledger.json; no missing evidence is implied complete.",
   "root_ledger": {
     "branch": "codex/evidence-recovery-20261129-094923",
@@ -9,16 +9,16 @@
   },
   "counts": {
     "managed": 83,
-    "open_ready": 53,
-    "open_draft": 11,
+    "open_ready": 55,
+    "open_draft": 9,
     "merged": 12,
     "manual_apply_closed": 3,
     "closed_without_integration": 4
   },
   "active": {
-    "worker_a": "Monitor final6378/6381CI with formatter proven; implement scoped6014 candidate in updater with explicit local-test limitation",
-    "worker_b": "6385/6158folder published Draft with59unrun cases; monitor firstCI and finish peer review support",
-    "worker_c": "Finalize2737source reviews and live overlaps;67prepared unrun cases; publishDraft when ready"
+    "worker_a": "6378 and6381 Ready after all current-head CI; repair updater358 Analyze and widget failures, local AGENTS gate remains",
+    "worker_b": "6385/71b actual59 cases+Analyze+QA passed, await fullCI;6388/de166 actual formatter+30 existing cases+fullCI pending; peer-review358",
+    "worker_c": "6387/0b8 reviewed exactCIformatter patch+Analyze fixes, actual69cases/currentCI pending; peer-review358"
   },
   "drafts": [
     {
@@ -129,144 +129,6 @@
     },
     {
       "repo": "Otzaria/otzaria",
-      "number": 6378,
-      "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
-      "url": "https://github.com/Otzaria/otzaria/pull/6378",
-      "latest_ci": {
-        "as_of": "2026-11-30 04:26:52 UTC",
-        "n": 6378,
-        "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
-        "draft": true,
-        "total": 14,
-        "counts": {
-          "in_progress": 5,
-          "success": 8,
-          "queued": 1
-        },
-        "remaining": [
-          {
-            "id": 46351464351,
-            "name": "Installed plugin resource scenario",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46351464320,
-            "name": "Windows WebView2 Smoke",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46351464252,
-            "name": "Performance probe tools",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46351464235,
-            "name": "Installed plugin resource scenario (Linux WPE)",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46351464187,
-            "name": "Flutter Tests",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46351464184,
-            "name": "Apple native smoke (WebView and installed PDF)",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1
-          }
-        ]
-      },
-      "gate": [
-        "Current02b5 CI verification"
-      ]
-    },
-    {
-      "repo": "Otzaria/otzaria",
-      "number": 6381,
-      "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
-      "url": "https://github.com/Otzaria/otzaria/pull/6381",
-      "latest_ci": {
-        "as_of": "2026-11-30 04:26:52 UTC",
-        "n": 6381,
-        "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
-        "draft": true,
-        "total": 13,
-        "counts": {
-          "success": 8,
-          "in_progress": 4,
-          "queued": 1
-        },
-        "remaining": [
-          {
-            "id": 46351459326,
-            "name": "Flutter Tests",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46351459177,
-            "name": "Installed plugin resource scenario (Linux WPE)",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46351459121,
-            "name": "Apple native smoke (WebView and installed PDF)",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46351459113,
-            "name": "Installed plugin resource scenario",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46351459091,
-            "name": "Performance probe tools",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          }
-        ]
-      },
-      "gate": {
-        "comment": 7267967565,
-        "url": "https://github.com/Otzaria/otzaria/pull/6381#issuecomment-7267967565",
-        "requirements": [
-          "New-head lint fix",
-          "Actual Flutter3.47.9 formatter on changed fixture",
-          "Full current CI"
-        ],
-        "formatter_gap": "Existing Flutter formatter onlycoverscontextmenu package; Reporting QA nottriggered forfixture path",
-        "browser_attempt": "No originating connectedbrowser; no workflowdispatch performed",
-        "next": "Add permanent bounded format enforcement forcachefixture in existingFlutter Analyze afterpeerreview",
-        "workflow_overlap": {
-          "pr": 5740,
-          "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
-          "file": ".github/workflows/flutter_tests.yml",
-          "hunk_review": "Worker A pending"
-        }
-      }
-    },
-    {
-      "repo": "Otzaria/otzaria",
       "number": 6385,
       "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
       "url": "https://github.com/Otzaria/otzaria/pull/6385",
@@ -362,7 +224,7 @@
     {
       "repo": "Otzaria/otzaria",
       "number": 6387,
-      "head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+      "head": "0b8ff934823732f1db0de361b1ada2aead849282",
       "url": "https://github.com/Otzaria/otzaria/pull/6387",
       "gate": [
         "Current-head first CI and actual69cases; QA verification"
@@ -384,7 +246,7 @@
     {
       "repo": "Otzaria/otzaria",
       "number": 6388,
-      "head": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
+      "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
       "url": "https://github.com/Otzaria/otzaria/pull/6388",
       "gate": [
         "Add already-reviewed generalformatter support11d preservingfixture",
@@ -1079,11 +941,11 @@
     }
   },
   "next": [
-    "Repair6378 partial-schema initialization and validate final head",
-    "Monitor6380/6381 actual cases and final CI",
-    "Complete6359Apple then Ready if unchanged and gate satisfied",
-    "Preserve/reimplement2737 remote source honestly; no local execution available",
-    "Continue unassigned issue pipeline using existing research and fresh ownership/duplicate checks"
+    "Repair updater358 CI without claiming local validation; keep local AGENTS gate explicit",
+    "Verify6385/71b full currentCI then Ready if clear",
+    "Verify6387/0b8 69 cases+formatter+fullCI",
+    "Verify6388/de166 formatter+30cases+fullCI",
+    "Preserve five explicit app review holds"
   ],
   "latest_targeted_ci": [
     {
@@ -1210,870 +1072,749 @@
     {
       "repo": "Otzaria/otzaria",
       "number": 6225,
-      "title": "פתיחת ספרים: העדפה לכרטיסייה חדשה עם מקום עצמאי (#6182)",
       "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
+      "url": "https://github.com/Otzaria/otzaria/pull/6225",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6225"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6224,
-      "title": "איתור מקורות: שמירת חלק קבוע בין חיפושים (#3197)",
       "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
+      "url": "https://github.com/Otzaria/otzaria/pull/6224",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6224"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6223,
-      "title": "מפרשים: בחירה בלעדית וניווט למפרש הבא (#6183)",
       "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
+      "url": "https://github.com/Otzaria/otzaria/pull/6223",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6223"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6222,
-      "title": "חיפוש: עדכון אינדקס מתוך אזהרת שינוי תוכן (#6157)",
       "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
+      "url": "https://github.com/Otzaria/otzaria/pull/6222",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6222"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6221,
-      "title": "קורא PDF: מעבר להתאמה הבאה ב־Enter בשדה החיפוש (#5478)",
       "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
+      "url": "https://github.com/Otzaria/otzaria/pull/6221",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6221"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6220,
-      "title": "מפרשים: ברירת מחדל לפתיחת החלונית לכל ספר (#5400)",
       "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
+      "url": "https://github.com/Otzaria/otzaria/pull/6220",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6220"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6217,
-      "title": "מתקין הספרייה: ניקוי תיקיות חילוץ לאחר כשל (#5619)",
       "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
+      "url": "https://github.com/Otzaria/otzaria/pull/6217",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6217"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6216,
-      "title": "חיפוש מתקדם: הסבר לחיפוש צורות ניקוד (#4904)",
       "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
+      "url": "https://github.com/Otzaria/otzaria/pull/6216",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6216"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6215,
-      "title": "ניווט: ברירות מחדל נפרדות לספרי טקסט ולקובצי PDF",
       "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
+      "url": "https://github.com/Otzaria/otzaria/pull/6215",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6215"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6214,
-      "title": "קורא הטקסט: קיבוץ קישורים לפי בסיס, מובאות וקישורים נוספים (#6029)",
       "head": "605f38b8c0830856e5570d38befe51080d4e2049",
+      "url": "https://github.com/Otzaria/otzaria/pull/6214",
       "state": "closed",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6214"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6213,
-      "title": "קורא הטקסט: הצגת מקור פעם אחת בתפריט הקישורים (#6076)",
       "head": "4786f5600a7414044240471323ddc5e46fb99413",
+      "url": "https://github.com/Otzaria/otzaria/pull/6213",
       "state": "closed",
       "draft": false,
-      "merged": true,
-      "url": "https://github.com/Otzaria/otzaria/pull/6213"
+      "merged": true
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6212,
-      "title": "ספרים אישיים: פתיחת קובץ המקור ביישום ברירת המחדל (#3826)",
       "head": "110befba42b58814127caf681cb4acea1f7b2f93",
+      "url": "https://github.com/Otzaria/otzaria/pull/6212",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6212"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6211,
-      "title": "מפרשים: אפשרות לבטל פתיחת כרטיסייה בלחיצה כפולה (#1301)",
       "head": "89aa3a0252c8f9939dfffbfbd6c63fc4702d6968",
+      "url": "https://github.com/Otzaria/otzaria/pull/6211",
       "state": "closed",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6211"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6210,
-      "title": "קורא הטקסט: איתור מראה מקום מתוך הבחירה",
       "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
+      "url": "https://github.com/Otzaria/otzaria/pull/6210",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6210"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6209,
-      "title": "ספרים אישיים: פעולת רענון בתפריט הקורא (#1535)",
       "head": "524633126ccbfa7d676ddc8bed16d0533829e1f2",
+      "url": "https://github.com/Otzaria/otzaria/pull/6209",
       "state": "closed",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6209"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6208,
-      "title": "תיקון: ברירות מחדל נפרדות לחיפוש בספר ולחיפוש הכללי",
       "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
+      "url": "https://github.com/Otzaria/otzaria/pull/6208",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6208"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6207,
-      "title": "חיפוש חכם: הצגת תיקיות המודל והנתונים ופתיחתן (#6031)",
       "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
+      "url": "https://github.com/Otzaria/otzaria/pull/6207",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6207"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6206,
-      "title": "כלים: מיון א–ב עם שימור הסדר האישי (#6154)",
       "head": "1558233123956849c388b673dc31852a1596ef53",
+      "url": "https://github.com/Otzaria/otzaria/pull/6206",
       "state": "closed",
       "draft": false,
-      "merged": true,
-      "url": "https://github.com/Otzaria/otzaria/pull/6206"
+      "merged": true
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6205,
-      "title": "הוספת קיצור לחזרה לכרטיסייה האחרונה שנצפתה (#3918)",
       "head": "63e47b5da148eba210c58f10a91e93794de61908",
+      "url": "https://github.com/Otzaria/otzaria/pull/6205",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6205"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6204,
-      "title": "העתקה: כותרת בלבד וסוגריים סביב המיקום",
       "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
+      "url": "https://github.com/Otzaria/otzaria/pull/6204",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6204"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6203,
-      "title": "כלים: הצגת תיאור התוסף בריחוף ממושך",
       "head": "e0020808aa4d36c18b3cc549ce60b35583cae3d6",
+      "url": "https://github.com/Otzaria/otzaria/pull/6203",
       "state": "closed",
       "draft": false,
-      "merged": true,
-      "url": "https://github.com/Otzaria/otzaria/pull/6203"
+      "merged": true
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6202,
-      "title": "פתיחת קישור: בחירת שורת היעד בקורא ובטקסט חלופי (#6097)",
       "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
+      "url": "https://github.com/Otzaria/otzaria/pull/6202",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6202"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6201,
-      "title": "הערות אישיות: מניעת שינוי עיצוב מקיצורי מקלדת במצב תצוגה (#6108)",
       "head": "a977a0cf4a094e98d61b509420f36afe198f11a1",
+      "url": "https://github.com/Otzaria/otzaria/pull/6201",
       "state": "closed",
       "draft": false,
-      "merged": true,
-      "url": "https://github.com/Otzaria/otzaria/pull/6201"
+      "merged": true
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6200,
-      "title": "מסדים ניידים: שחזור קישורים לאחר החלפת אות הכונן (#6158)",
       "head": "f15d1098cb39c45b4b4c9b47f26ef7b381ebe927",
+      "url": "https://github.com/Otzaria/otzaria/pull/6200",
       "state": "closed",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6200"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6199,
-      "title": "תיקון #6145 — גלילת תוספים במגע גם ב-Windows, סידור בלחיצה ארוכה",
       "head": "815210c12f7012efe7a1e7e1a9824cf6eaee1bcb",
+      "url": "https://github.com/Otzaria/otzaria/pull/6199",
       "state": "closed",
       "draft": false,
-      "merged": true,
-      "url": "https://github.com/Otzaria/otzaria/pull/6199"
+      "merged": true
     },
     {
       "repo": "Otzaria/otzaria-library",
       "number": 1690,
-      "title": "בבא בתרא: תיאור קצר מאושר במקום המשך לא שלם",
       "head": "0e8e6404fa553c1169cf81135e6d54e13daea10f",
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1690",
       "state": "closed",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria-library/pull/1690"
+      "merged": false
     },
     {
       "repo": "Otzaria/flutter-quill",
       "number": 1,
-      "title": "תיקון קיצורי מקלדת שמשנים עורך לקריאה בלבד (#6108)",
       "head": "de9bf2658dddd5bea63f895d6cab3691323a0c9f",
+      "url": "https://github.com/Otzaria/flutter-quill/pull/1",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/flutter-quill/pull/1"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6243,
-      "title": "שמירת בחירת טקסט בעת מעבר בין כרטיסיות",
       "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
+      "url": "https://github.com/Otzaria/otzaria/pull/6243",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6243"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6244,
-      "title": "ספרייה: פתיחת טיוטת דיווח על ספר או על הספרייה (#4891)",
       "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
+      "url": "https://github.com/Otzaria/otzaria/pull/6244",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6244"
+      "merged": false
     },
     {
       "repo": "Otzaria/SeforimLibrary",
       "number": 163,
-      "title": "fix(sefaria): סדר מספור התשובות והפסקאות ברדב״ז חלק ה",
       "head": "0e80f5397077b77fc541b70d09750c6adccd6fd3",
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/163",
       "state": "closed",
       "draft": false,
-      "merged": true,
-      "url": "https://github.com/Otzaria/SeforimLibrary/pull/163"
+      "merged": true
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6249,
-      "title": "בדיקות צורת הדף: השלמת אתחול המסד לפני סיום הבדיקה",
       "head": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
+      "url": "https://github.com/Otzaria/otzaria/pull/6249",
       "state": "closed",
       "draft": false,
-      "merged": true,
-      "url": "https://github.com/Otzaria/otzaria/pull/6249"
+      "merged": true
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6250,
-      "title": "קישור לטקסט מסומן: הדגשת כל טווח הבחירה (#6173)",
       "head": "004d15053b4f13ea9cf83c6474acc3c36175dc25",
+      "url": "https://github.com/Otzaria/otzaria/pull/6250",
       "state": "closed",
       "draft": false,
-      "merged": true,
-      "url": "https://github.com/Otzaria/otzaria/pull/6250"
+      "merged": true
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6251,
-      "title": "איתור וחיפוש: דיווח מתוך השאילתה ועזרה בתחביר (#6162, סעיפים 3/7)",
       "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+      "url": "https://github.com/Otzaria/otzaria/pull/6251",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6251"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6254,
-      "title": "הגדרות: הסבר על אחסון האינדקס לספרים אישיים (#6129)",
       "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
+      "url": "https://github.com/Otzaria/otzaria/pull/6254",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6254"
+      "merged": false
     },
     {
       "repo": "Otzaria/SeforimLibrary",
       "number": 164,
-      "title": "fix(announce): השמעת ספרים חדשים לפני ספרים שהשתנו",
       "head": "34bcc730dca99624690125153f401d723cd97530",
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/164",
       "state": "closed",
       "draft": false,
-      "merged": true,
-      "url": "https://github.com/Otzaria/SeforimLibrary/pull/164"
+      "merged": true
     },
     {
       "repo": "Otzaria/otzaria-library",
       "number": 1704,
-      "title": "תיקון סמני ההערות במאמר דבר תורה",
       "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1704",
       "state": "closed",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria-library/pull/1704"
+      "merged": false
     },
     {
       "repo": "Otzaria/SeforimLibrary",
       "number": 166,
-      "title": "ספריא: קישורים מקבילים בין בית יוסף לשולחן ערוך לפי סימן",
       "head": "f69551a4bd9aecffe460a7fc03038d9a9cb433c8",
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/166",
       "state": "closed",
       "draft": false,
-      "merged": true,
-      "url": "https://github.com/Otzaria/SeforimLibrary/pull/166"
+      "merged": true
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6259,
-      "title": "חיפוש: הצגת הפרשה לפי ספר התוצאה ומיקום המקטע (#6027)",
       "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
+      "url": "https://github.com/Otzaria/otzaria/pull/6259",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6259"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6265,
-      "title": "מסדים ניידים: העברת נתיבים לאחר החשיפה עם התאוששות עמידה",
       "head": "1d747e90904a918ba559cdf8a30146643616c206",
+      "url": "https://github.com/Otzaria/otzaria/pull/6265",
       "state": "closed",
       "draft": false,
-      "merged": true,
-      "url": "https://github.com/Otzaria/otzaria/pull/6265"
+      "merged": true
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6268,
-      "title": "קורא הטקסט: הצגת קישורי כל הקטע בבחירת כותרת",
       "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+      "url": "https://github.com/Otzaria/otzaria/pull/6268",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6268"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria-library",
       "number": 1705,
-      "title": "דרשות ודרושים: תיאור המדף לפי הנוסח שאישר העורך",
       "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1705",
       "state": "closed",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria-library/pull/1705"
+      "merged": false
     },
     {
       "repo": "Otzaria/SeforimLibrary",
       "number": 167,
-      "title": "ספריא: עיגון רמב״ן שבת קמא: ב לטווח הגמרא הנכון",
       "head": "932fa60da9cb5988602be7d72226b9a070ac050f",
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/167",
       "state": "closed",
       "draft": false,
-      "merged": true,
-      "url": "https://github.com/Otzaria/SeforimLibrary/pull/167"
+      "merged": true
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6273,
-      "title": "מפרשים מתחת: מעבר למפרש שנבחר בתפריט הפסקה (#1172)",
       "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
+      "url": "https://github.com/Otzaria/otzaria/pull/6273",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6273"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6278,
-      "title": "מסדים ניידים: שחזור שורש זמני וסנכרון מפרט התוספים (#6158)",
       "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
+      "url": "https://github.com/Otzaria/otzaria/pull/6278",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6278"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria-library",
       "number": 1707,
-      "title": "תיאורי מסכתות: החלת התקציר המאושר במשנה על בבלי, ירושלמי ותוספתא (#5826)",
       "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1707",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria-library/pull/1707"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria-library",
       "number": 1716,
-      "title": "קטלוג: העברת פירושי ראב״ד וחפץ חיים לתיקיית ספרא (#6235)",
       "head": "58d569ab9a2897c966829ee7047d499c0a762804",
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1716",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria-library/pull/1716",
-      "owner": "worker_a"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria-library",
       "number": 1722,
-      "title": "קרדיט: סדר שמות ההקלדה במסעי היר״ח ומאמריו (#5760)",
       "head": "4285952891425a561c02e55710205e860bd786a2",
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1722",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria-library/pull/1722",
-      "owner": "worker_c"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6290,
-      "title": "תיקוני CI משותפים: נתיבי חתימה ב־Windows, חוזי שחרור וניקוי משאבים",
       "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
+      "url": "https://github.com/Otzaria/otzaria/pull/6290",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6290",
-      "owner": "worker_c"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6296,
-      "title": "קישור סמני סעיפים לבסיס מוצהר בשני קוראי הטקסט (#6011)",
       "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+      "url": "https://github.com/Otzaria/otzaria/pull/6296",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6296",
-      "owner": "worker_b"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6298,
-      "title": "התקנת ספרייה: הצגת שגיאה גלויה בדיאלוג קצר (#5938)",
       "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
+      "url": "https://github.com/Otzaria/otzaria/pull/6298",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6298",
-      "owner": "worker_a"
+      "merged": false
     },
     {
       "repo": "Otzaria/SeforimLibrary",
       "number": 168,
-      "title": "מכילתא דרשב״י: תיקון האות המאומתת תוך שימור מזהים וקישורים (#5272)",
       "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/168",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/SeforimLibrary/pull/168",
-      "owner": "worker_a"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6304,
-      "title": "מפרשים: דלג למקום ומיון הבחירה לפי דורות",
       "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+      "url": "https://github.com/Otzaria/otzaria/pull/6304",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6304",
-      "owner": "worker_c"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6310,
-      "title": "היסטוריה: רענון כותרות לרשומות ישנות עם מספר שורה",
       "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+      "url": "https://github.com/Otzaria/otzaria/pull/6310",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6310",
-      "owner": "worker_a"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6311,
-      "title": "ספריות מצורפות: בחירת מיקום חדש למסד מקושר תוך שימור זהות (#6158)",
       "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+      "url": "https://github.com/Otzaria/otzaria/pull/6311",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6311",
-      "owner": "worker_b"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6314,
-      "title": "חיפוש: תצוגה מקדימה גם כשהחלונית צרה",
       "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+      "url": "https://github.com/Otzaria/otzaria/pull/6314",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6314",
-      "owner": "worker_c"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6319,
-      "title": "קורא: שמירת רוחב הטקסט לכל ספר (#6195)",
       "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
+      "url": "https://github.com/Otzaria/otzaria/pull/6319",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6319",
-      "owner": "worker_b"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6324,
-      "title": "קורא: בחירה ישירה במיקומים קודמים בספר",
       "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
+      "url": "https://github.com/Otzaria/otzaria/pull/6324",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6324",
-      "owner": "worker_c"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6325,
-      "title": "ניווט עליון אופציונלי בדסקטופ לפינוי רוחב הקריאה",
       "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+      "url": "https://github.com/Otzaria/otzaria/pull/6325",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6325",
-      "owner": "worker_a"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6326,
-      "title": "דיווח: הצעת יעד מדויק לקישור מתוך המקור שבו הופיע",
       "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+      "url": "https://github.com/Otzaria/otzaria/pull/6326",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6326",
-      "owner": "worker_b"
+      "merged": false
     },
     {
       "repo": "Otzaria/Otzaria_Website",
       "number": 333,
-      "title": "מידע על ספרים: הכרה בקבוצת הגאונים ושימור תאימות CSV",
       "head": "e46a874353ee0c1974df8520f3d2370ad5619f45",
+      "url": "https://github.com/Otzaria/Otzaria_Website/pull/333",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/Otzaria_Website/pull/333",
-      "owner": "worker_a"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria-library",
       "number": 1746,
-      "title": "קטלוג: קבוצת גאונים עצמאית והעברת האמונות והדעות",
       "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718",
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1746",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria-library/pull/1746",
-      "owner": "worker_a"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6333,
-      "title": "ספרייה ומפרשים: קבוצת גאונים עצמאית (#6237)",
       "head": "94d66a451692734bc421b70deb818d060600dbe5",
+      "url": "https://github.com/Otzaria/otzaria/pull/6333",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6333",
-      "owner": "worker_a"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6334,
-      "title": "מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288)",
       "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+      "url": "https://github.com/Otzaria/otzaria/pull/6334",
       "state": "open",
       "draft": true,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6334",
-      "owner": "worker_c"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6341,
-      "title": "קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318)",
       "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+      "url": "https://github.com/Otzaria/otzaria/pull/6341",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6341",
-      "owner": "worker_b"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6347,
-      "title": "ייצוא PDF לתיקיות מאושרות במצב סייפר (#3200)",
       "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+      "url": "https://github.com/Otzaria/otzaria/pull/6347",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6347",
-      "owner": "worker_a"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6348,
-      "title": "גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308)",
       "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+      "url": "https://github.com/Otzaria/otzaria/pull/6348",
       "state": "open",
       "draft": true,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6348",
-      "owner": "worker_c"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6358,
-      "title": "הדפסת הקטע המדויק שנבחר בקורא הטקסט (#6328)",
       "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+      "url": "https://github.com/Otzaria/otzaria/pull/6358",
       "state": "open",
       "draft": true,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6358",
-      "owner": "worker_a"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6359,
-      "title": "קורא: הצעת קישור חדש דרך הדיווח הקיים (#4250)",
       "head": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "url": "https://github.com/Otzaria/otzaria/pull/6359",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6359",
-      "owner": "worker_b"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6361,
-      "title": "ספרים: שימור כרטיסיות והערות במעבר לשם שו״ת מהר״ם לובלין",
       "head": "850d547d2854160daeffd18b5d1978355a38610c",
+      "url": "https://github.com/Otzaria/otzaria/pull/6361",
       "state": "open",
       "draft": true,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6361",
-      "owner": "worker_c"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria-library",
       "number": 1821,
-      "title": "ספר התשובות: שינוי השם לשו״ת מהר״ם לובלין ושימור הזהות",
       "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
+      "url": "https://github.com/Otzaria/otzaria-library/pull/1821",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria-library/pull/1821",
-      "owner": "worker_c"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6368,
-      "title": "תצוגת טקסט: מעבר מפורש להגדרות לכל הספרים (#6033)",
       "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
+      "url": "https://github.com/Otzaria/otzaria/pull/6368",
       "state": "open",
       "draft": true,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6368",
-      "owner": "worker_b"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6370,
-      "title": "כרטיסיות: תמונה ממוזערת בריחוף עכבר (#6162, סעיף 2)",
       "head": "e2f4f8871e829a3ab70286c6f4d176fe92589df8",
+      "url": "https://github.com/Otzaria/otzaria/pull/6370",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6370",
-      "owner": "worker_c"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6371,
-      "title": "ספרייה: תצוגת ארון ספרים לבחירה (#4449)",
       "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+      "url": "https://github.com/Otzaria/otzaria/pull/6371",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6371",
-      "owner": "worker_a"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6373,
-      "title": "שולחנות עבודה: שיתוף קישור לספרים ולמיקומי הקריאה (#4165)",
       "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+      "url": "https://github.com/Otzaria/otzaria/pull/6373",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6373",
-      "owner": "worker_b"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6375,
-      "title": "העתקה: תאימות קמץ קטן לפי העדפה מפורשת (#3577)",
       "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+      "url": "https://github.com/Otzaria/otzaria/pull/6375",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6375",
-      "owner": "worker_c"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6378,
-      "title": "פרי מגדים: הגירת טאבים וסימניות לפי זהות הפיצול ושמירת נתוני התאוששות (#4991)",
       "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
-      "state": "open",
-      "draft": true,
-      "merged": false,
       "url": "https://github.com/Otzaria/otzaria/pull/6378",
-      "owner": "worker_a"
+      "state": "open",
+      "draft": false,
+      "merged": false
     },
     {
       "repo": "Otzaria/SeforimLibrary",
       "number": 170,
-      "title": "פרי מגדים: פיצול אשל אברהם ומשבצות זהב תוך שימור מזהים ו־ForDB (#4991)",
       "head": "3ee4e6d8654e2a668589223519f8c786c29b7039",
+      "url": "https://github.com/Otzaria/SeforimLibrary/pull/170",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/SeforimLibrary/pull/170",
-      "owner": "worker_a"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6380,
-      "title": "תוספים: העתקת הבחירה בקורא לפי מדיניות המארח (#3195)",
       "head": "4bf0a68d38183b833c0c1bb885d095a0aab75069",
+      "url": "https://github.com/Otzaria/otzaria/pull/6380",
       "state": "open",
       "draft": false,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6380",
-      "owner": "worker_b"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6381,
-      "title": "בדיקות: מחסום דטרמיניסטי לקריאת הקטלוג המשותפת",
       "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
-      "state": "open",
-      "draft": true,
-      "merged": false,
       "url": "https://github.com/Otzaria/otzaria/pull/6381",
-      "owner": "worker_a"
+      "state": "open",
+      "draft": false,
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6385,
-      "title": "ספריות מצורפות: בחירת מיקום חדש לתיקיית מסדים מקושרים (#6158)",
       "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+      "url": "https://github.com/Otzaria/otzaria/pull/6385",
       "state": "open",
       "draft": true,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6385",
-      "owner": "worker_b"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6387,
-      "title": "שמור וזכור: מעקב אופציונלי לפי משניות ושמירת סימונים קיימים",
-      "head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+      "head": "0b8ff934823732f1db0de361b1ada2aead849282",
+      "url": "https://github.com/Otzaria/otzaria/pull/6387",
       "state": "open",
       "draft": true,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6387",
-      "owner": "worker_c"
+      "merged": false
     },
     {
       "repo": "Otzaria/Otzaria_Offline_update",
       "number": 358,
-      "title": "סנכרון מפורש מהבית: עדכון הכלי, רכיבים נבחרים ותיבת הדיווחים",
       "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+      "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
       "state": "open",
       "draft": true,
-      "merged": false,
-      "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
-      "owner": "worker_a"
+      "merged": false
     },
     {
       "repo": "Otzaria/otzaria",
       "number": 6388,
-      "title": "CI: לסנכרן את פקיעת זמן קטלוג FindRef בבדיקה",
-      "head": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
+      "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+      "url": "https://github.com/Otzaria/otzaria/pull/6388",
       "state": "open",
       "draft": true,
-      "merged": false,
-      "url": "https://github.com/Otzaria/otzaria/pull/6388",
-      "owner": "worker_b"
+      "merged": false
     }
   ],
   "recent_ready": [
@@ -2436,8 +2177,36 @@
   },
   "shared_findref": {
     "pr": 6388,
-    "head": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
+    "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
     "scope": "Singlefixture deadline race repair",
-    "status": "Draft published; addgeneralformatter andverify30existingcases"
+    "status": "Draft; full current-head CI including changed-Dart formatter+30 cases pending; Reporting QA not triggered for this scope"
+  },
+  "recent_ready_6378": {
+    "by": "worker_a",
+    "root_verified_at": "2026-11-30 05:09:16 UTC",
+    "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
+    "current_head_all_workflows_passed": true,
+    "expected_skip": "Automerge",
+    "checks": {
+      "total": 62,
+      "success": 61,
+      "skipped": 1
+    },
+    "feature_cases": 49,
+    "formatter_files": 26
+  },
+  "recent_ready_6381": {
+    "by": "worker_a",
+    "root_verified_at": "2026-11-30 05:09:16 UTC",
+    "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
+    "current_head_all_workflows_passed": true,
+    "expected_skip": "Automerge",
+    "checks": {
+      "total": 60,
+      "success": 59,
+      "skipped": 1
+    },
+    "feature_cases": 9,
+    "formatter_files": 17
   }
 }
