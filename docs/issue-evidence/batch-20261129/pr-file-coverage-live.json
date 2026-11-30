@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-30 02:04:08 UTC",
+  "as_of": "2026-11-30 02:15 UTC",
   "rows": [
     {
       "number": 6348,
@@ -3756,7 +3756,7 @@
     {
       "number": 6359,
       "title": "קורא: הצעת קישור חדש דרך הדיווח הקיים (#4250)",
-      "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
+      "head": "8740d224bc040b208450a1ce86100a08bf205a21",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -3799,7 +3799,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-30 01:01:07 UTC"
+      "checked_at": "2026-11-30 02:15 UTC"
     },
     {
       "number": 6360,
@@ -4493,6 +4493,49 @@
         "tool/signing/tests/test_workflow_wiring.py"
       ],
       "checked_at": "2026-11-30 01:54:54 UTC"
+    },
+    {
+      "number": 6376,
+      "title": "חיפוש: כפתור X לסגירת התצוגה המקדימה (#3778)",
+      "head": "c9ee6e282c3647e6f4385b772458aedabb26c7f9",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        ".github/workflows/reporting_qa.yml",
+        "docs/plugin-sdk/spec.json",
+        "docs/screenshots/issue-3778/after-dark-360.png",
+        "docs/screenshots/issue-3778/after-white-360.png",
+        "docs/screenshots/issue-3778/after.png",
+        "docs/screenshots/issue-3778/before-dark-360.png",
+        "docs/screenshots/issue-3778/before-white-360.png",
+        "docs/screenshots/issue-3778/before.png",
+        "lib/app_scope/external_activation_service.dart",
+        "lib/library/view/book_preview_panel.dart",
+        "lib/search/view/external_search_results_section.dart",
+        "lib/search/view/tantivy_search_results.dart",
+        "lib/semantic_search/view/semantic_search_results_screen.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "test/app_scope/external_activation_service_test.dart",
+        "test/installer/download_assistant_linux_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart",
+        "test/installer/installer_scripts_test.dart",
+        "test/installer/release_packaging_test.dart",
+        "test/navigation/main_window_attached_book_reveal_test.dart",
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/release/update_packages_workflow_test.dart",
+        "test/search/external_results_preview_test.dart",
+        "test/search/search_result_preview_toggle_test.dart",
+        "test/semantic_search/semantic_results_screen_test.dart",
+        "test/settings/engine/settings_repository_all_keys_test.dart",
+        "tool/reporting_qa_changed_dart_files.sh",
+        "tool/signing/providers/openpgp.py",
+        "tool/signing/scripts/new_macos_identity.sh",
+        "tool/signing/tests/test_openpgp_paths.py",
+        "tool/signing/tests/test_release_signing.py",
+        "tool/signing/tests/test_workflow_wiring.py",
+        "tool/tests/test_reporting_qa_changed_dart_files.py"
+      ],
+      "checked_at": "2026-11-30 02:15 UTC"
     }
   ],
   "errors": [],
