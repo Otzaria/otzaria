@@ -18,6 +18,7 @@ FRAMEWORK_REVISION = "c197ca5199e9ee5661e865596c9c07294dfab51c"
 ENGINE_REVISION = "89c39edfdfae2949f6806e4a315c0c08522238b7"
 SOURCE_PATHS = (
     "android/app/src/main", "android/app/src/pdfExportProbe", "android/app/src/pdfExportAndroidTest",
+    "android/app/src/pdfExportTestSupport",
     "android/app/src/test", "android/app/build.gradle", "lib/utils/file/mobile_pdf_export*",
     "integration_test/pdf_android_file_export_probe.dart", "tool/pdf_export_android",
     ".github/workflows/pdf_mobile_export_android.yml", "pubspec.yaml", "pubspec.lock",
