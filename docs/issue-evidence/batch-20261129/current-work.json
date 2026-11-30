@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of": "2026-11-30 05:38:02 UTC",
+  "as_of": "2026-11-30 05:45:30 UTC",
   "purpose": "Compact current checkpoint. Full history is in recovery-ledger.json; no missing evidence is implied complete.",
   "root_ledger": {
     "branch": "codex/evidence-recovery-20261129-094923",
@@ -16,9 +16,9 @@
     "closed_without_integration": 4
   },
   "active": {
-    "worker_a": "358/4ddd fullCI passed; localAGENTS gate remains; final evidence complete and available for review",
-    "worker_b": "6388 Ready;6385/71b onlyApple remains",
-    "worker_c": "6387/a095 QA851+1skip andformatter39/0 passed; wait10reader cases before publishing prepared canonicalFindRef supported8"
+    "worker_a": "358 fullCI complete withlocalgate; now narrowpeerreview of existing update-check concurrency fixture for6387",
+    "worker_b": "6388 Ready;6385 completesiOS then remainsDraft fornew explicitphysicalWindows/removabledrive andoverlap gate",
+    "worker_c": "6387/a095 all69featurecases+2busy+QA+formatter+Flutter passed; preparedFindRef blob awaitsAconcurrencydiagnosis beforecombinedhead"
   },
   "drafts": [
     {
@@ -218,7 +218,10 @@
         ]
       },
       "gate": [
-        "First current-head CI,actual59cases andQA verification"
+        "Full currenthead CI",
+        "Actual Windows native folder selection and removable-drive physical validation",
+        "Actual git merge-tree overlap validation mentioned as outstanding",
+        "Preserve Refs partialscope and Draft; do not close6158"
       ]
     },
     {
@@ -339,10 +342,10 @@
     }
   },
   "next": [
-    "Verify6385/71b finalApple and freshcomments then Ready",
-    "Wait6387/a09510reader cases then publish exactreviewedFindRef fixture and verifyfullCI",
-    "Keep six completedCI reviewholds explicit; no localexecutor available",
-    "Finalliveaudit before handoff"
+    "Complete6385iOS then retainDraft undercomment7269807928",
+    "Finish narrowconcurrency diagnosis, combineprovenfixture fixes in6387 andverifyfullfinalCI",
+    "Preserve sevenexplicit review/validation holds, including6385physicalgate",
+    "Final liveaudit beforehandoff"
   ],
   "latest_targeted_ci": [
     {
