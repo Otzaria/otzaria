@@ -20,6 +20,28 @@ class ImportAttachedLibraryFile extends AttachedLibrariesEvent {
   List<Object?> get props => [path];
 }
 
+/// בוחר מיקום חדש לאותו קובץ מסד מקושר, תוך שמירת זהות הרשומה.
+class SelectAttachedLibraryLocation extends AttachedLibrariesEvent {
+  final AttachedLibrary library;
+  final String path;
+
+  const SelectAttachedLibraryLocation(this.library, this.path);
+
+  @override
+  List<Object?> get props => [library, path];
+}
+
+/// משנה את המיקום של אותה קבוצת מסדים שנלכדה לפני פתיחת הבורר.
+class SelectAttachedLibraryFolderLocation extends AttachedLibrariesEvent {
+  final AttachedLibraryFolderSelection selection;
+  final String path;
+
+  const SelectAttachedLibraryFolderLocation(this.selection, this.path);
+
+  @override
+  List<Object?> get props => [selection, path];
+}
+
 class AddAttachedLibraryFolder extends AttachedLibrariesEvent {
   final String path;
 

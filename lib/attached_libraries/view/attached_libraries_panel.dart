@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/attached_libraries/bloc/attached_libraries_bloc.dart';
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
+import 'package:otzaria/attached_libraries/models/attached_library_folder_location_result.dart';
 import 'package:otzaria/attached_libraries/models/attached_library_update_status.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
 import 'package:otzaria/attached_libraries/repository/external_link_repository.dart';
@@ -18,6 +19,7 @@ import 'package:otzaria/attached_libraries/view/external_link_index_tile.dart';
 import 'package:otzaria/attached_libraries/view/official_library_offer_tile.dart';
 import 'package:otzaria/core/messages/settings_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/empty_library/services/library_package/package_folder.dart';
 import 'package:otzaria/settings/l10n/settings_text.dart';
 import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
@@ -91,6 +93,26 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
     }
   }
 
+  Future<void> _selectLocation(AttachedLibrary library) async {
+    final bloc = context.read<AttachedLibrariesBloc>();
+    if (bloc.isClosed || bloc.state.isBusy) return;
+    final dialogTitle = context.settingsText('בחר את קובץ המסד במיקומו החדש');
+    final file = await withFilePickerOwner(
+      context,
+      (picker) => picker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['db'],
+        dialogTitle: dialogTitle,
+        windowsOptions: modalWindowsOptions(context),
+        linuxOptions: kModalLinuxOptions,
+      ),
+    );
+    if (!mounted || bloc.isClosed) return;
+    if (file?.path case final String path) {
+      bloc.add(SelectAttachedLibraryLocation(library, path));
+    }
+  }
+
   /// חבילה לא-מקוונת של מסד רשמי: התקנה ראשונה או עדכון ידני.
   Future<void> _importOfficialPackage() async {
     final bloc = context.read<AttachedLibrariesBloc>();
@@ -155,6 +177,24 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
     if (path != null) bloc.add(AddAttachedLibraryFolder(path));
   }
 
+  Future<void> _selectFolderLocation(
+    AttachedLibraryFolderSelection selection,
+  ) async {
+    final bloc = context.read<AttachedLibrariesBloc>();
+    if (bloc.state.isBusy) return;
+    final path = await withFilePickerOwner(
+      context,
+      (picker) => picker.getDirectoryPath(
+        windowsOptions: modalWindowsOptions(context),
+        linuxOptions: kModalLinuxOptions,
+      ),
+    );
+    if (!mounted || bloc.isClosed) return;
+    if (path != null && path.isNotEmpty) {
+      bloc.add(SelectAttachedLibraryFolderLocation(selection, path));
+    }
+  }
+
   Future<void> _removeFolder(String folder) async {
     final bloc = context.read<AttachedLibrariesBloc>();
     final confirmed = await showWarningDialog(
@@ -214,7 +254,22 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
   }
 
   Future<void> _showFolderMenu(BuildContext anchor, String folder) async {
+    final bloc = context.read<AttachedLibrariesBloc>();
+    final selection = AttachedLibraryFolderSelection(
+      path: folder,
+      libraries: bloc.state.libraries.where(
+        (library) =>
+            library.folderPath != null && p.equals(library.folderPath!, folder),
+      ),
+    );
     final selected = await _showMenu(anchor, [
+      if (widget.supportsLinking &&
+          AttachedLibrariesRepository.canSelectNewFolderLocation(selection))
+        AppMenuEntry(
+          value: _MenuAction.selectLocation,
+          label: context.settingsText('בחר מיקום חדש'),
+          icon: FluentIcons.folder_open_24_regular,
+        ),
       AppMenuEntry(
         value: _MenuAction.copyPath,
         label: context.settingsText('העתק נתיב'),
@@ -228,6 +283,8 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
       ),
     ]);
     switch (selected) {
+      case _MenuAction.selectLocation:
+        if (mounted && !bloc.isClosed) await _selectFolderLocation(selection);
       case _MenuAction.copyPath:
         await _copyPath(folder);
       case _MenuAction.remove:
@@ -272,6 +329,13 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
           label: context.settingsText('עדכון מקובץ'),
           icon: FluentIcons.folder_open_24_regular,
         ),
+      if (widget.supportsLinking &&
+          AttachedLibrariesRepository.canSelectNewLocation(library))
+        AppMenuEntry(
+          value: _MenuAction.selectLocation,
+          label: context.settingsText('בחר מיקום חדש'),
+          icon: FluentIcons.folder_open_24_regular,
+        ),
       AppMenuEntry(
         value: _MenuAction.release,
         label: context.settingsText('שחרר קובץ'),
@@ -299,6 +363,8 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
         bloc.add(MoveAttachedLibrary(library, 1));
       case _MenuAction.importPackage:
         await _importOfficialPackage();
+      case _MenuAction.selectLocation:
+        if (mounted && !bloc.isClosed) await _selectLocation(library);
       case _MenuAction.release:
         bloc.add(ReleaseAttachedLibrary(library));
       case _MenuAction.copyPath:
@@ -336,9 +402,11 @@ class _AttachedLibrariesPanelState extends State<AttachedLibrariesPanel> {
           showAttachedSummaryDialog(context, attached!);
           return;
         }
+        final message = context.settingsText(notice.text);
+        final window = AppWindowKeys.of(context);
         notice.isError
-            ? UiSnack.showError(notice.text)
-            : UiSnack.show(notice.text);
+            ? UiSnack.showError(message, window: window)
+            : UiSnack.show(message, window: window);
       },
       builder: (context, state) {
         final libraries = state.libraries;
@@ -494,6 +562,7 @@ enum _MenuAction {
   moveUp,
   moveDown,
   importPackage,
+  selectLocation,
   release,
   copyPath,
   remove,

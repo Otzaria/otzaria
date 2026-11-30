@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -6,8 +7,10 @@ import 'package:otzaria/models/links.dart';
 import 'package:otzaria/text_book/repository/book_notes_repository.dart';
 import 'package:otzaria/divine_names/repository/divine_names_repository.dart';
 import 'package:flutter/foundation.dart'
-    show ValueNotifier, debugPrint, visibleForTesting;
+    show ValueNotifier, debugPrint, setEquals, visibleForTesting;
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
+import 'package:otzaria/attached_libraries/models/attached_library_folder_location_result.dart';
+import 'package:otzaria/attached_libraries/models/attached_library_location_result.dart';
 import 'package:otzaria/attached_libraries/models/official_attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_probe.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_portability.dart';
@@ -216,6 +219,413 @@ class AttachedLibrariesRepository {
     await _commit([...libraries, library]);
     return AttachResult.success(library);
   });
+
+  /// קובץ מקושר עצמאי בעל זהות שמורה יכול לעבור למיקום שהמשתמש בחר.
+  static bool canSelectNewLocation(AttachedLibrary library) =>
+      library.mode == AttachedLibraryMode.link &&
+      library.folderPath == null &&
+      library.fingerprint != null;
+
+  /// מחליף נתיב בלבד אחרי אימות אותו מסד, בלי לכתוב לקובץ שנבחר.
+  Future<AttachedLibraryLocationResult> selectNewLocation(
+    AttachedLibrary selected,
+    String targetPath,
+  ) => _serial(() async {
+    const unsupported = AttachedLibraryLocationResult.failure(
+      AttachedLibraryLocationProblem.unsupported,
+    );
+    const changed = AttachedLibraryLocationResult.failure(
+      AttachedLibraryLocationProblem.selectionChanged,
+    );
+    if (!canSelectNewLocation(selected)) return unsupported;
+    var stored = _store.loadLibrariesOrNull();
+    var current = _locationSelection(stored, selected);
+    if (current == null) return changed;
+    if (!canSelectNewLocation(current)) return unsupported;
+    if (current.isOk && p.equals(current.path, targetPath)) {
+      return AttachedLibraryLocationResult.success(current);
+    }
+    if (!p.isAbsolute(targetPath)) {
+      return const AttachedLibraryLocationResult.failure(
+        AttachedLibraryLocationProblem.targetUnavailable,
+      );
+    }
+    if (stored!.any(
+      (library) =>
+          !identical(library, current) && p.equals(library.path, targetPath),
+    )) {
+      return const AttachedLibraryLocationResult.failure(
+        AttachedLibraryLocationProblem.targetInUse,
+      );
+    }
+    if (await _locationExists(current.path)) {
+      return const AttachedLibraryLocationResult.failure(
+        AttachedLibraryLocationProblem.originalAvailable,
+      );
+    }
+    final result = await _probe(targetPath);
+    if (!result.isOk) {
+      return const AttachedLibraryLocationResult.failure(
+        AttachedLibraryLocationProblem.targetUnavailable,
+      );
+    }
+    if (!_sameLocationDatabase(current, result)) {
+      return const AttachedLibraryLocationResult.failure(
+        AttachedLibraryLocationProblem.identityMismatch,
+      );
+    }
+    stored = _store.loadLibrariesOrNull();
+    current = _locationSelection(stored, selected);
+    if (current == null || !canSelectNewLocation(current)) return changed;
+    if (!_sameLocationDatabase(current, result)) return changed;
+    final portability = AttachedLibraryPortability.instance;
+    portability.deferFileRelocation(
+      current,
+      current.copyWith(path: targetPath),
+    );
+    await _registry.close(current.slug);
+    final targetStat = await File(targetPath).stat().timeout(probeTimeout);
+    final originalAvailable = await _locationExists(current.path);
+    stored = _store.loadLibrariesOrNull();
+    current = _locationSelection(stored, selected);
+    final AttachedLibraryLocationProblem? problem;
+    if (current == null || !canSelectNewLocation(current)) {
+      problem = AttachedLibraryLocationProblem.selectionChanged;
+    } else if (stored!.any(
+      (library) =>
+          !identical(library, current) && p.equals(library.path, targetPath),
+    )) {
+      problem = AttachedLibraryLocationProblem.targetInUse;
+    } else if (originalAvailable) {
+      problem = AttachedLibraryLocationProblem.originalAvailable;
+    } else if (targetStat.type != FileSystemEntityType.file) {
+      problem = AttachedLibraryLocationProblem.targetUnavailable;
+    } else if (!_sameLocationDatabase(current, result) ||
+        result.fingerprint!.fileDiffers(
+          size: targetStat.size,
+          modifiedMs: targetStat.modified.millisecondsSinceEpoch,
+        )) {
+      problem = AttachedLibraryLocationProblem.identityMismatch;
+    } else {
+      problem = null;
+    }
+    if (problem != null) {
+      await _preparePortablePaths();
+      return AttachedLibraryLocationResult.failure(problem);
+    }
+    final updated = current!.copyWith(
+      path: targetPath,
+      immutable: result.immutable,
+      status: AttachedLibraryStatus.ok,
+      clearProblem: true,
+    );
+    await _store.saveLibraries(
+      _resolveLibraries([
+        for (final library in stored!)
+          identical(library, current) ? updated : library,
+      ]),
+    );
+    await _preparePortablePaths();
+    final relocated = _locationSelection(_registry.libraries, updated);
+    return relocated == null
+        ? changed
+        : AttachedLibraryLocationResult.success(relocated);
+  });
+
+  Future<bool> _locationExists(String path) async =>
+      await FileSystemEntity.type(path).timeout(probeTimeout) !=
+      FileSystemEntityType.notFound;
+
+  static bool _sameLocationDatabase(
+    AttachedLibrary library,
+    AttachedLibraryProbeResult result,
+  ) =>
+      result.isOk &&
+      result.slug == library.slug &&
+      result.fingerprint == library.fingerprint &&
+      result.bookCount == library.bookCount &&
+      setEquals(result.capabilities, library.capabilities) &&
+      (!library.rootFolderProbed || result.rootFolder == library.rootFolder) &&
+      (!library.updateSourceProbed ||
+          result.updateSource == library.updateSource);
+
+  static AttachedLibrary? _locationSelection(
+    List<AttachedLibrary>? libraries,
+    AttachedLibrary selected,
+  ) {
+    final path =
+        AttachedLibraryPortability.instance.redirectedLibraryPath(selected) ??
+        selected.path;
+    final matching = libraries?.where(
+      (library) =>
+          p.equals(library.path, path) &&
+          library.slug == selected.slug &&
+          library.addedAt == selected.addedAt &&
+          library.fingerprint == selected.fingerprint &&
+          library.folderPath == selected.folderPath &&
+          library.mode == selected.mode,
+    );
+    return matching?.length == 1 ? matching!.single : null;
+  }
+
+  /// תיקייה ניתנת להעברה רק כאשר כל חבריה מזוהים וקושרו במקומם.
+  static bool canSelectNewFolderLocation(
+    AttachedLibraryFolderSelection selected,
+  ) =>
+      p.isAbsolute(selected.path) &&
+      selected.libraries.isNotEmpty &&
+      selected.libraries.every(
+        (library) =>
+            library.mode == AttachedLibraryMode.link &&
+            library.fingerprint != null &&
+            library.folderPath != null &&
+            p.equals(library.folderPath!, selected.path) &&
+            p.equals(p.dirname(library.path), selected.path),
+      ) &&
+      selected.libraries.map((library) => library.slug).toSet().length ==
+          selected.libraries.length;
+
+  /// מעביר את רשומת התיקייה ואת כל מסדיה דרך יומן before/after אחד.
+  Future<AttachedLibraryFolderLocationResult> selectNewFolderLocation(
+    AttachedLibraryFolderSelection selected,
+    String targetPath,
+  ) => _serial(() async {
+    const changed = AttachedLibraryFolderLocationResult.failure(
+      AttachedLibraryLocationProblem.selectionChanged,
+    );
+    if (!canSelectNewFolderLocation(selected)) {
+      return const AttachedLibraryFolderLocationResult.failure(
+        AttachedLibraryLocationProblem.unsupported,
+      );
+    }
+    var saved = _readFolderLocationSettings();
+    var current = _folderLocationSelection(saved, selected);
+    if (saved == null || current == null) return changed;
+    if (p.equals(current.path, targetPath) &&
+        current.libraries.every((library) => library.isOk)) {
+      return AttachedLibraryFolderLocationResult.success(current);
+    }
+    final first = await _checkFolderDestination(saved, current, targetPath);
+    if (first.problem != null) {
+      return AttachedLibraryFolderLocationResult.failure(first.problem!);
+    }
+    final originalPath = current.path;
+    final root = await AppPaths.getDataRootPath();
+    saved = _readFolderLocationSettings();
+    current = _folderLocationSelection(saved, selected);
+    if (saved == null ||
+        current == null ||
+        !p.equals(current.path, originalPath)) {
+      return changed;
+    }
+
+    final portability = AttachedLibraryPortability.instance;
+    portability.deferFolderRelocation();
+    for (final library in current.libraries) {
+      await _registry.close(library.slug);
+    }
+    saved = _readFolderLocationSettings();
+    current = _folderLocationSelection(saved, selected);
+    if (saved == null ||
+        current == null ||
+        !p.equals(current.path, originalPath)) {
+      await _preparePortablePaths();
+      return changed;
+    }
+    final checked = await _checkFolderDestination(saved, current, targetPath);
+    if (checked.problem != null) {
+      await _preparePortablePaths();
+      return AttachedLibraryFolderLocationResult.failure(checked.problem!);
+    }
+    // הניסוי/סגירת SQLite עשויים להמתין; כתיבה חיצונית אינה נדרסת.
+    if (_readFolderRawSettings() != saved.rawSettings) {
+      await _preparePortablePaths();
+      return changed;
+    }
+    final afterLibraries = <Map<String, dynamic>>[
+      for (var index = 0; index < saved.libraries.length; index++)
+        if (_inFolder(saved.libraries[index], originalPath))
+          ({
+            ...saved.rawLibraries[index],
+            'path': p.join(targetPath, p.basename(saved.libraries[index].path)),
+            'origin': 'folder:$targetPath',
+            'immutable': checked.probes[saved.libraries[index].path]!.immutable,
+            'status': AttachedLibraryStatus.ok.name,
+          }..remove('problem'))
+        else
+          saved.rawLibraries[index],
+    ];
+    final afterFolders = [
+      for (final folder in saved.folders)
+        p.equals(folder, originalPath) ? targetPath : folder,
+    ];
+    await portability.persistFolderRelocation(
+      currentRoot: root,
+      before: saved.rawSettings,
+      after: (
+        libraries: jsonEncode(afterLibraries),
+        folders: jsonEncode(afterFolders),
+      ),
+    );
+    await _preparePortablePaths();
+    final relocated = _folderLocationSelection(
+      _readFolderLocationSettings(),
+      selected,
+    );
+    if (relocated == null || !p.equals(relocated.path, targetPath)) {
+      return const AttachedLibraryFolderLocationResult.failure(
+        AttachedLibraryLocationProblem.identityMismatch,
+      );
+    }
+    return AttachedLibraryFolderLocationResult.success(relocated);
+  });
+
+  Future<
+    ({
+      AttachedLibraryLocationProblem? problem,
+      Map<String, AttachedLibraryProbeResult> probes,
+    })
+  >
+  _checkFolderDestination(
+    _FolderLocationSettings saved,
+    AttachedLibraryFolderSelection selected,
+    String targetPath,
+  ) async {
+    const unavailable = (
+      problem: AttachedLibraryLocationProblem.targetUnavailable,
+      probes: <String, AttachedLibraryProbeResult>{},
+    );
+    if (!p.isAbsolute(targetPath)) return unavailable;
+    if (saved.folders.any((folder) => p.equals(folder, targetPath)) ||
+        saved.libraries.any(
+          (library) =>
+              !_inFolder(library, selected.path) &&
+              p.equals(p.dirname(library.path), targetPath),
+        )) {
+      return (
+        problem: AttachedLibraryLocationProblem.targetInUse,
+        probes: <String, AttachedLibraryProbeResult>{},
+      );
+    }
+    if (await _locationExists(selected.path)) {
+      return (
+        problem: AttachedLibraryLocationProblem.originalAvailable,
+        probes: <String, AttachedLibraryProbeResult>{},
+      );
+    }
+    final List<String> files;
+    try {
+      files = await _listDatabaseFiles(targetPath).timeout(probeTimeout);
+    } on FileSystemException {
+      return unavailable;
+    } on TimeoutException {
+      return unavailable;
+    }
+    final targets = [
+      for (final library in selected.libraries)
+        p.join(targetPath, p.basename(library.path)),
+    ];
+    if (files.length != targets.length ||
+        targets.any((path) => !files.any((file) => p.equals(path, file)))) {
+      return (
+        problem: AttachedLibraryLocationProblem.identityMismatch,
+        probes: <String, AttachedLibraryProbeResult>{},
+      );
+    }
+    final probes = <String, AttachedLibraryProbeResult>{};
+    for (final library in selected.libraries) {
+      final path = p.join(targetPath, p.basename(library.path));
+      final result = await _probe(path);
+      if (!result.isOk) return unavailable;
+      if (!_sameLocationDatabase(library, result)) {
+        return (
+          problem: AttachedLibraryLocationProblem.identityMismatch,
+          probes: <String, AttachedLibraryProbeResult>{},
+        );
+      }
+      probes[library.path] = result;
+    }
+    return (problem: null, probes: probes);
+  }
+
+  static ({String? libraries, String? folders}) _readFolderRawSettings() => (
+    libraries: Settings.getValue<String>(
+      SettingsRepository.keyAttachedLibraries,
+    ),
+    folders: Settings.getValue<String>(
+      SettingsRepository.keyAttachedLibraryFolders,
+    ),
+  );
+
+  static _FolderLocationSettings? _readFolderLocationSettings() {
+    try {
+      final raw = _readFolderRawSettings();
+      final dynamic libraries = raw.libraries == null || raw.libraries!.isEmpty
+          ? <dynamic>[]
+          : jsonDecode(raw.libraries!);
+      final dynamic folders = raw.folders == null || raw.folders!.isEmpty
+          ? <dynamic>[]
+          : jsonDecode(raw.folders!);
+      if (libraries is! List ||
+          folders is! List ||
+          folders.any((folder) => folder is! String || folder.isEmpty)) {
+        return null;
+      }
+      final rawLibraries = [
+        for (final value in libraries) Map<String, dynamic>.from(value as Map),
+      ];
+      return (
+        libraries: [
+          for (final rawLibrary in rawLibraries)
+            AttachedLibrary.fromJson(rawLibrary),
+        ],
+        folders: folders.cast<String>(),
+        rawLibraries: rawLibraries,
+        rawSettings: raw,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static AttachedLibraryFolderSelection? _folderLocationSelection(
+    _FolderLocationSettings? saved,
+    AttachedLibraryFolderSelection selected,
+  ) {
+    if (saved == null || !canSelectNewFolderLocation(selected)) return null;
+    final portability = AttachedLibraryPortability.instance;
+    final paths = [
+      for (final library in selected.libraries)
+        portability.redirectedLibraryPath(library) ?? library.path,
+    ];
+    final path = p.dirname(paths.first);
+    if (paths.any((member) => !p.equals(p.dirname(member), path)) ||
+        saved.folders.where((folder) => p.equals(folder, path)).length != 1) {
+      return null;
+    }
+    final members = [
+      for (final library in saved.libraries)
+        if (_inFolder(library, path)) library,
+    ];
+    if (members.length != selected.libraries.length) return null;
+    for (var index = 0; index < selected.libraries.length; index++) {
+      final previous = selected.libraries[index];
+      final matches = members.where(
+        (library) =>
+            p.equals(library.path, paths[index]) &&
+            library.slug == previous.slug &&
+            library.addedAt == previous.addedAt &&
+            library.fingerprint == previous.fingerprint &&
+            library.mode == previous.mode,
+      );
+      if (matches.length != 1) return null;
+    }
+    final result = AttachedLibraryFolderSelection(
+      path: path,
+      libraries: members,
+    );
+    return canSelectNewFolderLocation(result) ? result : null;
+  }
 
   Future<AttachResult> _importCopy(
     String sourcePath,
@@ -755,27 +1165,7 @@ class AttachedLibrariesRepository {
     List<AttachedLibrary> libraries, {
     Set<String> alsoChanged = const {},
   }) async {
-    final sorted = [...libraries]
-      ..sort((a, b) => a.priority.compareTo(b.priority));
-    final winners = <String, AttachedLibrary>{};
-    for (final library in sorted.where(_isSlugCandidate)) {
-      final current = winners[library.slug];
-      if (current == null || _slugRank(library) > _slugRank(current)) {
-        winners[library.slug] = library;
-      }
-    }
-    final resolved = [
-      for (final library in sorted)
-        if (!_isSlugCandidate(library))
-          library
-        else if (identical(winners[library.slug], library))
-          _asResolved(library)
-        else
-          library.copyWith(
-            status: AttachedLibraryStatus.duplicateSlug,
-            problem: AttachedLibraryProblem.duplicateSlug,
-          ),
-    ];
+    final resolved = _resolveLibraries(libraries);
     final before = _registry.libraries;
     final changed =
         alsoChanged.isNotEmpty ||
@@ -797,6 +1187,32 @@ class AttachedLibrariesRepository {
     _clearStoredLineCaches();
     _changes.add(contentChanged);
     return true;
+  }
+
+  static List<AttachedLibrary> _resolveLibraries(
+    List<AttachedLibrary> libraries,
+  ) {
+    final sorted = [...libraries]
+      ..sort((a, b) => a.priority.compareTo(b.priority));
+    final winners = <String, AttachedLibrary>{};
+    for (final library in sorted.where(_isSlugCandidate)) {
+      final current = winners[library.slug];
+      if (current == null || _slugRank(library) > _slugRank(current)) {
+        winners[library.slug] = library;
+      }
+    }
+    return [
+      for (final library in sorted)
+        if (!_isSlugCandidate(library))
+          library
+        else if (identical(winners[library.slug], library))
+          _asResolved(library)
+        else
+          library.copyWith(
+            status: AttachedLibraryStatus.duplicateSlug,
+            problem: AttachedLibraryProblem.duplicateSlug,
+          ),
+    ];
   }
 
   static void _clearStoredLineCaches() {
@@ -975,3 +1391,10 @@ class AttachedLibrariesRepository {
   @visibleForTesting
   Future<void> dispose() => _changes.close();
 }
+
+typedef _FolderLocationSettings = ({
+  List<AttachedLibrary> libraries,
+  List<String> folders,
+  List<Map<String, dynamic>> rawLibraries,
+  ({String? libraries, String? folders}) rawSettings,
+});

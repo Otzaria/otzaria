@@ -4,6 +4,8 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
+import 'package:otzaria/attached_libraries/models/attached_library_folder_location_result.dart';
+import 'package:otzaria/attached_libraries/models/attached_library_location_result.dart';
 import 'package:otzaria/attached_libraries/models/attached_library_update_status.dart';
 import 'package:otzaria/attached_libraries/models/official_attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
@@ -31,6 +33,8 @@ class AttachedLibrariesBloc
     on<LoadAttachedLibraries>(_onLoad);
     on<_AttachedLibrariesChanged>(_onChanged);
     on<ImportAttachedLibraryFile>(_onImport);
+    on<SelectAttachedLibraryLocation>(_onSelectLocation);
+    on<SelectAttachedLibraryFolderLocation>(_onSelectFolderLocation);
     on<AddAttachedLibraryFolder>(_onAddFolder);
     on<RemoveAttachedLibraryFolder>(_onRemoveFolder);
     on<RemoveAttachedLibrary>(_onRemove);
@@ -136,6 +140,91 @@ class AttachedLibrariesBloc
     }
     return _notice(problemMessage(result.problem!), isError: true);
   });
+
+  Future<void> _onSelectLocation(
+    SelectAttachedLibraryLocation event,
+    Emitter<AttachedLibrariesState> emit,
+  ) => _run(emit, () async {
+    try {
+      final result = await _repository.selectNewLocation(
+        event.library,
+        event.path,
+      );
+      return _notice(
+        result.isOk
+            ? SettingsMessages.attachedLibraryLocationSaved
+            : locationProblemMessage(result.problem!),
+        isError: !result.isOk,
+      );
+    } catch (error) {
+      debugPrint('[AttachedLibrariesBloc] location change failed: $error');
+      return _notice(
+        SettingsMessages.attachedLibraryLocationFailed,
+        isError: true,
+      );
+    }
+  });
+
+  /// חיווי לבחירת קובץ במקום חדש, בלי לחשוף נתיבי קבצים או חריגות.
+  static String locationProblemMessage(
+    AttachedLibraryLocationProblem problem,
+  ) => switch (problem) {
+    AttachedLibraryLocationProblem.unsupported =>
+      SettingsMessages.attachedLibraryLocationUnsupported,
+    AttachedLibraryLocationProblem.selectionChanged =>
+      SettingsMessages.attachedLibraryLocationSelectionChanged,
+    AttachedLibraryLocationProblem.originalAvailable =>
+      SettingsMessages.attachedLibraryOriginalAvailable,
+    AttachedLibraryLocationProblem.targetInUse =>
+      SettingsMessages.attachedLibraryLocationInUse,
+    AttachedLibraryLocationProblem.targetUnavailable =>
+      SettingsMessages.attachedLibraryLocationUnavailable,
+    AttachedLibraryLocationProblem.identityMismatch =>
+      SettingsMessages.attachedLibraryLocationMismatch,
+  };
+
+  Future<void> _onSelectFolderLocation(
+    SelectAttachedLibraryFolderLocation event,
+    Emitter<AttachedLibrariesState> emit,
+  ) => _run(emit, () async {
+    try {
+      final result = await _repository.selectNewFolderLocation(
+        event.selection,
+        event.path,
+      );
+      return _notice(
+        result.isOk
+            ? SettingsMessages.attachedLibraryFolderLocationSaved
+            : folderLocationProblemMessage(result.problem!),
+        isError: !result.isOk,
+      );
+    } catch (error) {
+      debugPrint(
+        '[AttachedLibrariesBloc] folder location change failed: $error',
+      );
+      return _notice(
+        SettingsMessages.attachedLibraryFolderLocationFailed,
+        isError: true,
+      );
+    }
+  });
+
+  static String folderLocationProblemMessage(
+    AttachedLibraryLocationProblem problem,
+  ) => switch (problem) {
+    AttachedLibraryLocationProblem.unsupported =>
+      SettingsMessages.attachedLibraryFolderLocationUnsupported,
+    AttachedLibraryLocationProblem.selectionChanged =>
+      SettingsMessages.attachedLibraryFolderLocationSelectionChanged,
+    AttachedLibraryLocationProblem.originalAvailable =>
+      SettingsMessages.attachedLibraryFolderOriginalAvailable,
+    AttachedLibraryLocationProblem.targetInUse =>
+      SettingsMessages.attachedLibraryFolderLocationInUse,
+    AttachedLibraryLocationProblem.targetUnavailable =>
+      SettingsMessages.attachedLibraryFolderLocationUnavailable,
+    AttachedLibraryLocationProblem.identityMismatch =>
+      SettingsMessages.attachedLibraryFolderLocationMismatch,
+  };
 
   Future<void> _onAddFolder(
     AddAttachedLibraryFolder event,
@@ -316,9 +405,11 @@ class AttachedLibrariesBloc
           ),
         );
       }
-      if (now case AttachedUpdateFailed(
-        error: AttachedUpdateError.integrityMismatch,
-      ) when before != now) {
+      if (now
+          case AttachedUpdateFailed(
+            error: AttachedUpdateError.integrityMismatch,
+          )
+          when before != now) {
         notice = _notice(
           SettingsMessages.officialLibraryIntegrityMismatch(
             library.displayName,

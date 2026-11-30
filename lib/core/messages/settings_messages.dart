@@ -280,6 +280,39 @@ abstract class SettingsMessages {
       'העתקת המסד נכשלה — בדוק שיש די מקום פנוי';
   static const String attachedLibraryAlreadyAttached = 'המסד כבר מצורף לספרייה';
 
+  static const String attachedLibraryLocationSaved = 'מיקום המסד עודכן';
+  static const String attachedLibraryLocationUnsupported =
+      'אפשר לבחור מיקום חדש רק למסד שקושר כקובץ יחיד';
+  static const String attachedLibraryLocationSelectionChanged =
+      'רשומת המסד השתנתה. בחר אותה שוב ונסה שנית';
+  static const String attachedLibraryOriginalAvailable =
+      'המסד עדיין זמין במיקומו הקודם';
+  static const String attachedLibraryLocationInUse =
+      'הקובץ שנבחר כבר שייך למסד מצורף אחר';
+  static const String attachedLibraryLocationUnavailable =
+      'לא ניתן לקרוא את הקובץ שנבחר';
+  static const String attachedLibraryLocationMismatch =
+      'הקובץ שנבחר אינו תואם למסד המקושר';
+  static const String attachedLibraryLocationFailed =
+      'לא ניתן לעדכן את מיקום המסד. נסה שוב';
+
+  static const String attachedLibraryFolderLocationSaved =
+      'מיקום תיקיית המסדים עודכן';
+  static const String attachedLibraryFolderLocationUnsupported =
+      'אפשר לבחור מיקום חדש רק לתיקייה עם מסדים מקושרים שזהותם ידועה';
+  static const String attachedLibraryFolderLocationSelectionChanged =
+      'תיקיית המסדים או תוכנה השתנו. בחר אותה שוב ונסה שנית';
+  static const String attachedLibraryFolderOriginalAvailable =
+      'תיקיית המסדים עדיין זמינה במיקומה הקודם';
+  static const String attachedLibraryFolderLocationInUse =
+      'התיקייה שנבחרה כבר משמשת מסדים מצורפים אחרים';
+  static const String attachedLibraryFolderLocationUnavailable =
+      'לא ניתן לקרוא את התיקייה שנבחרה או את כל המסדים שבה';
+  static const String attachedLibraryFolderLocationMismatch =
+      'התיקייה שנבחרה אינה מכילה את אותם מסדים מקושרים';
+  static const String attachedLibraryFolderLocationFailed =
+      'לא ניתן לעדכן את מיקום תיקיית המסדים. נסה שוב';
+
   static const String attachedLibraryRemoved = 'המסד הוסר מהספרייה';
   static const String attachedLibraryReleased =
       'הקובץ שוחרר. הוא ייפתח שוב כשתפתח ספר ממנו';

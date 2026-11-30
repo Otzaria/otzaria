@@ -1,0 +1,560 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart' as mocks;
+import 'package:otzaria/attached_libraries/bloc/attached_libraries_bloc.dart';
+import 'package:otzaria/attached_libraries/models/attached_library.dart';
+import 'package:otzaria/attached_libraries/models/attached_library_location_result.dart';
+import 'package:otzaria/attached_libraries/models/official_attached_library.dart';
+import 'package:otzaria/attached_libraries/repository/attached_libraries_repository.dart';
+import 'package:otzaria/attached_libraries/repository/update/attached_library_update_service.dart';
+import 'package:otzaria/attached_libraries/view/attached_libraries_panel.dart';
+import 'package:otzaria/core/ui_snack.dart';
+import 'package:otzaria/core/windowing/app_window_controller.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/core/windowing/app_window_scope.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
+import 'package:otzaria/theme/app_seed_colors.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
+
+import '../test_helpers/memory_cache_provider.dart';
+
+const _oldPath = '/previous/linked.db';
+const _newPath = '/selected/linked.db';
+
+AttachedLibrary _library({
+  AttachedLibraryMode mode = AttachedLibraryMode.link,
+  String? folderPath,
+  bool fingerprint = true,
+}) => AttachedLibrary(
+  slug: 'linked',
+  displayName: 'מסד שנשמר',
+  path: _oldPath,
+  folderPath: folderPath,
+  mode: mode,
+  status: AttachedLibraryStatus.unreachable,
+  hidden: true,
+  priority: 7,
+  placement: AttachedLibraryPlacement.mergeIntoLibrary,
+  bookCount: 12,
+  addedAt: DateTime(2026, 1, 2),
+  fingerprint: fingerprint
+      ? const AttachedLibraryFingerprint(
+          size: 12345,
+          modifiedMs: 1767312000000,
+          dbVersion: '7',
+        )
+      : null,
+);
+
+class _Repository extends AttachedLibrariesRepository {
+  _Repository(AttachedLibrary library)
+    : items = [library],
+      super(copyByDefault: false);
+
+  List<AttachedLibrary> items;
+  final selections = <({AttachedLibrary library, String path})>[];
+  Completer<void>? operation;
+  AttachedLibraryLocationProblem? problem;
+  Object? failure;
+
+  @override
+  List<AttachedLibrary> get libraries => items;
+
+  @override
+  List<String> get folders => const [];
+
+  @override
+  Future<AttachedLibraryLocationResult> selectNewLocation(
+    AttachedLibrary library,
+    String path,
+  ) async {
+    selections.add((library: library, path: path));
+    await operation?.future;
+    if (failure case final error?) throw error;
+    if (problem case final value?) {
+      return AttachedLibraryLocationResult.failure(value);
+    }
+    final updated = library.copyWith(
+      path: path,
+      status: AttachedLibraryStatus.ok,
+      clearProblem: true,
+    );
+    items = [updated];
+    return AttachedLibraryLocationResult.success(updated);
+  }
+}
+
+class _QuietUpdates extends AttachedLibraryUpdateService {
+  _QuietUpdates(AttachedLibrariesRepository repository)
+    : super(repository: repository);
+
+  @override
+  Future<void> restorePending() async {}
+
+  @override
+  Future<void> checkOfficialOffers() async {}
+}
+
+class _Picker extends FilePickerPlatform {
+  final result = Completer<PlatformFile?>();
+  int calls = 0;
+  String? title;
+
+  @override
+  Future<PlatformFile?> pickFile({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) {
+    calls++;
+    title = dialogTitle;
+    expect(type, FileType.custom);
+    expect(allowedExtensions, ['db']);
+    expect(initialDirectory, isNull);
+    return result.future;
+  }
+
+  @override
+  Future<List<PlatformFile>> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    AndroidOptions androidOptions = const AndroidOptions(),
+    DarwinOptions darwinOptions = const DarwinOptions(),
+    WindowsOptions windowsOptions = const WindowsOptions(),
+    LinuxOptions linuxOptions = const LinuxOptions(),
+    WebOptions webOptions = const WebOptions(),
+  }) {
+    throw StateError('The location action must select exactly one file');
+  }
+
+  void select() => result.complete(_SelectedFile(_newPath));
+}
+
+final class _SelectedFile extends PlatformFile {
+  _SelectedFile(this.path);
+
+  @override
+  final String path;
+
+  @override
+  String get name => 'linked.db';
+
+  @override
+  Uri get uri => Uri.file(path);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnusedWindow extends mocks.Fake
+    implements AppWindowController, AppWindowGeometry {}
+
+class _PanelFixture {
+  _PanelFixture(
+    this.repository,
+    this.bloc,
+    this.picker,
+    this.window,
+    this.language,
+  );
+
+  final _Repository repository;
+  final AttachedLibrariesBloc bloc;
+  final _Picker picker;
+  final AppWindowKeys window;
+  final SettingsLanguage language;
+
+  String get optionLabel =>
+      language == SettingsLanguage.english ? 'Options' : 'אפשרויות';
+
+  String get actionLabel => language == SettingsLanguage.english
+      ? 'Choose New Location'
+      : 'בחר מיקום חדש';
+}
+
+Future<void> _withPanel(
+  WidgetTester tester, {
+  AttachedLibrary? library,
+  String appearance = 'light',
+  double width = 720,
+  bool supportsLinking = true,
+  SettingsLanguage language = SettingsLanguage.hebrew,
+  required Future<void> Function(_PanelFixture) body,
+}) async {
+  final previousRepository = AttachedLibrariesRepository.instance;
+  final previousPicker = FilePickerPlatform.instance;
+  final previousWindow = AppWindowKeys.current;
+  final previousCatalog = OfficialAttachedLibraries.catalog;
+  final repository = _Repository(library ?? _library());
+  final updates = _QuietUpdates(repository);
+  final bloc = AttachedLibrariesBloc(
+    addLibraryEvent: (_) {},
+    repository: repository,
+    updates: updates,
+  );
+  final picker = _Picker();
+  final window = AppWindowKeys();
+  final fixture = _PanelFixture(repository, bloc, picker, window, language);
+  var cleaned = false;
+
+  Future<void> cleanup() async {
+    if (cleaned) return;
+    cleaned = true;
+    try {
+      UiSnack.hide(window: window);
+      await tester.pumpWidget(const SizedBox.shrink());
+    } finally {
+      if (!picker.result.isCompleted) picker.result.complete(null);
+      final operation = repository.operation;
+      if (operation != null && !operation.isCompleted) operation.complete();
+      try {
+        await tester.pump(Duration.zero);
+      } finally {
+        try {
+          if (!bloc.isClosed) await _finishClose(tester, bloc.close());
+        } finally {
+          try {
+            await _finishClose(tester, repository.dispose());
+            repository.loadingPaths.dispose();
+          } finally {
+            AttachedLibrariesRepository.instance = previousRepository;
+            FilePickerPlatform.instance = previousPicker;
+            OfficialAttachedLibraries.catalogForTesting = previousCatalog;
+            AppWindowKeys.activate(previousWindow);
+            await tester.binding.setSurfaceSize(null);
+          }
+        }
+      }
+    }
+  }
+
+  addTearDown(cleanup);
+  try {
+    await Settings.init(cacheProvider: MemoryCacheProvider());
+    AttachedLibrariesRepository.instance = repository;
+    FilePickerPlatform.instance = picker;
+    OfficialAttachedLibraries.catalogForTesting = const [];
+    AppWindowKeys.activate(window);
+    await tester.binding.setSurfaceSize(Size(width, 760));
+    final seed = appearance == 'white'
+        ? AppSeedColors.white
+        : AppSeedColors.defaultLight;
+    final brightness = appearance == 'dark'
+        ? Brightness.dark
+        : Brightness.light;
+    final controller = _UnusedWindow();
+    await tester.pumpWidget(
+      AppWindowScope(
+        controller: controller,
+        geometry: controller,
+        keys: window,
+        child: MaterialApp(
+          navigatorKey: window.navigator,
+          theme: AppThemeData.light(
+            AppThemeData.createColorScheme(seed, brightness),
+            compactMenuMode: false,
+            variant: AppThemeVariant.ofSeed(seed),
+          ),
+          locale: language == SettingsLanguage.english
+              ? const Locale('en')
+              : const Locale('he'),
+          supportedLocales: const [Locale('he'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.3),
+            ),
+            child: child!,
+          ),
+          home: SettingsTextScope(
+            language: language,
+            child: Directionality(
+              textDirection: language.textDirection,
+              child: Scaffold(
+                body: BlocProvider<AttachedLibrariesBloc>.value(
+                  value: bloc,
+                  child: SingleChildScrollView(
+                    child: AttachedLibrariesPanel(
+                      supportsLinking: supportsLinking,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await body(fixture);
+  } finally {
+    await cleanup();
+  }
+}
+
+Future<void> _menu(WidgetTester tester, _PanelFixture fixture) async {
+  final more = find.byTooltip(fixture.optionLabel).last;
+  await tester.ensureVisible(more);
+  await tester.tap(more);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _finishClose(
+  WidgetTester tester,
+  Future<void> closing,
+) async {
+  var completed = false;
+  Object? failure;
+  StackTrace? failureStack;
+  unawaited(
+    closing.then<void>(
+      (_) => completed = true,
+      onError: (Object error, StackTrace stack) {
+        failure = error;
+        failureStack = stack;
+        completed = true;
+      },
+    ),
+  );
+  // מניעים גם callbacks של זרמים בשעון הווידג'ט וגם השלמות ב-event loop.
+  // isClosed לבדו אינו מוכיח שהמשאב סיים לסגור את כל הזרמים.
+  final deadline = Stopwatch()..start();
+  while (!completed && deadline.elapsed < const Duration(seconds: 5)) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+  }
+  if (failure != null) Error.throwWithStackTrace(failure!, failureStack!);
+  expect(completed, isTrue, reason: 'Fixture streams must finish closing');
+}
+
+Future<void> _choose(
+  WidgetTester tester,
+  _PanelFixture fixture, {
+  bool keyboard = false,
+}) async {
+  await _menu(tester, fixture);
+  final choice = find.text(fixture.actionLabel);
+  expect(choice, findsOneWidget);
+  if (keyboard) {
+    Focus.of(tester.element(choice)).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  } else {
+    await tester.tap(choice);
+  }
+  await tester.pumpAndSettle();
+  expect(fixture.picker.calls, 1);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  for (final appearance in ['light', 'dark', 'white']) {
+    for (final width in [360.0, 1200.0]) {
+      testWidgets('פעולת מיקום: $appearance, רוחב $width, RTL וטקסט1.3', (
+        tester,
+      ) async {
+        await _withPanel(
+          tester,
+          appearance: appearance,
+          width: width,
+          body: (fixture) async {
+            await _menu(tester, fixture);
+            final label = find.text('בחר מיקום חדש');
+            expect(label, findsOneWidget);
+            final rect = tester.getRect(label);
+            expect(rect.left, greaterThanOrEqualTo(0));
+            expect(rect.right, lessThanOrEqualTo(width));
+            expect(rect.top, greaterThanOrEqualTo(0));
+            expect(rect.bottom, lessThanOrEqualTo(760));
+            expect(tester.takeException(), isNull);
+          },
+        );
+      });
+    }
+  }
+
+  final nativePickerUnavailable = Platform.isWindows || Platform.isMacOS;
+
+  testWidgets('בחירה באנגלית מעבירה זהות מלאה, מחכה ומעדכנת בלי לייבא', (
+    tester,
+  ) async {
+    final original = _library();
+    await _withPanel(
+      tester,
+      library: original,
+      language: SettingsLanguage.english,
+      body: (fixture) async {
+        fixture.repository.operation = Completer<void>();
+        await _choose(tester, fixture);
+        expect(
+          fixture.picker.title,
+          'Choose the Database File at Its New Location',
+        );
+        expect(fixture.repository.selections, isEmpty);
+        fixture.picker.select();
+        await tester.pump();
+        expect(fixture.repository.selections.single.library, same(original));
+        expect(fixture.repository.selections.single.path, _newPath);
+        expect(fixture.bloc.state.isBusy, isTrue);
+        expect(find.text(_oldPath), findsOneWidget);
+
+        fixture.repository.operation!.complete();
+        await tester.pumpAndSettle();
+        expect(fixture.bloc.state.isBusy, isFalse);
+        expect(fixture.bloc.state.notice!.isError, isFalse);
+        expect(fixture.bloc.state.notice!.attached, isNull);
+        expect(find.text('The database location was updated'), findsOneWidget);
+        expect(find.text(_newPath), findsOneWidget);
+        expect(fixture.repository.items.single.hidden, original.hidden);
+        expect(fixture.repository.items.single.priority, original.priority);
+        expect(fixture.repository.items.single.addedAt, original.addedAt);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }, skip: nativePickerUnavailable);
+
+  testWidgets('Enter מפעיל את בחירת המיקום דרך התפריט', (tester) async {
+    await _withPanel(
+      tester,
+      body: (fixture) async {
+        await _choose(tester, fixture, keyboard: true);
+        fixture.picker.select();
+        await tester.pumpAndSettle();
+        expect(fixture.repository.selections.single.path, _newPath);
+        expect(find.text('מיקום המסד עודכן'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }, skip: nativePickerUnavailable);
+
+  testWidgets('ביטול בורר אינו שולח פעולה ואינו משנה את הרשומה', (
+    tester,
+  ) async {
+    await _withPanel(
+      tester,
+      body: (fixture) async {
+        await _choose(tester, fixture);
+        fixture.picker.result.complete(null);
+        await tester.pumpAndSettle();
+        expect(fixture.repository.selections, isEmpty);
+        expect(fixture.repository.items.single.path, _oldPath);
+        expect(fixture.bloc.state.notice, isNull);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }, skip: nativePickerUnavailable);
+
+  for (final closeBloc in [false, true]) {
+    testWidgets('תוצאת בורר מאוחרת נעצרת: bloc נסגר=$closeBloc', (
+      tester,
+    ) async {
+      await _withPanel(
+        tester,
+        body: (fixture) async {
+          await _choose(tester, fixture);
+          if (closeBloc) {
+            await _finishClose(tester, fixture.bloc.close());
+          } else {
+            await tester.pumpWidget(const SizedBox.shrink());
+          }
+          fixture.picker.select();
+          await tester.pumpAndSettle();
+          expect(fixture.repository.selections, isEmpty);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }, skip: nativePickerUnavailable);
+  }
+
+  testWidgets('זהות שונה מוצגת בחלון המקור גם כשהחלון הפעיל השתנה', (
+    tester,
+  ) async {
+    await _withPanel(
+      tester,
+      language: SettingsLanguage.english,
+      body: (fixture) async {
+        fixture.repository.problem =
+            AttachedLibraryLocationProblem.identityMismatch;
+        await _choose(tester, fixture);
+        AppWindowKeys.activate(AppWindowKeys());
+        fixture.picker.select();
+        await tester.pumpAndSettle();
+        expect(fixture.bloc.state.notice!.isError, isTrue);
+        expect(
+          find.text('The selected file does not match the linked database'),
+          findsOneWidget,
+        );
+        expect(fixture.repository.items.single.path, _oldPath);
+        expect(find.text(_oldPath), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }, skip: nativePickerUnavailable);
+
+  testWidgets('חריגת שמירה אינה מוצגת כנתיב או כפרטי חריגה', (tester) async {
+    await _withPanel(
+      tester,
+      language: SettingsLanguage.english,
+      body: (fixture) async {
+        fixture.repository.failure = StateError('/private/cache/error');
+        await _choose(tester, fixture);
+        fixture.picker.select();
+        await tester.pumpAndSettle();
+        expect(fixture.bloc.state.isBusy, isFalse);
+        expect(fixture.bloc.state.notice!.isError, isTrue);
+        expect(
+          find.text('The database location could not be updated. Try again'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('/private/cache/error'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }, skip: nativePickerUnavailable);
+
+  for (final mode in ['copy', 'folder', 'missing fingerprint', 'mobile']) {
+    testWidgets('אין בחירת מיקום במסלול שאינו נתמך: $mode', (tester) async {
+      await _withPanel(
+        tester,
+        library: _library(
+          mode: mode == 'copy'
+              ? AttachedLibraryMode.copy
+              : AttachedLibraryMode.link,
+          folderPath: mode == 'folder' ? '/previous' : null,
+          fingerprint: mode != 'missing fingerprint',
+        ),
+        supportsLinking: mode != 'mobile',
+        body: (fixture) async {
+          await _menu(tester, fixture);
+          expect(find.text('בחר מיקום חדש'), findsNothing);
+          expect(fixture.picker.calls, 0);
+          expect(fixture.repository.selections, isEmpty);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    });
+  }
+}
