@@ -200,6 +200,22 @@ void main() {
     expect(_shownIds(tester), ['a', 'm', 'r']);
   });
 
+  testWidgets('חיפוש ללא גרשיים נשאר מוגבל לתקופה שנבחרה', (tester) async {
+    await pumpScreen(tester);
+    await tester.enterText(find.byType(TextField), 'רשי');
+    await tester.pumpAndSettle();
+    expect(_shownIds(tester), ['r']);
+
+    await tester.tap(find.text('תנאים'));
+    await tester.pumpAndSettle();
+    expect(_shownIds(tester), isEmpty);
+
+    await tester.tap(find.text('חיפוש בכל התקופות'));
+    await tester.pumpAndSettle();
+    expect(_shownIds(tester), ['r']);
+    expect(_fieldText(tester), 'רשי');
+  });
+
   testWidgets('גרירת פס הגלילה לסוף רשימה ארוכה בונה רק את כרטיסי היעד', (
     tester,
   ) async {
