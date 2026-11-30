@@ -22,6 +22,7 @@ import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/book_common/utils/commentary_search_utils.dart';
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
+import 'package:otzaria/book_common/utils/link_anchor_regions.dart';
 import 'package:otzaria/tools/dictionary/widgets/laaz_commentary_subblock.dart';
 import 'package:otzaria/widgets/feedback/app_future_builder.dart';
 import 'package:otzaria/widgets/feedback/otzaria_empty_state.dart';
@@ -95,6 +96,7 @@ String buildSelectedLinksSearchKey({
   required bool searchInContent,
   required List<Link> links,
   Set<String> selectedLinkTypes = const {},
+  Set<Link> preferredLinks = const {},
 }) {
   // רשימה אינה משתנה אחרי שנבנתה, ולכן הקלדה אינה גוזרת שוב את מפתחות כולה.
   final linksSignature = _linksSignatures[links] ??= links
@@ -102,7 +104,12 @@ String buildSelectedLinksSearchKey({
       .join('|');
   // סדר יציב — Set.toString() אינו מבטיח סדר, ומפתח מתחלף היה מרענן לשווא.
   final typesSignature = (selectedLinkTypes.toList()..sort()).join(',');
-  return '${searchQuery}_$searchInContent|$typesSignature|$linksSignature';
+  final preferred = [
+    for (final link in links)
+      if (preferredLinks.contains(link)) buildSelectedLinkInstanceKey(link),
+  ].join('|');
+  return '${searchQuery}_$searchInContent|$typesSignature|$linksSignature'
+      '|$preferred';
 }
 
 final _linksSignatures = Expando<String>('linksSignature');
@@ -261,6 +268,9 @@ class LinksListView extends StatefulWidget {
   /// ההודעה כשאין קישורים כלל.
   final String emptyMessage;
 
+  /// קישורים שעוגנם מכסה את הבחירה בטקסט; מוצגים בראש הרשימה.
+  final Set<Link> preferredLinks;
+
   const LinksListView({
     super.key,
     required this.links,
@@ -276,6 +286,7 @@ class LinksListView extends StatefulWidget {
     this.selectionSyncController,
     this.contentScopeKey,
     this.emptyMessage = 'לא נמצאו קישורים לקטע הנבחר',
+    this.preferredLinks = const {},
   });
 
   @override
@@ -666,6 +677,7 @@ class _LinksListViewState extends State<LinksListView> {
       _searchInContent,
       typeFilteredLinks,
       selectedTypes,
+      widget.preferredLinks,
     );
     if (searchInputs != _lastSearchInputs) {
       _lastSearchInputs = searchInputs;
@@ -674,6 +686,7 @@ class _LinksListViewState extends State<LinksListView> {
         searchInContent: _searchInContent,
         links: typeFilteredLinks,
         selectedLinkTypes: selectedTypes,
+        preferredLinks: widget.preferredLinks,
       );
       // Future חדש רק כשהחיפוש השתנה, גם כשהרשימה עצמה הוחלפה.
       if (_lastSearchKey != searchKey) {
@@ -768,7 +781,10 @@ class _LinksListViewState extends State<LinksListView> {
     _linksWithSearchResults.clear(); // איפוס רשימת הקישורים עם תוצאות
 
     // מיון הקישורים לפי סדר הדורות (כמו במפרשים)
-    final sortedLinks = await _sortedByEra(links);
+    final sortedLinks = withPreferredFirst(
+      await _sortedByEra(links),
+      widget.preferredLinks,
+    );
     if (!mounted || generation != _searchGeneration) return const [];
 
     if (_searchQuery.isEmpty) {
