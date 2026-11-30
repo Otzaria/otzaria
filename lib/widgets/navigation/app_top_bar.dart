@@ -658,7 +658,6 @@ const double _kAutoHideRevealStrip = 8.0;
 const Duration _kAutoHideDelay = Duration(milliseconds: 600);
 const Duration _kAutoHideInitialDelay = Duration(milliseconds: 1500);
 const Duration _kAutoHideTouchDelay = Duration(seconds: 3);
-const Duration _kAutoHideAnimDuration = Duration(milliseconds: 150);
 
 /// חלונית קריאה כמו Column: הילד הראשון הוא הסרגל העליון, והשאר מתחתיו.
 ///
@@ -680,7 +679,7 @@ class _AppTopBarLayoutState extends State<AppTopBarLayout>
     with SingleTickerProviderStateMixin {
   late final AnimationController _reveal = AnimationController(
     vsync: this,
-    duration: _kAutoHideAnimDuration,
+    duration: AppTokens.animFast,
     value: 1.0,
   );
   final FocusNode _barFocus = FocusNode(
@@ -695,7 +694,7 @@ class _AppTopBarLayoutState extends State<AppTopBarLayout>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reveal.duration = AppMotion.duration(context, _kAutoHideAnimDuration);
+    _reveal.duration = AppMotion.duration(context, AppTokens.animFast);
     final autoHide = AppTopBarScope._autoHideOf(context);
     final visible = TickerMode.valuesOf(context).enabled;
     if (autoHide != _autoHide) {

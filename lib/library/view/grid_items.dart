@@ -376,7 +376,7 @@ class CategoryGridItem extends StatelessWidget {
               child: LibraryOverflowTooltipText(
                 text: category.title,
                 maxLines: 1,
-                textAlign: TextAlign.right,
+                textAlign: TextAlign.start,
                 style: _compactTitleStyle(context),
               ),
             ),
@@ -386,7 +386,7 @@ class CategoryGridItem extends StatelessWidget {
                 child: LibraryOverflowTooltipText(
                   text: path,
                   maxLines: 1,
-                  textAlign: TextAlign.right,
+                  textAlign: TextAlign.start,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.secondary,
                   ),

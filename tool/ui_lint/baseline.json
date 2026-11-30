@@ -279,6 +279,9 @@
       ],
       "lib/work_status/work_status_overlay.dart": [
         {"scope":"WorkStatusOverlay.build","fp":"cf73160c","n":1}
+      ],
+      "packages/otzaria_context_menu/lib/src/menu_keyboard.dart": [
+        {"scope":"_KbHighlightState.build","fp":"12f1a54c","n":1}
       ]
     },
     "UIL-017": {
@@ -341,6 +344,9 @@
         {"scope":"_PersonalNotesManagerScreenState._buildMissingNotesTile","fp":"a9c1e30c","n":1},
         {"scope":"_PersonalNotesManagerScreenState._buildMissingNotesTile","fp":"aac1e49f","n":1}
       ],
+      "lib/plugins/view/plugin_settings_screen.dart": [
+        {"scope":"PluginDevBadge.build","fp":"2903b69b","n":1}
+      ],
       "lib/search/view/advanced_search_controls.dart": [
         {"scope":"_AdvancedSearchControlsState._buildAlternativeWordsList","fp":"a9c1e30c","n":1},
         {"scope":"_AdvancedSearchControlsState._buildInputColumn","fp":"a9c1e30c","n":2},
@@ -359,6 +365,10 @@
       "lib/search/view/in_book_snippet_style.dart": [
         {"scope":"InBookSnippetStyle.new","fp":"abc1e632","n":1},
         {"scope":"InBookSnippetStyle.new","fp":"adc1e958","n":1}
+      ],
+      "lib/search/view/layout_fix_suggestion_banner.dart": [
+        {"scope":"LayoutFixSuggestionBanner.build","fp":"a7c1dfe6","n":1},
+        {"scope":"LayoutFixSuggestionBanner.build","fp":"a8c1e179","n":1}
       ],
       "lib/search/view/search_results_layout.dart": [
         {"scope":"_SearchResultsLayoutState._buildQueryDisplay","fp":"2d3a28a0","n":1}
@@ -535,6 +545,9 @@
       ],
       "lib/widgets/text/rtl_text_field.dart": [
         {"scope":"_RtlTextFieldState._buildMenuItem","fp":"a9c1e30c","n":1}
+      ],
+      "packages/otzaria_context_menu/lib/src/context_menu_rows.dart": [
+        {"scope":"_IconRowButton.build","fp":"a6c1de53","n":1}
       ]
     },
     "UIL-020": {
@@ -546,7 +559,9 @@
       ],
       "lib/core/info/view/app_info_dialog.dart": [
         {"scope":"_AppInfoDialogContentState.build","fp":"3bee9d82","n":1},
-        {"scope":"_FolderTileState.build","fp":"02f7fbce","n":1}
+        {"scope":"_AttachedLibraryTile.build","fp":"5e51d5e9","n":2},
+        {"scope":"_FolderTileState.build","fp":"02f7fbce","n":1},
+        {"scope":"_FolderTileState.build","fp":"5e51d5e9","n":2}
       ],
       "lib/find_ref/view/find_ref_dialog.dart": [
         {"scope":"_FindRefDialogState._buildFooter","fp":"a1dc0748","n":1},
@@ -603,12 +618,18 @@
       "lib/personal_notes/view/personal_notes_screen.dart": [
         {"scope":"_PersonalNotesManagerScreenState._buildNoteCard","fp":"06da8626","n":2}
       ],
+      "lib/plugins/view/plugin_settings_screen.dart": [
+        {"scope":"PluginDevBadge.build","fp":"49ed4e0e","n":1}
+      ],
       "lib/plugins/view/widgets/plugin_update_chip.dart": [
         {"scope":"_PluginUpdateChipState.build","fp":"d1a84c0b","n":1},
         {"scope":"_PluginUpdateChipState.build","fp":"f259c80b","n":1}
       ],
       "lib/search/view/full_text_settings_widgets.dart": [
         {"scope":"ExternalResultsPositionControl.build","fp":"0ed5e89b","n":1}
+      ],
+      "lib/search/view/layout_fix_suggestion_banner.dart": [
+        {"scope":"LayoutFixSuggestionBanner.build","fp":"984610d2","n":1}
       ],
       "lib/search/view/search_dialog.dart": [
         {"scope":"_SearchDialogState._buildFooter","fp":"1509e529","n":1}
@@ -778,6 +799,10 @@
       ],
       "lib/workspaces/view/workspace_switcher_dialog.dart": [
         {"scope":"_WorkspaceNameFieldState.build","fp":"d1a84c0b","n":1}
+      ],
+      "packages/otzaria_context_menu/lib/src/context_menu_rows.dart": [
+        {"scope":"_HoverableHighlightedRow.build","fp":"a31bdfaa","n":1},
+        {"scope":"_HoverableHighlightedRow.build","fp":"d6bab6c4","n":1}
       ]
     },
     "UIL-021": {
@@ -984,6 +1009,9 @@
         {"scope":"OrderOfResults.build","fp":"f1e89b70","n":1},
         {"scope":"_ScopeAndMatchMenu.build","fp":"f1e89b70","n":1}
       ],
+      "lib/search/view/layout_fix_suggestion_banner.dart": [
+        {"scope":"LayoutFixSuggestionBanner.build","fp":"89f0467d","n":1}
+      ],
       "lib/search/view/search_scope_menu.dart": [
         {"scope":"_ScopeMenuPanelState._buildBreadcrumb","fp":"87f04357","n":1},
         {"scope":"_ScopeMenuPanelState._buildBreadcrumb","fp":"f1e89b70","n":1},
@@ -1082,6 +1110,9 @@
       ],
       "lib/workspaces/view/workspace_switcher_dialog.dart": [
         {"scope":"_WorkspaceSwitcherDialogState._buildWorkspacePreview","fp":"f9f7b292","n":1}
+      ],
+      "packages/otzaria_context_menu/lib/src/context_menu_rows.dart": [
+        {"scope":"_AppContextMenuColorRow.build","fp":"7bf03073","n":1}
       ]
     },
     "UIL-030": {
@@ -1093,6 +1124,9 @@
       ],
       "lib/tools/view/tools_launcher_panel.dart": [
         {"scope":"_MovePulseState.build","fp":"ce1f078a","n":1}
+      ],
+      "packages/otzaria_context_menu/lib/src/context_menu_rows.dart": [
+        {"scope":"_AppContextMenuPanel.build","fp":"b32ac8f7","n":1}
       ]
     }
   }

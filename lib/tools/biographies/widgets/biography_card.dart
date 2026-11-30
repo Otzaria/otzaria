@@ -280,12 +280,7 @@ class _BiographyCardState extends State<BiographyCard> {
   }
 
   /// A work's title, as a link when it has a book in the library.
-  Widget _work(
-    BiographyWork work,
-    ColorScheme cs,
-    TextStyle bodyStyle,
-    TextStyle linkStyle,
-  ) {
+  Widget _work(BiographyWork work, ColorScheme cs, TextStyle bodyStyle) {
     final book = widget.onOpenBook == null ? null : widget.bookForWork(work);
     return Text.rich(
       TextSpan(
@@ -297,19 +292,11 @@ class _BiographyCardState extends State<BiographyCard> {
             WidgetSpan(
               alignment: PlaceholderAlignment.baseline,
               baseline: TextBaseline.alphabetic,
-              child: Tooltip(
-                message: 'פתח את הספר',
-                child: Semantics(
-                  container: true,
-                  link: true,
-                  child: InkWell(
-                    onTap: () => widget.onOpenBook!(book),
-                    child: Text(
-                      work.title,
-                      style: linkStyle.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
+              child: AppInlineLink(
+                text: work.title,
+                onTap: () => widget.onOpenBook!(book),
+                tooltip: 'פתח את הספר',
+                style: bodyStyle.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
           if (work.description != null)
@@ -417,7 +404,7 @@ class _BiographyCardState extends State<BiographyCard> {
               for (final work in _bio.works)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppTokens.spaceXS),
-                  child: _work(work, cs, bodyStyle, linkStyle),
+                  child: _work(work, cs, bodyStyle),
                 ),
             ],
           ),

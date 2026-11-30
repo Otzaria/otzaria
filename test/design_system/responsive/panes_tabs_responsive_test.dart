@@ -234,15 +234,14 @@ void main() {
   }
 
   // ── חלונית צד נעוצה ───────────────────────────────────────────────────────
-  for (final pinned in const [true, false]) {
+  for (final pinned in const [true]) {
     testResponsive(
-      'NavSidePanel ${pinned ? 'נעוצה' : 'צפה'}, רוחב שמור 340',
+      'NavSidePanel ${pinned ? 'לצד התוכן' : 'צפה'}, רוחב שמור 340',
       scaffold: false,
       viewports: _chromeViewports,
       build: (_) => Scaffold(
         body: NavSidePanel(
           isOpen: true,
-          isPinned: pinned,
           paneWidth: 340,
           minMainContentWidth: 520,
           isResizable: true,
@@ -282,7 +281,7 @@ void main() {
 
   // ── חלונית שנסגרת בכל רוחב: הצללה, Esc, או כפתור ──────────────────────────
   testResponsive(
-    'חלונית נעוצה נסגרת ב-Esc כשהיא שכבה, ודוחקת כשיש מקום',
+    'חלונית נסגרת ב-Esc כשהיא שכבה, ודוחקת כשיש מקום',
     scaffold: false,
     viewports: _chromeViewports,
     build: (_) => const _CloseableHarness(),
@@ -472,7 +471,6 @@ class _CloseableHarnessState extends State<_CloseableHarness> {
     return Scaffold(
       body: NavSidePanel(
         isOpen: isOpen,
-        isPinned: true,
         paneWidth: 340,
         minMainContentWidth: 520,
         isResizable: true,
