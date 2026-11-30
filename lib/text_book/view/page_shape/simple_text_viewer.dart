@@ -3511,6 +3511,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             }
           },
           child: AppContextMenuRegion(
+            touchLongPressBehavior: TouchLongPressBehavior.selectText,
             // שמירת האינדקס דרך ה-Listener של AppContextMenuRegion (מחוסן מהזירה),
             // כך שגם כשלחיצה ימנית חוסמת את SelectableRegion ושומרת בחירה — האינדקס
             // עדיין נשמר עבור פעולות התפריט.
@@ -3602,6 +3603,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       children: [
         Builder(
           builder: (headingContext) => AppContextMenuRegion(
+            touchLongPressBehavior: TouchLongPressBehavior.selectText,
             shouldPreserveSelectionOnSecondaryTap: (position) {
               final range = renderedParagraphRangeAtPosition(
                 root: headingContext.findRenderObject()!,

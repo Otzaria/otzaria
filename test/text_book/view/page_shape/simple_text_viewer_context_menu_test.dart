@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +20,7 @@ import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/book_common/models/commentator_group.dart';
 import 'package:otzaria/data/repository/text_book_repository.dart';
+import 'package:otzaria/tools/dictionary/repository/dictionary_lookup_repository.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
 import 'package:otzaria/text_book/view/tabbed_commentary_panel.dart';
 import 'package:otzaria/widgets/misc/app_context_menu.dart';
@@ -35,6 +37,10 @@ void main() {
 
   setUpAll(() async {
     await Settings.init(cacheProvider: MemoryCacheProvider());
+    await Future.wait([
+      DictionaryLookupRepository.instance.ensureAramaicLoaded(),
+      DictionaryLookupRepository.instance.ensureAcronymsLoaded(),
+    ]);
   });
 
   tearDown(() => TargetLineLinksService.resetInstanceForTesting());
@@ -290,43 +296,90 @@ void main() {
       expect(find.text('הצג את כל המפרשים על פסקה זו'), findsOneWidget);
     });
 
-    testWidgets('לחיצה ארוכה מתחילה טעינת מפרשי הפסקה', (tester) async {
-      final bloc = _RecordingTextBookBloc(
-        _loadedState(
-          availableCommentators: const ['רש"י', 'רמב"ן'],
-          activeCommentators: const ['רש"י'],
-          commentatorGroups: const [
-            CommentatorGroup(
-              title: 'ראשונים',
-              commentators: ['רש"י', 'רמב"ן'],
+    for (final extend in [false, true]) {
+      testWidgets(
+        'בחירה באצבע קודמת לתפריט מפרשי הפסקה, גרירה: $extend',
+        (tester) async {
+          final bloc = _RecordingTextBookBloc(
+            _loadedState(
+              availableCommentators: const ['רש"י', 'רמב"ן'],
+              activeCommentators: const ['רש"י'],
+              commentatorGroups: const [
+                CommentatorGroup(
+                  title: 'ראשונים',
+                  commentators: ['רש"י', 'רמב"ן'],
+                ),
+              ],
+              linksByLine: _commentaryLinks(const ['רש"י']),
             ),
-          ],
-          linksByLine: _commentaryLinks(const ['רש"י']),
-        ),
+          );
+          addTearDown(bloc.close);
+          final repository = bloc.repository as _TestTextBookRepository;
+
+          await pumpViewer(
+            tester,
+            textBookBloc: bloc,
+            viewer: SimpleTextViewer(
+              content: const ['שורה א'],
+              fontSize: 18,
+              openBookCallback: (_) {},
+              isMainText: true,
+            ),
+          );
+          expect(repository.requestedRanges, isEmpty);
+          final text = find.byWidgetPredicate(
+            (widget) =>
+                widget is RichText && widget.text.toPlainText() == 'שורה א',
+          );
+          expect(text, findsOneWidget);
+          final paragraph = tester.renderObject<RenderParagraph>(text);
+          Offset point(int start, int end) => paragraph.localToGlobal(
+            paragraph
+                .getBoxesForSelection(
+                  TextSelection(baseOffset: start, extentOffset: end),
+                )
+                .single
+                .toRect()
+                .center,
+          );
+          String? selectedText() => bloc.received
+              .whereType<UpdateSelectedTextForNote>()
+              .where((event) => event.text?.isNotEmpty == true)
+              .last
+              .text;
+          final gesture = await tester.createGesture(
+            kind: PointerDeviceKind.touch,
+          );
+          addTearDown(gesture.removePointer);
+          await gesture.down(point(0, 4));
+          await tester.pump(
+            kLongPressTimeout + const Duration(milliseconds: 20),
+          );
+          expect(selectedText(), 'שורה');
+          if (extend) {
+            await gesture.moveTo(point(5, 6));
+            await tester.pump();
+          }
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(selectedText(), extend ? 'שורה א' : 'שורה');
+          expect(find.byType(MenuItemButton), findsNothing);
+
+          await gesture.down(point(0, 4));
+          await tester.pump(
+            kLongPressTimeout + const Duration(milliseconds: 20),
+          );
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(repository.requestedRanges, [(startIndex: 0, endIndex: 0)]);
+          await tester.tap(find.text('מפרשים על פסקה זו'));
+          await tester.pumpAndSettle();
+          expect(find.text('רמב"ן'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.windows),
       );
-      addTearDown(bloc.close);
-      final repository = bloc.repository as _TestTextBookRepository;
-
-      await pumpViewer(
-        tester,
-        textBookBloc: bloc,
-        viewer: SimpleTextViewer(
-          content: const ['שורה א'],
-          fontSize: 18,
-          openBookCallback: (_) {},
-          isMainText: true,
-        ),
-      );
-
-      expect(repository.requestedRanges, isEmpty);
-      await tester.longPress(find.byType(AppContextMenuRegion).first);
-      await tester.pumpAndSettle();
-
-      expect(repository.requestedRanges, [(startIndex: 0, endIndex: 0)]);
-      await tester.tap(find.text('מפרשים על פסקה זו'));
-      await tester.pumpAndSettle();
-      expect(find.text('רמב"ן'), findsOneWidget);
-    });
+    }
 
     testWidgets('בחירת מפרש מסנכרנת את הקטע לשורה שנלחצה בכפתור הימני', (
       tester,

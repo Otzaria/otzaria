@@ -2811,6 +2811,7 @@ class _CombinedViewState extends State<CombinedView> {
         if (sectionHeadings != null)
           Builder(
             builder: (headingContext) => AppContextMenuRegion(
+              touchLongPressBehavior: TouchLongPressBehavior.selectText,
               shouldPreserveSelectionOnSecondaryTap: (position) {
                 final range = renderedParagraphRangeAtPosition(
                   root: headingContext.findRenderObject()!,
@@ -3071,6 +3072,7 @@ class _CombinedViewState extends State<CombinedView> {
                   ),
                   builder: (context, child) {
                     return AppContextMenuRegion(
+                      touchLongPressBehavior: TouchLongPressBehavior.selectText,
                       // לחיצה ימנית על הטקסט המסומן (כולל הרווח שבין שורות-תצוגה של
                       // שורת-מקור שנשברה) לא תשחרר את הבחירה; לחיצה על חלק לא-מסומן
                       // מבטלת כרגיל.

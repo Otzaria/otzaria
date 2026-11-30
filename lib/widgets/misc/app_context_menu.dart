@@ -11,7 +11,7 @@ import 'package:otzaria/widgets/misc/link_preview_overlay.dart';
 import 'package:otzaria/widgets/misc/overlay_scroll_anchor.dart';
 
 export 'package:otzaria_context_menu/otzaria_context_menu.dart'
-    show AppSubmenuOpener;
+    show AppSubmenuOpener, TouchLongPressBehavior;
 
 VoidCallback _registerMenuEscape(OnKeyEventCallback handler) {
   EscapeLayers.add(handler);
@@ -52,6 +52,7 @@ class AppContextMenuRegion extends StatefulWidget {
   final GestureTapDownCallback? onSecondaryTapDown;
   final VoidCallback? onHoverEnter;
   final bool openOnLongPress;
+  final menu.TouchLongPressBehavior touchLongPressBehavior;
   final bool Function(Offset)? shouldPreserveSelectionOnSecondaryTap;
 
   const AppContextMenuRegion({
@@ -63,6 +64,7 @@ class AppContextMenuRegion extends StatefulWidget {
     this.onHoverEnter,
     this.shouldPreserveSelectionOnSecondaryTap,
     this.openOnLongPress = true,
+    this.touchLongPressBehavior = menu.TouchLongPressBehavior.openMenu,
   });
 
   @override
@@ -120,6 +122,7 @@ class AppContextMenuRegionState extends State<AppContextMenuRegion> {
           widget.openOnLongPress &&
           context.getInheritedWidgetOfExactType<ContextMenuLongPressOwner>() ==
               null,
+      touchLongPressBehavior: widget.touchLongPressBehavior,
       shouldPreserveSelectionOnSecondaryTap:
           widget.shouldPreserveSelectionOnSecondaryTap,
       onMenuOpening: (context, position) {
