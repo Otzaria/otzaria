@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-11-30T04:10:00Z",
+  "recordedAt": "2026-11-30T04:17:00Z",
   "repository": "Otzaria/otzaria",
   "support": {
     "head": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
@@ -88,7 +88,103 @@
   "execution": {
     "local": false,
     "reason": "executor disconnected; browser bootstrap reports originating context absent",
-    "finalHeadCi": "pending",
+    "finalHeadCi": "format and Analyze passed on both exact trees; fixture cases and other workflows pending",
     "manualReruns": 0
-  }
+  },
+  "actualFormatting": [
+    {
+      "pr": 6381,
+      "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
+      "run": 46351459326,
+      "job": 141625733870,
+      "checkout": "d73ad222aed619d38f272064670b7c5172cfe635",
+      "tree": "dfa7cb4e187ff39b6a0545ca1e6edab8854f235a",
+      "parents": [
+        "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "9288fe17b9b969c3d23469376f813b7a81c5957e"
+      ],
+      "treeMatchesPrHead": true,
+      "eventBase": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "flutter": "3.47.9",
+      "formattedLine": "2026-11-30T04:13:09.2044787Z Formatted 17 files (0 changed) in 0.17 seconds.",
+      "formattedCount": 17,
+      "changed": 0,
+      "dartPaths": [
+        "lib/app_scope/external_activation_service.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "test/app_scope/external_activation_service_test.dart",
+        "test/data_providers/books_cache_catalog_seed_test.dart",
+        "test/find_ref/find_ref_personal_books_refresh_test.dart",
+        "test/installer/download_assistant_linux_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart",
+        "test/installer/installer_scripts_test.dart",
+        "test/installer/release_packaging_test.dart",
+        "test/navigation/main_window_attached_book_reveal_test.dart",
+        "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+        "test/plugins/storage/plugin_system_database_groups_test.dart",
+        "test/printing/printing_screen_export_profile_test.dart",
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/release/update_packages_workflow_test.dart",
+        "test/settings/engine/settings_repository_all_keys_test.dart"
+      ],
+      "requiredPaths": [
+        "test/data_providers/books_cache_catalog_seed_test.dart"
+      ],
+      "analyze": "success",
+      "emptyListPathTaken": false
+    },
+    {
+      "pr": 6378,
+      "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
+      "run": 46351464187,
+      "job": 141625749284,
+      "checkout": "122e68bb91e62fd67f98cbe0ccce6138a1916ba2",
+      "tree": "12fea3fb6d6cd24adfee7ac76409c2dc3f7237cb",
+      "parents": [
+        "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+        "b1538dad62fb450012edf48e78339e72d8a2942a"
+      ],
+      "treeMatchesPrHead": true,
+      "eventBase": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "flutter": "3.47.9",
+      "formattedLine": "2026-11-30T04:12:53.3839025Z Formatted 26 files (0 changed) in 0.31 seconds.",
+      "formattedCount": 26,
+      "changed": 0,
+      "dartPaths": [
+        "lib/app_scope/external_activation_service.dart",
+        "lib/bookmarks/models/bookmark.dart",
+        "lib/bookmarks/utils/bookmark_from_tab.dart",
+        "lib/bookmarks/view/bookmark_screen.dart",
+        "lib/data/data_providers/sqlite_data_provider.dart",
+        "lib/data/repository/peri_megadim_location_registry.dart",
+        "lib/models/books.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "lib/tabs/models/tab.dart",
+        "lib/tabs/models/text_tab.dart",
+        "lib/tabs/tabs_repository.dart",
+        "test/app_scope/external_activation_service_test.dart",
+        "test/data/repository/peri_megadim_location_registry_test.dart",
+        "test/find_ref/find_ref_personal_books_refresh_test.dart",
+        "test/installer/download_assistant_linux_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart",
+        "test/installer/installer_scripts_test.dart",
+        "test/installer/release_packaging_test.dart",
+        "test/navigation/main_window_attached_book_reveal_test.dart",
+        "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+        "test/plugins/storage/plugin_system_database_groups_test.dart",
+        "test/printing/printing_screen_export_profile_test.dart",
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/release/update_packages_workflow_test.dart",
+        "test/settings/engine/settings_repository_all_keys_test.dart"
+      ],
+      "requiredPaths": [
+        "lib/data/repository/peri_megadim_location_registry.dart",
+        "test/data/repository/peri_megadim_location_registry_test.dart"
+      ],
+      "analyze": "success",
+      "emptyListPathTaken": false
+    }
+  ]
 }
