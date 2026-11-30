@@ -1,0 +1,18 @@
+{
+  "recorded_at": "2026-11-30T01:37:10.127193+00:00",
+  "candidate": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+  "pr": 6360,
+  "previous_head": "3790c98475bb33490e069913f117d39597df6015",
+  "head": "0c5adc0c78002828145879ce3ae11582cf0a8a14",
+  "merge_base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+  "exit_code": 0,
+  "merge_tree": "eb519025cee3411f9c43131cba328b2783078e72",
+  "conflict_paths": [],
+  "stdout": "eb519025cee3411f9c43131cba328b2783078e72\n",
+  "stderr": "",
+  "arb_blob_unchanged": true,
+  "arb_blob": "6780f057efce3340c860151c1338f89751daa91c",
+  "delta_paths": [
+    "test/settings/tabs/text_display_settings_section_test.dart"
+  ]
+}
