@@ -169,19 +169,31 @@ def preserve_driver_failure(root, receipt):
         diagnostic.update(runtime=runtime, state=device.get("state"))
         if device.get("state") == "Booted":
             bundles = list(Path("build/ios/iphonesimulator").glob("*.app"))
-            require(len(bundles) == 1, "Expected one built iOS Simulator app for diagnostics")
-            _built, executable, identifier = app_identity(bundles[0])
-            diagnostic.update(executable=executable, bundleIdentifier=identifier)
-            # Flutter's live reader filters some native messages. The persisted
-            # log also exposes app launch/crash messages from other processes.
-            predicate = ("process == " + json.dumps(executable)
-                         + " OR eventMessage CONTAINS " + json.dumps(identifier))
-            commands = [
-                ("simulator-processes", ["xcrun", "simctl", "spawn", receipt["udid"], "launchctl", "list"]),
-                ("simulator-unified", ["xcrun", "simctl", "spawn", receipt["udid"], "log", "show",
-                                       "--last", "45m", "--style", "json", "--info", "--debug",
-                                       "--predicate", predicate]),
-            ]
+            diagnostic["builtBundleCount"] = len(bundles)
+            if not bundles:
+                # A booted simctl device need not be an available Xcode target.
+                # Preserve both views after a build failure without retrying it.
+                commands = [
+                    ("xcode-devices", ["xcrun", "xcdevice", "list", "--timeout", "5"]),
+                    ("xcode-destinations", ["xcrun", "xcodebuild", "-workspace", "ios/Runner.xcworkspace",
+                                           "-scheme", "Runner", "-configuration", "Debug", "-sdk", "iphonesimulator",
+                                           "-showdestinations", "-clonedSourcePackagesDirPath", "build/ios/SourcePackages",
+                                           "-disableAutomaticPackageResolution", "-skipPackageUpdates"]),
+                ]
+            else:
+                require(len(bundles) == 1, "Expected one built iOS Simulator app for diagnostics")
+                _built, executable, identifier = app_identity(bundles[0])
+                diagnostic.update(executable=executable, bundleIdentifier=identifier)
+                # Flutter's live reader filters some native messages. The persisted
+                # log also exposes app launch/crash messages from other processes.
+                predicate = ("process == " + json.dumps(executable)
+                             + " OR eventMessage CONTAINS " + json.dumps(identifier))
+                commands = [
+                    ("simulator-processes", ["xcrun", "simctl", "spawn", receipt["udid"], "launchctl", "list"]),
+                    ("simulator-unified", ["xcrun", "simctl", "spawn", receipt["udid"], "log", "show",
+                                           "--last", "45m", "--style", "json", "--info", "--debug",
+                                           "--predicate", predicate]),
+                ]
             for name, arguments in commands:
                 diagnostic["commands"].append(failure_diagnostic_command(root, name, arguments))
     except (ValueError, OSError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
