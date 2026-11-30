@@ -21,6 +21,9 @@
 # אתר אוצריא — חנות תוספים ודפים ציבוריים
 https://otzaria.org
 
+# תוסף חידון תורני (com.torahquiz.otzaria) — חשבון קהילה, ניקוד וחדרי חידון
+https://torah-quiz.pages.dev/api/v3
+
 # אתר אוצר החכמה
 https://tablet.otzar.org
 

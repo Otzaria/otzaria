@@ -7,6 +7,7 @@
 /// מקור האמת הוא הקובץ בענף dev (ראו plugin_network_allowlist.dart).
 const List<String> pluginNetworkAllowlist = <String>[
   'https://otzaria.org',
+  'https://torah-quiz.pages.dev/api/v3',
   'https://tablet.otzar.org',
   'https://hebrewbooks.org',
   'https://beta.hebrewbooks.org',
