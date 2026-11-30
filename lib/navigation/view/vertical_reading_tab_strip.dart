@@ -273,6 +273,9 @@ class _VerticalTabRow extends StatelessWidget {
                             message: tooltipMessage,
                             title: displayTitle,
                             alwaysShow: true,
+                            triggerMode:
+                                TooltipTheme.of(context).triggerMode ??
+                                TooltipTriggerMode.longPress,
                             child: Center(
                               child: leading ?? buildTabFallbackIcon(context),
                             ),
