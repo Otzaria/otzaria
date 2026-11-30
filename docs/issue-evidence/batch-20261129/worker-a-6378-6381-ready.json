@@ -1,0 +1,75 @@
+{
+  "recordedAt": "2026-11-30T05:09:20Z",
+  "prs": [
+    {
+      "pr": 6381,
+      "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true,
+      "checks": {
+        "total": 60,
+        "success": 59,
+        "skipped": 1
+      },
+      "workflows": 12,
+      "feature": {
+        "cases": 9,
+        "job": 141625767983,
+        "firstPass": true
+      },
+      "format": {
+        "count": 17,
+        "changed": 0,
+        "job": 141625733870
+      },
+      "apple": {
+        "run": 46351459121,
+        "macOS": 141630546040,
+        "iOS": 141630546177,
+        "conclusion": "success"
+      }
+    },
+    {
+      "pr": 6378,
+      "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
+      "state": "open",
+      "draft": false,
+      "merged": false,
+      "mergeable": true,
+      "checks": {
+        "total": 62,
+        "success": 61,
+        "skipped": 1
+      },
+      "workflows": 13,
+      "feature": {
+        "cases": 49,
+        "newSchemaCases": 14,
+        "job": 141625785089,
+        "firstPass": true
+      },
+      "format": {
+        "count": 26,
+        "changed": 0,
+        "job": 141625749284
+      },
+      "apple": {
+        "run": 46351464184,
+        "macOS": 141627293250,
+        "iOS": 141627293243,
+        "conclusion": "success"
+      }
+    }
+  ],
+  "comments": {
+    "6378": "no comments or reviews",
+    "6381": "QA7267967565 requirements now met by actual final-head CI/formatter; no new comment or review"
+  },
+  "limitations": [
+    "No local execution after executor disconnect.",
+    "API tree identity is not a new git merge-tree run."
+  ],
+  "actor": "worker_a verified and marked Ready after current metadata, comments, reviews, jobs and checks"
+}
