@@ -6,6 +6,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/tools/biographies/models/biographies_bundle.dart';
 import 'package:otzaria/tools/biographies/models/biography.dart';
+import 'package:otzaria/tools/biographies/utils/biography_life_event_formatter.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/layout/meta_chip.dart';
 import 'package:otzaria/widgets/layout/tool_result_card_shell.dart';
@@ -65,8 +66,8 @@ class _BiographyCardState extends State<BiographyCard> {
   String? get _metaLine {
     final parts = <String>[
       [?_bio.eraLabel, ?_bio.generation].join(', '),
-      if (_bio.born != null) 'נולד: ${_bio.born!.display}',
-      if (_bio.died != null) 'נפטר: ${_bio.died!.display}',
+      if (_bio.born != null) 'נולד: ${formatBiographyLifeEvent(_bio.born!)}',
+      if (_bio.died != null) 'נפטר: ${formatBiographyLifeEvent(_bio.died!)}',
     ].where((part) => part.isNotEmpty).toList();
     return parts.isEmpty ? null : parts.join('  •  ');
   }
@@ -273,7 +274,9 @@ class _BiographyCardState extends State<BiographyCard> {
           fontSize: AppTokens.fontSM,
           color: cs.onSurfaceVariant,
         ),
-        children: [TextSpan(text: event.display, style: bodyStyle)],
+        children: [
+          TextSpan(text: formatBiographyLifeEvent(event), style: bodyStyle),
+        ],
       ),
     );
   }
