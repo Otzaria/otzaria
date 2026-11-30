@@ -1,28 +1,3223 @@
 {
-  "schema": 1,
-  "issue": 6158,
-  "scope": "Remaining explicit source-folder relocation, separate follow-up to #6311",
-  "branch": "codex/6158-folder-location-recovery",
-  "head": "a7f3b13f180d417338ca76d45e902e83ceb4929e",
-  "tree": "28b1684c63fb9eef2fd36b4bfd8582344dea9303",
-  "base": "045cb4fa33f1845a0df5f6aa33db669cc59d3663",
-  "completed": [
-    "Repository all-member identity and raw settings preservation",
-    "Existing before/after journal and no partial publication",
-    "Folder menu, captured selection, owning picker/window, notices",
-    "39 real SQLite repository fixtures authored",
-    "20 UI fixtures authored"
-  ],
-  "peerReview": {
-    "repository": "A reviewed; hidden DB filter aligned to existing scan contract",
-    "journal": "C reviewing",
-    "ui": "A reviewing"
+  "pr": 6385,
+  "url": "https://github.com/Otzaria/otzaria/pull/6385",
+  "created_at": "2026-11-30T04:19:04Z",
+  "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43",
+  "tree": "fb920ab8381509ff9ab8789c5ff93889d7e6852c",
+  "draft": true,
+  "base": "dev",
+  "dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+  "feature_base": "045cb4fa33f1845a0df5f6aa33db669cc59d3663",
+  "dependency": {
+    "pr": 6311,
+    "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366"
   },
-  "execution": "Not run; executor unavailable since approximately03:16 UTC. Formatter/analyze/CI still required.",
-  "remaining": [
-    "Finish peer review",
-    "Fresh ownership/head/coverage and semantic overlap",
-    "Publish Draft/run-ci",
-    "Collect actual CI and repair evidenced failures"
-  ]
+  "support": {
+    "head": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+    "files": [
+      {
+        "path": "docs/plugin-sdk/spec.json",
+        "expected": "97c8d5d28ebc919340d93a945f97326e7eb75cd7",
+        "actual": "97c8d5d28ebc919340d93a945f97326e7eb75cd7"
+      },
+      {
+        "path": "lib/app_scope/external_activation_service.dart",
+        "expected": "1c95fea60cee4c8b87836b621c4b2e57bc61708e",
+        "actual": "1c95fea60cee4c8b87836b621c4b2e57bc61708e"
+      },
+      {
+        "path": "lib/settings/engine/settings_repository.dart",
+        "expected": "25aa4cb78c0999f37cf7ca48b76ec945b450f12e",
+        "actual": "25aa4cb78c0999f37cf7ca48b76ec945b450f12e"
+      },
+      {
+        "path": "test/app_scope/external_activation_service_test.dart",
+        "expected": "f218d65ba0bc3cfe5adccd5673cdcb6e89b3f7d2",
+        "actual": "f218d65ba0bc3cfe5adccd5673cdcb6e89b3f7d2"
+      },
+      {
+        "path": "test/find_ref/find_ref_personal_books_refresh_test.dart",
+        "expected": "460e6346d018b0da4cb0e18c05891353facec729",
+        "actual": "460e6346d018b0da4cb0e18c05891353facec729"
+      },
+      {
+        "path": "test/installer/download_assistant_linux_workflow_test.dart",
+        "expected": "87ab14916e3071c1a33687e5c4e17a12551888b4",
+        "actual": "87ab14916e3071c1a33687e5c4e17a12551888b4"
+      },
+      {
+        "path": "test/installer/download_assistant_macos_workflow_test.dart",
+        "expected": "f1dd4279b4c7e7d9132846c6b866f71a6a6751cd",
+        "actual": "f1dd4279b4c7e7d9132846c6b866f71a6a6751cd"
+      },
+      {
+        "path": "test/installer/installer_scripts_test.dart",
+        "expected": "fe62460861a8133e0ccd2272686e4b395884a402",
+        "actual": "fe62460861a8133e0ccd2272686e4b395884a402"
+      },
+      {
+        "path": "test/installer/release_packaging_test.dart",
+        "expected": "ed9c7c5f76a41a617b1876631fa1c973144bd05a",
+        "actual": "ed9c7c5f76a41a617b1876631fa1c973144bd05a"
+      },
+      {
+        "path": "test/navigation/main_window_attached_book_reveal_test.dart",
+        "expected": "92b700cc2c7d6e586c96cf67c956b630e52f3f25",
+        "actual": "92b700cc2c7d6e586c96cf67c956b630e52f3f25"
+      },
+      {
+        "path": "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+        "expected": "d8b652c800cce401c70e427051e8fb6e8c933490",
+        "actual": "d8b652c800cce401c70e427051e8fb6e8c933490"
+      },
+      {
+        "path": "test/plugins/storage/plugin_system_database_groups_test.dart",
+        "expected": "3cb56ba37a82a7c379397164e64c37629cb4a82d",
+        "actual": "3cb56ba37a82a7c379397164e64c37629cb4a82d"
+      },
+      {
+        "path": "test/printing/printing_screen_export_profile_test.dart",
+        "expected": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec",
+        "actual": "1b2285ba5f4831e1c7fab8841b2f5543a890e7ec"
+      },
+      {
+        "path": "test/release/android_release_workflow_test.dart",
+        "expected": "7c7c0bcf5388511cea8468f38770197639bd5e10",
+        "actual": "7c7c0bcf5388511cea8468f38770197639bd5e10"
+      },
+      {
+        "path": "test/release/release_draft_workflow_test.dart",
+        "expected": "ec34d2093e0fa682f16579177c1ca70306c309d6",
+        "actual": "ec34d2093e0fa682f16579177c1ca70306c309d6"
+      },
+      {
+        "path": "test/release/update_packages_workflow_test.dart",
+        "expected": "e73453e7fa73357346d04670b3bdbe5b7d2192c4",
+        "actual": "e73453e7fa73357346d04670b3bdbe5b7d2192c4"
+      },
+      {
+        "path": "test/settings/engine/settings_repository_all_keys_test.dart",
+        "expected": "8d0989e09a641f32b58c2766e1467af1fc165687",
+        "actual": "8d0989e09a641f32b58c2766e1467af1fc165687"
+      },
+      {
+        "path": "tool/perf_probe/installed_plugin_windows_exit.psm1",
+        "expected": "7d0f99e716cbae605d08e1330d8f7163c5ffd457",
+        "actual": "7d0f99e716cbae605d08e1330d8f7163c5ffd457"
+      },
+      {
+        "path": "tool/perf_probe/run_installed_pdf_ios.py",
+        "expected": "fb081d88de3f9b8ea16feb98dc46541d59604a59",
+        "actual": "fb081d88de3f9b8ea16feb98dc46541d59604a59"
+      },
+      {
+        "path": "tool/perf_probe/run_installed_plugin_android.py",
+        "expected": "457a32f3ebd71b56fe92c3114cdb2e360ae5ad31",
+        "actual": "457a32f3ebd71b56fe92c3114cdb2e360ae5ad31"
+      },
+      {
+        "path": "tool/perf_probe/test_installed_pdf_ios.py",
+        "expected": "d828a436eac5aa572678fc22e5447b836033cd3c",
+        "actual": "d828a436eac5aa572678fc22e5447b836033cd3c"
+      },
+      {
+        "path": "tool/perf_probe/test_installed_plugin_android.py",
+        "expected": "a4ec1fc72141f57717a6bbc362824b9f17607754",
+        "actual": "a4ec1fc72141f57717a6bbc362824b9f17607754"
+      },
+      {
+        "path": "tool/perf_probe/test_installed_plugin_windows_exit.ps1",
+        "expected": "c7f3e7356288c47b41535a1ea07fb9aef2b6a7e4",
+        "actual": "c7f3e7356288c47b41535a1ea07fb9aef2b6a7e4"
+      },
+      {
+        "path": "tool/signing/linux/sign_rpm.sh",
+        "expected": "4592b56b3e44d90f67d8c71d6e66d2f55e7be564",
+        "actual": "4592b56b3e44d90f67d8c71d6e66d2f55e7be564"
+      },
+      {
+        "path": "tool/signing/providers/openpgp.py",
+        "expected": "6cb5cc8764f9246bdf044a3919fae75d4c5cffe1",
+        "actual": "6cb5cc8764f9246bdf044a3919fae75d4c5cffe1"
+      },
+      {
+        "path": "tool/signing/scripts/new_macos_identity.sh",
+        "expected": "faa730409f697974baf8d242a91ac0cd0932c11a",
+        "actual": "faa730409f697974baf8d242a91ac0cd0932c11a"
+      },
+      {
+        "path": "tool/signing/tests/test_openpgp_paths.py",
+        "expected": "307bc4c296d6bf4a08d09f9779c92edf5978a3cc",
+        "actual": "307bc4c296d6bf4a08d09f9779c92edf5978a3cc"
+      },
+      {
+        "path": "tool/signing/tests/test_release_signing.py",
+        "expected": "871802a8060f80414267b406bd83a33e91d57b8d",
+        "actual": "871802a8060f80414267b406bd83a33e91d57b8d"
+      },
+      {
+        "path": "tool/signing/tests/test_rpm_verification_status.py",
+        "expected": "a615597a2f8100a49bd3734841b13ffea9f7dc01",
+        "actual": "a615597a2f8100a49bd3734841b13ffea9f7dc01"
+      },
+      {
+        "path": "tool/signing/tests/test_workflow_wiring.py",
+        "expected": "eb3407b91745f019cbd9148d051db28aca9133fd",
+        "actual": "eb3407b91745f019cbd9148d051db28aca9133fd"
+      }
+    ]
+  },
+  "manifest": [
+    {
+      "path": "lib/attached_libraries/bloc/attached_libraries_bloc.dart",
+      "sha": "c2d1670eef6c4cd35b0bcb318159340374a51631",
+      "status": "modified",
+      "additions": 43,
+      "deletions": 0
+    },
+    {
+      "path": "lib/attached_libraries/bloc/attached_libraries_event.dart",
+      "sha": "099731039282dc4c6ed51d484af082bd3543ab87",
+      "status": "modified",
+      "additions": 11,
+      "deletions": 0
+    },
+    {
+      "path": "lib/attached_libraries/models/attached_library_folder_location_result.dart",
+      "sha": "8678880258baa795000a811e379b67875355731e",
+      "status": "added",
+      "additions": 28,
+      "deletions": 0
+    },
+    {
+      "path": "lib/attached_libraries/repository/attached_libraries_repository.dart",
+      "sha": "fa9486540a515e7537a00bfbed3efa53cb7229cb",
+      "status": "modified",
+      "additions": 267,
+      "deletions": 0
+    },
+    {
+      "path": "lib/attached_libraries/repository/attached_library_portability.dart",
+      "sha": "94020c33383242e15e6ee77dc5d9fe6066c43313",
+      "status": "modified",
+      "additions": 170,
+      "deletions": 2
+    },
+    {
+      "path": "lib/attached_libraries/view/attached_libraries_panel.dart",
+      "sha": "e94499447d2a25adc9141d293c7056caff02d2c4",
+      "status": "modified",
+      "additions": 36,
+      "deletions": 0
+    },
+    {
+      "path": "lib/core/messages/settings_messages.dart",
+      "sha": "dbcac13796326fb292b7b33ea706eca50930c7fd",
+      "status": "modified",
+      "additions": 17,
+      "deletions": 0
+    },
+    {
+      "path": "lib/settings/l10n/settings_catalogs.g.dart",
+      "sha": "7859adfab62be0f3688d7a23d1b58bda120bb796",
+      "status": "modified",
+      "additions": 8,
+      "deletions": 0
+    },
+    {
+      "path": "lib/settings/l10n/settings_en.arb",
+      "sha": "2472bcce33961f8d6e64688c211f4137980d4824",
+      "status": "modified",
+      "additions": 9,
+      "deletions": 1
+    },
+    {
+      "path": "test/attached_libraries/attached_library_folder_location_panel_test.dart",
+      "sha": "46056e42767999dd11deea4fb53afd74578cbf77",
+      "status": "added",
+      "additions": 628,
+      "deletions": 0
+    },
+    {
+      "path": "test/attached_libraries/attached_library_folder_location_test.dart",
+      "sha": "70a18596f0d0b95a211a4bff53177906a1907671",
+      "status": "added",
+      "additions": 844,
+      "deletions": 0
+    }
+  ],
+  "authored_cases": {
+    "repository": 39,
+    "panel": 20
+  },
+  "validation": {
+    "source_review": {
+      "A": {
+        "production": "f29f884f/bb6f25d1",
+        "ui20": "a7f3b13f",
+        "portablePaths": "880acf1c",
+        "result": "source review clean"
+      },
+      "C": {
+        "portabilityAndRepository39": "880acf1c",
+        "cleanupDelta": "e4de2acd",
+        "result": "source review clean",
+        "correction": "MyDatabase.retire closes synchronously; new finally protects assertion-failure paths, no claim of asynchronous leak after registry.close success."
+      },
+      "executed": false
+    },
+    "ran_tests": false,
+    "ran_analyze": false,
+    "ran_formatter": false,
+    "ran_merge_tree": false,
+    "executor_unavailable_since": "2026-11-30 03:16 UTC",
+    "ui_native_picker": "Linux fixture only; Windows/macOS skip explicit",
+    "screenshots": false
+  },
+  "overlap": {
+    "as_of": "2026-11-30 04:18:39 UTC",
+    "inventory_count": 126,
+    "total_overlaps": 98,
+    "feature_overlaps": 55,
+    "base_only_overlaps": 43,
+    "catalog_checks": [
+      {
+        "pr": 6347,
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "entries": 1928,
+        "collisions": []
+      },
+      {
+        "pr": 6336,
+        "head": "3cc1df7582abd88e8967e6def82391054a48c566",
+        "entries": 1916,
+        "collisions": []
+      },
+      {
+        "pr": 6330,
+        "head": "3aaabbdb1ab69480eef7d7a7151ce1ea68a34055",
+        "entries": 1916,
+        "collisions": []
+      },
+      {
+        "pr": 6329,
+        "head": "9c10673f000d76c800504d66a979ae6b3ff75767",
+        "entries": 1913,
+        "collisions": []
+      },
+      {
+        "pr": 6326,
+        "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+        "entries": 1919,
+        "collisions": []
+      },
+      {
+        "pr": 6325,
+        "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+        "entries": 1916,
+        "collisions": []
+      },
+      {
+        "pr": 6324,
+        "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
+        "entries": 1915,
+        "collisions": []
+      },
+      {
+        "pr": 6322,
+        "head": "7376103f798b8f50b87b3099fdeea45d8748c38e",
+        "entries": 1914,
+        "collisions": []
+      },
+      {
+        "pr": 6320,
+        "head": "810a849b973ed2a805ab008b1e3e09cce59a1784",
+        "entries": 1914,
+        "collisions": []
+      },
+      {
+        "pr": 6315,
+        "head": "843437a58b46925a6f43fabf7f71077d814eab35",
+        "entries": 1914,
+        "collisions": []
+      },
+      {
+        "pr": 6313,
+        "head": "eea440abedf3e6fd276926e424c66543347506f5",
+        "entries": 1928,
+        "collisions": []
+      },
+      {
+        "pr": 6311,
+        "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+        "entries": 1923,
+        "collisions": []
+      },
+      {
+        "pr": 6307,
+        "head": "9b4ba35553d084a763b0d0346fb7fe603e426b07",
+        "entries": 1936,
+        "collisions": []
+      },
+      {
+        "pr": 6304,
+        "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+        "entries": 1915,
+        "collisions": []
+      },
+      {
+        "pr": 6297,
+        "head": "1a0fc408c2705f51012c1f46968379f1748a81f5",
+        "entries": 1916,
+        "collisions": []
+      },
+      {
+        "pr": 6294,
+        "head": "2df2c07eca2aa385cf8954b5359ef7b04ba77ff1",
+        "entries": 1916,
+        "collisions": []
+      },
+      {
+        "pr": 6283,
+        "head": "11880bc36c801f7928a33d202ef2dbff55c735c1",
+        "entries": 1932,
+        "collisions": []
+      },
+      {
+        "pr": 6282,
+        "head": "53d025ce15e793e947739d274bdf22a0e0fe3b18",
+        "entries": 1909,
+        "collisions": []
+      },
+      {
+        "pr": 6276,
+        "head": "c37174aed1bf5134c54d9f64493453db1e6cf4fe",
+        "entries": 1914,
+        "collisions": []
+      },
+      {
+        "pr": 6257,
+        "head": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf",
+        "entries": 1911,
+        "collisions": []
+      },
+      {
+        "pr": 6254,
+        "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
+        "entries": 1911,
+        "collisions": []
+      },
+      {
+        "pr": 6251,
+        "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+        "entries": 1925,
+        "collisions": []
+      },
+      {
+        "pr": 6244,
+        "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
+        "entries": 1910,
+        "collisions": []
+      },
+      {
+        "pr": 6225,
+        "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
+        "entries": 1913,
+        "collisions": []
+      },
+      {
+        "pr": 6224,
+        "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
+        "entries": 1913,
+        "collisions": []
+      },
+      {
+        "pr": 6223,
+        "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
+        "entries": 1915,
+        "collisions": []
+      },
+      {
+        "pr": 6220,
+        "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
+        "entries": 1914,
+        "collisions": []
+      },
+      {
+        "pr": 6216,
+        "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
+        "entries": 1909,
+        "collisions": []
+      },
+      {
+        "pr": 6215,
+        "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
+        "entries": 1911,
+        "collisions": []
+      },
+      {
+        "pr": 6212,
+        "head": "110befba42b58814127caf681cb4acea1f7b2f93",
+        "entries": 1912,
+        "collisions": []
+      },
+      {
+        "pr": 6210,
+        "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
+        "entries": 1914,
+        "collisions": []
+      },
+      {
+        "pr": 6208,
+        "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
+        "entries": 1910,
+        "collisions": []
+      },
+      {
+        "pr": 6207,
+        "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
+        "entries": 1913,
+        "collisions": []
+      },
+      {
+        "pr": 6205,
+        "head": "63e47b5da148eba210c58f10a91e93794de61908",
+        "entries": 1912,
+        "collisions": []
+      },
+      {
+        "pr": 6204,
+        "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
+        "entries": 1915,
+        "collisions": []
+      },
+      {
+        "pr": 5740,
+        "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+        "entries": 1892,
+        "collisions": []
+      },
+      {
+        "pr": 5646,
+        "head": "193073d48677c89368c7cd3ede63094fd56ccd5a",
+        "entries": 1889,
+        "collisions": []
+      },
+      {
+        "pr": 5644,
+        "head": "6562ab71cb07ff1a49b3ad828e6ab8c0019b67bd",
+        "entries": 1841,
+        "collisions": []
+      },
+      {
+        "pr": 4790,
+        "head": "d95a4c740343785dd02af26d7d98a5830b3c64ac",
+        "entries": 1876,
+        "collisions": []
+      },
+      {
+        "pr": 3036,
+        "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
+        "entries": 1499,
+        "collisions": []
+      },
+      {
+        "pr": 2788,
+        "head": "e69610553b363666bd3f1df94f4bee74586406e2",
+        "entries": 1918,
+        "collisions": []
+      },
+      {
+        "pr": 6355,
+        "head": "fa362e01d78f0b60f17efac56e6eb7faa5dee327",
+        "entries": 1925,
+        "collisions": []
+      },
+      {
+        "pr": 6352,
+        "head": "f94233b0dcd8e56b5f59cd6932a6fa05306e8209",
+        "entries": 1918,
+        "collisions": []
+      },
+      {
+        "pr": 6356,
+        "head": "9be8cd229b2460e3f72e2a6be1d0bc41945f9859",
+        "entries": 1925,
+        "collisions": []
+      },
+      {
+        "pr": 6358,
+        "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+        "entries": 1916,
+        "collisions": []
+      },
+      {
+        "pr": 6359,
+        "head": "8740d224bc040b208450a1ce86100a08bf205a21",
+        "entries": 1920,
+        "collisions": []
+      },
+      {
+        "pr": 6360,
+        "head": "0c5adc0c78002828145879ce3ae11582cf0a8a14",
+        "entries": 1916,
+        "collisions": []
+      },
+      {
+        "pr": 6368,
+        "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
+        "entries": 1914,
+        "collisions": []
+      },
+      {
+        "pr": 6366,
+        "head": "77d36bf281d044132327c09945aeba8fa89702d3",
+        "entries": 1918,
+        "collisions": []
+      },
+      {
+        "pr": 6365,
+        "head": "5c4b0f67c7055437291ebe5184b4a0d6cbf51f4f",
+        "entries": 1917,
+        "collisions": []
+      },
+      {
+        "pr": 6371,
+        "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+        "entries": 1916,
+        "collisions": []
+      },
+      {
+        "pr": 6373,
+        "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+        "entries": 1928,
+        "collisions": []
+      },
+      {
+        "pr": 6375,
+        "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+        "entries": 1915,
+        "collisions": []
+      },
+      {
+        "pr": 6379,
+        "head": "0b040a772ca1a6a9795f90dda0b85206b386f402",
+        "entries": 1921,
+        "collisions": []
+      },
+      {
+        "pr": 6384,
+        "head": "4e34c55bf9b33cf0ab3385721570f47d9f4091f2",
+        "entries": 1920,
+        "collisions": []
+      }
+    ],
+    "rows": [
+      {
+        "pr": 6348,
+        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          28,
+          29,
+          30,
+          31,
+          32,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6347,
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "paths": [
+          0,
+          1,
+          9,
+          11,
+          12,
+          13,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          28,
+          29,
+          30,
+          31,
+          32,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": [
+          9,
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6344,
+        "head": "87504c24c41f1d5d18596cedef0290f339e26d37",
+        "paths": [
+          0
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6341,
+        "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6338,
+        "head": "00ea39ff30fdeb3c881cf17b6355635085cc911a",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          28,
+          29,
+          30,
+          31,
+          32,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6337,
+        "head": "ed6309cabaab7a6708ece206d60a3058103ef9ad",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          28,
+          29,
+          30,
+          31,
+          32,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6336,
+        "head": "3cc1df7582abd88e8967e6def82391054a48c566",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          28,
+          29,
+          30,
+          31,
+          32,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6334,
+        "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          28,
+          29,
+          30,
+          31,
+          32,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6333,
+        "head": "94d66a451692734bc421b70deb818d060600dbe5",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          28,
+          29,
+          30,
+          31,
+          32,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6332,
+        "head": "04c43b30fc68eda1b5eab3faeb1696d273dc31e4",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          28,
+          29,
+          30,
+          31,
+          32,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6330,
+        "head": "3aaabbdb1ab69480eef7d7a7151ce1ea68a34055",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6329,
+        "head": "9c10673f000d76c800504d66a979ae6b3ff75767",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6326,
+        "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          28,
+          29,
+          30,
+          31,
+          32,
+          34,
+          35,
+          36,
+          37,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6325,
+        "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          28,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6324,
+        "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          28,
+          29,
+          30,
+          31,
+          32,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6323,
+        "head": "18d14df841b9db20046f33f6a8a3c48d904418de",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6322,
+        "head": "7376103f798b8f50b87b3099fdeea45d8748c38e",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6320,
+        "head": "810a849b973ed2a805ab008b1e3e09cce59a1784",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6319,
+        "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6316,
+        "head": "d76aaab6a240b4e6cd18225f8432acf55e945df0",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6315,
+        "head": "843437a58b46925a6f43fabf7f71077d814eab35",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6314,
+        "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6313,
+        "head": "eea440abedf3e6fd276926e424c66543347506f5",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6312,
+        "head": "2f69586afbfc7c9f58868a27cc188c4565d37d81",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6311,
+        "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+        "paths": [
+          0,
+          1,
+          2,
+          3,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9,
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6310,
+        "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          28,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6309,
+        "head": "11f16e1e26fa7d9354c76a0dc1ce986b40b275ae",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6307,
+        "head": "9b4ba35553d084a763b0d0346fb7fe603e426b07",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6306,
+        "head": "0c30adac9ba5ecf7dcf7322cd61b5ebc972fb0c2",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6305,
+        "head": "5e7209cbad2592bdb40c6cb45085739d88948481",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6304,
+        "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6302,
+        "head": "324c03416df6913d8ec1142b7e40f9eed78668c0",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6301,
+        "head": "ff43eeb598a6013562f5da4dcf8c65568c9c8b30",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6300,
+        "head": "75cc84b3516faf6dbe338cc2c64ac023f7813472",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6299,
+        "head": "bb3fd2106a03fdb373942e44eaef7a79c6be71cb",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6298,
+        "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6297,
+        "head": "1a0fc408c2705f51012c1f46968379f1748a81f5",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6296,
+        "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+        "paths": [
+          0,
+          1,
+          10,
+          11,
+          14,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6295,
+        "head": "a2a106ff074563f4b79f418d2ad0602f9a28203f",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6294,
+        "head": "2df2c07eca2aa385cf8954b5359ef7b04ba77ff1",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6290,
+        "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          28,
+          29,
+          30,
+          31,
+          32,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6289,
+        "head": "cd4d37f8530b19e87ff8c503418e5be3a2c51f48",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6283,
+        "head": "11880bc36c801f7928a33d202ef2dbff55c735c1",
+        "paths": [
+          0,
+          1,
+          9,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          9,
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6282,
+        "head": "53d025ce15e793e947739d274bdf22a0e0fe3b18",
+        "paths": [
+          6,
+          7,
+          10,
+          11,
+          19,
+          25
+        ],
+        "feature_paths": [
+          6,
+          7
+        ]
+      },
+      {
+        "pr": 6281,
+        "head": "2bdd22a97b7467c426fc98032b8406b62ede06e9",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6278,
+        "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
+        "paths": [
+          0,
+          1,
+          10,
+          11,
+          14,
+          19,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6276,
+        "head": "c37174aed1bf5134c54d9f64493453db1e6cf4fe",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6273,
+        "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
+        "paths": [
+          0,
+          1,
+          10,
+          11,
+          14,
+          19,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6271,
+        "head": "e48b72ba5ca457c46737ad850ae06d1c56b29ec0",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6268,
+        "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+        "paths": [
+          0,
+          1,
+          10,
+          11,
+          14,
+          19,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6267,
+        "head": "fc739bc3d0f3dba50e5179b668a2c3cb0730ca1f",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6257,
+        "head": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf",
+        "paths": [
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6254,
+        "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
+        "paths": [
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6251,
+        "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+        "paths": [
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6244,
+        "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
+        "paths": [
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6225,
+        "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
+        "paths": [
+          11,
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6224,
+        "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
+        "paths": [
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6223,
+        "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6220,
+        "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
+        "paths": [
+          9,
+          12,
+          13
+        ],
+        "feature_paths": [
+          9,
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6216,
+        "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
+        "paths": [
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6215,
+        "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
+        "paths": [
+          11,
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6212,
+        "head": "110befba42b58814127caf681cb4acea1f7b2f93",
+        "paths": [
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6210,
+        "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6208,
+        "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
+        "paths": [
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6207,
+        "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
+        "paths": [
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6205,
+        "head": "63e47b5da148eba210c58f10a91e93794de61908",
+        "paths": [
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6204,
+        "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
+        "paths": [
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 5740,
+        "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+        "paths": [
+          0,
+          8,
+          11,
+          12,
+          13
+        ],
+        "feature_paths": [
+          8,
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 5646,
+        "head": "193073d48677c89368c7cd3ede63094fd56ccd5a",
+        "paths": [
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 5644,
+        "head": "6562ab71cb07ff1a49b3ad828e6ab8c0019b67bd",
+        "paths": [
+          8,
+          12,
+          13
+        ],
+        "feature_paths": [
+          8,
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 4790,
+        "head": "d95a4c740343785dd02af26d7d98a5830b3c64ac",
+        "paths": [
+          11,
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 3036,
+        "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
+        "paths": [
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 2788,
+        "head": "e69610553b363666bd3f1df94f4bee74586406e2",
+        "paths": [
+          11,
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6355,
+        "head": "fa362e01d78f0b60f17efac56e6eb7faa5dee327",
+        "paths": [
+          11,
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6352,
+        "head": "f94233b0dcd8e56b5f59cd6932a6fa05306e8209",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          28,
+          29,
+          30,
+          31,
+          32,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6356,
+        "head": "9be8cd229b2460e3f72e2a6be1d0bc41945f9859",
+        "paths": [
+          11,
+          12,
+          13
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6358,
+        "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          34,
+          35,
+          36,
+          37,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6359,
+        "head": "8740d224bc040b208450a1ce86100a08bf205a21",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          34,
+          35,
+          36,
+          37,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6360,
+        "head": "0c5adc0c78002828145879ce3ae11582cf0a8a14",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          28,
+          29,
+          30,
+          31,
+          32,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6361,
+        "head": "850d547d2854160daeffd18b5d1978355a38610c",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          34,
+          35,
+          36,
+          37,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6368,
+        "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6369,
+        "head": "9e0487accb847c905f6a9d7e6b3835f499b13b1a",
+        "paths": [
+          0,
+          1,
+          10,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          28,
+          29,
+          30,
+          31,
+          32,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6366,
+        "head": "77d36bf281d044132327c09945aeba8fa89702d3",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6365,
+        "head": "5c4b0f67c7055437291ebe5184b4a0d6cbf51f4f",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6363,
+        "head": "45f984b366fb6f0f217f58322357091cdc8b84f4",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          28,
+          29,
+          30,
+          31,
+          32,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6370,
+        "head": "e2f4f8871e829a3ab70286c6f4d176fe92589df8",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          34,
+          35,
+          36,
+          37,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6371,
+        "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          34,
+          35,
+          36,
+          37,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6372,
+        "head": "c57d360fac30fff4730ad9c08ba4d38d14490599",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6373,
+        "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6374,
+        "head": "8b44716e9c2880d55c4c08c9c8dd350e4afac1ea",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6375,
+        "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          34,
+          35,
+          36,
+          37,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6376,
+        "head": "c9ee6e282c3647e6f4385b772458aedabb26c7f9",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6378,
+        "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          34,
+          35,
+          36,
+          37,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6380,
+        "head": "4bf0a68d38183b833c0c1bb885d095a0aab75069",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6381,
+        "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45
+        ],
+        "feature_paths": []
+      },
+      {
+        "pr": 6379,
+        "head": "0b040a772ca1a6a9795f90dda0b85206b386f402",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6384,
+        "head": "4e34c55bf9b33cf0ab3385721570f47d9f4091f2",
+        "paths": [
+          0,
+          1,
+          11,
+          12,
+          13,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": [
+          12,
+          13
+        ]
+      },
+      {
+        "pr": 6383,
+        "head": "023edb2d55d7bf53d27f76830b2929738e98fb9d",
+        "paths": [
+          0,
+          1,
+          11,
+          14,
+          21,
+          22,
+          23,
+          24,
+          25,
+          29,
+          30,
+          31,
+          32,
+          40,
+          41,
+          42,
+          43,
+          45
+        ],
+        "feature_paths": []
+      }
+    ],
+    "path_dictionary": [
+      "docs/plugin-sdk/spec.json",
+      "lib/app_scope/external_activation_service.dart",
+      "lib/attached_libraries/bloc/attached_libraries_bloc.dart",
+      "lib/attached_libraries/bloc/attached_libraries_event.dart",
+      "lib/attached_libraries/models/attached_library_folder_location_result.dart",
+      "lib/attached_libraries/models/attached_library_location_result.dart",
+      "lib/attached_libraries/repository/attached_libraries_repository.dart",
+      "lib/attached_libraries/repository/attached_library_portability.dart",
+      "lib/attached_libraries/view/attached_libraries_panel.dart",
+      "lib/core/messages/settings_messages.dart",
+      "lib/core/portable_paths.dart",
+      "lib/settings/engine/settings_repository.dart",
+      "lib/settings/l10n/settings_catalogs.g.dart",
+      "lib/settings/l10n/settings_en.arb",
+      "test/app_scope/external_activation_service_test.dart",
+      "test/attached_libraries/attached_library_folder_location_panel_test.dart",
+      "test/attached_libraries/attached_library_folder_location_test.dart",
+      "test/attached_libraries/attached_library_location_panel_test.dart",
+      "test/attached_libraries/attached_library_location_test.dart",
+      "test/attached_libraries/attached_library_portability_test.dart",
+      "test/find_ref/find_ref_personal_books_refresh_test.dart",
+      "test/installer/download_assistant_linux_workflow_test.dart",
+      "test/installer/download_assistant_macos_workflow_test.dart",
+      "test/installer/installer_scripts_test.dart",
+      "test/installer/release_packaging_test.dart",
+      "test/navigation/main_window_attached_book_reveal_test.dart",
+      "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+      "test/plugins/storage/plugin_system_database_groups_test.dart",
+      "test/printing/printing_screen_export_profile_test.dart",
+      "test/release/android_release_workflow_test.dart",
+      "test/release/release_draft_workflow_test.dart",
+      "test/release/update_packages_workflow_test.dart",
+      "test/settings/engine/settings_repository_all_keys_test.dart",
+      "tool/perf_probe/installed_plugin_windows_exit.psm1",
+      "tool/perf_probe/run_installed_pdf_ios.py",
+      "tool/perf_probe/run_installed_plugin_android.py",
+      "tool/perf_probe/test_installed_pdf_ios.py",
+      "tool/perf_probe/test_installed_plugin_android.py",
+      "tool/perf_probe/test_installed_plugin_windows_exit.ps1",
+      "tool/signing/linux/sign_rpm.sh",
+      "tool/signing/providers/openpgp.py",
+      "tool/signing/scripts/new_macos_identity.sh",
+      "tool/signing/tests/test_openpgp_paths.py",
+      "tool/signing/tests/test_release_signing.py",
+      "tool/signing/tests/test_rpm_verification_status.py",
+      "tool/signing/tests/test_workflow_wiring.py"
+    ],
+    "root_map_reference": "Otzaria/otzaria@codex/evidence-recovery-20261129-094923:docs/issue-evidence/batch-20261129/pr-file-coverage-live.json"
+  },
+  "body": "Refs #6158. המשך למסלול התיקיות שנותר במפורש מחוץ ל־#6311; #6278 מטפל בזיהוי שורש נייד ו־#6311 בבחירת קובץ בודד.\n\n## הצורך וההתנהגות\n\nכאשר תיקייה של מסדי ספרים מקושרים עוברת לכונן או לנתיב אחר, כל חברי התיקייה נשארים רשומים בנתיבים הישנים. הוספה מחדש עלולה לאבד את ההעדפות שנשמרו עבור הרשומות. PR זה מוסיף בתפריט התיקייה את **„בחר מיקום חדש”**: בוחרים את התיקייה שהועברה, והמסדים נשארים אותן רשומות, באותו סדר ועם אותן העדפות.\n\nהפעולה זמינה רק לתיקייה של מסדים מקושרים שזהותם ידועה. היא דורשת שהמיקום הישן אינו זמין, שהיעד אינו בשימוש של רשומה אחרת, ושהיעד מכיל בדיוק את אותה קבוצת קובצי DB גלויים וישירים. כל חבר נבדק לפי השם, slug, טביעת הקובץ, מספר הספרים, יכולות המסד והמטא־נתונים שכבר אומתו. קבצים מוסתרים, קבצים שאינם DB ותת־תיקיות נשארים מחוץ לקבוצת התיקייה לפי חוזה הסריקה הקיים.\n\nהבחירה מקפיאה את כל חברי התיקייה לפני פתיחת התפריט והבורר. הסרה, החלפה או שינוי של הקבוצה בזמן ההמתנה פוסלים את הפעולה. גם בחירה ישנה אחרי שימוש חוזר בנתיב המקורי אינה יכולה לעדכן את הקבוצה החדשה שנוצרה שם.\n\n## שמירה והתאוששות\n\n- התור הקיים סוגר את חיבורי כל החברים וקורא מחדש את הרשומות והיעד לפני השמירה.\n- יומן המעבר שומר את שני צילומי ההגדרות: רשימת המסדים ורשימת התיקיות. הרשומות מעודכנות תוך שימור ההעדפות, הסדר ושדות JSON שאינם מוכרים למימוש.\n- שני מפתחות ההגדרות נכתבים דרך פרוטוקול ההתאוששות הקיים. הקוראים נשארים מושהים עד ששתי הכתיבות ו־flush מסתיימים, ורק אז מתפרסם המיקום החדש. זו התחייבות לפרסום עקבי לקוראים, ולא טענה ששתי כתיבות האחסון הן טרנזקציה אחת.\n- כשל לפני הכתיבה, אחריה או ב־flush משאיר ניסיון חוזר והתאוששות מהיומן. אם היעד נעלם או הוחלף, השחזור מבטל רק את שדות המעבר ושומר עריכות אחרות ומחיקות; הוא אינו יוצר מחדש רשומה שהוסרה.\n- שורש האפליקציה נשמר בנפרד מנתיב התיקייה. מעבר שורש שמגיע במהלך השמירה נשמר להמשך ואינו הופך את תיקיית המסדים לשורש נייד.\n- התוצאה מופיעה בחלון שבו נפתחה הפעולה. הצלחה אינה מוצגת כסיכום ייבוא: הקבצים אינם מועתקים או מיובאים מחדש.\n\n## היקף, בסיס ותלות\n\nהדלתה החדשה היא **11 קבצים בלבד**: תשעה קובצי ייצור/תרגום ושני קובצי בדיקות. [השוואת התכונה לבסיס](https://github.com/Otzaria/otzaria/compare/045cb4fa33f1845a0df5f6aa33db669cc59d3663...e4de2acd37d5cca67ac760f6796034876b7b2f43).\n\nהבסיס `045cb4fa33f1845a0df5f6aa33db669cc59d3663` כולל את ראש #6311, `ca1ebaee2ec13d34cb2b9f476815924e9eed3366`, ואת תמיכת ה־CI העצמאית `8b29b295752ca0639e5f4d12cd909e4b2349d879`. כל **30 blobs התמיכה זהים** לבסיס הקנוני. אין כאן שינוי בענף #6311 או טענה שהוא כבר מוזג; ה־PR הזה תלוי במסלול הקובץ שנבדק שם. מול `dev@678ac7f834a16e253b24b07b9bdfdb9c443aaaaf` מוצגים **46 נתיבים** בגלל התלות והתמיכה המשותפות.\n\n## ממשק ועיצוב\n\nהמסך המושפע הוא רשימת המסדים המצורפים בהגדרות. הפעולה משתמשת ב־AppMenu ובבורר התיקיות הקיימים, עם הבעלות על חלון המקור. התוויות וההודעות עוברות דרך settingsText, SettingsMessages ו־UiSnack. נשמרים חוזי DD-03, DD-08 ו־DD-20 של הרכיבים הקיימים: מידות וסמלים, מקלדת ופוקוס, ותרגום כרום הממשק. אין שינוי ב־theme/widgets/ui_lint, ב־baseline או ב־goldens, ולא נוספה החרגת עיצוב.\n\n**צילומי לפני/אחרי ואימות ידני של בורר מערכת עדיין לא הופקו.** אין כאן טענה לבדיקת UI חזותית או להרצה native.\n\n## בדיקות וסקירה\n\nנכתבו **59 מקרים חדשים**:\n\n| קובץ | מקרים | החוזה הנבדק |\n|---|---:|---|\n| `attached_library_folder_location_test.dart` | 39 | SQLite וקבצים אמיתיים; זהות כל החברים ובחירה שגויה; שימור bytes, סדר, העדפות ושדות נוספים; שבע נקודות כשל; התאוששות ממופע חדש; סגירה/שינוי בזמן probe; מחיקה, החלפה, שימוש חוזר בנתיב, פרסום לאחר flush ושורש נייד |\n| `attached_library_folder_location_panel_test.dart` | 20 | שלוש ערכות נושא ברוחב 360 ו־1200 ו־RTL ×1.3; תרגום, Enter, ביטול, חלון המקור, busy, בחירה שהתיישנה בתפריט/בורר, פירוק וסגירת Bloc |\n\nבדיקות הבורר המדומה משתמשות במסלול Linux של גבול הקבצים; הן מסומנות במפורש לדילוג ב־Windows/macOS, שבהם העטיפה משתמשת בבורר native אחר. אין לייחס להן אימות של בורר המערכת בפלטפורמות האלה.\n\nA סקר את המאגר, מודל התוצאה, חיבורי הממשק ו־20 הבדיקות; C סקר את יומן ההתאוששות ו־39 בדיקות המאגר. תוקנו מסנן קבצים מוסתרים ושלוש נקודות ניקוי של fixtures, והדלתאות נסקרו. אלה **סקירות מקור בלבד**.\n\n**טרם הורצו** formatter, Analyze, הבדיקות החדשות או הרצת שילוב על הראש הזה. סביבת ההרצה אינה זמינה מאז 30 בנובמבר, 03:16 UTC. הקטלוג נוצר לפי אלגוריתם המחולל הקיים לאחר התאמת בסיס בתים מדויקת, אך מחולל Dart עצמו לא הורץ. ה־PR נשאר **Draft** עד שה־CI המלא על הראש הנוכחי, כולל Analyze, פורמט, שארדי הבדיקות, הבניות ושערי הפלטפורמה הרלוונטיים, יושלם וייבדקו הלוגים בפועל. תוצאות #6311 ותמיכת ה־CI הן ראיות קודמות ואינן תוצאת הראש הזה.\n\n## בעלות וחפיפות\n\n#6158 פתוח ומוקצה לחשבון העבודה שלנו. מפת **126 PRs** שנרעננה ב־30 בנובמבר 2026, 04:18 UTC, ושאילתת כיסוי הבעיה לא מצאו מימוש נוסף של בחירת מיקום לתיקייה שלמה.\n\nל־55 PRs יש חפיפה עם קובצי התכונה. שמונת מפתחות התרגום החדשים נבדקו מול כל הראשים האלה, ללא התנגשות. שיטת הבדיקה היא קריאת המקור/ה־hunks והמפתחות; **git merge-tree והרצת עצי שילוב לא בוצעו בגלל היעדר executor**, ולכן אין כאן סיווג של „מיזוג נקי” שלא נבדק.\n\n- **#6311** הוא תלות מפורשת ואב קדמון: המסלול הבודד והבדיקות הישנות נשמרים.\n- **#6282** הוא PR הבוט שמציע ביטול של התשתית. הוא סותר את התלות במכוון; אין החלטת אדם לבצע את הביטול שהוחלה כאן.\n- **#5740 ו־#5644** חופפים בפאנל: שלוש הפונקציות `_showFolderMenu`, `_addFolder` ו־`_showMenu` זהות לבסיס ca1 בראשים שנבדקו. לא נמצאה בהן פעולת העברת תיקייה מתחרה. שילוב מכני עדיין לא נבדק.\n- **#6347, #6283 ו־#6220** חופפים ב־SettingsMessages ובקטלוגים; אין אצלם אף אחד משמונת השדות החדשים. שילוב מכני עדיין לא נבדק.\n- יתר החפיפות בקובצי התכונה הן קטלוגים בלבד: #2788, #3036, #4790, #5646, #6204, #6205, #6207, #6208, #6210, #6212, #6215, #6216, #6223, #6224, #6225, #6244, #6251, #6254, #6257, #6276, #6294, #6297, #6304, #6307, #6313, #6315, #6320, #6322, #6324, #6325, #6326, #6329, #6330, #6336, #6352, #6355, #6356, #6358, #6359, #6360, #6365, #6366, #6368, #6371, #6373, #6375, #6379, #6384. המפתחות נבדקו; שילוב מכני עדיין לא נבדק.\n- **43 PRs נוספים** חופפים רק בקבצים שכבר מגיעים מהבסיס או מתמיכת ה־CI, ללא חפיפה בדלתת התכונה: #6267, #6268, #6271, #6273, #6278, #6281, #6289, #6290, #6295, #6296, #6298, #6299, #6300, #6301, #6302, #6305, #6306, #6309, #6310, #6312, #6314, #6316, #6319, #6323, #6332, #6333, #6334, #6337, #6338, #6341, #6344, #6348, #6361, #6363, #6369, #6370, #6372, #6374, #6376, #6378, #6380, #6381, #6383. הם מובאים כאן במפורש כדי להבדיל חפיפת בסיס מחפיפת המימוש החדש; שילוב מכני עדיין לא נבדק.\n\nסיכוני הרגרסיה המרכזיים הם עדכון חלקי אחרי כשל, החלפת זהות במהלך I/O, פרסום מוקדם, חיבור שנותר פתוח ובחירה שמגיעה אחרי סגירת החלון. הבקרות החדשות שומרות את החוזים האלה; תוצאתן בפועל עדיין נדרשת.\n"
 }
