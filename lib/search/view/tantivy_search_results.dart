@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:otzaria/search/view/search_result_rank_badge.dart';
+import 'package:otzaria/search/view/bold_text_search_rebuild_notice.dart';
 import 'package:otzaria/theme/app_fonts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -920,15 +921,19 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
       if (state.errorMessage != null) {
         return [
           _engineStateSliver(
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Text(
-                  state.errorMessage!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-            ),
+            state.errorMessage == LibraryMessages.boldTextSearchRequiresRebuild
+                ? const BoldTextSearchRebuildNotice()
+                : Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Text(
+                        state.errorMessage!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ),
             hasExternal: hasExternal,
           ),
         ];
@@ -956,8 +961,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
           _buildInformativeEmptyState(
             icon: OtzariaIcons.search_not_found_24_regular,
             title: 'אין תוצאות',
-            message:
-                'נסה להרחיב קטגוריות, לשנות מצב חיפוש או לעדכן את מילות החיפוש.',
+            message: 'נסה להרחיב קטגוריות, לשנות מצב חיפוש או לעדכן את מילות החיפוש.',
             showEditButton: true,
             showPluginActions: true,
           ),

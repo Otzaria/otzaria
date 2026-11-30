@@ -80,7 +80,10 @@ class _Provider extends TantivyDataProvider {
 }
 
 class _Repository extends TextBookRepository {
-  _Repository() : super(fileSystem: FileSystemData.instance);
+  _Repository([this.content = const [_text]])
+    : super(fileSystem: FileSystemData.instance);
+
+  final List<String> content;
 
   @override
   Future<BookContentRange?> getBookContentRange(
@@ -89,15 +92,15 @@ class _Repository extends TextBookRepository {
     required int endLine,
     int? maxChars,
     bool budgetFromEnd = false,
-  }) async => const BookContentRange(
+  }) async => BookContentRange(
     startLine: 0,
-    endLine: 0,
-    totalLines: 1,
-    lines: [_text],
+    endLine: content.length - 1,
+    totalLines: content.length,
+    lines: content,
   );
 
   @override
-  Future<String> getBookContent(TextBook book) async => _text;
+  Future<String> getBookContent(TextBook book) async => content.join('\n');
 
   @override
   Future<List<TocEntry>> getTableOfContents(TextBook book) async => const [];
@@ -296,12 +299,15 @@ Future<void> main() async {
       String query = _query,
       Map<String, Map<String, bool>> options = _options,
       bool forceHtml = false,
+      List<String> content = const [_text],
+      int lineIndex = 0,
+      bool boldOnly = false,
     }) async {
       final engine = _DelayedEngine();
       final provider = _Provider(engine);
       TantivyDataProvider.instance = provider;
       final bloc = TextBookBloc(
-        repository: _Repository(),
+        repository: _Repository(content),
         protectionLoader: (_) async => BookProtection.none,
         bookNotesLoader: (_) async => BookNotes.empty,
         initialState: TextBookInitial.named(
@@ -311,12 +317,13 @@ Future<void> main() async {
             author: 'מחבר בדיקה',
             heCategories: 'בדיקה',
           ),
-          0,
+          lineIndex,
           false,
           const [],
           searchText: query,
           searchMode: SearchMode.exact,
           searchOptions: options,
+          matchPolicy: SearchMatchPolicy(boldOnly: boldOnly),
         ),
       );
       addTearDown(() async {
@@ -334,7 +341,7 @@ Future<void> main() async {
               builder: (context, state) => state is TextBookLoaded
                   ? SmartTextWidget(
                       key: _bodyKey,
-                      text: state.content.single,
+                      text: state.content[lineIndex],
                       settings: RenderSettings(
                         fontSize: state.fontSize,
                         searchText: state.searchText,
@@ -342,6 +349,10 @@ Future<void> main() async {
                         searchMode: state.searchMode,
                         searchDistance: state.searchDistance,
                         matchPolicy: state.matchPolicy,
+                        sourceBoldLine: state.sourceBoldText?.line(
+                          lineIndex,
+                          state.content[lineIndex],
+                        ),
                       ),
                     )
                   : const SizedBox.shrink(),
@@ -369,6 +380,77 @@ Future<void> main() async {
       await tester.pump(const Duration(milliseconds: 200));
       return (bloc, engine, provider);
     }
+
+    testWidgets('שינוי טווח מקור מבטל מודגש שירש תג משורה קודמת', (
+      tester,
+    ) async {
+      final (bloc, _, _) = await openBook(
+        tester,
+        query: 'דין',
+        options: const {},
+        content: const ['<b>כותרת', 'דין</b>'],
+        lineIndex: 1,
+        boldOnly: true,
+      );
+      expect(_markedText(tester), ['דין']);
+      bloc.add(
+        ApplyBookContentRange(
+          bookTitle: 'ספר בדיקה',
+          startLine: 0,
+          lines: const ['כותרת'],
+          totalLines: 2,
+        ),
+      );
+      await tester.pump();
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump();
+      }
+      final state = bloc.state as TextBookLoaded;
+      expect(state.content, ['כותרת', 'דין</b>']);
+      expect(state.sourceBoldText, isNotNull);
+      expect(state.sourceBoldText!.line(1, state.content[1]).ranges, isEmpty);
+      expect(_markedText(tester), isEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('החלפת היקף בזמן הכנת מודגש אינה מחזירה מטא־נתונים ישנים', (
+      tester,
+    ) async {
+      final (bloc, _, _) = await openBook(
+        tester,
+        query: 'דין',
+        options: const {},
+        content: const ['<b>דין</b> דין'],
+      );
+      bloc
+        ..add(
+          const UpdateSearchText(
+            'דין',
+            matchPolicy: SearchMatchPolicy(boldOnly: true),
+          ),
+        )
+        ..add(
+          const UpdateSearchText(
+            'דין',
+            matchPolicy: SearchMatchPolicy.standard,
+          ),
+        );
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+      final state = bloc.state as TextBookLoaded;
+      expect(state.matchPolicy.boldOnly, isFalse);
+      expect(state.sourceBoldText, isNull);
+      expect(_markedText(tester).join(), 'דיןדין');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
 
     for (final forceHtml in [false, true]) {
       testWidgets('טאב משוחזר מכין תבנית אחרי שינוי גופן: html=$forceHtml', (

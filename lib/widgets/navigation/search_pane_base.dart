@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -21,6 +22,7 @@ class SearchPaneBase extends StatefulWidget {
     required this.resultsWidget,
     required this.isNoResults,
     this.errorMessage,
+    this.errorWidget,
     this.onSearchTextChanged,
     required this.resetSearchCallback,
     this.hintText,
@@ -46,6 +48,7 @@ class SearchPaneBase extends StatefulWidget {
   /// אמת, מוצגת במקום "אין תוצאות" הגנרי — כדי שתקלה לא תיראה כמו חיפוש
   /// ריק לגיטימי.
   final String? errorMessage;
+  final Widget? errorWidget;
   final ValueChanged<String>? onSearchTextChanged;
   final VoidCallback resetSearchCallback;
   final String? hintText;
@@ -174,13 +177,14 @@ class _SearchPaneBaseState extends State<SearchPaneBase> {
     final resultsArea = NotificationListener<ScrollNotification>(
       onNotification: _onScrollNotification,
       child: widget.isNoResults
-          ? OtzariaEmptyState(
-              isCompact: true,
-              icon: widget.errorMessage != null
-                  ? FluentIcons.error_circle_24_regular
-                  : OtzariaIcons.search_not_found_24_regular,
-              title: widget.errorMessage ?? 'אין תוצאות',
-            )
+          ? widget.errorWidget ??
+                OtzariaEmptyState(
+                  isCompact: true,
+                  icon: widget.errorMessage != null
+                      ? FluentIcons.error_circle_24_regular
+                      : OtzariaIcons.search_not_found_24_regular,
+                  title: widget.errorMessage ?? 'אין תוצאות',
+                )
           : widget.resultsWidget,
     );
 

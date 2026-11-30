@@ -70,7 +70,8 @@ class PluginSearchResultsActions extends StatelessWidget {
     PluginSearchDialogRegistry registry,
     SearchState state,
   ) {
-    if (state.searchQuery.isEmpty ||
+    if (state.configuration.boldOnly ||
+        state.searchQuery.isEmpty ||
         state.errorMessage != null ||
         state.hasNoSelectedFacets ||
         (state.results.isEmpty && state.resultsTruncated)) {

@@ -15,6 +15,7 @@ import 'package:otzaria_search_engine/otzaria_search_engine.dart'
         HighlightPattern,
         HighlightMatcher,
         HighlightMatch,
+        HighlightRange,
         SemanticLexicalMode,
         UserRegexKind,
         UserRegexMatcher,
@@ -1030,6 +1031,7 @@ VoidCallback retainHighlightPattern({
   required int searchDistance,
   required bool isFuzzy,
   bool anyOrder = false,
+  bool boldOnly = false,
   SearchQuerySemantics querySemantics = SearchQuerySemantics.regular,
 }) {
   if (!isFuzzy) querySemantics = SearchQuerySemantics.regular;
@@ -1045,6 +1047,7 @@ VoidCallback retainHighlightPattern({
     isFuzzy,
     anyOrder,
     querySemantics,
+    boldOnly,
   );
   _retainedHighlightPatterns.update(
     key,
@@ -1106,6 +1109,7 @@ Future<void> primeHighlightPattern({
   required int searchDistance,
   required bool isFuzzy,
   bool anyOrder = false,
+  bool boldOnly = false,
   SearchQuerySemantics querySemantics = SearchQuerySemantics.regular,
   required Future<HighlightPattern?> Function() fetch,
 }) async {
@@ -1122,6 +1126,7 @@ Future<void> primeHighlightPattern({
     isFuzzy,
     anyOrder,
     querySemantics,
+    boldOnly,
   );
   if (_primedHighlightCache.containsKey(key) ||
       !_primedHighlightInFlight.add(key)) {
@@ -1154,6 +1159,7 @@ String _highlightRequestKey(
   bool isFuzzy,
   bool anyOrder,
   SearchQuerySemantics querySemantics,
+  bool boldOnly,
 ) {
   // מצב fuzzy מפיק תבנית שונה מהותית (וריאנטי מרחק-עריכה וצורות מילון) גם
   // עבור אותם query/distance — בלעדי הסמן, חיפוש advanced ו-fuzzy עם אותם
@@ -1162,6 +1168,7 @@ String _highlightRequestKey(
     ..write(isFuzzy ? 'f' : 'a')
     ..write(anyOrder ? 'u' : 'o')
     ..write(querySemantics == SearchQuerySemantics.smart ? 's' : 'r')
+    ..write(boldOnly ? 'b' : 't')
     ..write(' ')
     ..write(searchDistance)
     ..write(' ')
@@ -1208,6 +1215,7 @@ _CompiledHighlightPattern? _resolveHighlightPattern(
   int searchDistance,
   bool isFuzzy, {
   bool anyOrder = false,
+  bool boldOnly = false,
   SearchQuerySemantics querySemantics = SearchQuerySemantics.regular,
 }) {
   if (!isFuzzy) querySemantics = SearchQuerySemantics.regular;
@@ -1235,6 +1243,7 @@ _CompiledHighlightPattern? _resolveHighlightPattern(
     isFuzzy,
     anyOrder,
     querySemantics,
+    boldOnly,
   );
   // תבנית מבוססת-אינדקס שהוזנה מראש קודמת ל-fallback: היא מדגישה את
   // הווריאנטים שהחיפוש באמת התאים, לא רק את צורת השאילתה.
@@ -1421,11 +1430,16 @@ List<_HighlightMatch> _findHighlightMatches(
   SearchMatchPolicy matchPolicy = SearchMatchPolicy.standard,
   bool isSearchResultLine = false,
   bool isFuzzy = false,
+  List<HighlightRange>? sourceBoldRanges,
 }) {
   final userRegex = compiled.userRegex;
   if (userRegex != null) {
-    return userRegex
-        .findMatches(data: data)
+    return (matchPolicy.boldOnly
+            ? userRegex.findMatchesInBold(
+                data: data,
+                sourceRanges: sourceBoldRanges,
+              )
+            : userRegex.findMatches(data: data))
         .map(_HighlightMatch.fromNative)
         .toList();
   }
@@ -1435,15 +1449,23 @@ List<_HighlightMatch> _findHighlightMatches(
       data,
       compiled,
       requireTokenBoundaries,
+      boldOnly: matchPolicy.boldOnly,
+      sourceBoldRanges: sourceBoldRanges,
     );
   }
   final matcher = compiled.matcher;
+  if (matchPolicy.boldOnly && matcher == null) return const [];
   final phraseMatches = matcher != null
-      ? matcher
-            .findMatches(
-              data: data,
-              requireTokenBoundaries: requireTokenBoundaries,
-            )
+      ? (matchPolicy.boldOnly
+                ? matcher.findMatchesInBold(
+                    data: data,
+                    requireTokenBoundaries: requireTokenBoundaries,
+                    sourceRanges: sourceBoldRanges,
+                  )
+                : matcher.findMatches(
+                    data: data,
+                    requireTokenBoundaries: requireTokenBoundaries,
+                  ))
             .map(_HighlightMatch.fromNative)
             .toList()
       : compiled.combined!
@@ -1466,7 +1488,13 @@ List<_HighlightMatch> _findHighlightMatches(
   if (!isFuzzy || phraseMatches.isNotEmpty || !isSearchResultLine) {
     return phraseMatches;
   }
-  return _findPerWordHighlightMatches(data, compiled, requireTokenBoundaries);
+  return _findPerWordHighlightMatches(
+    data,
+    compiled,
+    requireTokenBoundaries,
+    boldOnly: matchPolicy.boldOnly,
+    sourceBoldRanges: sourceBoldRanges,
+  );
 }
 
 /// התאמות של כל מילת שאילתה בנפרד בשורה שהמנוע החזיר, ממוינות ובלי חפיפות —
@@ -1475,18 +1503,26 @@ List<_HighlightMatch> _findHighlightMatches(
 List<_HighlightMatch> _findPerWordHighlightMatches(
   String data,
   _CompiledHighlightPattern compiled,
-  List<bool> requireTokenBoundaries,
-) {
+  List<bool> requireTokenBoundaries, {
+  bool boldOnly = false,
+  List<HighlightRange>? sourceBoldRanges,
+}) {
   final matcher = compiled.matcher;
   if (matcher != null) {
-    return matcher
-        .findWordMatches(
-          data: data,
-          requireTokenBoundaries: requireTokenBoundaries,
-        )
+    return (boldOnly
+            ? matcher.findWordMatchesInBold(
+                data: data,
+                requireTokenBoundaries: requireTokenBoundaries,
+                sourceRanges: sourceBoldRanges,
+              )
+            : matcher.findWordMatches(
+                data: data,
+                requireTokenBoundaries: requireTokenBoundaries,
+              ))
         .map(_HighlightMatch.fromNative)
         .toList();
   }
+  if (boldOnly) return const [];
   final matches = <_HighlightMatch>[];
   for (var i = 0; i < compiled.words.length; i++) {
     final requireBoundary =
@@ -1610,11 +1646,16 @@ List<_HighlightMatch> _crossLineMatches(
   required _CompiledHighlightPattern compiled,
   required List<bool> requireTokenBoundaries,
   LiteralEdgeCheck? edgeCheck,
+  bool boldOnly = false,
+  List<HighlightRange>? sourceBoldRanges,
+  List<HighlightRange>? neighbourSourceBoldRanges,
 }) {
   final matcher = compiled.matcher;
   final userRegex = compiled.userRegexCrossesLines ? compiled.userRegex : null;
   if (matcher == null && userRegex == null) return const [];
-  final maskedNeighbour = _maskLinkAnchors(neighbour);
+  final maskedNeighbour = boldOnly
+      ? maskInjectedReaderLabels(neighbour)
+      : _maskLinkAnchors(neighbour);
   final left = lineFirst ? maskedLine : maskedNeighbour;
   final right = lineFirst ? maskedNeighbour : maskedLine;
   final leftEnd = crossLineContentRange(left).end;
@@ -1622,12 +1663,36 @@ List<_HighlightMatch> _crossLineMatches(
   final joined = '${left.substring(0, leftEnd)} ${right.substring(rightStart)}';
   final rightOffset = leftEnd + 1 - rightStart;
   final result = <_HighlightMatch>[];
-  final found =
-      userRegex?.findMatches(data: joined) ??
-      matcher!.findMatches(
-        data: joined,
-        requireTokenBoundaries: requireTokenBoundaries,
-      );
+  final leftRanges = lineFirst ? sourceBoldRanges : neighbourSourceBoldRanges;
+  final rightRanges = lineFirst ? neighbourSourceBoldRanges : sourceBoldRanges;
+  final joinedRanges = leftRanges == null && rightRanges == null
+      ? null
+      : <HighlightRange>[
+          for (final range in leftRanges ?? const <HighlightRange>[])
+            if (range.start < leftEnd)
+              HighlightRange(start: range.start, end: min(range.end, leftEnd)),
+          for (final range in rightRanges ?? const <HighlightRange>[])
+            if (range.end > rightStart)
+              HighlightRange(
+                start: max(range.start, rightStart) + rightOffset,
+                end: range.end + rightOffset,
+              ),
+        ];
+  final found = boldOnly
+      ? userRegex?.findMatchesInBold(
+              data: joined,
+              sourceRanges: joinedRanges,
+            ) ??
+            matcher!.findMatchesInBold(
+              data: joined,
+              requireTokenBoundaries: requireTokenBoundaries,
+              sourceRanges: joinedRanges,
+            )
+      : userRegex?.findMatches(data: joined) ??
+            matcher!.findMatches(
+              data: joined,
+              requireTokenBoundaries: requireTokenBoundaries,
+            );
   for (final match in found) {
     if (match.start >= leftEnd || match.end <= leftEnd + 1) continue;
     if (edgeCheck != null && !edgeCheck(joined, match.start, match.end)) {
@@ -1686,12 +1751,15 @@ String highLight(
   bool isFuzzy = false,
   int searchDistance = 0,
   SearchMatchPolicy matchPolicy = SearchMatchPolicy.standard,
+  List<HighlightRange>? sourceBoldRanges,
   bool isSearchResultLine = false,
   bool yellowBackground = false,
   bool partialWordMatch = false,
   bool punctuationHidden = false,
   String? previousLine,
   String? nextLine,
+  List<HighlightRange>? previousSourceBoldRanges,
+  List<HighlightRange>? nextSourceBoldRanges,
   void Function(int start, int end, String style)? visit,
 }) {
   if (searchQuery.isEmpty) return data;
@@ -1717,12 +1785,15 @@ String highLight(
     isFuzzy: isFuzzy,
     searchDistance: searchDistance,
     matchPolicy: matchPolicy,
+    sourceBoldRanges: sourceBoldRanges,
     isSearchResultLine: isSearchResultLine,
     yellowBackground: yellowBackground,
     partialWordMatch: partialWordMatch,
     punctuationHidden: punctuationHidden,
     previousLine: previousLine,
     nextLine: nextLine,
+    previousSourceBoldRanges: previousSourceBoldRanges,
+    nextSourceBoldRanges: nextSourceBoldRanges,
   );
   return buffer == null
       ? data
@@ -1741,12 +1812,15 @@ void _visitSearchHighlights(
   bool isFuzzy = false,
   int searchDistance = 0,
   SearchMatchPolicy matchPolicy = SearchMatchPolicy.standard,
+  List<HighlightRange>? sourceBoldRanges,
   bool isSearchResultLine = false,
   bool yellowBackground = false,
   bool partialWordMatch = false,
   bool punctuationHidden = false,
   String? previousLine,
   String? nextLine,
+  List<HighlightRange>? previousSourceBoldRanges,
+  List<HighlightRange>? nextSourceBoldRanges,
 }) {
   if (searchQuery.isEmpty) return;
   // ציטוט (רקע צהוב) מודגש בשורה אחת בלבד, ולכן אורכו לא תוקע את ה-UI.
@@ -1764,6 +1838,7 @@ void _visitSearchHighlights(
     isFuzzy,
     anyOrder: matchPolicy.anyOrder && !isFuzzy,
     querySemantics: matchPolicy.querySemantics,
+    boldOnly: matchPolicy.boldOnly,
   );
   if (compiled == null) return;
 
@@ -1777,12 +1852,15 @@ void _visitSearchHighlights(
       ? _edgeCheckFor(searchQuery, compiled, punctuationHidden)
       : null;
 
-  final maskedData = _maskLinkAnchors(data);
+  final maskedData = matchPolicy.boldOnly
+      ? maskInjectedReaderLabels(data)
+      : _maskLinkAnchors(data);
   var matches = _findHighlightMatches(
     maskedData,
     compiled,
     requireTokenBoundaries,
     matchPolicy: matchPolicy,
+    sourceBoldRanges: sourceBoldRanges,
     isSearchResultLine: isSearchResultLine,
     isFuzzy: isFuzzy,
   );
@@ -1800,6 +1878,9 @@ void _visitSearchHighlights(
           maskedData,
           nextLine,
           lineFirst: true,
+          boldOnly: matchPolicy.boldOnly,
+          sourceBoldRanges: sourceBoldRanges,
+          neighbourSourceBoldRanges: nextSourceBoldRanges,
           compiled: compiled,
           requireTokenBoundaries: requireTokenBoundaries,
           edgeCheck: edgeCheck,
@@ -1809,6 +1890,9 @@ void _visitSearchHighlights(
           maskedData,
           previousLine,
           lineFirst: false,
+          boldOnly: matchPolicy.boldOnly,
+          sourceBoldRanges: sourceBoldRanges,
+          neighbourSourceBoldRanges: previousSourceBoldRanges,
           compiled: compiled,
           requireTokenBoundaries: requireTokenBoundaries,
           edgeCheck: edgeCheck,
@@ -1860,6 +1944,7 @@ List<List<int>> computeHighlightRanges(
   bool isFuzzy = false,
   int searchDistance = 0,
   SearchMatchPolicy matchPolicy = SearchMatchPolicy.standard,
+  List<HighlightRange>? sourceBoldRanges,
   bool isSearchResultLine = false,
   bool partialWordMatch = false,
 }) {
@@ -1872,6 +1957,7 @@ List<List<int>> computeHighlightRanges(
     isFuzzy: isFuzzy,
     searchDistance: searchDistance,
     matchPolicy: matchPolicy,
+    sourceBoldRanges: sourceBoldRanges,
     isSearchResultLine: isSearchResultLine,
     partialWordMatch: partialWordMatch,
   );
@@ -1896,6 +1982,7 @@ List<List<int>> computeHighlightSpans(
   bool isFuzzy = false,
   int searchDistance = 0,
   SearchMatchPolicy matchPolicy = SearchMatchPolicy.standard,
+  List<HighlightRange>? sourceBoldRanges,
   bool isSearchResultLine = false,
   bool partialWordMatch = false,
 }) {
@@ -1914,7 +2001,13 @@ List<List<int>> computeHighlightSpans(
     spacingValues: spacingValues,
     isFuzzy: isFuzzy,
     searchDistance: searchDistance,
-    matchPolicy: anyOrderPhrase ? SearchMatchPolicy.standard : matchPolicy,
+    matchPolicy: anyOrderPhrase
+        ? SearchMatchPolicy(
+            boldOnly: matchPolicy.boldOnly,
+            querySemantics: matchPolicy.querySemantics,
+          )
+        : matchPolicy,
+    sourceBoldRanges: sourceBoldRanges,
     isSearchResultLine: isSearchResultLine,
     partialWordMatch: partialWordMatch,
     anyOrder: matchPolicy.anyOrder,
@@ -1943,6 +2036,7 @@ List<_HighlightMatch> _computeHighlightMatches(
   required bool isSearchResultLine,
   bool partialWordMatch = false,
   bool? anyOrder,
+  List<HighlightRange>? sourceBoldRanges,
 }) {
   if (searchQuery.isEmpty || data.isEmpty) return const [];
   final compiled = _resolveHighlightPattern(
@@ -1954,18 +2048,22 @@ List<_HighlightMatch> _computeHighlightMatches(
     isFuzzy,
     anyOrder: (anyOrder ?? matchPolicy.anyOrder) && !isFuzzy,
     querySemantics: matchPolicy.querySemantics,
+    boldOnly: matchPolicy.boldOnly,
   );
   if (compiled == null) return const [];
   final requireTokenBoundaries = [
     for (final eligible in compiled.boundaryEligible)
       eligible && !partialWordMatch,
   ];
-  final maskedData = _maskLinkAnchors(data);
+  final maskedData = matchPolicy.boldOnly
+      ? maskInjectedReaderLabels(data)
+      : _maskLinkAnchors(data);
   final matches = _findHighlightMatches(
     maskedData,
     compiled,
     requireTokenBoundaries,
     matchPolicy: matchPolicy,
+    sourceBoldRanges: sourceBoldRanges,
     isSearchResultLine: isSearchResultLine,
     isFuzzy: isFuzzy,
   );
@@ -2269,6 +2367,17 @@ final RegExp _linkAnchorTag = RegExp(
   r'<(/?)(a|span)(?=[\s/>])',
   caseSensitive: false,
 );
+final RegExp _readerLabelTag = RegExp(
+  r'<(/?)(a|span|b|h[1-6])(?=[\s/>])',
+  caseSensitive: false,
+);
+const _linkAnchorClassSet = {'link-anchor'};
+const _injectedReaderLabelClasses = {
+  'link-anchor',
+  'note-marker',
+  'section-marker',
+  'section-heading',
+};
 final RegExp _linkAnchorClasses = RegExp(
   r'''\sclass\s*=\s*(["'])(.*?)\1|"[^"]*"|\x27[^\x27]*\x27''',
   caseSensitive: false,
@@ -2277,8 +2386,26 @@ final RegExp _linkAnchorClasses = RegExp(
 
 /// מחליף כל ציון מפרש מוזרק (`link-anchor`) בתג ריק באותו אורך: המתאם מדלג על
 /// תגים, והאופסטים נשארים תקפים לשורה המקורית.
-String _maskLinkAnchors(String text) {
-  if (!text.contains('link-anchor')) return text;
+String _maskLinkAnchors(String text) => _maskReaderLabels(
+  text,
+  classes: _linkAnchorClassSet,
+  tagPattern: _linkAnchorTag,
+);
+
+/// Hide only reader-generated labels while retaining every raw UTF-16 offset.
+/// Numbered/book-note anchors wrap existing source text and stay visible here.
+String maskInjectedReaderLabels(String text) => _maskReaderLabels(
+  text,
+  classes: _injectedReaderLabelClasses,
+  tagPattern: _readerLabelTag,
+);
+
+String _maskReaderLabels(
+  String text, {
+  required Set<String> classes,
+  required RegExp tagPattern,
+}) {
+  if (!classes.any(text.contains)) return text;
   final result = StringBuffer();
   var written = 0;
   for (var i = text.indexOf('<'); i != -1; i = text.indexOf('<', i + 1)) {
@@ -2287,7 +2414,13 @@ String _maskLinkAnchors(String text) {
       if (text.startsWith('<!--', i)) break;
       continue;
     }
-    final end = _linkAnchorElementEnd(text, i, tagEnd);
+    final end = _linkAnchorElementEnd(
+      text,
+      i,
+      tagEnd,
+      classes: classes,
+      tagPattern: tagPattern,
+    );
     if (end != -1) {
       result
         ..write(text.substring(written, i))
@@ -2301,25 +2434,30 @@ String _maskLinkAnchors(String text) {
   return result.toString();
 }
 
-bool _hasLinkAnchorClass(String opening) {
-  if (!opening.contains('link-anchor')) return false;
+bool _hasLinkAnchorClass(String opening, Set<String> acceptedClasses) {
+  if (!acceptedClasses.any(opening.contains)) return false;
   for (final match in _linkAnchorClasses.allMatches(opening)) {
     final classes = match.group(2);
     if (classes != null) {
-      return classes.split(_whitespaceRun).contains('link-anchor');
+      return classes.split(_whitespaceRun).any(acceptedClasses.contains);
     }
   }
   return false;
 }
 
-int _linkAnchorElementEnd(String text, int start, int tagEnd) {
-  final opening = tagEnd == -1
-      ? null
-      : _linkAnchorTag.matchAsPrefix(text, start);
+int _linkAnchorElementEnd(
+  String text,
+  int start,
+  int tagEnd, {
+  Set<String> classes = _linkAnchorClassSet,
+  RegExp? tagPattern,
+}) {
+  final tags = tagPattern ?? _linkAnchorTag;
+  final opening = tagEnd == -1 ? null : tags.matchAsPrefix(text, start);
   if (opening == null ||
       opening.group(1)!.isNotEmpty ||
       text.codeUnitAt(tagEnd - 1) == 0x2F ||
-      !_hasLinkAnchorClass(text.substring(start, tagEnd + 1))) {
+      !_hasLinkAnchorClass(text.substring(start, tagEnd + 1), classes)) {
     return -1;
   }
 
@@ -2335,11 +2473,13 @@ int _linkAnchorElementEnd(String text, int start, int tagEnd) {
       if (text.startsWith('<!--', i)) return -1;
       continue;
     }
-    final tag = _linkAnchorTag.matchAsPrefix(text, i);
+    final tag = tags.matchAsPrefix(text, i);
     if (tag != null) {
       final closes = tag.group(1)!.isNotEmpty;
       // ציון נוסף מתחיל תחום חדש גם כאשר הציון הקודם לא נסגר.
-      if (!closes && _hasLinkAnchorClass(text.substring(i, end + 1))) return -1;
+      if (!closes && _hasLinkAnchorClass(text.substring(i, end + 1), classes)) {
+        return -1;
+      }
       if (tag.group(2)!.toLowerCase() == name) {
         if (closes) {
           if (--depth == 0) return end + 1;

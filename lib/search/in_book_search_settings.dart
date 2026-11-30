@@ -240,6 +240,7 @@ Future<List<SearchResult>> searchBookWithEngine(
     if (limit <= 0) return const [];
     return repository.searchSmartLexical(
       SearchEngineRequest(
+        boldOnly: settings.matchPolicy.boldOnly,
         query: query,
         facets: [bookPath],
         limit: limit,
@@ -285,6 +286,7 @@ SearchEngineRequest inBookSearchRequest({
     wordMatchMode: policy.wordMatchMode,
     wordMatchCount: policy.wordMatchCount,
     anyOrder: policy.anyOrder,
+    boldOnly: policy.boldOnly,
     order: ResultsOrder.catalogue,
     cancelRequestId: cancelRequestId,
   );

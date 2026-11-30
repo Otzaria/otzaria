@@ -95,6 +95,9 @@ class _EnhancedSearchFieldState extends State<EnhancedSearchField> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final boldOnly = context.select<SearchBloc, bool>(
+      (bloc) => bloc.state.configuration.boldOnly,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -145,13 +148,14 @@ class _EnhancedSearchFieldState extends State<EnhancedSearchField> {
                             suffixIcon: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                PluginSearchFieldActions(
-                                  field: PluginSearchField.fullText,
-                                  controller: widget.tab.queryController,
-                                  onSubmitted: (_) => widget.onSubmit(),
-                                  invocationContext:
-                                      widget.pluginInvocationContext,
-                                ),
+                                if (!boldOnly)
+                                  PluginSearchFieldActions(
+                                    field: PluginSearchField.fullText,
+                                    controller: widget.tab.queryController,
+                                    onSubmitted: (_) => widget.onSubmit(),
+                                    invocationContext:
+                                        widget.pluginInvocationContext,
+                                  ),
                                 ?widget.trailingAction,
                                 OtzariaSearchClearButton(
                                   controller: widget.tab.queryController,

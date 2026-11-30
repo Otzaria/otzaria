@@ -168,7 +168,11 @@ class SearchRepository {
   /// חיפוש חכם בסדר הספר, בלי חיתוך לפי דירוג סמנטי.
   Future<List<SearchResult>> searchSmartLexical(
     SearchEngineRequest request,
-  ) async => (await _engine()).searchSmartLexical(request);
+  ) async {
+    final engine = await _engine();
+    await SearchEngineGateway.ensureBoldTextSearchSupported(engine, request);
+    return engine.searchSmartLexical(request);
+  }
 
   /// Performs a combined search + count in a single engine pass.
   /// Returns total hit count alongside paged results, without streaming.

@@ -97,11 +97,13 @@ Widget _buildDialogHarness({
   required NavigationBloc navigationBloc,
   required SearchDialog dialog,
   Library? library,
+  TabsBloc? tabsBloc,
 }) {
   return MaterialApp(
     theme: theme,
     home: MultiBlocProvider(
       providers: [
+        if (tabsBloc != null) BlocProvider<TabsBloc>.value(value: tabsBloc),
         BlocProvider<HistoryBloc>.value(value: historyBloc),
         BlocProvider<IndexingBloc>.value(value: indexingBloc),
         BlocProvider<NavigationBloc>.value(value: navigationBloc),
@@ -226,6 +228,20 @@ Future<void> main() async {
         (widget) =>
             widget is FilterChip && (widget.label as Text).data == 'חלק ממילה',
       );
+      expect(tester.widget<FilterChip>(partialChip).onSelected, isNull);
+
+      final sourceBold = find.byKey(
+        const ValueKey('search-bold-text-checkbox'),
+      );
+      await tester.ensureVisible(sourceBold);
+      await tester.tap(sourceBold);
+      await tester.pumpAndSettle();
+      expect(contribution, findsNothing);
+      expect(find.byType(PluginSearchFieldActions), findsNothing);
+      expect(tester.widget<FilterChip>(partialChip).onSelected, isNotNull);
+      await tester.tap(sourceBold);
+      await tester.pumpAndSettle();
+      expect(contribution, findsOneWidget);
       expect(tester.widget<FilterChip>(partialChip).onSelected, isNull);
 
       await tester.ensureVisible(contribution);
@@ -554,11 +570,9 @@ Future<void> main() async {
         await tester.pump();
 
         final sessions = PluginSearchFieldSessionService.instance;
-        final binding =
-            tester.state(
-                  find.byType(PluginSearchFieldActions),
-                )
-                as PluginSearchFieldBinding;
+        final binding = tester.state(
+          find.byType(PluginSearchFieldActions),
+        ) as PluginSearchFieldBinding;
         final session = sessions.sessionFor(binding, 'voice', 'dictate')!;
         sessions.setFieldText('voice', session.id, 'אהבת חסד');
         expect(controller.text, 'אהבת חסד');
@@ -689,6 +703,93 @@ Future<void> main() async {
       'חכמה_0': {'קידומות דקדוקיות': true},
       'בינה_1': {'קידומות דקדוקיות': true},
     });
+  }, skip: !engineReady);
+
+  testWidgets('בחירת תוסף שמורה אינה מחליפה חיפוש בטקסט מודגש', (
+    WidgetTester tester,
+  ) async {
+    final historyBloc = MockHistoryBloc();
+    final indexingBloc = MockIndexingBloc();
+    final navigationBloc = MockNavigationBloc();
+    final tabsBloc = MockTabsBloc();
+    final registry = PluginSearchDialogRegistry.forTesting();
+    final tab = SearchingTab(
+      'חיפוש',
+      'דין',
+      initialConfiguration: const SearchConfiguration(boldOnly: true),
+    );
+    final launches = <String>[];
+    whenListen(
+      tabsBloc,
+      const Stream<TabsState>.empty(),
+      initialState: const TabsState(tabs: [], currentTabIndex: 0),
+    );
+    registry.registerPayload('test.plugin', {
+      'id': 'include-external',
+      'type': 'checkbox',
+      'title': 'חפש גם במקור חיצוני',
+      'defaultValue': false,
+      'openPluginOnSubmit': true,
+      'visibleInModes': ['exact'],
+    });
+    await PluginSearchSelectionPreferences.save({
+      'test.plugin/include-external': true,
+    });
+    whenListen(
+      historyBloc,
+      const Stream<HistoryState>.empty(),
+      initialState: HistoryLoaded([]),
+    );
+    whenListen(
+      indexingBloc,
+      const Stream<IndexingState>.empty(),
+      initialState: IndexingInitial(),
+    );
+    whenListen(
+      navigationBloc,
+      const Stream<NavigationState>.empty(),
+      initialState: const NavigationState(currentScreen: Screen.search),
+    );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      registry.dispose();
+      // A temporary existingTab is disposed by the dialog after handoff.
+      if (!tab.searchBloc.isClosed) tab.dispose();
+      await historyBloc.close();
+      await indexingBloc.close();
+      await navigationBloc.close();
+      await tabsBloc.close();
+    });
+    await tester.pumpWidget(
+      _buildDialogHarness(
+        theme: ThemeData(useMaterial3: true),
+        historyBloc: historyBloc,
+        indexingBloc: indexingBloc,
+        navigationBloc: navigationBloc,
+        tabsBloc: tabsBloc,
+        dialog: SearchDialog(
+          existingTab: tab,
+          pluginSearchDialogRegistry: registry,
+          pluginSearchSubmitLauncher: (pluginId, _) => launches.add(pluginId),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(
+        const ValueKey('plugin-search-dialog-test.plugin-include-external'),
+      ),
+      findsNothing,
+    );
+    await tester.tap(find.byTooltip('חפש'));
+    await tester.pumpAndSettle();
+    expect(launches, isEmpty);
+    final added = verify(() => tabsBloc.add(captureAny())).captured.single;
+    final resultTab = (added as AddTab).tab as SearchingTab;
+    addTearDown(resultTab.dispose);
+    expect(resultTab.searchBloc.state.searchQuery, 'דין');
+    expect(resultTab.searchBloc.state.configuration.boldOnly, isTrue);
+    expect(tester.takeException(), isNull);
   }, skip: !engineReady);
 
   testWidgets('תפריט ההיסטוריה משתמש ברקע של הדיאלוג', (
@@ -1230,7 +1331,10 @@ Future<void> main() async {
                 query: manual ? 'חכמה בינה' : 'חכמה',
                 searchMode: SearchMode.advanced,
                 distance: 0,
-                matchPolicy: const SearchMatchPolicy(anyOrder: true),
+                matchPolicy: SearchMatchPolicy(
+                  anyOrder: true,
+                  boldOnly: manual,
+                ),
                 searchOptions: const {
                   'חכמה_0': {'קידומות דקדוקיות': true},
                 },
@@ -1312,6 +1416,7 @@ Future<void> main() async {
         await tester.pumpAndSettle();
 
         expect(capturedResult, isNotNull);
+        expect(capturedResult!.matchPolicy.boldOnly, manual);
         expect(
           capturedResult!.query,
           globalOptions == null || manual ? 'חכמה בינה' : 'חכמה',
@@ -1330,12 +1435,14 @@ Future<void> main() async {
           expect(settings.alternativeWords, capturedResult!.alternativeWords);
           expect(settings.spacingValues, capturedResult!.spacingValues);
           expect(settings.matchPolicy.anyOrder, isFalse);
+          expect(settings.matchPolicy.boldOnly, manual);
           expect(settings.requestedMatchPolicy.anyOrder, !manual);
           expect(
             settings.optionsForEveryWord,
             globalOptions ? {'קידומות דקדוקיות': true} : null,
           );
           final twoWords = settings.forQuery('חכמה בינה');
+          expect(twoWords.matchPolicy.boldOnly, manual);
           expect(twoWords.matchPolicy.anyOrder, !manual);
           expect(twoWords.searchOptions.containsKey('בינה_1'), globalOptions);
         }

@@ -44,6 +44,14 @@ Future<void> main() async {
     );
   }
 
+  Future<void> completeSearch(SearchBloc bloc, SearchEvent event) async {
+    // שינוי הגדרה פולט state שאינו טוען לפני שהחיפוש החוזר מתחיל.
+    // ההשלמה מעידה שהבקשה החדשה עצמה כבר הגיעה למנוע והסתיימה.
+    final completed = bloc.completions.first;
+    bloc.add(event);
+    await completed;
+  }
+
   /// מריץ חיפוש משתמש מלא ואז את [settingsChange], ומחזיר את הבקשה
   /// האחרונה שהגיעה למנוע.
   Future<SearchEngineRequest> requestAfter(
@@ -51,7 +59,8 @@ Future<void> main() async {
     String negativeQuery = '',
   }) async {
     final bloc = buildBloc();
-    bloc.add(
+    await completeSearch(
+      bloc,
       UpdateSearchQuery(
         query,
         negativeQuery: negativeQuery,
@@ -61,10 +70,8 @@ Future<void> main() async {
         negativeSearchOptions: negativeQuery.isEmpty ? null : negativeOptions,
       ),
     );
-    await bloc.stream.firstWhere((state) => !state.isLoading);
 
-    bloc.add(settingsChange);
-    await bloc.stream.firstWhere((state) => !state.isLoading);
+    await completeSearch(bloc, settingsChange);
     await bloc.close();
     return engine.lastRequest!;
   }
@@ -100,21 +107,20 @@ Future<void> main() async {
       // נמדד כאן המיון שאחריו — הוא זה שחייב לשאת את האפשרויות.
       test('צמצום היקף ואחריו מיון אינם מאבדים את האפשרויות', () async {
         final bloc = buildBloc();
-        bloc.add(
+        await completeSearch(
+          bloc,
           UpdateSearchQuery(
             query,
             searchOptions: nikudOptions,
             customSpacing: spacing,
           ),
         );
-        await bloc.stream.firstWhere((state) => !state.isLoading);
 
         bloc.add(AddFacet('/תנך'));
         await bloc.stream.firstWhere((state) => !state.isLoading);
         expect(bloc.state.currentFacets, contains('/תנך'));
 
-        bloc.add(UpdateSortOrder(ResultsOrder.catalogue));
-        await bloc.stream.firstWhere((state) => !state.isLoading);
+        await completeSearch(bloc, UpdateSortOrder(ResultsOrder.catalogue));
         await bloc.close();
 
         expect(engine.lastRequest!.facets, contains('/תנך'));
@@ -124,7 +130,8 @@ Future<void> main() async {
 
       test('הפרמטרים השליליים שורדים לחיצת קטגוריה ואחריה מיון', () async {
         final bloc = buildBloc();
-        bloc.add(
+        await completeSearch(
+          bloc,
           UpdateSearchQuery(
             query,
             negativeQuery: 'תוהו',
@@ -132,14 +139,12 @@ Future<void> main() async {
             negativeSearchOptions: negativeOptions,
           ),
         );
-        await bloc.stream.firstWhere((state) => !state.isLoading);
 
         // SetFacet נושא רק את הפרמטרים החיוביים — השליליים חייבים להישמר.
         bloc.add(SetFacet('/תנך', searchOptions: nikudOptions));
         await bloc.stream.firstWhere((state) => !state.isLoading);
 
-        bloc.add(UpdateSortOrder(ResultsOrder.catalogue));
-        await bloc.stream.firstWhere((state) => !state.isLoading);
+        await completeSearch(bloc, UpdateSortOrder(ResultsOrder.catalogue));
         await bloc.close();
 
         expect(engine.lastRequest!.searchOptions, nikudOptions);
@@ -148,35 +153,41 @@ Future<void> main() async {
 
       test('איפוס החיפוש אינו מדליף אפשרויות לחיפוש הבא', () async {
         final bloc = buildBloc();
-        bloc.add(UpdateSearchQuery(query, searchOptions: nikudOptions));
-        await bloc.stream.firstWhere((state) => !state.isLoading);
+        await completeSearch(
+          bloc,
+          UpdateSearchQuery(query, searchOptions: nikudOptions),
+        );
 
         bloc.add(ResetSearch());
-        bloc.add(
+        await bloc.stream.firstWhere((state) => state.searchQuery.isEmpty);
+        await completeSearch(
+          bloc,
           UpdateSearchQuery(
             'שמות',
             // חיפוש נקי, בלי אפשרויות.
           ),
         );
-        await bloc.stream.firstWhere((state) => !state.isLoading);
         await bloc.close();
 
         expect(engine.lastRequest!.searchOptions, isEmpty);
       });
 
       test('חיפוש שנעצר בהיעדר היקף אינו מדליף אפשרויות לחיפוש הבא', () async {
+        engine = RecordingSearchEngine();
         final bloc = SearchBloc(
           initialConfiguration: const SearchConfiguration(currentFacets: []),
           repository: SearchRepository(
-            engineProvider: () async => engine = RecordingSearchEngine(),
+            engineProvider: () async => engine,
           ),
         );
         bloc.add(UpdateSearchQuery(query, searchOptions: nikudOptions));
         await bloc.stream.first;
 
         bloc.add(SetFacetsWithoutSearch(const ['/']));
-        bloc.add(UpdateSearchQuery('שמות'));
-        await bloc.stream.firstWhere((state) => !state.isLoading);
+        await bloc.stream.firstWhere(
+          (state) => state.currentFacets.contains('/'),
+        );
+        await completeSearch(bloc, UpdateSearchQuery('שמות'));
         await bloc.close();
 
         expect(engine.lastRequest!.searchOptions, isEmpty);

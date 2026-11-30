@@ -7,6 +7,7 @@ import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/utils/note_anchor_utils.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/models/source_bold_text.dart';
 import 'package:otzaria/search/utils/in_book_search_routing.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
 import 'package:otzaria/search/utils/user_regex_query.dart';
@@ -245,6 +246,7 @@ double matchFractionInLine(
   bool isFuzzy = false,
   int searchDistance = 0,
   SearchMatchPolicy matchPolicy = SearchMatchPolicy.standard,
+  SourceBoldLine? sourceBoldLine,
   @visibleForTesting RegExp? pattern,
 }) {
   final clean = cleanLineForSearch(rawLine);
@@ -255,6 +257,15 @@ double matchFractionInLine(
   } else if (pattern != null) {
     offset = pattern.firstMatch(clean)?.start ?? -1;
   } else {
+    final offsets = matchPolicy.boldOnly
+        ? List<int>.generate(rawLine.length, (index) => index)
+        : null;
+    final data = offsets == null
+        ? clean
+        : notes.stripInlineNotes(rawLine, sourceOffsets: offsets);
+    final boldRanges = offsets != null && sourceBoldLine != null
+        ? mapSourceBoldRanges(sourceBoldLine.projectToHtml(rawLine), offsets)
+        : null;
     final partialWordMatch = literalPartialWordMatch(
       query,
       wholeWord: wholeWord,
@@ -263,7 +274,7 @@ double matchFractionInLine(
     final complete = matchPolicy.hasStandardWordMatching
         ? const <List<int>>[]
         : utils.computeHighlightSpans(
-            clean,
+            data,
             query,
             searchOptions: searchOptions,
             alternativeWords: alternativeWords,
@@ -273,14 +284,16 @@ double matchFractionInLine(
             matchPolicy: SearchMatchPolicy(
               querySemantics: matchPolicy.querySemantics,
               anyOrder: matchPolicy.anyOrder,
+              boldOnly: matchPolicy.boldOnly,
             ),
+            sourceBoldRanges: boldRanges,
             isSearchResultLine: true,
             partialWordMatch: partialWordMatch,
           );
     final ranges = complete.isNotEmpty
         ? complete
         : utils.computeHighlightRanges(
-            clean,
+            data,
             query,
             searchOptions: searchOptions,
             alternativeWords: alternativeWords,
@@ -288,10 +301,14 @@ double matchFractionInLine(
             isFuzzy: isFuzzy,
             searchDistance: searchDistance,
             matchPolicy: matchPolicy,
+            sourceBoldRanges: boldRanges,
             isSearchResultLine: true,
             partialWordMatch: partialWordMatch,
           );
     offset = ranges.isEmpty ? -1 : ranges.first.first;
+    if (matchPolicy.boldOnly && offset > 0) {
+      offset = cleanLineForSearch(data.substring(0, offset)).length;
+    }
   }
   if (offset <= 0) return 0;
   return (offset / clean.length).clamp(0.0, 1.0);

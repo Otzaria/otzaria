@@ -104,6 +104,15 @@ abstract class LibraryMessages {
 
   static const String searchError = 'אירעה שגיאה בעת החיפוש';
 
+  static const String boldTextSearchRequiresRebuild =
+      'לחיפוש בטקסט מודגש יש לבנות מחדש את אינדקס החיפוש. ניתן להמשיך לחפש בכל הטקסט באינדקס הקיים.';
+
+  static const String boldTextSearchTextBooksOnly =
+      'חיפוש בטקסט מודגש זמין בספרי טקסט בלבד ואינו נתמך בקובצי PDF.';
+
+  static const String boldTextSearchSemanticUnavailable =
+      'הסינון לטקסט מודגש אינו נתמך בחיפוש לפי משמעות.';
+
   static const String loadMoreResultsError = 'אירעה שגיאה בטעינת תוצאות נוספות';
 
   // ===== ניווט =====

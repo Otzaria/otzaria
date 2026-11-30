@@ -78,8 +78,10 @@ import 'package:otzaria/semantic_search/repository/semantic_search_repository.da
 import 'package:otzaria/semantic_search/view/semantic_mode_panel.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 
-typedef PluginSearchSubmitLauncher =
-    void Function(String pluginId, Map<String, dynamic> payload);
+typedef PluginSearchSubmitLauncher = void Function(
+  String pluginId,
+  Map<String, dynamic> payload,
+);
 
 /// פותח את דף התוסף עם האירוע `search.requested`.
 void launchPluginSearch(
@@ -892,6 +894,14 @@ class _SearchDialogState extends State<SearchDialog> {
     return '${context.settingsText(policy.proximityScope.label)} · $mode';
   }
 
+  Future<bool?> _confirmContinueWithoutBold(String message) =>
+      showTwoActionsDialog(
+        context: context,
+        title: context.settingsText('חיפוש בטקסט מודגש'),
+        content: context.settingsText(message),
+        confirmText: context.settingsText('המשך ללא סינון מודגש'),
+      );
+
   // מציג רק חיפושים מההיסטוריה הכללית.
   Widget _buildHistoryDropdown() {
     return BlocBuilder<HistoryBloc, HistoryState>(
@@ -905,14 +915,28 @@ class _SearchDialogState extends State<SearchDialog> {
           onRemove: (bookmark) => context.read<HistoryBloc>().add(
             RemoveHistory(state.history.indexOf(bookmark)),
           ),
-          onSelect: (bookmark) {
+          onSelect: (bookmark) async {
+            var restoredConfiguration = bookmark.restoredSearchConfiguration;
+            if (restoredConfiguration.boldOnly &&
+                (_isSemanticActive || widget.semanticBook is PdfBook)) {
+              _historyMenuController.close();
+              final confirmed = await _confirmContinueWithoutBold(
+                _isSemanticActive
+                    ? LibraryMessages.boldTextSearchSemanticUnavailable
+                    : LibraryMessages.boldTextSearchTextBooksOnly,
+              );
+              if (!mounted || confirmed != true) return;
+              restoredConfiguration = restoredConfiguration.copyWith(
+                boldOnly: false,
+              );
+            }
             _searchTab.queryController.text = bookmark.book.title;
 
             // תחום של חיפוש מילולי עשוי לכלול ספר שאינו נתמך בחיפוש חכם.
             final restoreLibrarySearch =
                 _supportsSemanticMode && !_isSemanticActive;
             final configuration = restoreLibrarySearch
-                ? bookmark.restoredSearchConfiguration
+                ? restoredConfiguration
                 : null;
             // חיפוש היסטורי מורחב משוחזר במצב פר-מילה.
             final options = bookmark.searchOptions;
@@ -978,7 +1002,13 @@ class _SearchDialogState extends State<SearchDialog> {
                     count: configuration.wordMatchCount,
                   ),
                 )
-                ..add(UpdateWordOrderWithoutSearch(configuration.anyOrder));
+                ..add(UpdateWordOrderWithoutSearch(configuration.anyOrder))
+                ..add(
+                  UpdateBoldTextSearch(
+                    configuration.boldOnly,
+                    triggerSearch: false,
+                  ),
+                );
             }
 
             _historyMenuController.close();
@@ -1238,6 +1268,7 @@ class _SearchDialogState extends State<SearchDialog> {
           wordMatchMode: configuration.wordMatchMode,
           wordMatchCount: configuration.wordMatchCount,
           anyOrder: configuration.anyOrder,
+          boldOnly: configuration.boldOnly,
           currentFacets: currentFacets,
           searchScopeFacets: facetsToSearch,
           pluginSearchSelections: _allPluginSearchSelections(),
@@ -1518,6 +1549,7 @@ class _SearchDialogState extends State<SearchDialog> {
     required SearchModeScopedParameters normalizedParameters,
     required SearchModeScopedParameters normalizedNegativeParameters,
   }) {
+    if (_searchTab.searchBloc.state.configuration.boldOnly) return false;
     final selections = _allPluginSearchSelections();
     final targets = _pluginSearchDialogRegistry.getAll().where((record) {
       final item = record.$2;
@@ -1581,6 +1613,9 @@ class _SearchDialogState extends State<SearchDialog> {
       ),
     );
     target.searchBloc.add(UpdateWordOrderWithoutSearch(configuration.anyOrder));
+    target.searchBloc.add(
+      UpdateBoldTextSearch(configuration.boldOnly, triggerSearch: false),
+    );
     target.searchBloc.add(
       UpdatePluginSearchSelectionsWithoutSearch(_allPluginSearchSelections()),
     );
@@ -1695,9 +1730,18 @@ class _SearchDialogState extends State<SearchDialog> {
     return '$name\n$description';
   }
 
-  void _onModeChoice(_ModeChoice choice) {
-    _cancelPendingSemanticSubmit();
+  Future<void> _onModeChoice(_ModeChoice choice) async {
     final mode = choice.mode;
+    if (mode == null && _searchTab.searchBloc.state.configuration.boldOnly) {
+      final confirmed = await _confirmContinueWithoutBold(
+        LibraryMessages.boldTextSearchSemanticUnavailable,
+      );
+      if (!mounted || confirmed != true) return;
+      _searchTab.searchBloc.add(
+        const UpdateBoldTextSearch(false, triggerSearch: false),
+      );
+    }
+    _cancelPendingSemanticSubmit();
     if (widget.semanticBook == null) {
       SearchDefaults.rememberSessionSemantic(mode == null);
     }
@@ -1807,7 +1851,10 @@ class _SearchDialogState extends State<SearchDialog> {
             spacing: 8,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
-            children: [?scopeButton, distanceWidget],
+            children: [
+              ?scopeButton,
+              distanceWidget,
+            ],
           ),
         ),
       ],
@@ -1972,7 +2019,9 @@ class _SearchDialogState extends State<SearchDialog> {
             record.$2.defaultValue,
       );
     }
-    if (sections.isEmpty) return null;
+    final supportsBoldText =
+        widget.onSearch == null && widget.semanticBook is! PdfBook;
+    if (sections.isEmpty && !supportsBoldText) return null;
 
     final expanded = _moreOptionsExpanded ?? hasActive;
     return Column(
@@ -1980,13 +2029,24 @@ class _SearchDialogState extends State<SearchDialog> {
       children: [
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: ActionButton.ghost(
-            key: const ValueKey('search-dialog-more-options'),
-            text: context.settingsText('אפשרויות נוספות'),
-            icon: expanded
-                ? FluentIcons.chevron_up_24_regular
-                : FluentIcons.chevron_down_24_regular,
-            onPressed: () => setState(() => _moreOptionsExpanded = !expanded),
+          child: Wrap(
+            spacing: AppTokens.spaceSM,
+            runSpacing: AppTokens.spaceXS,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (sections.isNotEmpty)
+                ActionButton.ghost(
+                  key: const ValueKey('search-dialog-more-options'),
+                  text: context.settingsText('אפשרויות נוספות'),
+                  icon: expanded
+                      ? FluentIcons.chevron_up_24_regular
+                      : FluentIcons.chevron_down_24_regular,
+                  onPressed: () =>
+                      setState(() => _moreOptionsExpanded = !expanded),
+                ),
+              if (supportsBoldText)
+                BoldTextSearchCheckbox(triggerSearch: !_usesStagedSubmit),
+            ],
           ),
         ),
         if (expanded)
@@ -2022,7 +2082,9 @@ class _SearchDialogState extends State<SearchDialog> {
   }
 
   Set<String> _disabledSearchOptionIds(SearchState state) {
-    if (!_supportsPluginSearchDialogItems) return const {};
+    if (!_supportsPluginSearchDialogItems || state.configuration.boldOnly) {
+      return const {};
+    }
     final mode = state.configuration.searchMode;
     return {
       for (final record in _pluginSearchDialogRegistry.getAll())
@@ -2057,7 +2119,10 @@ class _SearchDialogState extends State<SearchDialog> {
   }
 
   List<(String, PluginSearchDialogItem)> _visiblePluginItems(SearchMode mode) {
-    if (!_supportsPluginSearchDialogItems) return const [];
+    if (!_supportsPluginSearchDialogItems ||
+        _searchTab.searchBloc.state.configuration.boldOnly) {
+      return const [];
+    }
     return _pluginSearchDialogRegistry
         .getAll()
         .where((record) => record.$2.isVisibleIn(mode))

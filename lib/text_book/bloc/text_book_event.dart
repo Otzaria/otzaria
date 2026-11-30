@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:otzaria/search/models/source_bold_text.dart';
 import 'package:otzaria/divine_names/models/divine_name_spans.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
@@ -9,6 +10,16 @@ sealed class TextBookEvent extends Equatable {
 
   @override
   List<Object?> get props => [];
+}
+
+class ApplySourceBoldDocument extends TextBookEvent {
+  const ApplySourceBoldDocument(this.generation, this.document);
+
+  final int generation;
+  final SourceBoldDocument document;
+
+  @override
+  List<Object?> get props => [generation, document];
 }
 
 class LoadContent extends TextBookEvent {

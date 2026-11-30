@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:otzaria/search/models/source_bold_text.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' show HolyNameStyle;
@@ -147,6 +148,10 @@ class RenderSettings {
   /// טווח הקרבה ומצב התאמת המילים של החיפוש — ראו [SearchMatchPolicy].
   final SearchMatchPolicy matchPolicy;
 
+  final SourceBoldLine? sourceBoldLine;
+  final SourceBoldLine? previousSourceBoldLine;
+  final SourceBoldLine? nextSourceBoldLine;
+
   /// האם השורה המרונדרת היא אחת מהשורות שחיפוש המנוע החזיר. במדיניות התאמה
   /// שאינה ברירת המחדל רק שורה כזו מודגשת (מילה-מילה), כי המנוע — ולא
   /// האפליקציה — הוא שמכריע אם השורה תוצאה.
@@ -201,6 +206,9 @@ class RenderSettings {
     this.searchMode = SearchMode.exact,
     this.searchDistance = 0,
     this.matchPolicy = SearchMatchPolicy.standard,
+    this.sourceBoldLine,
+    this.previousSourceBoldLine,
+    this.nextSourceBoldLine,
     this.isSearchResultLine = false,
     this.fontSize = 18.0,
     this.fontFamily,
@@ -229,6 +237,9 @@ class RenderSettings {
     SearchMode searchMode = SearchMode.exact,
     int searchDistance = 0,
     SearchMatchPolicy matchPolicy = SearchMatchPolicy.standard,
+    SourceBoldLine? sourceBoldLine,
+    SourceBoldLine? previousSourceBoldLine,
+    SourceBoldLine? nextSourceBoldLine,
     bool isSearchResultLine = false,
     double fontSize = 18.0,
     String? fontFamily,
@@ -259,6 +270,9 @@ class RenderSettings {
       searchMode: searchMode,
       searchDistance: searchDistance,
       matchPolicy: matchPolicy,
+      sourceBoldLine: sourceBoldLine,
+      previousSourceBoldLine: previousSourceBoldLine,
+      nextSourceBoldLine: nextSourceBoldLine,
       isSearchResultLine: isSearchResultLine,
       fontSize: fontSize,
       fontFamily: fontFamily,
@@ -314,6 +328,9 @@ class RenderSettings {
     SearchMode? searchMode,
     int? searchDistance,
     SearchMatchPolicy? matchPolicy,
+    SourceBoldLine? sourceBoldLine,
+    SourceBoldLine? previousSourceBoldLine,
+    SourceBoldLine? nextSourceBoldLine,
     bool? isSearchResultLine,
     double? fontSize,
     String? fontFamily,
@@ -347,6 +364,10 @@ class RenderSettings {
       searchMode: searchMode ?? this.searchMode,
       searchDistance: searchDistance ?? this.searchDistance,
       matchPolicy: matchPolicy ?? this.matchPolicy,
+      sourceBoldLine: sourceBoldLine ?? this.sourceBoldLine,
+      previousSourceBoldLine:
+          previousSourceBoldLine ?? this.previousSourceBoldLine,
+      nextSourceBoldLine: nextSourceBoldLine ?? this.nextSourceBoldLine,
       isSearchResultLine: isSearchResultLine ?? this.isSearchResultLine,
       fontSize: fontSize ?? this.fontSize,
       fontFamily: fontFamily ?? this.fontFamily,
@@ -383,6 +404,9 @@ class RenderSettings {
         searchMode == other.searchMode &&
         searchDistance == other.searchDistance &&
         matchPolicy == other.matchPolicy &&
+        sourceBoldLine == other.sourceBoldLine &&
+        previousSourceBoldLine == other.previousSourceBoldLine &&
+        nextSourceBoldLine == other.nextSourceBoldLine &&
         isSearchResultLine == other.isSearchResultLine &&
         fontSize == other.fontSize &&
         fontFamily == other.fontFamily &&
@@ -416,6 +440,9 @@ class RenderSettings {
       searchMode,
       searchDistance,
       matchPolicy,
+      sourceBoldLine,
+      previousSourceBoldLine,
+      nextSourceBoldLine,
       isSearchResultLine,
       fontSize,
       fontFamily,

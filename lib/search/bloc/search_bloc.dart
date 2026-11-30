@@ -1,4 +1,5 @@
 import 'package:otzaria/data/book_identity.dart';
+
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
@@ -18,7 +19,11 @@ import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/search/search_defaults.dart';
 import 'package:otzaria/search/search_engine_gateway.dart'
-    show LexicalSearchRequestIds, isSearchCancelledError, SearchCountProgress;
+    show
+        LexicalSearchRequestIds,
+        isSearchCancelledError,
+        SearchCountProgress,
+        BoldTextSearchRequiresRebuild;
 import 'package:otzaria/search/search_repository.dart';
 import 'package:otzaria/search/search_query_builder.dart';
 import 'package:otzaria/search/utils/facet_helper.dart';
@@ -39,6 +44,7 @@ typedef _FacetRecountInputs = ({
   WordMatchMode wordMatchMode,
   int wordMatchCount,
   bool anyOrder,
+  bool boldOnly,
 });
 
 typedef IndexedBookResolution = ({Book? book, bool isStale});
@@ -135,6 +141,15 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
     on<UpdateWordMatchModeWithoutSearch>(_onUpdateWordMatchModeWithoutSearch);
     on<UpdateWordOrder>(_onUpdateWordOrder);
     on<UpdateWordOrderWithoutSearch>(_onUpdateWordOrderWithoutSearch);
+    on<UpdateBoldTextSearch>((event, emit) {
+      if (state.configuration.boldOnly == event.boldOnly) return;
+      emit(
+        state.copyWith(
+          configuration: state.configuration.copyWith(boldOnly: event.boldOnly),
+        ),
+      );
+      if (event.triggerSearch) _reSearch();
+    });
     on<ToggleSearchMode>(_onToggleSearchMode);
     on<SetSearchMode>(_onSetSearchMode);
     on<SetSearchModeWithoutSearch>(_onSetSearchModeWithoutSearch);
@@ -280,6 +295,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       // stream משולב: האירוע הראשון נושא ספירה כוללת + ספירה לפי ספר
       // מאותו מעבר אינדקס, ואחריו chunks של תוצאות.
       final request = SearchEngineRequest(
+        boldOnly: configuration.boldOnly,
         query: SearchQueryBuilder.engineQuery(query),
         facets: List.unmodifiable(requestedFacets),
         limit: state.numResults,
@@ -445,7 +461,10 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           details: {'query': state.searchQuery},
         );
       } catch (_) {}
-      UiSnack.showError(LibraryMessages.searchError);
+      final message = e is BoldTextSearchRequiresRebuild
+          ? LibraryMessages.boldTextSearchRequiresRebuild
+          : LibraryMessages.searchError;
+      UiSnack.showError(message);
       emit(
         state.copyWith(
           results: [],
@@ -453,7 +472,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
           totalGroups: null,
           isLoading: false,
           isCounting: false,
-          errorMessage: 'אירעה שגיאה בעת החיפוש',
+          errorMessage: message,
         ),
       );
     }
@@ -571,6 +590,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       wordMatchMode: state.wordMatchMode,
       wordMatchCount: state.wordMatchCount,
       anyOrder: state.anyOrder,
+      boldOnly: state.configuration.boldOnly,
     );
   }
 
@@ -592,6 +612,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       inputs.wordMatchMode.name,
       inputs.wordMatchCount,
       inputs.anyOrder,
+      inputs.boldOnly,
       jsonEncode(event.customSpacing ?? const <String, String>{}),
       jsonEncode(
         (event.alternativeWords ?? const <int, List<String>>{}).map(
@@ -643,6 +664,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
         searchMode: inputs.searchMode,
         wordMatchMode: inputs.wordMatchMode,
         wordMatchCount: inputs.wordMatchCount,
+        boldOnly: inputs.boldOnly,
         anyOrder:
             SearchConfiguration(
               searchMode: inputs.searchMode,
@@ -1247,6 +1269,7 @@ class SearchBloc extends Bloc<SearchEvent, SearchState> {
       // מבקשים את כל התוצאות עד עכשיו + עוד numResults תוצאות
       final nextResults = await _repository.searchTexts(
         SearchEngineRequest(
+          boldOnly: state.configuration.boldOnly,
           query: SearchQueryBuilder.engineQuery(state.searchQuery),
           facets: state.currentFacets,
           limit: state.numResults,

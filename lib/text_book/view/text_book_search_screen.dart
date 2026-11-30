@@ -5,6 +5,9 @@ import 'package:otzaria/widgets/navigation/search_result_navigator.dart';
 import 'package:otzaria/plugins/models/plugin_search_field_action.dart';
 import 'package:otzaria/search/view/in_book_snippet_style.dart';
 import 'package:otzaria/search/in_book_search_settings.dart';
+import 'package:otzaria/search/search_engine_gateway.dart'
+    show BoldTextSearchRequiresRebuild;
+import 'package:otzaria/search/view/bold_text_search_rebuild_notice.dart';
 
 import 'dart:convert';
 
@@ -501,7 +504,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
     });
 
     final userRegex = UserRegexQuery.matcher(query);
-    if (userRegex != null || _isSimpleSearch) {
+    if (!_matchPolicy.boldOnly && (userRegex != null || _isSimpleSearch)) {
       List<String> content;
       try {
         content = await _ensureContent();
@@ -614,6 +617,7 @@ class TextBookSearchViewState extends State<TextBookSearchView>
 
       // הגיבוי הליטרלי חוצה שורות, ולכן אינו מתאים לדרישה לפסקה אחת.
       if (results.isEmpty &&
+          !_matchPolicy.boldOnly &&
           _matchPolicy.proximityScope != SearchScope.sameParagraph &&
           !InBookSearchRouting.hasAlternativeWords(_alternativeWords) &&
           !InBookSearchRouting.hasSpacingValues(_spacingValues)) {
@@ -648,12 +652,15 @@ class TextBookSearchViewState extends State<TextBookSearchView>
     } catch (e) {
       debugPrint('Search error: $e');
       if (mounted && requestId == _activeSearchRequestId) {
-        UiSnack.showError(LibraryMessages.searchError);
+        final message = e is BoldTextSearchRequiresRebuild
+            ? LibraryMessages.boldTextSearchRequiresRebuild
+            : LibraryMessages.searchError;
+        UiSnack.showError(message);
         setState(() {
           searchResults = [];
           _isSearching = false;
           _selectedSearchResultIndex = null;
-          _searchErrorMessage = LibraryMessages.searchError;
+          _searchErrorMessage = message;
         });
       }
     }
@@ -871,6 +878,10 @@ class TextBookSearchViewState extends State<TextBookSearchView>
             isFuzzy: _searchMode == SearchMode.fuzzy,
             searchDistance: _searchDistance,
             matchPolicy: _matchPolicy,
+            sourceBoldLine: loadedState.sourceBoldText?.line(
+              result.index,
+              lineText,
+            ),
           );
     final navigation = widget.lines.scrollToLine(
       result.index,
@@ -1143,7 +1154,15 @@ class TextBookSearchViewState extends State<TextBookSearchView>
                   // רג׳קס מודגש לפי טווחי ההתאמה גם כשההגדרות מאפשרות חיפוש פשוט.
                   // רק חיפוש ליטרלי חותך ומדגיש את השאילתה כמחרוזת.
                   final List<InlineSpan> highlightedSnippet;
-                  if (_isSimpleSearch &&
+                  if (_matchPolicy.boldOnly) {
+                    // The engine already chose the source-bold occurrence;
+                    // matching the plain excerpt again would lose that scope.
+                    highlightedSnippet = SnippetBuilder.fromHighlightedHtml(
+                      html: snippet,
+                      defaultStyle: defaultStyle,
+                      highlightStyle: highlightStyle,
+                    );
+                  } else if (_isSimpleSearch &&
                       !UserRegexQuery.isValid(result.query)) {
                     final excerpt = SnippetBuilder.buildExcerptText(
                       fullText: snippet,
@@ -1234,6 +1253,10 @@ class TextBookSearchViewState extends State<TextBookSearchView>
           searchableInBookQuery(searchTextController.text) != null &&
           !_isSearching,
       errorMessage: _searchErrorMessage,
+      errorWidget:
+          _searchErrorMessage == LibraryMessages.boldTextSearchRequiresRebuild
+          ? const BoldTextSearchRebuildNotice()
+          : null,
       onSearchTextChanged: (_) {
         // value מה-debounce עשוי להקדים שאילתה חיצונית שכבר נכתבה לשדה.
         final query = searchableInBookQuery(searchTextController.text);

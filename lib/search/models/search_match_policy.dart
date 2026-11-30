@@ -12,6 +12,7 @@ class SearchMatchPolicy {
     this.wordMatchCount = 2,
     this.querySemantics = SearchQuerySemantics.regular,
     this.anyOrder = false,
+    this.boldOnly = false,
   });
 
   /// ברירת המחדל: מרווח בין מילים וכל מילות השאילתה.
@@ -31,10 +32,15 @@ class SearchMatchPolicy {
   /// מאפס אותו כשהוא אינו חל (מקורב, טווח שאינו מרווח, התאמה חלקית, מרווח ידני).
   final bool anyOrder;
 
+  /// Matches only words marked bold in the book's source, independent of reader styling.
+  final bool boldOnly;
+
   /// האם המדיניות היא ברירת המחדל. [wordMatchCount] אינו נבדק כאן: הוא
   /// משמעותי רק במצב [WordMatchMode.atLeast], שאינו ברירת המחדל בכל מקרה.
   bool get isStandard =>
-      querySemantics == SearchQuerySemantics.regular && hasStandardWordMatching;
+      querySemantics == SearchQuerySemantics.regular &&
+      hasStandardWordMatching &&
+      !boldOnly;
 
   /// האם המילים מחויבות לפי הסדר והמרווח, בלי התאמה חלקית או טווח סעיף.
   bool get hasStandardWordMatching =>
@@ -50,6 +56,7 @@ class SearchMatchPolicy {
       wordMatchMode: wordMatchMode,
       wordMatchCount: wordMatchCount,
       querySemantics: querySemantics,
+      boldOnly: boldOnly,
     );
   }
 
@@ -59,6 +66,7 @@ class SearchMatchPolicy {
     'wordMatchMode': wordMatchMode.name,
     'wordMatchCount': wordMatchCount,
     if (anyOrder) 'anyOrder': true,
+    if (boldOnly) 'boldOnly': true,
   };
 
   /// קריאה סובלנית: קלט חסר או ערך שאינו מוכר חוזר לברירת המחדל, כדי ששמירה
@@ -82,6 +90,7 @@ class SearchMatchPolicy {
           ? json['wordMatchCount'] as int
           : 2,
       anyOrder: json['anyOrder'] == true,
+      boldOnly: json['boldOnly'] == true,
     );
   }
 
@@ -92,7 +101,8 @@ class SearchMatchPolicy {
       other.proximityScope == proximityScope &&
       other.wordMatchMode == wordMatchMode &&
       other.wordMatchCount == wordMatchCount &&
-      other.anyOrder == anyOrder;
+      other.anyOrder == anyOrder &&
+      other.boldOnly == boldOnly;
 
   @override
   int get hashCode => Object.hash(
@@ -101,11 +111,12 @@ class SearchMatchPolicy {
     wordMatchMode,
     wordMatchCount,
     anyOrder,
+    boldOnly,
   );
 
   @override
   String toString() =>
       'SearchMatchPolicy(querySemantics: $querySemantics, proximityScope: $proximityScope, '
       'wordMatchMode: $wordMatchMode, wordMatchCount: $wordMatchCount, '
-      'anyOrder: $anyOrder)';
+      'anyOrder: $anyOrder, boldOnly: $boldOnly)';
 }

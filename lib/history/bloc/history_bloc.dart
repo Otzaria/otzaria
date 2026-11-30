@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -37,6 +38,9 @@ String formatGeneralSearchSettings(SearchConfiguration config) {
   }
   if (policy.anyOrder) {
     parts.add('בכל סדר');
+  }
+  if (policy.boldOnly) {
+    parts.add('בטקסט מודגש בלבד');
   }
   if (policy.wordMatchMode != WordMatchMode.all) {
     parts.add(

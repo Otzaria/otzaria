@@ -64,6 +64,9 @@ class SearchEngineRequest {
   /// מתעלם ממנו כשיש מרווחים ידניים; הבונה מעביר את הערך האפקטיבי.
   final bool anyOrder;
 
+  /// Apply source bold metadata before matching, counting and pagination.
+  final bool boldOnly;
+
   /// מזהה הבקשה שמבטל במנוע את כל קריאות החיפוש הזה
   /// ([SearchEngineOperations.cancelLexicalSearch]); null — אין ביטול.
   final int? cancelRequestId;
@@ -95,6 +98,7 @@ class SearchEngineRequest {
     this.wordMatchMode = WordMatchMode.all,
     this.wordMatchCount,
     this.anyOrder = false,
+    this.boldOnly = false,
     this.cancelRequestId,
     this.expectedSnapshot,
   });
@@ -123,6 +127,7 @@ class SearchEngineRequest {
     WordMatchMode? wordMatchMode,
     Object? wordMatchCount = _unset,
     bool? anyOrder,
+    bool? boldOnly,
   }) {
     return SearchEngineRequest(
       cancelRequestId: cancelRequestId,
@@ -157,6 +162,7 @@ class SearchEngineRequest {
           ? this.wordMatchCount
           : wordMatchCount as int?,
       anyOrder: anyOrder ?? this.anyOrder,
+      boldOnly: boldOnly ?? this.boldOnly,
     );
   }
 }
@@ -309,6 +315,15 @@ abstract interface class SearchSnapshotEngineOperations {
   Future<String> searchSnapshot();
 }
 
+/// Older indexes remain usable for ordinary searches until explicitly rebuilt.
+abstract interface class BoldTextSearchEngineOperations {
+  Future<bool> supportsBoldTextSearch();
+}
+
+class BoldTextSearchRequiresRebuild implements Exception {
+  const BoldTextSearchRequiresRebuild();
+}
+
 /// ממשק קטן וניתן לבדיקה מעל ה-API של `search_engine`.
 abstract class SearchEngineOperations {
   Future<List<SearchResult>> searchExact(SearchEngineRequest request);
@@ -431,6 +446,7 @@ class RustSearchEngineOperations
     implements
         SearchEngineOperations,
         SearchSnapshotEngineOperations,
+        BoldTextSearchEngineOperations,
         SemanticSearchEngineOperations {
   final SearchEngine _engine;
 
@@ -439,6 +455,9 @@ class RustSearchEngineOperations
 
   @override
   Future<String> searchSnapshot() => _engine.searchSnapshot();
+
+  @override
+  Future<bool> supportsBoldTextSearch() => _engine.supportsBoldTextSearch();
 
   static final _cancellationHandles =
       Expando<Future<LexicalCancellationHandle>>();
@@ -528,6 +547,7 @@ class RustSearchEngineOperations
     final gapped = _exactWithParametersAsAdvanced(request);
     if (gapped != null) return searchAdvanced(gapped);
     return _engine.searchExact(
+      boldOnly: request.boldOnly,
       query: request.query,
       facets: request.facets,
       limit: request.limit,
@@ -543,6 +563,7 @@ class RustSearchEngineOperations
   @override
   Future<List<SearchResult>> searchAdvanced(SearchEngineRequest request) {
     return _engine.searchAdvanced(
+      boldOnly: request.boldOnly,
       query: request.query,
       negativeQuery: request.negativeQuery,
       facets: request.facets,
@@ -572,6 +593,7 @@ class RustSearchEngineOperations
   @override
   Future<List<SearchResult>> searchFuzzy(SearchEngineRequest request) {
     return _engine.searchFuzzy(
+      boldOnly: request.boldOnly,
       query: request.query,
       facets: request.facets,
       limit: request.limit,
@@ -589,6 +611,7 @@ class RustSearchEngineOperations
   Future<List<SearchResult>> searchSmartLexical(SearchEngineRequest request) {
     primeSmartHighlightPattern(request);
     return _engine.searchSmartLexical(
+      boldOnly: request.boldOnly,
       query: request.query,
       facets: request.facets,
       limit: request.limit,
@@ -664,6 +687,7 @@ class RustSearchEngineOperations
     final gapped = _exactWithParametersAsAdvanced(request);
     if (gapped != null) return searchAndCountAdvanced(gapped);
     return _engine.searchAndCountExact(
+      boldOnly: request.boldOnly,
       query: request.query,
       facets: request.facets,
       limit: request.limit,
@@ -681,6 +705,7 @@ class RustSearchEngineOperations
     SearchEngineRequest request,
   ) {
     return _engine.searchAndCountAdvanced(
+      boldOnly: request.boldOnly,
       query: request.query,
       negativeQuery: request.negativeQuery,
       facets: request.facets,
@@ -710,6 +735,7 @@ class RustSearchEngineOperations
   @override
   Future<SearchPageResult> searchAndCountFuzzy(SearchEngineRequest request) {
     return _engine.searchAndCountFuzzy(
+      boldOnly: request.boldOnly,
       query: request.query,
       facets: request.facets,
       limit: request.limit,
@@ -733,6 +759,7 @@ class RustSearchEngineOperations
       return searchAdvancedStream(gapped, chunkSize: chunkSize);
     }
     return _engine.searchExactStream(
+      boldOnly: request.boldOnly,
       query: request.query,
       facets: request.facets,
       limit: request.limit,
@@ -752,6 +779,7 @@ class RustSearchEngineOperations
     required int chunkSize,
   }) {
     return _engine.searchAdvancedStream(
+      boldOnly: request.boldOnly,
       query: request.query,
       negativeQuery: request.negativeQuery,
       facets: request.facets,
@@ -785,6 +813,7 @@ class RustSearchEngineOperations
     required int chunkSize,
   }) {
     return _engine.searchFuzzyStream(
+      boldOnly: request.boldOnly,
       query: request.query,
       facets: request.facets,
       limit: request.limit,
@@ -804,6 +833,7 @@ class RustSearchEngineOperations
     final gapped = _exactWithParametersAsAdvanced(request);
     if (gapped != null) return countAdvanced(gapped);
     return _engine.countExact(
+      boldOnly: request.boldOnly,
       query: request.query,
       facets: request.facets,
       matchNikud: request.matchNikud,
@@ -815,6 +845,7 @@ class RustSearchEngineOperations
   @override
   Future<int> countAdvanced(SearchEngineRequest request) {
     return _engine.countAdvanced(
+      boldOnly: request.boldOnly,
       query: request.query,
       negativeQuery: request.negativeQuery,
       facets: request.facets,
@@ -840,6 +871,7 @@ class RustSearchEngineOperations
   @override
   Future<int> countFuzzy(SearchEngineRequest request) {
     return _engine.countFuzzy(
+      boldOnly: request.boldOnly,
       query: request.query,
       facets: request.facets,
       maxDistance: _fuzzyDistance(request.distance),
@@ -854,6 +886,7 @@ class RustSearchEngineOperations
     final gapped = _exactWithParametersAsAdvanced(request);
     if (gapped != null) return countByBookAdvanced(gapped);
     return _engine.countByBookExact(
+      boldOnly: request.boldOnly,
       query: request.query,
       facets: request.facets,
       matchNikud: request.matchNikud,
@@ -865,6 +898,7 @@ class RustSearchEngineOperations
   @override
   Future<Map<String, int>> countByBookAdvanced(SearchEngineRequest request) {
     return _engine.countByBookAdvanced(
+      boldOnly: request.boldOnly,
       query: request.query,
       negativeQuery: request.negativeQuery,
       facets: request.facets,
@@ -890,6 +924,7 @@ class RustSearchEngineOperations
   @override
   Future<Map<String, int>> countByBookFuzzy(SearchEngineRequest request) {
     return _engine.countByBookFuzzy(
+      boldOnly: request.boldOnly,
       query: request.query,
       facets: request.facets,
       maxDistance: _fuzzyDistance(request.distance),
@@ -909,6 +944,7 @@ class RustSearchEngineOperations
       return getFacetCountsAdvanced(gapped, facetPrefix: facetPrefix);
     }
     return _engine.getFacetCountsExact(
+      boldOnly: request.boldOnly,
       query: request.query,
       facets: request.facets,
       facetPrefix: facetPrefix,
@@ -923,6 +959,7 @@ class RustSearchEngineOperations
     required String facetPrefix,
   }) {
     return _engine.getFacetCountsAdvanced(
+      boldOnly: request.boldOnly,
       query: request.query,
       facets: request.facets,
       facetPrefix: facetPrefix,
@@ -951,6 +988,7 @@ class RustSearchEngineOperations
     required String facetPrefix,
   }) {
     return _engine.getFacetCountsFuzzy(
+      boldOnly: request.boldOnly,
       query: request.query,
       facets: request.facets,
       facetPrefix: facetPrefix,
@@ -974,6 +1012,7 @@ class RustSearchEngineOperations
     switch (request.searchMode) {
       case SearchMode.exact:
         return _engine.searchExactStreamWithCounts(
+          boldOnly: request.boldOnly,
           query: request.query,
           facets: request.facets,
           limit: request.limit,
@@ -987,6 +1026,7 @@ class RustSearchEngineOperations
         );
       case SearchMode.advanced:
         return _engine.searchAdvancedStreamWithCounts(
+          boldOnly: request.boldOnly,
           query: request.query,
           negativeQuery: request.negativeQuery,
           facets: request.facets,
@@ -1014,6 +1054,7 @@ class RustSearchEngineOperations
         );
       case SearchMode.fuzzy:
         return _engine.searchFuzzyStreamWithCounts(
+          boldOnly: request.boldOnly,
           query: request.query,
           facets: request.facets,
           limit: request.limit,
@@ -1047,6 +1088,7 @@ class RustSearchEngineOperations
     final token = _UserRegexCancellations.acquire(id);
     try {
       yield* _engine.searchUserRegexStream(
+        boldOnly: request.boldOnly,
         raw: request.query,
         facets: request.facets,
         limit: request.limit,
@@ -1065,6 +1107,7 @@ class RustSearchEngineOperations
       _UserRegexCancellations.run(
         request.cancelRequestId,
         (token) => _engine.countUserRegex(
+          boldOnly: request.boldOnly,
           raw: request.query,
           facets: request.facets,
           cancellation: token,
@@ -1076,6 +1119,7 @@ class RustSearchEngineOperations
       _UserRegexCancellations.run(
         request.cancelRequestId,
         (token) => _engine.countByBookUserRegex(
+          boldOnly: request.boldOnly,
           raw: request.query,
           facets: request.facets,
           cancellation: token,
@@ -1089,6 +1133,7 @@ class RustSearchEngineOperations
   }) => _UserRegexCancellations.run(
     request.cancelRequestId,
     (token) => _engine.getFacetCountsUserRegex(
+      boldOnly: request.boldOnly,
       raw: request.query,
       facets: request.facets,
       facetPrefix: facetPrefix,
@@ -1147,6 +1192,7 @@ class RustSearchEngineOperations
     int? cancelRequestId,
   }) => switch (request.searchMode) {
     SearchMode.advanced => _engine.generateIndexHighlightPattern(
+      boldOnly: request.boldOnly,
       query: request.query,
       distance: request.distance < 0 ? 0 : request.distance,
       customSpacing: request.customSpacing,
@@ -1156,6 +1202,7 @@ class RustSearchEngineOperations
       cancelRequestId: cancelRequestId,
     ),
     SearchMode.fuzzy => _engine.generateIndexFuzzyHighlightPattern(
+      boldOnly: request.boldOnly,
       query: request.query,
       maxDistance: _fuzzyDistance(request.distance),
       cancelRequestId: cancelRequestId,
@@ -1183,8 +1230,10 @@ class RustSearchEngineOperations
         isFuzzy: request.searchMode == SearchMode.fuzzy,
         anyOrder: request.anyOrder,
         querySemantics: semantics,
+        boldOnly: request.boldOnly,
         fetch: () => semantics == SearchQuerySemantics.smart
             ? _engine.generateIndexSmartHighlightPattern(
+                boldOnly: request.boldOnly,
                 query: request.query,
                 lexicalMode: request.searchMode == SearchMode.exact
                     ? SemanticLexicalMode.exact
@@ -1199,6 +1248,18 @@ class RustSearchEngineOperations
 
 class SearchEngineGateway {
   const SearchEngineGateway();
+
+  static Future<void> ensureBoldTextSearchSupported(
+    SearchEngineOperations engine,
+    SearchEngineRequest request,
+  ) async {
+    if (!request.boldOnly) return;
+    if (engine is! BoldTextSearchEngineOperations ||
+        !await (engine as BoldTextSearchEngineOperations)
+            .supportsBoldTextSearch()) {
+      throw const BoldTextSearchRequiresRebuild();
+    }
+  }
 
   static int _activeOperations = 0;
 
@@ -1313,6 +1374,7 @@ class SearchEngineGateway {
     SearchEngineOperations engine,
     SearchEngineRequest request,
   ) => _track(() async {
+    await ensureBoldTextSearchSupported(engine, request);
     if (UserRegexQuery.isValid(request.query)) {
       return (await _userRegexPage(engine, request)).results;
     }
@@ -1334,6 +1396,7 @@ class SearchEngineGateway {
     SearchEngineOperations engine,
     SearchEngineRequest request,
   ) => _track(() async {
+    await ensureBoldTextSearchSupported(engine, request);
     if (UserRegexQuery.isValid(request.query)) {
       return _userRegexPage(engine, request);
     }
@@ -1355,21 +1418,24 @@ class SearchEngineGateway {
     SearchEngineOperations engine,
     SearchEngineRequest request, {
     required int chunkSize,
-  }) => _trackStream(() {
+  }) => _trackStream(() async* {
+    await ensureBoldTextSearchSupported(engine, request);
     if (UserRegexQuery.isValid(request.query)) {
-      return _userRegexAsSearchUpdates(
+      yield* _userRegexAsSearchUpdates(
         engine.searchUserRegexStream(request, chunkSize: chunkSize),
       );
+      return;
     }
     request = _withHolyNames(request);
     engine.primeHighlightPattern(request);
-    return engine.searchStreamWithCounts(request, chunkSize: chunkSize);
+    yield* engine.searchStreamWithCounts(request, chunkSize: chunkSize);
   });
 
   Future<int> count(
     SearchEngineOperations engine,
     SearchEngineRequest request,
   ) => _track(() async {
+    await ensureBoldTextSearchSupported(engine, request);
     if (UserRegexQuery.isValid(request.query)) {
       return (await engine.countUserRegex(request)).count;
     }
@@ -1388,6 +1454,7 @@ class SearchEngineGateway {
     SearchEngineOperations engine,
     SearchEngineRequest request,
   ) => _track(() async {
+    await ensureBoldTextSearchSupported(engine, request);
     if (UserRegexQuery.isValid(request.query)) {
       return (await engine.countByBookUserRegex(request)).counts;
     }
@@ -1407,6 +1474,7 @@ class SearchEngineGateway {
     SearchEngineRequest request, {
     required String facetPrefix,
   }) => _track(() async {
+    await ensureBoldTextSearchSupported(engine, request);
     if (UserRegexQuery.isValid(request.query)) {
       final result = await engine.getFacetCountsUserRegex(
         request,

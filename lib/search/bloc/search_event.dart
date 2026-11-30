@@ -83,6 +83,13 @@ class UpdateWordOrderWithoutSearch extends SearchEvent {
   UpdateWordOrderWithoutSearch(this.anyOrder);
 }
 
+class UpdateBoldTextSearch extends SearchEvent {
+  final bool boldOnly;
+  final bool triggerSearch;
+
+  const UpdateBoldTextSearch(this.boldOnly, {this.triggerSearch = true});
+}
+
 class ToggleSearchMode extends SearchEvent {}
 
 class SetSearchMode extends SearchEvent {

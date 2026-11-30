@@ -11,6 +11,7 @@ import 'package:otzaria/plugins/services/plugin_highlight_registry.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_renderer.dart';
 import 'package:otzaria/plugins/services/plugin_highlight_reveal_service.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/models/source_bold_text.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/text_book/utils/reading_layout.dart';
@@ -226,6 +227,18 @@ ReaderLineSpec buildReaderLineSpec(int lineIndex, ReaderLineContext ctx) {
   final state = ctx.state;
   final main = ctx.isMainText;
   final raw = ctx.lines[lineIndex];
+  SourceBoldLine? boldLine(int index) {
+    if (!main ||
+        !state.matchPolicy.boldOnly ||
+        index < 0 ||
+        index >= ctx.lines.length) {
+      return null;
+    }
+    final source = ctx.lines[index];
+    return state.sourceBoldText?.line(index, source) ??
+        SourceBoldLine(source, const []);
+  }
+
   final yellow = main && state.isHighlightYellowBackground(lineIndex);
   final range = state.highlightRange;
   final sourceHighlight = yellow && range != null
@@ -251,6 +264,9 @@ ReaderLineSpec buildReaderLineSpec(int lineIndex, ReaderLineContext ctx) {
     searchMode: main ? state.searchMode : SearchMode.exact,
     searchDistance: main ? state.searchDistance : 0,
     matchPolicy: main ? state.matchPolicy : SearchMatchPolicy.standard,
+    sourceBoldLine: boldLine(lineIndex),
+    previousSourceBoldLine: boldLine(lineIndex - 1),
+    nextSourceBoldLine: boldLine(lineIndex + 1),
     partialWordHighlight:
         main &&
         literalPartialWordMatch(

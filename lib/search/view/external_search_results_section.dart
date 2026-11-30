@@ -59,10 +59,14 @@ class ExternalSearchResultsSection extends StatefulWidget {
   /// [TantivySearchResults], שהוא גם המקור לערך.
   final bool showPreviewPane;
 
+  /// Allows the host to provide an isolated provider session in widget tests.
+  final PluginExternalSearchService? searchService;
+
   const ExternalSearchResultsSection({
     super.key,
     required this.tab,
     this.showPreviewPane = false,
+    this.searchService,
   });
 
   @override
@@ -160,6 +164,9 @@ String? externalValidatedCategoryOf(
 
 class _ExternalSearchResultsSectionState
     extends State<ExternalSearchResultsSection> {
+  PluginExternalSearchService get _searchService =>
+      widget.searchService ?? PluginExternalSearchService.instance;
+
   static const _pageSize = 20;
   static const _inBookMatchesTimeout = Duration(seconds: 15);
 
@@ -227,6 +234,7 @@ class _ExternalSearchResultsSectionState
 
   /// שורת התוסף הפעילה: מסומנת בטאב, מצהירה resultsProvider והספק רשום.
   (String provider, String title)? _activeProvider(SearchState state) {
+    if (state.configuration.boldOnly) return null;
     final selections = state.configuration.pluginSearchSelections;
     for (final (pluginId, item)
         in PluginSearchDialogRegistry.instance.getAll()) {
@@ -234,7 +242,7 @@ class _ExternalSearchResultsSectionState
       if (provider == null) continue;
       if (selections['$pluginId/${item.id}'] != true) continue;
       if (!item.isVisibleIn(state.configuration.searchMode)) continue;
-      if (!PluginExternalSearchService.instance.hasProvider(provider)) {
+      if (!_searchService.hasProvider(provider)) {
         continue;
       }
       return (provider, item.resultsTitle);
@@ -446,7 +454,7 @@ class _ExternalSearchResultsSectionState
     }
 
     try {
-      final page = await PluginExternalSearchService.instance.search(
+      final page = await _searchService.search(
         provider: provider,
         query: state.searchQuery.trim(),
         mode: state.configuration.searchMode.name,

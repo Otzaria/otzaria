@@ -1,5 +1,6 @@
 import 'package:otzaria/text_book/repository/book_notes_repository.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
+import 'package:otzaria/search/models/source_bold_text.dart';
 import 'package:otzaria/text_book/view/page_shape/utils/page_shape_default_commentators.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/library/hidden/hidden_titles.dart';
@@ -179,6 +180,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
   /// true רק אחרי שטעינת-טווחים הוכחה כעובדת לספר. ספרי מסלול preview/קובץ
   /// אינם ניתנים לשחזור אחרי שחרור — אסור לשחרר את תוכנם.
   bool _supportsContentRangeLoading = false;
+  int _sourceBoldGeneration = 0;
   bool _awaitingInitialPageShapeVisibleSync = false;
 
   /// true אחרי שסרקנו את כל ה-content (ApplyFullBookContent) — מאפשר לדלג
@@ -292,6 +294,14 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     on<UpdateSearchText>(_onUpdateSearchText);
     on<UpdateSearchResultLines>(_onUpdateSearchResultLines);
     on<ApplyFullBookContent>(_onApplyFullBookContent);
+    on<ApplySourceBoldDocument>((event, emit) {
+      final current = state;
+      if (event.generation == _sourceBoldGeneration &&
+          current is TextBookLoaded &&
+          current.matchPolicy.boldOnly) {
+        emit(current.copyWith(sourceBoldText: event.document));
+      }
+    });
     on<ApplyBookContentRange>(_onApplyBookContentRange);
     on<ApplyBookContentRanges>(_onApplyBookContentRanges);
     on<UpdateSelectedTextForNote>(_onUpdateSelectedTextForNote);
@@ -371,6 +381,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
             isFuzzy: request.searchMode == SearchMode.fuzzy,
             anyOrder: request.anyOrder,
             querySemantics: _highlightSemantics,
+            boldOnly: request.boldOnly,
           );
     // Acquire first: reloading the same query must not briefly unpin it.
     previousRelease?.call();
@@ -809,6 +820,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     LoadContent event,
     Emitter<TextBookState> emit,
   ) async {
+    _sourceBoldGeneration++;
     TextBook book;
     String searchText;
     Object? searchTextSource;
@@ -941,6 +953,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         alternativeWords: alternativeWords,
         searchOptions: searchOptions,
         anyOrder: matchPolicy.anyOrder,
+        boldOnly: matchPolicy.boldOnly,
       ),
       querySemantics: matchPolicy.querySemantics,
     );
@@ -1130,6 +1143,18 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       existingCommentatorGroups = _withoutHiddenGroups(
         existingCommentatorGroups,
       );
+      SourceBoldDocument? sourceBoldText;
+      if (matchPolicy.boldOnly && searchText.isNotEmpty) {
+        if (event.preserveState && latest is TextBookLoaded) {
+          sourceBoldText = latest.sourceBoldText;
+        }
+        if (sourceBoldText == null) {
+          final sourceLines = loadedLineFlags.every((loaded) => loaded)
+              ? contentLines
+              : await splitContentLines(await repository.getBookContent(book));
+          sourceBoldText = await SourceBoldDocument.parse(sourceLines);
+        }
+      }
       TextBookLoaded loadedState = TextBookLoaded(
         book: book,
         protection: protection,
@@ -1169,6 +1194,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         searchMode: searchMode,
         searchDistance: searchDistance,
         matchPolicy: matchPolicy,
+        sourceBoldText: sourceBoldText,
         searchOrigin: searchOrigin,
         searchTemplate: searchTemplate,
         // נזרע כאן ולא בחלונית: החלונית נבנית רק כשנפתחת, וההדגשה בספר
@@ -1218,6 +1244,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       }
 
       emit(loadedState);
+      _loadSourceBoldText();
       _openAttempt?.finish(BookOpenOutcome.loaded);
       // מיקום שפורסם לפני הטעינה (ניווט לטאב באמצע LoadContent) לא שודר.
       _onReadingPosition();
@@ -2244,6 +2271,8 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           searchMode: event.searchMode,
           searchDistance: event.searchDistance,
           matchPolicy: event.matchPolicy,
+          clearSourceBoldText:
+              !(event.matchPolicy ?? currentState.matchPolicy).boldOnly,
           searchOrigin: event.searchOrigin,
           searchTemplate: event.searchTemplate,
           searchWholeWord: event.searchWholeWord,
@@ -2272,9 +2301,11 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
             alternativeWords: updated.alternativeWords,
             searchOptions: updated.searchOptions,
             anyOrder: updated.matchPolicy.anyOrder,
+            boldOnly: updated.matchPolicy.boldOnly,
           ),
           querySemantics: updated.matchPolicy.querySemantics,
         );
+        _loadSourceBoldText();
       }
     }
   }
@@ -2318,6 +2349,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
         content: event.content,
         contentVersion: currentState.contentVersion + 1,
         loadedLineFlags: _loadedContentFlags,
+        clearSourceBoldText: true,
       ),
     );
     // אחרי שסרקנו את התוכן המלא, אין יותר טעם בסריקה נוספת על הרחבות
@@ -2325,6 +2357,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     // early-return שומר עלינו), או שאין הערות בכלל בספר.
     _inlineNotesFullScanDone = true;
     emit(updatedState);
+    _loadSourceBoldText(completeContent: event.content);
     _markLoadedContentRange(
       currentState.book,
       0,
@@ -2468,6 +2501,18 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
     _setLoadedContentFlags(currentState.book, nextLoadedFlags);
     markAllRanges();
 
+    final sourceBoldChanged =
+        hasContentChanged &&
+        currentState.matchPolicy.boldOnly &&
+        applicable.any(
+          (range) =>
+              currentState.sourceBoldText?.matchesRange(
+                range.startLine,
+                range.lines,
+              ) !=
+              true,
+        );
+
     final previousContinuousState = currentState.continuousReadingMode
         ? currentState
         : null;
@@ -2475,6 +2520,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       _withInlineNotesCommentator(
         currentState.copyWith(
           content: nextContent,
+          clearSourceBoldText: sourceBoldChanged,
           contentVersion: currentState.contentVersion + 1,
           loadedLineFlags: _loadedContentFlags,
           contentChanges: ContentLineChanges(
@@ -2502,6 +2548,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       ),
     );
     _applyPendingHighlight(emit);
+    if (sourceBoldChanged) _loadSourceBoldText();
   }
 
   /// בודק אם בתוכן העדכני יש הערות inline. אם כן ועדיין לא הוסף המפרש
@@ -3095,6 +3142,41 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
       flushPendingChunks();
       _isWarmingContentCache = false;
     }
+  }
+
+  /// Load source metadata only for a scoped request. Generation checks reject
+  /// an older book/content load after a new request, reload or close.
+  void _loadSourceBoldText({List<String>? completeContent}) {
+    final generation = ++_sourceBoldGeneration;
+    final current = state;
+    if (current is! TextBookLoaded ||
+        !current.matchPolicy.boldOnly ||
+        current.searchText.isEmpty ||
+        (completeContent == null && current.sourceBoldText != null)) {
+      return;
+    }
+    final knownContent =
+        completeContent ??
+        (_loadedContentFlags.length == current.content.length &&
+                _loadedContentFlags.every((loaded) => loaded)
+            ? current.content
+            : null);
+    unawaited(() async {
+      try {
+        final content =
+            knownContent ??
+            await splitContentLines(
+              await repository.getBookContent(current.book),
+            );
+        if (isClosed || generation != _sourceBoldGeneration) return;
+        final document = await SourceBoldDocument.parse(content);
+        if (!isClosed && generation == _sourceBoldGeneration) {
+          add(ApplySourceBoldDocument(generation, document));
+        }
+      } catch (error) {
+        debugPrint('Source bold metadata unavailable: $error');
+      }
+    }());
   }
 
   bool _requiresWholeBookContent(TextBook book) =>

@@ -273,6 +273,63 @@ void main() {
     find.byKey(const ValueKey('search-dialog-submit')),
   );
 
+  testWidgets('semantic mode explicitly releases only the source-bold filter', (
+    tester,
+  ) async {
+    expect(await tester.runAsync(tryInitSearchEngine), isTrue);
+    final wasSemantic = SearchDefaults.initialSemanticForNewSearch();
+    addTearDown(() => SearchDefaults.rememberSessionSemantic(wasSemantic));
+    const configuration = SearchConfiguration(
+      boldOnly: true,
+      searchMode: SearchMode.advanced,
+      distance: 4,
+      anyOrder: true,
+    );
+    final existing = SearchingTab(
+      'חיפוש',
+      'מודגש בקשה',
+      initialConfiguration: configuration,
+    );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      existing.dispose();
+    });
+    final savedDefaults = SearchDefaults.loadMatchPolicyDefault();
+    await pumpDialog(
+      tester,
+      _availability(SemanticAvailabilityPhase.ready),
+      initialMode: null,
+      existingTab: existing,
+    );
+    await tester.tap(_semanticSegment);
+    await tester.pumpAndSettle();
+    expect(_queryField, findsNothing);
+    expect(existing.searchBloc.state.configuration, configuration);
+    expect(existing.queryController.text, 'מודגש בקשה');
+    expect(
+      find.text(LibraryMessages.boldTextSearchSemanticUnavailable),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('ביטול'));
+    await tester.pumpAndSettle();
+    expect(_queryField, findsNothing);
+    expect(existing.searchBloc.state.configuration, configuration);
+    expect(existing.queryController.text, 'מודגש בקשה');
+
+    await tester.tap(_semanticSegment);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('המשך ללא סינון מודגש'));
+    await tester.pumpAndSettle();
+    expect(_queryField, findsOneWidget);
+    expect(
+      existing.searchBloc.state.configuration,
+      configuration.copyWith(boldOnly: false),
+    );
+    expect(existing.queryController.text, 'מודגש בקשה');
+    expect(SearchDefaults.loadMatchPolicyDefault(), savedDefaults);
+  });
+
   testWidgets('בורר המצב: ארבעה מקטעים באותו גובה, והסבר המצב החכם ב-tooltip', (
     tester,
   ) async {

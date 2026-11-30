@@ -318,6 +318,51 @@ class WordOrderCheckbox extends StatelessWidget {
   }
 }
 
+/// Source formatting, independent of the display font and weight.
+class BoldTextSearchCheckbox extends StatelessWidget {
+  const BoldTextSearchCheckbox({super.key, this.triggerSearch = true});
+
+  final bool triggerSearch;
+
+  @override
+  Widget build(BuildContext context) => BlocBuilder<SearchBloc, SearchState>(
+    buildWhen: (previous, current) =>
+        previous.configuration.boldOnly != current.configuration.boldOnly,
+    builder: (context, state) {
+      final selected = state.configuration.boldOnly;
+      void change(bool value) => context.read<SearchBloc>().add(
+        UpdateBoldTextSearch(value, triggerSearch: triggerSearch),
+      );
+      return Tooltip(
+        message: context.settingsText(
+          'חיפוש במילים מודגשות ובכותרות שבמקור ספרי הטקסט. שינוי גופן בקורא אינו משפיע. קובצי PDF ומקורות חיפוש חיצוניים אינם נכללים.',
+        ),
+        child: InkWell(
+          key: const ValueKey('search-bold-text-checkbox'),
+          onTap: () => change(!selected),
+          borderRadius: AppTokens.borderRadiusAll,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: AppTokens.spaceSM),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Checkbox(
+                  value: selected,
+                  onChanged: (value) => change(value ?? false),
+                  visualDensity: VisualDensity.compact,
+                ),
+                Flexible(
+                  child: Text(context.settingsText('בטקסט מודגש בלבד')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 /// תפריט מרוכז לטווח הקרבה ולמצב התאמת המילים: התפריט הראשי הוא טווח
 /// הקרבה, ותחת כל טווח תת-תפריט לבחירת מצב ההתאמה.
 class _ScopeAndMatchMenu extends StatelessWidget {

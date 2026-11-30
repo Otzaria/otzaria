@@ -421,6 +421,7 @@ class SearchingTab extends OpenedTab {
       wordMatchMode: initialWordMatchMode,
       wordMatchCount: initialWordMatchCount,
       anyOrder: json['anyOrder'] == true,
+      boldOnly: json['boldOnly'] == true,
       pluginSearchSelections: switch (json['pluginSearchSelections']) {
         final Map values => {
           for (final entry in values.entries)
@@ -611,6 +612,7 @@ class SearchingTab extends OpenedTab {
       'wordMatchMode': config.wordMatchMode.index,
       'wordMatchCount': config.wordMatchCount,
       'anyOrder': config.anyOrder,
+      'boldOnly': config.boldOnly,
       'pluginSearchSelections': config.pluginSearchSelections,
       'regexEnabled': config.regexEnabled,
       'caseSensitive': config.caseSensitive,

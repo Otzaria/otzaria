@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:otzaria/search/models/source_bold_text.dart';
 import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/models/content_line_changes.dart';
 import 'package:otzaria/book_protection/models/book_protection.dart';
@@ -358,6 +359,7 @@ class TextBookLoaded extends TextBookState {
   final SearchMode searchMode;
   final int searchDistance;
   final SearchMatchPolicy matchPolicy;
+  final SourceBoldDocument? sourceBoldText;
   final InBookSearchOrigin searchOrigin;
   final InBookSearchTemplate? searchTemplate;
 
@@ -457,6 +459,7 @@ class TextBookLoaded extends TextBookState {
     this.searchMode = SearchMode.exact,
     this.searchDistance = 0,
     this.matchPolicy = SearchMatchPolicy.standard,
+    this.sourceBoldText,
     this.searchOrigin = InBookSearchOrigin.inBook,
     this.searchTemplate,
     this.searchWholeWord = true,
@@ -677,6 +680,8 @@ class TextBookLoaded extends TextBookState {
     SearchMode? searchMode,
     int? searchDistance,
     SearchMatchPolicy? matchPolicy,
+    SourceBoldDocument? sourceBoldText,
+    bool clearSourceBoldText = false,
     InBookSearchOrigin? searchOrigin,
     Object? searchTemplate = preserveInBookSearchTemplate,
     bool? searchWholeWord,
@@ -834,6 +839,9 @@ class TextBookLoaded extends TextBookState {
       searchMode: searchMode ?? this.searchMode,
       searchDistance: searchDistance ?? this.searchDistance,
       matchPolicy: matchPolicy ?? this.matchPolicy,
+      sourceBoldText: clearSourceBoldText
+          ? null
+          : (sourceBoldText ?? this.sourceBoldText),
       searchOrigin: searchOrigin ?? this.searchOrigin,
       searchTemplate: identical(searchTemplate, preserveInBookSearchTemplate)
           ? this.searchTemplate
@@ -942,6 +950,7 @@ class TextBookLoaded extends TextBookState {
     searchMode,
     searchDistance,
     matchPolicy,
+    sourceBoldText,
     searchOrigin,
     searchTemplate,
     searchWholeWord,

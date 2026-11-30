@@ -1082,6 +1082,10 @@ class _CombinedViewState extends State<CombinedView> {
       isFuzzy: state.searchMode == SearchMode.fuzzy,
       searchDistance: state.searchDistance,
       matchPolicy: state.matchPolicy,
+      sourceBoldLine: state.sourceBoldText?.line(
+        initialIndex,
+        state.content[initialIndex],
+      ),
     );
     unawaited(
       lines.scrollToLine(

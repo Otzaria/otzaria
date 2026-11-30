@@ -4,8 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/search/active_lexical_searches.dart';
+import 'package:otzaria/search/bloc/search_bloc.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
+import 'package:otzaria/search/search_defaults.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -78,6 +81,8 @@ Future<void> main() async {
     WidgetTester tester,
     List<Bookmark> history, {
     SearchingTab? editTab,
+    Book? book,
+    SearchingTab? existingTab,
   }) async {
     final tabsBloc = _MockTabsBloc();
     final historyBloc = _MockHistoryBloc();
@@ -107,6 +112,7 @@ Future<void> main() async {
     );
 
     addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
       await tester.binding.setSurfaceSize(null);
       await historyBloc.close();
       await tabsBloc.close();
@@ -127,7 +133,15 @@ Future<void> main() async {
             BlocProvider<NavigationBloc>.value(value: navigationBloc),
             BlocProvider<LibraryBloc>.value(value: libraryBloc),
           ],
-          child: Scaffold(body: SearchDialog(editTab: editTab)),
+          child: Scaffold(
+            body: SearchDialog(
+              editTab: editTab,
+              existingTab: existingTab,
+              semanticBook: book,
+              bookTitle: book?.title,
+              returnResultOnSubmit: book != null,
+            ),
+          ),
         ),
       ),
     );
@@ -248,6 +262,7 @@ Future<void> main() async {
                 wordMatchMode: WordMatchMode.atLeast,
                 wordMatchCount: 3,
                 anyOrder: true,
+                boldOnly: true,
               ).toMap(),
               searchFilterFacets: filter,
               negativeSearchText: 'לדלג תמיד',
@@ -322,10 +337,154 @@ Future<void> main() async {
         expect(configuration.wordMatchMode, WordMatchMode.atLeast);
         expect(configuration.wordMatchCount, 3);
         expect(configuration.anyOrder, isTrue);
+        expect(configuration.boldOnly, isTrue);
       },
       skip: !engineReady,
     );
   }
+
+  testWidgets('legacy history clears an earlier source-bold selection', (
+    tester,
+  ) async {
+    final tab = SearchingTab(
+      'חיפוש',
+      'קודם',
+      initialConfiguration: const SearchConfiguration(boldOnly: true),
+    );
+    addTearDown(tab.dispose);
+    await pumpDialog(tester, [
+      Bookmark(
+        ref: 'ישן',
+        book: TextBook(title: 'ישן'),
+        index: 0,
+        isSearch: true,
+      ),
+    ], editTab: tab);
+    final control = find.descendant(
+      of: find.byKey(const ValueKey('search-bold-text-checkbox')),
+      matching: find.byType(Checkbox),
+    );
+    expect(tester.widget<Checkbox>(control).value, isTrue);
+    await tester.tap(find.byTooltip('היסטוריית חיפושים'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(searchHistoryMenuKey),
+        matching: find.text('ישן'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(control).value, isFalse);
+    expect(
+      tab.searchBloc.state.configuration.boldOnly,
+      isTrue,
+      reason: 'Editing remains staged until submission.',
+    );
+  }, skip: !engineReady);
+
+  testWidgets('source-bold history explains unavailability inside a PDF', (
+    tester,
+  ) async {
+    final tab = SearchingTab('חיפוש', 'קודם');
+    addTearDown(tab.dispose);
+    await pumpDialog(
+      tester,
+      [
+        Bookmark(
+          ref: 'מודגש',
+          book: TextBook(title: 'מודגש בקשה'),
+          index: 0,
+          isSearch: true,
+          searchConfiguration: const SearchConfiguration(
+            boldOnly: true,
+            searchMode: SearchMode.advanced,
+            distance: 4,
+            anyOrder: true,
+          ).toMap(),
+          searchOptions: const {
+            'מודגש_0': {'ניקוד': true},
+          },
+          alternativeWords: const {
+            1: ['תפילה'],
+          },
+          spacingValues: const {'0-1': '3'},
+        ),
+        Bookmark(
+          ref: 'רגיל',
+          book: TextBook(title: 'רגיל'),
+          index: 0,
+          isSearch: true,
+        ),
+      ],
+      book: PdfBook(title: 'ספר PDF', path: '/test.pdf'),
+      existingTab: tab,
+    );
+    final field = find.byType(EditableText).first;
+    final bloc = tester.element(field).read<SearchBloc>();
+    final originalConfiguration = bloc.state.configuration;
+    final savedDefaults = SearchDefaults.loadMatchPolicyDefault();
+    final originalQuery = tester.widget<EditableText>(field).controller.text;
+    expect(
+      find.byKey(const ValueKey('search-bold-text-checkbox')),
+      findsNothing,
+    );
+
+    Future<void> selectHistory(String query) async {
+      await tester.tap(find.byTooltip('היסטוריית חיפושים'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(searchHistoryMenuKey),
+          matching: find.text(query),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await selectHistory('מודגש');
+    expect(tester.widget<EditableText>(field).controller.text, originalQuery);
+    expect(bloc.state.configuration, originalConfiguration);
+    expect(
+      find.text(LibraryMessages.boldTextSearchTextBooksOnly),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('ביטול'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<EditableText>(field).controller.text, originalQuery);
+    expect(bloc.state.configuration, originalConfiguration);
+    await selectHistory('מודגש');
+    await tester.tap(find.text('המשך ללא סינון מודגש'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<EditableText>(field).controller.text, 'מודגש בקשה');
+    expect(bloc.state.configuration.boldOnly, isFalse);
+    expect(bloc.state.configuration.searchMode, SearchMode.advanced);
+    expect(bloc.state.configuration.distance, 4);
+    expect(bloc.state.configuration.anyOrder, isTrue);
+    expect(tab.searchOptions, {
+      'מודגש_0': {'ניקוד': true},
+    });
+    expect(tab.alternativeWords, {
+      1: ['תפילה'],
+    });
+    expect(tab.spacingValues, {'0-1': '3'});
+    expect(SearchDefaults.loadMatchPolicyDefault(), savedDefaults);
+    expect(
+      tester
+          .element(field)
+          .read<HistoryBloc>()
+          .state
+          .history
+          .first
+          .restoredSearchConfiguration
+          .boldOnly,
+      isTrue,
+    );
+
+    await selectHistory('רגיל');
+    expect(tester.widget<EditableText>(field).controller.text, 'רגיל');
+    expect(bloc.state.configuration.boldOnly, isFalse);
+  }, skip: !engineReady);
 
   testWidgets('הצ׳יפים של חיפוש מדויק משקפים אפשרויות משוחזרות', (
     tester,

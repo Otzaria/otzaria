@@ -43,8 +43,7 @@ extension SearchScopePresentation on SearchScope {
   };
 
   String get tooltip => switch (this) {
-    SearchScope.wordDistance =>
-      'המילים מופיעות עם מגבלת מילים ביניהן, לפי הסדר — אלא אם בוטל "שמור על סדר המילים המקורי".',
+    SearchScope.wordDistance => 'המילים מופיעות עם מגבלת מילים ביניהן, לפי הסדר — אלא אם בוטל "שמור על סדר המילים המקורי".',
     SearchScope.sameParagraph =>
       'כל מילות החיפוש נמצאות באותה פסקה, בכל סדר ובכל מרחק.',
     SearchScope.sameSection =>
@@ -130,6 +129,9 @@ class SearchConfiguration {
   /// "בכל סדר": בחירת המשתמש כפי שנשמרה; החלתה בפועל — [appliesAnyOrder].
   final bool anyOrder;
 
+  /// Limit lexical search to bold text recorded in the source book.
+  final bool boldOnly;
+
   /// בחירות של שורות חיפוש סטטיות שתוספים הזריקו לדיאלוג.
   ///
   /// המפתח הוא `${pluginId}/${itemId}` והערך נשמר עם טאב החיפוש כדי שספק
@@ -160,6 +162,7 @@ class SearchConfiguration {
     this.wordMatchMode = WordMatchMode.all,
     this.wordMatchCount = 2,
     this.anyOrder = false,
+    this.boldOnly = false,
     this.pluginSearchSelections = const {},
     // ערכי ברירת מחדל לרגקס
     this.regexEnabled = false,
@@ -184,6 +187,7 @@ class SearchConfiguration {
       wordMatchMode: matchPolicy.wordMatchMode,
       wordMatchCount: matchPolicy.wordMatchCount,
       anyOrder: matchPolicy.anyOrder,
+      boldOnly: matchPolicy.boldOnly,
     );
   }
 
@@ -202,6 +206,7 @@ class SearchConfiguration {
       wordMatchMode: isAdvanced ? wordMatchMode : WordMatchMode.all,
       wordMatchCount: wordMatchCount,
       anyOrder: appliesAnyOrder(customSpacing: customSpacing, query: query),
+      boldOnly: boldOnly,
     );
   }
 
@@ -238,6 +243,7 @@ class SearchConfiguration {
     WordMatchMode? wordMatchMode,
     int? wordMatchCount,
     bool? anyOrder,
+    bool? boldOnly,
     Map<String, bool>? pluginSearchSelections,
     bool? regexEnabled,
     bool? caseSensitive,
@@ -257,6 +263,7 @@ class SearchConfiguration {
       wordMatchMode: wordMatchMode ?? this.wordMatchMode,
       wordMatchCount: wordMatchCount ?? this.wordMatchCount,
       anyOrder: anyOrder ?? this.anyOrder,
+      boldOnly: boldOnly ?? this.boldOnly,
       pluginSearchSelections:
           pluginSearchSelections ?? this.pluginSearchSelections,
       regexEnabled: regexEnabled ?? this.regexEnabled,
@@ -281,6 +288,7 @@ class SearchConfiguration {
       'wordMatchMode': wordMatchMode.index,
       'wordMatchCount': wordMatchCount,
       'anyOrder': anyOrder,
+      'boldOnly': boldOnly,
       'pluginSearchSelections': pluginSearchSelections,
       'regexEnabled': regexEnabled,
       'caseSensitive': caseSensitive,
@@ -334,6 +342,7 @@ class SearchConfiguration {
         _ => 2,
       },
       anyOrder: map['anyOrder'] == true,
+      boldOnly: map['boldOnly'] == true,
       pluginSearchSelections: switch (map['pluginSearchSelections']) {
         final Map values => {
           for (final entry in values.entries)
@@ -369,6 +378,7 @@ class SearchConfiguration {
         other.wordMatchMode == wordMatchMode &&
         other.wordMatchCount == wordMatchCount &&
         other.anyOrder == anyOrder &&
+        other.boldOnly == boldOnly &&
         other.pluginSearchSelections.toString() ==
             pluginSearchSelections.toString() &&
         other.regexEnabled == regexEnabled &&
@@ -392,6 +402,7 @@ class SearchConfiguration {
       wordMatchMode,
       wordMatchCount,
       anyOrder,
+      boldOnly,
       pluginSearchSelections.toString(),
       regexEnabled,
       caseSensitive,
@@ -412,6 +423,7 @@ class SearchConfiguration {
         'facets: $currentFacets, '
         'scope: $searchScopeFacets, '
         'anyOrder: $anyOrder, '
+        'boldOnly: $boldOnly, '
         'pluginSearchSelections: $pluginSearchSelections, '
         'regex: $regexEnabled, '
         'caseSensitive: $caseSensitive, '

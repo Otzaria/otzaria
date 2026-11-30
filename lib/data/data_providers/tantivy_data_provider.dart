@@ -677,6 +677,7 @@ class TantivyDataProvider {
     WordMatchMode wordMatchMode = WordMatchMode.all,
     int? wordMatchCount,
     bool anyOrder = false,
+    bool boldOnly = false,
     int? cancelRequestId,
   }) async {
     final results = await _searchGateway.countByBook(
@@ -701,6 +702,7 @@ class TantivyDataProvider {
         wordMatchMode: wordMatchMode,
         wordMatchCount: wordMatchCount,
         anyOrder: anyOrder,
+        boldOnly: boldOnly,
         cancelRequestId: cancelRequestId,
       ),
     );

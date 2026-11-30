@@ -3,6 +3,9 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:otzaria/core/diagnostics/smart_text_render_stats.dart';
+import 'package:otzaria/search/models/source_bold_text.dart';
+import 'package:otzaria_search_engine/otzaria_search_engine.dart'
+    show HighlightRange;
 import 'package:otzaria/divine_names/utils/divine_name_markers.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart' as notes;
 import 'package:otzaria/utils/text/numeral_formats.dart';
@@ -49,9 +52,7 @@ class TextRendererService {
 
     _renderCache[key] = result;
     _renderCacheChars +=
-        rawText.length +
-        result.length +
-        (settings.sourceHighlight?.retainedTextLength ?? 0);
+        rawText.length + result.length + _retainedSourceLength(settings);
     while (_renderCacheChars > _renderCacheMaxChars &&
         _renderCache.length > 1) {
       final oldestKey = _renderCache.keys.first;
@@ -59,11 +60,17 @@ class TextRendererService {
       _renderCacheChars -=
           oldestKey.text.length +
           oldestValue.length +
-          (oldestKey.settings.sourceHighlight?.retainedTextLength ?? 0);
+          _retainedSourceLength(oldestKey.settings);
     }
 
     return result;
   }
+
+  static int _retainedSourceLength(RenderSettings settings) =>
+      (settings.sourceHighlight?.retainedTextLength ?? 0) +
+      (settings.sourceBoldLine?.source.length ?? 0) +
+      (settings.previousSourceBoldLine?.source.length ?? 0) +
+      (settings.nextSourceBoldLine?.source.length ?? 0);
 
   /// שלבי העיבוד שלפני הדגשת החיפוש — גם לשורה סמוכה שהדגשה עוברת אליה.
   static String _beforeHighlight(
@@ -96,13 +103,22 @@ class TextRendererService {
   }
 
   static String _processTextUncached(String rawText, RenderSettings settings) {
-    String processed = _beforeHighlight(rawText, settings);
+    final prepared = _prepareSearchLine(
+      rawText,
+      settings,
+      settings.sourceBoldLine,
+    );
+    String processed = prepared.text;
     final unhighlighted = processed;
 
     // 3. הדגשת טקסט חיפוש (אם יש) — לפני החלפת שם הוי"ה: תבנית ההדגשה
     // מכירה את הכתיב שבשאילתה, ואחרי ההחלפה "יהוה" כבר לא נמצא בטקסט.
     if (settings.searchText.isNotEmpty) {
-      processed = _highlight(processed, settings);
+      processed = _highlight(
+        processed,
+        settings,
+        sourceBoldRanges: prepared.ranges,
+      );
     }
 
     // ההדגשה זקוקה ל-sup/sub המקוריים כדי לזהות גבולות מילים ואות תלויה.
@@ -136,13 +152,43 @@ class TextRendererService {
     return settings.sourceHighlight?.apply(processed) ?? processed;
   }
 
+  static ({String text, List<HighlightRange>? ranges}) _prepareSearchLine(
+    String rawText,
+    RenderSettings settings,
+    SourceBoldLine? source,
+  ) {
+    final offsets = settings.matchPolicy.boldOnly && source != null
+        ? List<int>.generate(rawText.length, (index) => index)
+        : null;
+    final text = _beforeHighlight(rawText, settings, sourceOffsets: offsets);
+    return (
+      text: text,
+      ranges: offsets == null
+          ? null
+          : mapSourceBoldRanges(source!.projectToHtml(rawText), offsets),
+    );
+  }
+
   static String _highlight(
     String processed,
     RenderSettings settings, {
+    List<HighlightRange>? sourceBoldRanges,
     void Function(int start, int end, String style)? visit,
   }) {
-    String? neighbour(String? text) =>
-        text == null ? null : _beforeHighlight(text, settings);
+    final previous = settings.previousLineText == null
+        ? null
+        : _prepareSearchLine(
+            settings.previousLineText!,
+            settings,
+            settings.previousSourceBoldLine,
+          );
+    final next = settings.nextLineText == null
+        ? null
+        : _prepareSearchLine(
+            settings.nextLineText!,
+            settings,
+            settings.nextSourceBoldLine,
+          );
     return utils.highLight(
       processed,
       settings.searchText,
@@ -153,12 +199,15 @@ class TextRendererService {
       isFuzzy: settings.isFuzzySearch,
       searchDistance: settings.searchDistance,
       matchPolicy: settings.matchPolicy,
+      sourceBoldRanges: sourceBoldRanges,
       isSearchResultLine: settings.isSearchResultLine,
       yellowBackground: settings.highlightYellowBackground,
       partialWordMatch: settings.partialWordHighlight,
       punctuationHidden: settings.removePunctuation,
-      previousLine: neighbour(settings.previousLineText),
-      nextLine: neighbour(settings.nextLineText),
+      previousLine: previous?.text,
+      nextLine: next?.text,
+      previousSourceBoldRanges: previous?.ranges,
+      nextSourceBoldRanges: next?.ranges,
       visit: visit,
     );
   }
@@ -179,6 +228,13 @@ class TextRendererService {
     _highlight(
       processed,
       settings,
+      sourceBoldRanges:
+          settings.matchPolicy.boldOnly && settings.sourceBoldLine != null
+          ? mapSourceBoldRanges(
+              settings.sourceBoldLine!.projectToHtml(rawText),
+              offsets,
+            )
+          : null,
       visit: (start, end, style) {
         visit(offsets.getRange(start, end), style);
       },
@@ -382,6 +438,9 @@ class TextRendererService {
       isFuzzySearch: search.isFuzzySearch,
       searchDistance: search.searchDistance,
       matchPolicy: search.matchPolicy,
+      sourceBoldLine: search.sourceBoldLine,
+      previousSourceBoldLine: search.previousSourceBoldLine,
+      nextSourceBoldLine: search.nextSourceBoldLine,
       isSearchResultLine: search.isSearchResultLine,
       formatParentheses: includePostProcessing && settings.formatParentheses,
       highlightYellowBackground: search.highlightYellowBackground,

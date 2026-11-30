@@ -187,6 +187,30 @@ Future<void> main() async {
     expect(button, findsOneWidget);
   });
 
+  testWidgets(
+    'source-bold search hides unsupported actions and rejects stale activation',
+    (tester) async {
+      await pump(tester);
+      final oldButton = tester.widget<ActionButton>(find.byType(ActionButton));
+      searchBloc.set(
+        finished.copyWith(
+          configuration: finished.configuration.copyWith(boldOnly: true),
+        ),
+      );
+      oldButton.onPressed!();
+      expect(launches, isEmpty);
+      expect(
+        PluginSearchResultsActions.hasActions(registry, searchBloc.state),
+        isFalse,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('המשך במקור החיצוני'), findsNothing);
+      searchBloc.set(finished);
+      await tester.pumpAndSettle();
+      expect(find.text('המשך במקור החיצוני'), findsOneWidget);
+    },
+  );
+
   testWidgets('שורה בלי resultsAction או מחוץ למצב החיפוש אינה מציגה כפתור', (
     tester,
   ) async {
