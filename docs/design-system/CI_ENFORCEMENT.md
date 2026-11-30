@@ -4,11 +4,11 @@
 > **מצב (18.11.2026, אחרי סבב ההשלמה וההכרעות):** המנוע `tool/ui_lint` פועל עם 35 כללים חוסמים ועוד כלל מועמד אחד בדוח בלבד (§3.8). כללים חוסמים נבדקים מול baseline, ורמת Strict (§6) נועלת כלל שהחוב שלו נגמר. כל כלל עבר בדיקת מוטציה על קובץ אמיתי ב־`lib`; מה שהיא לא תופסת מפורט ב־§8. golden tests רצים על Windows (12 משפחות, §5), ו־`responsive_ui` בודק פריסה (§10). המספרים בבלוק הבא נבדקים אוטומטית מול הכלי (`ci_enforcement_catalog_test`), כך שהם לא יתיישנו:
 
 <!-- ui-lint-status -->
-- baseline: 565
+- baseline: 573
 - rules: 35
 - strict: 24
 - allows: 47
-- path-exclusions: 40
+- path-exclusions: 41
 - pending: 1
 <!-- /ui-lint-status -->
 
