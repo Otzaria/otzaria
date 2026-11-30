@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "owner": "worker_c",
-  "as_of": "2026-11-30T06:17:28Z",
-  "prior_checkpoint_commit": "f61cdd012f890bbe8bc7591076dd6d531e5435a6",
+  "as_of": "2026-11-30T06:26:22Z",
+  "prior_checkpoint_commit": "f2b2c2fe68b3525982566f0c11339ce6c970cf9c",
   "runtime": {
     "flutter": "3.47.9",
     "dart": "3.13.7",
@@ -492,7 +492,7 @@
           "status": "worker_a clean source review: same Focus.of contract as existing dialog tests; focus proven before Enter; unchanged record/mode and existing cleanup."
         }
       },
-      "ci": "Flutter Tests success:13successfuljobs+2expectedskips. QA851passed+1skip,helper4+5; format41/0; Analyze success. Remaining native/resource workflows pending.",
+      "ci": "69feature+38support first-pass andfullFlutter/QA/Analyze passed. Appleactualreceipts passed andcurrent mergeparentsverified. WPEworkflow green, peerreceiptaudit pending. OnlytwoWindowsresourcejobs stillactive atlastmetadata.",
       "unavailable_checks": "No merge-tree, combined-tree tests or before/after rendering while executor unavailable. These are explicit limitations, not passing results.",
       "execution_counts_status": "All69 featurecases and38 separate supportcases passed once on current377d; no failed reporter group or retry in any of six completed testjob logs. Workflow attempt1.",
       "historical18cb": {
@@ -608,6 +608,31 @@
         "update": 6,
         "total": 38,
         "first_pass": true
+      },
+      "apple": {
+        "status": "success",
+        "run": 46362939046,
+        "iosJob": 141662074277,
+        "macosJob": 141662074299,
+        "contractJob": 141662018706,
+        "evidence_file": "docs/issue-evidence/batch-20261129/worker-c-6387-apple-377d.json",
+        "actualCheckout": "64126f46a10e4c2606d09b7a87902489917930c7",
+        "headParentVerified": true,
+        "physicalDeviceAcceptance": false
+      },
+      "final_metadata": {
+        "observed": "2026-11-30T06:24:13Z",
+        "head": "377d832bc2c94da0db89c20c023a617117478b65",
+        "checks": {
+          "success": 61,
+          "skipped": 3,
+          "in_progress": 2
+        },
+        "remaining": "Windowsresource x64+arm64",
+        "comments": 0,
+        "reviews": 0,
+        "issueOwner": "yom-chadash",
+        "legacyCommitStatuses": 0
       }
     },
     "overlap": {
@@ -627,9 +652,9 @@
       "combined_tests_run": false
     },
     "remaining": [
-      "Collect actual Windowsresource,WPE,Apple receipts on377d andremaining freshchecks",
-      "Verify currenthead/comments/reviews thenReady ifno newmaterialgate",
-      "Preserve explicit limits: no localruntime,UIrender,combinedtree orofficialv41 validation"
+      "Receive B independent Windows/WPE receipt audit; two Windows jobs pending",
+      "Refresh exacthead/comments/reviews/checks andmarkReady whenallgreen without newmaterialgate",
+      "Preserve no-local/no-hardware/no-official-v41/no-combined-tree limits"
     ],
     "historical_pre_loss_checkpoint": {
       "issue": 2737,

@@ -1,0 +1,356 @@
+{
+  "head": "377d832bc2c94da0db89c20c023a617117478b65",
+  "run": 46362939046,
+  "status": "success",
+  "contracts": {
+    "head": "377d832bc2c94da0db89c20c023a617117478b65",
+    "run": 46362939046,
+    "job": 141662018706,
+    "summary": [
+      "2026-11-30T05:56:56.7652285Z Ran 100 tests in 0.748s",
+      "2026-11-30T05:56:56.7652576Z OK"
+    ],
+    "conclusion": "success"
+  },
+  "ios": {
+    "head": "377d832bc2c94da0db89c20c023a617117478b65",
+    "run": 46362939046,
+    "job": 141662074277,
+    "status": "passed",
+    "actualCheckoutCommit": "64126f46a10e4c2606d09b7a87902489917930c7",
+    "parents": [
+      "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "377d832bc2c94da0db89c20c023a617117478b65"
+    ],
+    "receipt": {
+      "status": "passed",
+      "platform": "ios",
+      "buildMode": "debug",
+      "commit": "64126f46a10e4c2606d09b7a87902489917930c7",
+      "runId": "38877-1796019523840949",
+      "simulator": {
+        "schemaVersion": 1,
+        "campaign": "d4a9744781e44aed8fcfff3ff3c25829",
+        "name": "otzaria-pdf-d4a9744781e44aed8fcfff3ff3c25829",
+        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+        "runtimeIdentifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
+        "runtimeVersion": "26.5",
+        "runtimeBuild": "23F77",
+        "runtimeBundle": "/Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime",
+        "udid": "9D0CD855-35E2-4E1B-8C05-FE2509BCA193",
+        "runtimeRoot": "/Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot",
+        "model": "iPhone18,1",
+        "runtimeBefore": "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
+        "stateBefore": "Booted",
+        "runtimeAfter": "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
+        "stateAfter": "Booted",
+        "flutterExitCode": 0,
+        "cleanup": "deletedOwnedSimulator"
+      },
+      "bundledFiles": [
+        {
+          "path": "/Users/runner/Library/Developer/CoreSimulator/Devices/9D0CD855-35E2-4E1B-8C05-FE2509BCA193/data/Containers/Bundle/Application/73302329-06CB-4C48-BE46-1AD7C23138AB/Runner.app/Runner",
+          "bytes": 58272,
+          "sha256": "3dbd9e96cb33ef2ee19ed4a3563059d23bdea445d3d4937a6a2ba7e5c3bed494",
+          "relativePath": "Runner",
+          "builtPath": "/Users/runner/work/otzaria/otzaria/build/ios/iphonesimulator/Runner.app/Runner",
+          "macho": {
+            "architecture": "arm64",
+            "cpuType": 16777228,
+            "fileType": 2,
+            "platform": 7,
+            "minimumOS": 983040,
+            "sdk": 1705216
+          }
+        },
+        {
+          "path": "/Users/runner/Library/Developer/CoreSimulator/Devices/9D0CD855-35E2-4E1B-8C05-FE2509BCA193/data/Containers/Bundle/Application/73302329-06CB-4C48-BE46-1AD7C23138AB/Runner.app/Frameworks/PDFium.framework/PDFium",
+          "bytes": 14822208,
+          "sha256": "5615b3901a5afb495a5a120c1dfc856ba58eeccd4008ed8b37268be58a581096",
+          "relativePath": "Frameworks/PDFium.framework/PDFium",
+          "builtPath": "/Users/runner/work/otzaria/otzaria/build/ios/iphonesimulator/Runner.app/Frameworks/PDFium.framework/PDFium",
+          "macho": {
+            "architecture": "arm64",
+            "cpuType": 16777228,
+            "fileType": 6,
+            "platform": 7,
+            "minimumOS": 851968,
+            "sdk": 1048576
+          }
+        }
+      ],
+      "pngArtifacts": [
+        {
+          "path": "/Users/runner/Library/Developer/CoreSimulator/Devices/9D0CD855-35E2-4E1B-8C05-FE2509BCA193/data/Containers/Data/Application/D3E24E8E-82EF-40FE-8192-B9C602283662/tmp/otzaria-pdf-ios-vQ1OTF/output/bundle-runtime-print.png",
+          "sha256": "9e6b1d6f8c4828660c73e9062a22c160e39f7a2680040c7585852a6809643ee0",
+          "bytes": 3503
+        },
+        {
+          "path": "/Users/runner/Library/Developer/CoreSimulator/Devices/9D0CD855-35E2-4E1B-8C05-FE2509BCA193/data/Containers/Data/Application/D3E24E8E-82EF-40FE-8192-B9C602283662/tmp/otzaria-pdf-ios-vQ1OTF/output/bundle-runtime-export.png",
+          "sha256": "1672189f053b125730b1ca4ad2722fc715e724c4236d67eed1c80178a8bdf901",
+          "bytes": 5738
+        }
+      ],
+      "abiEvidence": {
+        "source": "Dart FFI Abi.current + Mach-O CPU type and IOSSIMULATOR build platform",
+        "abi": "ios_arm64",
+        "architecture": "arm64"
+      },
+      "simulatorIdentityEvidence": {
+        "source": "owned simctl containers + native image paths, hashes and IOSSIMULATOR Mach-O",
+        "udid": "9D0CD855-35E2-4E1B-8C05-FE2509BCA193",
+        "environmentAvailability": "unavailable"
+      },
+      "physicalDeviceAcceptance": false,
+      "physicalPrinter": "notRun",
+      "webViewScenario": "notRun"
+    },
+    "contracts97": [
+      "2026-11-30T06:03:09.8916210Z 00:24 +97: All tests passed!"
+    ],
+    "driver": [
+      "2026-11-30T06:19:01.2763390Z [        ] flutter: 00:15 +2: All tests passed!",
+      "2026-11-30T06:19:01.2775800Z [        ] exiting with code 0"
+    ]
+  },
+  "macos": {
+    "head": "377d832bc2c94da0db89c20c023a617117478b65",
+    "run": 46362939046,
+    "job": 141662074299,
+    "status": "success",
+    "actualCheckoutCommit": "64126f46a10e4c2606d09b7a87902489917930c7",
+    "receipts": [
+      {
+        "status": "passed",
+        "scope": "synthetic native WKWebView only",
+        "passedPhases": 15,
+        "unsupportedPhases": 1,
+        "notRunPhases": 3,
+        "platform": "macos",
+        "mode": "profile",
+        "commit": "64126f46a10e4c2606d09b7a87902489917930c7",
+        "fixtureSha256": "ab8ec496ec5fe55ff49b92d3205d56e619b9d26918b3c3e3af1a3d8f81e836c7",
+        "limitations": [
+          "Synthetic InAppWebViews, not the plugin dispatcher, SDK or an installed plugin.",
+          "Offstage 1x1 models app background hosting; it is still a WebView.",
+          "Widget removal is not native disposal acknowledgement or proof of process exit.",
+          "Fixture JSON byte counts exclude platform codecs and all other bridge traffic.",
+          "Flutter FrameTiming is not WebView paint timing or input-to-photon latency.",
+          "Boundary process samples are outside action latency and frame-batch draining.",
+          "No WebView calls during idle windows. Endpoint reads intentionally wake pages.",
+          "No cold filesystem/engine claim; environment setup and host creation are separate."
+        ]
+      },
+      {
+        "status": "passed",
+        "platform": "macos",
+        "buildMode": "profile",
+        "commit": "64126f46a10e4c2606d09b7a87902489917930c7",
+        "runId": "46737-1796019332660510",
+        "pdfSteps": [
+          "view",
+          "concurrentWork",
+          "cancelAndRecover",
+          "reopen",
+          "loadedModules",
+          "teardown",
+          "desktopLifecycle",
+          "repeatedLifecycle"
+        ],
+        "bundledFiles": [
+          {
+            "path": "/Users/runner/work/otzaria/otzaria/build/macos/Build/Products/Profile/אוצריא.app/Contents/MacOS/אוצריא",
+            "bytes": 21479728,
+            "sha256": "90bbe70dab0424a0baa3bd17ca49850f376a70ac84da8794bdacefbe104bac8d"
+          },
+          {
+            "path": "/Users/runner/work/otzaria/otzaria/build/macos/Build/Products/Profile/אוצריא.app/Contents/Frameworks/PDFium.framework/Versions/A/PDFium",
+            "bytes": 15277536,
+            "sha256": "bb421a01e2dcdb9253f06cd2621c700cadd11619fd178d09fc254d215282a2df"
+          }
+        ],
+        "pngArtifacts": [
+          {
+            "path": "/Users/runner/work/_temp/apple-installed-pdf/device/bundle-runtime-print.png",
+            "sha256": "f609ea94cbd4640b924440f736e7cdb4f7ed2b1f9849c9b42771ca673d8249fb",
+            "bytes": 3707
+          },
+          {
+            "path": "/Users/runner/work/_temp/apple-installed-pdf/device/bundle-runtime-export.png",
+            "sha256": "33165d0fad6edc0d483bf6bbfcb56a4b001e3fa4c73be165337d4cba3ac47b51",
+            "bytes": 5858
+          }
+        ],
+        "physicalPrinter": "notRun",
+        "physicalDeviceAcceptance": false
+      },
+      {
+        "status": "passed",
+        "platform": "macos",
+        "commit": "64126f46a10e4c2606d09b7a87902489917930c7",
+        "fixtureId": "synthetic-v4-pdf-cases:b5a0ff3d92b2ef26fba687a2f07f76bd58c8e8d6615ca40e311e23fc4812cec1",
+        "bindingMode": "framework",
+        "pdfSha256": "1cf676791adda4b67a29a952df8cba2c909cd788ac174109e54cd533a0b82dac",
+        "pdfReaderCase": {
+          "schemaVersion": 1,
+          "source": {
+            "kind": "generated",
+            "pageCount": 600,
+            "mixedPageSizes": true
+          },
+          "navigation": {
+            "initialPage": 1,
+            "forwardPage": 450,
+            "backwardPage": 60,
+            "zoomFactor": 2,
+            "zoomPage": 60,
+            "zoomAnchor": "pageCenter"
+          }
+        },
+        "checkpointsMs": {
+          "controller_ready": {
+            "count": 1,
+            "min": 324.741,
+            "mean": 324.741,
+            "p50": 324.741,
+            "p95": 324.741,
+            "p99": 324.741,
+            "max": 324.741
+          },
+          "final_image_ready": {
+            "count": 1,
+            "min": 483.571,
+            "mean": 483.571,
+            "p50": 483.571,
+            "p95": 483.571,
+            "p99": 483.571,
+            "max": 483.571
+          }
+        },
+        "idleResources": {
+          "sampledTicks": 5,
+          "cpuIntervalCount": 4,
+          "cpuCorePercent": {
+            "count": 4,
+            "min": 1.0056755163553142,
+            "mean": 2.145693291214884,
+            "p50": 1.5106190575251155,
+            "p95": 4.247343744129748,
+            "p99": 4.247343744129748,
+            "max": 4.247343744129748
+          },
+          "cpuAverageCorePercent": 2.227868600842474,
+          "sampledCpuSeconds": 0.05211375000000018,
+          "cpuCoveredMs": 2339.1752089999045,
+          "phaseWindowMs": 3004,
+          "cpuCoverageFraction": 0.7786868205725381,
+          "treeWorkingSetPeakBytes": 426475520,
+          "treePrivatePeakBytes": null,
+          "handlesPeak": null,
+          "threadsPeak": null,
+          "processesPeak": 1,
+          "maxTreeAgeMs": null,
+          "unavailable": [
+            "private memory לא נמדד",
+            "handles לא נמדדו"
+          ]
+        },
+        "scope": "owned-root-process-only",
+        "comparison": "not performed; one functional smoke launch"
+      },
+      {
+        "status": "passed",
+        "commit": "64126f46a10e4c2606d09b7a87902489917930c7",
+        "platform": "macos",
+        "buildMode": "profile",
+        "bindingMode": "framework",
+        "fixtureId": "synthetic-v4-pdf-cases:b1fb1baa6095850ea72f9c8a1e4abcd84c289db881960c4340219b4f2662c9b6",
+        "sourceSha256": "5631ea3fa04ccf80b71a75961720cd41af35ba991724e72f6fef9fab1fd1d867",
+        "engineIdentity": {
+          "schemaVersion": 1,
+          "platform": "macos",
+          "buildMode": "profile",
+          "binaryName": "FlutterMacOS",
+          "bytes": 46839088,
+          "bundleSha256": "8903546553356e7b9bacaa3f9914f5a1ffda8df7fd84242496de935bccda78ba"
+        },
+        "steps": [
+          "open",
+          "concurrentWork",
+          "minimizeRestore",
+          "closeSecondary",
+          "reopen",
+          "closeReopened",
+          "teardown"
+        ],
+        "primary": {
+          "path": "/Users/runner/work/_temp/perf-posix-macos/multi-window-run/data/cold-0/pdf/reader-mixed.pdf",
+          "targetPage": 1,
+          "visibleRenderState": "ready",
+          "targetCenterVisible": true,
+          "documentUnchanged": true,
+          "windowVisible": true,
+          "windowMinimized": false,
+          "viewId": 0,
+          "screenViewId": 0,
+          "nativeHandle": 44978014080,
+          "liveViewIds": [
+            0,
+            1
+          ]
+        },
+        "secondary": {
+          "path": "/Users/runner/work/_temp/perf-posix-macos/multi-window-run/launch-000/pdf-multi-window-QKW0XT/secondary.pdf",
+          "targetPage": 2,
+          "visibleRenderState": "ready",
+          "targetCenterVisible": true,
+          "documentUnchanged": true,
+          "windowVisible": true,
+          "windowMinimized": false,
+          "viewId": 1,
+          "screenViewId": 1,
+          "nativeHandle": 44955832064,
+          "liveViewIds": [
+            0,
+            1
+          ]
+        },
+        "teardown": {
+          "status": "passed",
+          "primaryDocumentEventsClosed": true,
+          "primaryNativeDisposeAwaited": true,
+          "ownedWindowsRemaining": 0,
+          "ownedDocumentsRemaining": 0,
+          "pendingOperations": 0,
+          "indexingActive": false,
+          "finalViewIds": [
+            0
+          ],
+          "durationUs": 32099
+        },
+        "limitations": [
+          "One functional smoke; no baseline comparison or performance threshold.",
+          "Final image is in the layer tree, not a GPU presentation timestamp.",
+          "Submitted operation intervals do not prove native parallel execution.",
+          "Physical sleep and a physical printer were not exercised."
+        ]
+      }
+    ],
+    "summary": [
+      "2026-11-30T06:09:54.5948480Z flutter: 00:31 +2: All tests passed!",
+      "2026-11-30T06:09:54.6760750Z All tests passed.",
+      "2026-11-30T06:11:59.3873500Z 00:17 +79: All tests passed!",
+      "2026-11-30T06:16:53.3457600Z flutter: 01:20 +2: All tests passed!",
+      "2026-11-30T06:16:53.4360450Z All tests passed.",
+      "2026-11-30T06:17:12.5101050Z Ran 50 tests in 17.172s",
+      "2026-11-30T06:17:12.5102460Z OK (skipped=1)"
+    ]
+  },
+  "actualCheckout": "64126f46a10e4c2606d09b7a87902489917930c7",
+  "limits": {
+    "physicalDeviceProof": false,
+    "physicalPrinter": false,
+    "featureUiScreenshotProof": false,
+    "standardNativeSmokeOnly": true
+  }
+}
