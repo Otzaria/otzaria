@@ -10,7 +10,7 @@ import 'package:otzaria/external_catalog/repository/external_catalog_repository.
 import 'package:otzaria/theme/app_tokens.dart';
 import 'package:otzaria/tools/calendar/helpers/calendar_date_helpers.dart'
     show formatHebrewYear;
-import 'package:otzaria/tools/biographies/models/biography.dart';
+import 'package:otzaria/tools/biographies/models/catalog_author.dart';
 import 'package:otzaria/tools/biographies/repository/biographies_repository.dart';
 import 'package:otzaria/tools/open_tool_tab.dart';
 import 'package:otzaria/tools/tool_query.dart';
@@ -133,8 +133,10 @@ otzarBooksForOtzariaId = (id) =>
 
 /// נקודת הזרקה לבדיקות: פתיחת ספר באוצר החכמה (בתוכנה או באתר).
 @visibleForTesting
-Future<bool> Function(int? bookId, String link) openOtzarBook =
-    (bookId, link) => OtzarUtils.openBook(bookId, link);
+Future<bool> Function(int? bookId, String link) openOtzarBook = (
+  bookId,
+  link,
+) => OtzarUtils.openBook(bookId, link);
 
 /// מציג את כל פרטי הספר הזמינים, גם מחוץ לקורא הטקסט.
 Future<void> showBookDetailsDialog(
@@ -186,7 +188,7 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
   late final Future<BookInformation> _informationFuture;
   final _scroll = ScrollController();
   List<ExternalLibraryBook> _otzarBooks = const [];
-  List<Biography> _authorBiographies = const [];
+  List<CatalogAuthor> _authorDetails = const [];
 
   @override
   void dispose() {
@@ -219,12 +221,12 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
     final names = information.catalogAuthorNames;
     if (!mounted || names.isEmpty) return;
     try {
-      final found = await BiographiesRepository.instance.forCatalogAuthors(
-        names,
-      );
-      final authors = found.values.toSet().toList();
+      final authors = await BiographiesRepository.instance
+          .detailsForCatalogAuthors(
+            names,
+          );
       if (mounted && authors.isNotEmpty) {
-        setState(() => _authorBiographies = authors);
+        setState(() => _authorDetails = authors);
       }
     } catch (e) {
       debugPrint('Author biographies unavailable: $e');
@@ -260,7 +262,7 @@ class _BookDetailsDialogContentState extends State<_BookDetailsDialogContent> {
                 widget.book,
                 snapshot.data!,
                 _otzarBooks,
-                _authorBiographies,
+                _authorDetails,
                 (id) => widget.openBiography(context, id),
               );
             },
@@ -276,7 +278,7 @@ Widget _buildBookDetailsContent(
   Book book,
   BookInformation information,
   List<ExternalLibraryBook> otzarBooks,
-  List<Biography> authorBiographies,
+  List<CatalogAuthor> authorDetails,
   ValueChanged<String> openBiography,
 ) {
   final bookDetails = information.fileDetails;
@@ -374,9 +376,9 @@ Widget _buildBookDetailsContent(
           subtitle: information.authors.join(', '),
         ),
         gap,
-        if (authorBiographies.isNotEmpty) ...[
+        if (authorDetails.isNotEmpty) ...[
           BookAuthorBiographies(
-            biographies: authorBiographies,
+            authors: authorDetails,
             openBiography: openBiography,
           ),
           gap,

@@ -305,11 +305,12 @@ class SettingsRepository {
       'key-calendar-ics-subscriptions';
   static const String keySettingsLanguage = 'key-settings-language';
 
-  /// כל מפתחות ההגדרות המוצהרים במחלקה זו.
+  /// מפתחות ההגדרות המוצהרים במחלקה זו, ללא יומן ההעברה הפנימי.
   ///
   /// משמש כרשת ביטחון לגיבוי כשלא ניתן לסרוק את ה-Hive box ישירות (ראה
   /// [BackupService.backupSettingsFromKeys]). `settings_repository_all_keys_test`
-  /// נכשל אם מפתח חדש הוגדר כאן ולא נוסף לרשימה — אחרת הוא נשמט מהגיבוי בשקט.
+  /// נכשל אם מפתח הגדרות חדש לא נוסף לרשימה. מצב ההעברה המקומי שב-
+  /// [keyAttachedLibraryPortableMigration] אינו הגדרה ניידת ואינו מגובה.
   static const List<String> allKeys = [
     keyDarkMode,
     keyFollowSystemTheme,
