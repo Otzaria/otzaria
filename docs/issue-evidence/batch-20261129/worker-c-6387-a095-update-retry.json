@@ -44,5 +44,7 @@
     "2026-11-30T05:40:11.2824436Z 🎉 6 tests passed.",
     "2026-11-30T05:40:11.4592413Z כל הטסטים עברו בהצלחה בריצה השנייה (retry)"
   ],
-  "classification": "awaiting bounded independent source review; no relation to feature established"
+  "classification": "Baseline fixture timing race established by independent source review: file0c2ff056 and28 Update/Tour files identical to8b29; finishDownload observes published file before renameFuture/finally and readyToInstall state complete. No relation to2737 code change.",
+  "peerReviewer": "/root/worker_a",
+  "repair": "Independent fixture support pending review; wait for actual action Future without timeout/assertion changes."
 }

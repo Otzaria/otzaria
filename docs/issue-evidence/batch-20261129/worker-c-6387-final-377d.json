@@ -1,0 +1,231 @@
+{
+  "as_of": "2026-11-30T05:58:38Z",
+  "candidate": {
+    "sha": "377d832bc2c94da0db89c20c023a617117478b65",
+    "tree": "9f05b072c0180057c90b7b3a175003b3a9663a9f",
+    "parent": "ed8c582511a42196dcf8376d41251f41d57c82cd",
+    "support": "f3074e46728c7aaa0d4fdb19df7893eaf7b1236e",
+    "liveBase": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+    "changedPaths": {
+      "test/find_ref/find_ref_personal_books_test.dart": "158ba619bdddb8d7cb2ac1460e0fa63865689e24",
+      "test/update/update_check_concurrency_test.dart": "d6c16d1a0504b023a3d3ac78225bf921134ea408"
+    },
+    "published": true,
+    "publishedAt": "2026-11-30T05:56:18Z"
+  },
+  "delta": [
+    {
+      "sha": "158ba619bdddb8d7cb2ac1460e0fa63865689e24",
+      "filename": "test/find_ref/find_ref_personal_books_test.dart",
+      "status": "modified",
+      "additions": 24,
+      "deletions": 1,
+      "changes": 25,
+      "blob_url": "https://github.com/Otzaria/otzaria/blob/377d832bc2c94da0db89c20c023a617117478b65/test%2Ffind_ref%2Ffind_ref_personal_books_test.dart",
+      "raw_url": "https://github.com/Otzaria/otzaria/raw/377d832bc2c94da0db89c20c023a617117478b65/test%2Ffind_ref%2Ffind_ref_personal_books_test.dart",
+      "contents_url": "https://api.github.com/repos/Otzaria/otzaria/contents/test%2Ffind_ref%2Ffind_ref_personal_books_test.dart?ref=377d832bc2c94da0db89c20c023a617117478b65",
+      "patch": "@@ -705,7 +705,30 @@ void main() {\n         openUserBooksRepository: () async => SeforimRepository(userDb),\n       );\n       const title = SeforimFixtureIds.rashiTitle;\n-      expect(await userRefs(repo, title), isEmpty);\n+      var expiredDeadlines = 0;\n+      final timedOut = await runZoned(\n+        () => userRefs(repo, title),\n+        zoneSpecification: ZoneSpecification(\n+          createTimer: (self, parent, zone, duration, callback) {\n+            final timer = parent.createTimer(zone, duration, callback);\n+            if (duration == Duration.zero) {\n+              // _Started arms the deadline, but the worker's result may already\n+              // be queued. Expire this clock before the next port event while\n+              // retaining the production callback and normal cancellation.\n+              zone.scheduleMicrotask(() {\n+                if (!timer.isActive) return;\n+                timer.cancel();\n+                expiredDeadlines++;\n+                callback();\n+              });\n+            }\n+            return timer;\n+          },\n+        ),\n+      );\n+      expect(expiredDeadlines, 1);\n+      expect(timedOut, isEmpty);\n+      expect(repo.debugUserBooksIndex, isNull);\n \n       FindRefRepository.userBooksCatalogTimeout = previous;\n       expect(await userRefs(repo, title), contains(title));"
+    },
+    {
+      "sha": "d6c16d1a0504b023a3d3ac78225bf921134ea408",
+      "filename": "test/update/update_check_concurrency_test.dart",
+      "status": "modified",
+      "additions": 35,
+      "deletions": 19,
+      "changes": 54,
+      "blob_url": "https://github.com/Otzaria/otzaria/blob/377d832bc2c94da0db89c20c023a617117478b65/test%2Fupdate%2Fupdate_check_concurrency_test.dart",
+      "raw_url": "https://github.com/Otzaria/otzaria/raw/377d832bc2c94da0db89c20c023a617117478b65/test%2Fupdate%2Fupdate_check_concurrency_test.dart",
+      "contents_url": "https://api.github.com/repos/Otzaria/otzaria/contents/test%2Fupdate%2Fupdate_check_concurrency_test.dart?ref=377d832bc2c94da0db89c20c023a617117478b65",
+      "patch": "@@ -121,6 +121,7 @@ void main() {\n   late _Tour tour;\n   late _Network network;\n   late ManagedUpdateScope update;\n+  Future<void>? pendingDownload;\n \n   setUp(() async {\n     isolatedTemp = Directory.systemTemp.createTempSync('otzaria-update-test-');\n@@ -145,6 +146,7 @@ void main() {\n     settings = _Settings();\n     tour = _Tour(active: activeTour);\n     network = _Network();\n+    pendingDownload = null;\n   }\n \n   Future<void> withNetwork(Future<void> Function() body) =>\n@@ -155,11 +157,19 @@ void main() {\n \n   Future<void> mount(WidgetTester tester) async {\n     addTearDown(() async {\n-      await tester.pumpWidget(const SizedBox());\n-      network.release();\n-      await tester.runAsync(\n-        () => Future<void>.delayed(const Duration(milliseconds: 30)),\n-      );\n+      try {\n+        await tester.pumpWidget(const SizedBox());\n+      } finally {\n+        network.release();\n+        await tester.runAsync(() async {\n+          final pending = pendingDownload;\n+          if (pending != null) {\n+            await pending;\n+          } else {\n+            await Future<void>.delayed(const Duration(milliseconds: 30));\n+          }\n+        });\n+      }\n     });\n     final window = _Window();\n     await tester.pumpWidget(\n@@ -187,15 +197,26 @@ void main() {\n     await tester.pump();\n   }\n \n+  void startDownload() {\n+    // The UI callback stores the async host tear-off without a void wrapper.\n+    final start = update.startUpdate as Future<void> Function();\n+    final pending = start();\n+    // Observe early errors now; both finish and teardown still await this Future.\n+    pending.ignore();\n+    pendingDownload = pending;\n+  }\n+\n   Future<void> finishDownload(WidgetTester tester) async {\n     network.download.complete();\n     await tester.runAsync(() async {\n-      for (var attempt = 0; attempt < 600; attempt++) {\n-        final files = updateWorkingDirectory().listSync().whereType<File>();\n-        if (files.any((file) => !file.path.endsWith('.part'))) return;\n-        await Future<void>.delayed(const Duration(milliseconds: 5));\n-      }\n-      fail('המתקין לא הוכן בתיקיית הבדיקה');\n+      // A renamed file can be visible before the host publishes readyToInstall.\n+      await pendingDownload!.timeout(const Duration(seconds: 3));\n+      final files = updateWorkingDirectory().listSync().whereType<File>();\n+      expect(\n+        files.any((file) => !file.path.endsWith('.part')),\n+        isTrue,\n+        reason: 'המתקין לא הוכן בתיקיית הבדיקה',\n+      );\n     });\n     await tester.pumpAndSettle();\n   }\n@@ -230,7 +251,7 @@ void main() {\n           await tester.pumpAndSettle();\n           expect(update.status, UpdatStatus.availableWithChangelog);\n           await tester.runAsync(() async {\n-            update.startUpdate();\n+            startDownload();\n             await network.downloading.future.timeout(\n               const Duration(seconds: 10),\n             );\n@@ -278,12 +299,7 @@ void main() {\n           }\n           await tester.pump();\n           expect(network.downloads, 1);\n-          if (!ready) {\n-            network.download.complete();\n-            await tester.runAsync(\n-              () => Future<void>.delayed(const Duration(milliseconds: 30)),\n-            );\n-          }\n+          if (!ready) await finishDownload(tester);\n           await tester.pumpWidget(const SizedBox());\n         });\n       },\n@@ -365,7 +381,7 @@ void main() {\n         await tester.pumpAndSettle();\n         expect(await checked, UpdatStatus.availableWithChangelog);\n         await tester.runAsync(() async {\n-          update.startUpdate();\n+          startDownload();\n           await network.downloading.future.timeout(const Duration(seconds: 10));\n         });\n         await finishDownload(tester);"
+    }
+  ],
+  "feature_blob_check": {
+    "count": 23,
+    "unchanged": true
+  },
+  "feature_paths": 23,
+  "support_paths": 31,
+  "total_paths": 54,
+  "installer_source_review": {
+    "reviewer": "worker_c",
+    "full_fixture": true,
+    "host_startUpdate": true,
+    "downloadReleaseFile": true,
+    "applies_exactly_to_current": true,
+    "no_execution": true
+  },
+  "historical_a095": {
+    "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+    "run": 46359428355,
+    "first_pass_feature_cases": 69,
+    "groups": {
+      "storage": 20,
+      "catalog": 19,
+      "ui": 15,
+      "reader": 10,
+      "backup": 5
+    },
+    "busy_first_pass": 2,
+    "findref_unrepaired_first_pass": 30,
+    "unrelated_update_retry": {
+      "first": "5902passed/1failed/30skipped in shard0",
+      "automatic_retry": "6/6passed"
+    },
+    "qa": {
+      "run": 46359428556,
+      "job": 141651035379,
+      "passed": 851,
+      "skipped": 1,
+      "extra": [
+        4,
+        5
+      ],
+      "format": "39files/0changed"
+    },
+    "source": "worker-c-6387-a095-cases.json and worker-c-6387-a095-qa.json"
+  },
+  "runs": {
+    "workflow_runs": [
+      {
+        "id": 46362938998,
+        "name": "Signing Native Smoke",
+        "status": "in_progress",
+        "conclusion": null,
+        "run_number": 214,
+        "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938998/jobs",
+        "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938998/logs",
+        "workflow_id": 434462650
+      },
+      {
+        "id": 46362938873,
+        "name": "Goldens Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "run_number": 3461,
+        "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938873/jobs",
+        "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938873/logs",
+        "workflow_id": 408208406
+      },
+      {
+        "id": 46362938848,
+        "name": "Performance probe tools",
+        "status": "in_progress",
+        "conclusion": null,
+        "run_number": 746,
+        "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938848/jobs",
+        "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938848/logs",
+        "workflow_id": 408482243
+      },
+      {
+        "id": 46362938973,
+        "name": "Reporting QA",
+        "status": "in_progress",
+        "conclusion": null,
+        "run_number": 1200,
+        "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938973/jobs",
+        "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938973/logs",
+        "workflow_id": 408657591
+      },
+      {
+        "id": 46362938921,
+        "name": "Flutter Tests",
+        "status": "queued",
+        "conclusion": null,
+        "run_number": 9528,
+        "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938921/jobs",
+        "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938921/logs",
+        "workflow_id": 273936694
+      },
+      {
+        "id": 46362938904,
+        "name": "Installed plugin resource scenario",
+        "status": "in_progress",
+        "conclusion": null,
+        "run_number": 927,
+        "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938904/jobs",
+        "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938904/logs",
+        "workflow_id": 409608119
+      },
+      {
+        "id": 46362939136,
+        "name": "Signing Real Artifacts Smoke",
+        "status": "in_progress",
+        "conclusion": null,
+        "run_number": 207,
+        "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939136/jobs",
+        "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939136/logs",
+        "workflow_id": 434478326
+      },
+      {
+        "id": 46362939048,
+        "name": "Installed plugin resource scenario (Linux WPE)",
+        "status": "in_progress",
+        "conclusion": null,
+        "run_number": 890,
+        "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939048/jobs",
+        "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939048/logs",
+        "workflow_id": 409698094
+      },
+      {
+        "id": 46362938927,
+        "name": "Installed plugin Android lifecycle and PDF runtime",
+        "status": "in_progress",
+        "conclusion": null,
+        "run_number": 915,
+        "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938927/jobs",
+        "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938927/logs",
+        "workflow_id": 409925764
+      },
+      {
+        "id": 46362939046,
+        "name": "Apple native smoke (WebView and installed PDF)",
+        "status": "queued",
+        "conclusion": null,
+        "run_number": 406,
+        "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939046/jobs",
+        "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939046/logs",
+        "workflow_id": 414616772
+      },
+      {
+        "id": 46362939063,
+        "name": "Lockfile Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "run_number": 6715,
+        "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939063/jobs",
+        "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939063/logs",
+        "workflow_id": 373160337
+      },
+      {
+        "id": 46362938852,
+        "name": "UI Baseline Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "run_number": 3462,
+        "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938852/jobs",
+        "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938852/logs",
+        "workflow_id": 408208404
+      },
+      {
+        "id": 46362938938,
+        "name": "Signing Guard",
+        "status": "queued",
+        "conclusion": null,
+        "run_number": 259,
+        "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938938/jobs",
+        "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938938/logs",
+        "workflow_id": 434454107
+      },
+      {
+        "id": 46362939044,
+        "name": "Android app update contracts",
+        "status": "in_progress",
+        "conclusion": null,
+        "run_number": 379,
+        "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939044/jobs",
+        "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939044/logs",
+        "workflow_id": 410766364
+      }
+    ]
+  }
+}

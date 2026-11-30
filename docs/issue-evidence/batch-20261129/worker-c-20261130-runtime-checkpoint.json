@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "owner": "worker_c",
-  "as_of": "2026-11-30T05:43:32Z",
-  "prior_checkpoint_commit": "02f27bab011c14268bc232663f34930f218ac753",
+  "as_of": "2026-11-30T05:58:38Z",
+  "prior_checkpoint_commit": "91bc6ed84d94211b5fb9eb70f34d954d8478a752",
   "runtime": {
     "flutter": "3.47.9",
     "dart": "3.13.7",
@@ -307,8 +307,8 @@
     "url": "https://github.com/Otzaria/otzaria/issues/2737",
     "state": "Open Draft, unmerged, mergeable; run-ci label applied",
     "branch": "codex/wip-2737-mishnah-recovery-20261130",
-    "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
-    "tree": "a8923151323c514819f3ee7410e6071bca63c7a0",
+    "head": "377d832bc2c94da0db89c20c023a617117478b65",
+    "tree": "9f05b072c0180057c90b7b3a175003b3a9663a9f",
     "base": "353f735094d199585ca7b37e251bcbeb161dc7d9",
     "live_dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
     "assignment": {
@@ -464,8 +464,8 @@
       }
     ],
     "feature_paths": 23,
-    "support_paths": 29,
-    "total_paths_vs_dev": 52,
+    "support_paths": 31,
+    "total_paths_vs_dev": 54,
     "validation": {
       "local_execution_after_disconnect": false,
       "formatter": false,
@@ -474,7 +474,7 @@
       "rendered_ui": false,
       "official_v41_database_available": false,
       "prepared_new_cases": 69,
-      "executed_new_cases": 69,
+      "executed_new_cases": 0,
       "categories": {
         "progress_storage": 20,
         "catalog_sqlite_worker": 19,
@@ -492,9 +492,9 @@
           "status": "worker_a clean source review: same Focus.of contract as existing dialog tests; focus proven before Enter; unchanged record/mode and existing cleanup."
         }
       },
-      "ci": "Current a095: all69 featurecases first-pass; two busy fixturecases first-pass; QA851pass+1skip, helper4+5pass; formatter39/0; Analyze success. Native/build workflows not yet allcomplete.",
+      "ci": "Final377d fullCI active/queued; verify69feature,2busy,30FindRef,6update andallgates, with exacthead attribution.",
       "unavailable_checks": "No merge-tree, combined-tree tests or before/after rendering while executor unavailable. These are explicit limitations, not passing results.",
-      "execution_counts_status": "All69 new featurecases passed once on a095 in completed mainCI jobs. Unrelated update concurrency case failedonce and passed automatic six-case retry; no manual rerun.",
+      "execution_counts_status": "Final377d published; current-head69cases not yet verified. Historicala09569first-pass stored separately.",
       "historical18cb": {
         "ui_passed": 15,
         "backup_passed": 4,
@@ -564,13 +564,43 @@
         "run": 46358300675,
         "scope": "Historical canceled run; do not attribute to current head"
       },
-      "ci_actual_head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+      "ci_actual_head": "377d832bc2c94da0db89c20c023a617117478b65",
       "ci_actual_evidence_file": "docs/issue-evidence/batch-20261129/worker-c-6387-a095-cases.json",
       "ci_qa_evidence_file": "docs/issue-evidence/batch-20261129/worker-c-6387-a095-qa.json",
       "unrelated_retry_evidence_file": "docs/issue-evidence/batch-20261129/worker-c-6387-a095-update-retry.json",
       "local_formatter": false,
       "local_analyzer": false,
-      "local_flutter": false
+      "local_flutter": false,
+      "historicalA095": {
+        "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+        "run": 46359428355,
+        "first_pass_feature_cases": 69,
+        "groups": {
+          "storage": 20,
+          "catalog": 19,
+          "ui": 15,
+          "reader": 10,
+          "backup": 5
+        },
+        "busy_first_pass": 2,
+        "findref_unrepaired_first_pass": 30,
+        "unrelated_update_retry": {
+          "first": "5902passed/1failed/30skipped in shard0",
+          "automatic_retry": "6/6passed"
+        },
+        "qa": {
+          "run": 46359428556,
+          "job": 141651035379,
+          "passed": 851,
+          "skipped": 1,
+          "extra": [
+            4,
+            5
+          ],
+          "format": "39files/0changed"
+        },
+        "source": "worker-c-6387-a095-cases.json and worker-c-6387-a095-qa.json"
+      }
     },
     "overlap": {
       "source_map": {
@@ -589,9 +619,9 @@
       "combined_tests_run": false
     },
     "remaining": [
-      "Finish bounded independent update concurrency diagnosis; combine only proved fixes with prepared canonicalFindRef support",
-      "Publish finalhead with freshlease and verify all69feature+2busy+30FindRef andfullCI onthathead",
-      "Keep absent localrender/merge-tree/officialv41 data explicit; no invented execution"
+      "Verify69feature+2busy+30FindRef+6update,formatter,Analyze andallactualCI jobs on377d",
+      "Read freshhead/comments/reviews beforeReady; no duplicated mutation",
+      "Keep absent localrender/merge-tree/officialv41 data explicit"
     ],
     "historical_pre_loss_checkpoint": {
       "issue": 2737,
@@ -893,7 +923,7 @@
     "mergeable": true,
     "published_at": "2026-11-30T04:30:22Z",
     "ci_repair": {
-      "current_head": "703cf29ef62780e0a0a84e9de1861ab03f2261c2",
+      "current_head": "377d832bc2c94da0db89c20c023a617117478b65",
       "run": 46353687843,
       "completed_failed_jobs": [
         {
@@ -1033,86 +1063,150 @@
         "published": true,
         "published_at": "2026-11-30 05:14:54 UTC"
       },
-      "current_runs": [
-        {
-          "id": 46359428355,
-          "name": "Flutter Tests",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 46359428393,
-          "name": "Installed plugin resource scenario (Linux WPE)",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 46359428373,
-          "name": "Goldens Guard",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 46359428443,
-          "name": "Lockfile Guard",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 46359428556,
-          "name": "Reporting QA",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 46359428630,
-          "name": "Signing Native Smoke",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 46359428442,
-          "name": "Installed plugin Android lifecycle and PDF runtime",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 46359428563,
-          "name": "Signing Guard",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 46359428662,
-          "name": "UI Baseline Guard",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 46359428674,
-          "name": "Signing Real Artifacts Smoke",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 46359428745,
-          "name": "Installed plugin resource scenario",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 46359428390,
-          "name": "Apple native smoke (WebView and installed PDF)",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 46359428496,
-          "name": "Performance probe tools",
-          "status": "in_progress",
-          "conclusion": null
-        }
-      ],
+      "current_runs": {
+        "workflow_runs": [
+          {
+            "id": 46362938998,
+            "name": "Signing Native Smoke",
+            "status": "in_progress",
+            "conclusion": null,
+            "run_number": 214,
+            "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938998/jobs",
+            "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938998/logs",
+            "workflow_id": 434462650
+          },
+          {
+            "id": 46362938873,
+            "name": "Goldens Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 3461,
+            "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938873/jobs",
+            "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938873/logs",
+            "workflow_id": 408208406
+          },
+          {
+            "id": 46362938848,
+            "name": "Performance probe tools",
+            "status": "in_progress",
+            "conclusion": null,
+            "run_number": 746,
+            "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938848/jobs",
+            "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938848/logs",
+            "workflow_id": 408482243
+          },
+          {
+            "id": 46362938973,
+            "name": "Reporting QA",
+            "status": "in_progress",
+            "conclusion": null,
+            "run_number": 1200,
+            "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938973/jobs",
+            "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938973/logs",
+            "workflow_id": 408657591
+          },
+          {
+            "id": 46362938921,
+            "name": "Flutter Tests",
+            "status": "queued",
+            "conclusion": null,
+            "run_number": 9528,
+            "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938921/jobs",
+            "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938921/logs",
+            "workflow_id": 273936694
+          },
+          {
+            "id": 46362938904,
+            "name": "Installed plugin resource scenario",
+            "status": "in_progress",
+            "conclusion": null,
+            "run_number": 927,
+            "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938904/jobs",
+            "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938904/logs",
+            "workflow_id": 409608119
+          },
+          {
+            "id": 46362939136,
+            "name": "Signing Real Artifacts Smoke",
+            "status": "in_progress",
+            "conclusion": null,
+            "run_number": 207,
+            "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939136/jobs",
+            "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939136/logs",
+            "workflow_id": 434478326
+          },
+          {
+            "id": 46362939048,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "status": "in_progress",
+            "conclusion": null,
+            "run_number": 890,
+            "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939048/jobs",
+            "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939048/logs",
+            "workflow_id": 409698094
+          },
+          {
+            "id": 46362938927,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
+            "status": "in_progress",
+            "conclusion": null,
+            "run_number": 915,
+            "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938927/jobs",
+            "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938927/logs",
+            "workflow_id": 409925764
+          },
+          {
+            "id": 46362939046,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "status": "queued",
+            "conclusion": null,
+            "run_number": 406,
+            "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939046/jobs",
+            "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939046/logs",
+            "workflow_id": 414616772
+          },
+          {
+            "id": 46362939063,
+            "name": "Lockfile Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 6715,
+            "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939063/jobs",
+            "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939063/logs",
+            "workflow_id": 373160337
+          },
+          {
+            "id": 46362938852,
+            "name": "UI Baseline Guard",
+            "status": "completed",
+            "conclusion": "success",
+            "run_number": 3462,
+            "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938852/jobs",
+            "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938852/logs",
+            "workflow_id": 408208404
+          },
+          {
+            "id": 46362938938,
+            "name": "Signing Guard",
+            "status": "queued",
+            "conclusion": null,
+            "run_number": 259,
+            "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938938/jobs",
+            "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362938938/logs",
+            "workflow_id": 434454107
+          },
+          {
+            "id": 46362939044,
+            "name": "Android app update contracts",
+            "status": "in_progress",
+            "conclusion": null,
+            "run_number": 379,
+            "jobs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939044/jobs",
+            "logs_url": "https://api.github.com/repos/Otzaria/otzaria/actions/runs/46362939044/logs",
+            "workflow_id": 410766364
+          }
+        ]
+      },
       "back_label": {
         "sha": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
         "tree": "a8923151323c514819f3ee7410e6071bca63c7a0",
@@ -1175,9 +1269,28 @@
         ],
         "scope": "Actual canonical support file evidence; does not prove6387"
       },
-      "publish_hold": "Reader10 andQA hold satisfied. Hold unpublished ed8 pending A bounded independent review of update_check_concurrency readyToInstall/downloading failure; combine concrete fixturefix if confirmed."
+      "publish_hold": null,
+      "final_fixture_candidate": {
+        "sha": "377d832bc2c94da0db89c20c023a617117478b65",
+        "tree": "9f05b072c0180057c90b7b3a175003b3a9663a9f",
+        "parent": "ed8c582511a42196dcf8376d41251f41d57c82cd",
+        "support": "f3074e46728c7aaa0d4fdb19df7893eaf7b1236e",
+        "liveBase": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+        "changedPaths": {
+          "test/find_ref/find_ref_personal_books_test.dart": "158ba619bdddb8d7cb2ac1460e0fa63865689e24",
+          "test/update/update_check_concurrency_test.dart": "d6c16d1a0504b023a3d3ac78225bf921134ea408"
+        },
+        "published": true,
+        "publishedAt": "2026-11-30T05:56:18Z"
+      },
+      "installer_support": {
+        "sha": "f3074e46728c7aaa0d4fdb19df7893eaf7b1236e",
+        "blob": "d6c16d1a0504b023a3d3ac78225bf921134ea408",
+        "review": "C read fullfixture andhost; B verified tear-off/double-call. Source-only; actualCI pending.",
+        "source": "worker-c-6387-final-377d.json"
+      }
     },
-    "file_manifest_head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084"
+    "file_manifest_head": "377d832bc2c94da0db89c20c023a617117478b65"
   },
   "peer_review_6014": {
     "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
