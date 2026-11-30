@@ -31,11 +31,13 @@ class TabThumbnailTooltip extends StatelessWidget {
     super.key,
     required this.source,
     required this.message,
+    required this.triggerMode,
     required this.child,
   });
 
   final TabThumbnailScope source;
   final String message;
+  final TooltipTriggerMode triggerMode;
   final Widget child;
 
   @override
@@ -44,7 +46,7 @@ class TabThumbnailTooltip extends StatelessWidget {
     if (!TooltipVisibility.of(context)) return child;
     return RawTooltip(
       semanticsTooltip: theme.excludeFromSemantics == true ? null : message,
-      triggerMode: TooltipTriggerMode.manual,
+      triggerMode: triggerMode,
       hoverDelay: theme.waitDuration ?? Duration.zero,
       touchDelay: theme.showDuration ?? const Duration(milliseconds: 1500),
       dismissDelay: theme.exitDuration ?? const Duration(milliseconds: 100),

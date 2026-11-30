@@ -384,8 +384,8 @@ class LiveTabTitleBuilder extends StatelessWidget {
   }
 }
 
-/// עוטף כותרת כרטיסיה ב-[Tooltip] רק כשיש בו ערך: הכותרת נחתכה ברוחב הזמין,
-/// או שההודעה מוסיפה מידע שאינו מוצג (למשל המיקום הנוכחי בספר).
+/// ברצועת הכרטיסיות מציג תצוגה מקדימה; מחוץ לה מציג [Tooltip] רק לכותרת
+/// שנחתכה או להודעה המוסיפה מידע, למשל המיקום הנוכחי בספר.
 class TabTitleTooltip extends StatelessWidget {
   /// הטקסט שיוצג ב-tooltip.
   final String message;
@@ -404,6 +404,8 @@ class TabTitleTooltip extends StatelessWidget {
   /// אינו בהכרח תחת ה-[DefaultTextStyle] של הכותרת.
   final TextStyle? titleStyle;
 
+  final TooltipTriggerMode triggerMode;
+
   final Widget child;
 
   const TabTitleTooltip({
@@ -414,6 +416,7 @@ class TabTitleTooltip extends StatelessWidget {
     this.alwaysShow = false,
     this.titleWidth,
     this.titleStyle,
+    this.triggerMode = TooltipTriggerMode.manual,
   });
 
   Widget _wrapIfNeeded(
@@ -432,10 +435,9 @@ class TabTitleTooltip extends StatelessWidget {
     return _tooltip;
   }
 
-  // במגע לחיצה ארוכה פותחת את תפריט הכרטיסיה, כמו לחיצה ימנית.
   Widget get _tooltip => Tooltip(
     message: message,
-    triggerMode: TooltipTriggerMode.manual,
+    triggerMode: triggerMode,
     child: child,
   );
 
@@ -446,6 +448,7 @@ class TabTitleTooltip extends StatelessWidget {
       return TabThumbnailTooltip(
         source: thumbnail,
         message: message,
+        triggerMode: triggerMode,
         child: child,
       );
     }

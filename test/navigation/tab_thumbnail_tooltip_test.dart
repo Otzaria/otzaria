@@ -166,35 +166,46 @@ void main() {
       tester,
     ) async {
       final handle = tester.ensureSemantics();
-      addTearDown(handle.dispose);
-      final tab = Object();
-      final original = (await tester.runAsync(_image))!;
-      final cache = await _cached(tab, original);
-      await tester.pumpWidget(_host(tab: tab, cache: cache));
-      await _hover(tester);
+      try {
+        final tab = Object();
+        final original = (await tester.runAsync(_image))!;
+        final cache = await _cached(tab, original);
+        await tester.pumpWidget(_host(tab: tab, cache: cache));
+        await _hover(tester);
 
-      final tooltip = find.byTooltip(_message);
-      expect(tooltip, findsOneWidget);
-      expect(tester.getSemantics(tooltip), isSemantics(tooltip: _message));
-      expect(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is Semantics && widget.properties.tooltip == _message,
-        ),
-        findsOneWidget,
-      );
-      expect(
-        tester.getSemantics(tooltip).toStringDeep(),
-        isNot(contains('\uFFFC')),
-      );
-      expect(
-        find.ancestor(
-          of: find.text(_message),
-          matching: find.byType(ExcludeSemantics),
-        ),
-        findsWidgets,
-      );
-      await tester.pumpWidget(const SizedBox.shrink());
+        final tooltip = find.byTooltip(_message);
+        expect(tooltip, findsOneWidget);
+        final announced = find.semantics.byPredicate(
+          (node) => node.tooltip == _message,
+        );
+        expect(announced, findsOne);
+        expect(announced.evaluate().single, isSemantics(tooltip: _message));
+        expect(
+          find.semantics.byPredicate((node) => node.label.contains(_message)),
+          findsNothing,
+        );
+        expect(
+          find.semantics.byPredicate(
+            (node) =>
+                node.label.contains('\uFFFC') ||
+                node.tooltip.contains('\uFFFC'),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.ancestor(
+            of: find.text(_message),
+            matching: find.byType(ExcludeSemantics),
+          ),
+          findsWidgets,
+        );
+      } finally {
+        try {
+          await tester.pumpWidget(const SizedBox.shrink());
+        } finally {
+          handle.dispose();
+        }
+      }
     },
   );
 
