@@ -28,7 +28,7 @@ class _RecordingUrlLauncher extends UrlLauncherPlatform
 }
 
 void main() {
-  const donationUrl = 'https://nedar.im/ezOd';
+  const donationUrl = 'https://nedar.im/7019807';
   final originalService = ConnectivityStatusService.instance;
   late _RecordingUrlLauncher launcher;
 
