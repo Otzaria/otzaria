@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of": "2026-11-30 05:59:18 UTC",
+  "as_of": "2026-11-30 06:17:32 UTC",
   "purpose": "Compact current checkpoint. Full history is in recovery-ledger.json; no missing evidence is implied complete.",
   "root_ledger": {
     "branch": "codex/evidence-recovery-20261129-094923",
@@ -18,7 +18,7 @@
   "active": {
     "worker_a": "All repairs and narrow updatepriority fixture review complete; awaiting integratedCI",
     "worker_b": "6388 Ready;6385 allCIpassed andexplicitphysicalgate retained; review complete",
-    "worker_c": "6387/377d fullcurrentCI pending;23feature+31support,69featurecases unchanged"
+    "worker_c": "377d: all69feature+38support cases passed firstexecution, no file retry;QA851+1,format41/0,Analyze and12workflows passed; Windows/WPE/Apple remain"
   },
   "drafts": [
     {
@@ -248,16 +248,19 @@
     }
   ],
   "ready_ci_audit": {
-    "as_of": "2026-11-30 05:24:01 UTC",
-    "count": 55,
-    "all_success_or_expected_skip": 54,
+    "as_of": "2026-11-30 06:11:12 UTC",
+    "count": 56,
+    "all_success_or_expected_skip": 55,
     "no_workflows": [
       {
         "repo": "Otzaria/flutter-quill",
         "n": 1
       }
     ],
-    "deviations": []
+    "deviations": [],
+    "live_metadata_changes": [],
+    "missing": [],
+    "errors": []
   },
   "inventory": {
     "as_of": "2026-11-30 05:20:35 UTC",
@@ -342,10 +345,9 @@
     }
   },
   "next": [
-    "Verify6387/377d full currentCI, actual69feature+6update+30FindRef+2busy cases andformatter",
-    "Readfreshcomments/head beforeReady",
-    "Preserve seven explicit reviewholds",
-    "Final currentinventory+ReadyCI audit"
+    "Verify finalWindows/WPE/Apple on6387/377d; readfreshhead/comments andReady ifclear",
+    "Preserve seven explicit completedCI reviewholds",
+    "Finalliveinventory/CI confirmation andhandoff"
   ],
   "latest_targeted_ci": [
     {
@@ -1692,5 +1694,55 @@
     "incomplete": false,
     "returned": 97,
     "added": []
+  },
+  "final6387_partial": {
+    "head": "377d832bc2c94da0db89c20c023a617117478b65",
+    "as_of": "2026-11-30 06:14:20 UTC",
+    "feature": {
+      "passed": 59,
+      "total": 69,
+      "reader10": "pending active shard"
+    },
+    "support": {
+      "passed": 38,
+      "total": 38,
+      "busy": 2,
+      "findref": 30,
+      "update": 6,
+      "first_execution": true,
+      "no_file_retry": true,
+      "update_job": 141662078446,
+      "prior_failing_case_passed": "2026-11-30T06:11:03.142Z"
+    },
+    "qa": {
+      "passed": 851,
+      "skipped": 1,
+      "formatter_files": 41,
+      "formatter_changed": 0
+    },
+    "analyze": "passed"
+  },
+  "final6387_current": {
+    "head": "377d832bc2c94da0db89c20c023a617117478b65",
+    "as_of": "2026-11-30 06:16:41 UTC",
+    "feature": 69,
+    "support": 38,
+    "reader_job": 141662078499,
+    "reader_passed_at": "2026-11-30T06:10:22Z",
+    "first_execution": true,
+    "no_retry_in_all5shards_or_windows": true,
+    "workflow_attempt": 1,
+    "flutter_jobs": {
+      "success": 13,
+      "skipped": 2
+    },
+    "qa": {
+      "passed": 851,
+      "skipped": 1,
+      "formatter_files": 41,
+      "formatter_changed": 0
+    },
+    "analyze": "passed",
+    "full_platform_ci": "pending"
   }
 }
