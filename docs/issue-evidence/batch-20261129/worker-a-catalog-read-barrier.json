@@ -1,12 +1,12 @@
 {
   "issue": "shared CI regression",
   "pr": 6381,
-  "head": "a5767322968214b834f6066596054d13320d43da",
+  "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
   "base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
   "branch": "codex/ci-catalog-read-barrier-20261130",
   "path": "test/data_providers/books_cache_catalog_seed_test.dart",
   "oldBlob": "fe0bb57a4ff0777e92466f3210476d3a21023096",
-  "newBlob": "1b1760a7b3faec9235dfc0b064bf52218c92810a",
+  "newBlob": "0eb7a78bcf172816d13308b2be9af5035b938f97",
   "observed": {
     "pr": 6370,
     "head": "e2f4f8871e829a3ab70286c6f4d176fe92589df8",
@@ -36,7 +36,9 @@
     "formatter": false,
     "analyze": false,
     "reason": "exec-server transport disconnected and runtime unavailable",
-    "CI": "Draft + run-ci; results pending"
+    "CI": "Draft + run-ci; results pending",
+    "localExecution": false,
+    "finalHeadCi": "pending"
   },
   "overlap": {
     "source": "root full120-PR filename inventory",
@@ -44,7 +46,7 @@
     "actualNewMergeTree": false,
     "reason": "runtime unavailable"
   },
-  "next": "Observe actual Analyze and all9 file cases on the final head; preserve Draft until gates and required overlap validation are complete. Do not change Ready feature heads merely to adopt this support.",
+  "next": "Require actual general formatter, all 9 fixture cases and full CI on 9288 before Ready.",
   "ciFirstHead": {
     "sha": "a4b114f6b8ca2c2fb9d1e2ad78eeb1707fb0369b",
     "failedJobs": [
@@ -91,6 +93,42 @@
       "pr": 5740,
       "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
       "sourceReview": "Its UI-lint hunk changes preceding steps; Analyze insertion point remains. No actual merge-tree available."
-    }
+    },
+    "previousTargetedHead": "a5767322968214b834f6066596054d13320d43da",
+    "generalSupport": {
+      "head": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
+      "branch": "codex/ci-format-changed-dart-20261130",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        ".github/workflows/flutter_tests.yml"
+      ],
+      "blob": "abd6877eef65b13be9fde0a96585575072bfaa34",
+      "featureCode": false
+    },
+    "contract": {
+      "event": "pull_request",
+      "base": "validated event base SHA; fetched explicitly",
+      "selection": "NUL-separated git diff, ACMRT, temporary file; failed diff aborts",
+      "vendorExclusion": "packages/super_native_extensions/** (same policy as Reporting QA)",
+      "format": "dart format on ./-prefixed array entries with pinned Flutter 3.47.9",
+      "gate": "git --literal-pathspecs diff --exit-code",
+      "unchanged": [
+        "permissions",
+        "jobs",
+        "timeouts",
+        "assertions"
+      ],
+      "legacyFocusedGate": "Replaced, not retained or bypassed"
+    },
+    "review": "C: source review clean on 11d08; no Bash/Dart execution",
+    "actualFormatterFailure": {
+      "priorHead": "a5767322968214b834f6066596054d13320d43da",
+      "run": 46349291464,
+      "job": 141619807564,
+      "outcome": "failed, 1 file changed; exact Future.then signature diff",
+      "correction": "cf9f80687728b9fd3698b4e83d8ee4ccc14b29c2",
+      "correctedBlob": "0eb7a78bcf172816d13308b2be9af5035b938f97"
+    },
+    "finalHeadStatus": "pending"
   }
 }
