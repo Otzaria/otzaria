@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
 import 'package:otzaria/core/messages/window_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -396,17 +395,6 @@ List<AppContextMenuEntry> buildTabContextMenuEntries(
   entries.addAll([
     const AppContextMenuEntry.divider(),
     _buildTabsPlacementEntry(context),
-    AppContextMenuEntry(
-      label: context.settingsText('כרטיסיות פתוחות'),
-      // childrenBuilder + stream: הרשימה נבנית מחדש בכל שינוי במצב הכרטיסיות,
-      // כך שסגירת כרטיסייה דרך ה-X מסירה את שורתה והתפריט נשאר פתוח.
-      childrenBuilder: () => _openTabsMenuEntries(
-        context,
-        context.read<TabsBloc>().state.tabs,
-        onCloseTab,
-      ),
-      childrenRefreshStream: context.read<TabsBloc>().stream,
-    ),
     _buildMoveToWorkspaceMenuEntry(
       context,
       inSelection
@@ -493,37 +481,6 @@ AppContextMenuEntry _buildTabsPlacementEntry(BuildContext context) {
       ),
     ),
   );
-}
-
-List<AppContextMenuEntry> _openTabsMenuEntries(
-  BuildContext context,
-  List<OpenedTab> tabs,
-  void Function(OpenedTab tab) onCloseTab,
-) {
-  // ללא מיון — הרשימה משקפת את סדר הכרטיסיות בשורת הכרטיסיות.
-  return tabs.map((tab) {
-    return AppContextMenuEntry(
-      label: tab.title,
-      onTap: () {
-        final index = tabs.indexOf(tab);
-        context.read<TabsBloc>().add(SetCurrentTab(index));
-      },
-      trailing: Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: IconButton(
-          tooltip: context.settingsText('סגור'),
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-          icon: const Icon(FluentIcons.dismiss_24_regular, size: 14),
-          // סגירת הכרטיסייה מעדכנת את ה-TabsBloc; ה-childrenRefreshStream
-          // יבנה מחדש את הרשימה ושורת הכרטיסייה תיעלם.
-          onPressed: () => onCloseTab(tab),
-          splashRadius: 16,
-        ),
-      ),
-    );
-  }).toList();
 }
 
 /// בונה פריט תפריט להעברת [tabs] לשולחן עבודה אחר.
