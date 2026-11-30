@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-30 02:18:50 UTC",
+  "as_of": "2026-11-30 02:59:31 UTC",
   "rows": [
     {
       "number": 6348,
@@ -4536,6 +4536,64 @@
         "tool/tests/test_reporting_qa_changed_dart_files.py"
       ],
       "checked_at": "2026-11-30 02:15 UTC"
+    },
+    {
+      "number": 6377,
+      "title": "Update dependency zstandard_native to v1.5.6",
+      "head": "6238e7319e5ac18ec2b0f9067295c896db47d24b",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "pubspec.lock",
+        "pubspec.yaml"
+      ],
+      "checked_at": "2026-11-30 02:59:31 UTC"
+    },
+    {
+      "number": 6378,
+      "title": "פרי מגדים: הגירת טאבים וסימניות לפי זהות הפיצול ושמירת נתוני התאוששות (#4991)",
+      "head": "b28c59652e9eac812380fce309ac03c95e7da495",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        "docs/plugin-sdk/spec.json",
+        "lib/app_scope/external_activation_service.dart",
+        "lib/bookmarks/models/bookmark.dart",
+        "lib/bookmarks/utils/bookmark_from_tab.dart",
+        "lib/bookmarks/view/bookmark_screen.dart",
+        "lib/data/data_providers/sqlite_data_provider.dart",
+        "lib/data/repository/peri_megadim_location_registry.dart",
+        "lib/models/books.dart",
+        "lib/settings/engine/settings_repository.dart",
+        "lib/tabs/models/tab.dart",
+        "lib/tabs/models/text_tab.dart",
+        "lib/tabs/tabs_repository.dart",
+        "test/app_scope/external_activation_service_test.dart",
+        "test/data/repository/peri_megadim_location_registry_test.dart",
+        "test/find_ref/find_ref_personal_books_refresh_test.dart",
+        "test/installer/download_assistant_linux_workflow_test.dart",
+        "test/installer/download_assistant_macos_workflow_test.dart",
+        "test/installer/installer_scripts_test.dart",
+        "test/installer/release_packaging_test.dart",
+        "test/navigation/main_window_attached_book_reveal_test.dart",
+        "test/plugins/bridge/plugin_semantic_bridge_test.dart",
+        "test/plugins/storage/plugin_system_database_groups_test.dart",
+        "test/printing/printing_screen_export_profile_test.dart",
+        "test/release/android_release_workflow_test.dart",
+        "test/release/release_draft_workflow_test.dart",
+        "test/release/update_packages_workflow_test.dart",
+        "test/settings/engine/settings_repository_all_keys_test.dart",
+        "tool/perf_probe/run_installed_pdf_ios.py",
+        "tool/perf_probe/run_installed_plugin_android.py",
+        "tool/perf_probe/test_installed_pdf_ios.py",
+        "tool/perf_probe/test_installed_plugin_android.py",
+        "tool/signing/linux/sign_rpm.sh",
+        "tool/signing/providers/openpgp.py",
+        "tool/signing/scripts/new_macos_identity.sh",
+        "tool/signing/tests/test_openpgp_paths.py",
+        "tool/signing/tests/test_release_signing.py",
+        "tool/signing/tests/test_rpm_verification_status.py",
+        "tool/signing/tests/test_workflow_wiring.py"
+      ],
+      "checked_at": "2026-11-30 02:59:31 UTC"
     }
   ],
   "errors": [],
