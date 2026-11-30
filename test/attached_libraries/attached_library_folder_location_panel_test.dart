@@ -31,6 +31,15 @@ import '../test_helpers/memory_cache_provider.dart';
 final _oldPath = p.join(Directory.systemTemp.path, 'previous');
 final _newPath = p.join(Directory.systemTemp.path, 'selected');
 
+// SettingsActionTile.path inserts LRM characters after separators for BiDi.
+// Compare the complete path while retaining the LTR display contract.
+Finder _displayedFolderPath(String path) => find.byWidgetPredicate(
+  (widget) =>
+      widget is Text &&
+      widget.textDirection == TextDirection.ltr &&
+      widget.data?.replaceAll('\u200e', '') == path,
+);
+
 AttachedLibrary _library({
   AttachedLibraryMode mode = AttachedLibraryMode.link,
   String slug = 'first',
@@ -416,14 +425,16 @@ void main() {
         expect(selected.selection.libraries.last, same(originals.last));
         expect(selected.path, _newPath);
         expect(fixture.bloc.state.isBusy, isTrue);
-        expect(find.text(_oldPath), findsOneWidget);
+        expect(_displayedFolderPath(_oldPath), findsOneWidget);
+        expect(_displayedFolderPath(_newPath), findsNothing);
         fixture.repository.operation!.complete();
         await tester.pumpAndSettle();
         expect(fixture.bloc.state.isBusy, isFalse);
         expect(fixture.bloc.state.notice!.isError, isFalse);
         expect(fixture.bloc.state.notice!.attached, isNull);
         expect(find.text('Database folder location updated'), findsOneWidget);
-        expect(find.text(_newPath), findsOneWidget);
+        expect(_displayedFolderPath(_newPath), findsOneWidget);
+        expect(_displayedFolderPath(_oldPath), findsNothing);
         expect(fixture.repository.items, hasLength(2));
         for (var index = 0; index < originals.length; index++) {
           final updated = fixture.repository.items[index];
@@ -514,7 +525,8 @@ void main() {
           findsOneWidget,
         );
         expect(fixture.repository.folderPaths, [_oldPath]);
-        expect(find.text(_oldPath), findsOneWidget);
+        expect(_displayedFolderPath(_oldPath), findsOneWidget);
+        expect(_displayedFolderPath(_newPath), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
