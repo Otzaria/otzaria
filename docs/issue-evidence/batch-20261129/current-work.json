@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of": "2026-11-30 03:45:16 UTC",
+  "as_of": "2026-11-30 03:51:01 UTC",
   "purpose": "Compact current checkpoint. Full history is in recovery-ledger.json; no missing evidence is implied complete.",
   "root_ledger": {
     "branch": "codex/evidence-recovery-20261129-094923",
@@ -255,9 +255,9 @@
     {
       "repo": "Otzaria/otzaria",
       "number": 6381,
-      "head": "cee84307a27aae5114b6bb2ce8ec9edbb8f0a86d",
+      "head": "a5767322968214b834f6066596054d13320d43da",
       "url": "https://github.com/Otzaria/otzaria/pull/6381",
-      "status": "תיקון lint פורסם; השלמת כיסוי formatter ו־CI מלא",
+      "status": "Permanent formatter coverage pushed; actual current CI pending",
       "ci": {
         "as_of": "2026-11-30 03:43:13 UTC",
         "n": 6381,
@@ -997,7 +997,12 @@
     "unassigned_open_total": 104,
     "new_unpreflighted": [],
     "existing_dispositions_preserved": true,
-    "pending_preflight_known": []
+    "pending_preflight_known": [],
+    "current_unassigned": 103,
+    "unassigned_as_of": "2026-11-30 03:51:01 UTC",
+    "removed_since_previous": [
+      6194
+    ]
   },
   "runtime": {
     "as_of": "2026-11-30 03:16 UTC",
@@ -1029,19 +1034,7 @@
   ],
   "latest_targeted_ci": [
     {
-      "as_of": "2026-11-30 03:43:13 UTC",
-      "n": 6359,
-      "head": "8740d224bc040b208450a1ce86100a08bf205a21",
-      "draft": false,
-      "total": 15,
-      "counts": {
-        "skipped": 1,
-        "success": 14
-      },
-      "remaining": []
-    },
-    {
-      "as_of": "2026-11-30 03:43:13 UTC",
+      "as_of": "2026-11-30 03:47:40 UTC",
       "n": 6378,
       "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
       "draft": true,
@@ -1097,15 +1090,15 @@
       ]
     },
     {
-      "as_of": "2026-11-30 03:43:13 UTC",
+      "as_of": "2026-11-30 03:47:40 UTC",
       "n": 6380,
       "head": "4bf0a68d38183b833c0c1bb885d095a0aab75069",
       "draft": true,
       "total": 17,
       "counts": {
         "skipped": 1,
-        "success": 10,
-        "in_progress": 5,
+        "success": 12,
+        "in_progress": 3,
         "queued": 1
       },
       "remaining": [
@@ -1124,22 +1117,8 @@
           "attempt": 2
         },
         {
-          "id": 46346734439,
-          "name": "PDF file export (Windows and macOS)",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
           "id": 46346734424,
           "name": "Installed plugin resource scenario",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46346734418,
-          "name": "Performance probe tools",
           "status": "in_progress",
           "conclusion": null,
           "attempt": 2
@@ -1154,81 +1133,8 @@
       ]
     },
     {
-      "as_of": "2026-11-30 03:43:13 UTC",
-      "n": 6381,
-      "head": "cee84307a27aae5114b6bb2ce8ec9edbb8f0a86d",
-      "draft": true,
-      "total": 13,
-      "counts": {
-        "queued": 4,
-        "in_progress": 5,
-        "success": 4
-      },
-      "remaining": [
-        {
-          "id": 46348504051,
-          "name": "Signing Real Artifacts Smoke",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46348504042,
-          "name": "Signing Guard",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46348504009,
-          "name": "Performance probe tools",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46348503988,
-          "name": "Installed plugin resource scenario",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46348503963,
-          "name": "Flutter Tests",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46348503933,
-          "name": "Signing Native Smoke",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46348503910,
-          "name": "Installed plugin Android lifecycle and PDF runtime",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46348503883,
-          "name": "Installed plugin resource scenario (Linux WPE)",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46348503872,
-          "name": "Apple native smoke (WebView and installed PDF)",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        }
-      ]
+      "head": "a5767322968214b834f6066596054d13320d43da",
+      "status": "Current a576 head not yet audited by root"
     }
   ],
   "coverage": {
@@ -2065,7 +1971,7 @@
       "repo": "Otzaria/otzaria",
       "number": 6381,
       "title": "בדיקות: מחסום דטרמיניסטי לקריאת הקטלוג המשותפת",
-      "head": "cee84307a27aae5114b6bb2ce8ec9edbb8f0a86d",
+      "head": "a5767322968214b834f6066596054d13320d43da",
       "state": "open",
       "draft": true,
       "merged": false,
@@ -2240,12 +2146,14 @@
     "source_branch": "codex/wip-2737-mishnah-recovery-20261130",
     "exact_catalog_blob_prefix": "49e92ccd",
     "new_implementation_commit_prefix": "9c1a3c0f",
-    "review": "B storage review clean; remaining source inprogress"
+    "review": "B storage review clean; remaining source inprogress",
+    "latest_wip": "25af88b3d23a22ca0a23c38f3fb48211ea8810ee",
+    "status": "Exact2corefiles restored; new implementation service/provider+2load paths persisted incrementally; UI/regressions inprogress"
   },
   "additional_ready_6359": {
     "head": "8740d224bc040b208450a1ce86100a08bf205a21",
     "root_verified_at": "2026-11-30 03:43:13 UTC",
-    "attribution": "Ready observed; worker B final attribution/evidence pending",
+    "attribution": "External Ready transition occurred before worker B final read; neither root nor B claims transition",
     "workflows": {
       "success": 14,
       "skipped": 1
@@ -2257,7 +2165,16 @@
       "macos_job": 141586025631,
       "macos_completed": "2026-11-30T03:16:13Z"
     },
-    "qa": "Existing UI evidence for exact8740 already completed; current Apple and full CI now passed"
+    "qa": "Existing UI evidence for exact8740 already completed; current Apple and full CI now passed",
+    "checks": {
+      "success": 59,
+      "skipped": 5,
+      "total": 64
+    },
+    "qa_comments": [
+      7264522218
+    ],
+    "native_logs": "Worker B verified actual scenario completion and status passed in macOS/iOS logs"
   },
   "remaining_6158": {
     "issue": 6158,
