@@ -123,11 +123,7 @@ dependencies:
   otzaria_report_contract:
     path: packages/otzaria_report_contract
   # תצוגת צורת הדף (lib/tzurat_hadaf). עדיין לא מחוברת לשום מסך.
-  # TODO: לעבור ל-^0.1.0 מ-pub.dev אחרי הפרסום הראשון.
-  tzurat_hadaf:
-    git:
-      url: https://github.com/Otzaria/tzurat_hadaf
-      ref: 2c4356d6828d856102bbe44f214c8938379ae478
+  tzurat_hadaf: ^0.1.0
   seforim_library_updater:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
