@@ -1,5 +1,5 @@
 {
-  "recordedAt": "2026-11-30T04:42:44Z",
+  "recordedAt": "2026-11-30T04:53:00Z",
   "engine_6351": {
     "issue": 6351,
     "repository": "Otzaria/otzaria_search_engine",
@@ -404,28 +404,14 @@
     }
   },
   "nextCandidate": {
-    "issue": 6014,
-    "status": "wip_source_and_regressions_backed_up_peer_review_in_progress",
-    "repository": "Otzaria/Otzaria_Offline_update",
-    "base": "057cce8a04295346b59cc0fbe834a1d65eed1fcc",
-    "head": "661396860ff710a14c2b7f80eddc03583a8508be",
-    "branch": "codex/wip-6014-explicit-synchronization",
-    "ownership": {
-      "login": "yom-chadash",
-      "claimedBy": "worker_a",
-      "claimedAt": "2026-11-30T04:21:24Z",
-      "before": "open and unassigned",
-      "coverage": "0 open updater PRs; org-wide numeric 6014 open PR search returned 0"
-    },
-    "preparedCases": 43,
-    "executedCases": 0,
-    "evidence": "worker-a-6014-updater-sync.json",
-    "scope": "Refs6014; selected downloads, same-machine restart continuation, existing outbox only"
+    "issue": 1692,
+    "status": "fresh_open_unassigned_but_original_contributor_context_preserved",
+    "scope": "wholeWord/carriedInQuery transitions only; no implementation yet"
   },
   "currentPriority": [
-    "Finish remaining platform gates on6381/9288 and6378/b153",
-    "Complete6014 peer reviews and preserve exact local verification requirement",
-    "6351 remains403/runtime blocked; no publication bypass"
+    "Updater358 final-head CI; local AGENTS §3 gate remains open",
+    "6378/6381 remaining platform gates",
+    "1692 bounded ownership/coverage/source preflight"
   ],
   "ci_format_support": {
     "head": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
@@ -437,5 +423,115 @@
     "blob": "abd6877eef65b13be9fde0a96585575072bfaa34",
     "featureCode": false,
     "actual": "Passed on exact CI trees:17/0 for6381 and26/0 for6378; API tree identity only"
+  },
+  "active_6014": {
+    "issue": "Otzaria/otzaria#6014",
+    "recordedAt": "2026-11-30T04:51:00Z",
+    "repository": "Otzaria/Otzaria_Offline_update",
+    "base": "057cce8a04295346b59cc0fbe834a1d65eed1fcc",
+    "status": "draft_published_ci_queued_local_gate_open",
+    "ownership": {
+      "login": "yom-chadash",
+      "claimedBy": "worker_a",
+      "claimedAt": "2026-11-30T04:21:24Z",
+      "before": "open and unassigned",
+      "coverage": "0 open updater PRs; org-wide numeric 6014 open PR search returned 0"
+    },
+    "scope": {
+      "reference": "Refs Otzaria/otzaria#6014",
+      "included": [
+        "Explicit Home action for the already selected update components",
+        "Smart-search ask can be accepted for this action, while never remains unchanged",
+        "Upload only reports already in the outbox, preserving allowlists and attachment policies",
+        "Keep launcher-first restart continuation and actual cancellation"
+      ],
+      "excluded": [
+        "Automatic report collection or new feedback consent",
+        "Telephone subrequest",
+        "Unreproduced personal-book navigation bug",
+        "Changes to download selections or persistent smart-search policy"
+      ]
+    },
+    "sourceFindings": {
+      "reportPrompt": "uploadAllReports asks only when outboxCount > ErrorReportsController.batchSize",
+      "cancellation": "AppSession.stopReports currently sets a flag; AppShell does not forward it to uploadAllReports. ErrorReportsController.stop owns the actual ReportUploadCancellation.",
+      "continuation": "AfterLauncherUpdateStore uses a ten-minute then/at token; a new combined action must preserve launcher-first behavior and scope its additional upload intent."
+    },
+    "reviews": {
+      "reportBoundary": {
+        "agent": "worker_c",
+        "scope": "Upload/outbox consent, allowlist, rate windows and cancellation",
+        "result": "Only large-batch upload confirmation; concrete cancellation forwarding gap; no actual collection or upload performed"
+      },
+      "production": {
+        "head": "f5244ebdf8e553cefe587e094054367c89c62b77",
+        "worker_b": "Store, restart orchestration and cancellation source clean",
+        "worker_c": "Upload/cancel/default confirmation boundary source clean",
+        "limit": "Static only; tests and small post-review refinements under review"
+      },
+      "tests": {
+        "head": "661396860ff710a14c2b7f80eddc03583a8508be",
+        "worker_b": "11 store + 14 orchestration + existing enum additional case: clean static review",
+        "worker_c": "5 upload + 12 Home: clean after nested finally cleanup; final cleanup c6cb09c7 reviewed",
+        "limit": "No execution, formatter or rendering claimed by reviewers"
+      },
+      "cleanup": {
+        "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+        "path": "launcher_app/test/error_reports_test.dart",
+        "result": "worker_c clean: all five controllers dispose even if hide/unmount/pump/join throws; assertions/timeouts unchanged"
+      }
+    },
+    "validation": {
+      "localRuntimeAvailable": false,
+      "localExecuted": false,
+      "repoInstructions": "AGENTS.md §3 requires local format/analyze and focused tests and explicitly does not defer these to CI. The source and meaningful regressions will be prepared and reviewed; this requirement remains an explicit execution gap.",
+      "toolchain": "Updater CI pins Flutter 3.47.2; main application Flutter 3.47.9 cannot be attributed to this repository.",
+      "performed": "Source inspection only; no downloads, collection, sending, installations or execution.",
+      "publicationDecision": "Task authorization permits Draft publication for existing CI; AGENTS §3 local execution requirement remains explicit and open, not replaced or bypassed. No workflow, hooks or toolchain changes."
+    },
+    "next": [
+      "Read actual CI jobs/logs on exact head and diagnose any concrete failure",
+      "Complete AGENTS §3 local Flutter 3.47.2 formatting/analyze/focused tests when runtime is available",
+      "Keep Draft pending local requirement and all CI/QA gates"
+    ],
+    "branch": "codex/wip-6014-explicit-synchronization",
+    "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+    "files": [
+      "launcher_app/lib/src/services/after_launcher_update_store.dart",
+      "launcher_app/lib/src/shell/session_prompts.dart",
+      "launcher_app/lib/src/screens/reports_upload_flow.dart",
+      "launcher_app/lib/src/screens/app_shell.dart",
+      "launcher_app/lib/src/shell/app_session.dart",
+      "launcher_app/lib/src/screens/home/home_view_model.dart",
+      "launcher_app/lib/src/screens/home/home_page.dart",
+      "launcher_app/lib/src/shell/shell_keys.dart",
+      "otzaria_l10n/lib/src/app_strings.dart",
+      "otzaria_l10n/lib/src/strings_he.dart",
+      "otzaria_l10n/lib/src/strings_en.dart",
+      "launcher_app/test/after_launcher_sync_store_test.dart",
+      "launcher_app/test/app_session_test.dart",
+      "launcher_app/test/error_reports_test.dart",
+      "launcher_app/test/home_synchronize_all_test.dart"
+    ],
+    "tests": {
+      "preparedTotal": 43,
+      "executed": 0,
+      "breakdown": {
+        "continuationStore": 11,
+        "appSessionNewCases": 14,
+        "existingEnumLoopAdditionalCase": 1,
+        "uploadFlow": 5,
+        "homeUi": 12
+      }
+    },
+    "pr": {
+      "number": 358,
+      "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
+      "draft": true,
+      "mergeable": true,
+      "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+      "ciRun": 46355753948,
+      "ciStatus": "queued"
+    }
   }
 }
