@@ -65,93 +65,110 @@ void main() {
     await Settings.init(cacheProvider: MemorySettingsCache());
   });
 
-  test('capture freezes PDF position and sends no path, search or tab state', () {
-    final text = _own(
-      TextBookTab(book: _text(), index: 9, searchText: 'private query'),
-    );
-    final pdf = _own(
-      PdfBookTab(
-        book: PdfBook(id: 8, title: 'דפוס', path: '/private/root/book.pdf'),
-        pageNumber: 12,
-      ),
-    );
-    final tabs = <OpenedTab>[text, pdf];
-    final capture = captureSharedWorkspace(
-      name: 'מקורות',
-      tabs: tabs,
-      activeTabIndex: 1,
-    );
-    pdf.pageNumber = 30;
-    tabs.clear();
-    final link = capture.link!;
-    final wire = utf8.decode(
-      base64Url.decode(link.toUri().queryParameters['data']!),
-    );
-    expect(link.books.map((book) => book.position), [9, 12]);
-    expect(link.activeIndex, 1);
-    expect(capture.excludedCount, 0);
-    expect(wire, isNot(contains('/private')));
-    expect(wire, isNot(contains('private query')));
-    expect(wire, isNot(contains('TextBookTab')));
-    expect(wire, isNot(contains('path')));
-  });
+  test(
+    'capture freezes PDF position and sends no path, search or tab state',
+    () {
+      final text = _own(
+        TextBookTab(book: _text(), index: 9, searchText: 'private query'),
+      );
+      final pdf = _own(
+        PdfBookTab(
+          book: PdfBook(id: 8, title: 'דפוס', path: '/private/root/book.pdf'),
+          pageNumber: 12,
+        ),
+      );
+      final tabs = <OpenedTab>[text, pdf];
+      final capture = captureSharedWorkspace(
+        name: 'מקורות',
+        tabs: tabs,
+        activeTabIndex: 1,
+      );
+      pdf.pageNumber = 30;
+      tabs.clear();
+      final link = capture.link!;
+      final wire = utf8.decode(
+        base64Url.decode(link.toUri().queryParameters['data']!),
+      );
+      expect(link.books.map((book) => book.position), [9, 12]);
+      expect(link.activeIndex, 1);
+      expect(capture.excludedCount, 0);
+      expect(wire, isNot(contains('/private')));
+      expect(wire, isNot(contains('private query')));
+      expect(wire, isNot(contains('TextBookTab')));
+      expect(wire, isNot(contains('path')));
+    },
+  );
 
-  test('split leaves keep order and remap the active pane to its reference', () {
-    final right = TextBookTab(book: _text(), index: 5);
-    final left = PdfBookTab(
-      book: PdfBook(id: 8, title: 'דפוס', path: '/local/file.pdf'),
-      pageNumber: 2,
-    );
-    final split = _own(CombinedTab(rightTab: right, leftTab: left));
-    final capture = captureSharedWorkspace(
-      name: 'משולב',
-      tabs: [split],
-      activeTabIndex: 0,
-      activePane: kLeftPaneSide,
-    );
-    expect(capture.link!.books.map((book) => book.id), [7, 8]);
-    expect(capture.link!.activeIndex, 1);
-  });
+  test(
+    'split leaves keep order and remap the active pane to its reference',
+    () {
+      final right = TextBookTab(book: _text(), index: 5);
+      final left = PdfBookTab(
+        book: PdfBook(id: 8, title: 'דפוס', path: '/local/file.pdf'),
+        pageNumber: 2,
+      );
+      final split = _own(CombinedTab(rightTab: right, leftTab: left));
+      final capture = captureSharedWorkspace(
+        name: 'משולב',
+        tabs: [split],
+        activeTabIndex: 0,
+        activePane: kLeftPaneSide,
+      );
+      expect(capture.link!.books.map((book) => book.id), [7, 8]);
+      expect(capture.link!.activeIndex, 1);
+    },
+  );
 
-  test('unsupported tabs are counted and do not leak their serialized data', () {
-    final tabs = <OpenedTab>[
-      _own(TextBookTab(book: _text(source: BookSource.user), index: 0)),
-      _own(
-        TextBookTab(book: _text(source: BookSource.attached('private')), index: 0),
-      ),
-      _own(TextBookTab(book: _text(filePath: '/private.txt'), index: 0)),
-      _own(TextBookTab(book: _text(versionTitle: 'private edition'), index: 0)),
-      _own(TextBookTab(book: _text(externalLibraryId: 'foreign'), index: 0)),
-      _own(_OtherTab()),
-      _own(TextBookTab(book: _text(id: 9, title: 'שמות'), index: 2)),
-    ];
-    final capture = captureSharedWorkspace(
-      name: 'מקורות',
-      tabs: tabs,
-      activeTabIndex: 6,
-    );
-    expect(capture.excludedCount, 6);
-    expect(capture.link!.books.single.id, 9);
-    expect(capture.link!.activeIndex, 0);
-  });
+  test(
+    'unsupported tabs are counted and do not leak their serialized data',
+    () {
+      final tabs = <OpenedTab>[
+        _own(TextBookTab(book: _text(source: BookSource.user), index: 0)),
+        _own(
+          TextBookTab(
+            book: _text(source: BookSource.attached('private')),
+            index: 0,
+          ),
+        ),
+        _own(TextBookTab(book: _text(filePath: '/private.txt'), index: 0)),
+        _own(
+          TextBookTab(book: _text(versionTitle: 'private edition'), index: 0),
+        ),
+        _own(TextBookTab(book: _text(externalLibraryId: 'foreign'), index: 0)),
+        _own(_OtherTab()),
+        _own(TextBookTab(book: _text(id: 9, title: 'שמות'), index: 2)),
+      ];
+      final capture = captureSharedWorkspace(
+        name: 'מקורות',
+        tabs: tabs,
+        activeTabIndex: 6,
+      );
+      expect(capture.excludedCount, 6);
+      expect(capture.link!.books.single.id, 9);
+      expect(capture.link!.activeIndex, 0);
+    },
+  );
 
-  test('an unsupported active pane selects the nearest preceding reference', () {
-    final split = _own(
-      CombinedTab(
-        rightTab: TextBookTab(book: _text(), index: 1),
-        leftTab: _OtherTab(),
-      ),
-    );
-    final capture = captureSharedWorkspace(
-      name: 'חלקי',
-      tabs: [split],
-      activeTabIndex: 0,
-      activePane: kLeftPaneSide,
-    );
-    expect(capture.excludedCount, 1);
-    expect(capture.link!.activeIndex, 0);
-    expect(capture.link!.books.single.position, 1);
-  });
+  test(
+    'an unsupported active pane selects the nearest preceding reference',
+    () {
+      final split = _own(
+        CombinedTab(
+          rightTab: TextBookTab(book: _text(), index: 1),
+          leftTab: _OtherTab(),
+        ),
+      );
+      final capture = captureSharedWorkspace(
+        name: 'חלקי',
+        tabs: [split],
+        activeTabIndex: 0,
+        activePane: kLeftPaneSide,
+      );
+      expect(capture.excludedCount, 1);
+      expect(capture.link!.activeIndex, 0);
+      expect(capture.link!.books.single.position, 1);
+    },
+  );
 
   test('an empty or wholly unsupported workspace has no shareable link', () {
     expect(
@@ -181,16 +198,19 @@ void main() {
     expect(_catalog([_text(title: 'כותרת אחרת')]).resolve(_reference), isNull);
   });
 
-  test('ambiguous identity, alternate text and external catalogs are rejected', () {
-    for (final books in [
-      [_text(), _text()],
-      [_text(versionTitle: 'other')],
-      [_text(filePath: '/private.txt')],
-      [_text(externalLibraryId: 'foreign')],
-    ]) {
-      expect(_catalog(books).resolve(_reference), isNull);
-    }
-  });
+  test(
+    'ambiguous identity, alternate text and external catalogs are rejected',
+    () {
+      for (final books in [
+        [_text(), _text()],
+        [_text(versionTitle: 'other')],
+        [_text(filePath: '/private.txt')],
+        [_text(externalLibraryId: 'foreign')],
+      ]) {
+        expect(_catalog(books).resolve(_reference), isNull);
+      }
+    },
+  );
 
   test('PDF and text with the same ID and title remain distinct', () {
     final text = _text();
@@ -207,14 +227,21 @@ void main() {
     expect(_catalog([pdf]).resolve(_reference), isNull);
   });
 
-  test('two repeated references own independent tabs and history identities', () {
-    final book = _text();
-    final first = _own(createSharedWorkspaceTab(_reference, book) as TextBookTab);
-    final second = _own(createSharedWorkspaceTab(_reference, book) as TextBookTab);
-    expect(identical(first, second), isFalse);
-    expect(first.historySlot, isNot(second.historySlot));
-    expect(identical(first.lines, second.lines), isFalse);
-    expect(first.index, 4);
-    expect(second.index, 4);
-  });
+  test(
+    'two repeated references own independent tabs and history identities',
+    () {
+      final book = _text();
+      final first = _own(
+        createSharedWorkspaceTab(_reference, book) as TextBookTab,
+      );
+      final second = _own(
+        createSharedWorkspaceTab(_reference, book) as TextBookTab,
+      );
+      expect(identical(first, second), isFalse);
+      expect(first.historySlot, isNot(second.historySlot));
+      expect(identical(first.lines, second.lines), isFalse);
+      expect(first.index, 4);
+      expect(second.index, 4);
+    },
+  );
 }

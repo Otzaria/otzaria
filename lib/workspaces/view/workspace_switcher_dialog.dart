@@ -375,7 +375,9 @@ class _WorkspaceSwitcherDialogState extends State<WorkspaceSwitcherDialog> {
       capture = captureSharedWorkspace(
         name: workspace.name,
         tabs: state.tabsOf(workspace, live.tabs),
-        activeTabIndex: active ? live.currentTabIndex : workspace.activeTabIndex,
+        activeTabIndex: active
+            ? live.currentTabIndex
+            : workspace.activeTabIndex,
         activePane: active ? live.activePaneSide : workspace.activePane,
       );
     } on ArgumentError {

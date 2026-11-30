@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +34,7 @@ import '../support/golden_fonts.dart';
 
 const _importKey = ValueKey('import-shared-workspace');
 const _copyKey = ValueKey('copy-shared-workspace-link');
+const _visualKey = ValueKey('shared-workspace-dialog-visual');
 const _text = SharedWorkspaceBook(
   kind: SharedWorkspaceBookKind.text,
   id: 7,
@@ -178,24 +183,28 @@ class _Harness {
         value: bloc,
         child: SettingsTextScope(
           language: language,
-          child: MaterialApp(
-            navigatorKey: keys.navigator,
-            theme: AppThemeData.light(
-              AppThemeData.createColorScheme(seed, brightness),
-              compactMenuMode: false,
-              variant: AppThemeVariant.ofSeed(seed),
-            ),
-            builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(scale)),
-              child: child!,
-            ),
-            home: Scaffold(
-              body: Builder(
-                builder: (value) {
-                  context = value;
-                  return const SizedBox.expand();
-                },
+          child: RepaintBoundary(
+            key: _visualKey,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              navigatorKey: keys.navigator,
+              theme: AppThemeData.light(
+                AppThemeData.createColorScheme(seed, brightness),
+                compactMenuMode: false,
+                variant: AppThemeVariant.ofSeed(seed),
+              ),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: Builder(
+                  builder: (value) {
+                    context = value;
+                    return const SizedBox.expand();
+                  },
+                ),
               ),
             ),
           ),
@@ -213,6 +222,45 @@ class _Harness {
   Future<void> openExport(SharedWorkspaceCapture? capture) async {
     routes.add(showSharedWorkspaceExport(context, capture: capture));
     await tester.pumpAndSettle();
+  }
+
+  Future<void> captureVisual(String scene) async {
+    final output = Platform.environment['SHARED_WORKSPACE_QA_OUTPUT_DIR'];
+    if (output == null) return;
+    await tester.pumpAndSettle();
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(_visualKey),
+    );
+    await tester.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: 1);
+      try {
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        expect(data, isNotNull);
+        final bytes = data!.buffer.asUint8List(
+          data.offsetInBytes,
+          data.lengthInBytes,
+        );
+        expect(bytes.length, lessThanOrEqualTo(384 * 1024));
+        await Directory(output).create(recursive: true);
+        await File('$output/$scene.png').writeAsBytes(bytes);
+        await File('$output/$scene.json').writeAsString(
+          jsonEncode({
+            'renderer': 'Flutter widget test',
+            'commit': Platform.environment['SHARED_WORKSPACE_QA_COMMIT'],
+            'scene': scene,
+            'width': image.width,
+            'height': image.height,
+            'pixelRatio': 1,
+            'nativeManualRun': false,
+            'description':
+                'New workspace export and import flows on the same commit',
+          }),
+        );
+      } finally {
+        image.dispose();
+      }
+    });
+    expect(tester.takeException(), isNull);
   }
 
   Future<void> close() async {
@@ -281,6 +329,7 @@ void main() {
         expect(find.text('עמוד 3'), findsOneWidget);
         expect(find.text('לא נמצא בספרייה המותקנת'), findsOneWidget);
         expect(harness.repository.writes, 0);
+        await harness.captureVisual('shared-workspace-he-import-wide');
         await tester.tap(find.byKey(_importKey));
         await tester.pumpAndSettle();
         expect(find.byType(SharedWorkspaceImportDialog), findsNothing);
@@ -456,6 +505,7 @@ void main() {
         },
       );
       await harness.openExport(capture);
+      await harness.captureVisual('shared-workspace-he-export-wide');
       await source.lines.jumpToLine(18);
       sourceTabs[0] = replacement;
       expect(source.index, 18);
@@ -581,6 +631,11 @@ void main() {
             ),
             findsOneWidget,
           );
+          if (theme == 'light') {
+            await harness.captureVisual(
+              'shared-workspace-${language.code}-export-compact',
+            );
+          }
           harness.keys.navigator.currentState!.pop();
           await tester.pumpAndSettle();
           await harness.openImport();
@@ -600,6 +655,11 @@ void main() {
             findsOneWidget,
           );
           expect(harness.repository.writes, 0);
+          if (theme == 'light') {
+            await harness.captureVisual(
+              'shared-workspace-${language.code}-import-compact',
+            );
+          }
           expect(tester.takeException(), isNull);
         },
       );
