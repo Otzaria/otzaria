@@ -1,0 +1,47 @@
+diff --git a/test/reports/link_suggestion_report_dialog_test.dart b/test/reports/link_suggestion_report_dialog_test.dart
+index 0f20a02..d6f4212 100644
+--- a/test/reports/link_suggestion_report_dialog_test.dart
++++ b/test/reports/link_suggestion_report_dialog_test.dart
+@@ -329,7 +329,11 @@ Future<void> _loadVisualFonts() async {
+   await material.load();
+ }
+ 
+-Future<void> _captureVisual(WidgetTester tester, String name) async {
++Future<void> _captureVisual(
++  WidgetTester tester,
++  String name, {
++  String baseline = 'Existing ordinary report flow on the same commit',
++}) async {
+   await tester.pumpAndSettle();
+   final boundary = tester.renderObject<RenderRepaintBoundary>(
+     find.byKey(_visualBoundaryKey),
+@@ -358,7 +362,7 @@ Future<void> _captureVisual(WidgetTester tester, String name) async {
+           'height': image.height,
+           'pixelRatio': 1,
+           'nativeManualRun': false,
+-          'baseline': 'Existing ordinary report flow on the same commit',
++          'baseline': baseline,
+           'uiFont': 'Roboto with Rubik fallback, as in reporting_visual_qa',
+         }),
+       );
+@@ -848,6 +852,12 @@ void main() {
+                 'The selected quotation must remain readable in ${theme.name}.',
+           );
+ 
++          await _captureVisual(
++            tester,
++            'link-proposal-$language-selected-quote-${theme.name}',
++            baseline: 'Selected quotation in the proposed-link form on the same production commit',
++          );
++
+           final clearSelection = find.descendant(
+             of: _action(language == 'he' ? 'נקה סימון' : 'Clear selection'),
+             matching: find.byType(TextButton),
+@@ -871,6 +881,7 @@ void main() {
+         language: language,
+         seed: theme.seed,
+         brightness: theme.brightness,
++        renderEvidence: true,
+       );
+     }
+   }

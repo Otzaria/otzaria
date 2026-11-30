@@ -1,0 +1,46 @@
+{
+  "at_utc": "2026-11-30T02:37:18.066094+00:00",
+  "worker": "worker_b",
+  "prs": {
+    "6359": {
+      "head": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "state": "Draft after external color contrast change",
+      "local_exact_head": {
+        "ui_cases": 19,
+        "result": "pass"
+      },
+      "capture_only_instrumented_cases": 6,
+      "visuals": "6359-8740/validation.json",
+      "gate": "7264522218: UI evidence now concrete; final current-head CI still pending. Historical fbe Ready does not certify 8740."
+    },
+    "6368": {
+      "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
+      "state": "Draft",
+      "parent_support": "353f735094d199585ca7b37e251bcbeb161dc7d9",
+      "delta": "Two canonical Python diagnostic blobs only; no product or timeout change.",
+      "previous_ios": "Build/install and Simulator PID 37836 succeeded; VM Service never arrived before unchanged 2100 s timeout. Root cause remains unproven.",
+      "scope_hold": "7264540107"
+    },
+    "6373": {
+      "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+      "state": "Draft pending platform completion",
+      "feature_ci": "6373/feature-cases.json",
+      "local_cases": 621,
+      "feature_cases": 63
+    }
+  },
+  "active_issue": {
+    "number": 3195,
+    "claim_utc": "2026-11-30T01:46:27Z",
+    "assignee": "yom-chadash",
+    "wip_patch": "3195/reader-copy-selection-wip.patch",
+    "base": "8bc0f1c5c7529a9cb1553c42079771219dc222d7",
+    "status": "Source and three fixtures drafted. A source review of copy service/readers clean; C bridge review requested. No local analyze/format/test claimed yet. Spec and true reader-selection integration tests remain."
+  },
+  "next_queue": {
+    "4451": "Fresh ownership and semantic coverage check after 3195.",
+    "3433": "Same-account assignment is not established as ours; not actionable without own claim evidence.",
+    "6046": "Externally covered by 6374; do not duplicate."
+  },
+  "runtime": "A owns the single heavy compiler slot. Shared SDK/cache remain unchanged."
+}

@@ -1,0 +1,28 @@
+No Visual Studio installation found with the requested Microsoft.VisualStudio.Component.VC.Tools.x86.x64 component.
+
+00:00 +0: loading /workspace/scratch/dae21e8d5432/worker-b-6359/test/reports/link_suggestion_report_dialog_test.dart
+00:00 +0: the suggestion form fits 360px at 1.3 scale: he/light
+💾 DatabaseLibraryProvider initialized
+✅ Initialized provider: מסד נתונים
+📁 FileSystemLibraryProvider initialized
+✅ Initialized provider: קבצים
+📚 LibraryProviderManager initialized with 2 providers
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:03 +1: the suggestion form fits 360px at 1.3 scale: he/dark
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:04 +2: the suggestion form fits 360px at 1.3 scale: he/white
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:06 +3: the suggestion form fits 360px at 1.3 scale: en/light
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:08 +4: the suggestion form fits 360px at 1.3 scale: en/dark
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:09 +5: the suggestion form fits 360px at 1.3 scale: en/white
+Shell: Error reading library version from schema_meta: SqliteException(1): while preparing statement, no such table: schema_meta, SQL logic error (code 1)
+Shell:   Causing statement: SELECT value FROM schema_meta WHERE key = ? LIMIT 1
+00:11 +6: (tearDownAll)
+00:11 +6: All tests passed!

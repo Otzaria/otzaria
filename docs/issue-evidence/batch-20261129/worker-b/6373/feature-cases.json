@@ -1,0 +1,99 @@
+{
+  "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+  "run_id": 46336009218,
+  "run_attempt": 2,
+  "total": 63,
+  "jobs": [
+    {
+      "job_id": 141577028321,
+      "lines": [
+        "2026-11-30T01:56:21.6218729Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: preview shows unavailable books and only explicit import adds a workspace",
+        "2026-11-30T01:56:21.7697925Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: catalog replacement refreshes the preview and needs a second explicit click",
+        "2026-11-30T01:56:21.8751215Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: catalog errors can be retried without importing automatically",
+        "2026-11-30T01:56:22.0163764Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: write failure keeps the dialog and retry does not switch the active workspace",
+        "2026-11-30T01:56:22.0603483Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: late catalog completion after dismissal does not update or import",
+        "2026-11-30T01:56:22.1729028Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: saving prevents duplicate confirmation, escape and barrier dismissal",
+        "2026-11-30T01:56:22.2830114Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: copy uses the captured values after the source tab changes",
+        "2026-11-30T01:56:22.3269251Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: unsupported content cannot be copied and the exclusion count is visible",
+        "2026-11-30T01:56:22.3970095Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: oversized encoded links keep copy disabled",
+        "2026-11-30T01:56:22.4728827Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: copy errors stay in the captured window and remain retryable",
+        "2026-11-30T01:56:22.5868578Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: share dialogs fit 360px at 1.3 scale: he/light",
+        "2026-11-30T01:56:22.6598960Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: share dialogs fit 360px at 1.3 scale: he/dark",
+        "2026-11-30T01:56:22.7589940Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: share dialogs fit 360px at 1.3 scale: he/white",
+        "2026-11-30T01:56:22.8340722Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: share dialogs fit 360px at 1.3 scale: en/light",
+        "2026-11-30T01:56:22.9058753Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: share dialogs fit 360px at 1.3 scale: en/dark",
+        "2026-11-30T01:56:22.9758842Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_dialog_test.dart: share dialogs fit 360px at 1.3 scale: en/white"
+      ]
+    },
+    {
+      "job_id": 141577028337,
+      "lines": [
+        "2026-11-30T01:55:22.7455089Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: round trip preserves Unicode, order, kinds and physical positions",
+        "2026-11-30T01:55:22.7499730Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: router returns a preview action and keeps existing book routes",
+        "2026-11-30T01:55:22.7517331Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects unknown version without partial decoding",
+        "2026-11-30T01:55:22.7539424Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects non-integer version without partial decoding",
+        "2026-11-30T01:55:22.7556807Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects empty name without partial decoding",
+        "2026-11-30T01:55:22.7573187Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects oversized name without partial decoding",
+        "2026-11-30T01:55:22.7589088Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects unknown root state without partial decoding",
+        "2026-11-30T01:55:22.7606810Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects empty books without partial decoding",
+        "2026-11-30T01:55:22.7622051Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects out-of-range selection without partial decoding",
+        "2026-11-30T01:55:22.7638871Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects negative selection without partial decoding",
+        "2026-11-30T01:55:22.7655434Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects non-integer selection without partial decoding",
+        "2026-11-30T01:55:22.7685633Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects too many references without partial decoding",
+        "2026-11-30T01:55:22.7709185Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects book local path",
+        "2026-11-30T01:55:22.7724294Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects book foreign source",
+        "2026-11-30T01:55:22.7740740Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects book unknown kind",
+        "2026-11-30T01:55:22.7757556Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects book negative id",
+        "2026-11-30T01:55:22.7770574Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects book non-integer id",
+        "2026-11-30T01:55:22.7786163Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects book negative source line",
+        "2026-11-30T01:55:22.7799483Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects book oversized position",
+        "2026-11-30T01:55:22.7812360Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects book empty title",
+        "2026-11-30T01:55:22.7828978Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects book oversized title",
+        "2026-11-30T01:55:22.7845560Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: PDF page zero is invalid while source line zero is valid",
+        "2026-11-30T01:55:22.7872717Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects malformed data, invalid UTF-8 and excessive input before use",
+        "2026-11-30T01:55:22.7897747Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: rejects extra or duplicate query fields, fragments and authority",
+        "2026-11-30T01:55:22.7922652Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: copies the input list and preserves repeated references",
+        "2026-11-30T01:55:22.7961692Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_link_test.dart: encoded size is enforced without silently truncating the workspace"
+      ]
+    },
+    {
+      "job_id": 141577028351,
+      "lines": [
+        "2026-11-30T01:55:46.0598103Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_capture_test.dart: capture freezes PDF position and sends no path, search or tab state",
+        "2026-11-30T01:55:46.0617504Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_capture_test.dart: split leaves keep order and remap the active pane to its reference",
+        "2026-11-30T01:55:46.0651343Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_capture_test.dart: unsupported tabs are counted and do not leak their serialized data",
+        "2026-11-30T01:55:46.0668485Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_capture_test.dart: an unsupported active pane selects the nearest preceding reference",
+        "2026-11-30T01:55:46.0701777Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_capture_test.dart: an empty or wholly unsupported workspace has no shareable link",
+        "2026-11-30T01:55:46.0726020Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_capture_test.dart: catalog resolution requires the entire official identity",
+        "2026-11-30T01:55:46.0750706Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_capture_test.dart: ambiguous identity, alternate text and external catalogs are rejected",
+        "2026-11-30T01:55:46.0764045Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_capture_test.dart: PDF and text with the same ID and title remain distinct",
+        "2026-11-30T01:55:46.0787970Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_capture_test.dart: two repeated references own independent tabs and history identities",
+        "2026-11-30T01:55:50.7597637Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/workspace_switcher_dialog_test.dart: תצוגת הכרטיסיות של שולחן העבודה הפעיל sharing the active workspace captures live tabs, pinned=false",
+        "2026-11-30T01:55:50.8390954Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/workspace_switcher_dialog_test.dart: תצוגת הכרטיסיות של שולחן העבודה הפעיל sharing the active workspace captures live tabs, pinned=true"
+      ]
+    },
+    {
+      "job_id": 141577028356,
+      "lines": [
+        "2026-11-30T01:54:24.5338137Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_import_test.dart: import creates a workspace without replacing active tabs or switching",
+        "2026-11-30T01:54:24.5452989Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_import_test.dart: duplicate references create independent tabs and history identities",
+        "2026-11-30T01:54:24.5488401Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_import_test.dart: only previewed available occurrences are added and selection remaps",
+        "2026-11-30T01:54:24.5515256Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_import_test.dart: a new catalog identity requires another preview before creation",
+        "2026-11-30T01:54:24.5581705Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_import_test.dart: catalog replacement while the write is queued prevents publication",
+        "2026-11-30T01:54:24.5652147Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_import_test.dart: the workspace name uses the current shared list at mutation time",
+        "2026-11-30T01:54:24.5762223Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_import_test.dart: an unavailable selected identity aborts the whole requested import",
+        "2026-11-30T01:54:24.5792825Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_import_test.dart: a write failure preserves the existing workspace and reports failure",
+        "2026-11-30T01:54:24.5893107Z ✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_import_test.dart: closing the owner during catalog loading cancels the queued import",
+        "2026-11-30T01:54:24.5942256Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/workspaces/shared_workspace_import_test.dart: closing while the import write is queued cancels before publication"
+      ]
+    }
+  ],
+  "attempt_attribution": {
+    "workflow_attempt": 2,
+    "feature_cases": "All 63 passed on their first actual execution on this head.",
+    "first_attempt": "Five test shards cancelled before test steps; Windows test and Goldens skipped.",
+    "automation": "run-ci label automation by otzaria-bot cancelled/reran 11 workflows between 01:38:49 and 01:41:01 UTC; not a team rerun after failed feature cases.",
+    "automation_run": 46336034385,
+    "automation_job": 141576466070
+  }
+}

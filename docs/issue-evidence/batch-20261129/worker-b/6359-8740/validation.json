@@ -1,0 +1,107 @@
+{
+  "head": "8740d224bc040b208450a1ce86100a08bf205a21",
+  "exact_head_ui_cases": 19,
+  "exact_head_ui_log": "ui-tests.log",
+  "instrumented_render_cases": 6,
+  "instrumented_render_log": "theme-render-tests.log",
+  "instrumentation": "render-instrumentation.patch",
+  "instrumented_fixture_sha256": "d107d1cbc56b66d92d166a987bf2ef1b5b9125cb4c5c17f7622e054221733109",
+  "native_manual_run": false,
+  "known_diagnostics": "Handled schema_meta absence in the minimal SQLite fixture; not a zero-warning run",
+  "peer_review": "A reviewed external production/test delta and render-only instrumentation without running tests",
+  "images": [
+    {
+      "file": "visuals/link-proposal-en-existing-report.png",
+      "sha256": "e058c5a42d5f6ed7552e8bd121e4130339dfc2409cbd18b56bcd865dec73cda2",
+      "bytes": 85463,
+      "fixture": "exact 8740"
+    },
+    {
+      "file": "visuals/link-proposal-en-proposed-link-compact.png",
+      "sha256": "ecb85853e6bc35ddfda483a01d579bc22e61565d663aae6f8052a29191c596c1",
+      "bytes": 67706,
+      "fixture": "exact 8740"
+    },
+    {
+      "file": "visuals/link-proposal-en-proposed-link.png",
+      "sha256": "85269656e94f191c69cb1573f0816ed6adc96f33cd74fbc35ed3e46409d0156b",
+      "bytes": 65910,
+      "fixture": "exact 8740"
+    },
+    {
+      "file": "visuals/link-proposal-en-selected-quote-dark.png",
+      "sha256": "4a37df54faa49a4792936846a876a124d35e2bbc279ff7cc8110677cf7016ab8",
+      "bytes": 67123,
+      "fixture": "instrumented 8740"
+    },
+    {
+      "file": "visuals/link-proposal-en-selected-quote-light.png",
+      "sha256": "b54e648767d6dba06b0dcec9c19256fe6e7d8f38843a8c4ff33054316468a673",
+      "bytes": 67722,
+      "fixture": "instrumented 8740"
+    },
+    {
+      "file": "visuals/link-proposal-en-selected-quote-white.png",
+      "sha256": "74c270f7c0aaf452fabfcb67ce2bda0fe599b531803e856c0360b9f07dc18d1c",
+      "bytes": 64532,
+      "fixture": "instrumented 8740"
+    },
+    {
+      "file": "visuals/link-proposal-he-existing-report.png",
+      "sha256": "0846f915a59f7380a881e6ec9b8aedc19db83634381270fd82e5840d970e8bc3",
+      "bytes": 73814,
+      "fixture": "exact 8740"
+    },
+    {
+      "file": "visuals/link-proposal-he-proposed-link-compact.png",
+      "sha256": "303d06137c81767f57f3426e46a1c301144f3ae23595f43a5ba2ce270cb71546",
+      "bytes": 55596,
+      "fixture": "exact 8740"
+    },
+    {
+      "file": "visuals/link-proposal-he-proposed-link.png",
+      "sha256": "c19911a33cf136b022785488e931f097edd54ca773b4f351f38fb3abd0677455",
+      "bytes": 53603,
+      "fixture": "exact 8740"
+    },
+    {
+      "file": "visuals/link-proposal-he-selected-quote-dark.png",
+      "sha256": "0074216039f6a93bde17ac40799792e91caf31d3356556ca085d6ee187f32d98",
+      "bytes": 55031,
+      "fixture": "instrumented 8740"
+    },
+    {
+      "file": "visuals/link-proposal-he-selected-quote-light.png",
+      "sha256": "f50606479d02317eeb00a9226ef1b11ef8d8069437730aefa8263c56fa45d847",
+      "bytes": 55612,
+      "fixture": "instrumented 8740"
+    },
+    {
+      "file": "visuals/link-proposal-he-selected-quote-white.png",
+      "sha256": "4e5e13908258fd30725d4aa807291772fb40f70e990a129f6437876130bb3173",
+      "bytes": 52100,
+      "fixture": "instrumented 8740"
+    }
+  ],
+  "visual_review": {
+    "worker_b": {
+      "inspected": [
+        "link-proposal-en-selected-quote-dark.png",
+        "link-proposal-en-selected-quote-light.png",
+        "link-proposal-en-selected-quote-white.png",
+        "link-proposal-he-selected-quote-dark.png",
+        "link-proposal-he-selected-quote-light.png",
+        "link-proposal-he-selected-quote-white.png"
+      ],
+      "result": "All six selected quotation renders were actually inspected. Hebrew glyphs, selected foreground/background contrast, unchanged source punctuation, required target and footer actions are legible. English email is below the body viewport initially and is covered by the actual ensureVisible/tap/focus control, not a whole-form visibility claim."
+    },
+    "root": {
+      "inspected": [
+        "link-proposal-he-selected-quote-dark.png",
+        "link-proposal-en-selected-quote-white.png"
+      ],
+      "result": "Actually inspected these two images only; selected text readable, literal source punctuation/context preserved, target and footer fit. English email initially partly below body viewport; existing passing scroll/focus control supplies interaction evidence."
+    },
+    "attribution": "Production and assertions from 8740d224bc040b208450a1ce86100a08bf205a21; six selected-quote PNGs additionally use the reviewed capture-only render-instrumentation.patch. Flutter rendering evidence, not native platform manual interaction."
+  }
+}

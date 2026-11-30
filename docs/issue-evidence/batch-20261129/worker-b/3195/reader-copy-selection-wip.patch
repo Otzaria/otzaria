@@ -1,0 +1,1374 @@
+diff --git a/docs/plugin-sdk/API_REFERENCE.md b/docs/plugin-sdk/API_REFERENCE.md
+index 735fe49..85a1768 100644
+--- a/docs/plugin-sdk/API_REFERENCE.md
++++ b/docs/plugin-sdk/API_REFERENCE.md
+@@ -2631,6 +2631,62 @@ const { data } = await Otzaria.call('reader.getCurrentRef');
+ // }
+ ```
+ 
++### `reader.copySelection`
++
++**הרשאה:** `reader.open` · **מגרסה:** `0.9.99`
++
++מעתיקה ללוח את הבחירה בטקסט הראשי של קורא הטקסט הרגיל או צורת הדף. המקור הוא
++חלונית הקריאה של החלון שממנו הגיעה הקריאה; כאשר כרטיסיית כלי פעילה, זהו הקשר
++הקריאה האחרון באותו חלון. אין תמיכה במסלול זה בבחירת PDF, עמודת מפרשים, תצוגה
++מקדימה, קורא שמסופק בידי תוסף או נוסח מתוקן מקומי שאינו ממופה למקור.
++
++יש לבצע את הקריאה ישירות מ־click handler. המארח מבצע את בדיקת הפעלת המשתמש
++הקיימת של מסלול ההדפסה, ואינו סומך על דגל שמוסר התוסף. נדרשת הרשאת `reader.open`
++גם לפני הכנת העותק וגם לפני הכתיבה. בחירה, כרטיסייה, קטלוג, חלון או דף תוסף
++שהשתנו בזמן ההכנה מבטלים את הפעולה; בקשה ישנה אינה מועברת לבחירה החדשה.
++
++```javascript
++copyButton.addEventListener('click', async () => {
++  const result = await Otzaria.call('reader.copySelection', {
++    profile: { nikud: 'hide', teamim: 'hide', anchorMarkers: 'hide' },
++    headers: 'none',
++    plainTextOnly: true,
++  });
++  // result.data === { copied: true } only after a successful clipboard write.
++});
++```
++
++כל האפשרויות אופציונליות. השדות החסרים יורשים את פרופיל **ההעתקה** של המשתמש
++לאותו ספר ומצב תצוגה, ואת העדפת הכותרות. האפשרויות אינן נשמרות ואינן משנות את
++התצוגה או את תוכן הספר. מסלול ההעתקה המשותף מטפל בכותרות, HTML, ציוני מפרשים
++ושמות הקודש; בקשה זו אינה מבטיחה שחזור סימנים שאינם קיימים בבחירה המוצגת.
++
++| שדה | ערכים |
++|---|---|
++| `profile.nikud`, `profile.punctuation`, `profile.anchorMarkers` | `show` / `hide` |
++| `profile.teamim` | `show` / `hide` / `followNikud` |
++| `profile.holyName` | `asIs` / `kufKuf` / `hehApostrophe` / `doubleYod` / `daletDalet` |
++| `profile.divineNames` | `asIs` / `substitute` |
++| `headers` | `none` / `book_name` / `book_and_path` |
++| `plainTextOnly` | `true` כותב טקסט פשוט בלבד; `false` גם HTML מעוצב |
++
++המארח לוכד בעצמו את הטקסט ואת טווח שורות המקור; אי אפשר למסור `text`, `bookId`,
++נתיב, או טווח חלופי. בספר מוגן מותר להעתיק עד 40 שורות מקור. חריגה נדחית במלואה,
++ללא חיתוך סמוי; גם בחירה רציפה ללא מעברי שורה נספרת לפי שורות המקור. טווח שאינו
++ידוע או שלא נטען במלואו נדחה. אין עקיפה של הגבלת המו״ל באמצעות אפשרויות העיצוב.
++
++`{ copied: false }` משאיר את הלוח ללא שינוי כשאין בחירה או כשהסרת הציונים לא
++משאירה טקסט. תגובת הצלחה אינה מחזירה את תוכן הבחירה לתוסף. קודי השגיאה:
++
++| קוד | משמעות |
++|---|---|
++| `error.invalid_params` | שדה, טיפוס או ערך אפשרות אינו מוכר |
++| `error.forbidden` | חסרה הרשאה/הפעלת משתמש, ההרשאה בוטלה, או העתקה קודמת עדיין ממתינה |
++| `error.unsupported_context` | המשטח או טווח המקור אינם מתאימים להעתקה זו |
++| `error.copy_restricted` | הבחירה חורגת ממגבלת המו״ל |
++| `error.selection_changed` | מקור הפעולה השתנה לפני הכתיבה |
++| `error.clipboard_write` | הכתיבה ללוח נכשלה; לא מוחזר `copied: true` |
++
+ ### `reader.getSelection`
+ **הרשאה:** `reader.open`
+ 
+diff --git a/docs/plugin-sdk/README.md b/docs/plugin-sdk/README.md
+index b258279..b7cf2c9 100644
+--- a/docs/plugin-sdk/README.md
++++ b/docs/plugin-sdk/README.md
+@@ -504,6 +504,7 @@ Otzaria.on('plugin.boot', (payload) => {
+ | `reader.openBookAtRef` | `reader.open` | `{ bookId, ref, index?, highlight? }` | `boolean` |
+ | `reader.printRange` | `reader.open` | `{ bookUid \| id \| bookId, startIndex, endIndex?, commentators? }` | `{ printed }` |
+ | `reader.getCurrentState` | `reader.open` | — | `ReaderState` |
++| `reader.copySelection` | `reader.open` | `{ profile?, headers?, plainTextOnly? }` | `{ copied }` |
+ | `reader.beginCorrectionSession` | `reader.local_edit` | `{ tabId }` | `CorrectionSessionSnapshot & { recovery }` |
+ | `reader.getCorrectionSession` | `reader.local_edit` | `{ sessionId }` | `CorrectionSessionSnapshot` |
+ | `reader.restoreCorrectionDraft` | `reader.local_edit` | `{ sessionId, bookUid, libraryVersion, expectedRevision, changes }` | `CorrectionSessionSnapshot` |
+@@ -517,6 +518,14 @@ Otzaria.on('plugin.boot', (payload) => {
+ 
+ ### navigation.*
+ 
++מ־0.9.99, `reader.copySelection` מעתיקה את הבחירה מהטקסט הראשי בקורא הרגיל או
++בצורת הדף של חלון התוסף, דרך מסלול ההעתקה של אוצריא ובכפוף להגבלת המו״ל.
++יש לקרוא לה ישירות מפעולת משתמש; המארח בודק הפעלת משתמש כמו במסלול ההדפסה.
++השדות החסרים יורשים את העדפות ההעתקה, והאפשרויות שנמסרו חלות על העותק הזה בלבד.
++אין למסור טקסט, מזהה ספר או טווח שורות. ראו
++[האפשרויות, התחומים וקודי השגיאה](API_REFERENCE.md#readercopyselection).
++
++
+ | Method | הרשאה | פרמטרים | החזרה |
+ |--------|-------|----------|-------|
+ | `navigation.goTo` | `navigation.write` | `{ target: 'library'\|'reading'\|'more'\|'settings' }` | `boolean` |
+diff --git a/docs/plugin-sdk/otzaria_plugin.d.ts b/docs/plugin-sdk/otzaria_plugin.d.ts
+index a1da13e..7b801f3 100644
+--- a/docs/plugin-sdk/otzaria_plugin.d.ts
++++ b/docs/plugin-sdk/otzaria_plugin.d.ts
+@@ -1429,6 +1429,21 @@ export interface ReaderRefState {
+  * `normalizedSelectedText` follow the user's divine-names setting (see
+  * `RawDivineNamesOption`); the `source*` fields stay as stored.
+  */
++/** Request-local native copy settings. Omitted fields inherit the user's copy profile. */
++export interface ReaderCopySelectionOptions {
++  profile?: {
++    nikud?: 'show' | 'hide';
++    teamim?: 'show' | 'hide' | 'followNikud';
++    punctuation?: 'show' | 'hide';
++    holyName?: 'asIs' | 'kufKuf' | 'hehApostrophe' | 'doubleYod' | 'daletDalet';
++    anchorMarkers?: 'show' | 'hide';
++    divineNames?: 'asIs' | 'substitute';
++  };
++  headers?: 'none' | 'book_name' | 'book_and_path';
++  /** Write only text/plain; the default also writes the native formatted HTML. */
++  plainTextOnly?: boolean;
++}
++
+ export interface ReaderSelection {
+   /** Legacy fields, retained for backward compatibility. Without
+    * `sourceRange` (unanchored), `text` is as shown on screen. */
+@@ -2834,6 +2849,7 @@ export type OtzariaMethod =
+   | 'reader.closeTab'
+   | 'reader.activateTab'
+   | 'reader.getSelection'
++  | 'reader.copySelection'
+   | 'reader.getActiveCommentators'
+   | 'reader.setActiveCommentators'
+   | 'reader.getPageShapeLayout'
+@@ -3004,6 +3020,17 @@ export interface OtzariaGlobal {
+     payload?: RawDivineNamesOption
+   ): Promise<OtzariaResponse<ReaderSelection | null>>;
+ 
++  /**
++   * From 0.9.99. Requires reader.open and the host's user-activation check.
++   * Copies the captured native main-text selection in the originating window,
++   * subject to publisher limits. No text, range, path, or book ID is accepted.
++   * False leaves the clipboard unchanged when there is no effective selection.
++   */
++  call(
++    method: 'reader.copySelection',
++    payload?: ReaderCopySelectionOptions
++  ): Promise<OtzariaResponse<{ copied: boolean }>>;
++
+   call(
+     method: 'reader.findTextOccurrences',
+     payload: FindTextOccurrencesArgs
+diff --git a/lib/plugins/bridge/plugin_bridge_adapter.dart b/lib/plugins/bridge/plugin_bridge_adapter.dart
+index 5820ea4..cd64648 100644
+--- a/lib/plugins/bridge/plugin_bridge_adapter.dart
++++ b/lib/plugins/bridge/plugin_bridge_adapter.dart
+@@ -20,6 +20,7 @@ import 'package:otzaria/utils/file/atomic_file_publication.dart';
+ import 'package:otzaria/utils/file/mobile_pdf_export_service.dart';
+ import 'package:flutter/material.dart';
+ import 'package:otzaria/core/messages/pdf_messages.dart';
++import 'package:otzaria/core/messages/common_messages.dart';
+ import 'package:otzaria/core/messages/plugin_messages.dart';
+ import 'package:otzaria/core/windowing/app_window_keys.dart';
+ import 'package:flutter_bloc/flutter_bloc.dart' show BlocProvider;
+@@ -107,6 +108,8 @@ import 'package:otzaria/tabs/models/pdf_tab.dart';
+ import 'package:otzaria/text_book/bloc/text_book_state.dart';
+ import 'package:otzaria/text_book/view/selection/plugin_selection_payload.dart';
+ import 'package:otzaria/text_display/text_display_exports.dart';
++import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
++import 'package:otzaria/plugins/bridge/plugin_reader_copy_api.dart';
+ import 'package:otzaria/text_book/bloc/text_book_event.dart';
+ import 'package:otzaria/history/bloc/history_bloc.dart';
+ import 'package:otzaria/settings/services/custom_folders/bloc/custom_folders_bloc.dart';
+@@ -512,6 +515,14 @@ class PluginBridgeDependencies {
+   })?
+   printBookRange;
+ 
++  /// כתיבת הבחירה לאחר אימות המקור והגבלת המו"ל. הזרקה לבדיקות בלבד;
++  /// ברירת המחדל בונה את אותם פורמטי לוח של ההעתקה הרגילה.
++  final Future<void> Function(
++    ReaderSelectionCopyContent content, {
++    required bool plainTextOnly,
++  })?
++  writeReaderClipboard;
++
+   /// מייצר PDF מהדף של מופע התוסף (`ui.exportPdf`). אופציונלי — ברירת המחדל
+   /// היא [PluginPrintService] מעל ה-WebView הרשום; קיים להזרקה בבדיקות.
+   final Future<Uint8List> Function(
+@@ -589,6 +600,7 @@ class PluginBridgeDependencies {
+     this.printPluginPage,
+     this.printPluginFile,
+     this.printBookRange,
++    this.writeReaderClipboard,
+     this.capturePluginPagePdf,
+     this.hasUserActivation,
+     this.setAppFullscreen,
+@@ -3917,6 +3929,8 @@ class PluginBridgeAdapter {
+           snapshot?.currentRef,
+           rawNames: rawNames,
+         );
++      case 'copySelection':
++        return _copyReaderSelection(args);
+       case 'findTextOccurrences':
+         return _findTextOccurrences(args);
+       case 'getSectionTextMap':
+@@ -4243,6 +4257,109 @@ class PluginBridgeAdapter {
+     );
+   }
+ 
++  bool _readerCopyPending = false;
++
++  Future<Map<String, dynamic>> _copyReaderSelection(
++    Map<String, dynamic> args,
++  ) async {
++    final options = parseReaderSelectionCopyOptions(args);
++    if (_readerCopyPending) {
++      throw Exception('error.forbidden: A reader copy is already pending');
++    }
++    final window = _windowDependencies;
++    final tab = window.tabsBloc.state.readingPane;
++    final state = tab is TextBookTab ? tab.bloc.state : null;
++    if (tab is! TextBookTab || state is! TextBookLoaded) {
++      throw Exception(
++        'error.unsupported_context: Select main text in a native text reader',
++      );
++    }
++    if (!state.showPageShapeView &&
++        PluginCorrectionSessionService.instance.hasSessionForTab(
++          PluginCorrectionSessionService.tabIdFor(tab),
++        )) {
++      throw Exception(
++        'error.unsupported_context: Corrected text has no verified source range',
++      );
++    }
++    final registration = ReaderSelectionCopyRegistry.instance.readerFor(
++      tab,
++      state.showPageShapeView
++          ? ReaderSelectionCopySurface.pageShape
++          : ReaderSelectionCopySurface.regular,
++    );
++    if (registration == null) {
++      throw Exception('error.unsupported_context: The native reader is not live');
++    }
++    // הצילום קודם לכל await. מעבר חלון/חלונית/בחירה אינו משנה את יעד הפעולה.
++    final selection = registration.capture();
++    final page = pageToken;
++    final catalog = DataRepository.instance.libraryCacheIdentity;
++    final authorization =
++        PluginRegistryRepository.fileAccessGenerationForPlugin(plugin.pluginId);
++    void requireCurrent() {
++      if (!isCurrentPage(page) ||
++          (window.context != null && !window.context!.mounted) ||
++          window.tabsBloc.isClosed ||
++          !identical(window.tabsBloc.state.readingPane, tab) ||
++          !window.tabsBloc.state.tabs.expand(leafPanes).any(
++            (candidate) => identical(candidate, tab),
++          ) ||
++          !registration.isCurrent ||
++          !identical(tab.bloc.state, state) ||
++          !identical(DataRepository.instance.libraryCacheIdentity, catalog) ||
++          (selection != null &&
++              (!identical(selection.state, state) || !selection.isCurrent()))) {
++        throw Exception('error.selection_changed: The reader selection changed');
++      }
++      // ביטול הרשאות פוסל גם בקשה שההרשאה שלה הוענקה שוב בזמן ההמתנה.
++      if (authorization !=
++          PluginRegistryRepository.fileAccessGenerationForPlugin(plugin.pluginId)) {
++        throw Exception('error.forbidden: Reader authorization changed');
++      }
++    }
++
++    Future<void> requirePermission() async {
++      if (await _pluginRepo.getPermission(plugin.pluginId, 'reader.open') != true) {
++        throw Exception('error.forbidden: reader.open is required');
++      }
++      requireCurrent();
++    }
++
++    _readerCopyPending = true;
++    try {
++      final activation =
++          _dependencies.hasUserActivation ?? _defaultHasUserActivation;
++      if (!await activation(plugin.pluginId, instanceId)) {
++        throw Exception('error.forbidden: Requires a user gesture');
++      }
++      await requirePermission();
++      if (selection == null) return {'copied': false};
++      final content = await selection.prepare(options);
++      await requirePermission();
++      if (content == null) return {'copied': false};
++      final write =
++          _dependencies.writeReaderClipboard ?? writeReaderSelectionClipboard;
++      try {
++        await write(content, plainTextOnly: options.plainTextOnly);
++      } catch (_) {
++        throw Exception('error.clipboard_write: The clipboard write failed');
++      }
++      if (window.windowKeys != null &&
++          (window.context == null || window.context!.mounted)) {
++        UiSnack.show(
++          options.plainTextOnly
++              ? CommonMessages.plainTextCopied
++              : CommonMessages.formattedTextCopied,
++          window: window.windowKeys,
++        );
++      }
++      return {'copied': true};
++    } finally {
++      _readerCopyPending = false;
++    }
++  }
++
+   Future<Map<String, dynamic>> _findTextOccurrences(
+     Map<String, dynamic> args,
+   ) async {
+diff --git a/lib/plugins/models/plugin_api_catalog.dart b/lib/plugins/models/plugin_api_catalog.dart
+index 3e082a3..4ab8ec9 100644
+--- a/lib/plugins/models/plugin_api_catalog.dart
++++ b/lib/plugins/models/plugin_api_catalog.dart
+@@ -259,6 +259,11 @@ const Map<String, PluginApiMethod> pluginApiMethods = {
+     hasPermissionHint: true,
+   ),
+   'reader.getSelection': PluginApiMethod('reader.open', '0.9.89'),
++  'reader.copySelection': PluginApiMethod(
++    'reader.open',
++    '0.9.99',
++    hasPermissionHint: true,
++  ),
+   'reader.getActiveCommentators': PluginApiMethod(
+     'reader.open',
+     '0.9.97',
+diff --git a/lib/text_book/view/combined_view/combined_book_screen.dart b/lib/text_book/view/combined_view/combined_book_screen.dart
+index c9e98b2..3a0ba48 100644
+--- a/lib/text_book/view/combined_view/combined_book_screen.dart
++++ b/lib/text_book/view/combined_view/combined_book_screen.dart
+@@ -74,6 +74,7 @@ import 'package:otzaria/text_book/view/selection/enhanced_gesture_detector.dart'
+ import 'package:otzaria/text_book/view/selection/selection_persistence.dart';
+ import 'package:otzaria/book_common/selection/selection_hit_test.dart';
+ import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
++import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
+ import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
+ import 'package:otzaria/book_common/selection/selected_text_restore.dart';
+ import 'package:otzaria/book_common/selection/commentary_selection.dart';
+@@ -797,6 +798,54 @@ class _CombinedViewState extends State<CombinedView> {
+ 
+   final GlobalKey<SelectionAreaState> _selectionAreaKey = GlobalKey();
+   final Object _selectionOwner = Object();
++  ReaderSelectionCopyRegistration? _copyRegistration;
++  int _copySelectionRevision = 0;
++
++  void _registerSelectionCopy() {
++    _copyRegistration?.dispose();
++    _copyRegistration = widget.isPreviewMode
++        ? null
++        : ReaderSelectionCopyRegistry.instance.register(
++            widget.tab,
++            surface: ReaderSelectionCopySurface.regular,
++            capture: _captureSelectionCopy,
++          );
++  }
++
++  ReaderSelectionCopySnapshot? _captureSelectionCopy() {
++    final state = _textBookBloc.state;
++    final text = _savedSelectedText.value;
++    if (!mounted ||
++        _disposed ||
++        _hasLocalCorrections ||
++        state is! TextBookLoaded ||
++        state.showPageShapeView ||
++        text == null ||
++        text.trim().isEmpty) {
++      return null;
++    }
++    final revision = _copySelectionRevision;
++    final tab = widget.tab;
++    final settings = context.read<SettingsBloc>().state;
++    return ReaderSelectionCopySnapshot(
++      state: state,
++      settings: settings,
++      plainText: text,
++      lineStart: _selectionLineStart,
++      lineEnd: _selectionLineEnd,
++      source: _sourceSelection,
++      fontFamily: settings.fontFamily,
++      fontSize: state.fontSize,
++      isCurrent: () =>
++          mounted &&
++          !_disposed &&
++          !_hasLocalCorrections &&
++          revision == _copySelectionRevision &&
++          identical(tab, widget.tab) &&
++          identical(state, _textBookBloc.state) &&
++          _savedSelectedText.value == text,
++    );
++  }
+ 
+   void _endSelectionPointer({required bool takeFocus}) {
+     if (!_isSelectionPointerDown) return;
+@@ -820,6 +869,7 @@ class _CombinedViewState extends State<CombinedView> {
+   }
+ 
+   void _clearSelectionState() {
++    _copySelectionRevision++;
+     _pendingSelectionClear = false;
+     widget.selectionSyncController?.clear(_selectionOwner);
+     _selectionManager.exitSelectionMode();
+@@ -880,6 +930,7 @@ class _CombinedViewState extends State<CombinedView> {
+           _focusNode.hasFocus && !ShortcutHelper.isEditingText,
+     );
+     _textBookBloc = context.read<TextBookBloc>();
++    _registerSelectionCopy();
+ 
+     _siblingController = SiblingCommentariesController(
+       loadSiblings: (sourceLink) {
+@@ -1136,6 +1187,8 @@ class _CombinedViewState extends State<CombinedView> {
+         !identical(oldWidget.tab, widget.tab) ||
+         oldWidget.isPreviewMode != widget.isPreviewMode;
+     if (tabChanged) {
++      _copySelectionRevision++;
++      _registerSelectionCopy();
+       _navigationKeys.clear();
+       _detachTabBindings(oldWidget);
+     }
+@@ -1206,6 +1259,7 @@ class _CombinedViewState extends State<CombinedView> {
+ 
+   @override
+   void dispose() {
++    _copyRegistration?.dispose();
+     PluginCorrectionSessionService.instance.removeListener(
+       _onLocalCorrectionChanged,
+     );
+@@ -2154,6 +2208,7 @@ class _CombinedViewState extends State<CombinedView> {
+                         trackRtlSelection(plain);
+                         // שינוי בחירה זמני בזמן priming — לא לעבד.
+                         if (rtlSelectionPriming) return;
++                        _copySelectionRevision++;
+                         if (!shouldPersistSelectedText(plain)) {
+                           if (_isSelectionPointerDown) {
+                             _pendingSelectionClear = true;
+diff --git a/lib/text_book/view/page_shape/simple_text_viewer.dart b/lib/text_book/view/page_shape/simple_text_viewer.dart
+index 0370065..c5eb006 100644
+--- a/lib/text_book/view/page_shape/simple_text_viewer.dart
++++ b/lib/text_book/view/page_shape/simple_text_viewer.dart
+@@ -80,6 +80,7 @@ import 'package:otzaria/text_book/view/selection/enhanced_gesture_detector.dart'
+ import 'package:otzaria/text_book/view/selection/selection_persistence.dart';
+ import 'package:otzaria/book_common/selection/selection_hit_test.dart';
+ import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
++import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
+ import 'package:otzaria/text_book/view/selection/selected_text_drag.dart';
+ import 'package:otzaria/book_common/selection/selected_text_restore.dart';
+ import 'package:otzaria/book_protection/models/book_protection.dart';
+@@ -607,6 +608,54 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
+   // תת-התפריט "מפרשים נוספים על הדף" — רק בטקסט הראשי (ספר המפרש הנקרא).
+   SiblingCommentariesController? _siblingController;
+   final Object _selectionOwner = Object();
++  ReaderSelectionCopyRegistration? _copyRegistration;
++  int _copySelectionRevision = 0;
++
++  void _registerSelectionCopy() {
++    _copyRegistration?.dispose();
++    final tab = widget.tab;
++    _copyRegistration = widget.isMainText && tab is TextBookTab
++        ? ReaderSelectionCopyRegistry.instance.register(
++            tab,
++            surface: ReaderSelectionCopySurface.pageShape,
++            capture: _captureSelectionCopy,
++          )
++        : null;
++  }
++
++  ReaderSelectionCopySnapshot? _captureSelectionCopy() {
++    if (!mounted || _disposed || !widget.isMainText) return null;
++    final bloc = context.read<TextBookBloc>();
++    final state = bloc.state;
++    final text = _savedSelectedText;
++    if (state is! TextBookLoaded ||
++        !state.showPageShapeView ||
++        text == null ||
++        text.trim().isEmpty) {
++      return null;
++    }
++    final revision = _copySelectionRevision;
++    final tab = widget.tab;
++    final settings = context.read<SettingsBloc>().state;
++    return ReaderSelectionCopySnapshot(
++      state: state,
++      settings: settings,
++      plainText: text,
++      lineStart: _selectionLineStart,
++      lineEnd: _selectionLineEnd,
++      source: _sourceSelection,
++      fontFamily: widget.fontFamily ?? settings.fontFamily,
++      fontSize: widget.fontSize,
++      isCurrent: () =>
++          mounted &&
++          !_disposed &&
++          widget.isMainText &&
++          revision == _copySelectionRevision &&
++          identical(tab, widget.tab) &&
++          identical(state, bloc.state) &&
++          _savedSelectedText == text,
++    );
++  }
+   final GlobalKey<SelectableRegionState> _selectionRegionKey = GlobalKey();
+   late final FocusNode _selectionFocusNode;
+ 
+@@ -1098,6 +1147,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
+   @override
+   void initState() {
+     super.initState();
++    _registerSelectionCopy();
+     _previewWindow = AppWindowKeys.of(context);
+     _activeCommentarySlot = AppWindowKeys.of(context)._activeCommentary;
+     _focus = FocusRepository.of(context);
+@@ -1276,6 +1326,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
+ 
+   @override
+   void dispose() {
++    _copyRegistration?.dispose();
+     PluginHighlightRevealService.instance.removeListener(
+       _handlePluginHighlightReveal,
+     );
+@@ -1317,6 +1368,11 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
+   @override
+   void didUpdateWidget(covariant SimpleTextViewer oldWidget) {
+     super.didUpdateWidget(oldWidget);
++    if (!identical(oldWidget.tab, widget.tab) ||
++        oldWidget.isMainText != widget.isMainText) {
++      _copySelectionRevision++;
++      _registerSelectionCopy();
++    }
+     if (oldWidget.selectionSyncController != widget.selectionSyncController) {
+       oldWidget.selectionSyncController?.removeListener(
+         _handleExternalSelectionChange,
+@@ -1590,6 +1646,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
+     trackRtlSelection(plainText);
+     // שינוי בחירה זמני בזמן priming — לא לעבד.
+     if (rtlSelectionPriming) return;
++    _copySelectionRevision++;
+     final persistedText = resolvePersistedSelectedText(
+       previousSelectedText: _savedSelectedText,
+       latestSelectedText: plainText,
+diff --git a/lib/plugins/bridge/plugin_reader_copy_api.dart b/lib/plugins/bridge/plugin_reader_copy_api.dart
+new file mode 100644
+index 0000000..fca044a
+--- /dev/null
++++ b/lib/plugins/bridge/plugin_reader_copy_api.dart
+@@ -0,0 +1,41 @@
++import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
++import 'package:otzaria/text_display/text_display_exports.dart';
++
++/// רק אפשרויות עיצוב מתקבלות מהתוסף; המקור והטווח מגיעים מהקורא החי.
++ReaderSelectionCopyOptions parseReaderSelectionCopyOptions(
++  Map<String, dynamic> args,
++) {
++  if (args.keys.any(
++    (key) => !const {'profile', 'headers', 'plainTextOnly'}.contains(key),
++  )) {
++    throw Exception('error.invalid_params: Unknown copySelection option');
++  }
++  var profile = TextDisplayPatch.empty;
++  if (args.containsKey('profile')) {
++    final value = args['profile'];
++    if (value is! Map || value.keys.any((key) => key is! String)) {
++      throw Exception('error.invalid_params: profile must be an object');
++    }
++    final json = Map<String, dynamic>.from(value);
++    profile = TextDisplayPatch.fromJson(json);
++    final accepted = profile.toJson();
++    if (accepted.length != json.length ||
++        json.entries.any((entry) => accepted[entry.key] != entry.value)) {
++      throw Exception('error.invalid_params: Invalid copy profile field');
++    }
++  }
++  final headers = args['headers'];
++  if (args.containsKey('headers') &&
++      !const {'none', 'book_name', 'book_and_path'}.contains(headers)) {
++    throw Exception('error.invalid_params: Invalid headers option');
++  }
++  final plainTextOnly = args['plainTextOnly'];
++  if (args.containsKey('plainTextOnly') && plainTextOnly is! bool) {
++    throw Exception('error.invalid_params: plainTextOnly must be boolean');
++  }
++  return ReaderSelectionCopyOptions(
++    profile: profile,
++    headers: headers as String?,
++    plainTextOnly: plainTextOnly == true,
++  );
++}
+diff --git a/lib/text_book/services/reader_selection_copy_service.dart b/lib/text_book/services/reader_selection_copy_service.dart
+new file mode 100644
+index 0000000..12ce64d
+--- /dev/null
++++ b/lib/text_book/services/reader_selection_copy_service.dart
+@@ -0,0 +1,185 @@
++import 'package:otzaria/book_common/selection/selected_text_restore.dart';
++import 'package:otzaria/settings/engine/settings_state.dart';
++import 'package:otzaria/text_book/bloc/text_book_state.dart';
++import 'package:otzaria/text_book/view/selection/selected_text_copy.dart';
++import 'package:otzaria/text_display/text_display_exports.dart';
++import 'package:otzaria/utils/text/copy_utils.dart';
++import 'package:super_clipboard/super_clipboard.dart';
++
++enum ReaderSelectionCopySurface { regular, pageShape }
++
++typedef ReaderSelectionCopyContent = ({
++  String plainText,
++  String htmlText,
++  String fontFamily,
++  double fontSize,
++});
++
++class ReaderSelectionCopyOptions {
++  const ReaderSelectionCopyOptions({
++    this.profile = TextDisplayPatch.empty,
++    this.headers,
++    this.plainTextOnly = false,
++  });
++
++  final TextDisplayPatch profile;
++  final String? headers;
++  final bool plainTextOnly;
++}
++
++/// מקור הבחירה נלכד בקורא; בקשת תוסף אינה יכולה להחליף את הטקסט או הטווח.
++class ReaderSelectionCopySnapshot {
++  const ReaderSelectionCopySnapshot({
++    required this.state,
++    required this.settings,
++    required this.plainText,
++    required this.lineStart,
++    required this.lineEnd,
++    required this.source,
++    required this.fontFamily,
++    required this.fontSize,
++    required this.isCurrent,
++  });
++
++  final TextBookLoaded state;
++  final SettingsState settings;
++  final String plainText;
++  final int? lineStart;
++  final int? lineEnd;
++  final SourceSelection? source;
++  final String fontFamily;
++  final double fontSize;
++  final bool Function() isCurrent;
++
++  Future<ReaderSelectionCopyContent?> prepare(
++    ReaderSelectionCopyOptions options,
++  ) async {
++    _requireCurrent();
++    final start = lineStart;
++    final end = lineEnd;
++    if (start == null ||
++        end == null ||
++        start < 0 ||
++        end < start ||
++        end >= state.content.length) {
++      throw Exception(
++        'error.unsupported_context: The selection has no verified source range',
++      );
++    }
++    if (!state.protection.allowsCopyOf(end - start + 1)) {
++      throw Exception(
++        'error.copy_restricted: The selection exceeds the publisher copy limit',
++      );
++    }
++    for (var line = start; line <= end; line++) {
++      if (!state.isContentLineLoaded(line)) {
++        throw Exception(
++          'error.unsupported_context: The selected source is not fully loaded',
++        );
++      }
++    }
++    final content = await buildSelectedTextCopy(
++      plainText: plainText,
++      selectedIndex: start,
++      sourceContent: state.content,
++      selectionLineStart: start,
++      selectionLineEnd: end,
++      textBookState: state,
++      settingsState: options.headers == null
++          ? settings
++          : settings.copyWith(copyWithHeaders: options.headers),
++      copyProfile: options.profile.applyTo(
++        state.displayProfile(target: TextTarget.body, channel: TextChannel.copy),
++      ),
++      source: source,
++    );
++    _requireCurrent();
++    if (content == null) return null;
++    return (
++      plainText: content.plainText,
++      htmlText: content.htmlText,
++      fontFamily: fontFamily,
++      fontSize: fontSize,
++    );
++  }
++
++  void _requireCurrent() {
++    if (!isCurrent()) {
++      throw Exception('error.selection_changed: The reader selection changed');
++    }
++  }
++}
++
++/// כל משטח חי נרשם לפי זהות הטאב; פירוק משטח ישן אינו מסיר את מחליפו.
++class ReaderSelectionCopyRegistry {
++  static final instance = ReaderSelectionCopyRegistry();
++
++  final _readers =
++      Expando<Map<ReaderSelectionCopySurface, ReaderSelectionCopyRegistration>>();
++
++  ReaderSelectionCopyRegistration register(
++    Object tab, {
++    required ReaderSelectionCopySurface surface,
++    required ReaderSelectionCopySnapshot? Function() capture,
++  }) {
++    final readers = _readers[tab] ??= {};
++    late final ReaderSelectionCopyRegistration registration;
++    registration = ReaderSelectionCopyRegistration._(
++      capture,
++      () => identical(readers[surface], registration),
++      () {
++        if (identical(readers[surface], registration)) readers.remove(surface);
++      },
++    );
++    readers[surface] = registration;
++    return registration;
++  }
++
++  ReaderSelectionCopyRegistration? readerFor(
++    Object tab,
++    ReaderSelectionCopySurface surface,
++  ) => _readers[tab]?[surface];
++}
++
++class ReaderSelectionCopyRegistration {
++  ReaderSelectionCopyRegistration._(
++    this._capture,
++    this._isCurrent,
++    this._remove,
++  );
++
++  final ReaderSelectionCopySnapshot? Function() _capture;
++  final bool Function() _isCurrent;
++  final void Function() _remove;
++  bool _disposed = false;
++
++  bool get isCurrent => !_disposed && _isCurrent();
++
++  ReaderSelectionCopySnapshot? capture() => isCurrent ? _capture() : null;
++
++  void dispose() {
++    if (_disposed) return;
++    _disposed = true;
++    _remove();
++  }
++}
++
++/// כתיבה שמדווחת כשל לקורא; בניית פורמטי הלוח משותפת להעתקה הרגילה.
++Future<void> writeReaderSelectionClipboard(
++  ReaderSelectionCopyContent content, {
++  required bool plainTextOnly,
++}) async {
++  final clipboard = SystemClipboard.instance;
++  if (clipboard == null) {
++    throw StateError('Clipboard is unavailable');
++  }
++  await clipboard.write([
++    CopyUtils.buildClipboardItem(
++      plainText: content.plainText,
++      htmlText: content.htmlText,
++      fontFamily: content.fontFamily,
++      fontSize: content.fontSize,
++      plainTextOnly: plainTextOnly,
++    ),
++  ]);
++}
+diff --git a/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart b/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart
+new file mode 100644
+index 0000000..8071720
+--- /dev/null
++++ b/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart
+@@ -0,0 +1,320 @@
++import 'dart:async';
++
++import 'package:flutter_test/flutter_test.dart';
++import 'package:flutter_bloc/flutter_bloc.dart';
++import 'package:mockito/mockito.dart';
++import 'package:otzaria/book_protection/models/book_protection.dart';
++import 'package:otzaria/history/bloc/history_bloc.dart';
++import 'package:otzaria/models/books.dart';
++import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
++import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
++import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart';
++import 'package:otzaria/plugins/models/installed_plugin.dart';
++import 'package:otzaria/plugins/models/plugin_manifest.dart';
++import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
++import 'package:otzaria/search/search_repository.dart';
++import 'package:otzaria/settings/engine/app_settings_store.dart';
++import 'package:otzaria/settings/engine/settings_state.dart';
++import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
++import 'package:otzaria/tabs/bloc/tabs_state.dart';
++import 'package:otzaria/tabs/models/text_tab.dart';
++import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
++import 'package:otzaria/text_book/bloc/text_book_event.dart';
++import 'package:otzaria/text_book/bloc/text_book_state.dart';
++import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
++import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
++import 'package:otzaria/utils/file/toc_parser.dart';
++import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
++import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
++
++import '../../test_helpers/memory_cache_provider.dart';
++
++class _History extends Mock implements HistoryBloc {}
++class _Navigation extends Mock implements NavigationBloc {}
++class _Calendar extends Mock implements CalendarCubit {}
++class _Workspaces extends Mock implements WorkspaceBloc {}
++class _Search extends Mock implements SearchRepository {}
++class _Notes extends Mock implements PersonalNotesRepository {}
++class _OpenBooks extends Mock implements BookOpenCoordinator {}
++
++class _Tabs extends Mock implements TabsBloc {
++  TabsState current = TabsState.initial();
++  @override
++  TabsState get state => current;
++  @override
++  bool isClosed = false;
++}
++
++class _Permissions extends Mock implements PluginRegistryRepository {
++  bool granted = true;
++  int checks = 0;
++  @override
++  Future<bool?> getPermission(String pluginId, String permission) async {
++    expect(pluginId, 'copy.test');
++    expect(permission, 'reader.open');
++    checks++;
++    return granted;
++  }
++}
++
++class _Book extends TextBook {
++  _Book(String title) : super(title: title);
++  Completer<List<TocEntry>>? pendingToc;
++  final tocStarted = Completer<void>();
++  @override
++  Future<List<TocEntry>> get tableOfContents {
++    if (!tocStarted.isCompleted) tocStarted.complete();
++    return pendingToc?.future ?? Future.value(const []);
++  }
++}
++
++class _Reader extends Bloc<TextBookEvent, TextBookState> implements TextBookBloc {
++  _Reader(super.initialState) {
++    on<TextBookEvent>((event, emit) {});
++  }
++  Future<void>? closing;
++  void setState(TextBookState next) => emit(next);
++  @override
++  Future<void> close() => closing = super.close();
++  @override
++  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
++}
++
++InstalledPlugin _plugin() => InstalledPlugin(
++  pluginId: 'copy.test', name: 'Copy test', version: '1.0.0',
++  installPath: '/', entrypointPath: 'index.html', enabled: true, pinned: false,
++  installedAt: DateTime(2026), updatedAt: DateTime(2026),
++  manifest: PluginManifest(
++    schemaVersion: 1, id: 'copy.test', name: 'Copy test', version: '1.0.0',
++    description: '', author: '', homepage: '', entrypoint: 'index.html',
++    minAppVersion: '0.9.99', sdkVersion: '1.x', permissions: const ['reader.open'],
++    networkEnabled: false, networkAllowlist: const [], toolTabTitle: 'Copy test',
++    toolTabOrder: 1, defaultPinned: false, publishedDataTypes: const [],
++  ),
++);
++
++class _Harness {
++  _Harness({bool pageShape = false, int lines = 1, BookProtection protection = BookProtection.none}) {
++    final loaded = TextBookLoaded(
++      book: book, showLeftPane: false,
++      content: List.generate(lines, (i) => '<b>word$i</b>'), fontSize: 18,
++      showSplitView: false, showPageShapeView: pageShape,
++      activeCommentators: const [], commentatorGroups: const [],
++      availableCommentators: const [], links: const [], linksByLine: const {},
++      tableOfContents: const [], visibleIndices: const [0], searchText: '',
++      protection: protection,
++    );
++    text = List.generate(lines, (i) => 'word$i').join(' ');
++    reader = _Reader(loaded);
++    tab = TextBookTab(book: book, index: 0, blocOverride: reader);
++    tabs.current = TabsState(tabs: [tab], currentTabIndex: 0);
++    registration = ReaderSelectionCopyRegistry.instance.register(
++      tab,
++      surface: pageShape ? ReaderSelectionCopySurface.pageShape : ReaderSelectionCopySurface.regular,
++      capture: () {
++        if (!hasSelection) return null;
++        final capturedRevision = revision;
++        return ReaderSelectionCopySnapshot(
++          state: reader.state as TextBookLoaded,
++          settings: SettingsState.initial().copyWith(copyWithHeaders: 'none'),
++          plainText: text, lineStart: 0, lineEnd: lines - 1, source: null,
++          fontFamily: 'Arial', fontSize: 18,
++          isCurrent: () => revision == capturedRevision,
++        );
++      },
++    );
++    dependencies = PluginBridgeDependencies(
++      historyBloc: _History(), tabsBloc: tabs, navigationBloc: _Navigation(),
++      calendarCubit: _Calendar(), workspaceBloc: _Workspaces(),
++      searchRepository: _Search(), personalNotesRepository: _Notes(),
++      bookOpenCoordinator: _OpenBooks(), themePayloadBuilder: () => {},
++      showConfirmDialog: ({required title, required content}) async => true,
++      showWarningDialog: ({required title, required content, required subtitle}) async => true,
++      hasUserActivation: (pluginId, instanceId) async {
++        activationChecks++;
++        if (!activationStarted.isCompleted) activationStarted.complete();
++        return await activationGate?.future ?? activated;
++      },
++      writeReaderClipboard: (content, {required plainTextOnly}) async {
++        if (writeError != null) throw writeError!;
++        writes.add((content: content, plainTextOnly: plainTextOnly));
++      },
++    );
++    window = dependencies.window;
++    adapter = PluginBridgeAdapter(
++      _plugin(), dependencies: dependencies, pluginRepository: permissions,
++      windowDependenciesResolver: () => window,
++    );
++  }
++  final book = _Book('source');
++  final tabs = _Tabs();
++  final permissions = _Permissions();
++  late final _Reader reader;
++  late final TextBookTab tab;
++  late final ReaderSelectionCopyRegistration registration;
++  late final PluginBridgeDependencies dependencies;
++  late PluginBridgeWindowDependencies window;
++  late final PluginBridgeAdapter adapter;
++  final writes = <({ReaderSelectionCopyContent content, bool plainTextOnly})>[];
++  late String text;
++  int revision = 0;
++  bool hasSelection = true;
++  bool activated = true;
++  int activationChecks = 0;
++  Completer<bool>? activationGate;
++  final activationStarted = Completer<void>();
++  Object? writeError;
++
++  Future<dynamic> copy([Map<String, dynamic> options = const {}]) =>
++      adapter.execute('reader', 'copySelection', options);
++
++  Future<void> close() async {
++    final gate = activationGate;
++    if (gate != null && !gate.isCompleted) gate.complete(false);
++    final toc = book.pendingToc;
++    if (toc != null && !toc.isCompleted) toc.complete(const []);
++    registration.dispose();
++    adapter.dispose();
++    tab.dispose();
++    await reader.closing;
++  }
++}
++
++Matcher _error(String code) => throwsA(isA<Exception>().having(
++  (error) => error.toString(), 'code', contains(code),
++));
++
++void main() {
++  TestWidgetsFlutterBinding.ensureInitialized();
++  setUpAll(() => Settings.init(cacheProvider: MemoryCacheProvider()));
++  _Harness create({bool pageShape = false, int lines = 1, BookProtection protection = BookProtection.none}) {
++    final harness = _Harness(pageShape: pageShape, lines: lines, protection: protection);
++    addTearDown(harness.close);
++    return harness;
++  }
++
++  for (final pageShape in [false, true]) {
++    test('writes native formatted content after permission checks, pageShape=$pageShape', () async {
++      final h = create(pageShape: pageShape);
++      expect(await h.copy(), {'copied': true});
++      expect(h.writes.single.content.plainText, 'word0');
++      expect(h.writes.single.content.htmlText, '<b>word0</b>');
++      expect(h.writes.single.plainTextOnly, isFalse);
++      expect(h.activationChecks, 1);
++      expect(h.permissions.checks, 2);
++    });
++  }
++  test('plain text request retains the shared formatter and changes only clipboard formats', () async {
++    final h = create();
++    expect(await h.copy({'plainTextOnly': true}), {'copied': true});
++    expect(h.writes.single.plainTextOnly, isTrue);
++    expect(h.writes.single.content.plainText, 'word0');
++  });
++  test('empty selection keeps the existing clipboard untouched', () async {
++    final h = create()..hasSelection = false;
++    expect(await h.copy(), {'copied': false});
++    expect(h.writes, isEmpty);
++    expect(h.permissions.checks, 1);
++  });
++  test('invalid caller text never reaches the host activation or clipboard', () async {
++    final h = create();
++    await expectLater(h.copy({'text': 'replacement'}), _error('error.invalid_params'));
++    expect(h.activationChecks, 0);
++    expect(h.writes, isEmpty);
++  });
++  test('user activation is required before the clipboard can be changed', () async {
++    final h = create()..activated = false;
++    await expectLater(h.copy(), _error('error.forbidden'));
++    expect(h.writes, isEmpty);
++  });
++  test('denied reader permission cannot be bypassed by a live selection', () async {
++    final h = create();
++    h.permissions.granted = false;
++    await expectLater(h.copy(), _error('error.forbidden'));
++    expect(h.writes, isEmpty);
++  });
++  test('publisher overflow is rejected in full rather than copied as a prefix', () async {
++    final h = create(lines: 41, protection: const BookProtection(level: 2));
++    await expectLater(h.copy(), _error('error.copy_restricted'));
++    expect(h.writes, isEmpty);
++  });
++  test('clipboard errors never report a successful copy or expose native detail', () async {
++    final h = create()..writeError = StateError('private native detail');
++    await expectLater(h.copy(), throwsA(isA<Exception>()
++        .having((error) => error.toString(), 'code', contains('error.clipboard_write'))
++        .having((error) => error.toString(), 'detail', isNot(contains('private native detail')))));
++    expect(h.writes, isEmpty);
++    h.writeError = null;
++    expect(await h.copy(), {'copied': true});
++  });
++
++  for (final change in ['selection', 'pane', 'close', 'page', 'registration', 'state', 'permission', 'permission ABA']) {
++    test('pending activation cannot copy after $change changes', () async {
++      final h = create()..activationGate = Completer<bool>();
++      final request = h.copy();
++      final expectedCode = change.startsWith('permission') ? 'error.forbidden' : 'error.selection_changed';
++      final assertion = expectLater(request, _error(expectedCode));
++      try {
++        await h.activationStarted.future;
++        switch (change) {
++          case 'selection': h.revision++; break;
++          case 'pane': h.tabs.current = TabsState.initial(); break;
++          case 'close': h.tabs.isClosed = true; break;
++          case 'page': h.adapter.releaseRuntime(); break;
++          case 'registration': h.registration.dispose(); break;
++          case 'state': h.reader.setState((h.reader.state as TextBookLoaded).copyWith(fontSize: 19)); break;
++          case 'permission': h.permissions.granted = false; break;
++          case 'permission ABA': PluginRegistryRepository.revokePendingFileAccess('copy.test'); break;
++        }
++      } finally {
++        h.activationGate!.complete(true);
++      }
++      await assertion;
++      expect(h.writes, isEmpty);
++    });
++  }
++
++  test('overlapping calls do not queue a stale selection for a later clipboard write', () async {
++    final h = create()..activationGate = Completer<bool>();
++    final first = h.copy();
++    try {
++      await h.activationStarted.future;
++      await expectLater(h.copy(), _error('error.forbidden'));
++    } finally {
++      h.activationGate!.complete(true);
++    }
++    expect(await first, {'copied': true});
++    expect(h.writes, hasLength(1));
++  });
++
++  test('permission revoked during TOC formatting prevents the final write', () async {
++    final h = create();
++    h.book.pendingToc = Completer<List<TocEntry>>();
++    final request = h.copy({'headers': 'book_and_path'});
++    final assertion = expectLater(request, _error('error.forbidden'));
++    try {
++      await h.book.tocStarted.future;
++      h.permissions.granted = false;
++    } finally {
++      h.book.pendingToc!.complete(const []);
++    }
++    await assertion;
++    expect(h.writes, isEmpty);
++  });
++
++  test('a change in the global active window does not redirect a captured request', () async {
++    final h = create()..activationGate = Completer<bool>();
++    final other = create();
++    other.text = 'other window';
++    final request = h.copy();
++    try {
++      await h.activationStarted.future;
++      h.window = other.dependencies.window;
++    } finally {
++      h.activationGate!.complete(true);
++    }
++    expect(await request, {'copied': true});
++    expect(h.writes.single.content.plainText, 'word0');
++    expect(other.writes, isEmpty);
++  });
++}
+diff --git a/test/plugins/bridge/plugin_reader_copy_options_test.dart b/test/plugins/bridge/plugin_reader_copy_options_test.dart
+new file mode 100644
+index 0000000..0118ec6
+--- /dev/null
++++ b/test/plugins/bridge/plugin_reader_copy_options_test.dart
+@@ -0,0 +1,69 @@
++import 'package:flutter_test/flutter_test.dart';
++import 'package:otzaria/plugins/bridge/plugin_reader_copy_api.dart';
++import 'package:otzaria/text_display/text_display_exports.dart';
++
++void main() {
++  test('missing options inherit the native copy profile and headers', () {
++    final options = parseReaderSelectionCopyOptions({});
++    expect(options.profile, TextDisplayPatch.empty);
++    expect(options.headers, isNull);
++    expect(options.plainTextOnly, isFalse);
++  });
++
++  test('explicit options are request-local partial profile values', () {
++    final options = parseReaderSelectionCopyOptions({
++      'profile': {
++        'nikud': 'hide',
++        'teamim': 'followNikud',
++        'punctuation': 'hide',
++        'holyName': 'doubleYod',
++        'anchorMarkers': 'hide',
++        'divineNames': 'substitute',
++      },
++      'headers': 'none',
++      'plainTextOnly': true,
++    });
++    expect(options.profile, const TextDisplayPatch(
++      nikud: MarkVisibility.hide,
++      teamim: TeamimVisibility.followNikud,
++      punctuation: MarkVisibility.hide,
++      holyName: HolyNameDisplay.doubleYod,
++      anchorMarkers: MarkVisibility.hide,
++      divineNames: DivineNamesDisplay.substitute,
++    ));
++    expect(options.headers, 'none');
++    expect(options.plainTextOnly, isTrue);
++  });
++
++  for (final headers in ['none', 'book_name', 'book_and_path']) {
++    test('accepts native header choice $headers', () {
++      expect(parseReaderSelectionCopyOptions({'headers': headers}).headers, headers);
++    });
++  }
++
++  for (final entry in <String, Map<String, dynamic>>{
++    'caller text': {'text': 'untrusted'},
++    'caller range': {'startLine': 0, 'endLine': 10},
++    'caller book': {'bookId': 7},
++    'null profile': {'profile': null},
++    'list profile': {'profile': []},
++    'non-string profile key': {'profile': {1: 'hide'}},
++    'unknown profile field': {'profile': {'unknown': 'hide'}},
++    'unknown visibility': {'profile': {'nikud': 'none'}},
++    'null visibility': {'profile': {'nikud': null}},
++    'boolean visibility': {'profile': {'nikud': false}},
++    'unknown header': {'headers': 'custom'},
++    'null header': {'headers': null},
++    'string boolean': {'plainTextOnly': 'true'},
++    'null boolean': {'plainTextOnly': null},
++  }.entries) {
++    test('rejects ${entry.key} instead of silently changing policy', () {
++      expect(
++        () => parseReaderSelectionCopyOptions(entry.value),
++        throwsA(isA<Exception>().having(
++          (error) => error.toString(), 'code', contains('error.invalid_params'),
++        )),
++      );
++    });
++  }
++}
+diff --git a/test/text_book/reader_selection_copy_service_test.dart b/test/text_book/reader_selection_copy_service_test.dart
+new file mode 100644
+index 0000000..e0721ea
+--- /dev/null
++++ b/test/text_book/reader_selection_copy_service_test.dart
+@@ -0,0 +1,193 @@
++import 'dart:async';
++
++import 'package:flutter_test/flutter_test.dart';
++import 'package:otzaria/book_common/selection/selected_text_restore.dart';
++import 'package:otzaria/book_protection/models/book_protection.dart';
++import 'package:otzaria/models/books.dart';
++import 'package:otzaria/settings/engine/settings_state.dart';
++import 'package:otzaria/text_book/bloc/text_book_state.dart';
++import 'package:otzaria/text_book/services/reader_selection_copy_service.dart';
++import 'package:otzaria/text_display/text_display_exports.dart';
++import 'package:otzaria/utils/file/toc_parser.dart';
++
++class _Book extends TextBook {
++  _Book() : super(title: 'ספר');
++  Completer<List<TocEntry>>? pendingToc;
++  final tocStarted = Completer<void>();
++  @override
++  Future<List<TocEntry>> get tableOfContents {
++    if (!tocStarted.isCompleted) tocStarted.complete();
++    return pendingToc?.future ?? Future.value(const []);
++  }
++}
++
++TextBookLoaded _loaded({
++  TextBook? book,
++  List<String> lines = const ['<b>אָמַר</b>, רַבִּי'],
++  BookProtection protection = BookProtection.none,
++  List<bool>? loaded,
++  TextDisplayPatch copy = TextDisplayPatch.empty,
++}) => TextBookLoaded(
++  book: book ?? _Book(),
++  showLeftPane: false,
++  content: lines,
++  fontSize: 18,
++  showSplitView: false,
++  activeCommentators: const [],
++  commentatorGroups: const [],
++  availableCommentators: const [],
++  links: const [],
++  linksByLine: const {},
++  tableOfContents: const [],
++  visibleIndices: const [0],
++  selectedIndex: 0,
++  searchText: '',
++  protection: protection,
++  loadedLineFlags: loaded,
++  displayPolicy: TextDisplayPolicy.empty.merged(
++    TextDisplayBookClass.general,
++    const TextDisplaySlot(target: TextTarget.body, view: TextView.regular, channel: TextChannel.copy),
++    copy,
++  ),
++);
++
++ReaderSelectionCopySnapshot _snapshot({
++  TextBookLoaded? state,
++  String text = 'אָמַר, רַבִּי',
++  int? start = 0,
++  int? end = 0,
++  SourceSelection? source,
++  bool Function()? isCurrent,
++  SettingsState? settings,
++}) => ReaderSelectionCopySnapshot(
++  state: state ?? _loaded(),
++  settings: settings ?? SettingsState.initial().copyWith(copyWithHeaders: 'none'),
++  plainText: text,
++  lineStart: start,
++  lineEnd: end,
++  source: source,
++  fontFamily: 'Arial',
++  fontSize: 18,
++  isCurrent: isCurrent ?? () => true,
++);
++
++Matcher _error(String code) => throwsA(isA<Exception>().having(
++  (error) => error.toString(), 'code', contains(code),
++));
++
++void main() {
++  test('inherits copy policy and retains source HTML without changing the state', () async {
++    const patch = TextDisplayPatch(nikud: MarkVisibility.hide, punctuation: MarkVisibility.hide);
++    final state = _loaded(copy: patch);
++    final copy = await _snapshot(state: state).prepare(const ReaderSelectionCopyOptions());
++    expect(copy!.plainText, 'אמר רבי');
++    expect(copy.htmlText, '<b>אמר</b> רבי');
++    expect(state.content, ['<b>אָמַר</b>, רַבִּי']);
++    expect(state.displayProfile(target: TextTarget.body, channel: TextChannel.copy).removeNikud, isTrue);
++  });
++
++  test('request patch overrides only requested fields and does not save preferences', () async {
++    final settings = SettingsState.initial().copyWith(copyWithHeaders: 'book_name');
++    final copy = await _snapshot(settings: settings).prepare(const ReaderSelectionCopyOptions(
++      headers: 'none', profile: TextDisplayPatch(nikud: MarkVisibility.hide),
++    ));
++    expect(copy!.plainText, 'אמר, רבי');
++    expect(copy.htmlText, '<b>אמר</b>, רבי');
++    expect(settings.copyWithHeaders, 'book_name');
++  });
++
++  for (final count in [40, 41]) {
++    test('publisher limit uses $count source lines even without newline separators', () async {
++      final lines = List.generate(count, (i) => 'word$i');
++      final snapshot = _snapshot(
++        state: _loaded(lines: lines, protection: const BookProtection(level: 1)),
++        text: lines.join(' '), end: count - 1,
++      );
++      final result = snapshot.prepare(const ReaderSelectionCopyOptions());
++      if (count == 40) {
++        expect((await result)!.plainText, lines.join(' '));
++      } else {
++        await expectLater(result, _error('error.copy_restricted'));
++      }
++    });
++  }
++
++  test('unprotected selections are not truncated to the protected limit', () async {
++    final lines = List.generate(41, (i) => 'word$i');
++    final copy = await _snapshot(state: _loaded(lines: lines), text: lines.join(' '), end: 40)
++        .prepare(const ReaderSelectionCopyOptions());
++    expect(copy!.plainText, lines.join(' '));
++  });
++
++  for (final range in [(null, 0), (0, null), (-1, 0), (1, 0), (0, 1)]) {
++    test('unverified source range $range fails closed', () async {
++      await expectLater(
++        _snapshot(start: range.$1, end: range.$2).prepare(const ReaderSelectionCopyOptions()),
++        _error('error.unsupported_context'),
++      );
++    });
++  }
++
++  test('unloaded lines cannot be treated as an empty verified source', () async {
++    await expectLater(
++      _snapshot(state: _loaded(loaded: [false])).prepare(const ReaderSelectionCopyOptions()),
++      _error('error.unsupported_context'),
++    );
++  });
++
++  test('marker-only selection does not produce an empty clipboard write', () async {
++    const line = (text: '(א)', blockPrefixLength: 0, markers: [(0, 3)], structural: <(int, int)>[]);
++    final source = SourceSelection.strip(shownText: '(א)', lines: [line], startColumn: 0);
++    expect(source, isNotNull);
++    expect(await _snapshot(text: '(א)', source: source).prepare(const ReaderSelectionCopyOptions(
++      profile: TextDisplayPatch(anchorMarkers: MarkVisibility.hide),
++    )), isNull);
++  });
++
++  test('a selection changed during TOC lookup never becomes prepared content', () async {
++    final book = _Book()..pendingToc = Completer<List<TocEntry>>();
++    var current = true;
++    final request = _snapshot(
++      state: _loaded(book: book), isCurrent: () => current,
++      settings: SettingsState.initial().copyWith(copyWithHeaders: 'book_and_path'),
++    ).prepare(const ReaderSelectionCopyOptions());
++    final assertion = expectLater(request, _error('error.selection_changed'));
++    try {
++      await book.tocStarted.future;
++      current = false;
++    } finally {
++      book.pendingToc!.complete(const []);
++    }
++    await assertion;
++  });
++
++  test('disposing an old registration does not remove its replacement', () {
++    final registry = ReaderSelectionCopyRegistry();
++    final tab = Object();
++    final first = registry.register(tab, surface: ReaderSelectionCopySurface.regular, capture: () => _snapshot());
++    final second = registry.register(tab, surface: ReaderSelectionCopySurface.regular, capture: () => _snapshot(text: 'second'));
++    addTearDown(second.dispose);
++    expect(first.isCurrent, isFalse);
++    expect(first.capture(), isNull);
++    first.dispose();
++    expect(registry.readerFor(tab, ReaderSelectionCopySurface.regular), same(second));
++    expect(second.capture()!.plainText, 'second');
++  });
++
++  test('surface and tab identities are independent and disposal invalidates capture', () {
++    final registry = ReaderSelectionCopyRegistry();
++    final firstTab = Object();
++    final secondTab = Object();
++    final regular = registry.register(firstTab, surface: ReaderSelectionCopySurface.regular, capture: () => _snapshot());
++    final page = registry.register(firstTab, surface: ReaderSelectionCopySurface.pageShape, capture: () => _snapshot());
++    final other = registry.register(secondTab, surface: ReaderSelectionCopySurface.regular, capture: () => _snapshot());
++    addTearDown(page.dispose);
++    addTearDown(other.dispose);
++    regular.dispose();
++    regular.dispose();
++    expect(regular.capture(), isNull);
++    expect(registry.readerFor(firstTab, ReaderSelectionCopySurface.regular), isNull);
++    expect(registry.readerFor(firstTab, ReaderSelectionCopySurface.pageShape), same(page));
++    expect(registry.readerFor(secondTab, ReaderSelectionCopySurface.regular), same(other));
++  });
++}
