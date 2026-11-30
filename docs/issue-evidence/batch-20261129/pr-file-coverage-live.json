@@ -3931,14 +3931,17 @@
     {
       "number": 6362,
       "title": "מקרא (שלב 2): רצף גלילה בין חלקי שמואל, מלכים, דברי הימים, ועזרא ונחמיה",
-      "head": "3d2993118c5fcfda7ce5b36eb18c9904fc76fb24",
+      "head": "53ee3988fd294f159955fccf39badb5ee21ef58c",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "lib/text_book/utils/split_book_parts.dart",
         "lib/text_book/view/combined_view/combined_book_screen.dart",
-        "test/text_book/utils/split_book_parts_test.dart"
+        "lib/text_book/view/page_shape/page_shape_screen.dart",
+        "lib/text_book/view/split_book_edge_scroll.dart",
+        "test/text_book/utils/split_book_parts_test.dart",
+        "test/text_book/view/split_book_edge_scroll_test.dart"
       ],
-      "checked_at": "2026-11-29 22:48:17 UTC"
+      "checked_at": "2026-11-30 06:18 UTC"
     },
     {
       "number": 6368,
@@ -4795,10 +4798,14 @@
     {
       "number": 6384,
       "title": "חיפוש: סינון למילים מודגשות במקור (#5799)",
-      "head": "4e34c55bf9b33cf0ab3385721570f47d9f4091f2",
+      "head": "20a0dbddaaff782a4f20c21794df9bb8f4335a83",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         ".github/workflows/reporting_qa.yml",
+        "android/app/build.gradle",
+        "android/app/src/pdfExportAndroidTest/kotlin/org/otzaria/otzaria/PdfExportInstrumentation.kt",
+        "android/app/src/pdfExportTestSupport/kotlin/org/otzaria/otzaria/PickerActionWaiter.kt",
+        "android/app/src/test/kotlin/org/otzaria/otzaria/PickerActionWaiterTest.kt",
         "docs/plugin-sdk/spec.json",
         "docs/screenshots/issue-5799/after-dark-1000.png",
         "docs/screenshots/issue-5799/after-dark-360.png",
@@ -4870,6 +4877,8 @@
         "test/semantic_search/semantic_search_dialog_test.dart",
         "test/settings/engine/settings_repository_all_keys_test.dart",
         "test/text_book/bloc/search_highlight_lifecycle_test.dart",
+        "tool/pdf_export_android/run_android_pdf_export.py",
+        "tool/pdf_export_android/test_android_pdf_export.py",
         "tool/reporting_qa_changed_dart_files.sh",
         "tool/signing/providers/openpgp.py",
         "tool/signing/scripts/new_macos_identity.sh",
@@ -4878,7 +4887,7 @@
         "tool/signing/tests/test_workflow_wiring.py",
         "tool/tests/test_reporting_qa_changed_dart_files.py"
       ],
-      "checked_at": "2026-11-30 04:18:50 UTC"
+      "checked_at": "2026-11-30 06:18 UTC"
     },
     {
       "number": 6383,
@@ -5270,5 +5279,5 @@
     }
   ],
   "errors": [],
-  "full_inventory_as_of": "2026-11-30 05:21:05 UTC"
+  "full_inventory_as_of": "2026-11-30 06:11:12 UTC"
 }
