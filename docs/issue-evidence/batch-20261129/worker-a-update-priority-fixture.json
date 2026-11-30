@@ -1,0 +1,265 @@
+{
+  "recordedAt": "2026-11-30T05:56:02Z",
+  "repository": "Otzaria/otzaria",
+  "context": {
+    "pr": 6387,
+    "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+    "workflow": 46359428355,
+    "job": 141651197712
+  },
+  "observed": {
+    "test": "prepared installer before tour completion keeps startup priority",
+    "at": "2026-11-30T05:38:21Z",
+    "file": "test/update/update_check_concurrency_test.dart",
+    "line": 373,
+    "expected": "UpdatStatus.readyToInstall",
+    "actual": "UpdatStatus.downloading",
+    "initialShard": {
+      "passed": 5902,
+      "failed": 1,
+      "skipped": 30
+    },
+    "builtInRetry": {
+      "fileCasesPassed": 6,
+      "at": "2026-11-30T05:40:11Z"
+    },
+    "manualRerun": false
+  },
+  "baselineIdentity": {
+    "base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+    "fixtureBlob": "0c2ff056995fd531f268014943d9cca580066c3c",
+    "comparedEntries": [
+      {
+        "path": "lib/tour/bloc/tour_cubit.dart",
+        "head": "1ca81368297f7acbeb6ac49266b4090c0da0093e",
+        "base": "1ca81368297f7acbeb6ac49266b4090c0da0093e",
+        "equal": true
+      },
+      {
+        "path": "lib/tour/bloc/tour_state.dart",
+        "head": "d32f2bb4ed1bd187f9abc08228ccbbe601f88528",
+        "base": "d32f2bb4ed1bd187f9abc08228ccbbe601f88528",
+        "equal": true
+      },
+      {
+        "path": "lib/update/app_release_version.dart",
+        "head": "0b0cf61f527b931d33b8bba2881967fbc62ad813",
+        "base": "0b0cf61f527b931d33b8bba2881967fbc62ad813",
+        "equal": true
+      },
+      {
+        "path": "lib/update/differential/differential_update_service.dart",
+        "head": "618b8d79d06fdab2a50f35f92001f68c43bcf934",
+        "base": "618b8d79d06fdab2a50f35f92001f68c43bcf934",
+        "equal": true
+      },
+      {
+        "path": "lib/update/differential/installed_release.dart",
+        "head": "096cee207946e6fff91cbef37e818e3735c4c9cd",
+        "base": "096cee207946e6fff91cbef37e818e3735c4c9cd",
+        "equal": true
+      },
+      {
+        "path": "lib/update/differential/managed_paths.dart",
+        "head": "cc62b8b9c6f06150bd3d819573893307e7322510",
+        "base": "cc62b8b9c6f06150bd3d819573893307e7322510",
+        "equal": true
+      },
+      {
+        "path": "lib/update/differential/swap_plan.dart",
+        "head": "eea7a62cb61680dfbe8b96fe370946c0de34533a",
+        "base": "eea7a62cb61680dfbe8b96fe370946c0de34533a",
+        "equal": true
+      },
+      {
+        "path": "lib/update/differential/swap_recovery.dart",
+        "head": "b1607e1035bbeaf7bb2b23de35dc0237d8f35359",
+        "base": "b1607e1035bbeaf7bb2b23de35dc0237d8f35359",
+        "equal": true
+      },
+      {
+        "path": "lib/update/differential/tree_fs.dart",
+        "head": "4a0ef2d7433e634d2a2729d4ef537d2af40fb8b9",
+        "base": "4a0ef2d7433e634d2a2729d4ef537d2af40fb8b9",
+        "equal": true
+      },
+      {
+        "path": "lib/update/differential/update_engine.dart",
+        "head": "2ad6377c526a756e1590181ef4e8f716f31cce03",
+        "base": "2ad6377c526a756e1590181ef4e8f716f31cce03",
+        "equal": true
+      },
+      {
+        "path": "lib/update/differential/update_package.dart",
+        "head": "951f7085c086ec465fc7fd54a65e42d41b871e28",
+        "base": "951f7085c086ec465fc7fd54a65e42d41b871e28",
+        "equal": true
+      },
+      {
+        "path": "lib/update/differential/zstd_runner.dart",
+        "head": "98bf5e6485e7220dca9afefbf1e31bb11cd91cc4",
+        "base": "98bf5e6485e7220dca9afefbf1e31bb11cd91cc4",
+        "equal": true
+      },
+      {
+        "path": "lib/update/hebrew_update_widgets.dart",
+        "head": "108b39d40a892178799a23b0c99dbf9edb13ea6d",
+        "base": "108b39d40a892178799a23b0c99dbf9edb13ea6d",
+        "equal": true
+      },
+      {
+        "path": "lib/update/latest_release_redirect.dart",
+        "head": "117f3016731a776e8cbf2ca2d20cdbd081086eb4",
+        "base": "117f3016731a776e8cbf2ca2d20cdbd081086eb4",
+        "equal": true
+      },
+      {
+        "path": "lib/update/linux_installer.dart",
+        "head": "8755e722b1ea59e4c08fd39e257fd48a63acf006",
+        "base": "8755e722b1ea59e4c08fd39e257fd48a63acf006",
+        "equal": true
+      },
+      {
+        "path": "lib/update/macos_installer.dart",
+        "head": "3dfa0a7944dc83633e41b9307b035d13ca2d7d49",
+        "base": "3dfa0a7944dc83633e41b9307b035d13ca2d7d49",
+        "equal": true
+      },
+      {
+        "path": "lib/update/my_update_widget.dart",
+        "head": "f05256b7993397421f2ef767674918b409a291d1",
+        "base": "f05256b7993397421f2ef767674918b409a291d1",
+        "equal": true
+      },
+      {
+        "path": "lib/update/shell_quote.dart",
+        "head": "efe05abad41cddea2fd48d0a6ba75887014a01c5",
+        "base": "efe05abad41cddea2fd48d0a6ba75887014a01c5",
+        "equal": true
+      },
+      {
+        "path": "lib/update/signature/openpgp.dart",
+        "head": "d53744ec939f6dae6b6678a71d86bf359578f7cc",
+        "base": "d53744ec939f6dae6b6678a71d86bf359578f7cc",
+        "equal": true
+      },
+      {
+        "path": "lib/update/signature/release_verification.dart",
+        "head": "a52e81eb297c0a1525a661fdb6d21e3e9eb24ca5",
+        "base": "a52e81eb297c0a1525a661fdb6d21e3e9eb24ca5",
+        "equal": true
+      },
+      {
+        "path": "lib/update/signature/trusted_release_keys.dart",
+        "head": "fe6918a40c4fb0f52a1b8b7f02710a7e44446b7d",
+        "base": "fe6918a40c4fb0f52a1b8b7f02710a7e44446b7d",
+        "equal": true
+      },
+      {
+        "path": "lib/update/tree_swap.dart",
+        "head": "3521d0490a78280cf6c856ba7f5c2d1a97a4f0bc",
+        "base": "3521d0490a78280cf6c856ba7f5c2d1a97a4f0bc",
+        "equal": true
+      },
+      {
+        "path": "lib/update/updat_compat.dart",
+        "head": "d42a509fff1ef9b95e660dcb3c748ae45451a74f",
+        "base": "d42a509fff1ef9b95e660dcb3c748ae45451a74f",
+        "equal": true
+      },
+      {
+        "path": "lib/update/windows_installer.dart",
+        "head": "6644e1b6d6ce29445963a6ed0b6a0af0e8b31f92",
+        "base": "6644e1b6d6ce29445963a6ed0b6a0af0e8b31f92",
+        "equal": true
+      },
+      {
+        "path": "lib/update/windows_installer_args.dart",
+        "head": "f0b5d58837e3fe9cd99e1457580d3c32708fd579",
+        "base": "f0b5d58837e3fe9cd99e1457580d3c32708fd579",
+        "equal": true
+      },
+      {
+        "path": "lib/update/windows_installer_io.dart",
+        "head": "30e7ee2c631be1bd1e507b7802928a7e24e77447",
+        "base": "30e7ee2c631be1bd1e507b7802928a7e24e77447",
+        "equal": true
+      },
+      {
+        "path": "lib/update/windows_installer_stub.dart",
+        "head": "5d5f227a3a58a1350b58e47e7e277a8f46bfe638",
+        "base": "5d5f227a3a58a1350b58e47e7e277a8f46bfe638",
+        "equal": true
+      },
+      {
+        "path": "test/update/update_check_concurrency_test.dart",
+        "head": "0c2ff056995fd531f268014943d9cca580066c3c",
+        "base": "0c2ff056995fd531f268014943d9cca580066c3c",
+        "equal": true
+      }
+    ],
+    "method": "Exact SHA comparison of complete non-truncated Git trees;28 entries include the fixture, lib/update and Tour files. No changed entry.",
+    "history": [
+      {
+        "sha": "3a830c9ea7718a716321c91691002d7fd053c6ef",
+        "date": "2026-11-14T21:09:29Z"
+      }
+    ]
+  },
+  "diagnosis": {
+    "classification": "baseline_fixture_ordering_race",
+    "fixture": "finishDownload polls for a non-.part file and returns when the rename becomes visible.",
+    "production": "downloadReleaseFile must still finish the rename Future and finally. _startUpdate awaits it and then publishes readyToInstall with setState; ManagedUpdateScope updates on a subsequent frame.",
+    "consequence": "Filesystem visibility is not completion of the async update action. pumpAndSettle does not join outstanding real I/O.",
+    "attribution": "Source-supported timing explanation; no failure in2737 production identified, no locally forced reproduction."
+  },
+  "isolatedCandidate": {
+    "commit": "f3074e46728c7aaa0d4fdb19df7893eaf7b1236e",
+    "parent": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+    "tree": "ea6dbc36825ee5f4cc92d795cb72720e058b0637",
+    "branch": "codex/ci-installer-download-completion-20261130",
+    "files": [
+      {
+        "path": "test/update/update_check_concurrency_test.dart",
+        "blob": "d6c16d1a0504b023a3d3ac78225bf921134ea408"
+      }
+    ],
+    "productionChanges": false,
+    "featureAncestry": false,
+    "newPr": false
+  },
+  "fix": {
+    "operation": "Capture the real Future<void> _startUpdate tear-off already supplied by ManagedUpdateScope, starting it inside the existing runAsync boundary.",
+    "completion": "Join that Future in real time before checking the installer file and pumping the published widget state.",
+    "errors": "Attach ignore immediately to observe early errors; finish and teardown still await the same original Future and therefore retain its errors.",
+    "duplicate": "The deliberate duplicate startUpdate call remains unchanged and cannot overwrite the original pendingDownload.",
+    "cleanup": "Release network gates before joining, including after an unmount failure; join before the outer teardown removes the temporary directory.",
+    "budget": "Nominal600*5ms polling budget becomes a3s Future timeout;10s download-entry and framework test timeouts remain unchanged.",
+    "assertions": "All30 existing explicit expectations remain; the former implicit file-presence check is preserved as an explicit31st expectation.",
+    "cases": 6
+  },
+  "reviews": {
+    "worker_b": {
+      "scope": "Actual async tear-off and real-time boundary; duplicate start must not overwrite the first Future; early-error observation and release-before-join.",
+      "result": "Design/source review clean after incorporating those ownership controls; no execution."
+    },
+    "worker_c": {
+      "commit": "f3074e46728c7aaa0d4fdb19df7893eaf7b1236e",
+      "result": "Full fixture and _startUpdate/downloadReleaseFile source review clean; exact candidate applies to a095; no execution."
+    }
+  },
+  "overlap": {
+    "managerInventory": 131,
+    "snapshot": "2026-11-30T05:21:00Z",
+    "headReconfirmation": "2026-11-30T05:49:31Z",
+    "otherOpenPrTouchingFixture": 0,
+    "method": "Root filename inventory and fresh head inventory; not git merge-tree."
+  },
+  "validation": {
+    "localRuntime": false,
+    "localFormatter": false,
+    "localAnalyze": false,
+    "candidateTestsExecuted": false,
+    "next": "C will integrate exact fixture blob with f307 as isolated parent into its prepared FindRef candidate ed8c582511a42196dcf8376d41251f41d57c82cd. Require actual6 file cases, changed-file formatter and Analyze on the combined final head; do not call support proven until then."
+  }
+}
