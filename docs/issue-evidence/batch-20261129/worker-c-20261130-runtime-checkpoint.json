@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "owner": "worker_c",
-  "as_of": "2026-11-30 05:08:00 UTC",
+  "as_of": "2026-11-30 05:16:02 UTC",
   "prior_checkpoint_commit": "11a1883b57dbbc5d726cc03e57c0146e3b219f6c",
   "runtime": {
     "flutter": "3.47.9",
@@ -307,8 +307,8 @@
     "url": "https://github.com/Otzaria/otzaria/issues/2737",
     "state": "Open Draft, unmerged, mergeable; run-ci label applied",
     "branch": "codex/wip-2737-mishnah-recovery-20261130",
-    "head": "0b8ff934823732f1db0de361b1ada2aead849282",
-    "tree": "36b51a20030876e3398a8fb1674528f1653d28cf",
+    "head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
+    "tree": "6cb472f38690c4e900ff08c799b4d7eb68bfaaf4",
     "base": "353f735094d199585ca7b37e251bcbeb161dc7d9",
     "live_dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
     "assignment": {
@@ -465,7 +465,7 @@
     ],
     "feature_paths": 23,
     "support_paths": 28,
-    "total_paths_vs_dev": 51,
+    "total_paths_vs_dev": 52,
     "validation": {
       "local_execution_after_disconnect": false,
       "formatter": false,
@@ -492,9 +492,17 @@
           "status": "worker_a clean source review: same Focus.of contract as existing dialog tests; focus proven before Enter; unchanged record/mode and existing cleanup."
         }
       },
-      "ci": "Reviewed six-file source repair passed Analyze on 18cb; formatter-only 17-file head 0b8 published after peer review. New full-head CI and 69-case execution evidence pending; no local execution.",
+      "ci": "Head e4b published with17-file formatter and two reviewed fixture repairs; all69 feature cases plus two existing busy cases/fullCI pending current-head verification. No local execution.",
       "unavailable_checks": "No merge-tree, combined-tree tests or before/after rendering while executor unavailable. These are explicit limitations, not passing results.",
-      "execution_counts_status": "0 new cases verified from completed logs so far; this is not a claim that no independent case has run in still-active shards."
+      "execution_counts_status": "0 new cases verified from completed logs so far; this is not a claim that no independent case has run in still-active shards.",
+      "historical18cb": {
+        "ui_passed": 15,
+        "backup_passed": 4,
+        "backup_failed": 1,
+        "run": 46355840790,
+        "job": 141641281933,
+        "scope": "Actual cases before job cancellation; not proof of final head."
+      }
     },
     "overlap": {
       "source_map": {
@@ -903,7 +911,140 @@
         "run": 46355840790,
         "conclusion": "success",
         "log_read": true
-      }
+      },
+      "backup_fixture_candidate": {
+        "head": "5ff31a9434be987b44dbf3663d4ecfb91e2e978f",
+        "tree": "b1a361a4020d58d00ef3196bb63cf12c6e69fd0c",
+        "parent": "0b8ff934823732f1db0de361b1ada2aead849282",
+        "path": "test/settings/services/backup_service_test.dart",
+        "blob": "15dbc45b8c3c03d3b2b28393a39c7fedc722934d",
+        "published": false,
+        "reason": "Final restore call tested replace but asserted local-wins; explicitly exercise merge. Original roundtrip and five cases preserved, add skipped/count result checks.",
+        "source_failure": {
+          "head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+          "run": 46355840790,
+          "job": 141641281933
+        },
+        "execution": "Not run locally; current-head CI pending",
+        "peer": {
+          "reviewer": "worker_a",
+          "result": "clean",
+          "scope": "Full scenario plus restoreFromBackup/_restoreShamorZachor. First replace roundtrip retained; explicit merge and counts0 plus local expectation retained.",
+          "execution": "Source review only"
+        }
+      },
+      "busy_fixture": {
+        "source_head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+        "job": 141641281945,
+        "path": "test/empty_library/library_replace_worker_busy_test.dart",
+        "relation": "fixture/provider/worker blobs identical to8b29; no production relation to2737",
+        "cause": "Injected10ms lifecycleCommandTimeout remained active for successful second close after error recovery",
+        "owner": "worker_b preparing isolated support commit",
+        "scope": "Outside69featurecases",
+        "support": "44a7b9f7596c4b38e82c3f72d72820db6c3a295d",
+        "blob": "1dd8c015124ada266e68f00e9db5261a5181708c",
+        "review": "worker_c clean source review of both cases, provider, worker; no run",
+        "published_head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4"
+      },
+      "fixture_repairs": {
+        "sha": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
+        "tree": "6cb472f38690c4e900ff08c799b4d7eb68bfaaf4",
+        "parent": "5ff31a9434be987b44dbf3663d4ecfb91e2e978f",
+        "support": "44a7b9f7596c4b38e82c3f72d72820db6c3a295d",
+        "expectedCurrent": "0b8ff934823732f1db0de361b1ada2aead849282",
+        "files": [
+          {
+            "path": "test/settings/services/backup_service_test.dart",
+            "sha": "15dbc45b8c3c03d3b2b28393a39c7fedc722934d"
+          },
+          {
+            "path": "test/empty_library/library_replace_worker_busy_test.dart",
+            "sha": "1dd8c015124ada266e68f00e9db5261a5181708c"
+          }
+        ],
+        "published": true,
+        "published_at": "2026-11-30 05:14:54 UTC"
+      },
+      "current_runs": [
+        {
+          "id": 46358300771,
+          "name": "Goldens Guard",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 46358300721,
+          "name": "UI Baseline Guard",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 46358300671,
+          "name": "Signing Guard",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 46358300639,
+          "name": "Apple native smoke (WebView and installed PDF)",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 46358300706,
+          "name": "Installed plugin Android lifecycle and PDF runtime",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 46358300646,
+          "name": "Signing Native Smoke",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 46358300594,
+          "name": "Lockfile Guard",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 46358300620,
+          "name": "Installed plugin resource scenario (Linux WPE)",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 46358300497,
+          "name": "Performance probe tools",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 46358300542,
+          "name": "Reporting QA",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 46358300675,
+          "name": "Flutter Tests",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 46358300672,
+          "name": "Signing Real Artifacts Smoke",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 46358300579,
+          "name": "Installed plugin resource scenario",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
     }
   },
   "peer_review_6014": {
@@ -912,6 +1053,12 @@
     "production_scope": "uploadReports/stopReports/reports_upload_flow/session_prompts/AppShell source review clean",
     "tests_scope": "5explicit outbox upload +12Home UI source review clean after nested cleanup fix",
     "execution": false,
-    "orchestration_review_owner": "worker_b"
+    "orchestration_review_owner": "worker_b",
+    "fixture_repair": {
+      "head": "76042a3dcb22aa6830a7884f90c98c0fe93bf1a6",
+      "review": "clean",
+      "scope": "Five fake-clock7s drains before unmount, unused UiSnack import removed; two reachable scroll targets in real HomePage/ListView",
+      "prior_review_correction": "UiSnack.hide belongs to main application, not updater. API mismatch acknowledged; no local execution."
+    }
   }
 }

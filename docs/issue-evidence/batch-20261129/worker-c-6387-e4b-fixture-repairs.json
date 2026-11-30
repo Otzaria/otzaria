@@ -1,0 +1,53 @@
+{
+  "sha": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
+  "tree": "6cb472f38690c4e900ff08c799b4d7eb68bfaaf4",
+  "parent": "5ff31a9434be987b44dbf3663d4ecfb91e2e978f",
+  "support": "44a7b9f7596c4b38e82c3f72d72820db6c3a295d",
+  "expectedCurrent": "0b8ff934823732f1db0de361b1ada2aead849282",
+  "files": [
+    {
+      "path": "test/settings/services/backup_service_test.dart",
+      "sha": "15dbc45b8c3c03d3b2b28393a39c7fedc722934d"
+    },
+    {
+      "path": "test/empty_library/library_replace_worker_busy_test.dart",
+      "sha": "1dd8c015124ada266e68f00e9db5261a5181708c"
+    }
+  ],
+  "published": true,
+  "published_at": "2026-11-30 05:14:54 UTC",
+  "backup": {
+    "head": "5ff31a9434be987b44dbf3663d4ecfb91e2e978f",
+    "tree": "b1a361a4020d58d00ef3196bb63cf12c6e69fd0c",
+    "parent": "0b8ff934823732f1db0de361b1ada2aead849282",
+    "path": "test/settings/services/backup_service_test.dart",
+    "blob": "15dbc45b8c3c03d3b2b28393a39c7fedc722934d",
+    "published": false,
+    "reason": "Final restore call tested replace but asserted local-wins; explicitly exercise merge. Original roundtrip and five cases preserved, add skipped/count result checks.",
+    "source_failure": {
+      "head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+      "run": 46355840790,
+      "job": 141641281933
+    },
+    "execution": "Not run locally; current-head CI pending",
+    "peer": {
+      "reviewer": "worker_a",
+      "result": "clean",
+      "scope": "Full scenario plus restoreFromBackup/_restoreShamorZachor. First replace roundtrip retained; explicit merge and counts0 plus local expectation retained.",
+      "execution": "Source review only"
+    }
+  },
+  "busy_review": {
+    "source_head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+    "job": 141641281945,
+    "path": "test/empty_library/library_replace_worker_busy_test.dart",
+    "relation": "fixture/provider/worker blobs identical to8b29; no production relation to2737",
+    "cause": "Injected10ms lifecycleCommandTimeout remained active for successful second close after error recovery",
+    "owner": "worker_b preparing isolated support commit",
+    "scope": "Outside69featurecases",
+    "support": "44a7b9f7596c4b38e82c3f72d72820db6c3a295d",
+    "blob": "1dd8c015124ada266e68f00e9db5261a5181708c",
+    "review": "worker_c clean source review of both cases, provider, worker; no run",
+    "published_head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4"
+  }
+}

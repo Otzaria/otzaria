@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+  "run": 46355840790,
+  "job": 141641281933,
+  "job_conclusion": "cancelled by subsequent head",
+  "ui": {
+    "passed": 15,
+    "cases": [
+      "2026-11-30T05:07:50.3592834Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: chapter default and cancelled opt-in preserve the exact saved record",
+      "2026-11-30T05:07:50.7367263Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: Escape cancels conversion without changing chapter progress",
+      "2026-11-30T05:07:51.0346244Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: Enter on focused Cancel preserves the saved chapter record",
+      "2026-11-30T05:07:51.4667859Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: confirmed mode starts collapsed and supports individual and whole-chapter marking",
+      "2026-11-30T05:07:52.3277660Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: write failure keeps retry reachable inside the real main screen",
+      "2026-11-30T05:07:52.6043601Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: conflict before pending exposes reload instead of a no-op retry",
+      "2026-11-30T05:07:52.6488320Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: unknown record cannot fall back to chapter checkboxes",
+      "2026-11-30T05:07:52.8696990Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: catalog replacement while consent is open cannot convert the replacement",
+      "2026-11-30T05:07:53.0296781Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: unmount during consent leaves chapter storage unchanged",
+      "2026-11-30T05:07:53.1775510Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: compact controls remain reachable at 360 and 1.3: SettingsLanguage.hebrew/light",
+      "2026-11-30T05:07:53.3199397Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: compact controls remain reachable at 360 and 1.3: SettingsLanguage.hebrew/dark",
+      "2026-11-30T05:07:53.4803677Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: compact controls remain reachable at 360 and 1.3: SettingsLanguage.hebrew/white",
+      "2026-11-30T05:07:53.6228765Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: compact controls remain reachable at 360 and 1.3: SettingsLanguage.english/light",
+      "2026-11-30T05:07:53.7586999Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: compact controls remain reachable at 360 and 1.3: SettingsLanguage.english/dark",
+      "2026-11-30T05:07:53.9836782Z ✅ /home/runner/work/otzaria/otzaria/test/shamor_zachor/screens/mishnah_tracking_screen_test.dart: compact controls remain reachable at 360 and 1.3: SettingsLanguage.english/white"
+    ]
+  },
+  "backup": {
+    "passed": 4,
+    "failed": 1,
+    "cases": [
+      {
+        "name": "רשומת משניות זהה אינה שינוי אך סימון ראשון מצדיק גיבוי",
+        "lines": [
+          "2026-11-30T05:07:41.5186301Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus רשומת משניות זהה אינה שינוי אך סימון ראשון מצדיק גיבוי"
+        ]
+      },
+      {
+        "name": "סף חצי מחושב מכל שמונה המשניות ולא רק מהסימונים שנשמרו",
+        "lines": [
+          "2026-11-30T05:07:41.5261429Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus סף חצי מחושב מכל שמונה המשניות ולא רק מהסימונים שנשמרו"
+        ]
+      },
+      {
+        "name": "המרת יחידת המעקב ושינוי מקור מצדיקים גיבוי גם בלי סימונים",
+        "lines": [
+          "2026-11-30T05:07:41.5386651Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus המרת יחידת המעקב ושינוי מקור מצדיקים גיבוי גם בלי סימונים"
+        ]
+      },
+      {
+        "name": "רשומה בגרסה לא מוכרת מושווית בשלמותה בלי לפרש אינדקסים",
+        "lines": [
+          "2026-11-30T05:07:41.5465894Z ✅ /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus רשומה בגרסה לא מוכרת מושווית בשלמותה בלי לפרש אינדקסים"
+        ]
+      },
+      {
+        "name": "קובץ גיבוי אמיתי משמר מעטפת וארכיון ואינו דורס ספר מקומי",
+        "lines": [
+          "2026-11-30T05:07:41.5735748Z ##[group]❌ /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus קובץ גיבוי אמיתי משמר מעטפת וארכיון ואינו דורס ספר מקומי (failed)"
+        ]
+      }
+    ],
+    "failure": [
+      "2026-11-30T05:07:41.5735748Z ##[group]❌ /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus קובץ גיבוי אמיתי משמר מעטפת וארכיון ואינו דורס ספר מקומי (failed)",
+      "2026-11-30T05:07:41.5736339Z Expected: '{\"42\":{\"1\":{\"learn\":true}}}'",
+      "2026-11-30T05:07:41.5738878Z   Actual: '{\"42\":{\"format\":\"mishnah-v1\",\"source\":\"[42,\\\\\"Sefaria\\\\\",\\\\\"משנה ברכות\\\\\"]\",\"unitReferences\":{\"mishnah:101\":\"משנה ברכות, א, א\",\"mishnah:102\":\"משנה ברכות, א, ב\",\"mishnah:103\":\"משנה ברכות, א, ג\",\"mishnah:104\":\"משנה ברכות, א, ד\",\"mishnah:105\":\"משנה ברכות, א, ה\",\"mishnah:201\":\"משנה ברכות, ב, א\",\"mishnah:202\":\"משנה ברכות, ב, ב\",\"mishnah:203\":\"משנה ברכות, ב, ג\"},\"progress\":{\"mishnah:101\":{\"learn\":true,\"custom\":true},\"mishnah:102\":{\"learn\":true,\"custom\":true},\"mishnah:103\":{\"learn\":true,\"custom\":true},\"mishnah:104\":{\"learn\":true,\"custom\":true},\"mishnah:105\":{\"learn\":true,\"custom\":true},\"mishnah:201\":{\"review2\":true},\"mishnah:202\":{\"review2\":true},\"mishnah:203\":{\"review2\":true}},\"completionDate\":\"2025-01-02T03:04:05.000\",\"columnCompletionDates\":{\"custom\":\"2025-01-01T00:00:00.000\"},\"lastTouchedKey\":\"mishnah:201\",\"legacy\":{\"progress\":{\"0\":{\"learn\":true,\"custom\":true},\"1\":{\"review2\":true}},\"completionDate\":\"2025-01-02T03:04:05.000\",\"columnCompletionDates\":{\"custom\":\"2025-01-01T00:00:00.000\"},\"lastTouchedIndex\":1}}}'",
+      "2026-11-30T05:07:41.5741083Z    Which: is different.",
+      "2026-11-30T05:07:41.5741301Z           Expected: {\"42\":{\"1\":{\"learn ...",
+      "2026-11-30T05:07:41.5741533Z             Actual: {\"42\":{\"format\":\"m ...",
+      "2026-11-30T05:07:41.5741757Z                             ^",
+      "2026-11-30T05:07:41.5741960Z            Differ at offset 8",
+      "2026-11-30T05:07:41.5742091Z ",
+      "2026-11-30T05:07:41.5742220Z package:matcher                                         expect",
+      "2026-11-30T05:07:41.5742535Z package:flutter_test/src/widget_tester.dart 473:18      expect",
+      "2026-11-30T05:07:41.5742882Z test/settings/services/backup_service_test.dart 2410:7  main.<fn>.<fn>",
+      "2026-11-30T05:07:41.5743293Z ##[endgroup]",
+      "2026-11-30T05:07:41.5803831Z ##[group]✅ Passing tests"
+    ]
+  },
+  "other_failure": {
+    "job": 141641281945,
+    "path": "test/empty_library/library_replace_worker_busy_test.dart",
+    "scope": "Outside 69 new cases; worker_b source diagnosis pending",
+    "message": "DbReadWorker resume/suspend timed out; closeForExternalWrite line309"
+  },
+  "cancellation": "Head0b8 replaced18cb; no manual rerun. Do not attribute these cases to0b8.",
+  "source_fix": {
+    "head": "5ff31a9434be987b44dbf3663d4ecfb91e2e978f",
+    "tree": "b1a361a4020d58d00ef3196bb63cf12c6e69fd0c",
+    "parent": "0b8ff934823732f1db0de361b1ada2aead849282",
+    "path": "test/settings/services/backup_service_test.dart",
+    "blob": "15dbc45b8c3c03d3b2b28393a39c7fedc722934d",
+    "published": false,
+    "reason": "Final restore call tested replace but asserted local-wins; explicitly exercise merge. Original roundtrip and five cases preserved, add skipped/count result checks.",
+    "source_failure": {
+      "head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+      "run": 46355840790,
+      "job": 141641281933
+    },
+    "execution": "Not run locally; current-head CI pending"
+  }
+}
