@@ -1901,6 +1901,9 @@ class _RegularReportTabState extends State<RegularReportTab> {
                                         _selectionSource,
                                       ),
                                       style: TextStyle(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onPrimaryContainer,
                                         backgroundColor: Theme.of(
                                           context,
                                         ).colorScheme.primaryContainer,

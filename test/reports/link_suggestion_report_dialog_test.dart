@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
-    show RenderRepaintBoundary, SelectedContent;
+    show RenderParagraph, RenderRepaintBoundary, SelectedContent;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -799,7 +799,7 @@ void main() {
           addTearDown(tester.view.reset);
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           await tester.pump();
-          await harness.open(_capture());
+          final dialog = await harness.open(_capture());
           await tester.enterText(_details(), 'ספר היעד, סימן ג — הסבר ההצעה');
           await tester.pump();
 
@@ -822,6 +822,50 @@ void main() {
                 ? 'יעד הקישור המוצע (חובה)'
                 : 'Suggested link target (required)',
           );
+          final quote = find.byKey(const ValueKey('report-location-quote'));
+          final quoteText = find.descendant(
+            of: quote,
+            matching: find.byType(RichText),
+          );
+          expect(quoteText, findsOneWidget);
+          final paragraph = tester.renderObject<RenderParagraph>(quoteText);
+          final originalText = paragraph.text.toPlainText();
+          final highlighted = _paintedQuoteSpans(paragraph.text)
+              .where((span) => span.style.backgroundColor != null)
+              .toList();
+          expect(highlighted, hasLength(1));
+          expect(highlighted.single.text, _plainLine);
+          final selection = dialog.draft!.state.form;
+          expect(selection['selectionStart'], 0);
+          expect(selection['selectionEnd'], _plainLine.length);
+          final style = highlighted.single.style;
+          final foreground = style.foreground?.color ?? style.color!;
+          final background = style.backgroundColor!;
+          expect(
+            _contrast(foreground, background),
+            greaterThanOrEqualTo(4.5),
+            reason:
+                'The selected quotation must remain readable in ${theme.name}.',
+          );
+
+          final clearSelection = find.descendant(
+            of: _action(language == 'he' ? 'נקה סימון' : 'Clear selection'),
+            matching: find.byType(TextButton),
+          );
+          await tester.ensureVisible(clearSelection);
+          await tester.pumpAndSettle();
+          expect(clearSelection.hitTestable(), findsOneWidget);
+          await tester.tap(clearSelection);
+          await tester.pump();
+          final cleared = tester.renderObject<RenderParagraph>(quoteText);
+          expect(cleared.text.toPlainText(), originalText);
+          expect(
+            _paintedQuoteSpans(cleared.text)
+                .where((span) => span.style.backgroundColor != null),
+            isEmpty,
+          );
+          expect(dialog.draft!.state.form['selectionStart'], isNull);
+          expect(dialog.draft!.state.form['selectionEnd'], isNull);
           expect(tester.takeException(), isNull);
         },
         language: language,
@@ -949,4 +993,24 @@ class _TextBookRepository implements TextBookRepository {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Iterable<({String text, TextStyle style})> _paintedQuoteSpans(
+  InlineSpan span, [
+  TextStyle inherited = const TextStyle(),
+]) sync* {
+  if (span is! TextSpan) return;
+  final style = inherited.merge(span.style);
+  if (span.text case final text? when text.isNotEmpty) {
+    yield (text: text, style: style);
+  }
+  for (final child in span.children ?? <InlineSpan>[]) {
+    yield* _paintedQuoteSpans(child, style);
+  }
+}
+
+double _contrast(Color foreground, Color background) {
+  final a = foreground.computeLuminance();
+  final b = background.computeLuminance();
+  return a > b ? (a + 0.05) / (b + 0.05) : (b + 0.05) / (a + 0.05);
 }
