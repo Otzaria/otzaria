@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-30 04:24:41 UTC",
+  "as_of_utc": "2026-11-30 05:03:51 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "GitHub APIs and CI available; local executor unavailable since2026-11-30~03:16UTC, no repeated probes",
   "managed_prs": [
@@ -11087,14 +11087,15 @@
       "support_files": 29,
       "support_base": "f4bdfd8e353acaed169c5227c33b07343750d637",
       "latest_ci_observation": {
-        "as_of": "2026-11-30 04:13:42 UTC",
+        "as_of": "2026-11-30 04:26:52 UTC",
         "n": 6378,
         "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
+        "draft": true,
         "total": 14,
         "counts": {
-          "in_progress": 4,
-          "queued": 5,
-          "success": 5
+          "in_progress": 5,
+          "success": 8,
+          "queued": 1
         },
         "remaining": [
           {
@@ -11105,16 +11106,9 @@
             "attempt": 1
           },
           {
-            "id": 46351464349,
-            "name": "Signing Native Smoke",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
             "id": 46351464320,
             "name": "Windows WebView2 Smoke",
-            "status": "queued",
+            "status": "in_progress",
             "conclusion": null,
             "attempt": 1
           },
@@ -11133,23 +11127,9 @@
             "attempt": 1
           },
           {
-            "id": 46351464219,
-            "name": "Installed plugin Android lifecycle and PDF runtime",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46351464197,
-            "name": "Signing Guard",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
             "id": 46351464187,
             "name": "Flutter Tests",
-            "status": "queued",
+            "status": "in_progress",
             "conclusion": null,
             "attempt": 1
           },
@@ -11492,34 +11472,28 @@
         "manual_rerun": false
       },
       "latest_ci_observation": {
-        "as_of": "2026-11-30 04:13:42 UTC",
+        "as_of": "2026-11-30 04:26:52 UTC",
         "n": 6381,
         "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
+        "draft": true,
         "total": 13,
         "counts": {
-          "success": 7,
-          "in_progress": 2,
-          "queued": 4
+          "success": 8,
+          "in_progress": 4,
+          "queued": 1
         },
         "remaining": [
           {
-            "id": 46351459363,
-            "name": "Installed plugin Android lifecycle and PDF runtime",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
             "id": 46351459326,
             "name": "Flutter Tests",
-            "status": "queued",
+            "status": "in_progress",
             "conclusion": null,
             "attempt": 1
           },
           {
             "id": 46351459177,
             "name": "Installed plugin resource scenario (Linux WPE)",
-            "status": "queued",
+            "status": "in_progress",
             "conclusion": null,
             "attempt": 1
           },
@@ -11533,7 +11507,7 @@
           {
             "id": 46351459113,
             "name": "Installed plugin resource scenario",
-            "status": "queued",
+            "status": "in_progress",
             "conclusion": null,
             "attempt": 1
           },
@@ -11601,6 +11575,21 @@
         "merge_prefix": "d73ad222",
         "evidence_commit": "38a913ed3198bf2a7c6ff4bb91829a129da89b6d",
         "verification": "Exact eventbase678,checkout merge trees identical toPRhead trees,full filename lists match17/26 andinclude required fixture/2registry paths; no emptylist shortcut"
+      },
+      "feature_execution_latest": {
+        "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
+        "workflow": 46351459326,
+        "job": 141625767983,
+        "shard": 0,
+        "feature_cases": 9,
+        "existing_preserved": 8,
+        "new_cases": 1,
+        "first_regular_execution": true,
+        "file_retry": false,
+        "shard_passed": 6018,
+        "shard_skipped": 37,
+        "future_already_completed_seen": false,
+        "source": "Worker A actual named case logs; all15Flutter jobs successful"
       }
     },
     {
@@ -11608,7 +11597,7 @@
       "number": 6385,
       "title": "ספריות מצורפות: בחירת מיקום חדש לתיקיית מסדים מקושרים (#6158)",
       "url": "https://github.com/Otzaria/otzaria/pull/6385",
-      "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43",
+      "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
       "branch": "codex/6158-folder-location-recovery",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -11662,7 +11651,319 @@
       "pending": [
         "First current-head CI,actual59cases andQA verification"
       ],
-      "bad": []
+      "bad": [],
+      "latest_ci_observation": {
+        "as_of": "2026-11-30 04:26:52 UTC",
+        "n": 6385,
+        "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43",
+        "draft": true,
+        "total": 15,
+        "counts": {
+          "success": 4,
+          "skipped": 1,
+          "queued": 8,
+          "in_progress": 2
+        },
+        "remaining": [
+          {
+            "id": 46352484458,
+            "name": "Signing Guard",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46352484418,
+            "name": "Reporting QA",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46352484389,
+            "name": "Signing Native Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46352484288,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46352484259,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46352484253,
+            "name": "Signing Real Artifacts Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46352484238,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46352484222,
+            "name": "Flutter Tests",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46352484220,
+            "name": "Performance probe tools",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 2
+          },
+          {
+            "id": 46352484189,
+            "name": "Installed plugin resource scenario",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 2
+          }
+        ]
+      },
+      "initial_ci_attribution": {
+        "attempt": 2,
+        "automation_run": 46352508344,
+        "automation_job": 141629020862,
+        "cancelled": "2026-11-30T04:22:47Z/04:22:48Z",
+        "reran": "2026-11-30T04:22:54Z",
+        "cause": "PR labels automation afterrun-ci; attempt1stopped before featuretests,Analyze stopped duringGenerate settingssearchindex",
+        "manual_rerun": false,
+        "source": "Worker B actualautomation log"
+      },
+      "latest_failure": {
+        "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43",
+        "job": 141630226133,
+        "lint": "unnecessary_brace_in_string_interps",
+        "candidate_fix": "7d0009b9123ff60b2b710fdee376a734a14f2a57",
+        "review": "A clean",
+        "status": "Not yet pushed; B collectingQA/shards before one update"
+      },
+      "repair": {
+        "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+        "from": "e4de2acd37d5cca67ac760f6796034876b7b2f43",
+        "changed_files": 5,
+        "scope": "Exact CI formatter diff,oneinterpolation lint,andBiDi-aware fixture finder preserving fullpath/LTR/oppositepath absence",
+        "review": "A/C clean",
+        "historical_execution": {
+          "repository_passed": 39,
+          "ui_passed": 18,
+          "ui_failed": 2,
+          "reason": "Display path addsU+200E afterseparators;rawText finder waswrong",
+          "unrelated_retry": "find_ref_personal_books_test deadline race, tracked separately6388"
+        },
+        "current_format": {
+          "job": 141638601479,
+          "formatted_files": 31,
+          "changed": 0
+        },
+        "current_analyze": {
+          "job": 141638060004,
+          "result": "No issues found"
+        },
+        "evidence_commit": "7370f8a6dc387dcca709e96d222f74e079e375b6"
+      }
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6387,
+      "title": "שמור וזכור: מעקב אופציונלי לפי משניות ושמירת סימונים קיימים",
+      "url": "https://github.com/Otzaria/otzaria/pull/6387",
+      "head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+      "branch": "codex/wip-2737-mishnah-recovery-20261130",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "owner": "worker_c",
+      "related_issues": [
+        2737
+      ],
+      "feature_files": 23,
+      "support_files": 28,
+      "files": 51,
+      "support_base": "353f735094d199585ca7b37e251bcbeb161dc7d9",
+      "scope": "Opt-in Mishnah-level study progress with versioned persistence, migration, retry/reload, backup and safe reader updates",
+      "new_cases_prepared": 69,
+      "tests_executed": false,
+      "test_suites": {
+        "storage": 20,
+        "catalog_worker": 19,
+        "ui": 15,
+        "reader": 10,
+        "backup": 5
+      },
+      "review": "A/B all source and69newcases reviewed, including final2keyboardcontrols",
+      "overlap": {
+        "inventory": 127,
+        "arb_catalogs": 55,
+        "new_keys": 11,
+        "key_collisions": 0,
+        "code_fixture_intersections_read": 13,
+        "actual_merge_tree": false
+      },
+      "source_recovery": {
+        "exact_restored_files": 2,
+        "rest": "Explicit new implementation afterexecutor loss",
+        "historical_lost_tests": 29,
+        "counted_in_current_tests": false
+      },
+      "evidence": {
+        "branch": "codex/evidence-worker-c-recovery-20261129",
+        "commit": "042231c8bf198be2c0b40a1c82c75d95548bcbb3",
+        "checkpoint": "docs/issue-evidence/batch-20261129/worker-c-20261130-runtime-checkpoint.json",
+        "overlap": "docs/issue-evidence/batch-20261129/worker-c-2737-overlap-703cf29e.json"
+      },
+      "created_observation": {
+        "as_of": "2026-11-30 04:31:18 UTC",
+        "labels": [
+          "run-ci"
+        ]
+      },
+      "limitations": [
+        "No new localexecution",
+        "No actualmerge-tree",
+        "No actualvisualrender afterexecutor outage"
+      ],
+      "pending": [
+        "Current-head first CI and actual69cases; QA verification"
+      ],
+      "bad": [],
+      "latest_failure": {
+        "head": "703cf29ef62780e0a0a84e9de1861ab03f2261c2",
+        "job": 141633215419,
+        "compile": "One remaining two-argument _getProgress call needs new third argument, BookDetail line704",
+        "lint_count": 7,
+        "lint_categories": [
+          "import",
+          "mounted guards",
+          "null-aware",
+          "escape",
+          "braces"
+        ],
+        "resolution": "C preparing bounded repair and collectingremainingCI before one update; no assertion weakening"
+      },
+      "repair": {
+        "head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+        "from": "703cf29ef62780e0a0a84e9de1861ab03f2261c2",
+        "changed_production_files": 6,
+        "scope": "All_getProgress callers plus7Analyze findings; all69testassertions unchanged",
+        "review": "B clean",
+        "historical_limit": "Old QA/shards superseded before complete results; formatter output arrived duringcleanup afternewheadpublished",
+        "further_format_repair": "C applying actual17-file formatter diff over18cb without losing6production repairs",
+        "actual_cases_verified": 0
+      },
+      "current_analyze": {
+        "head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+        "job": 141639698606,
+        "status": "success",
+        "source": "Worker C actualjob observation"
+      }
+    },
+    {
+      "repo": "Otzaria/Otzaria_Offline_update",
+      "number": 358,
+      "title": "סנכרון מפורש מהבית: עדכון הכלי, רכיבים נבחרים ותיבת הדיווחים",
+      "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
+      "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+      "branch": "codex/wip-6014-explicit-synchronization",
+      "base": "main",
+      "baseSha": "057cce8a04295346b59cc0fbe834a1d65eed1fcc",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "files": 15,
+      "owner": "worker_a",
+      "related_issues": [
+        6014
+      ],
+      "scope": "Explicit combined synchronization over existing download andconsentedoutbox flows, preserving component selections andcancellation/restart identity",
+      "partial_issue": true,
+      "new_scenarios_prepared": 43,
+      "tests_executed": false,
+      "review": "B/C production andscenario source reviews clean afterfinallycleanup correction",
+      "local_gate": {
+        "source": "AGENTS.md section3",
+        "rule": "Mandatory local format/analyze/tests, explicitly not deferred toCI",
+        "status": "Unfulfilled because execution environment unavailable",
+        "publication": "Draft authorized by user's PR request; local requirement remains unresolved before Ready",
+        "sdk": "Flutter3.47.2"
+      },
+      "workflow_changes": false,
+      "actual_report_collection_or_upload": false,
+      "evidence": {
+        "commit_prefix": "c6e22599",
+        "branch": "codex/evidence-worker-a-recovery-20261129-095232"
+      },
+      "pending": [
+        "CI46355753948 actual results",
+        "Local validation requirement"
+      ],
+      "created_observation": {
+        "as_of": "2026-11-30 05:01:05 UTC",
+        "labels": []
+      }
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6388,
+      "title": "CI: לסנכרן את פקיעת זמן קטלוג FindRef בבדיקה",
+      "url": "https://github.com/Otzaria/otzaria/pull/6388",
+      "head": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
+      "branch": "codex/ci-find-ref-catalog-deadline-20261130",
+      "base": "dev",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true,
+      "files": 31,
+      "owner": "worker_b",
+      "related_issues": [],
+      "scope": "Deterministic catalog deadline expiry in existing FindRef fixture; preserve timeout,fallback,recovery andproduction",
+      "feature_files": 1,
+      "support_files": 30,
+      "support_base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+      "fixture_path": "test/find_ref/find_ref_personal_books_test.dart",
+      "fixture_blob_prefix": "158ba619",
+      "existing_cases_preserved": 30,
+      "new_cases_prepared": 0,
+      "tests_executed": false,
+      "review": "C clean: cancel/isActive beforecallback,oneexpiry,indexnull andrecovery outsideZone",
+      "overlap": {
+        "inventory": 129,
+        "matches": 0,
+        "as_of": "2026-11-30 04:39:24 UTC"
+      },
+      "pending": [
+        "Add already-reviewed generalformatter support11d preservingfixture",
+        "Actual formatter/30cases/fullcurrentCI"
+      ],
+      "created_observation": {
+        "as_of": "2026-11-30 05:01:05 UTC",
+        "labels": [
+          "run-ci"
+        ]
+      }
     }
   ],
   "initial_issue_snapshot": [
@@ -17496,13 +17797,18 @@
         "assignees": [],
         "url": "https://github.com/Otzaria/otzaria/issues/1620",
         "comments": 5,
-        "outcome": "implementation_pending_executor",
+        "outcome": "covered_by_external_pr",
         "checked_at": "2026-11-29T09:58:30.873Z",
         "evidence": [
           "https://github.com/Otzaria/otzaria/issues/1620#issuecomment-5936424950",
           "https://github.com/Otzaria/otzaria/issues/1620#issuecomment-6604165928"
         ],
-        "details": "Maintainer ultimately leaves priority to contributor, no blanket prohibition. Add small paragraph reference indicator using same links-pane filter and original line identities, updating async links and opening selectedline links tab. Coordinate2788/6250/6011; excludecommentary-only and inline-link-only cases; handle mergedparagraphs."
+        "details": "Maintainer ultimately leaves priority to contributor, no blanket prohibition. Add small paragraph reference indicator using same links-pane filter and original line identities, updating async links and opening selectedline links tab. Coordinate2788/6250/6011; excludecommentary-only and inline-link-only cases; handle mergedparagraphs.",
+        "latest_pr": {
+          "repo": "Otzaria/otzaria",
+          "number": 6320
+        },
+        "latest_checked_at": "2026-11-30 05:03:51 UTC"
       },
       "2083": {
         "issue": 2083,
@@ -17571,12 +17877,17 @@
         "assignees": [],
         "url": "https://github.com/Otzaria/otzaria/issues/2737",
         "comments": 4,
-        "outcome": "implementation_pending_executor",
+        "outcome": "covered_by_managed_pr",
         "checked_at": "2026-11-29T09:58:21.918Z",
         "evidence": [
           "https://github.com/Otzaria/otzaria/issues/2737#issuecomment-7246560608"
         ],
-        "details": "338Mishnayot verified in fourbook sources/DB but tool leaves use chapters. Opt-in per-Mishnah units under collapsed chapter groups addresses clutter concern. Must share boot/lazy builder and add stable unit IDs/versioned explicit migration preserving legacy absoluteIndex progress and dates. No silent reassignment of chapter progress to Mishnah."
+        "details": "338Mishnayot verified in fourbook sources/DB but tool leaves use chapters. Opt-in per-Mishnah units under collapsed chapter groups addresses clutter concern. Must share boot/lazy builder and add stable unit IDs/versioned explicit migration preserving legacy absoluteIndex progress and dates. No silent reassignment of chapter progress to Mishnah.",
+        "latest_pr": {
+          "repo": "Otzaria/otzaria",
+          "number": 6387
+        },
+        "latest_checked_at": "2026-11-30 05:03:51 UTC"
       },
       "2830": {
         "issue": 2830,
@@ -17601,12 +17912,17 @@
         "assignees": [],
         "url": "https://github.com/Otzaria/otzaria/issues/2856",
         "comments": 2,
-        "outcome": "implementation_pending_executor",
+        "outcome": "covered_by_external_pr",
         "checked_at": "2026-11-29T09:58:12.685Z",
         "evidence": [
           "https://github.com/Otzaria/otzaria/issues/2856#issuecomment-7247326333"
         ],
-        "details": "Current ShowAuthorBooks clears query, so not requested narrowing. Add author/category constraints preserving original query/result frame with removable chips in grid/list; use authors array and full category identity, define descendant inclusion; keep other context actions."
+        "details": "Current ShowAuthorBooks clears query, so not requested narrowing. Add author/category constraints preserving original query/result frame with removable chips in grid/list; use authors array and full category identity, define descendant inclusion; keep other context actions.",
+        "latest_pr": {
+          "repo": "Otzaria/otzaria",
+          "number": 6297
+        },
+        "latest_checked_at": "2026-11-30 05:03:51 UTC"
       },
       "2892": {
         "issue": 2892,
@@ -17807,12 +18123,17 @@
         "assignees": [],
         "url": "https://github.com/Otzaria/otzaria/issues/4450",
         "comments": 1,
-        "outcome": "implementation_pending_executor",
+        "outcome": "covered_by_external_pr",
         "checked_at": "2026-11-29T09:57:21.512Z",
         "evidence": [
           "https://github.com/Otzaria/otzaria/issues/4450#issuecomment-7247195615"
         ],
-        "details": "Flat personal-note tags with empty default, normalization, additiveSQLite migration, copyWith/equality/JSON, editor cancellation and combined filtering; preserve tags through import/export/duplicate. No tag text in Quill or anchor changes. Needs real migration/persistence tests."
+        "details": "Flat personal-note tags with empty default, normalization, additiveSQLite migration, copyWith/equality/JSON, editor cancellation and combined filtering; preserve tags through import/export/duplicate. No tag text in Quill or anchor changes. Needs real migration/persistence tests.",
+        "latest_pr": {
+          "repo": "Otzaria/otzaria",
+          "number": 6379
+        },
+        "latest_checked_at": "2026-11-30 05:03:51 UTC"
       },
       "4457": {
         "issue": 4457,
@@ -17821,12 +18142,17 @@
         "assignees": [],
         "url": "https://github.com/Otzaria/otzaria/issues/4457",
         "comments": 1,
-        "outcome": "implementation_pending_executor",
+        "outcome": "covered_by_external_pr",
         "checked_at": "2026-11-29T09:57:21.395Z",
         "evidence": [
           "https://github.com/Otzaria/otzaria/issues/4457#issuecomment-7247195300"
         ],
-        "details": "Add source-line [start,end) TOC range selectors in in-book search, include end-of-book and duplicate-title identities. Existing exact/regex accept range; advanced currently postfilters capped results and must be made complete/paged before claiming range support. Test late in-range matches, cancellation and stale book."
+        "details": "Add source-line [start,end) TOC range selectors in in-book search, include end-of-book and duplicate-title identities. Existing exact/regex accept range; advanced currently postfilters capped results and must be made complete/paged before claiming range support. Test late in-range matches, cancellation and stale book.",
+        "latest_pr": {
+          "repo": "Otzaria/otzaria",
+          "number": 6313
+        },
+        "latest_checked_at": "2026-11-30 05:03:51 UTC"
       },
       "4529": {
         "issue": 4529,
@@ -17898,12 +18224,17 @@
         "assignees": [],
         "url": "https://github.com/Otzaria/otzaria/issues/4928",
         "comments": 4,
-        "outcome": "implementation_pending_executor",
+        "outcome": "covered_by_external_pr",
         "checked_at": "2026-11-29T09:56:45.740Z",
         "evidence": [
           "https://github.com/Otzaria/otzaria/issues/4928#issuecomment-7244855108"
         ],
-        "details": "Bounded official-library catalog export from final readonly seforim.db: stable book_id/title/full category path/official URI/library version, BOM CSV or JSON. Must stage before provenance and update release asset contract; no post-release upload or personal/attached books. Source/generator tests and explicit publication workflow-scope coordination required; current executor unavailable."
+        "details": "Bounded official-library catalog export from final readonly seforim.db: stable book_id/title/full category path/official URI/library version, BOM CSV or JSON. Must stage before provenance and update release asset contract; no post-release upload or personal/attached books. Source/generator tests and explicit publication workflow-scope coordination required; current executor unavailable.",
+        "latest_pr": {
+          "repo": "Otzaria/SeforimLibrary",
+          "number": 169
+        },
+        "latest_checked_at": "2026-11-30 05:03:51 UTC"
       },
       "4948": {
         "issue": 4948,
@@ -17970,12 +18301,17 @@
         "title": "[דיווח מהתוכנה] סימניה בתוך הספר - כמו באוצר החכמה",
         "url": "https://github.com/Otzaria/otzaria/issues/5518",
         "comments": 1,
-        "outcome": "implementation_pending_executor",
+        "outcome": "covered_by_managed_pr",
         "checked_at": "2026-11-29T09:55:24.462Z",
         "evidence": [
           "https://github.com/Otzaria/otzaria/issues/5518#issuecomment-7247181142"
         ],
-        "details": "Per-tab back/forward anchor history exists/persists up to50. Feasible addition: menu to jump to an existing history anchor using TOC labels while preserving forward history and intra-paragraph offsets. No need auto-create permanent bookmarks on every scroll. Needs per-tab/reopen/50-limit regressions and live overlap check."
+        "details": "Per-tab back/forward anchor history exists/persists up to50. Feasible addition: menu to jump to an existing history anchor using TOC labels while preserving forward history and intra-paragraph offsets. No need auto-create permanent bookmarks on every scroll. Needs per-tab/reopen/50-limit regressions and live overlap check.",
+        "latest_pr": {
+          "repo": "Otzaria/otzaria",
+          "number": 6324
+        },
+        "latest_checked_at": "2026-11-30 05:03:51 UTC"
       },
       "5595": {
         "issue": 5595,
@@ -18255,7 +18591,7 @@
         "title": "[דיווח מהתוכנה] לא עובד תומאה מקדימה",
         "url": "https://github.com/Otzaria/otzaria/issues/6080",
         "comments": 1,
-        "outcome": "implementation_pending_executor",
+        "outcome": "covered_by_managed_pr",
         "evidence": [
           "https://github.com/Otzaria/otzaria/issues/6080#issuecomment-7242515712",
           "https://github.com/Otzaria/otzaria/blob/f8e84f1b50f47a0f28215d63fd014ddf5e413b5c/lib/search/view/search_results_layout.dart"
@@ -18276,7 +18612,12 @@
             }
           ],
           "note": "PR status is not a claim that the whole issue is solved; preserve original remaining-scope findings."
-        }
+        },
+        "latest_pr": {
+          "repo": "Otzaria/otzaria",
+          "number": 6314
+        },
+        "latest_checked_at": "2026-11-30 05:03:51 UTC"
       },
       "6118": {
         "issue": 6118,
@@ -18315,8 +18656,9 @@
             "details": "Arrow keys select paragraphs/results in some surfaces and progressively scroll others. Identify intended surface and preserve keyboard navigation; no measured performance regression yet."
           },
           "2": {
-            "status": "implementation_pending_executor",
-            "details": "Use existing per-tab RepaintBoundary capture with bounded ownership/cache and hover timing; separate title tooltip/geometry from active-tab snapshots."
+            "status": "covered_by_managed_pr",
+            "details": "Use existing per-tab RepaintBoundary capture with bounded ownership/cache and hover timing; separate title tooltip/geometry from active-tab snapshots.",
+            "pr": 6370
           },
           "3": {
             "status": "ready",
@@ -18343,8 +18685,9 @@
             "evidence_file": "6162-section8-wip.json"
           },
           "9": {
-            "status": "implementation_pending_executor",
-            "details": "Separate default-off absolute one-unit square-bracket style across both renderers preserving font-independent cache and source/copy. DOM/source-highlight parity required."
+            "status": "blocked_product_decision",
+            "details": "Explicit choice pending: uniform reduction, separate preference, or leave asis; no implementation made",
+            "comment": 7255376450
           },
           "10": {
             "status": "decompose_remaining_controls",
@@ -19453,12 +19796,16 @@
     },
     "worker_c_6029": {
       "issue": 6029,
-      "status": "Preflight complete; data role contract missing, no safe general code fix proven",
+      "status": "Data contract blocker reaffirmed; not executor-only",
       "source": "worker_c current Generator/LinkTypes/query review",
-      "finding": "Provenance0/1/2 and source base_text_titles do not establish per-link base-vs-citation role.REFERENCE/OTHER/RELATED are bidirectional;LINKER is directional but not returned by reverse query. Local anchor proves one mention only.",
+      "finding": "Current Link/renderer lacks independent base-vs-citation role; SOURCE/provenance0 occurs forbothTur andquotedMaharik; localLINKERanchor provesmention only",
       "example": "Beit Yosef→Tur vs cited Maharik; rejected title heuristic6214 remains rejected",
       "required": "Explicit source/citation role data contract with producer and consumer evidence",
-      "code_or_pr_created": false
+      "code_or_pr_created": false,
+      "latest_release": "v41-20261126162443",
+      "rejected_pr": 6214,
+      "closing_comment": 7256338867,
+      "new_code_or_pr": false
     },
     "worker_c_6162_sub2": {
       "issue": 6162,
@@ -19778,7 +20125,7 @@
       "claimed_at": "2026-11-30T02:31:00Z",
       "preflight": "Fresh open/unassigned,4comments read, semantic search and118PR filemap show no implementingPR. Only5740 overlaps screen/widgets.",
       "scope": "Shamor Zachor Mishnah-level progress as explicit option, chapters remain default; preserve progress, backup and version identity through idempotent migration",
-      "status": "Final source reviews and live preflight before Draft;62prepared cases unexecuted",
+      "status": "Published Draft/run-ci;69source-reviewed cases awaiting first execution",
       "overlaps": [
         {
           "pr": 5740,
@@ -19806,19 +20153,31 @@
       "latest_wip": "d6ea9c58489adf3d360c28c18b0347afe7d85198",
       "local_execution": false,
       "historical_pre_outage_test_cases_written": 29,
-      "current_reimplementation_test_count": 67,
+      "current_reimplementation_test_count": 69,
       "implementation": "Opt-in confirmation,collapsiblechapters,booklevelretry/reload,cards/backup,translations andreaderconnection persisted",
       "current_test_suites": {
         "storage": 20,
-        "catalog": 19,
-        "ui": 13,
+        "catalog_worker": 19,
+        "ui": 15,
         "reader": 10,
-        "backup_consumer": 5
+        "backup": 5
       },
       "remaining": "Reader await controls,close reviews,freshpreflight",
       "feature_paths": 23,
       "overlap_evidence": "docs/issue-evidence/batch-20261129/manager-2737-overlap-d6ea.json",
-      "overlap_inventory": 127
+      "overlap_inventory": 127,
+      "pr": 6387,
+      "head": "703cf29ef62780e0a0a84e9de1861ab03f2261c2",
+      "format_candidate": {
+        "head": "0b8ff934823732f1db0de361b1ada2aead849282",
+        "from": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+        "files": 17,
+        "exact_qa_blobs": 11,
+        "preserve_analyze_fixes_blobs": 6,
+        "token_comparison": "All17 compared without expression/string changes perC",
+        "review": "A pending",
+        "published": false
+      }
     },
     "worker_a_shared_cache_ci": {
       "priority": "After6371Ready, before6351 validation",
@@ -19878,7 +20237,7 @@
     },
     "worker_a_6014": {
       "issue": 6014,
-      "status": "Claimed after live unassigned/duplicate preflight; implementation candidate next",
+      "status": "Draft published; CI running andlocalAGENTSgateunfulfilled",
       "candidate_repo": "Otzaria/Otzaria_Offline_update",
       "base_prefix": "057cce8a",
       "finding": "Existing downloadAll,downloadToMirror,uploadAllReports; determine remaining scope before claim",
@@ -19890,7 +20249,40 @@
       "scope": "Explicit sync-all composition over existing selecteddownloads andconsentedoutbox; preserve never/component selections; no automatic reportcollection",
       "partial_issue": "Phone andunreproducedpersonalbook problem excluded; useRefs notfullclosure claim",
       "constraints": "Updater AGENTS section3 requires localtests; updaterCIpinsFlutter3.47.2, notmainapp3.47.9; preserve actualreportstop cancellation",
-      "code_or_pr_created": false
+      "code_or_pr_created": true,
+      "pr": 358,
+      "repo": "Otzaria/Otzaria_Offline_update",
+      "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee"
+    },
+    "worker_b_shared_findref_ci": {
+      "pr": 6388,
+      "head": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
+      "scope": "Singlefixture deadline race repair",
+      "status": "Draft published; addgeneralformatter andverify30existingcases"
+    },
+    "worker_a_recent_triage": {
+      "as_of": "2026-11-30 05:03:51 UTC",
+      "already_implemented": [
+        1692
+      ],
+      "covered": {
+        "4941": "Otzaria/otzaria#6306",
+        "5826": "Otzaria/otzaria-library#1707"
+      },
+      "external_owner": {
+        "6196": "Y-PLONI"
+      },
+      "product_decision": {
+        "4763": "Named presets not decided; existing2workspace solution",
+        "6155": {
+          "comment": 7248011180,
+          "scope": "Per-book navigation-pane persistence; explicit maintainer objection, no affirmativefollowup"
+        }
+      },
+      "missing_verified_source": {
+        "6049": "No exactedition page found; no guessed text correction"
+      },
+      "source": "Worker A fresh source/metadata review andcheckpoint6dcbf155"
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
@@ -24627,7 +25019,7 @@
   },
   "seforim_pr_file_coverage": {
     "repo": "Otzaria/SeforimLibrary",
-    "as_of": "2026-11-30 02:59:31 UTC",
+    "as_of": "2026-11-30 04:40 UTC",
     "rows": [
       {
         "number": 169,
@@ -24702,6 +25094,21 @@
           "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaPeriMegadimSplitTest.kt"
         ],
         "checked_at": "2026-11-30 02:59:31 UTC"
+      },
+      {
+        "repo": "Otzaria/SeforimLibrary",
+        "number": 171,
+        "title": "קישורים יחסיים לעצמו בספרי Dicta: צרכן כותרות וטווחי תצוגה (#4901)",
+        "head": "19efa7e4907c4dc48249f76e542d7c688f4d7c6c",
+        "baseSha": "5e1945856c573989fecde0838367214ef699d98e",
+        "files": [
+          "LINKER_LOCAL_HEADINGS.md",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/GenerateLinkerLinks.kt",
+          "generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/LinkerTargetResolution.kt",
+          "generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/LocalLinkerHeadingIntegrationTest.kt",
+          "generator/sefariasqlite/src/jvmTest/resources/linker/issue-4901-relative-targets.json"
+        ],
+        "checked_at": "2026-11-30 04:40 UTC"
       }
     ],
     "errors": []
@@ -26706,9 +27113,9 @@
     }
   },
   "ready_ci_metadata_audit": {
-    "as_of": "2026-11-30 03:31:16 UTC",
-    "count": 51,
-    "method": "Latest workflow_id+event per exact current head; metadata audit, previous actual-job evidence retained",
+    "as_of": "2026-11-30 04:37:52 UTC",
+    "count": 53,
+    "method": "Latest workflow_id+event per managed exact current head; metadata verification, actual job evidence retained separately",
     "results": [
       {
         "repo": "Otzaria/otzaria",
@@ -27242,6 +27649,18 @@
         "no_workflows": false
       },
       {
+        "repo": "Otzaria/otzaria",
+        "n": 6359,
+        "head": "8740d224bc040b208450a1ce86100a08bf205a21",
+        "workflows": 15,
+        "counts": {
+          "skipped": 1,
+          "success": 14
+        },
+        "remaining": [],
+        "no_workflows": false
+      },
+      {
         "repo": "Otzaria/otzaria-library",
         "n": 1821,
         "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
@@ -27310,8 +27729,22 @@
         },
         "remaining": [],
         "no_workflows": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "n": 6380,
+        "head": "4bf0a68d38183b833c0c1bb885d095a0aab75069",
+        "workflows": 17,
+        "counts": {
+          "skipped": 1,
+          "success": 16
+        },
+        "remaining": [],
+        "no_workflows": false
       }
-    ]
+    ],
+    "live_metadata_reconfirmed_at": "2026-11-30 04:39:24 UTC",
+    "all_53_heads_still_match": true
   },
   "latest_file_coverage": {
     "app": {
@@ -28571,20 +29004,19 @@
     "consolidated_base": "8b4c949818e56f33a9cbe3689abf0653d9144c46"
   },
   "managed_metadata_audit_latest": {
-    "as_of": "2026-11-30 04:02:14 UTC",
+    "as_of": "2026-11-30 04:39:24 UTC",
     "counts": {
-      "Otzaria/otzaria": 126,
+      "Otzaria/otzaria": 129,
       "Otzaria/otzaria-library": 87,
       "Otzaria/Otzaria_Website": 19,
-      "Otzaria/SeforimLibrary": 5,
+      "Otzaria/SeforimLibrary": 6,
       "Otzaria/otzaria_search_engine": 5,
       "Otzaria/flutter-quill": 1,
-      "Otzaria/LinkerToOtzaria": 0
+      "Otzaria/LinkerToOtzaria": 1
     },
     "managed_changes": [],
     "missing": [],
-    "errors": [],
-    "app_refreshed_at": "2026-11-30 04:18:50 UTC"
+    "errors": []
   },
   "targeted_4991_coverage": {
     "as_of": "2026-11-30 00:32:46 UTC",
@@ -28818,6 +29250,33 @@
           "rust/src/term_automaton.rs"
         ],
         "checked_at": "2026-11-30 02:43:57 UTC"
+      }
+    ],
+    "errors": []
+  },
+  "linker_pr_file_coverage": {
+    "repo": "Otzaria/LinkerToOtzaria",
+    "as_of": "2026-11-30 04:40 UTC",
+    "rows": [
+      {
+        "repo": "Otzaria/LinkerToOtzaria",
+        "number": 20,
+        "title": "שיוך קישורים יחסיים למקור הנכון בספרי Dicta (#4901)",
+        "head": "46e4e482e1242661522f8d3dfbc41f9e59cf2de1",
+        "baseSha": "ffa03130a18ac6da6f054cba279f3279649ecbbf",
+        "files": [
+          "README.md",
+          "baseline/output_affecting_fingerprint_changes.json",
+          "docs/relative-dicta-targets-4901.md",
+          "schema/artifact.schema.json",
+          "src/link_books.py",
+          "src/linker_artifact.py",
+          "tests/fixtures/issue-4901-relative-targets.json",
+          "tests/test_dicta_relative_targets.py",
+          "tests/test_link_books_memory.py",
+          "tests/test_local_heading_contract.py"
+        ],
+        "checked_at": "2026-11-30 04:40 UTC"
       }
     ],
     "errors": []
