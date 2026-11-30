@@ -1,10 +1,10 @@
 # מעקב PRs — Otzaria
 
-עודכן: 30/11/2026, 03:44 (Asia/Hebron).
+עודכן: 30/11/2026, 03:57 (Asia/Hebron).
 
-בדיקת CI חוזרת ב־30.11.2026, 03:43 (Asia/Hebron): בכל 46 ה־PRs הפתוחים ל־Review לא נמצאה ריצה אחרונה כושלת או ממתינה על הראש הנוכחי. ב־Quill אין workflow עצמאי; האימות הקשור לאפליקציה מתועד בנפרד. זו בדיקת מצב הריצות, ולא טענה להרצה חוזרת מקומית של כל הסוויטות.
+בדיקת CI חוזרת ב־30.11.2026, 03:43 (Asia/Hebron): בכל 46 ה־PRs הפתוחים ל־Review לא נמצאה ריצה אחרונה כושלת או ממתינה על הראש הנוכחי. ב־Quill אין workflow עצמאי; האימות הקשור לאפליקציה מתועד בנפרד. זו בדיקת מצב הריצות, ולא טענה להרצה חוזרת מקומית של כל הסוויטות. לאחריה #6359 הועבר ל־Review ואומת בנפרד ב־03:55: כל14 הריצות הצליחו, 59 checks הצליחו ו־5 דולגו כצפוי.
 
-במעקב 74 PRs: **46 פתוחים ומוכנים לסקירה**, **9 פתוחים כ־Draft**, 12 מוזגו בידי גורמים אחרים, 3 הוחלו ידנית ונסגרו, ו־4 נסגרו ללא שילוב ישיר.
+במעקב 75 PRs: **47 פתוחים ומוכנים לסקירה**, **9 פתוחים כ־Draft**, 12 מוזגו בידי גורמים אחרים, 3 הוחלו ידנית ונסגרו, ו־4 נסגרו ללא שילוב ישיר.
 
 כל סטטוס נשען על ראיות שנשמרו ביומן העבודה ועל בדיקות GitHub. קישור ה־PR מציג את המצב החי. תוצאות ריצה שייכות לקומיט שנבדק; עדכון ראש מחייב בדיקה מחדש.
 
@@ -59,6 +59,7 @@
 | [Otzaria/otzaria#6347](https://github.com/Otzaria/otzaria/pull/6347) | ייצוא PDF לתיקיות מאושרות במצב סייפר (#3200) | [#3200](https://github.com/Otzaria/otzaria/issues/3200) | `2501d1f9` |
 
 | [Otzaria/otzaria#6341](https://github.com/Otzaria/otzaria/pull/6341) | קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318) | [#6318](https://github.com/Otzaria/otzaria/issues/6318) | `86ce4557` |
+| [Otzaria/otzaria#6359](https://github.com/Otzaria/otzaria/pull/6359) | הצעת קישור חדש דרך הדיווח הקיים | [#4250](https://github.com/Otzaria/otzaria/issues/4250) | `fbe921c6` |
 
 ## Draft — עבודה ובדיקות נדרשות
 
@@ -66,23 +67,23 @@
 |---|---|---|---|
 | [Otzaria/otzaria#6334](https://github.com/Otzaria/otzaria/pull/6334) | מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288) | `43ea60ff` | [CI הושלם; נדרשים מגע Windows 11, בסיס וחפיפות לפי QA](https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951) |
 | [Otzaria/otzaria#6348](https://github.com/Otzaria/otzaria/pull/6348) | גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308) | `4cf46a5f` | [CI הושלם: 39 עברו ו־3 דילוגים צפויים; נותר אימות Windows מול Word](https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038) |
-| [Otzaria/otzaria#6358](https://github.com/Otzaria/otzaria/pull/6358) | הדפסת הקטע המדויק שנבחר בקורא הטקסט (#6328) | `a77573d1` | כל 14 הריצות הצליחו; 32 מקרי התכונה עברו ב־CI. נותרו אימות מקומי/merge-tree והכרעת היקף לפי [הערת QA](https://github.com/Otzaria/otzaria/pull/6358#issuecomment-7264507788) |
-| [Otzaria/otzaria#6359](https://github.com/Otzaria/otzaria/pull/6359) | קורא: הצעת קישור חדש דרך הדיווח הקיים (#4250) | `fbe921c6` | כל 33 מקרי המודל וה־UI עברו ב־CI; שער התמונות והגלילה הושלם. 12/14 ריצות הצליחו, Apple וחתימה עדיין בתור/בביצוע |
+| [Otzaria/otzaria#6358](https://github.com/Otzaria/otzaria/pull/6358) | הדפסת הקטע המדויק שנבחר בקורא הטקסט (#6328) | `a77573d1` | כל 14 הריצות, 43 בדיקות מקומיות ו־91 בדיקות merge-tree הושלמו. נשארה [הכרעת היקף התכונה](https://github.com/Otzaria/otzaria/pull/6358#issuecomment-7264507788) |
 | [Otzaria/otzaria#6361](https://github.com/Otzaria/otzaria/pull/6361) | ספרים: שימור כרטיסיות והערות במעבר לשם שו״ת מהר״ם לובלין | `850d547d` | כל 13 הריצות הצליחו, כולל iOS ו־macOS בפועל; 20 מקרי התאימות עברו. נשאר Draft לפי [דרישת התלות וסדר השחרור](https://github.com/Otzaria/otzaria/pull/6361#issuecomment-7264522769) עם קטלוג1821 |
 | [Otzaria/otzaria#6368](https://github.com/Otzaria/otzaria/pull/6368) | תצוגת טקסט: מעבר מפורש להגדרות לכל הספרים (#6033) | `82c34e03` | 10 מקרי הניווט עברו בפועל; 13/14 ריצות הצליחו ו־Apple בתור. נותרה [הכרעת היקף מפורשת](https://github.com/Otzaria/otzaria/pull/6368#issuecomment-7264540107) לפני Ready |
 
-| [Otzaria/otzaria#6370](https://github.com/Otzaria/otzaria/pull/6370) | תצוגה מקדימה בריחוף על כרטיסייה (#6162, סעיף 2) | `8e1fe668` | 213 בדיקות עברו מקומית וב־Windows CI, ובהן 38 חדשות; 13/15 ריצות הצליחו. Apple בניסיון חיצוני שני לאחר timeout של simctl; macOS Runner פעיל |
+| [Otzaria/otzaria#6370](https://github.com/Otzaria/otzaria/pull/6370) | תצוגה מקדימה בריחוף על כרטיסייה (#6162, סעיף 2) | `8e1fe668` | 213 בדיקות מקומיות/Windows CI עברו; iOS נכשל בניסיון חיצוני שני לפני התקנה: Xcode לא מצא יעד סימולטור. לוג מלא וארטיפקט נבדקים; אין הרצה חוזרת עיוורת |
 
 | [Otzaria/otzaria#6371](https://github.com/Otzaria/otzaria/pull/6371) | מצב ארון ספרים אופציונלי (#4449) | `084ea30b` | תיקון אתחול fixture נבדק ב־15 בדיקות מקומיות; 12/14 ריצות על084 הצליחו. Apple וחתימה פעילים/ממתינים |
-| [Otzaria/otzaria#6373](https://github.com/Otzaria/otzaria/pull/6373) | שיתוף שולחן עבודה בקישור (#4165) | `289592fc` | 621 בדיקות מקומיות עברו, כולל63 חדשות; 6 תמונות ו־87 בדיקות merge-tree מתועדות. פורסם Draft עם run-ci |
+| [Otzaria/otzaria#6373](https://github.com/Otzaria/otzaria/pull/6373) | שיתוף שולחן עבודה בקישור (#4165) | `289592fc` | 621 בדיקות מקומיות עברו, כולל63 חדשות; תמונות וחפיפות מתועדות. CI פעיל; ניסיון2 הופעל אוטומטית בידי בוט התוויות, ולא בעקבות כשל בדיקה |
+| [Otzaria/otzaria#6375](https://github.com/Otzaria/otzaria/pull/6375) | העתקה עם תאימות לקמץ קטן (#3577) | `b68c5b70` | 157 בדיקות מקומיות עברו, כולל34 חדשות; 7 בדיקות נוספות הן ריצה חוזרת של תת־קבוצה. 28 תמונות לפני/אחרי ו־93 בדיקות merge-tree מתועדות; CI פעיל |
 
 ## פעילות במקביל
 
 | סוכן | Issue | עבודה |
 |---|---|---|
-| A | [#4991](https://github.com/Otzaria/otzaria/issues/4991) | פיצול פרי מגדים עם שימור זהויות ומיקומים: גנרטור20f9 נסקר, 10 בדיקות טרם הורצו; חיבור האפליקציה ובדיקות מעבר/חזרה בהכנה |
-| B | [#3195](https://github.com/Otzaria/otzaria/issues/3195) | preflight של API לתוספים; #4165 פורסם כ־PR6373 ונמצא ב־CI. מעקב6359/6368 במקביל |
-| C | [#3577](https://github.com/Otzaria/otzaria/issues/3577) | 157 בדיקות ממוקדות עברו, כולל34 חדשות, ו־40 בדיקות תרגום; סקירת תמונות לפני/אחרי ו־merge-tree בהשלמה. הבאה:2737 |
+| A | [#4991](https://github.com/Otzaria/otzaria/issues/4991) | פיצול פרי מגדים: 50 בדיקות מיגרציית האפליקציה עברו, כולל35 חדשות; ריצת Gradle ממוקדת לגנרטור מתחילה עם JDK25 המאומת |
+| B | [#3195](https://github.com/Otzaria/otzaria/issues/3195) | הוקצה01:46 UTC לאחר בדיקת כיסוי; מימוש העתקת בחירה מארחת דרך חוזי ההרשאה והפרופיל הקיימים. #6359 הועבר ל־Review |
+| C | [PR #6370](https://github.com/Otzaria/otzaria/pull/6370) | אבחון ותיקון גילוי יעד Xcode ל־iOS; #3577 פורסם כ־PR6375 ונמצא ב־CI. לאחר התיקון:2737 |
 
 **חסם פרסום נפרד — #6351:** [ה־patch המוכן לסקירה](https://github.com/Otzaria/otzaria/blob/c995575d9d1cc52f76e277360d4194f8bc837e66/docs/issue-evidence/batch-20261129/worker-a-6351.patch) כולל 28 בדיקות Rust שלא הורצו, ושתי סקירות עמיתים הושלמו. GitHub מחזיר 403 בעת כתיבה למאגר המנוע; אין PR במאגר זה ואין טענת קומפילציה. הקבצים נשמרו במאגר האפליקציה לצורך גיבוי וסקירה בלבד.
 
