@@ -515,11 +515,17 @@ void main() {
       expect(teamim(), TeamimVisibility.followNikud);
 
       // המתג כשהתג בחור קובע ערך מפורש ומבטל את הקישור.
-      final row = find.ancestor(of: chip, matching: find.byType(Row)).first;
-      await tapVisible(
-        tester,
-        find.descendant(of: row, matching: find.byType(Switch)),
+      final tile = find.ancestor(
+        of: chip,
+        matching: find.byType(SettingsActionTile),
       );
+      expect(tile, findsOneWidget);
+      final toggle = find.descendant(
+        of: tile,
+        matching: find.byType(Switch),
+      );
+      expect(toggle, findsOneWidget);
+      await tapVisible(tester, toggle);
       expect(teamim(), TeamimVisibility.hide);
     });
   });
