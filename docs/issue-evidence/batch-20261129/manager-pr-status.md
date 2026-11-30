@@ -1,6 +1,6 @@
 # מצב PRs — Otzaria
 
-עודכן: 2026-11-30 03:28:20 UTC.
+עודכן: 2026-11-30 03:32:49 UTC.
 
 ## מצב נוכחי
 
@@ -14,7 +14,7 @@
 - #6370, #6371, #6373, #6375 ו־SeforimLibrary#170 אומתו ב־Review לאחר CI על ראשיהם הנוכחיים.
 - #6380 פורסם עם15קובצי תכונה, וזהות blobs/tree לקוד שנבדק לפני נפילת סביבת ההרצה.140מקרי בסיס עברו;43בקרות בענף משולב ו־10בדיקות קורא חוזרות מתועדות בנפרד ואינן נספרות כמקרים ייחודיים נוספים.
 - #6381 מבודד תיקון fixture של מטמון:8מקרים קיימים ובקרה עוקבת אחת, לאחר סקירת קוד. עדיין אין טענה להרצה מקומית.
-- #6378 נכשל ב־Flutter עקב no such column: b.heRef בסכמות חלקיות. תיקון תאימות ייצור ורגרסיות בהכנה; ה־PR נשאר Draft.
+- #6378: תיקון תאימות לסכמות חלקיות פורסם בראש02b5e9ee4a0e, אחרי סקירת ייצור ו־14בדיקות רגרסיה חדשות. האימות הוא CI על הראש החדש; אין טענת הרצה מקומית לאחר ניתוק הסביבה.
 - #6368: כל14תהליכי CI עברו בראש9633. נשארת החלטת המוצר המפורשת בדיון.
 - #6359: ראיות הממשק לראש8740 הושלמו;13מתוך14תהליכים עברו,Apple האחרון בתהליך.
 
@@ -88,11 +88,13 @@
 | [Otzaria/otzaria#6359](https://github.com/Otzaria/otzaria/pull/6359) | קורא: הצעת קישור חדש דרך הדיווח הקיים (#4250) | 8740d224bc04 | Current8740 final Apple workflow pending; UI evidence complete |
 | [Otzaria/otzaria#6361](https://github.com/Otzaria/otzaria/pull/6361) | ספרים: שימור כרטיסיות והערות במעבר לשם שו״ת מהר״ם לובלין | 850d547d2854 | CI passed; explicit coordinated dependency/publication hold with library1821 |
 | [Otzaria/otzaria#6368](https://github.com/Otzaria/otzaria/pull/6368) | תצוגת טקסט: מעבר מפורש להגדרות לכל הספרים (#6033) | 9633fc5fe10e | All14 current9633workflows passed; explicit product scope decision pending |
-| [Otzaria/otzaria#6378](https://github.com/Otzaria/otzaria/pull/6378) | פרי מגדים: הגירת טאבים וסימניות לפי זהות הפיצול ושמירת נתוני התאוששות (#4991) | b28c59652e9e | Currentb28 Flutter failed: partial-schema b.heRef production compatibility regression under repair |
+| [Otzaria/otzaria#6378](https://github.com/Otzaria/otzaria/pull/6378) | פרי מגדים: הגירת טאבים וסימניות לפי זהות הפיצול ושמירת נתוני התאוששות (#4991) | 02b5e9ee4a0e | Reviewed compatibility fix +14regressions pushed; current CI pending |
 | [Otzaria/otzaria#6380](https://github.com/Otzaria/otzaria/pull/6380) | תוספים: העתקת הבחירה בקורא לפי מדיניות המארח (#3195) | 4bf0a68d3818 | Draft published; exact tested15blobs/tree verified; first current CI in progress |
 | [Otzaria/otzaria#6381](https://github.com/Otzaria/otzaria/pull/6381) | בדיקות: מחסום דטרמיניסטי לקריאת הקטלוג המשותפת | a4b114f6b8ca | Draft published; reviewed deterministic cache fixture;9cases awaiting first CI execution |
 
 ## אופן האימות
+
+סריקת Ready רוחבית ב־03:31:16UTC:51ראשים נוכחיים נבדקו.50כוללים workflows שהסתיימו בהצלחה/דילוג צפוי;Quill#1ללאworkflowsעצמאיים. אין כשל או המתנה בתהליכים העדכניים שלReady.
 
 נבדקים ראש הענף המדויק, ההרצות העדכניות לכל workflow/event, תוצאות jobs והמקרים החדשים בפועל. תוצאות ישנות/מבוטלות אינן מיוחסות לראש חדש. ראיות של תשתית, UI מקומי או Windows CI אינן מוצגות כבדיקת חומרה ידנית. לא בוצעו מיזוג, auto-merge או עקיפת חסימות מפורשות. תוצאת CI ירוקה אינה מחליפה החלטת מוצר או תנאי שחרור שנדרשו בדיון.
 
