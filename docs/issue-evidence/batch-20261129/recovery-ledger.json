@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-30 02:17:03 UTC",
+  "as_of_utc": "2026-11-30 02:25:07 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -9634,7 +9634,62 @@
         "new_cases_passed": 33
       },
       "pending": [
-        "Current8740head CI"
+        {
+          "id": 46338418308,
+          "name": "Signing Real Artifacts Smoke",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46338418239,
+          "name": "Signing Guard",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46338418137,
+          "name": "Installed plugin resource scenario",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46338418069,
+          "name": "Installed plugin resource scenario (Linux WPE)",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46338418020,
+          "name": "Flutter Tests",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46338418017,
+          "name": "Signing Native Smoke",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46338418015,
+          "name": "Apple native smoke (WebView and installed PDF)",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46338417993,
+          "name": "Performance probe tools",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        }
       ],
       "created_observation": {
         "as_of": "2026-11-29 22:27:20 UTC",
@@ -9652,9 +9707,70 @@
         "cause": "Not inferred"
       },
       "latest_ci_observation": {
+        "as_of": "2026-11-30 02:23:40 UTC",
+        "n": 6359,
         "head": "8740d224bc040b208450a1ce86100a08bf205a21",
-        "as_of": "2026-11-30 02:14 UTC",
-        "status": "New head CI pending; no current full-green claim"
+        "success": 6,
+        "skipped": 0,
+        "total": 14,
+        "remaining": [
+          {
+            "id": 46338418308,
+            "name": "Signing Real Artifacts Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46338418239,
+            "name": "Signing Guard",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46338418137,
+            "name": "Installed plugin resource scenario",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46338418069,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46338418020,
+            "name": "Flutter Tests",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46338418017,
+            "name": "Signing Native Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46338418015,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46338417993,
+            "name": "Performance probe tools",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          }
+        ]
       },
       "previous_heads": [
         "6c27d1482128ddf408f54bbd05103adcfdccea76",
@@ -9700,8 +9816,11 @@
         "type": "explicit_project_QA_before_Ready",
         "source_url": "https://github.com/Otzaria/otzaria/pull/6359#issuecomment-7264522218",
         "ui_evidence": "Satisfied by realrenders, peerreview, rootvisualinspection andscroll/focuscontrols",
-        "remaining": [],
-        "status": "Satisfied"
+        "remaining": [
+          "Full current8740 CI",
+          "Final theme render review after contrast production change"
+        ],
+        "status": "Reopened for new8740 head validation"
       },
       "local_visual_validation": {
         "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
@@ -10031,7 +10150,7 @@
       "number": 6368,
       "title": "תצוגת טקסט: מעבר מפורש להגדרות לכל הספרים (#6033)",
       "url": "https://github.com/Otzaria/otzaria/pull/6368",
-      "head": "82c34e0318670e81d582ebc6b452c8a5e7596950",
+      "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
       "branch": "codex/6033-global-display-settings-entry-wip",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -10052,13 +10171,76 @@
       "review": "Worker C production and10new tests clean after2theme fixture repairs",
       "validation": {
         "new_cases_prepared": 10,
-        "status": "All10 focused menu tests passed locally and firstCIexecution. Apple pending; separate productscope hold remains.",
-        "head": "82c34e0318670e81d582ebc6b452c8a5e7596950"
+        "status": "Previous82head10focusedcases passed; feature/test source unchanged by2Python diagnostic delta. Full current9633 CI pending; scope gate remains.",
+        "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7"
       },
       "pending": [
         {
-          "id": 46329055940,
+          "id": 46339930938,
           "name": "Apple native smoke (WebView and installed PDF)",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46339930782,
+          "name": "Reporting QA",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46339930767,
+          "name": "Installed plugin resource scenario (Linux WPE)",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46339930732,
+          "name": "Signing Real Artifacts Smoke",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46339930716,
+          "name": "Installed plugin Android lifecycle and PDF runtime",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46339930708,
+          "name": "Signing Native Smoke",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46339930700,
+          "name": "Performance probe tools",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46339930643,
+          "name": "Signing Guard",
+          "status": "queued",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46339930638,
+          "name": "Installed plugin resource scenario",
+          "status": "in_progress",
+          "conclusion": null,
+          "attempt": 1
+        },
+        {
+          "id": 46339930588,
+          "name": "Flutter Tests",
           "status": "in_progress",
           "conclusion": null,
           "attempt": 1
@@ -10072,29 +10254,86 @@
         ]
       },
       "latest_ci_observation": {
-        "as_of": "2026-11-30 02:11:16 UTC",
+        "as_of": "2026-11-30 02:23:40 UTC",
         "n": 6368,
-        "head": "82c34e0318670e81d582ebc6b452c8a5e7596950",
-        "success": 13,
+        "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
+        "success": 4,
         "skipped": 0,
         "total": 14,
         "remaining": [
           {
-            "id": 46329055940,
+            "id": 46339930938,
             "name": "Apple native smoke (WebView and installed PDF)",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46339930782,
+            "name": "Reporting QA",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46339930767,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46339930732,
+            "name": "Signing Real Artifacts Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46339930716,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46339930708,
+            "name": "Signing Native Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46339930700,
+            "name": "Performance probe tools",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46339930643,
+            "name": "Signing Guard",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46339930638,
+            "name": "Installed plugin resource scenario",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46339930588,
+            "name": "Flutter Tests",
             "status": "in_progress",
             "conclusion": null,
             "attempt": 1
           }
         ]
       },
-      "bad": [
-        {
-          "run": 46329055940,
-          "job": 141555415758,
-          "conclusion": "failure"
-        }
-      ],
+      "bad": [],
       "previous_heads": [
         {
           "head": "582786e17ada72673f6e883b4009f926c100326f",
@@ -10103,6 +10342,10 @@
         {
           "head": "93f151452c85f7fe17606036d6aa6a0e39b885d2",
           "reason": "Externalformatterpreserved; controlledraiseSelffixturefix"
+        },
+        {
+          "head": "82c34e0318670e81d582ebc6b452c8a5e7596950",
+          "reason": "iOS VMService timeout afterlaunch; add isolated reviewed failure-only diagnostics"
         }
       ],
       "external_delta_latest": {
@@ -10167,6 +10410,25 @@
         "pdf_contracts_passed": 97,
         "root_cause": "Unproven; resembles historical6361 VMService timeout, not6370 missing Xcode destination",
         "action": "Worker B applying reviewed isolated353f diagnostics2blobs, no timeout/driver/feature change, retain productscope hold"
+      },
+      "diagnostic_support_latest": {
+        "support": "353f735094d199585ca7b37e251bcbeb161dc7d9",
+        "files": 2,
+        "blobs": [
+          {
+            "path": "tool/perf_probe/run_installed_pdf_ios.py",
+            "sha": "fb081d88de3f9b8ea16feb98dc46541d59604a59"
+          },
+          {
+            "path": "tool/perf_probe/test_installed_pdf_ios.py",
+            "sha": "d828a436eac5aa572678fc22e5447b836033cd3c"
+          }
+        ],
+        "review": "Worker C identity review clean; original support reviewed by B and100Python contracts passed",
+        "root_verified_delta": true,
+        "feature_files_unchanged": true,
+        "timeout_seconds": 2100,
+        "limit": "No driver/timeout/feature change, no proven VMService rootcause fix"
       }
     },
     {
@@ -10200,20 +10462,13 @@
       "merged": false,
       "mergeable": true,
       "latest_ci_observation": {
-        "as_of": "2026-11-30 02:11:16 UTC",
+        "as_of": "2026-11-30 02:23:40 UTC",
         "n": 6370,
         "head": "e2f4f8871e829a3ab70286c6f4d176fe92589df8",
-        "success": 4,
+        "success": 9,
         "skipped": 0,
         "total": 15,
         "remaining": [
-          {
-            "id": 46338355707,
-            "name": "Signing Guard",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1
-          },
           {
             "id": 46338355669,
             "name": "Flutter Tests",
@@ -10222,22 +10477,8 @@
             "attempt": 1
           },
           {
-            "id": 46338355646,
-            "name": "Windows WebView2 Smoke",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
             "id": 46338355596,
             "name": "Performance probe tools",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46338355586,
-            "name": "Installed plugin Android lifecycle and PDF runtime",
             "status": "in_progress",
             "conclusion": null,
             "attempt": 1
@@ -10257,13 +10498,6 @@
             "attempt": 1
           },
           {
-            "id": 46338355503,
-            "name": "Signing Real Artifacts Smoke",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
             "id": 46338355494,
             "name": "macOS Runner",
             "status": "queued",
@@ -10276,24 +10510,10 @@
             "status": "in_progress",
             "conclusion": null,
             "attempt": 1
-          },
-          {
-            "id": 46338355461,
-            "name": "Signing Native Smoke",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1
           }
         ]
       },
       "pending": [
-        {
-          "id": 46338355707,
-          "name": "Signing Guard",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
         {
           "id": 46338355669,
           "name": "Flutter Tests",
@@ -10302,22 +10522,8 @@
           "attempt": 1
         },
         {
-          "id": 46338355646,
-          "name": "Windows WebView2 Smoke",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
           "id": 46338355596,
           "name": "Performance probe tools",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46338355586,
-          "name": "Installed plugin Android lifecycle and PDF runtime",
           "status": "in_progress",
           "conclusion": null,
           "attempt": 1
@@ -10337,13 +10543,6 @@
           "attempt": 1
         },
         {
-          "id": 46338355503,
-          "name": "Signing Real Artifacts Smoke",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
           "id": 46338355494,
           "name": "macOS Runner",
           "status": "queued",
@@ -10354,13 +10553,6 @@
           "id": 46338355484,
           "name": "Installed plugin resource scenario",
           "status": "in_progress",
-          "conclusion": null,
-          "attempt": 1
-        },
-        {
-          "id": 46338355461,
-          "name": "Signing Native Smoke",
-          "status": "queued",
           "conclusion": null,
           "attempt": 1
         }
@@ -10608,7 +10800,22 @@
           "path": "vertical_reading_tab_strip",
           "status": "Bounded hunk integration and touch/mouse control in preparation; not a full5740 merge"
         },
-        "combined_6360_test": "Starting after A released heavy-build slot"
+        "combined_6360_test": {
+          "tree": "0a9955b787be8fa234a68eb2ce01544f370facee",
+          "passed": 246,
+          "original_subset": 213,
+          "additional_existing_controls": 33,
+          "analyze_files": 13,
+          "analyze": "No issues"
+        },
+        "focused_5740_integration": {
+          "passed": 85,
+          "before_fix_failed_controls": 2,
+          "review": "Worker B clean",
+          "scope": "Single new vertical strip hunk; touch hold context menu and desktop tooltip preserved",
+          "limit": "25 previous support/base conflicts unresolved; not full5740 merge"
+        },
+        "status": "Evidence/patch manifest publication; feature head unchanged"
       }
     },
     {
@@ -10639,7 +10846,8 @@
         "selection_matrix_extended": true,
         "executed": false,
         "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
-        "status": "Current Flutter workflow succeeded;15updatedpanelcases passed locally. Exact28case CI attribution and Apple completion still to record."
+        "status": "All28 new cases passed once on084 in workflowattempt1; UI/combined evidence and Apple completion remain.",
+        "new_cases_passed": 28
       },
       "pending": [
         {
@@ -10663,7 +10871,7 @@
         "recovery": "Await evidence of sameinstallation recovery before anydiagnosedtransientrerun"
       },
       "latest_ci_observation": {
-        "as_of": "2026-11-30 02:11:16 UTC",
+        "as_of": "2026-11-30 02:23:40 UTC",
         "n": 6371,
         "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
         "success": 13,
@@ -10721,6 +10929,41 @@
           "Complete current-head CI"
         ],
         "status": "Worker A preparing visual and actual merge-tree evidence while C holds Flutter slot"
+      },
+      "feature_execution_latest": {
+        "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+        "run": 46332046833,
+        "workflow_attempt": 1,
+        "cases": 28,
+        "first_test_execution": true,
+        "jobs": [
+          {
+            "id": 141563908177,
+            "cases": 8
+          },
+          {
+            "id": 141563908216,
+            "cases": 18
+          },
+          {
+            "id": 141563908233,
+            "cases": 1
+          },
+          {
+            "id": 141563908239,
+            "cases": 1
+          }
+        ],
+        "source": "Worker A read complete Flutter logs; every new case appears once as pass"
+      },
+      "overlap_audit_progress": {
+        "required_prs": [
+          6366,
+          6360,
+          6276,
+          5740
+        ],
+        "actual_merge_tree": "All4 comparisons completed; results and scoped combined tests to be published by A"
       }
     },
     {
@@ -10822,7 +11065,7 @@
         "source": "Worker B actual job log"
       },
       "latest_ci_observation": {
-        "as_of": "2026-11-30 02:11:16 UTC",
+        "as_of": "2026-11-30 02:23:40 UTC",
         "n": 6373,
         "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
         "success": 14,
@@ -10933,20 +11176,6 @@
       },
       "pending": [
         {
-          "id": 46337191296,
-          "name": "Installed plugin resource scenario",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46337191251,
-          "name": "Installed plugin resource scenario (Linux WPE)",
-          "status": "in_progress",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
           "id": 46337191169,
           "name": "Signing Real Artifacts Smoke",
           "status": "queued",
@@ -10956,40 +11185,19 @@
         {
           "id": 46337191164,
           "name": "Apple native smoke (WebView and installed PDF)",
-          "status": "queued",
-          "conclusion": null,
-          "attempt": 2
-        },
-        {
-          "id": 46337191137,
-          "name": "Performance probe tools",
           "status": "in_progress",
           "conclusion": null,
           "attempt": 2
         }
       ],
       "latest_ci_observation": {
-        "as_of": "2026-11-30 02:11:16 UTC",
+        "as_of": "2026-11-30 02:23:40 UTC",
         "n": 6375,
         "head": "b68c5b7009b09bad025fb28f79261bb389648486",
-        "success": 9,
+        "success": 12,
         "skipped": 1,
         "total": 15,
         "remaining": [
-          {
-            "id": 46337191296,
-            "name": "Installed plugin resource scenario",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 2
-          },
-          {
-            "id": 46337191251,
-            "name": "Installed plugin resource scenario (Linux WPE)",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 2
-          },
           {
             "id": 46337191169,
             "name": "Signing Real Artifacts Smoke",
@@ -11000,20 +11208,43 @@
           {
             "id": 46337191164,
             "name": "Apple native smoke (WebView and installed PDF)",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 2
-          },
-          {
-            "id": 46337191137,
-            "name": "Performance probe tools",
             "status": "in_progress",
             "conclusion": null,
             "attempt": 2
           }
         ]
       },
-      "bad": []
+      "bad": [],
+      "feature_execution_latest": {
+        "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+        "cases": 34,
+        "first_test_execution": true,
+        "workflow_attempt": 2,
+        "jobs": [
+          {
+            "id": 141580551105,
+            "shard": 0,
+            "cases": 2
+          },
+          {
+            "id": 141580551170,
+            "shard": 1,
+            "cases": 7
+          },
+          {
+            "id": 141580551270,
+            "shard": 2,
+            "cases": 13
+          },
+          {
+            "id": 141580551107,
+            "shard": 3,
+            "cases": 12
+          }
+        ],
+        "windows_limit": "Windows job green, but these34 individual case lines not present in its log; no claim these34executed there",
+        "source": "Worker C actual current-head logs"
+      }
     }
   ],
   "initial_issue_snapshot": [
@@ -18038,55 +18269,46 @@
         "repo": "Otzaria/otzaria",
         "number": 6334,
         "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
-        "reason": {
-          "type": "explicit_project_QA_before_Ready",
-          "source_url": "https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951",
-          "author": "dudua99",
-          "author_association": "MEMBER",
-          "created_at": "2026-11-29T20:05:00Z",
-          "verified_by_root_at": "2026-11-29 20:49:01 UTC",
-          "requirements": [
-            "Current-head complete CI and clean formatting",
-            "Clean base alignment after6290",
-            "Resolve relevant6309/5740 overlaps",
-            "Windows11 hardware touch verification with protected text"
-          ],
-          "available_evidence": "External contributor reports local combined tests and merge-tree analysis; preserve attribution and exact scope, no own local/hardware claim",
-          "unavailable_evidence": "Windows11 physical touch verification",
-          "decision": "Finish authorized implementation and CI, retain Draft until explicit acceptance requirements met; continue remaining issue campaign. No merge or base-change bypass authorized."
-        },
         "ci_complete": true
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6348,
         "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+        "ci_complete": true
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6358,
+        "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
         "reason": {
-          "type": "explicit_project_QA_before_Ready",
-          "source_url": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038",
-          "author": "dudua99",
-          "author_association": "MEMBER",
-          "created_at": "2026-11-29T21:37:14Z",
-          "verified_by_root_at": "2026-11-29 21:45:01 UTC",
-          "requirements": [
-            "Full current-head Flutter3.47.9 CI",
-            "Actual Windows-to-Word native drag verification"
+          "type": "Explicit project scope decision and local/merge-tree evidence",
+          "source_url": "https://github.com/Otzaria/otzaria/pull/6358#issuecomment-7264507788",
+          "scope_source": "https://github.com/Otzaria/otzaria/issues/6328#issuecomment-7261011081",
+          "root_verified_at": "2026-11-30 01:31:51 UTC",
+          "ci": "All 14 latest workflows successful on a775",
+          "remaining": [
+            "Documented product scope decision"
           ],
-          "unavailable_evidence": "Real Windows/Word interaction not performed in available environment",
-          "decision": "Complete implementation and available CI; keep manual acceptance requirement explicit, continue other work; no own attribution of external local checks"
+          "action": "Worker A completes concrete validation, keep Draft pending decision, continue other issues",
+          "validation": "All14 workflows,43 local tests and91 actual merge-tree comparisons complete"
         },
-        "ci_complete": {
-          "as_of": "2026-11-29 22:45:38 UTC",
-          "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
-          "checks": {
-            "success": 39,
-            "skipped": 3
-          },
-          "total": 42,
-          "source": "Root fresh metadata/checks and worker_c full9workflow audit",
-          "reason": "Explicit Windows→Word actual manual acceptance remains missing",
-          "source_url": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038"
-        }
+        "ci_complete": true
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6361,
+        "head": "850d547d2854160daeffd18b5d1978355a38610c",
+        "reason": {
+          "type": "Explicit project dependency and release sequencing before Ready",
+          "source_url": "https://github.com/Otzaria/otzaria/pull/6361#issuecomment-7264522769",
+          "root_verified_at": "2026-11-30 01:32 UTC",
+          "ci": "All 13 latest workflows passed; actual iOS job141550089955 and macOS job141550089938 passed",
+          "dependency": "otzaria-library#1821 remains open, Ready, unmerged",
+          "release_order": "Compatible application must be available before or together with renamed catalog",
+          "action": "Keep Draft according to explicit comment until dependency is completed; do not merge either PR."
+        },
+        "ci_complete": true
       }
     ],
     "active_ci_repair": [
@@ -18094,7 +18316,9 @@
       6370
     ],
     "new_pr_ci_pending": [
+      6359,
       6368,
+      6370,
       6371,
       6373,
       6375
@@ -18109,6 +18333,15 @@
         "repo": "Otzaria/otzaria",
         "number": 6368,
         "source_url": "https://github.com/Otzaria/otzaria/pull/6368#issuecomment-7264540107"
+      }
+    ],
+    "dependency_pending": [
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6361,
+        "dependency": "Otzaria/otzaria-library#1821",
+        "release_order": "Application before/with newcatalog",
+        "source": "https://github.com/Otzaria/otzaria/pull/6361#issuecomment-7264522769"
       }
     ]
   },
@@ -18597,7 +18830,7 @@
     },
     "worker_c_next_candidates": {
       "as_of": "2026-11-30 01:32:38 UTC",
-      "after": "3577 publication and6370 diagnosis/repair",
+      "after": "6370 documentation completed; current nativeCI monitoring in parallel",
       "candidates": [
         {
           "issue": 2737,
@@ -18614,7 +18847,8 @@
           "issue": 4928,
           "reason": "Covered external SeforimLibrary169"
         }
-      ]
+      ],
+      "current_preflight": 2737
     },
     "worker_c_prior_queue_updates": {
       "2737": {
@@ -19001,7 +19235,7 @@
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
   "pr_file_coverage": {
     "repo": "Otzaria/otzaria",
-    "as_of": "2026-11-30 02:15 UTC",
+    "as_of": "2026-11-30 02:18:50 UTC",
     "rows": [
       {
         "number": 6348,
@@ -22944,7 +23178,7 @@
       {
         "number": 6368,
         "title": "תצוגת טקסט: מעבר מפורש להגדרות לכל הספרים (#6033)",
-        "head": "82c34e0318670e81d582ebc6b452c8a5e7596950",
+        "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
         "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
         "files": [
           "docs/plugin-sdk/spec.json",
@@ -22982,7 +23216,7 @@
           "tool/signing/tests/test_rpm_verification_status.py",
           "tool/signing/tests/test_workflow_wiring.py"
         ],
-        "checked_at": "2026-11-30 01:01:07 UTC"
+        "checked_at": "2026-11-30 02:18:50 UTC"
       },
       {
         "number": 6369,
