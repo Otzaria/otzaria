@@ -1,19 +1,18 @@
 import 'package:flutter/widgets.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/plugins/services/plugin_webview_focus.dart';
 
-/// מחזיר את פוקוס המקלדת אל ה-WebView של תוסף כשהחלון חוזר לחזית.
-///
-/// בחזרה לחלון (Alt-Tab) המערכת מוסרת את המקלדת לחלון של Flutter, לא
-/// ל-WebView שהחזיק אותה קודם — ובלי [onRestore] אי אפשר להקליד בתוסף עד
-/// קליק. השחזור נעשה רק אם הפוקוס של Flutter יושב בתוך [child]: כך שדה
-/// טקסט או ספר בחלונית השנייה של טאב מפוצל אינם מאבדים את המקלדת.
+/// מסנכרן את פוקוס המקלדת הנייטיבי במעבר בין תוסף לממשק המארח.
 class PluginWebViewFocusRestorer extends StatefulWidget {
   const PluginWebViewFocusRestorer({
     super.key,
     required this.onRestore,
+    this.onReclaim = returnKeyboardToFlutterWhenItOwnsIt,
     required this.child,
   });
 
   final VoidCallback onRestore;
+  final VoidCallback onReclaim;
   final Widget child;
 
   @override
@@ -27,12 +26,30 @@ class PluginWebViewFocusRestorerState extends State<PluginWebViewFocusRestorer>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    FocusManager.instance.addListener(_onFlutterFocusChanged);
   }
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_onFlutterFocusChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _onFlutterFocusChanged() {
+    final focusedContext = FocusManager.instance.primaryFocus?.context;
+    if (focusedContext == null ||
+        !appIsActiveNow() ||
+        !AppWindowKeys.isActiveWindow(context) ||
+        !identical(
+          AppWindowKeys.of(context),
+          AppWindowKeys.of(focusedContext),
+        ) ||
+        !flutterOwnsKeyboardNow()) {
+      return;
+    }
+    // גם פתיחה בכפתור או אחרי המתנה מעבירה את המקלדת, בלי תלות בקיצור.
+    widget.onReclaim();
   }
 
   bool get _ownsPrimaryFocus =>
