@@ -5721,6 +5721,17 @@ class _PdfBookScreenState extends State<PdfBookScreen>
               : null,
         ),
       ),
+      if (!widget.isInCombinedView &&
+          context.read<SettingsBloc>().state.enablePerBookSettings)
+        (
+          40,
+          ActionButtonData.simple(
+            icon: FluentIcons.arrow_reset_24_regular,
+            tooltip: 'אפס הגדרות ספר זה',
+            onPressed: _resetPerBookSettings,
+            compact: isCompact,
+          ),
+        ),
       (
         35,
         ActionButtonData.simple(
@@ -5743,17 +5754,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             icon: FluentIcons.dismiss_24_regular,
             tooltip: context.settingsText('הסר סמן קריאה'),
             onPressed: _removeReadingMarker,
-            compact: isCompact,
-          ),
-        ),
-      if (!widget.isInCombinedView &&
-          context.read<SettingsBloc>().state.enablePerBookSettings)
-        (
-          40,
-          ActionButtonData.simple(
-            icon: FluentIcons.arrow_reset_24_regular,
-            tooltip: 'אפס הגדרות ספר זה',
-            onPressed: _resetPerBookSettings,
             compact: isCompact,
           ),
         ),
