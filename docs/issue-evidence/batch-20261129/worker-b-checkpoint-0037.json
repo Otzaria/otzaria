@@ -1,0 +1,74 @@
+{
+  "timestamp_utc": "2026-11-30T00:37:21Z",
+  "worker": "worker_b",
+  "ready": {
+    "6341": {
+      "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+      "workflows": 15,
+      "checks": {
+        "success": 61,
+        "expected_skips": 5
+      },
+      "earlier_crash_cause": "unproven"
+    }
+  },
+  "active": {
+    "6359": {
+      "issue": 4250,
+      "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "state": "Draft",
+      "ci": "All 14 current-head workflows succeeded",
+      "actual_ci_tests": "14 model + 17 UI first attempt, Flutter 46319624860/job141528425903",
+      "local": {
+        "widget_tests": "19/19, exit 0, 35 seconds; includes 17 existing plus 2 render cases",
+        "strict_engine": true,
+        "render_candidate": "ec184e3b82eaaf46b72adc203d6cd323f6e35b4c"
+      },
+      "visual_review": "Six actual PNGs generated; Hebrew UI fallback missing in initial fixture, so they are not accepted UI evidence. Render-only Roboto/Rubik theme now matches existing reporting_visual_qa, banner/base64 logging removed; A reviewed new delta. Rerender and actual image inspection pending.",
+      "gate": "7264522218: real UI evidence and full final-head CI",
+      "source": "/workspace/scratch/dae21e8d5432/worker-b-6359",
+      "initial_images": "/workspace/scratch/dae21e8d5432/6359-rendered"
+    },
+    "6368": {
+      "issue": 6033,
+      "head": "82c34e0318670e81d582ebc6b452c8a5e7596950",
+      "state": "Draft",
+      "external_parent_preserved": "93f151452c85f7fe17606036d6aa6a0e39b885d2",
+      "local": {
+        "widget_tests": "10/10, exit 0, 6 seconds",
+        "analyze": "clean, 13.2 seconds",
+        "format": "no changes",
+        "peer": "C reviewed native boundary gate"
+      },
+      "ci": "14 workflows; 4 success, 5 in progress, 5 queued at checkpoint",
+      "scope_gate": "7264540107: explicit UX proposal requires documented product scope decision; keep Draft even after CI until decision",
+      "body": "Updated to distinguish initial unavailable executor, actual local evidence, explicit scope proposal"
+    }
+  },
+  "wip": {
+    "4165": {
+      "head": "16bab77099c4fde42ad94a5b23028f23cfa95cd0",
+      "branch": "codex/4165-shared-workspace-links-wip",
+      "tests_written": 61,
+      "tests_run": false,
+      "reviews": "production, codec, capture, import, close guards reviewed. C reviewed 16 UI cases and found six UiSnack timers; finally cleanup fixed locally, not yet committed.",
+      "next": "two live/pinned workspace switcher integration cases, real format/analyze/tests, final fresh ownership/overlap checks"
+    }
+  },
+  "environment": {
+    "sdk": "Flutter 3.47.9 / Dart 3.13.7",
+    "flutter": "/workspace/scratch/259c305608cc/flutter",
+    "pub_cache": "/workspace/scratch/259c305608cc/pub-cache",
+    "rust": "1.99.0, CARGO_BUILD_JOBS=1",
+    "heavy_slot": "C owns Flutter now; B has no active compiler",
+    "clones": "worker-b-6359, worker-b-6368, worker-b-4165 under /workspace/scratch/dae21e8d5432; old /tmp paths symlink to these",
+    "cache": "Own exact-input native cache shared serially, not bypassed; other workspaces unchanged",
+    "runtime_store": "Exec store reset; critical current state recovered from disk/API"
+  },
+  "queue_after_4165": [
+    "3195: reader-copy plugin API with policy; fresh ownership/coverage needed",
+    "4451: optional selection actions; fresh ownership/coverage needed",
+    "3433: external6330 covers only six navigation hints",
+    "6046: wait for verified historical asset manifest"
+  ]
+}
