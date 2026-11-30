@@ -87,7 +87,9 @@ Future<_ReaderFixture> _mountReader(
   AppWindowKeys.activate(keys);
   addTearDown(() => AppWindowKeys.activate(previousKeys));
   if (saferMode) {
-    await SettingsRepository().updateProtectedModePassword('controlled password');
+    await SettingsRepository().updateProtectedModePassword(
+      'controlled password',
+    );
   }
   final settings = _SettingsBloc(
     SettingsState.initial().copyWith(
@@ -141,8 +143,7 @@ Future<_ReaderFixture> _mountReader(
   await _frames(tester);
   // PageView may initialize the adjacent protected settings page. Dismissing
   // its startup prompt must not authorize the later explicit navigation.
-  if (saferMode &&
-      find.byType(SaferModePasswordDialog).evaluate().isNotEmpty) {
+  if (saferMode && find.byType(SaferModePasswordDialog).evaluate().isNotEmpty) {
     Navigator.of(
       tester.element(find.byType(SaferModePasswordDialog)),
     ).pop(false);
@@ -235,34 +236,37 @@ void main() {
     );
   }
 
-  testWidgets('the explicit global route retains the Safer Mode password gate', (
-    tester,
-  ) async {
-    final fixture = await _mountReader(tester, saferMode: true);
-    final policy = fixture.settings.state.textDisplayPolicy;
-    await _openPopup(tester);
-    await tester.tap(find.byKey(_globalAction));
-    await _frames(tester);
+  testWidgets(
+    'the explicit global route retains the Safer Mode password gate',
+    (
+      tester,
+    ) async {
+      final fixture = await _mountReader(tester, saferMode: true);
+      final policy = fixture.settings.state.textDisplayPolicy;
+      await _openPopup(tester);
+      await tester.tap(find.byKey(_globalAction));
+      await _frames(tester);
 
-    expect(find.byType(TextDisplayPopupPanel), findsNothing);
-    expect(fixture.navigation.state.currentScreen, Screen.settings);
-    expect(find.byType(SaferModePasswordDialog), findsOneWidget);
-    expect(find.byType(TextSettingsTab), findsNothing);
-    expect(fixture.settings.state.textDisplayPolicy, policy);
-    expect(
-      fixture.settings.events.whereType<UpdateTextDisplayPolicy>(),
-      isEmpty,
-    );
-    expect(
-      (fixture.reader.state as TextBookLoaded).displayOverrides,
-      fixture.snapshot.displayOverrides,
-    );
-    final context = tester.element(find.byType(SaferModePasswordDialog));
-    Navigator.of(context).pop(false);
-    await _frames(tester);
-    expect(find.byType(TextSettingsTab), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.byType(TextDisplayPopupPanel), findsNothing);
+      expect(fixture.navigation.state.currentScreen, Screen.settings);
+      expect(find.byType(SaferModePasswordDialog), findsOneWidget);
+      expect(find.byType(TextSettingsTab), findsNothing);
+      expect(fixture.settings.state.textDisplayPolicy, policy);
+      expect(
+        fixture.settings.events.whereType<UpdateTextDisplayPolicy>(),
+        isEmpty,
+      );
+      expect(
+        (fixture.reader.state as TextBookLoaded).displayOverrides,
+        fixture.snapshot.displayOverrides,
+      );
+      final context = tester.element(find.byType(SaferModePasswordDialog));
+      Navigator.of(context).pop(false);
+      await _frames(tester);
+      expect(find.byType(TextSettingsTab), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   for (final language in SettingsLanguage.values) {
     for (final theme in [
