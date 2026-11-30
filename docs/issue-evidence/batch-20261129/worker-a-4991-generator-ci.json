@@ -1,0 +1,111 @@
+{
+  "repository": "Otzaria/SeforimLibrary",
+  "pull_request": 170,
+  "head": "3ee4e6d8654e2a668589223519f8c786c29b7039",
+  "checks": [
+    {
+      "id": 141601537169,
+      "name": "vectors",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141601537162,
+      "name": "contracts",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141601537154,
+      "name": "test",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141601537116,
+      "name": "blacklist",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141601536943,
+      "name": "contract",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141601536873,
+      "name": "announcer",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "runs": [
+    {
+      "id": 46343872334,
+      "name": "contract",
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 46343872335,
+      "name": "CI - Tests",
+      "attempt": 1,
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "jobs": [
+    {
+      "id": 141601536873,
+      "name": "announcer",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141601537116,
+      "name": "blacklist",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141601537154,
+      "name": "test",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141601537162,
+      "name": "contracts",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141601537169,
+      "name": "vectors",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "allTests": {
+    "passed": 1973,
+    "failed": 0,
+    "skipped": 1,
+    "classes": 253,
+    "logLine": "2026-11-30T02:59:24.1015558Z tests: allTests 1973 passed, 0 failed, 1 skipped (253 test classes)"
+  },
+  "feature": {
+    "artifact_id": 15342892841,
+    "artifact_sha256": "b1af0c3a12d7327606124a6682f0c5514ff0136b90f54a816fada3a8413a0751",
+    "artifact_entry": "generator/sefariasqlite/build/reports/tests/jvmTest/io.github.kdroidfilter.seforimlibrary.sefariasqlite.SefariaPeriMegadimSplitTest/index.html",
+    "report_text": "Test results - io.github.kdroidfilter.seforimlibrary.sefariasqlite.SefariaPeriMegadimSplitTest all > io.github.kdroidfilter.seforimlibrary.sefariasqlite.SefariaPeriMegadimSplitTest Gradle Test Run :sefariasqlite:jvmTest[jvm] Gradle Test Run :sefariasqlite:jvmTest[jvm] SefariaPeriMegadimSplitTest[jvm] summary summary 15 tests 0 failures 0 skipped 0.768s duration 100% successful Child Name Tests Failures Skipped Duration Success rate bookMetadataDefaultsAndRelationshipsRemainAvailableForBothParts[jvm] bookMetadataDefaultsAndRelationshipsRemainAvailableForBothParts 1 0 0 0.027s 100% changedLineIdentityInTheMigrationRecordIsRejected[jvm] changedLineIdentityInTheMigrationRecordIsRejected 1 0 0 0.026s 100% changedSchemaReferencesOrDenseIndicesAreRejectedWithoutPartialChanges[jvm] changedSchemaReferencesOrDenseIndicesAreRejectedWithoutPartialChanges 1 0 0 0.177s 100% editionsStayOnTheirOriginalLineIdsIncludingAnEditionMissingEshel[jvm] editionsStayOnTheirOriginalLineIdsIncludingAnEditionMissingEshel 1 0 0 0.037s 100% existingSplitRecordIsValidatedInsteadOfSilentlyAcceptingChangedOwnership[jvm] existingSplitRecordIsValidatedInsteadOfSilentlyAcceptingChangedOwnership 1 0 0 0.029s 100% explicitForDbPartRowsOverrideInheritedSourceRowsWithoutMergingValues[jvm] explicitForDbPartRowsOverrideInheritedSourceRowsWithoutMergingValues 1 0 0 0.032s 100% failureAfterMovingRowsRollsBackTheWholeDatabaseAndCanBeRetried[jvm] failureAfterMovingRowsRollsBackTheWholeDatabaseAndCanBeRetried 1 0 0 0.035s 100% forDbInheritanceRejectsChangedSourceOrLineIdentityBeforeWriting[jvm] forDbInheritanceRejectsChangedSourceOrLineIdentityBeforeWriting 1 0 0 0.083s 100% forDbSourceNameAloneDoesNotGrantSplitInheritance[jvm] forDbSourceNameAloneDoesNotGrantSplitInheritance 1 0 0 0.025s 100% inheritedMovesKeepStrictMissingPathAndUnrelatedBookFailures[jvm] inheritedMovesKeepStrictMissingPathAndUnrelatedBookFailures 1 0 0 0.027s 100% legacyForDbRowsApplyBeforeAndAfterTheVerifiedSplit[jvm] legacyForDbRowsApplyBeforeAndAfterTheVerifiedSplit 1 0 0 0.092s 100% pipelineKeepsLineLinkAndTocIdsWhileBothBooksHaveDenseIndices[jvm] pipelineKeepsLineLinkAndTocIdsWhileBothBooksHaveDenseIndices 1 0 0 0.036s 100% rangeCrossingTheSplitBoundaryFailsBeforeChangingEitherEndpoint[jvm] rangeCrossingTheSplitBoundaryFailsBeforeChangingEitherEndpoint 1 0 0 0.023s 100% splitIsIdempotentAndFreshRebuildReusesTheSavedAllocatorIds[jvm] splitIsIdempotentAndFreshRebuildReusesTheSavedAllocatorIds 1 0 0 0.093s 100% unrelatedBooksAreNotSplitByTheirDisplayTitleAlone[jvm] unrelatedBooksAreNotSplitByTheirDisplayTitleAlone 1 0 0 0.025s 100% Wrap lines Generated by Gradle 9.8.0 at Nov 30, 2026, 2:59:23 AM",
+    "head": "3ee4e6d8654e2a668589223519f8c786c29b7039",
+    "job": 141601537154,
+    "run": 46343872335
+  },
+  "limits": [
+    "Actual artifact contains all15 named cases with100% success; no reliance on prepared-test count alone.",
+    "Ready is review readiness only; split library rollout remains dependent on app PR6378."
+  ]
+}
