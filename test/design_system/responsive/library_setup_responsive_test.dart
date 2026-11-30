@@ -937,12 +937,15 @@ void main() {
       verify: (tester, run) async {
         expectInsideViewport(tester, run, find.byType(Dialog), name: 'הדיאלוג');
         expectVisible(tester, run, find.text('סגור'), name: 'כפתור "סגור"');
-        expectVisible(
-          tester,
-          run,
-          find.byType(TextField),
-          name: 'שדה חיפוש ספר ברשימה',
-        );
+        // בלי הערות עדכון נפתח דיאלוג הודעה פשוט, בלי חיפוש.
+        if (notes.isNotEmpty) {
+          expectVisible(
+            tester,
+            run,
+            find.byType(TextField),
+            name: 'שדה חיפוש ספר ברשימה',
+          );
+        }
       },
     );
   }

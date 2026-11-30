@@ -292,11 +292,15 @@ class _BiographyCardState extends State<BiographyCard> {
             WidgetSpan(
               alignment: PlaceholderAlignment.baseline,
               baseline: TextBaseline.alphabetic,
-              child: AppInlineLink(
-                text: work.title,
-                onTap: () => widget.onOpenBook!(book),
-                tooltip: 'פתח את הספר',
-                style: bodyStyle.copyWith(fontWeight: FontWeight.w600),
+              child: Semantics(
+                container: true,
+                link: true,
+                child: AppInlineLink(
+                  text: work.title,
+                  onTap: () => widget.onOpenBook!(book),
+                  tooltip: 'פתח את הספר',
+                  style: bodyStyle.copyWith(fontWeight: FontWeight.w600),
+                ),
               ),
             ),
           if (work.description != null)

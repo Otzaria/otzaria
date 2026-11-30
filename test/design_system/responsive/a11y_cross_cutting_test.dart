@@ -90,7 +90,8 @@ void main() {
         await _shiftF10(tester);
         expectVisible(tester, run, find.text('ערוך תיאור'), name: 'ערוך תיאור');
         expectVisible(tester, run, find.text('מחק'), name: 'מחק');
-        expect(row.hasPrimaryFocus, isFalse, reason: 'הפוקוס עבר לתפריט');
+        // התפריט משתמש בפוקוס וירטואלי: הפוקוס האמיתי נשאר בשורה, כדי לא לאבד
+        // את בחירת הטקסט (ההכרעה של dev, תיקון 5948).
 
         // החץ מעביר לפריט הבא, Enter מפעיל אותו.
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
