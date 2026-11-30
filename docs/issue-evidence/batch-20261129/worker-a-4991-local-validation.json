@@ -1,0 +1,127 @@
+{
+  "issue": "Otzaria/otzaria#4991",
+  "recordedAt": "2026-11-30T02:10:00Z",
+  "app": {
+    "repository": "Otzaria/otzaria",
+    "head": "c30830180e520984f4fc92e54d16ba63f19d95b6",
+    "result": "50/50 passed; 35 new plus 15 existing",
+    "analyze": "10 files, no issues, 10.0 seconds",
+    "testLog": "No Visual Studio installation found with the requested Microsoft.VisualStudio.Component.VC.Tools.x86.x64 component.\n\n00:00 +0: loading /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart\n00:00 +0: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: (setUpAll)\n00:00 +0: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: old index 0 reaches the same line ID in the correct dense book\n00:00 +1: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: old index 1 reaches the same line ID in the correct dense book\n00:00 +2: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: old index 2 reaches the same line ID in the correct dense book\n00:00 +3: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: old index 3 reaches the same line ID in the correct dense book\n00:00 +4: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: old index 4 reaches the same line ID in the correct dense book\n00:00 +5: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: old index 5 reaches the same line ID in the correct dense book\n00:00 +6: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: old index 6 reaches the same line ID in the correct dense book\n00:00 +7: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: old index 7 reaches the same line ID in the correct dense book\n00:00 +8: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: old index 8 reaches the same line ID in the correct dense book\n00:00 +9: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: old index 9 reaches the same line ID in the correct dense book\n00:00 +10: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: all line-based highlights and only this part of both stacks are moved\n00:00 +11: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: a range or explicit pinpoint crossing into another book is not misapplied\n00:00 +12: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: user is outside this exact catalog migration\n00:00 +13: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: attached is outside this exact catalog migration\n00:00 +14: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: external is outside this exact catalog migration\n00:00 +15: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: file is outside this exact catalog migration\n00:00 +16: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: version is outside this exact catalog migration\n00:00 +17: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: id is outside this exact catalog migration\n00:00 +18: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: title is outside this exact catalog migration\n00:00 +19: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: pdf is outside this exact catalog migration\n00:00 +20: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: search is outside this exact catalog migration\n00:00 +21: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: out-of-range is outside this exact catalog migration\n00:00 +22: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: unchanged part 3 rolls back with every original navigation anchor\n00:00 +23: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: unchanged part 8 rolls back with every original navigation anchor\n00:00 +24: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: navigation after splitting survives rollback without a stale before-image\n00:00 +25: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: a same-title legacy catalog with different line identities cannot restore a backup\n00:00 +26: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: a mismatched split hash is rejected before exposing the catalog\n00:00 +27: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: a mismatched split order is rejected before exposing the catalog\n00:00 +28: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: a mismatched split title is rejected before exposing the catalog\n00:00 +29: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: a mismatched split source is rejected before exposing the catalog\n00:00 +30: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: a mismatched split boundary is rejected before exposing the catalog\n00:00 +31: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: tab restore and clone retain edition, anchors, search ranges and recovery\n00:00 +32: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: live catalog refresh replaces only affected tabs and also reverses newer positions\n00:00 +33: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: bookmark/history 3 keeps label, slot and original anchors across a live split\n00:00 +34: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: bookmark/history 8 keeps label, slot and original anchors across a live split\n00:00 +35: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart: (tearDownAll)\n00:00 +35: loading /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/models/text_tab_catalog_title_test.dart\n00:01 +35: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/models/text_tab_catalog_title_test.dart: (setUpAll)\n00:01 +35: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/models/text_tab_catalog_title_test.dart: טאב מספר שנשמר בכותרת בלי גרשיים נבנה בכותרת הקטלוגית (#2766)\nLibrary providers initialized in FileSystemData\n00:01 +36: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/models/text_tab_catalog_title_test.dart: כותרת קטלוגית ממקור אחר אינה מחליפה את הכותרת\n00:01 +37: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/models/text_tab_catalog_title_test.dart: (tearDownAll)\n00:01 +37: loading /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart\n00:03 +37: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart: (setUpAll)\n00:03 +37: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart: TabsRepository saveTabs/loadTabs משחזרים CommentatorsTab\n00:03 +38: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart: TabsRepository PdfCommentatorsTab נשמר ומשוחזר\n🔧 PdfBookTab created: book=PDF בדיקה, pageNumber=2\n🔧 PdfBookTab created: book=PDF בדיקה, pageNumber=2\n00:03 +39: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart: TabsRepository CombinedTab עם PdfCommentatorsTab נשמר ומשוחזר (side-by-side)\n🔧 PdfBookTab created: book=PDF בדיקה, pageNumber=2\n🔧 PdfBookTab created: book=PDF בדיקה, pageNumber=2\n00:03 +40: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart: TabsRepository loadCurrentTabIndex משחזר את האינדקס שנשמר\n00:03 +41: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart: TabsRepository טאבים מעורבים (טקסט + מפרשי PDF) — כולם נשמרים והאינדקס נשמר\n🔧 PdfBookTab created: book=PDF בדיקה, pageNumber=2\n🔧 PdfBookTab created: book=PDF בדיקה, pageNumber=2\n00:03 +42: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart: TabsRepository saveCurrentTabIndex מעדכן את האינדקס בלי לדרוס את הטאבים השמורים\n00:03 +43: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart: TabsRepository remapTabsInMemory ממפה נתיב PDF בזיכרון ומחזיר טאב חדש\n🔧 PdfBookTab created: book=מסכת ברכות, pageNumber=3\n🔧 PdfBookTab created: book=מסכת ברכות, pageNumber=3\n00:03 +44: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart: TabsRepository remapTabsInMemory משמר אובייקט מקורי לטאב שלא השתנה\n🔧 PdfBookTab created: book=אחר, pageNumber=1\n00:03 +45: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart: TabsRepository saveCurrentTabIndex שומר את האינדקס כשכל הטאבים נשמרים\n🔧 PdfBookTab created: book=PDF בדיקה, pageNumber=2\n00:03 +46: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart: שחזור פיצול מגרסה קודמת פיצול מקונן נטען כפיצול אחד והשאר ככרטיסיות\n🔧 PdfBookTab created: book=א, pageNumber=1\n🔧 PdfBookTab created: book=ב, pageNumber=1\n🔧 PdfBookTab created: book=ג, pageNumber=1\n🔧 PdfBookTab created: book=א, pageNumber=1\n🔧 PdfBookTab created: book=ב, pageNumber=1\n🔧 PdfBookTab created: book=ג, pageNumber=1\n00:03 +47: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart: שחזור פיצול מגרסה קודמת הכרטיסייה הפעילה נשארת אותה כרטיסייה אחרי פירוק הקינון\n🔧 PdfBookTab created: book=א, pageNumber=1\n🔧 PdfBookTab created: book=ב, pageNumber=1\n🔧 PdfBookTab created: book=ג, pageNumber=1\n🔧 PdfBookTab created: book=אחרון, pageNumber=1\n🔧 PdfBookTab created: book=א, pageNumber=1\n🔧 PdfBookTab created: book=ב, pageNumber=1\n🔧 PdfBookTab created: book=ג, pageNumber=1\n🔧 PdfBookTab created: book=אחרון, pageNumber=1\n00:03 +48: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart: שחזור פיצול מגרסה קודמת פיצול אנכי שמור נטען כפיצול רגיל\n🔧 PdfBookTab created: book=א, pageNumber=1\n🔧 PdfBookTab created: book=ב, pageNumber=1\n🔧 PdfBookTab created: book=א, pageNumber=1\n🔧 PdfBookTab created: book=ב, pageNumber=1\n00:03 +49: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart: שחזור פיצול מגרסה קודמת הלוך-ושוב של פיצול רגיל אינו משנה דבר\n🔧 PdfBookTab created: book=ימין, pageNumber=1\n🔧 PdfBookTab created: book=שמאל, pageNumber=1\n🔧 PdfBookTab created: book=ימין, pageNumber=1\n🔧 PdfBookTab created: book=שמאל, pageNumber=1\n00:03 +50: /workspace/scratch/dae21e8d5432/worker-a-live-app/test/tabs/tabs_repository_test.dart: (tearDownAll)\n00:03 +50: All tests passed!\n",
+    "analyzeLog": "Analyzing 10 items...                                           \nNo issues found! (ran in 10.0s)\n",
+    "peerReviews": {
+      "worker_b": "integration and unchanged-object preservation clean",
+      "worker_c": "registry/provider lifecycle/recovery index formats clean"
+    }
+  },
+  "generator": {
+    "repository": "Otzaria/SeforimLibrary",
+    "head": "20f9f96593a232f4938b751c6212790419194c1f",
+    "base": "5e1945856c573989fecde0838367214ef699d98e",
+    "command": ":sefariasqlite:jvmTest --tests io.github.kdroidfilter.seforimlibrary.sefariasqlite.SefariaPeriMegadimSplitTest",
+    "localSettings": {
+      "workers": 1,
+      "parallel": false,
+      "kotlinCompiler": "in-process",
+      "heapMiB": 1536,
+      "metaspaceMiB": 768
+    },
+    "suite": {
+      "name": "SefariaPeriMegadimSplitTest[jvm]",
+      "tests": "10",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "timestamp": "2026-11-30T02:07:32.013Z",
+      "hostname": "59b4a2d39069",
+      "time": "2.136"
+    },
+    "cases": [
+      {
+        "name": "editionsStayOnTheirOriginalLineIdsIncludingAnEditionMissingEshel[jvm]",
+        "classname": "io.github.kdroidfilter.seforimlibrary.sefariasqlite.SefariaPeriMegadimSplitTest",
+        "time": "0.957"
+      },
+      {
+        "name": "pipelineKeepsLineLinkAndTocIdsWhileBothBooksHaveDenseIndices[jvm]",
+        "classname": "io.github.kdroidfilter.seforimlibrary.sefariasqlite.SefariaPeriMegadimSplitTest",
+        "time": "0.126"
+      },
+      {
+        "name": "failureAfterMovingRowsRollsBackTheWholeDatabaseAndCanBeRetried[jvm]",
+        "classname": "io.github.kdroidfilter.seforimlibrary.sefariasqlite.SefariaPeriMegadimSplitTest",
+        "time": "0.095"
+      },
+      {
+        "name": "bookMetadataDefaultsAndRelationshipsRemainAvailableForBothParts[jvm]",
+        "classname": "io.github.kdroidfilter.seforimlibrary.sefariasqlite.SefariaPeriMegadimSplitTest",
+        "time": "0.094"
+      },
+      {
+        "name": "rangeCrossingTheSplitBoundaryFailsBeforeChangingEitherEndpoint[jvm]",
+        "classname": "io.github.kdroidfilter.seforimlibrary.sefariasqlite.SefariaPeriMegadimSplitTest",
+        "time": "0.076"
+      },
+      {
+        "name": "changedLineIdentityInTheMigrationRecordIsRejected[jvm]",
+        "classname": "io.github.kdroidfilter.seforimlibrary.sefariasqlite.SefariaPeriMegadimSplitTest",
+        "time": "0.07"
+      },
+      {
+        "name": "unrelatedBooksAreNotSplitByTheirDisplayTitleAlone[jvm]",
+        "classname": "io.github.kdroidfilter.seforimlibrary.sefariasqlite.SefariaPeriMegadimSplitTest",
+        "time": "0.063"
+      },
+      {
+        "name": "changedSchemaReferencesOrDenseIndicesAreRejectedWithoutPartialChanges[jvm]",
+        "classname": "io.github.kdroidfilter.seforimlibrary.sefariasqlite.SefariaPeriMegadimSplitTest",
+        "time": "0.463"
+      },
+      {
+        "name": "splitIsIdempotentAndFreshRebuildReusesTheSavedAllocatorIds[jvm]",
+        "classname": "io.github.kdroidfilter.seforimlibrary.sefariasqlite.SefariaPeriMegadimSplitTest",
+        "time": "0.132"
+      },
+      {
+        "name": "existingSplitRecordIsValidatedInsteadOfSilentlyAcceptingChangedOwnership[jvm]",
+        "classname": "io.github.kdroidfilter.seforimlibrary.sefariasqlite.SefariaPeriMegadimSplitTest",
+        "time": "0.046"
+      }
+    ],
+    "xmlSha256": "e3e2d9fdee242e1323b1f512f70941490157b68bcfa5528aae97e811e3fb7849",
+    "log": "To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.8.0/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.\nDaemon will be stopped at the end of the build \n> Task :buildSrc:checkKotlinGradlePluginConfigurationErrors SKIPPED\n> Task :buildSrc:compileKotlin UP-TO-DATE\n> Task :buildSrc:compileJava NO-SOURCE\n> Task :buildSrc:compileGroovy NO-SOURCE\n> Task :buildSrc:pluginDescriptors UP-TO-DATE\n> Task :buildSrc:processResources NO-SOURCE\n> Task :buildSrc:classes UP-TO-DATE\n> Task :buildSrc:jar UP-TO-DATE\n\n> Configure project :cli\nNative cleanup transform registered for Linux amd64\n  Keeping: com/sun/jna/linux-x86-64, linux/amd64, org/sqlite/native/Linux/x86_64\n  Removing 67 platform-specific native folders\n\n> Task :core:kmpPartiallyResolvedDependenciesChecker\n> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED\n> Task :core:compileKotlinJvm UP-TO-DATE\n> Task :core:compileJvmMainJava NO-SOURCE\n> Task :core:jvmProcessResources NO-SOURCE\n> Task :core:processJvmMainResources SKIPPED\n> Task :core:jvmMainClasses UP-TO-DATE\n> Task :core:jvmJar UP-TO-DATE\n> Task :dao:kmpPartiallyResolvedDependenciesChecker\n> Task :dao:checkKotlinGradlePluginConfigurationErrors SKIPPED\n> Task :dao:generateCommonMainSeforimDbInterface UP-TO-DATE\n\n> Task :dao:compileKotlinJvm\nw: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/dao/src/commonMain/kotlin/io/github/kdroidfilter/seforimlibrary/dao/CatalogLoader.kt:60:27 This declaration needs opt-in. Its usage should be marked with '@kotlinx.serialization.ExperimentalSerializationApi' or '@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)'\nw: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/dao/src/commonMain/kotlin/io/github/kdroidfilter/seforimlibrary/dao/CatalogLoader.kt:60:36 This declaration needs opt-in. Its usage should be marked with '@kotlinx.serialization.ExperimentalSerializationApi' or '@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)'\n\n> Task :dao:compileJvmMainJava NO-SOURCE\n> Task :dao:jvmProcessResources NO-SOURCE\n> Task :dao:processJvmMainResources SKIPPED\n> Task :dao:jvmMainClasses\n> Task :dao:jvmJar\n> Task :generator-common:kmpPartiallyResolvedDependenciesChecker\n> Task :generator-common:checkKotlinGradlePluginConfigurationErrors SKIPPED\n\n> Task :generator-common:compileKotlinJvm\nw: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/generator/common/src/commonMain/kotlin/io/github/kdroidfilter/seforimlibrary/common/notes/InlineNotes.kt:65:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'MatchResult'.\n\n> Task :generator-common:compileJvmMainJava NO-SOURCE\n> Task :generator-common:jvmProcessResources\n> Task :generator-common:processJvmMainResources SKIPPED\n> Task :generator-common:jvmMainClasses\n> Task :generator-common:jvmJar\n> Task :sefariasqlite:kmpPartiallyResolvedDependenciesChecker\n> Task :sefariasqlite:checkKotlinGradlePluginConfigurationErrors SKIPPED\n\n> Task :sefariasqlite:compileKotlinJvm\nw: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/GenerateLinkerLinks.kt:361:42 Unnecessary safe call on a non-null receiver of type 'LinkerTarget'.\nw: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReader.kt:170:35 'val currentName: String!' is deprecated. Deprecated in Java.\nw: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaBookPayloadReader.kt:186:35 'val currentName: String!' is deprecated. Deprecated in Java.\nw: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaExportFetcher.kt:68:37 'val nextTarEntry: TarArchiveEntry!' is deprecated. Deprecated in Java.\nw: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaExportFetcher.kt:87:37 'val nextTarEntry: TarArchiveEntry!' is deprecated. Deprecated in Java.\nw: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaInlineAnchors.kt:287:65 Unnecessary safe call on a non-null receiver of type 'RefEntry'.\nw: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/manuallinks/ManualLinksConfig.kt:53:41 'fun fields(): (Mutable)Iterator<(Mutable)Map.(Mutable)Entry<String!, JsonNode!>!>!' is deprecated. Deprecated in Java.\nw: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/manuallinks/ManualLinksJson.kt:242:43 'val currentName: String!' is deprecated. Deprecated in Java.\nw: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/manuallinks/ManualLinksRefFingerprints.kt:72:42 'fun fields(): (Mutable)Iterator<(Mutable)Map.(Mutable)Entry<String!, JsonNode!>!>!' is deprecated. Deprecated in Java.\nw: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/generator/sefariasqlite/src/jvmMain/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/manuallinks/ManualLinksRefFingerprints.kt:76:34 'fun fields(): (Mutable)Iterator<(Mutable)Map.(Mutable)Entry<String!, JsonNode!>!>!' is deprecated. Deprecated in Java.\n\n> Task :sefariasqlite:compileJvmMainJava NO-SOURCE\n> Task :sefariasqlite:jvmProcessResources\n> Task :sefariasqlite:processJvmMainResources SKIPPED\n> Task :sefariasqlite:jvmMainClasses\n> Task :sefariasqlite:jvmJar\n\n> Task :sefariasqlite:compileTestKotlinJvm\nw: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/generator/sefariasqlite/src/jvmTest/kotlin/io/github/kdroidfilter/seforimlibrary/sefariasqlite/SefariaGematriaTest.kt:75:35 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ByteArray'.\n\n> Task :sefariasqlite:compileJvmTestJava NO-SOURCE\n> Task :sefariasqlite:jvmTestProcessResources\n> Task :sefariasqlite:processJvmTestResources SKIPPED\n> Task :sefariasqlite:jvmTestClasses\n> Task :sefariasqlite:jvmTest\n\n[Incubating] Problems report is available at: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/build/reports/problems/problems-report.html\n\nDeprecated Gradle features were used in this build, making it incompatible with Gradle 10.\n\nYou can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.\n\nFor more on this, please refer to https://docs.gradle.org/9.8.0/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.\n\nBUILD SUCCESSFUL in 2m 1s\n21 actionable tasks: 15 executed, 6 up-to-date\n",
+    "initialFailure": {
+      "task": ":dao:compileKotlinJvm",
+      "reason": "java.lang.OutOfMemoryError: Metaspace",
+      "limitMiB": 384,
+      "noFeatureTestsExecuted": true
+    },
+    "peerReviews": {
+      "worker_c": "generator production including SHA-256 identity map clean",
+      "worker_b": "fixture/SQL/ID and cleanup review clean"
+    }
+  },
+  "runtimes": {
+    "jdk": {
+      "release": "jdk-25.0.5.1+2",
+      "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz",
+      "sha256": "760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0",
+      "path": "/workspace/scratch/dae21e8d5432/worker-a-tools/jdk-25.0.5.1+2"
+    },
+    "gradle": {
+      "version": "9.8.0",
+      "url": "https://github.com/gradle/gradle-distributions/releases/download/v9.8.0/gradle-9.8.0-bin.zip",
+      "sha256": "bafd5ce9cfaea0fbccfdc8439a1ac42fbd4cd9c89dc9a988228d8a2639a58e6c",
+      "bytes": 151611662,
+      "checksum_source": "https://services.gradle.org/distributions/gradle-9.8.0-bin.zip.sha256",
+      "github_release_digest_matches": true
+    },
+    "flutter": "3.47.9",
+    "dart": "3.13.7"
+  },
+  "limitations": [
+    "No full-corpus generation or released DB mutation.",
+    "No PR opened for the split yet.",
+    "ForDB title/category/curated metadata integration remains under implementation.",
+    "Added Bookmark-to-Tab rollback assertions after c308 are not included in these run results."
+  ]
+}
