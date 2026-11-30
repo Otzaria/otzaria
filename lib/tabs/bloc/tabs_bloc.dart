@@ -1711,6 +1711,7 @@ class TabsBloc extends Bloc<TabsEvent, TabsState> {
     final copy = OpenedTab.from(event.tab)..isPinned = false;
     for (final pane in leafPanes(copy)) {
       pane.isPinned = false;
+      if (pane is TextBookTab) pane.detachPageShapeLayout();
     }
     add(AddTab(copy, insertAdjacent: true));
   }
