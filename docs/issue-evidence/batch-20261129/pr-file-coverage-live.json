@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-30 05:01:05 UTC",
+  "as_of": "2026-11-30 05:09:16 UTC",
   "rows": [
     {
       "number": 6348,
@@ -4594,7 +4594,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-30 04:10:42 UTC"
+      "checked_at": "2026-11-30 05:09:16 UTC"
     },
     {
       "number": 6380,
@@ -4688,7 +4688,7 @@
         "tool/signing/tests/test_workflow_wiring.py"
       ],
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-      "checked_at": "2026-11-30 04:10:42 UTC"
+      "checked_at": "2026-11-30 05:09:16 UTC"
     },
     {
       "number": 6379,
@@ -4978,12 +4978,12 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-30 05:01:05 UTC"
+      "checked_at": "2026-11-30 05:09:16 UTC"
     },
     {
       "number": 6387,
       "title": "שמור וזכור: מעקב אופציונלי לפי משניות ושמירת סימונים קיימים",
-      "head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+      "head": "0b8ff934823732f1db0de361b1ada2aead849282",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -5038,7 +5038,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-30 05:01:05 UTC"
+      "checked_at": "2026-11-30 05:09:16 UTC"
     },
     {
       "repo": "Otzaria/otzaria",
@@ -5088,9 +5088,10 @@
     {
       "number": 6388,
       "title": "CI: לסנכרן את פקיעת זמן קטלוג FindRef בבדיקה",
-      "head": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
+      "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
+        ".github/workflows/flutter_tests.yml",
         "docs/plugin-sdk/spec.json",
         "lib/app_scope/external_activation_service.dart",
         "lib/settings/engine/settings_repository.dart",
@@ -5123,7 +5124,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-30 05:01:05 UTC"
+      "checked_at": "2026-11-30 05:09:16 UTC"
     }
   ],
   "errors": [],
