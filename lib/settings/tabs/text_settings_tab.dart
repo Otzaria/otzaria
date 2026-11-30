@@ -131,30 +131,15 @@ class TextSettingsTab extends StatelessWidget {
       subtitle: 'הצגת השורות ברצף או בנפרד',
       tab: SettingsTab.text,
       cardId: 'text.font',
-      keywords: [
-        'רצף',
-        'רציף',
-        'שורות בודדות',
-        'קריאה',
-        'תנך',
-        'תלמוד',
-      ],
+      keywords: ['רצף', 'רציף', 'שורות בודדות', 'קריאה', 'תנך', 'תלמוד'],
     ),
     SettingsSearchEntry(
       id: 'text.nikud.display_mode',
       title: 'תצוגת הטקסט',
-      subtitle:
-          'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
+      subtitle: 'ניקוד, טעמים, פיסוק, שם הוי"ה וציוני המפרשים — בתצוגה, בהעתקה ובייצוא',
       tab: SettingsTab.text,
       cardId: 'text.nikud',
-      keywords: [
-        'ניקוד',
-        'תנך',
-        'הצג תמיד',
-        'הצג בתנך',
-        'אל תציג',
-        'הסתר',
-      ],
+      keywords: ['ניקוד', 'תנך', 'הצג תמיד', 'הצג בתנך', 'אל תציג', 'הסתר'],
     ),
     SettingsSearchEntry(
       id: 'text.nikud.punctuation',
@@ -162,13 +147,7 @@ class TextSettingsTab extends StatelessWidget {
       subtitle: 'הצג / הסתר סימני פיסוק בכל הספרים',
       tab: SettingsTab.text,
       cardId: 'text.nikud',
-      keywords: [
-        'פיסוק',
-        'פסיק',
-        'נקודה',
-        'הצג',
-        'הסתר',
-      ],
+      keywords: ['פיסוק', 'פסיק', 'נקודה', 'הצג', 'הסתר'],
     ),
     SettingsSearchEntry(
       id: 'text.nikud.holy_names',
@@ -193,14 +172,15 @@ class TextSettingsTab extends StatelessWidget {
       subtitle: 'הצג טעמים בתנ"ך',
       tab: SettingsTab.text,
       cardId: 'text.nikud',
-      keywords: [
-        'טעמים',
-        'מקרא',
-        'עם טעמים',
-        'ללא טעמים',
-        'מופעל',
-        'לא מופעל',
-      ],
+      keywords: ['טעמים', 'מקרא', 'עם טעמים', 'ללא טעמים', 'מופעל', 'לא מופעל'],
+    ),
+    SettingsSearchEntry(
+      id: 'text.copy.qamats_qatan',
+      title: 'תאימות קמץ קטן בהעתקה',
+      subtitle: 'ממיר קמץ קטן לקמץ רגיל בעותק בלבד, לתאימות עם גופנים מסוימים.',
+      tab: SettingsTab.text,
+      cardId: 'text.copy',
+      keywords: ['קמץ', 'קמץ קטן', 'העתק', 'גופן', 'ניקוד'],
     ),
     SettingsSearchEntry(
       id: 'text.copy.with_headers',
@@ -208,14 +188,7 @@ class TextSettingsTab extends StatelessWidget {
       subtitle: 'העתקת הטקסט עם שם הספר וכותרות',
       tab: SettingsTab.text,
       cardId: 'text.copy',
-      keywords: [
-        'העתק',
-        'כותרת',
-        'ללא',
-        'שם הספר',
-        'שם וכותרת',
-        'נתיב',
-      ],
+      keywords: ['העתק', 'כותרת', 'ללא', 'שם הספר', 'שם וכותרת', 'נתיב'],
     ),
     SettingsSearchEntry(
       id: 'text.copy.format',
@@ -238,12 +211,7 @@ class TextSettingsTab extends StatelessWidget {
       subtitle: 'שינויי תצוגה ייחודיים לכל ספר',
       tab: SettingsTab.text,
       cardId: 'text.per_book',
-      keywords: [
-        'ספר נפרד',
-        'התאמה אישית',
-        'מופעל',
-        'לא מופעל',
-      ],
+      keywords: ['ספר נפרד', 'התאמה אישית', 'מופעל', 'לא מופעל'],
     ),
     SettingsSearchEntry(
       id: 'text.per_book.reset',
@@ -481,8 +449,19 @@ class TextSettingsTab extends StatelessWidget {
   Widget _buildCopySection(BuildContext context, SettingsState state) {
     return SettingsCard(
       cardId: 'text.copy',
-      title: context.settingsText('העתקת כותרות ופרקים'),
+      title: context.settingsText('העתקת טקסט'),
       children: [
+        SettingsSwitchTile(
+          icon: FluentIcons.copy_24_regular,
+          title: context.settingsText('תאימות קמץ קטן בהעתקה'),
+          subtitle: context.settingsText(
+            'ממיר קמץ קטן לקמץ רגיל בעותק בלבד, לתאימות עם גופנים מסוימים.',
+          ),
+          value: state.copyQamatsQatanAsQamats,
+          onChanged: (value) => context.read<SettingsBloc>().add(
+            UpdateCopyQamatsQatanAsQamats(value),
+          ),
+        ),
         SettingsSegmentedTile<String>(
           icon: FluentIcons.copy_24_regular,
           title: context.settingsText('העתקת הכותרת'),
@@ -725,17 +704,11 @@ class _FontDropdown extends StatelessWidget {
         const SizedBox(width: 8),
         SizedBox(
           width: 100,
-          child: Text(
-            label,
-            style: AppTextStyles.settingTitle,
-          ),
+          child: Text(label, style: AppTextStyles.settingTitle),
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: FontDropdownField(
-            value: value,
-            onChanged: onChanged,
-          ),
+          child: FontDropdownField(value: value, onChanged: onChanged),
         ),
         const SizedBox(width: 8),
         IconButton(

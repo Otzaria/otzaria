@@ -476,6 +476,7 @@ class ContextMenuUtils {
         htmlText: finalHtmlText,
         replaceHolyNames: displayProfile.replaceHolyNames,
         holyNameStyle: displayProfile.holyNameStyle,
+        convertQamatsQatan: settingsState.copyQamatsQatanAsQamats,
       );
 
       final htmlText = CopyUtils.buildStyledHtml(
@@ -515,6 +516,7 @@ class ContextMenuUtils {
     required double fontSize,
     Link? link,
     bool removeNikud = false,
+    bool? convertQamatsQatan,
     TextDisplayProfile? copyProfile,
     bool plainTextOnly = false,
     BookProtection? protection,
@@ -560,6 +562,7 @@ class ContextMenuUtils {
         fontSize: fontSize,
         headerBookOverride: link == null ? null : _targetBookFromLink(link),
         removeNikud: removeNikud,
+        convertQamatsQatan: convertQamatsQatan,
         copyProfile: copyProfile,
         copyTarget: TextTarget.commentary,
         plainTextOnly: plainTextOnly,

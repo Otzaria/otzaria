@@ -274,10 +274,7 @@ class _SemanticSearchResultsScreenState
               in staleBooks.entries) {
             if (!mounted || searchId != _bloc.state.searchId) return;
             final resolution = await widget.tab.searchBloc
-                .resolveBookForIndexedPath(
-                  filePath,
-                  indexedTitle: title,
-                );
+                .resolveBookForIndexedPath(filePath, indexedTitle: title);
             if (!mounted || searchId != _bloc.state.searchId) return;
             final book = resolution.book;
             if (book is TextBook) {
@@ -500,15 +497,19 @@ class _SemanticSearchResultsScreenState
         : item.title;
     Clipboard.setData(
       ClipboardData(
-        text: CopyUtils.formatTextWithHeaders(
-          originalText: plainText,
-          copyWithHeaders: settings.copyWithHeaders,
-          copyHeaderFormat: settings.copyHeaderFormat,
-          bookName: bookName,
-          currentPath: CopyUtils.referencePath(
+        text: CopyUtils.applyCopyPreferences(
+          text: CopyUtils.formatTextWithHeaders(
+            originalText: plainText,
+            copyWithHeaders: settings.copyWithHeaders,
+            copyHeaderFormat: settings.copyHeaderFormat,
             bookName: bookName,
-            reference: ref,
+            currentPath: CopyUtils.referencePath(
+              bookName: bookName,
+              reference: ref,
+            ),
           ),
+          replaceHolyNames: false,
+          convertQamatsQatan: settings.copyQamatsQatanAsQamats,
         ),
       ),
     );

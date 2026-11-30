@@ -311,6 +311,15 @@ class UpdateCopyHeaderFormat extends SettingsEvent {
   List<Object?> get props => [copyHeaderFormat];
 }
 
+class UpdateCopyQamatsQatanAsQamats extends SettingsEvent {
+  const UpdateCopyQamatsQatanAsQamats(this.value);
+
+  final bool value;
+
+  @override
+  List<Object?> get props => [value];
+}
+
 class UpdateLibraryViewMode extends SettingsEvent {
   final String libraryViewMode;
 

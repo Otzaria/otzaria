@@ -16,29 +16,30 @@ class CopyUtils {
   @visibleForTesting
   static int debugHtmlParseCount = 0;
 
-  /// מחיל העדפות תצוגה על טקסט שמיועד להעתקה.
-  ///
-  /// [removeNikud] מסיר ניקוד וטעמים מהעותק בלבד (פעולת "העתק בלי ניקוד",
-  /// issue #851) — התצוגה עצמה לא משתנה. ההסרה רצה לפני החלפת שמות הקודש
-  /// כדי שההחלפה תפעל על טקסט נקי.
+  /// מחיל העדפות על העותק בלבד; המרת קמץ קטן אינה משנה את התצוגה.
+  /// הסרת ניקוד קודמת להחלפת שמות הקודש כדי שההחלפה תפעל על טקסט נקי.
   static String applyCopyPreferences({
     required String text,
     required bool replaceHolyNames,
     text_utils.HolyNameStyle holyNameStyle = text_utils.HolyNameStyle.kufKuf,
     bool removeNikud = false,
+    bool convertQamatsQatan = false,
     TextDisplayProfile? profile,
   }) {
     if (text.isEmpty) return text;
     // פרופיל מלא (ערוץ ההעתקה / "העתק כ...") מחליף את הדגלים הבודדים.
-    if (profile != null) return applyTextDisplayProfile(text, profile);
-    var result = text;
-    if (removeNikud) {
-      result = text_utils.removeVolwels(result);
+    var result = profile == null
+        ? text
+        : applyTextDisplayProfile(text, profile);
+    if (profile == null) {
+      if (removeNikud) {
+        result = text_utils.removeVolwels(result);
+      }
+      if (replaceHolyNames) {
+        result = text_utils.replaceHolyNames(result, style: holyNameStyle);
+      }
     }
-    if (replaceHolyNames) {
-      result = text_utils.replaceHolyNames(result, style: holyNameStyle);
-    }
-    return result;
+    return convertQamatsQatan ? result.replaceAll('\u05c7', '\u05b8') : result;
   }
 
   /// מחיל העדפות העתקה על plain text ועל HTML יחד,
@@ -50,6 +51,7 @@ class CopyUtils {
     required bool replaceHolyNames,
     text_utils.HolyNameStyle holyNameStyle = text_utils.HolyNameStyle.kufKuf,
     bool removeNikud = false,
+    bool convertQamatsQatan = false,
     TextDisplayProfile? profile,
   }) {
     final processedPlainText = applyCopyPreferences(
@@ -57,10 +59,14 @@ class CopyUtils {
       replaceHolyNames: replaceHolyNames,
       holyNameStyle: holyNameStyle,
       removeNikud: removeNikud,
+      convertQamatsQatan: convertQamatsQatan,
       profile: profile,
     );
 
-    if ((!replaceHolyNames && !removeNikud && profile == null) ||
+    if ((!replaceHolyNames &&
+            !removeNikud &&
+            !convertQamatsQatan &&
+            profile == null) ||
         htmlText.isEmpty) {
       return (plainText: processedPlainText, htmlText: htmlText);
     }
@@ -78,6 +84,7 @@ class CopyUtils {
       replaceHolyNames: replaceHolyNames,
       holyNameStyle: holyNameStyle,
       removeNikud: removeNikud,
+      convertQamatsQatan: convertQamatsQatan,
       profile: profile,
     );
 
@@ -87,16 +94,10 @@ class CopyUtils {
     );
 
     if (normalizedHtmlText != normalizedPlainText) {
-      return (
-        plainText: processedPlainText,
-        htmlText: processedPlainText,
-      );
+      return (plainText: processedPlainText, htmlText: processedPlainText);
     }
 
-    return (
-      plainText: processedPlainText,
-      htmlText: processedHtmlText,
-    );
+    return (plainText: processedPlainText, htmlText: processedHtmlText);
   }
 
   /// מחלץ את שם הספר
@@ -374,9 +375,7 @@ class CopyUtils {
         try {
           final level = int.parse(match.group(1)!);
           if (level <= 1) continue; // רמה 1 = שם הספר, כבר מכוסה ע"י bookName
-          final text = _cleanHtml(
-            stripInlineNotesFromHeading(match.group(2)!),
-          );
+          final text = _cleanHtml(stripInlineNotesFromHeading(match.group(2)!));
 
           // בסריקה אחורה רק כותרת רדודה מכל מה שנמצא היא הורה; עמוקה שייכת לקטע קודם.
           final isAncestor = lastHeaderByLevel.keys.every((l) => level < l);
@@ -427,10 +426,14 @@ class CopyUtils {
     required bool replaceHolyNames,
     required text_utils.HolyNameStyle holyNameStyle,
     bool removeNikud = false,
+    bool convertQamatsQatan = false,
     TextDisplayProfile? profile,
   }) {
     if (htmlText.isEmpty ||
-        (!replaceHolyNames && !removeNikud && profile == null)) {
+        (!replaceHolyNames &&
+            !removeNikud &&
+            !convertQamatsQatan &&
+            profile == null)) {
       return htmlText;
     }
 
@@ -441,6 +444,7 @@ class CopyUtils {
       replaceHolyNames: replaceHolyNames,
       removeNikud: removeNikud,
       holyNameStyle: holyNameStyle,
+      convertQamatsQatan: convertQamatsQatan,
       profile: profile,
     );
     final container = html_dom.Element.tag('div')..nodes.addAll(fragment.nodes);
@@ -451,6 +455,7 @@ class CopyUtils {
     List<html_dom.Node> nodes, {
     required bool replaceHolyNames,
     required bool removeNikud,
+    required bool convertQamatsQatan,
     required text_utils.HolyNameStyle holyNameStyle,
     TextDisplayProfile? profile,
   }) {
@@ -463,6 +468,7 @@ class CopyUtils {
             replaceHolyNames: replaceHolyNames,
             holyNameStyle: holyNameStyle,
             removeNikud: removeNikud,
+            convertQamatsQatan: convertQamatsQatan,
             profile: profile,
           );
         }
@@ -474,6 +480,7 @@ class CopyUtils {
         replaceHolyNames: replaceHolyNames,
         removeNikud: removeNikud,
         holyNameStyle: holyNameStyle,
+        convertQamatsQatan: convertQamatsQatan,
         profile: profile,
       );
     }

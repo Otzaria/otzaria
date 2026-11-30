@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
+import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
@@ -174,6 +175,7 @@ void main() {
     bool runOnFirstShow = true,
     bool preview = false,
     bool? replaceHolyNames,
+    bool copyQamatsQatanAsQamats = false,
     utils.HolyNameStyle? holyNameStyle,
     FakeResultsSource? injectedSource,
     SemanticQueryOptions? initialOptions,
@@ -200,10 +202,8 @@ void main() {
       runOnFirstShow: runOnFirstShow,
       options: initialOptions ?? SemanticQueryOptions(query: query),
       lockedBookFacet: lockedBookFacet,
-      createResultsBloc: (_) => buildResultsBloc(
-        source: source,
-        recorder: recorder,
-      ),
+      createResultsBloc: (_) =>
+          buildResultsBloc(source: source, recorder: recorder),
     );
     final settings = _MockSettingsBloc();
     whenListen(
@@ -212,6 +212,7 @@ void main() {
       initialState: SettingsState.initial().copyWith(
         searchShowPreview: preview,
         replaceHolyNames: replaceHolyNames,
+        copyQamatsQatanAsQamats: copyQamatsQatanAsQamats,
         holyNameStyle: holyNameStyle,
       ),
     );
@@ -617,6 +618,62 @@ void main() {
       isTrue,
     );
   });
+
+  for (final enabled in [false, true]) {
+    testWidgets('תוצאה סמנטית ממירה קמץ רק בעותק כשההעדפה $enabled', (
+      tester,
+    ) async {
+      const original = 'ט\u05c7הֳרָתוֹ';
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      final source = FakeResultsSource(
+        items: [
+          resultItem(
+            1,
+            source: SemanticResultSource.lexical,
+            html: '<font>$original</font>',
+          ),
+        ],
+      );
+      try {
+        await pumpScreen(
+          tester,
+          injectedSource: source,
+          copyQamatsQatanAsQamats: enabled,
+        );
+        final card = tester.widget<SemanticResultCard>(
+          find.byKey(const ValueKey('semantic-result-0')),
+        );
+        expect(
+          card.snippetSpans.cast<TextSpan>().map((span) => span.text).join(),
+          original,
+        );
+        card.onCopy();
+        await settle(tester);
+        expect(copied, enabled ? 'ט\u05b8הֳרָתוֹ' : original);
+        expect(
+          card.snippetSpans.cast<TextSpan>().map((span) => span.text).join(),
+          original,
+        );
+      } finally {
+        SemanticDwellBinding.resetForTesting();
+        UiSnack.hide();
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+  }
 
   testWidgets('העתקה מעתיקה את הקטע המוצג, גם כשהוא מסומן', (tester) async {
     String? copied;
@@ -1113,9 +1170,8 @@ void main() {
     tester,
   ) async {
     final harness = await pumpScreen(tester);
-    SemanticFacetFiltering tree() => tester.widget(
-      find.byType(SemanticFacetFiltering, skipOffstage: false),
-    );
+    SemanticFacetFiltering tree() =>
+        tester.widget(find.byType(SemanticFacetFiltering, skipOffstage: false));
     tree().onSetFacet('/ספרים אישיים/uid:4');
     await settle(tester);
     expect(harness.tab.resultsBloc.state.options!.facets, [
@@ -1133,11 +1189,7 @@ void main() {
   testWidgets('צמצום בחיפוש חכם בלבד ממתין לספרים המכוסים (issue #1963)', (
     tester,
   ) async {
-    final personal = TextBook(
-      id: 4,
-      title: 'חידושים',
-      source: BookSource.user,
-    );
+    final personal = TextBook(id: 4, title: 'חידושים', source: BookSource.user);
     final uncovered = TextBook(id: 1, title: 'ספר 1');
     Category category(String title, Book book) => Category(
       title: title,
@@ -1166,9 +1218,8 @@ void main() {
       ),
       semanticRepository: repository,
     );
-    SemanticFacetFiltering tree() => tester.widget(
-      find.byType(SemanticFacetFiltering, skipOffstage: false),
-    );
+    SemanticFacetFiltering tree() =>
+        tester.widget(find.byType(SemanticFacetFiltering, skipOffstage: false));
 
     tree().onSetFacet(facetOf(personal));
     await settle(tester);
@@ -1209,9 +1260,8 @@ void main() {
       ),
       lockedBookFacet: bookFacet,
     );
-    SemanticFacetFiltering tree() => tester.widget(
-      find.byType(SemanticFacetFiltering, skipOffstage: false),
-    );
+    SemanticFacetFiltering tree() =>
+        tester.widget(find.byType(SemanticFacetFiltering, skipOffstage: false));
 
     tree().onSetFacet('/הלכה');
     tree().onToggleFacet('/הלכה/id:2');

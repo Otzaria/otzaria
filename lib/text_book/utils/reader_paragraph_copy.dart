@@ -3,11 +3,8 @@ import 'package:otzaria/utils/text/copy_utils.dart';
 import 'package:otzaria/utils/text/text_manipulation.dart' as utils;
 import 'package:super_clipboard/super_clipboard.dart';
 
-/// The plain and HTML text that copying paragraph [index] puts on the
-/// clipboard: [processedText], the paragraph as the copy profile renders it,
-/// with the headers that [copyWithHeaders] asks for. The headers name
-/// [headerBook] and its path in [bookContent]; without a book there are no
-/// headers.
+/// Builds the copied paragraph with its requested source headers.
+/// Copy-only compatibility changes also apply to the headers.
 Future<({String plainText, String htmlText})> buildParagraphCopyText({
   required String processedText,
   required int index,
@@ -16,6 +13,7 @@ Future<({String plainText, String htmlText})> buildParagraphCopyText({
   TextBook? headerBook,
   List<String>? bookContent,
   bool Function(int)? isLineLoaded,
+  bool convertQamatsQatan = false,
 }) async {
   final plainText = utils.stripHtmlIfNeeded(processedText);
   var finalText = plainText;
@@ -50,6 +48,7 @@ Future<({String plainText, String htmlText})> buildParagraphCopyText({
     plainText: finalText,
     htmlText: finalHtmlText,
     replaceHolyNames: false,
+    convertQamatsQatan: convertQamatsQatan,
   );
   return (plainText: copyContent.plainText, htmlText: copyContent.htmlText);
 }
@@ -67,6 +66,7 @@ Future<void> copyParagraphToClipboard({
   List<String>? bookContent,
   bool Function(int)? isLineLoaded,
   bool plainTextOnly = false,
+  bool convertQamatsQatan = false,
 }) async {
   final text = await buildParagraphCopyText(
     processedText: processedText,
@@ -76,6 +76,7 @@ Future<void> copyParagraphToClipboard({
     headerBook: headerBook,
     bookContent: bookContent,
     isLineLoaded: isLineLoaded,
+    convertQamatsQatan: convertQamatsQatan,
   );
   await SystemClipboard.instance?.write([
     CopyUtils.buildClipboardItem(

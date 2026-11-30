@@ -87,6 +87,25 @@ void main() {
   });
 
   group('buildCopyAsMenuEntry — העתקה', () {
+    test('כמו בתצוגה מפעיל את המסלול השומר את המקור, בלי טיוטת ההעתקה', () {
+      const base = TextDisplayProfile();
+      final ordinary = <TextDisplayProfile>[];
+      final displayed = <TextDisplayProfile>[];
+      final entry = buildCopyAsMenuEntry(
+        base: base,
+        selectedText: 'ט\u05c7הֳרָתוֹ',
+        onCopy: ordinary.add,
+        onCopyAsDisplayed: displayed.add,
+      );
+      AppContextMenuEntry item(String label) =>
+          entry.childrenBuilder!().singleWhere((entry) => entry.label == label);
+      item('פיסוק').onTap!();
+      item('העתק').onTap!();
+      item('כמו בתצוגה').onTap!();
+      expect(ordinary, [base.copyWith(punctuation: MarkVisibility.hide)]);
+      expect(displayed, [base]);
+    });
+
     test('"העתק" בלי שינוי נותן בדיוק את הבסיס, כמו "כמו בתצוגה"', () {
       const base = TextDisplayProfile(
         teamim: TeamimVisibility.followNikud,

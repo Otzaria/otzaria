@@ -30,6 +30,14 @@ void copySearchResultText({
       reference: titleText,
     ),
   );
-  Clipboard.setData(ClipboardData(text: textToCopy));
+  Clipboard.setData(
+    ClipboardData(
+      text: CopyUtils.applyCopyPreferences(
+        text: textToCopy,
+        replaceHolyNames: false,
+        convertQamatsQatan: settingsState.copyQamatsQatanAsQamats,
+      ),
+    ),
+  );
   UiSnack.show(UiSnack.textCopied);
 }

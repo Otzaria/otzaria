@@ -71,6 +71,7 @@ class SettingsState extends Equatable {
   final double commentaryPaneWidth;
   final String copyWithHeaders;
   final String copyHeaderFormat;
+  final bool copyQamatsQatanAsQamats;
   final String libraryViewMode;
   final bool libraryShowPreview;
 
@@ -184,6 +185,7 @@ class SettingsState extends Equatable {
     required this.commentaryPaneWidth,
     required this.copyWithHeaders,
     required this.copyHeaderFormat,
+    this.copyQamatsQatanAsQamats = false,
     required this.libraryViewMode,
     required this.libraryShowPreview,
     this.libraryShowPreviewShortWindow,
@@ -311,6 +313,7 @@ class SettingsState extends Equatable {
     double? commentaryPaneWidth,
     String? copyWithHeaders,
     String? copyHeaderFormat,
+    bool? copyQamatsQatanAsQamats,
     String? libraryViewMode,
     bool? libraryShowPreview,
     bool? libraryShowPreviewShortWindow,
@@ -404,6 +407,8 @@ class SettingsState extends Equatable {
       commentaryPaneWidth: commentaryPaneWidth ?? this.commentaryPaneWidth,
       copyWithHeaders: copyWithHeaders ?? this.copyWithHeaders,
       copyHeaderFormat: copyHeaderFormat ?? this.copyHeaderFormat,
+      copyQamatsQatanAsQamats:
+          copyQamatsQatanAsQamats ?? this.copyQamatsQatanAsQamats,
       libraryViewMode: libraryViewMode ?? this.libraryViewMode,
       libraryShowPreview: libraryShowPreview ?? this.libraryShowPreview,
       libraryShowPreviewShortWindow:
@@ -510,6 +515,7 @@ class SettingsState extends Equatable {
     commentaryPaneWidth,
     copyWithHeaders,
     copyHeaderFormat,
+    copyQamatsQatanAsQamats,
     libraryViewMode,
     libraryShowPreview,
     libraryShowPreviewShortWindow,

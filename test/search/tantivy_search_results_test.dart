@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/messages/library_messages.dart';
+import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/library/models/library.dart';
@@ -432,6 +433,88 @@ void main() {
           .offset;
       expect(keptOffset, scrolledOffset);
     });
+
+    for (final enabled in [false, true]) {
+      testWidgets('תוצאת חיפוש ממירה קמץ רק בעותק כשההעדפה $enabled', (
+        tester,
+      ) async {
+        const original = 'ט\u05c7הֳרָתוֹ';
+        const title = 'כ\u05c7ל התורה';
+        String? copied;
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied = (call.arguments as Map)['text'] as String?;
+            }
+            return null;
+          },
+        );
+        whenListen(
+          settingsBloc,
+          const Stream<SettingsState>.empty(),
+          initialState: SettingsState.initial().copyWith(
+            copyQamatsQatanAsQamats: enabled,
+            copyWithHeaders: 'book_name',
+          ),
+        );
+        searchBloc.emitState(
+          searchBloc.state.copyWith(
+            totalResults: 1,
+            results: [
+              SearchResult(
+                id: BigInt.one,
+                title: title,
+                reference: 'פרק א',
+                text: '<font>$original</font>',
+                segment: BigInt.zero,
+                isPdf: false,
+                filePath: 'id:1',
+                mergedCount: 1,
+                merged: const [],
+                textStatus: TextStatus.ok,
+                continuesToNextLine: false,
+              ),
+            ],
+          ),
+        );
+        try {
+          await tester.pumpWidget(buildWidget());
+          await tester.pump();
+          expect(
+            tester
+                .widgetList<RichText>(find.byType(RichText))
+                .any(
+                  (widget) =>
+                      _allTextFromInlineSpan(widget.text).contains(original),
+                ),
+            isTrue,
+          );
+          await tester.tap(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is Icon && widget.icon == FluentIcons.copy_24_regular,
+            ),
+          );
+          await tester.pump();
+          expect(
+            copied,
+            enabled ? 'ט\u05b8הֳרָתוֹ (כ\u05b8ל התורה)' : '$original ($title)',
+          );
+          expect(
+            searchBloc.state.results.single.text,
+            '<font>$original</font>',
+          );
+        } finally {
+          UiSnack.hide();
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          );
+          await tester.pumpWidget(const SizedBox.shrink());
+        }
+      });
+    }
 
     testWidgets('כפתור העתקה מוצג בכרטיסי תוצאות', (tester) async {
       await tester.pumpWidget(buildWidget());

@@ -10,6 +10,7 @@ List<AppContextMenuEntry> buildCopyAsMenuEntries({
   required bool hasSelection,
   required void Function(TextDisplayProfile draft) onDraftChanged,
   required void Function(TextDisplayProfile profile) onCopy,
+  void Function(TextDisplayProfile profile)? onCopyAsDisplayed,
 }) {
   AppContextMenuEntry checkbox(
     String label, {
@@ -80,7 +81,7 @@ List<AppContextMenuEntry> buildCopyAsMenuEntries({
       label: 'כמו בתצוגה',
       icon: OtzariaIcons.alef_eye_24_filled,
       enabled: hasSelection,
-      onTap: () => onCopy(base),
+      onTap: () => (onCopyAsDisplayed ?? onCopy)(base),
     ),
   ];
 }
@@ -91,6 +92,7 @@ AppContextMenuEntry buildCopyAsMenuEntry({
   required TextDisplayProfile base,
   required String? selectedText,
   required void Function(TextDisplayProfile profile) onCopy,
+  void Function(TextDisplayProfile profile)? onCopyAsDisplayed,
 }) {
   final hasSelection = selectedText != null && selectedText.trim().isNotEmpty;
   var draft = base;
@@ -104,6 +106,7 @@ AppContextMenuEntry buildCopyAsMenuEntry({
       hasSelection: hasSelection,
       onDraftChanged: (next) => draft = next,
       onCopy: onCopy,
+      onCopyAsDisplayed: onCopyAsDisplayed,
     ),
   );
 }

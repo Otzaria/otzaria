@@ -1740,6 +1740,7 @@ class _CombinedViewState extends State<CombinedView> {
       index: index,
       copyWithHeaders: settingsState.copyWithHeaders,
       copyHeaderFormat: settingsState.copyHeaderFormat,
+      convertQamatsQatan: settingsState.copyQamatsQatanAsQamats,
       headerBook: loaded?.book,
       bookContent: loaded?.content,
       isLineLoaded: loaded?.isContentLineLoaded,
@@ -1761,6 +1762,8 @@ class _CombinedViewState extends State<CombinedView> {
     ),
     selectedText: selectedText,
     onCopy: (profile) => _copyFormattedText(selectedText, false, profile),
+    onCopyAsDisplayed: (profile) =>
+        _copyFormattedText(selectedText, false, profile, false, false),
   );
 
   /// בקשת העתקה מקיצור דינמי (ראה DynamicShortcutDispatcher).
@@ -1793,6 +1796,7 @@ class _CombinedViewState extends State<CombinedView> {
     bool removeNikud = false,
     TextDisplayProfile? profile,
     bool plainTextOnly = false,
+    bool? convertQamatsQatan,
   ]) async {
     final plainText = capturedText ?? _savedSelectedText.value;
 
@@ -1818,6 +1822,7 @@ class _CombinedViewState extends State<CombinedView> {
           ),
           link: commentarySelection.link,
           removeNikud: removeNikud,
+          convertQamatsQatan: convertQamatsQatan,
           copyProfile: profile,
           plainTextOnly: plainTextOnly,
           protection: guard?.protection,
@@ -1853,6 +1858,7 @@ class _CombinedViewState extends State<CombinedView> {
         fontFamily: settingsState.fontFamily,
         fontSize: widget.textSize,
         removeNikud: removeNikud,
+        convertQamatsQatan: convertQamatsQatan,
         copyProfile: profile,
         copyTarget: TextTarget.body,
         source: _sourceSelection,

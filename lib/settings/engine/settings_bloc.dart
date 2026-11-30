@@ -79,6 +79,10 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     on<UpdateCommentaryPaneWidth>(_onUpdateCommentaryPaneWidth);
     on<UpdateCopyWithHeaders>(_onUpdateCopyWithHeaders);
     on<UpdateCopyHeaderFormat>(_onUpdateCopyHeaderFormat);
+    on<UpdateCopyQamatsQatanAsQamats>(
+      _onUpdateCopyQamatsQatanAsQamats,
+      transformer: sequential(),
+    );
     on<UpdateLibraryViewMode>(_onUpdateLibraryViewMode);
     on<UpdateLibraryShowPreview>(_onUpdateLibraryShowPreview);
     on<UpdateSearchShowPreview>(_onUpdateSearchShowPreview);
@@ -218,6 +222,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
       commentaryPaneWidth: settings['commentaryPaneWidth'],
       copyWithHeaders: settings['copyWithHeaders'],
       copyHeaderFormat: settings['copyHeaderFormat'],
+      copyQamatsQatanAsQamats: settings['copyQamatsQatanAsQamats'] ?? false,
       libraryViewMode: settings['libraryViewMode'],
       libraryShowPreview: settings['libraryShowPreview'],
       libraryShowPreviewShortWindow: settings['libraryShowPreviewShortWindow'],
@@ -823,6 +828,14 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     emit(state.copyWith(copyHeaderFormat: event.copyHeaderFormat));
   }
 
+  Future<void> _onUpdateCopyQamatsQatanAsQamats(
+    UpdateCopyQamatsQatanAsQamats event,
+    Emitter<SettingsState> emit,
+  ) async {
+    await _repository.updateCopyQamatsQatanAsQamats(event.value);
+    emit(state.copyWith(copyQamatsQatanAsQamats: event.value));
+  }
+
   Future<void> _onUpdateLibraryViewMode(
     UpdateLibraryViewMode event,
     Emitter<SettingsState> emit,
@@ -863,9 +876,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     await _repository.resetShortcuts();
     final shortcuts = await _repository.getShortcuts();
     emit(
-      state.copyWith(
-        shortcuts: Map<String, String>.unmodifiable(shortcuts),
-      ),
+      state.copyWith(shortcuts: Map<String, String>.unmodifiable(shortcuts)),
     );
   }
 
@@ -876,9 +887,7 @@ class SettingsBloc extends Bloc<SettingsEvent, SettingsState> {
     await _repository.updateShortcut(event.key, event.value);
     final shortcuts = await _repository.getShortcuts();
     emit(
-      state.copyWith(
-        shortcuts: Map<String, String>.unmodifiable(shortcuts),
-      ),
+      state.copyWith(shortcuts: Map<String, String>.unmodifiable(shortcuts)),
     );
   }
 

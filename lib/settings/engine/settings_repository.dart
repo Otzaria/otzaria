@@ -73,6 +73,8 @@ class SettingsRepository {
   static const String keyCalendarEvents = 'key-calendar-events';
   static const String keyCopyWithHeaders = 'key-copy-with-headers';
   static const String keyCopyHeaderFormat = 'key-copy-header-format';
+  static const String keyCopyQamatsQatanAsQamats =
+      'key-copy-qamats-qatan-as-qamats';
   static const String keyIsFullscreen = 'key-is-fullscreen';
   static const String keyRestoreAllWindows = 'key-restore-all-windows';
   static const String keyLibraryViewMode = 'key-library-view-mode';
@@ -356,6 +358,7 @@ class SettingsRepository {
     keyCalendarEvents,
     keyCopyWithHeaders,
     keyCopyHeaderFormat,
+    keyCopyQamatsQatanAsQamats,
     keyIsFullscreen,
     keyRestoreAllWindows,
     keyLibraryViewMode,
@@ -612,6 +615,10 @@ class SettingsRepository {
         keyCopyHeaderFormat,
         defaultValue: 'same_line_after_brackets',
       ),
+      'copyQamatsQatanAsQamats': _settings.getValue<bool>(
+        keyCopyQamatsQatanAsQamats,
+        defaultValue: false,
+      ),
       'libraryViewMode': _settings.getValue<String>(
         keyLibraryViewMode,
         defaultValue: 'grid',
@@ -723,10 +730,7 @@ class SettingsRepository {
         defaultValue: false,
       ),
       'hiddenBuiltInToolIds': _parseToolIdSet(
-        _settings.getValue<String>(
-          keyHiddenBuiltInToolIds,
-          defaultValue: '',
-        ),
+        _settings.getValue<String>(keyHiddenBuiltInToolIds, defaultValue: ''),
       ),
       'builtInToolsPinnedToNavRail': _parseToolIdSet(
         _settings.getValue<String>(
@@ -735,10 +739,7 @@ class SettingsRepository {
         ),
       ),
       'builtInToolsOrder': _parseToolIdList(
-        _settings.getValue<String>(
-          keyBuiltInToolsOrder,
-          defaultValue: '',
-        ),
+        _settings.getValue<String>(keyBuiltInToolsOrder, defaultValue: ''),
       ),
 
       // Protected Mode
@@ -915,9 +916,7 @@ class SettingsRepository {
       try {
         final decoded = jsonDecode(raw);
         if (decoded is Map) {
-          return TextDisplayPolicy.fromJson(
-            Map<String, dynamic>.from(decoded),
-          );
+          return TextDisplayPolicy.fromJson(Map<String, dynamic>.from(decoded));
         }
       } catch (_) {
         // JSON פגום — נופלים למפתחות הישנים.
@@ -948,10 +947,7 @@ class SettingsRepository {
   }
 
   Future<void> updateTextDisplayPolicy(TextDisplayPolicy policy) async {
-    await _settings.setValue(
-      keyTextDisplayPolicy,
-      jsonEncode(policy.toJson()),
-    );
+    await _settings.setValue(keyTextDisplayPolicy, jsonEncode(policy.toJson()));
   }
 
   Future<void> updateDefaultContinuousReadingMode(bool value) async {
@@ -1008,6 +1004,10 @@ class SettingsRepository {
 
   Future<void> updateCopyHeaderFormat(String value) async {
     await _settings.setValue(keyCopyHeaderFormat, value);
+  }
+
+  Future<void> updateCopyQamatsQatanAsQamats(bool value) async {
+    await _settings.setValue(keyCopyQamatsQatanAsQamats, value);
   }
 
   Future<void> updateIsFullscreen(bool value) async {

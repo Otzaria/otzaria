@@ -14,6 +14,30 @@ void main() {
   });
 
   group('buildParagraphCopyText', () {
+    for (final enabled in [false, true]) {
+      test(
+        'qamats compatibility $enabled applies to the paragraph and its source',
+        () async {
+          const original = 'ט\u05c7הֳרָתוֹ';
+          final word = enabled ? 'ט\u05b8הֳרָתוֹ' : original;
+          final text = await buildParagraphCopyText(
+            processedText: '<b>$original</b>',
+            index: 1,
+            copyWithHeaders: 'book_and_path',
+            copyHeaderFormat: 'separate_line_before',
+            headerBook: TextBook(title: 'כ\u05c7ל התורה'),
+            bookContent: const ['<h2>פרק כ\u05c7ל</h2>', '<b>$original</b>'],
+            convertQamatsQatan: enabled,
+          );
+          final header = enabled
+              ? 'כ\u05b8ל התורה, פרק כ\u05b8ל'
+              : 'כ\u05c7ל התורה, פרק כ\u05c7ל';
+          expect(text.plainText, '$header\n$word');
+          expect(text.htmlText, '$header\n<b>$word</b>');
+        },
+      );
+    }
+
     test('without headers copies the paragraph as rendered', () async {
       final text = await buildParagraphCopyText(
         processedText: '<b>בראשית</b> ברא',

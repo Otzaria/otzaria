@@ -72,10 +72,7 @@ String resolveHtmlTextForSelection({
     return originalData;
   }
 
-  return sliceHtmlBySelection(
-        html: originalData,
-        selectedText: plainText,
-      ) ??
+  return sliceHtmlBySelection(html: originalData, selectedText: plainText) ??
       plainText;
 }
 
@@ -106,6 +103,7 @@ Future<void> copySelectedTextForBook({
   List<String>? headerContentOverride,
   int? headerIndexOverride,
   bool removeNikud = false,
+  bool? convertQamatsQatan,
   TextDisplayProfile? copyProfile,
   TextTarget? copyTarget,
   SourceSelection? source,
@@ -131,6 +129,7 @@ Future<void> copySelectedTextForBook({
     headerContentOverride: headerContentOverride,
     headerIndexOverride: headerIndexOverride,
     removeNikud: removeNikud,
+    convertQamatsQatan: convertQamatsQatan,
     copyProfile: copyProfile,
     copyTarget: copyTarget,
     source: source,
@@ -167,10 +166,13 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
   List<String>? headerContentOverride,
   int? headerIndexOverride,
   bool removeNikud = false,
+  bool? convertQamatsQatan,
   TextDisplayProfile? copyProfile,
   TextTarget? copyTarget,
   SourceSelection? source,
 }) async {
+  final convertQamats =
+      convertQamatsQatan ?? settingsState.copyQamatsQatanAsQamats;
   var profile = copyProfile;
   if (profile == null && copyTarget != null && textBookState != null) {
     profile = textBookState.displayProfile(
@@ -210,6 +212,7 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
     replaceHolyNames: settingsState.replaceHolyNames,
     holyNameStyle: settingsState.holyNameStyle,
     removeNikud: removeNikud,
+    convertQamatsQatan: convertQamats,
     profile: profile,
   );
 
@@ -239,8 +242,18 @@ Future<({String plainText, String htmlText})?> buildSelectedTextCopy({
       final copy = applyPreferences(plainText, htmlContentToUse);
       plainText = copy.plainText;
       htmlContentToUse = copy.htmlText;
-      bookName = applyTextDisplayProfile(bookName, profile);
-      currentPath = applyTextDisplayProfile(currentPath, profile);
+      bookName = CopyUtils.applyCopyPreferences(
+        text: bookName,
+        replaceHolyNames: false,
+        convertQamatsQatan: convertQamats,
+        profile: profile,
+      );
+      currentPath = CopyUtils.applyCopyPreferences(
+        text: currentPath,
+        replaceHolyNames: false,
+        convertQamatsQatan: convertQamats,
+        profile: profile,
+      );
       processedSeparately = true;
     }
 

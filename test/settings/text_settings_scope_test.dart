@@ -9,7 +9,9 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/settings/panels/reading_settings_panel.dart';
+import 'package:otzaria/settings/search/settings_search_index.g.dart';
 import 'package:otzaria/settings/tabs/text_settings_tab.dart';
+import 'package:otzaria/settings/view/settings_screen.dart';
 import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
@@ -29,7 +31,7 @@ const _shared = [
   'מרווח בין שורות',
   'מצב קריאה בתנ"ך ובתלמוד',
   'תצוגת הטקסט',
-  'העתקת כותרות ופרקים',
+  'העתקת טקסט',
   'הגדרות לפי ספר',
 ];
 
@@ -90,6 +92,41 @@ void main() {
     expectShown([_results, _book, ..._bookOnly, ..._shared], findsOneWidget);
     expect(find.text('20'), findsOneWidget);
   });
+
+  for (final enabled in [false, true]) {
+    testWidgets('תאימות קמץ קטן מוצגת במצב $enabled ושולחת שינוי מפורש', (
+      tester,
+    ) async {
+      settings.push(
+        settings.state.copyWith(copyQamatsQatanAsQamats: enabled),
+      );
+      await pump(tester, const TextSettingsTab());
+      final tile = find.ancestor(
+        of: find.text('תאימות קמץ קטן בהעתקה'),
+        matching: find.byType(SettingsSwitchTile),
+      );
+      final entry = kGeneratedSettingsSearchEntries.singleWhere(
+        (entry) => entry.id == 'text.copy.qamats_qatan',
+      );
+      final card = tester.widget<SettingsCard>(
+        find.ancestor(of: tile, matching: find.byType(SettingsCard)),
+      );
+      expect(entry.tab, SettingsTab.text);
+      expect(entry.cardId, card.cardId);
+      expect(entry.matchScore('קמץ קטן'), greaterThan(0));
+      expect(tester.widget<SettingsSwitchTile>(tile).value, enabled);
+      expect(
+        find.text(
+          'ממיר קמץ קטן לקמץ רגיל בעותק בלבד, לתאימות עם גופנים מסוימים.',
+        ),
+        findsOneWidget,
+      );
+      final toggle = find.descendant(of: tile, matching: find.byType(Switch));
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(settings.events, [UpdateCopyQamatsQatanAsQamats(!enabled)]);
+    });
+  }
 
   testWidgets('כרטיסיית חיפוש: רק מה שחל על התוצאות ועל התצוגה המקדימה', (
     tester,
@@ -185,6 +222,8 @@ class _TestSettingsBloc extends Bloc<SettingsEvent, SettingsState>
   }
 
   final List<SettingsEvent> events = [];
+
+  void push(SettingsState state) => emit(state);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

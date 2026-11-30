@@ -670,9 +670,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       dbNotes: state.bookNotes,
     );
     // סמני-מספר מודפסים, למשל (9), שההערה שלהם בספר "הערות על…" המקושר כמפרש.
-    if (numberedNoteLinks(
-      state.linksByLine[lineIndex + 1] ?? const <Link>[],
-    ).isNotEmpty) {
+    if (numberedNoteLinks(state.linksByLine[lineIndex + 1] ?? const <Link>[])
+        .isNotEmpty) {
       result = addNumberedNoteMarkerLinks(result, lineIndex: lineIndex);
     }
     return _injectBodyAnchorMarkers(result, lineIndex, state);
@@ -2009,10 +2008,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     final sourceEntry = sourceController?.buildSourceEntry(
       sourceLink: sourceLink,
       pendingLinks: sourceLink == null
-          ? _paragraphCommentatorsCache.pendingReferenceLinks(
-              state.book,
-              index,
-            )
+          ? _paragraphCommentatorsCache.pendingReferenceLinks(state.book, index)
           : null,
       displayProfile: state.commentaryDisplayProfile,
       maxFontSize: widget.fontSize,
@@ -2783,6 +2779,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
       index: _sourceIndex(index)!,
       copyWithHeaders: settingsState.copyWithHeaders,
       copyHeaderFormat: settingsState.copyHeaderFormat,
+      convertQamatsQatan: settingsState.copyQamatsQatanAsQamats,
       headerBook: loaded == null ? null : (widget.reportBook ?? loaded.book),
       bookContent: widget.reportBook != null ? widget.content : loaded?.content,
       isLineLoaded: widget.reportBook == null
@@ -2803,6 +2800,8 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     base: state.displayProfile(target: _textTarget, channel: TextChannel.copy),
     selectedText: selectedText,
     onCopy: (profile) => _copyFormattedText(selectedText, false, profile),
+    onCopyAsDisplayed: (profile) =>
+        _copyFormattedText(selectedText, false, profile, false, false),
   );
 
   /// בקשת העתקה מקיצור דינמי — הגוף מנתב למפרש הפעיל באותו מסך.
@@ -2868,6 +2867,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
     bool removeNikud = false,
     TextDisplayProfile? profile,
     bool plainTextOnly = false,
+    bool? convertQamatsQatan,
   ]) async {
     // מפרש כבר טיפל בהעתקה - לא נדרוס
     if (widget.isMainText && _commentaryCopyHandled) return;
@@ -2917,6 +2917,7 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
             ? sourceWidget.content
             : null,
         removeNikud: removeNikud,
+        convertQamatsQatan: convertQamatsQatan,
         copyProfile: profile,
         copyTarget: copyTarget,
         source: source,

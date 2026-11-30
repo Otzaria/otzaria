@@ -12,6 +12,121 @@ import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/widgets/smart_text/render_settings.dart';
 
 void main() {
+  group('copy-only qamats qatan compatibility (#3577)', () {
+    const word = 'ט\u05c7הֳרָתוֹ';
+    const converted = 'ט\u05b8הֳרָתוֹ';
+    const rows = ['<b>$word</b> ביום'];
+
+    for (final enabled in [false, true]) {
+      test(
+        'the selected word follows the explicit preference $enabled',
+        () async {
+          final copy = await buildSelectedTextCopy(
+            plainText: word,
+            selectedIndex: 0,
+            sourceContent: rows,
+            textBookState: null,
+            settingsState: SettingsState.initial().copyWith(
+              copyQamatsQatanAsQamats: enabled,
+            ),
+          );
+          final expected = enabled ? converted : word;
+          expect(copy!.plainText, expected);
+          expect(copy.htmlText, '<b>$expected</b>');
+          expect(rows, ['<b>$word</b> ביום']);
+        },
+      );
+    }
+
+    test(
+      'as displayed preserves the original despite the enabled preference',
+      () async {
+        final copy = await buildSelectedTextCopy(
+          plainText: word,
+          selectedIndex: 0,
+          sourceContent: rows,
+          textBookState: null,
+          settingsState: SettingsState.initial().copyWith(
+            copyQamatsQatanAsQamats: true,
+          ),
+          copyProfile: const TextDisplayProfile(),
+          convertQamatsQatan: false,
+        );
+        expect(copy!.plainText, word);
+        expect(copy.htmlText, '<b>$word</b>');
+      },
+    );
+
+    test('selection inside a word converts only the selected copy', () async {
+      const selected = '\u05c7הֳרָ';
+      final copy = await buildSelectedTextCopy(
+        plainText: selected,
+        selectedIndex: 0,
+        sourceContent: rows,
+        textBookState: null,
+        settingsState: SettingsState.initial().copyWith(
+          copyQamatsQatanAsQamats: true,
+        ),
+      );
+      expect(copy!.plainText, '\u05b8הֳרָ');
+      expect(copy.htmlText, '<b>\u05b8הֳרָ</b>');
+      expect(rows, ['<b>$word</b> ביום']);
+    });
+
+    test(
+      'copy without vowels stays without vowels when compatibility is on',
+      () async {
+        final copy = await buildSelectedTextCopy(
+          plainText: word,
+          selectedIndex: 0,
+          sourceContent: rows,
+          textBookState: null,
+          settingsState: SettingsState.initial().copyWith(
+            copyQamatsQatanAsQamats: true,
+          ),
+          removeNikud: true,
+        );
+        expect(copy!.plainText, 'טהרתו');
+        expect(copy.htmlText, '<b>טהרתו</b>');
+      },
+    );
+
+    for (final format in ['separate_line_before', 'separate_line_after']) {
+      test(
+        'separate source headers also convert when punctuation is hidden: $format',
+        () async {
+          final copy = await buildSelectedTextCopy(
+            plainText: word,
+            selectedIndex: 1,
+            sourceContent: const ['<h2>כ\u05c7ל, פרק</h2>', '<b>$word</b>'],
+            textBookState: null,
+            settingsState: SettingsState.initial().copyWith(
+              copyQamatsQatanAsQamats: true,
+              copyWithHeaders: 'book_and_path',
+              copyHeaderFormat: format,
+            ),
+            headerBookOverride: TextBook(title: 'כ\u05c7ל התורה'),
+            copyProfile: const TextDisplayProfile(
+              punctuation: MarkVisibility.hide,
+            ),
+          );
+          const header = 'כ\u05b8ל התורה, כ\u05b8ל פרק';
+          final before = format == 'separate_line_before';
+          expect(
+            copy!.plainText,
+            before ? '$header\n$converted' : '$converted\n$header',
+          );
+          expect(
+            copy.htmlText,
+            before
+                ? '$header\n<b>$converted</b>'
+                : '<b>$converted</b>\n$header',
+          );
+        },
+      );
+    }
+  });
+
   group('rich copy across source rows (#5290)', () {
     const rows = [
       '<a href="outside">before</a>',
@@ -20,33 +135,30 @@ void main() {
       '<a href="two">last</a> skip',
     ];
     for (final gap in ['\n', ' ']) {
-      test(
-        'copies both hrefs using the selected separator ${gap.codeUnits}',
-        () async {
-          final plain = ['first', 'middle', 'last'].join(gap);
-          final copy = await buildSelectedTextCopy(
-            plainText: plain,
-            selectedIndex: 1,
-            selectionLineStart: 1,
-            selectionLineEnd: 3,
-            sourceContent: rows,
-            textBookState: null,
-            settingsState: SettingsState.initial(),
-          );
-          expect(copy!.plainText, plain);
-          expect(
-            copy.htmlText,
-            '<a href="one">first</a>$gap<i>middle</i>$gap<a href="two">last</a>',
-          );
-          final html = CopyUtils.buildStyledHtml(
-            htmlText: copy.htmlText,
-            fontFamily: 'Arial',
-            fontSize: 16,
-          );
-          expect(html, contains('<a href="one">first</a>'));
-          expect(html, contains('<a href="two">last</a>'));
-        },
-      );
+      test('copies both hrefs using the selected separator ${gap.codeUnits}', () async {
+        final plain = ['first', 'middle', 'last'].join(gap);
+        final copy = await buildSelectedTextCopy(
+          plainText: plain,
+          selectedIndex: 1,
+          selectionLineStart: 1,
+          selectionLineEnd: 3,
+          sourceContent: rows,
+          textBookState: null,
+          settingsState: SettingsState.initial(),
+        );
+        expect(copy!.plainText, plain);
+        expect(
+          copy.htmlText,
+          '<a href="one">first</a>$gap<i>middle</i>$gap<a href="two">last</a>',
+        );
+        final html = CopyUtils.buildStyledHtml(
+          htmlText: copy.htmlText,
+          fontFamily: 'Arial',
+          fontSize: 16,
+        );
+        expect(html, contains('<a href="one">first</a>'));
+        expect(html, contains('<a href="two">last</a>'));
+      });
     }
 
     test('uses displayed text when punctuation is hidden in the source', () {
@@ -124,22 +236,19 @@ void main() {
       );
     });
 
-    test(
-      'different markup on repeated matches across the same boundary is ambiguous',
-      () {
-        const selected = 'one one one';
-        expect(
-          resolveHtmlTextForSelection(
-            plainText: selected,
-            selectedIndex: 0,
-            selectionLineStart: 0,
-            selectionLineEnd: 1,
-            sourceContent: const ['one <a href="a">one</a>', '<b>one</b> one'],
-          ),
-          selected,
-        );
-      },
-    );
+    test('different markup on repeated matches across the same boundary is ambiguous', () {
+      const selected = 'one one one';
+      expect(
+        resolveHtmlTextForSelection(
+          plainText: selected,
+          selectedIndex: 0,
+          selectionLineStart: 0,
+          selectionLineEnd: 1,
+          sourceContent: const ['one <a href="a">one</a>', '<b>one</b> one'],
+        ),
+        selected,
+      );
+    });
   });
 
   group('resolveHtmlTextForSelection', () {
@@ -441,9 +550,11 @@ void main() {
     });
 
     test('חיפוש זמינות מבחין בגבולות ובטווח חסר, ומאפשר מידע חסר', () {
-      final state = _state('טקסט', link, const TextDisplayPatch()).copyWith(
-        loadedLineFlags: const [true, true, false, false, true, true],
-      );
+      final state = _state(
+        'טקסט',
+        link,
+        const TextDisplayPatch(),
+      ).copyWith(loadedLineFlags: const [true, true, false, false, true, true]);
       for (final i in [-1, 0, 1, 4, 5, 6]) {
         expect(state.isContentLineLoaded(i), isTrue, reason: 'index=$i');
       }
