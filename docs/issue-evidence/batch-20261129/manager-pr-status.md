@@ -1,79 +1,85 @@
-# מעקב PRs ותיקוני CI — Otzaria
+# סיום סבב תיקוני CI — Otzaria
 
-עדכון: **2026-11-30 06:17:32 UTC**. המנהל מתאם שלושה סוכנים; המימושים, סקירות הקוד וקריאת הלוגים מחולקים ביניהם.
+עדכון הדוח: **2026-11-30 06:36:42 UTC**. הסריקה הסופית מול GitHub בוצעה ב־**2026-11-30 06:31:56 UTC**.
 
-## תמונת מצב
+## תוצאה
 
-| מדד | כמות |
+**57 PRs פתוחים ב־Review ו־ 7 ב־Draft.** כל 63 ה־PRs הפתוחים שיש להם workflows עצמאיים השלימו את הבדיקות, עם הצלחה או דילוג צפוי בלבד. אין כשל או הרצה ממתינה על הראשים שנבדקו. Quill#1 אינו כולל workflow עצמאי; אימותו דרך היישום מתועד בנפרד.
+
+| מצב מצטבר | כמות |
 |---|---:|
-| PRs במעקב הצוות לאורך העבודה | 83 |
-| פתוחים ב־Review | 56 |
-| פתוחים ב־Draft | 8 |
+| PRs במעקב לאורך העבודה | 83 |
+| פתוחים ב־Review | 57 |
+| פתוחים ב־Draft, עם CI תקין | 7 |
 | מוזגו בידי אחרים | 12 |
 | יושמו ידנית ונסגרו | 3 |
 | נסגרו ללא שילוב | 4 |
 
-64 PRs פתוחים כעת. מספר הפריטים שנחקרו או סווגו בתור אינו מספר בעיות שתוקנו. אין פעולת merge או auto-merge מטעם צוות זה.
+סך ה־PRs הפתוחים הוא 64. מבין שלוש הסגירות לאחר יישום ידני, library#1690 היה יישום חלקי. אלה קטגוריות מצב שונות, ואין להציג את 83 הפריטים כ־ 83 תיקונים ששולבו.
 
-## המעברים האחרונים ל־Review
+## תיקוני CI ואימותים אחרונים
 
-**[#6388](https://github.com/Otzaria/otzaria/pull/6388)** — הועבר ל־Review ב־ 05:36:23 UTC על `de166b77b491`, ואומת בידי המנהל ב־ 05:36:52. כל 13 ה־workflows המעשיים הצליחו; אחרי המעבר Automerge דולג, ולא הופעל auto-merge. כל 30 מקרי FindRef עברו בביצוע הראשון, פורמט 17/0 עבר, וגם Apple ו־Windows בשתי הארכיטקטורות עברו. בדיקות Windows כללו 384assertions ו־ 50 מחזורי lifecycle בכל ארכיטקטורה.
-
-**[#6378](https://github.com/Otzaria/otzaria/pull/6378)** — הראש `b1538dad62fb` הועבר ל־Review ואומת עצמאית בידי המנהל ב־ 2026-11-30 05:09:16 UTC. כל 14 ה־workflows הרלוונטיים הצליחו; Automerge דולג כצפוי. 49 בדיקות הרישום והמיגרציה עברו בפועל על הראש הזה: 35 מקוריות ו־ 14 רגרסיות סכמה. שער הפורמט עיבד 26 קובצי Dart ללא שינוי. macOS ו־iOS עברו. בריצה הקודמת של תיקון הסכמה נבדקו לפי שמותיהם גם 269 מקרי Linux ו־ 8 מקרי Windows שנכשלו קודם; ספירות פלטפורמה אלו אינן מוצגות כמקרים ייחודיים נוספים.
-
-**[#6381](https://github.com/Otzaria/otzaria/pull/6381)** — הראש `9288fe17b9b9` הועבר ל־Review ואומת עצמאית באותה בדיקה. כל 13 ה־workflows הרלוונטיים הצליחו; Automerge דולג כצפוי. תשעת מקרי ה־cache עברו בביצוע רגיל, ללא retry של הקובץ, ושער הפורמט עיבד 17 קבצים ללא שינוי. גם שערי Apple, Windows ו־WPE הושלמו.
-
-**[#6380](https://github.com/Otzaria/otzaria/pull/6380)** — הועבר ל־Review ב־ 04:05:08 UTC, ואומת ב־ 04:05:30. הראש `4bf0a68d3818`; 16 workflows הצליחו עם דילוג צפוי של Automerge. 69 הבדיקות החדשות אומתו בשמותיהן בביצוע הראשון, כולל דוחות macOS ו־iOS בפועל.
-
-**[#6359](https://github.com/Otzaria/otzaria/pull/6359)** — נמצא ב־Review בראש `8740d224bc04` לאחר 14 workflows מוצלחים והשלמת ראיות הממשק. המעבר בוצע חיצונית ואינו מיוחס לצוות.
-
-סריקה חוזרת של כל 56 הראשים ב־Review ב־ 06:11:12 UTC מצאה 55 עם כל ה־workflows האחרונים מוצלחים או בדילוג צפוי, ללא כשל או עבודה ממתינה. Quill#1 אינו כולל workflows עצמאיים; אימותו דרך היישום מתועד בנפרד. מלאי חי אישר שכל 64 הראשים הפתוחים ומצביהם תואמים לרשומות, ללא שינוי חיצוני או PR חסר. שבעת ה־Drafts האחרים השלימו CI ונשארו בשל דרישות הסקירה והאימות המפורטות; רק #6387 משלים כעת בדיקות פלטפורמה.
-
-## Drafts והשלב שנותר
-
-| PR | השלב שנותר |
+| PR | תוצאה על הראש הסופי |
 |---|---|
-| [Otzaria/otzaria#6334](https://github.com/Otzaria/otzaria/pull/6334) | CI עבר; בדיקת Windows 11 touch וטקסט מוגן, יישור הבסיס לאחר #6290 וחפיפות #6309/#5740 לפי הערת הסקירה. |
-| [Otzaria/otzaria#6348](https://github.com/Otzaria/otzaria/pull/6348) | CI עבר; נדרשת גרירה בפועל מ־Windows אל Word. |
-| [Otzaria/otzaria#6358](https://github.com/Otzaria/otzaria/pull/6358) | CI והראיות הושלמו; נדרשת החלטת היקף מוצר מפורשת. |
-| [Otzaria/otzaria#6361](https://github.com/Otzaria/otzaria/pull/6361) | CI עבר; תלוי ב־library#1821 שעודנו פתוח ולא ממוזג. |
-| [Otzaria/otzaria#6368](https://github.com/Otzaria/otzaria/pull/6368) | CI עבר; נדרשת החלטת היקף וחוויית הגדרות. |
-| [Otzaria/otzaria#6385](https://github.com/Otzaria/otzaria/pull/6385) | כל 14 תהליכי CI עברו על 71b, כולל 59 מקרי התכונה ו־iOS. Draft נשמר לפי הדרישה הפיזית ואימות החפיפות בתגובה 7269807928. |
-| [Otzaria/otzaria#6387](https://github.com/Otzaria/otzaria/pull/6387) | כל 69 מקרי התכונה ו־ 38 מקרי התמיכה עברו על 377d בביצוע הראשון; QA851+1,פורמט 41/0 ו־Analyze עברו. נותרו רק שערי Windows/WPE/Apple. |
-| [Otzaria/Otzaria_Offline_update#358](https://github.com/Otzaria/Otzaria_Offline_update/pull/358) | כל CI עבר על 4ddd:8 עבודות הצליחו ו־ 2 דולגו לפי התכנית. Draft נותר בשל בדיקות מקומיות הנדרשות במפורש ב־AGENTS. |
+| [#6387 — מעקב לפי משניות](https://github.com/Otzaria/otzaria/pull/6387) | Ready על 377d832bc2c9. כל 69 מקרי התכונה ו־ 38 מקרי התמיכה עברו בביצוע הראשון. כל 15workflows הצליחו; Automerge דולג.68checks:63success ו־ 5skips צפויים. QA851+1skip, פורמט 41 קבצים/0 שינויים ו־Analyze נקיים. |
+| [#6388 — בדיקת FindRef](https://github.com/Otzaria/otzaria/pull/6388) | Ready עלde166b77b491. כל 30 המקרים הקיימים עברו בביצוע הראשון; פורמט 17/0 ו־ 13workflows מוצלחים. Reporting QA אינו מופעל בהיקף הזה; הפורמט נבדק בשער Flutter. |
+| [#6381 — בדיקת cache](https://github.com/Otzaria/otzaria/pull/6381) | Ready על 9288fe17b9b9. תשעת המקרים עברו בביצוע רגיל, פורמט 17/0 וכל שערי הפלטפורמה הושלמו. |
+| [#6378 — מיגרציית פרי מגדים](https://github.com/Otzaria/otzaria/pull/6378) | Ready עלb1538dad62fb. כל 49 מקרי הרישום והמיגרציה עברו על הראש הסופי, כולל 14 רגרסיות סכמה; פורמט 26/0 ו־CI מלא. |
+| [#6380 — אפשרויות הדפסה](https://github.com/Otzaria/otzaria/pull/6380) | Ready על 4bf0a68d3818. כל 69 הבדיקות החדשות עברו בביצוע הראשון;16workflows מוצלחים, כולל קבלות Apple בפועל. |
+| [#6359 — טופס דיווח](https://github.com/Otzaria/otzaria/pull/6359) | Ready על 8740d224bc04 לאחר 14workflows מוצלחים וראיות ממשק. המעבר בוצע חיצונית; אין לייחס אותו לצוות. |
+| [#6385 — תיקיית ספרייה](https://github.com/Otzaria/otzaria/pull/6385) | כל 59 מקרי התכונה ו־ 14workflows עברו על 71b73a3cd464. נשאר Draft בשל דרישת האימות הפיזי ואימות החפיפות. |
+| [Updater#358 — סנכרון מפורש](https://github.com/Otzaria/Otzaria_Offline_update/pull/358) | CI עבר על 4dddcc03a3cf:8 עבודות הצליחו ו־ 2 עבודות native דולגו לפי התכנית. כיסוי 89.59%. נשאר Draft בשל דרישת AGENTS לבדיקות מקומיות. |
 
-ב־#6385, 39 מקרי repository עברו ב־job141638629094 ו־ 20 מקרי UI עברו ב־job141638629048. שני כשלי ציפיית נתיב LTR הישנים תוקנו ושמרו על מלוא בדיקת התוכן והכיווניות. 59 המקרים עברו בביצוע הראשון ללא retry של קובצי התכונה.
+## מה תוקן
 
-**דרישת סקירה חדשה ל־#6385:** [תגובה 7269807928](https://github.com/Otzaria/otzaria/pull/6385#issuecomment-7269807928), שנקראה במלואה ב־ 05:43:00 UTC, דורשת לשמור Refs ו־Draft עד CI מלא ואימות פיזי של בחירת תיקייה ב־Windows ובכונן נשלף. היא מציינת גם העדר merge-tree ממשי מול החפיפות. אלו בדיקות שלא בוצעו; צעדי הקבלה בגוף ה־PR הם תכנית בלבד. סיום iOS לבדו אינו משחרר את דרישת הסקירה.
+בתיקון הסכמה של #6378 הוסרה הנחה שעמודות מפוצלות תמיד קיימות במסד. התיקון נבדק בסכמות חלקיות ובסכמות שאינן תקינות; אין עקיפה של דרישות הנתונים. ב־#6381, #6388 ובתמיכות #6387 תוקנו בדיקות שנשענו על סדר אירועים שאינו מובטח: חפיפה בין קוראי cache, קדימות דדליין FindRef, תיחום זמן המתנה מוזרק ל־worker והמתנה להשלמת פעולת הורדה אמיתית.
 
-ב־#6387, הראש הנוכחי הוא 377d832bc2c9. כל 69 מקרי התכונה וכל 38 מקרי התמיכה עברו בפועל בביצוע הראשון, ללא retry באף אחד מחמשת השארדים או בבדיקות Windows. עשרת מקרי הקורא עברו ב־job141662078499 ב־ 06:10:22 UTC. ששת מקרי העדכון ושני מקרי busy נבדקו בנפרד מ־ 30 מקרי FindRef. QA סיים 851 הצלחות ודילוג אחד, והפורמט עבר 41 קבצים ללא שינוי. ההבדל מולa095 הוא שני fixtures מסוקרים בלבד; כל 23 קובצי התכונה נשמרו. 29 המקרים ההיסטוריים שלא גובו לפני אובדן הסביבה אינם נכללים בספירה.
+ב־#6385 תוקנו לינט, פורמט ובדיקות נתיב RTL/LTR, תוך שמירה על בדיקת תוכן הנתיב והכיווניות. ב־#6387 תוקנו גם קריאת פונקציה, מפתח תרגום קיים ומצב merge מפורש בבדיקת השחזור. בכלי העדכון תוקנו שימוש ב־API ניקוי ההודעות, הצטרפות לטעינת תוספים לפני הפינוי וציור הפריים לאחר הגלילה בבדיקת הניווט.
 
-ב־#6388, התיקון שולט בסדר אירועי הדדליין בבדיקת FindRef, ומשמר 30 מקרים קיימים. כל 30 המקרים עברו בפועל בביצוע הראשון ב־job141643186417, כולל מקרה הדדליין, וכל 15 עבודות Flutter הושלמו. שער הפורמט עיבד 17 קבצים ללא שינוי. אין שינוי ייצור או timeout. Reporting QA אינו מופעל בהיקף זה; הפורמט נבדק בשער Flutter Tests.
+שער התמיכה המבודד לבדיקת Dart ששונה ב־PR אומת בפועל ב־#6378, #6381 ו־#6388. האימות הסופי מבוסס על ה־head המדויק, ה־jobs והלוגים; הצלחת ראש קודם אינה מוצגת כהצלחת ראש חדש.
 
-ב־updater#358, הטיפול מוגבל לסנכרון מפורש של הרכיבים שנבחרו ולדוחות שכבר ניתנה הסכמה לשליחתם. אין איסוף דוחות אוטומטי חדש. כל CI עבר על 4ddd בריצה 46359143977:8 עבודות הצליחו ו־ 2 עבודות native דולגו לפי התכנית הקיימת. הכיסוי הכולל הוא 89.59%. תיעוד 43 התרחישים משלב מפת job+blob זהה והצלחת הראש הסופי; אין טענה שכל 43 השמות הודפסו בלוג יחיד של הראש הסופי. ה־PR נשאר Draft: הוראת AGENTS מחייבת format, analyze ובדיקות ממוקדות מקומיות בחבילות שנגעו בהן, ואינה מגדירה CI כתחליף.
+## שבע הטיוטות שנותרו
 
-## סביבת העבודה והגבלות האימות
+כל השבע השלימו CI. הערות הסקירה הרלוונטיות רועננו ב־ 06:28:52 UTC, ולא נמצאה הסרה של הדרישות.
 
-הסביבה המקומית אינה זמינה מאז כ־ 03:16 UTC. בדיקת זמינות אחת החזירה שאין סביבת הרצה שימושית; לא חוזרים עליה ללא שינוי זמינות. גם ניסיון חיבור לדפדפן לא מצא הקשר דפדפן מחובר. GitHub ו־CI פועלים, ומקור חדש נשמר מרחוק באופן שוטף.
+| PR | נושא | מה עדיין נדרש |
+|---|---|---|
+| [Otzaria/otzaria#6334](https://github.com/Otzaria/otzaria/pull/6334) | בחירת טקסט במגע | Windows11 touch עם טקסט מוגן; יישור בסיס לאחר 6290 ואימות חפיפות 6309/5740 לפי הסקירה. [מקור הדרישה](https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951) |
+| [Otzaria/otzaria#6348](https://github.com/Otzaria/otzaria/pull/6348) | גרירת טקסט | גרירה בפועל מ־Windows אל Word. [מקור הדרישה](https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038) |
+| [Otzaria/otzaria#6358](https://github.com/Otzaria/otzaria/pull/6358) | הדפסת הקטע הנבחר | הכרעת maintainer על היקף מסלול ההדפסה החדש; CI והאימות הזמין כבר הושלמו. [מקור הדרישה](https://github.com/Otzaria/otzaria/pull/6358#issuecomment-7264507788) |
+| [Otzaria/otzaria#6361](https://github.com/Otzaria/otzaria/pull/6361) | שינוי שם שו״ת מהר״ם לובלין | השלמת התלות ב־library#1821 ותיאום שחרור כך שהיישום התואם יהיה זמין לפני/יחד עם הקטלוג. [מקור הדרישה](https://github.com/Otzaria/otzaria/pull/6361#issuecomment-7264522769) |
+| [Otzaria/otzaria#6368](https://github.com/Otzaria/otzaria/pull/6368) | הגדרות לכל הספרים | החלטת היקף וחוויית משתמש על המעבר המפורש להגדרות הכלליות. [מקור הדרישה](https://github.com/Otzaria/otzaria/pull/6368#issuecomment-7264540107) |
+| [Otzaria/otzaria#6385](https://github.com/Otzaria/otzaria/pull/6385) | החלפת מיקום תיקיית ספרייה | אימות פיזי של הבורר ב־Windows/כונן נשלף ו־merge-tree ממשי מול החפיפות; Refs נשמר. [מקור הדרישה](https://github.com/Otzaria/otzaria/pull/6385#issuecomment-7269807928) |
+| [Otzaria/Otzaria_Offline_update#358](https://github.com/Otzaria/Otzaria_Offline_update/pull/358) | סנכרון בכלי העדכון | AGENTS §3 דורש format/analyze ובדיקות מקומיות בחבילות; הסביבה אינה זמינה ו־CI אינו מוגדר כתחליף. [מקור הדרישה](https://github.com/Otzaria/Otzaria_Offline_update/blob/main/AGENTS.md) |
 
-בדיקות שלא הורצו אינן מוצגות כהצלחות. התאמת trees וסקירות חפיפה דרך API אינן מוצגות כהרצת git merge-tree. שינוי התמיכה המבודד `11d08a56861b` בודק בפועל את קובצי Dart ששונו ב־PR; הוא אומת ב־#6378 וב־#6381 ונוסף ל־#6388. PRs ירוקים אינם משוכתבים רק כדי להפיץ אותו.
+library#1821 עדיין פתוח ב־Review ולא מוזג. סדר השחרור המתועד מחייב יישום תואם לפני או יחד עם הקטלוג החדש. לא בוצעו merge או auto-merge מטעם הצוות.
 
-תיקון המנוע ל־#6351 ו־ 28 בדיקות Rust שמורים עם סקירות מקור. כתיבה למאגר המנוע נחסמה ב־ 403, והבדיקות לא הורצו. אין PR במאגר זה ואין ניסיון לעקוף את הרשאותיו.
+## גבולות האימות
 
-## תור הבעיות
+הסביבה המקומית אינה זמינה מאז כ־ 03:16 UTC. הקוד החדש נשמר ב־GitHub והבדיקות המאוחרות בוצעו ב־CI; אין טענת הרצה מקומית עבורו. ניסיון הדפדפן לא מצא הקשר מחובר. בדיקות פיזיות של Windows touch, Word או בורר תיקיות בכונן נשלף לא בוצעו.
 
-סריקת הבעיות הפתוחות ללא אחראי ב־ 05:20:35 UTC החזירה 98 פריטים בעמוד מלא, incomplete_results=false, ללא פריט חדש שטרם נבדק. לעומת צילום המצב הקודם יצאו מהרשימה #6233,#6192,#6014,#4451,#3327. יציאה מרשימת ״ללא אחראי״ אינה הוכחה לתיקון. #6014 הוא updater#358 של הצוות; #4451 מכוסה ב־PR6389 חיצוני, ו־#6233 ב־library#1824 חיצוני.
+ראיות #6387 כוללות 69 מקרי תכונה ו־ 38 מקרי תמיכה ייחודיים בתוך הקבוצות המתועדות; הן אינן 107 בדיקות חדשות. נתוני המשנה בבדיקות סינתטיים, ללא טענת הרצה מול נתוני v41 הרשמיים או צילומי ממשק. קבלות iOS מתייחסות לסימולטור; קבלות macOS כוללות smoke ו־WKWebView סינתטי. פלט driver המסומן+2 וכולל tearDownAll אינו נספר כשני תרחישים תפקודיים.
 
-בבדיקות המשך, #1620, #2856, #4457, #4450 ו־#4928 נמצאו מכוסים ב־PRs חיצוניים. #1692 כבר ממומש ב־dev הנוכחי. סעיף 9 של #6162 דורש בחירת מוצר שלא התקבלה; #6029 עדיין חסום בהיעדר הבחנה אמינה בין ספר בסיס לציטוט בנתונים. אין יצירת תיקונים כפולים או ניחוש החלטת מוצר כדי להגדיל את מספר ה־PRs.
+ב־Updater#358 יש 42 מקרים חדשים ועוד מופע נוסף בלולאת enum קיימת. מיפוי 43 התרחישים משלב jobs קודמים עם blobs זהים והצלחת החבילה המלאה על הראש הסופי; אין טענה שכל 43 השמות הודפסו באותו לוג סופי. שתי עבודות native שדולגו אינן מוצגות כהרצות.
+
+זהות עץ ה־checkout של CI לעץ ה־PR נבדקה דרך GitHub API. ראיה זו אינה הרצת git merge-tree מול כל ה־PRs הפתוחים. השוואות merge-tree שבוצעו לפני אובדן הסביבה נשמרות עם ראשיהן ותאריכיהן.
+
+## תור הבעיות וחסמי גישה
+
+הסריקה הסופית החזירה 95issues פתוחים ללא אחראי, בעמוד מלא ו־incomplete_results=false. לא נמצא פריט חדש שטרם עבר סיווג. התור שומר את ההבדלים בין כיסוי קיים, צורך בנתוני שחזור, החלטת מוצר וחסם גישה; הוא אינו רשימת 95 תיקונים שהושלמו.
+
+#6351 נשאר patch מסוקר עם 28 בדיקות Rust שהוכנו ולא הורצו. כתיבה למאגר המנוע נחסמה ב־ 403, ואין PR פתוח של הצוות עבור התיקון הזה. #6029 נשאר חסם חוזה נתונים, וסעיף 9 של #6162 נשאר חסם החלטת מוצר. אין משימת קוד מוסכמת או תיקון CI פעיל שנותרו אצל הסוכנים.
+
+מפת החפיפות כוללת 133PRs פתוחים ידועים ביישום, כולל עבודת אחרים. PR6390 מכיל את אותו blob של spec.json שכבר נמצא ב־#6387. PR6391 אינו חופף לקובצי התכונה של #6387 או #6380. מפת 6384 ו־ 6362 רועננה לאחר שינויי ראש; לא נדרשה דלתה נוספת ב־#6387.
 
 ## כל ה־PRs במעקב
 
-| PR | נושא | מצב שנצפה | ראש |
+| PR | נושא | מצב | ראש |
 |---|---|---|---|
 | [Otzaria/flutter-quill#1](https://github.com/Otzaria/flutter-quill/pull/1) | תיקון קיצורי מקלדת שמשנים עורך לקריאה בלבד (#6108) | Review | `de9bf2658ddd` |
 | [Otzaria/otzaria#6388](https://github.com/Otzaria/otzaria/pull/6388) | CI: לסנכרן את פקיעת זמן קטלוג FindRef בבדיקה | Review | `de166b77b491` |
-| [Otzaria/otzaria#6387](https://github.com/Otzaria/otzaria/pull/6387) | שמור וזכור: מעקב אופציונלי לפי משניות ושמירת סימונים קיימים | Draft | `377d832bc2c9` |
-| [Otzaria/otzaria#6385](https://github.com/Otzaria/otzaria/pull/6385) | ספריות מצורפות: בחירת מיקום חדש לתיקיית מסדים מקושרים (#6158) | Draft | `71b73a3cd464` |
+| [Otzaria/otzaria#6387](https://github.com/Otzaria/otzaria/pull/6387) | שמור וזכור: מעקב אופציונלי לפי משניות ושמירת סימונים קיימים | Review | `377d832bc2c9` |
+| [Otzaria/otzaria#6385](https://github.com/Otzaria/otzaria/pull/6385) | ספריות מצורפות: בחירת מיקום חדש לתיקיית מסדים מקושרים (#6158) | Draft — CI עבר | `71b73a3cd464` |
 | [Otzaria/otzaria#6381](https://github.com/Otzaria/otzaria/pull/6381) | בדיקות: מחסום דטרמיניסטי לקריאת הקטלוג המשותפת | Review | `9288fe17b9b9` |
 | [Otzaria/otzaria#6380](https://github.com/Otzaria/otzaria/pull/6380) | תוספים: העתקת הבחירה בקורא לפי מדיניות המארח (#3195) | Review | `4bf0a68d3818` |
 | [Otzaria/otzaria#6378](https://github.com/Otzaria/otzaria/pull/6378) | פרי מגדים: הגירת טאבים וסימניות לפי זהות הפיצול ושמירת נתוני התאוששות (#4991) | Review | `b1538dad62fb` |
@@ -81,14 +87,14 @@
 | [Otzaria/otzaria#6373](https://github.com/Otzaria/otzaria/pull/6373) | שולחנות עבודה: שיתוף קישור לספרים ולמיקומי הקריאה (#4165) | Review | `289592fc91f1` |
 | [Otzaria/otzaria#6371](https://github.com/Otzaria/otzaria/pull/6371) | ספרייה: תצוגת ארון ספרים לבחירה (#4449) | Review | `084ea30b7c25` |
 | [Otzaria/otzaria#6370](https://github.com/Otzaria/otzaria/pull/6370) | כרטיסיות: תמונה ממוזערת בריחוף עכבר (#6162, סעיף 2) | Review | `e2f4f8871e82` |
-| [Otzaria/otzaria#6368](https://github.com/Otzaria/otzaria/pull/6368) | תצוגת טקסט: מעבר מפורש להגדרות לכל הספרים (#6033) | Draft | `9633fc5fe10e` |
-| [Otzaria/otzaria#6361](https://github.com/Otzaria/otzaria/pull/6361) | ספרים: שימור כרטיסיות והערות במעבר לשם שו״ת מהר״ם לובלין | Draft | `850d547d2854` |
+| [Otzaria/otzaria#6368](https://github.com/Otzaria/otzaria/pull/6368) | תצוגת טקסט: מעבר מפורש להגדרות לכל הספרים (#6033) | Draft — CI עבר | `9633fc5fe10e` |
+| [Otzaria/otzaria#6361](https://github.com/Otzaria/otzaria/pull/6361) | ספרים: שימור כרטיסיות והערות במעבר לשם שו״ת מהר״ם לובלין | Draft — CI עבר | `850d547d2854` |
 | [Otzaria/otzaria#6359](https://github.com/Otzaria/otzaria/pull/6359) | קורא: הצעת קישור חדש דרך הדיווח הקיים (#4250) | Review | `8740d224bc04` |
-| [Otzaria/otzaria#6358](https://github.com/Otzaria/otzaria/pull/6358) | הדפסת הקטע המדויק שנבחר בקורא הטקסט (#6328) | Draft | `a77573d12bf5` |
-| [Otzaria/otzaria#6348](https://github.com/Otzaria/otzaria/pull/6348) | גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308) | Draft | `4cf46a5f9f73` |
+| [Otzaria/otzaria#6358](https://github.com/Otzaria/otzaria/pull/6358) | הדפסת הקטע המדויק שנבחר בקורא הטקסט (#6328) | Draft — CI עבר | `a77573d12bf5` |
+| [Otzaria/otzaria#6348](https://github.com/Otzaria/otzaria/pull/6348) | גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308) | Draft — CI עבר | `4cf46a5f9f73` |
 | [Otzaria/otzaria#6347](https://github.com/Otzaria/otzaria/pull/6347) | ייצוא PDF לתיקיות מאושרות במצב סייפר (#3200) | Review | `2501d1f9f4b9` |
 | [Otzaria/otzaria#6341](https://github.com/Otzaria/otzaria/pull/6341) | קורא: גודל מפרשים עצמאי לכל כרטיסייה (#6318) | Review | `86ce4557c598` |
-| [Otzaria/otzaria#6334](https://github.com/Otzaria/otzaria/pull/6334) | מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288) | Draft | `43ea60ff4f5a` |
+| [Otzaria/otzaria#6334](https://github.com/Otzaria/otzaria/pull/6334) | מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288) | Draft — CI עבר | `43ea60ff4f5a` |
 | [Otzaria/otzaria#6333](https://github.com/Otzaria/otzaria/pull/6333) | ספרייה ומפרשים: קבוצת גאונים עצמאית (#6237) | Review | `94d66a451692` |
 | [Otzaria/otzaria#6326](https://github.com/Otzaria/otzaria/pull/6326) | דיווח: הצעת יעד מדויק לקישור מתוך המקור שבו הופיע | Review | `a701630ba04d` |
 | [Otzaria/otzaria#6325](https://github.com/Otzaria/otzaria/pull/6325) | ניווט עליון אופציונלי בדסקטופ לפינוי רוחב הקריאה | Review | `9e54e8e69e18` |
@@ -137,7 +143,7 @@
 | [Otzaria/otzaria#6201](https://github.com/Otzaria/otzaria/pull/6201) | הערות אישיות: מניעת שינוי עיצוב מקיצורי מקלדת במצב תצוגה (#6108) | מוזג בידי אחרים | `a977a0cf4a09` |
 | [Otzaria/otzaria#6200](https://github.com/Otzaria/otzaria/pull/6200) | מסדים ניידים: שחזור קישורים לאחר החלפת אות הכונן (#6158) | נסגר ללא שילוב | `f15d1098cb39` |
 | [Otzaria/otzaria#6199](https://github.com/Otzaria/otzaria/pull/6199) | תיקון #6145 — גלילת תוספים במגע גם ב-Windows, סידור בלחיצה ארוכה | מוזג בידי אחרים | `815210c12f70` |
-| [Otzaria/Otzaria_Offline_update#358](https://github.com/Otzaria/Otzaria_Offline_update/pull/358) | סנכרון מפורש מהבית: עדכון הכלי, רכיבים נבחרים ותיבת הדיווחים | Draft | `4dddcc03a3cf` |
+| [Otzaria/Otzaria_Offline_update#358](https://github.com/Otzaria/Otzaria_Offline_update/pull/358) | סנכרון מפורש מהבית: עדכון הכלי, רכיבים נבחרים ותיבת הדיווחים | Draft — CI עבר | `4dddcc03a3cf` |
 | [Otzaria/Otzaria_Website#333](https://github.com/Otzaria/Otzaria_Website/pull/333) | מידע על ספרים: הכרה בקבוצת הגאונים ושימור תאימות CSV | Review | `e46a874353ee` |
 | [Otzaria/otzaria-library#1821](https://github.com/Otzaria/otzaria-library/pull/1821) | ספר התשובות: שינוי השם לשו״ת מהר״ם לובלין ושימור הזהות | Review | `7dc7108a734d` |
 | [Otzaria/otzaria-library#1746](https://github.com/Otzaria/otzaria-library/pull/1746) | קטלוג: קבוצת גאונים עצמאית והעברת האמונות והדעות | Review | `7c859533ce4e` |
@@ -154,8 +160,13 @@
 | [Otzaria/SeforimLibrary#164](https://github.com/Otzaria/SeforimLibrary/pull/164) | fix(announce): השמעת ספרים חדשים לפני ספרים שהשתנו | מוזג בידי אחרים | `34bcc730dca9` |
 | [Otzaria/SeforimLibrary#163](https://github.com/Otzaria/SeforimLibrary/pull/163) | fix(sefaria): סדר מספור התשובות והפסקאות ברדב״ז חלק ה | מוזג בידי אחרים | `0e80f5397077` |
 
-## ראיות
+## קישורי ראיות
 
-ה־ledger המלא: [recovery-ledger.json](recovery-ledger.json). מצב העבודה המקוצר: [current-work.json](current-work.json). מפת קובצי 133 ה־PRs הידועים ביישום: [pr-file-coverage-live.json](pr-file-coverage-live.json). המספר 133 כולל עבודת אחרים ואינו ספירת PRs של הצוות.
-
-ענפי הראיות של הסוכנים: `codex/evidence-worker-a-recovery-20261129-095232`, `codex/evidence-6011-recovery`, `codex/evidence-worker-c-recovery-20261129`. הרשומות המפורטות מציינות ראש מדויק, job, ניסיונות הרצה, מקור סקירה והגבלות.
+- [Ledger מלא](recovery-ledger.json), כולל סריקת 64 ה־PRs הפתוחים על הראשים המדויקים.
+- [מצב עבודה מקוצר](current-work.json).
+- [מפת קבצים — יישום](pr-file-coverage-live.json) ו־[ספרייה](pr-file-coverage-library-live.json).
+- [Ready סופי של 6387](https://github.com/Otzaria/otzaria/blob/9e526974114a8ad71b9ccb51a41b0d20b3c83946/docs/issue-evidence/batch-20261129/worker-c-6387-ready.json).
+- [69+38 מקרי 6387](https://github.com/Otzaria/otzaria/blob/f2b2c2fe68b3525982566f0c11339ce6c970cf9c/docs/issue-evidence/batch-20261129/worker-c-6387-377d-cases.json).
+- [קבלות Windows/WPE של 6387](https://github.com/Otzaria/otzaria/blob/11ca413866b8f9b7ed26dc640128e0acd51c4e3e/docs/issue-evidence/batch-20261129/worker-b/reviews/6387-native-final.json).
+- [אבחון תיקון בדיקת ההורדה](https://github.com/Otzaria/otzaria/blob/abca206566e9224259bfb10002d0fdda49405d9a/docs/issue-evidence/batch-20261129/worker-a-update-priority-fixture.json).
+- [CI סופי של כלי העדכון](https://github.com/Otzaria/otzaria/blob/bfdd58950412daf20ba872164244e18002888eea/docs/issue-evidence/batch-20261129/worker-a-6014-final-ci.json).
