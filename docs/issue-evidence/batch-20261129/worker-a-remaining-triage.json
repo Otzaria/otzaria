@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-30 00:19:14 UTC",
+  "recorded_at": "2026-11-30 03:38:36 UTC",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -841,7 +841,7 @@
     },
     "4449": {
       "issue": "https://github.com/Otzaria/otzaria/issues/4449",
-      "status": "draft_ci_running",
+      "status": "completed_ready",
       "assignee": "yom-chadash",
       "claimedAt": "2026-11-29T23:17:19Z",
       "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -852,7 +852,7 @@
       "scope": "Optional bookshelf/spine presentation using the existing library settings and book-card interaction contracts. Existing grid/list defaults, identity, preview/open, selection and keyboard behavior remain.",
       "preflight": "Open and unassigned immediately before the claim. No open app PR with the issue number or exact bookshelf phrase; numeric library#1777 is unrelated.",
       "next": "Observe current-head CI; fix concrete failures and complete required QA before Ready.",
-      "head": "96ca9a75397892450dccd40a00d3633b84f9a29e",
+      "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
       "branch": "codex/wip-4449-library-bookshelf",
       "ownership": {
         "account": "yom-chadash",
@@ -891,7 +891,8 @@
         "labelsRun": 46325574810,
         "labelsJob": 141543452552,
         "reasonLabels": "bot installation182213465 API rate limit HTTP403 at2026-11-29T23:58:24Z; no blind rerun"
-      }
+      },
+      "latestEvidence": "worker-a-6371-final-qa.json"
     },
     "4453": {
       "status": "covered_by_open_pr",
@@ -1045,7 +1046,7 @@
       "next": "Candidate UI/BLoC diagnostics improvement with DNS/HTTP/invalidJSON distinctions, preserving technical log and target. Pair scope with5938 only if clear common error presentation; no network-bypass or guessed asset URL."
     },
     "4991": {
-      "status": "claimed_source_and_identity_design",
+      "status": "generator_ready_app_draft_schema_regression_fix_in_ci",
       "issue": "https://github.com/Otzaria/otzaria/issues/4991",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4991",
       "finding": "5 introductory units plus Mishbezot Zahav and Eshel Avraham; exact structural boundaries confirmed",
@@ -1057,7 +1058,12 @@
       "libraryMetadataBlob": "3bf31ea8a3a9cebc86ae4ef74336f648b7774399",
       "source": "https://www.sefaria.org/api/v2/raw/index/Peri_Megadim_on_Orach_Chayim",
       "identity": "line IDs are allocated per bookId; naive split changes keys and requires migration contract",
-      "implementation": "none yet"
+      "implementation": "none yet",
+      "generatorPr": 170,
+      "generatorHead": "3ee4e6d8654e2a668589223519f8c786c29b7039",
+      "appPr": 6378,
+      "appHead": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+      "latestEvidence": "worker-a-4991-schema-compatibility.json"
     },
     "5044": {
       "status": "blocked_webview_creation_stage_and_runtime_evidence",
@@ -1650,14 +1656,18 @@
       "next": "Reproduce specified input/book/view when available; no speculative auto-advance policy."
     },
     "6014": {
-      "status": "mixed_request_reproduction_and_sync_contract_research",
+      "status": "unassigned_scoped_source_preflight_pending",
       "issue": "https://github.com/Otzaria/otzaria/issues/6014",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/6014#issuecomment-7200915389",
         "https://github.com/Otzaria/otzaria/issues/6014#issuecomment-7242371660"
       ],
       "finding": "Original search-position symptom has no file/query and reporter says no recent recurrence. Maintainer explicitly says handle requests here. Do not skip sync-all merely because prior audit excluded large features; updater/download/report contracts still need inspection. Telephone response delivery needs destination/provider scope that report does not specify.",
-      "next": "Inspect existing updater orchestration and queued-report transport before deciding a focused sync action; retain missing-repro status separately for original bug."
+      "next": "Inspect existing updater orchestration and queued-report transport before deciding a focused sync action; retain missing-repro status separately for original bug.",
+      "checkedAt": "2026-11-30 03:38:36 UTC",
+      "openPrNumericReferenceCount": 0,
+      "maintainerInstruction": "7200915389: handle here; close only parts lacking obtainable evidence",
+      "candidate": "Existing update/queued report orchestration; no approved all-optional-features or phone-service implementation yet"
     },
     "6020": {
       "issue": 6020,
@@ -1890,10 +1900,13 @@
       "finding": "SnapLayoutsMaximizeButton still sends rect via setMaximizeButton; native RootProc returns HTMAXBUTTON and view returns HTTRANSPARENT. Existing implementation merged; no measured failure/build SHA or Windows11 shell environment. Retry hypothesis not reproduced; no speculative production change."
     },
     "6170": {
-      "status": "research_mapping_needed",
+      "status": "externally_owned",
       "issue": "https://github.com/Otzaria/otzaria/issues/6170",
       "evidence": "https://github.com/Otzaria/otzaria/issues/6170#issuecomment-7246308646",
-      "finding": "Existing commentary classification fixed in SeforimLibrary153, but BavaMetzia128 source links need explicit target reconciliation,96 invalid old addresses and some32 valid addresses point wrong content. Preserve736paragraph IDs; no constant offset. Need source dataset and full mapping validation, not rename/physical merge."
+      "finding": "Existing commentary classification fixed in SeforimLibrary153, but BavaMetzia128 source links need explicit target reconciliation,96 invalid old addresses and some32 valid addresses point wrong content. Preserve736paragraph IDs; no constant offset. Need source dataset and full mapping validation, not rename/physical merge.",
+      "assignee": "dudua99",
+      "checkedAt": "2026-11-30 03:38:36 UTC",
+      "noDuplicateImplementation": true
     },
     "6192": {
       "status": "awaiting_visual_reproduction_and_scope",
@@ -6437,7 +6450,7 @@
     "issue": 6351,
     "repository": "Otzaria/otzaria_search_engine",
     "base": "df8bbacceba5305ebaf4a7f2f7cff9570f3d6f30",
-    "status": "peer_reviewed_unexecuted_patch_publication_blocked",
+    "status": "reviewed_patch_publication_blocked_403_execution_unavailable",
     "preparedRustTests": 28,
     "localExecution": false,
     "engineCI": false,
@@ -6461,64 +6474,77 @@
         "result": "Clean after adding direct PDF API coverage. No Rust execution."
       }
     },
-    "next": "Engine write authorization is required before publication and execution in its existing CI. Continue other eligible issues."
+    "next": "Engine write authorization is required before publication and execution in its existing CI. Continue other eligible issues.",
+    "reviewedEvidenceCommit": "68833385085bc8f7a87bd4db7ccdca85d7adb18c",
+    "preparedRustCases": 28,
+    "executedRustCases": 0,
+    "newIntegrationCandidates": {
+      "105": "c8b1838383b4364b92f791c2d2b037bf2d3e4243",
+      "107": "4321d7788ff328b277c50b81c82ba4fd50415311"
+    },
+    "boundary": "Do not bypass engine connector 403 using alternate credentials or publication routes. Read-only local Rust validation remains authorized when runtime recovers."
   },
   "active_4449": {
-    "issue": 4449,
-    "branch": "codex/wip-4449-library-bookshelf",
-    "head": "96ca9a75397892450dccd40a00d3633b84f9a29e",
-    "baseSupport": "f4bdfd8e353acaed169c5227c33b07343750d637",
-    "tree": "96e025446745e42c2e660d0f6e57f20e08cf2b06",
-    "status": "draft_ci_running",
-    "paths": [
-      "lib/library/view/grid_items.dart",
-      "lib/library/view/library_browser.dart",
-      "lib/library/view/widgets/book_spine_content.dart",
-      "lib/settings/l10n/settings_catalogs.g.dart",
-      "lib/settings/l10n/settings_en.arb",
-      "lib/settings/panels/library_settings_panel.dart",
-      "test/library/view/library_bookshelf_layout_test.dart",
-      "test/library/view/library_bookshelf_test.dart",
-      "test/library/view/library_multi_select_open_test.dart",
-      "test/settings/library_settings_search_test.dart",
-      "test/settings/panels/library_settings_panel_test.dart",
-      "test/settings/services/backup_appearance_roundtrip_test.dart"
-    ],
-    "scope": "Optional bookshelf mode in existing libraryViewMode setting; AppCard/source/actions/preview/selection retained, rotated book title and separate category/book grid columns.",
-    "preparedTests": "7 new grid geometry cases;17 new widget cases;3 settings/persistence/search cases;1 same-browser mode-change regression; existing multi-select/open regression matrix extended to bookshelf.",
-    "reviews": {
-      "B": "Settings panel and3catalog keys clean static review on d5e876a6;3settings tests pending.",
-      "C": "Geometry/RTL/anchors clean; identified stale inner BlocBuilder mode. Fixed in137ae394 with same-browser regression. Fixtures/delta pending."
-    },
-    "execution": "No local Flutter/Dart/formatter or manual UI execution. Existing CI will validate after Draft.",
-    "ownership": {
-      "account": "yom-chadash",
-      "claimedAt": "2026-11-29T23:17:19Z"
-    },
-    "previousHead": "196f91508adc55fcffcce866efc588320e955c82",
-    "localValidation": {
-      "sdk": "Flutter3.47.9 / Dart3.13.7",
-      "pubGet": "offline --enforce-lockfile passed",
-      "format": "11 feature Dart files,5 changed; exact output committed",
-      "analyze": "flutter analyze --no-pub passed,No issues found,60.8s",
-      "tests": "Not run locally yet; shared native build capacity prioritizesB. No screenshot/manual UI claim.",
-      "directory": "/workspace/scratch/dae21e8d5432/worker-a-live-app",
-      "blobs": {
-        "lib/library/view/grid_items.dart": "a283412ab08f23c49e1197b881d2bfcff002900b",
-        "lib/library/view/library_browser.dart": "e386343e90922bedcd76566f12357d92581b55b6",
-        "test/library/view/library_bookshelf_test.dart": "f27accb6c5d055422e1cd7012615d7ac95c043e5",
-        "test/library/view/library_multi_select_open_test.dart": "6f9c728645a835c73c7de768b35dcfb3b5f6b297",
-        "test/settings/panels/library_settings_panel_test.dart": "35f9e7fc9e65952ed2c99fb969d03035fc383de2"
-      }
-    },
-    "review": "B reviewed all5 local formatter diffs and word-diff: clean, values/callbacks/assertions unchanged",
-    "priorCi": {
-      "qaRun": 46325554841,
-      "qaJob": 141545238574,
-      "reason": "only formatting failed; all5 resulting blob prefixes match local/published formatter",
-      "labelsRun": 46325574810,
-      "labelsJob": 141543452552,
-      "reasonLabels": "bot installation182213465 API rate limit HTTP403 at2026-11-29T23:58:24Z; no blind rerun"
+    "issue": "https://github.com/Otzaria/otzaria/issues/4449",
+    "status": "completed_ready",
+    "assignee": "yom-chadash",
+    "claimedAt": "2026-11-29T23:17:19Z",
+    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "evidence": "worker-a-6371-final-qa.json",
+    "scope": "Optional bookshelf/spine presentation using the existing library settings and book-card interaction contracts. Existing grid/list defaults, identity, preview/open, selection and keyboard behavior remain.",
+    "preflight": "Open and unassigned immediately before the claim. No open app PR with the issue number or exact bookshelf phrase; numeric library#1777 is unrelated.",
+    "next": "Read remaining settings/UI callers, map overlaps, implement with existing design tokens, peer review and actual CI.",
+    "pr": 6371,
+    "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+    "readyAt": "2026-11-30 approximately 03:13 UTC",
+    "validation": {
+      "workflows": "14 success",
+      "checks": "59 success + 3 expected skips",
+      "newCases": "28 first-pass CI",
+      "visuals": "24 actual PNG before/after; 12 after inspected; C reviewed 2 pairs",
+      "mergeTree": "91 actual: 75 clean / 16 conflicts / 0 errors",
+      "pairIntegration": "6366:187+1skip; 6360:69; 6276:188+1skip; 5740 scoped only:71"
     }
-  }
+  },
+  "active_4991": {
+    "generator": {
+      "repository": "Otzaria/SeforimLibrary",
+      "pr": 170,
+      "head": "3ee4e6d8654e2a668589223519f8c786c29b7039",
+      "status": "ready",
+      "local": "40/40",
+      "ci": "1973 pass, 0 fail, 1 skip, 253 classes; 15 feature cases named in actual HTML report"
+    },
+    "app": {
+      "pr": 6378,
+      "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+      "status": "draft_ci_running",
+      "previousFailure": "b28 production query referenced b.heRef on legacy/minimal schemas",
+      "change": "Probe exact identity schema before SQL; absent split returns empty registry; advertised incomplete split fails closed",
+      "newRegressionCases": 14,
+      "priorFeatureCasesPassed": 35,
+      "review": "C production, B fixtures, both clean",
+      "execution": "No local execution of 02b after executor loss"
+    },
+    "rollout": "App migration must precede split library release; per-part Back plus archived original cross-part history; no full cross-book Back claim",
+    "evidence": "worker-a-4991-schema-compatibility.json"
+  },
+  "active_cache_support": {
+    "pr": 6381,
+    "head": "a4b114f6b8ca2c2fb9d1e2ad78eeb1707fb0369b",
+    "base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+    "status": "draft_ci_running_lint_fix_preparing",
+    "cases": 9,
+    "productionChanges": false,
+    "review": "C clean",
+    "observedCi": "Analyze + Windows x64/arm64 + WPE x64/arm64 + Android host all fail on the same two use_null_aware_elements infos, lines237-238",
+    "manualReruns": 0,
+    "execution": "No local execution; Flutter shards running",
+    "evidence": "worker-a-catalog-read-barrier.json"
+  },
+  "next_three": [
+    "Fix observed 6381 lint and monitor 6378 schema CI",
+    "Validate 9 cache and 49 registry cases on final heads, plus required gates",
+    "6351 read-only integration review / execution when runtime returns"
+  ]
 }
