@@ -244,7 +244,9 @@ class BookOpenCoordinator {
       dedupeKey: dedupeKey,
       externalMatches: externalMatches,
       linkSelectedLine: selectLine ? initialIndex : null,
-      markerReference: useHistoryPosition ? null : markerReference,
+      markerReference: useHistoryPosition
+          ? lastOpened?.markerReference
+          : markerReference,
     )..historySlot = latestEntry?.historySlot;
     // ספר שנקרא רק בשולחנות אחרים מקבל slot חדש, כדי שלא ידרוס את רשומתם.
     if (latestEntry == null && bookEntries.isNotEmpty) {
