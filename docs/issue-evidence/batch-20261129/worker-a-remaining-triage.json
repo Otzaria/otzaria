@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-30T05:15:00Z",
+  "recorded_at": "2026-11-30T05:39:00Z",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -1690,30 +1690,72 @@
       "next": "Reproduce specified input/book/view when available; no speculative auto-advance policy."
     },
     "6014": {
-      "status": "draft_updater358_reviewed_fixture_fix_ci_running_local_gate_open",
+      "status": "draft_all_final_head_ci_passed_AGENTS_local_validation_open",
       "issue": "https://github.com/Otzaria/otzaria/issues/6014",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/6014#issuecomment-7200915389",
         "https://github.com/Otzaria/otzaria/issues/6014#issuecomment-7242371660"
       ],
-      "finding": "Original search-position symptom has no file/query and reporter says no recent recurrence. Maintainer explicitly says handle requests here. Do not skip sync-all merely because prior audit excluded large features; updater/download/report contracts still need inspection. Telephone response delivery needs destination/provider scope that report does not specify.",
-      "next": "Read actual CI46357897943 on c4d681f8; keep AGENTS§3 local verification requirement explicit.",
+      "finding": "The scoped updater orchestration is implemented and peer reviewed. Final-head CI passed. The original unreproduced personal-book navigation symptom and unspecified telephone-service request remain outside this Refs-only PR.",
+      "next": "Keep Draft until required local format/analyze/focused tests under AGENTS§3 can execute with the updater toolchain; no additional CI rerun solely for test-name output.",
       "checkedAt": "2026-11-30 03:38:36 UTC",
-      "openPrNumericReferenceCount": 0,
       "maintainerInstruction": "7200915389: handle here; close only parts lacking obtainable evidence",
       "candidate": "Existing update/queued report orchestration; no approved all-optional-features or phone-service implementation yet",
       "repository": "Otzaria/Otzaria_Offline_update",
       "base": "057cce8a04295346b59cc0fbe834a1d65eed1fcc",
-      "implementation": "none",
+      "implementation": "Reviewed explicit Home synchronization, launcher-first continuation bound to machine/account, selected downloads, existing outbox upload and real cancellation; 16 files.",
       "pr": 358,
       "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
-      "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+      "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
       "scope": "Refs6014: explicit Home synchronization; phone and unreproduced personal-book bug excluded",
       "preparedCases": 43,
       "executedLocally": 0,
-      "review": "B/C complete, final cleanup C clean",
+      "review": "B/C production and fixtures complete; all three CI fixture deltas reviewed clean; reviewers did not claim execution.",
       "localGate": "AGENTS §3 requires local format/analyze/tests; unavailable and not replaced by CI",
-      "ciRun": 46355753948
+      "ciRun": 46359143977,
+      "preflightOpenPrNumericReferenceCount": 0,
+      "ciConclusion": "success",
+      "checks": {
+        "success": 8,
+        "skipped": 2,
+        "total": 10
+      },
+      "coverage": {
+        "requiredMinimumPackage": 60,
+        "requiredTotal": 80,
+        "total": 89.59,
+        "excludingL10n": 88.32,
+        "launcherApp": 90.31,
+        "packages": {
+          "otzaria_downloads": 69.97,
+          "otzaria_l10n": 98.94,
+          "otzaria_manager": 84.59,
+          "plugins_manager": 95.61,
+          "custom_apps_manager": 95.4,
+          "error_reports_manager": 94.58,
+          "library_manager": 78.68,
+          "launcher_app": 90.31
+        },
+        "job": 141653074837
+      },
+      "featureEvidence": {
+        "total": 43,
+        "breakdown": {
+          "continuationStore": 11,
+          "orchestration": 14,
+          "existingEnumAdditionalCase": 1,
+          "explicitUpload": 5,
+          "homeUi": 12
+        },
+        "method": "41 explicit case names from c4d job141646175499, 2 Home names from c6cb job141639332574; source blobs match final head. Final full launcher_app job141650080120 succeeded with unchanged test inventory; success run log is retained in the artifact but not printed by tool/coverage.dart. Not a claim that all43names were printed in one final-head log.",
+        "evidence": "worker-a-6014-final-ci.json",
+        "commit": "bfdd58950412daf20ba872164244e18002888eea"
+      },
+      "lastVerifiedAt": "2026-11-30T05:38:00Z",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "mergeable": true
     },
     "6020": {
       "issue": 6020,
@@ -6547,9 +6589,9 @@
     "featureJob": 141625767983
   },
   "next_three": [
-    "Finish updater358 CI on reviewed fixture correction; keep local AGENTS§3 gate open",
-    "Finish requested peer reviews; no unassigned unscreened issue in parent's fresh inventory",
-    "Engine6351 remains reviewed patch: actual Rust execution blocked by runtime, publication by403; no workaround"
+    "Updater358 CI complete; preserve Draft and explicit AGENTS§3 local validation gap until runtime is available",
+    "Available for requested peer review; no new unclassified eligible issue in parent's latest inventory",
+    "Engine6351 remains reviewed patch: actual Rust execution blocked by runtime, publication by403; no alternate route"
   ],
   "ci_format_support": {
     "head": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
