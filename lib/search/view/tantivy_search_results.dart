@@ -492,6 +492,11 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
     );
   }
 
+  void _clearPreview() {
+    _previewRequestId++;
+    widget.tab.previewTarget.value = null;
+  }
+
   Future<void> _togglePreview({
     required String title,
     required String reference,
@@ -678,6 +683,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               mainContent: mainContent,
               paneContent: BookPreviewPanel(
                 book: shown?.book,
+                onClose: _clearPreview,
                 initialTextIndex: shown != null && !shown.isPdf
                     ? shown.segment
                     : null,
@@ -722,7 +728,7 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
               isResizable: true,
               autoHandleResponsiveVisibility: false,
               onPaneWidthChanged: (w) => _previewPaneWidthOverride = w,
-              onClose: () => widget.tab.previewTarget.value = null,
+              onClose: _clearPreview,
             );
           },
         );
@@ -779,10 +785,9 @@ class _TantivySearchResultsState extends State<TantivySearchResults> {
             final signature = _searchSignature(state);
             final facets = state.currentFacets.join('|');
             if (signature != _lastSearchSignature) {
-              _previewRequestId++;
               // חיפוש חדש מחליף את התוצאות ולכן סוגר את התצוגה המקדימה; בסינון
               // בעץ החלונית נשארת (ראו _syncFilteredOutPreview).
-              widget.tab.previewTarget.value = null;
+              _clearPreview();
             }
             if (signature != _lastSearchSignature || facets != _lastFacets) {
               _lastSearchSignature = signature;

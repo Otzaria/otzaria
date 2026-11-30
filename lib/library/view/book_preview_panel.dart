@@ -55,6 +55,9 @@ class BookPreviewPanel extends StatefulWidget {
   /// שנבחר נקודתית בתצוגה המקדימה (null = לפי ההגדרה).
   final void Function(int index, {bool? forcePdf})? onOpenInReader;
 
+  /// סגירת התוצאה המוצגת, בלי לשנות את העדפת התצוגה המקדימה.
+  final VoidCallback? onClose;
+
   /// מיקום פתיחה בספר טקסט (אינדקס סעיף) — לתצוגה מקדימה של תוצאת חיפוש.
   /// כשמסופק, גם מסכת בבלי מוצגת כטקסט (ולא במהדורת ה-PDF הנלווית), כדי
   /// שהתצוגה תראה את הקטע שנמצא.
@@ -88,6 +91,7 @@ class BookPreviewPanel extends StatefulWidget {
     super.key,
     this.book,
     this.onOpenInReader,
+    this.onClose,
     this.initialTextIndex,
     this.initialTextContinuesToNextLine = false,
     this.initialTextIsSearchResult = true,
@@ -627,7 +631,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
   @override
   Widget build(BuildContext context) {
     if (widget.book == null) {
-      return LayoutBuilder(
+      final empty = LayoutBuilder(
         builder: (context, constraints) => OtzariaEmptyState(
           customIcon: Icon(
             OtzariaIcons.dependent_library_24_regular,
@@ -636,6 +640,17 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
           ),
           title: widget.emptyMessage,
         ),
+      );
+      if (widget.onClose == null) return empty;
+      return Stack(
+        children: [
+          empty,
+          PositionedDirectional(
+            top: AppTokens.spaceSM,
+            end: AppTokens.spaceMD,
+            child: _PreviewCloseButton(onClose: widget.onClose!),
+          ),
+        ],
       );
     }
 
@@ -704,6 +719,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
                   onZoomIn: () => _pdfController?.zoomUp(),
                   onZoomOut: () => _pdfController?.zoomDown(),
                   onOpen: _openCurrentPreviewInReader,
+                  onClose: widget.onClose,
                   showingPdf: true,
                   onToggleFormat: _companionPdfBook != null
                       ? _toggleTalmudPreviewFormat
@@ -798,6 +814,7 @@ class _BookPreviewPanelState extends State<BookPreviewPanel> {
                   _currentTextTab?.index ?? 0,
                   forcePdf: _formatOverride,
                 ),
+                onClose: widget.onClose,
                 onToggleFormat: _offersFormatChoice
                     ? _toggleTalmudPreviewFormat
                     : null,
@@ -1035,6 +1052,7 @@ class _PreviewToolbar extends StatelessWidget {
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
   final VoidCallback onOpen;
+  final VoidCallback? onClose;
   final bool compact;
 
   /// החלפת פורמט התצוגה של מסכת בבלי (טקסט/PDF); null = אין בחירה כזו.
@@ -1046,6 +1064,7 @@ class _PreviewToolbar extends StatelessWidget {
     required this.onZoomIn,
     required this.onZoomOut,
     required this.onOpen,
+    this.onClose,
     this.compact = false,
     this.onToggleFormat,
     this.showingPdf = false,
@@ -1089,8 +1108,22 @@ class _PreviewToolbar extends StatelessWidget {
             icon: FluentIcons.open_24_regular,
             onPressed: onOpen,
           ),
+          if (onClose != null) _PreviewCloseButton(onClose: onClose!),
         ],
       ),
     );
   }
+}
+
+class _PreviewCloseButton extends StatelessWidget {
+  const _PreviewCloseButton({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => SquareIconButton.toolbar(
+    tooltip: 'סגור תצוגה מקדימה',
+    icon: FluentIcons.dismiss_24_regular,
+    onPressed: onClose,
+  );
 }
