@@ -418,6 +418,9 @@ class TextBookTab extends OpenedTab {
       searchMode: searchState.searchMode,
       searchDistance: searchState.searchDistance,
       matchPolicy: searchState.matchPolicy,
+      markerReference: json['markerReference'] is String
+          ? json['markerReference'] as String
+          : null,
     )..historySlot = json['historySlot'] as String?;
     tab.lines.restoreHistory(json['navigationHistory']);
     tab.pageShapeLayout.setOverride(
@@ -440,6 +443,8 @@ class TextReadingSnapshot {
     _readingAnchor = tab.lines.captureAnchor();
     _navigationHistory = tab.lines.historyToJson();
     _index = _readingAnchor?.line ?? tab.index;
+    // טאב שטרם הוצג (למשל תוצאה נוספת מאיתור) עדיין לא חישב עוגן מהסמן.
+    _markerReference = _readingAnchor == null ? tab.markerReference : null;
     _isPinned = tab.isPinned;
     _dedupeKey = tab.dedupeKey;
     _historySlot = tab.historySlot;
@@ -543,6 +548,7 @@ class TextReadingSnapshot {
   late final String _title;
   late final int _index;
   late final ReadingAnchor? _readingAnchor;
+  late final String? _markerReference;
   late final Map<String, Object>? _navigationHistory;
   late final bool _isPinned;
   late final String? _dedupeKey;
@@ -593,6 +599,7 @@ class TextReadingSnapshot {
       showPageShapeView: _pageShapeView,
       isPinned: _isPinned,
       dedupeKey: _dedupeKey,
+      markerReference: _markerReference,
     )..historySlot = _historySlot;
     tab.lines.restoreHistory(_navigationHistory);
     tab.pageShapeLayout
@@ -607,6 +614,7 @@ class TextReadingSnapshot {
     'book': _persistedBook.toJson(),
     'initalIndex': _index,
     if (_readingAnchor != null) 'readingAnchor': _readingAnchor.toJson(),
+    'markerReference': ?_markerReference,
     'commentators': _commentators ?? <String>[],
     if (_commentators?.isEmpty ?? false) 'hasExplicitCommentators': true,
     'splitedView': _persistedSplitView,
