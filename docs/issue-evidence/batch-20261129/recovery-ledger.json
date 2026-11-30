@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-30 05:38:02 UTC",
+  "as_of_utc": "2026-11-30 05:45:30 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "GitHub APIs and CI available; local executor unavailable since2026-11-30~03:16UTC, no repeated probes",
   "managed_prs": [
@@ -12074,7 +12074,27 @@
         },
         "evidence_commit": "7370f8a6dc387dcca709e96d222f74e079e375b6"
       },
-      "metadata_checked_at": "2026-11-30 05:09:16 UTC"
+      "metadata_checked_at": "2026-11-30 05:09:16 UTC",
+      "readiness_hold": {
+        "type": "Explicit project QA before Ready",
+        "source_url": "https://github.com/Otzaria/otzaria/pull/6385#issuecomment-7269807928",
+        "author": "dudua99",
+        "association": "MEMBER",
+        "created_at": "2026-11-30T05:35:10Z",
+        "root_verified_at": "2026-11-30 05:43:00 UTC",
+        "requirements": [
+          "Full currenthead CI",
+          "Actual Windows native folder selection and removable-drive physical validation",
+          "Actual git merge-tree overlap validation mentioned as outstanding",
+          "Preserve Refs partialscope and Draft; do not close6158"
+        ],
+        "completed": "59featurecases,Flutter,QA,Windows andmacOS passed; iOS running atobservation",
+        "not_performed": [
+          "Physical Windows/removable drive validation",
+          "Actual merge-tree for this new feature"
+        ],
+        "decision": "KeepDraft afterCI until explicit acceptance evidence is complete; no workflow expansion"
+      }
     },
     {
       "repo": "Otzaria/otzaria",
@@ -20737,6 +20757,32 @@
           "cases": 30
         },
         "publish_condition": "Wait currentQA plus10reader cases; then combine all proven needed fixes"
+      },
+      "current_feature_execution": {
+        "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+        "cases": 69,
+        "first_execution": true,
+        "counts": {
+          "storage": 20,
+          "catalog_worker": 19,
+          "ui": 15,
+          "reader": 10,
+          "backup": 5
+        },
+        "reader": {
+          "job": 141651198110,
+          "passed_at": "2026-11-30T05:37:05Z"
+        },
+        "separate_busy_cases": 2,
+        "flutter_shards": "All5+Windows success",
+        "evidence_commit": "91bc6ed84d94211b5fb9eb70f34d954d8478a752",
+        "unrelated_retry": {
+          "file": "update_check_concurrency_test",
+          "case": "prepared installer before tour completion keeps startup priority",
+          "job": 141651197712,
+          "outcome": "6filecases passed automaticretry; workerA diagnosing narrow cause"
+        },
+        "ready": false
       }
     },
     "worker_a_shared_cache_ci": {
@@ -20781,7 +20827,7 @@
       "prior_scope_boundary": "Existing6311 onlyfolderPath==null and explicitly leaves attached-folder flow separate",
       "ownership": "Existing team claim remains; no new claim required",
       "duplicate_check": "Fresh openPR search and6311source/body reviewed byB; no equivalentfolder flow",
-      "status": "6385 Draft on71b;59cases+Flutter+Analyze+QA passed; finalplatformCI pending.",
+      "status": "6385 Draft on71b: new explicitphysical/overlap hold7269807928; fullCI completion still pendingiOS; notReady afterCI alone",
       "local_execution_available": false,
       "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43",
       "branch": "codex/6158-folder-location-recovery",
