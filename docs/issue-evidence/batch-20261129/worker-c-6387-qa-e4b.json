@@ -1,0 +1,53 @@
+{
+  "head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
+  "run": 46358300542,
+  "job": 141647569153,
+  "failure": [
+    {
+      "x": "2026-11-30T05:19:51.9320687Z 02:03 +513 ~1 -1: /home/runner/work/otzaria/otzaria/test/settings/l10n/settings_l10n_test.dart: סנכרון בין הקוד לקטלוג [en] לכל מפתח בקוד יש תרגום [E]",
+      "n": 1939
+    }
+  ],
+  "format": [
+    "2026-11-30T05:21:15.3682516Z Formatted 1 file (0 changed) in 0.01 seconds.",
+    "2026-11-30T05:22:34.5175773Z Formatted 39 files (0 changed) in 0.55 seconds."
+  ],
+  "summary": [
+    "2026-11-30T05:21:09.2767856Z 03:20 +850 ~1 -1: Some tests failed.",
+    "2026-11-30T05:21:29.9523727Z 00:00 +4: All tests passed!",
+    "2026-11-30T05:22:29.8741038Z 00:00 +5: All tests passed!"
+  ],
+  "backupCases": [
+    {
+      "name": "רשומת משניות זהה אינה שינוי אך סימון ראשון מצדיק גיבוי",
+      "lines": [
+        "2026-11-30T05:19:39.3609740Z 01:50 +423 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus רשומת משניות זהה אינה שינוי אך סימון ראשון מצדיק גיבוי"
+      ]
+    },
+    {
+      "name": "סף חצי מחושב מכל שמונה המשניות ולא רק מהסימונים שנשמרו",
+      "lines": [
+        "2026-11-30T05:19:39.3745080Z 01:50 +424 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus סף חצי מחושב מכל שמונה המשניות ולא רק מהסימונים שנשמרו"
+      ]
+    },
+    {
+      "name": "המרת יחידת המעקב ושינוי מקור מצדיקים גיבוי גם בלי סימונים",
+      "lines": [
+        "2026-11-30T05:19:39.3817568Z 01:50 +425 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus המרת יחידת המעקב ושינוי מקור מצדיקים גיבוי גם בלי סימונים"
+      ]
+    },
+    {
+      "name": "רשומה בגרסה לא מוכרת מושווית בשלמותה בלי לפרש אינדקסים",
+      "lines": [
+        "2026-11-30T05:19:39.3888425Z 01:50 +426 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus רשומה בגרסה לא מוכרת מושווית בשלמותה בלי לפרש אינדקסים"
+      ]
+    },
+    {
+      "name": "קובץ גיבוי אמיתי משמר מעטפת וארכיון ואינו דורס ספר מקומי",
+      "lines": [
+        "2026-11-30T05:19:39.3954434Z 01:50 +427 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus קובץ גיבוי אמיתי משמר מעטפת וארכיון ואינו דורס ספר מקומי"
+      ]
+    }
+  ],
+  "execution": "Actual CI, prior to one-line existing-key repair"
+}

@@ -1,0 +1,261 @@
+{
+  "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+  "base": "353f735094d199585ca7b37e251bcbeb161dc7d9",
+  "files_scanned": 11,
+  "files_with_settingsText": 2,
+  "settingsText_calls": 16,
+  "unique_keys": 13,
+  "new_keys": 11,
+  "existing_keys": [
+    "ביטול",
+    "חזרה אחורה"
+  ],
+  "records": [
+    {
+      "path": "lib/text_book/view/reader_shamor_zachor_actions.dart",
+      "line": 109,
+      "key": "הסימונים השמורים אינם זמינים לספר זה",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "Saved marks are unavailable for this book",
+      "generated_value": "Saved marks are unavailable for this book",
+      "class": "one of11added keys"
+    },
+    {
+      "path": "lib/text_book/view/reader_shamor_zachor_actions.dart",
+      "line": 187,
+      "key": "לא התקבל אישור לשמירת הסימונים. אפשר לנסות שוב את אותה פעולה או לטעון את הרשומה השמורה.",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "Saving the marks has not been confirmed. You can retry the same operation or reload the saved record.",
+      "generated_value": "Saving the marks has not been confirmed. You can retry the same operation or reload the saved record.",
+      "class": "one of11added keys"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "line": 214,
+      "key": "מעבר למעקב לפי משניות",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "Switch to tracking individual Mishnayot",
+      "generated_value": "Switch to tracking individual Mishnayot",
+      "class": "one of11added keys"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "line": 215,
+      "key": "סימון של פרק יועתק לכל המשניות שבו, בכל עמודות הלימוד והחזרה. סימוני הפרקים והתאריכים המקוריים יישמרו בעותק בתוך הרשומה. לאחר האישור המעקב בספר זה יהיה לפי משניות.",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "Each chapter mark will be copied to all of its Mishnayot in every study and review column. A copy of the original chapter marks and dates will be kept in the record. After confirmation, this book will track individual Mishnayot.",
+      "generated_value": "Each chapter mark will be copied to all of its Mishnayot in every study and review column. A copy of the original chapter marks and dates will be kept in the record. After confirmation, this book will track individual Mishnayot.",
+      "class": "one of11added keys"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "line": 220,
+      "key": "ביטול",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "Cancel",
+      "generated_value": "Cancel",
+      "class": "pre-existing key"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "line": 221,
+      "key": "הפעל מעקב לפי משניות",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "Enable Mishnah tracking",
+      "generated_value": "Enable Mishnah tracking",
+      "class": "one of11added keys"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "line": 251,
+      "key": "לא התקבל אישור לשמירת הסימונים. אפשר לנסות שוב את אותה פעולה או לטעון את הרשומה השמורה.",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "Saving the marks has not been confirmed. You can retry the same operation or reload the saved record.",
+      "generated_value": "Saving the marks has not been confirmed. You can retry the same operation or reload the saved record.",
+      "class": "one of11added keys"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "line": 256,
+      "key": "מעקב לפי משניות פעיל. פתחו פרק כדי לסמן משנה בודדת; אפשר גם לסמן פרק שלם.",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "Individual Mishnah tracking is enabled. Expand a chapter to mark one Mishnah, or mark an entire chapter.",
+      "generated_value": "Individual Mishnah tracking is enabled. Expand a chapter to mark one Mishnah, or mark an entire chapter.",
+      "class": "one of11added keys"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "line": 260,
+      "key": "אפשר לעבור למעקב לפי משניות בספר זה. עד לאישור נשמר המעקב הקיים לפי פרקים.",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "You can switch this book to individual Mishnah tracking. Chapter tracking remains active until you confirm.",
+      "generated_value": "You can switch this book to individual Mishnah tracking. Chapter tracking remains active until you confirm.",
+      "class": "one of11added keys"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "line": 274,
+      "key": "נסה שוב את השמירה",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "Retry saving",
+      "generated_value": "Retry saving",
+      "class": "one of11added keys"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "line": 287,
+      "key": "טען את הרשומה השמורה",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "Reload the saved record",
+      "generated_value": "Reload the saved record",
+      "class": "one of11added keys"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "line": 297,
+      "key": "מעקב לפי משניות",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "Individual Mishnah tracking",
+      "generated_value": "Individual Mishnah tracking",
+      "class": "one of11added keys"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "line": 384,
+      "key": "הסימונים השמורים אינם זמינים לספר זה",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "Saved marks are unavailable for this book",
+      "generated_value": "Saved marks are unavailable for this book",
+      "class": "one of11added keys"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "line": 387,
+      "key": "הרשומה השמורה אינה תואמת למבנה הספר הזמין כעת. היא נשמרה ללא שינוי. אפשר לעדכן את הספרייה או לטעון אותה שוב.",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "The saved record does not match the book currently available. The record has been kept unchanged. You can update the library or reload the record.",
+      "generated_value": "The saved record does not match the book currently available. The record has been kept unchanged. You can update the library or reload the record.",
+      "class": "one of11added keys"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "line": 394,
+      "key": "טען את הרשומה השמורה",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "Reload the saved record",
+      "generated_value": "Reload the saved record",
+      "class": "one of11added keys"
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "line": 405,
+      "key": "חזרה אחורה",
+      "in_arb": true,
+      "in_generated": true,
+      "translation": "Back",
+      "generated_value": "Back",
+      "class": "pre-existing key"
+    }
+  ],
+  "all_11_new_keys_used": true,
+  "arb_generated_values_match": true,
+  "unclassified_calls": 0,
+  "execution": "V8 source-text audit of exact GitHub source, not Dart generator/analyzer/test execution.",
+  "complete_source_inventory": [
+    {
+      "path": "lib/settings/services/backup_service.dart",
+      "calls": 0,
+      "characters": 85618
+    },
+    {
+      "path": "lib/text_book/view/reader_shamor_zachor_actions.dart",
+      "calls": 2,
+      "characters": 11142
+    },
+    {
+      "path": "lib/tools/shamor_zachor/models/book_model.dart",
+      "calls": 0,
+      "characters": 10038
+    },
+    {
+      "path": "lib/tools/shamor_zachor/models/mishnah_progress_record.dart",
+      "calls": 0,
+      "characters": 6422
+    },
+    {
+      "path": "lib/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart",
+      "calls": 0,
+      "characters": 35753
+    },
+    {
+      "path": "lib/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart",
+      "calls": 0,
+      "characters": 36645
+    },
+    {
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "calls": 14,
+      "characters": 50271
+    },
+    {
+      "path": "lib/tools/shamor_zachor/services/mishnah_tracking_catalog.dart",
+      "calls": 0,
+      "characters": 4995
+    },
+    {
+      "path": "lib/tools/shamor_zachor/services/progress_service.dart",
+      "calls": 0,
+      "characters": 19934
+    },
+    {
+      "path": "lib/tools/shamor_zachor/services/shamor_zachor_bootstrap_worker.dart",
+      "calls": 0,
+      "characters": 9781
+    },
+    {
+      "path": "lib/tools/shamor_zachor/widgets/book_card_widget.dart",
+      "calls": 0,
+      "characters": 16093
+    }
+  ],
+  "new_external_overlap": {
+    "pr": 6389,
+    "head": "b245dd4ba597eb1332e49461188f2704be6ff2f1",
+    "file": "lib/settings/l10n/settings_en.arb",
+    "checked_keys": 11,
+    "collisions": [],
+    "scope": "Exact JSON key comparison only; no merge-tree or integrated execution"
+  },
+  "repair": {
+    "sha": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+    "tree": "a8923151323c514819f3ee7410e6071bca63c7a0",
+    "parent": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
+    "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+    "blob": "27ed39571c1538b69c7e709e361bae6a6eca80a7",
+    "published": true,
+    "source_run": 46357524666,
+    "source_job": 141645031835,
+    "peer": {
+      "reviewer": "worker_b",
+      "result": "clean",
+      "scope": "single key change; existing ARB and generated Back entry; callback and condition unchanged",
+      "execution": "source only"
+    },
+    "published_at": "2026-11-30 05:24:55 UTC"
+  }
+}

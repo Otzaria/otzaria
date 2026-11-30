@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "owner": "worker_c",
-  "as_of": "2026-11-30 05:16:02 UTC",
+  "as_of": "2026-11-30 05:24:55 UTC",
   "prior_checkpoint_commit": "11a1883b57dbbc5d726cc03e57c0146e3b219f6c",
   "runtime": {
     "flutter": "3.47.9",
@@ -307,8 +307,8 @@
     "url": "https://github.com/Otzaria/otzaria/issues/2737",
     "state": "Open Draft, unmerged, mergeable; run-ci label applied",
     "branch": "codex/wip-2737-mishnah-recovery-20261130",
-    "head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
-    "tree": "6cb472f38690c4e900ff08c799b4d7eb68bfaaf4",
+    "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+    "tree": "a8923151323c514819f3ee7410e6071bca63c7a0",
     "base": "353f735094d199585ca7b37e251bcbeb161dc7d9",
     "live_dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
     "assignment": {
@@ -364,7 +364,7 @@
       },
       {
         "path": "lib/text_book/view/reader_shamor_zachor_actions.dart",
-        "blob": "2d67510cfa7d0ffe2961a39ecd492056d62db932",
+        "blob": "5c3f317d200cebfa860cc1059fdf1f2cdde50af5",
         "status": "modified"
       },
       {
@@ -379,42 +379,42 @@
       },
       {
         "path": "lib/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart",
-        "blob": "0133f85e36cfd065ac05d9769ff8a3112e7bffc5",
+        "blob": "232ade40732f6833a1f235df1d203ca85dd5c5df",
         "status": "modified"
       },
       {
         "path": "lib/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart",
-        "blob": "4279189921d0aa760ff3d84e6158e8684651ec8c",
+        "blob": "9d5730fff88b9cdd4cc42ca0a084498de8aaf0d2",
         "status": "modified"
       },
       {
         "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
-        "blob": "4258aabd483fad3488a115170621b85347481e06",
+        "blob": "27ed39571c1538b69c7e709e361bae6a6eca80a7",
         "status": "modified"
       },
       {
         "path": "lib/tools/shamor_zachor/services/mishnah_tracking_catalog.dart",
-        "blob": "7816d0f735aaf7bcba19c07a04660a7278ed8fa3",
+        "blob": "53f31e5ec55b10f66631f0c92e2175f0522ad8a6",
         "status": "added"
       },
       {
         "path": "lib/tools/shamor_zachor/services/progress_service.dart",
-        "blob": "5c2bc860bb575eb5015c9878e70d52640b645bac",
+        "blob": "5ae5988ae133cff146e5abccfb4bb32096984f43",
         "status": "modified"
       },
       {
         "path": "lib/tools/shamor_zachor/services/shamor_zachor_bootstrap_worker.dart",
-        "blob": "0fe310ff6f8b7d0d9a1aac73bf9ca919bb8837bf",
+        "blob": "635014237dc3e3503b61fbb235828aabf7e5904c",
         "status": "modified"
       },
       {
         "path": "lib/tools/shamor_zachor/widgets/book_card_widget.dart",
-        "blob": "bf66ed378babc637e5fde7106e4e271ff69dd1b0",
+        "blob": "556bc61463abdcfe759a35133b4f7afd9672f18c",
         "status": "modified"
       },
       {
         "path": "test/settings/services/backup_service_test.dart",
-        "blob": "a4924029b1ded4af93f3b7b643ea2ca06858b76e",
+        "blob": "15dbc45b8c3c03d3b2b28393a39c7fedc722934d",
         "status": "modified"
       },
       {
@@ -424,47 +424,47 @@
       },
       {
         "path": "test/shamor_zachor/helpers/mishnah_tracking_fixture.dart",
-        "blob": "28ef5eb91b3566a35995e5855feda40c52e205e2",
+        "blob": "68d3f4779c1c7611ff5cbb95f31d502ee71441df",
         "status": "added"
       },
       {
         "path": "test/shamor_zachor/mishnah_progress_test.dart",
-        "blob": "e91bbb979175e5718ac37a4e98aea19979494b7a",
+        "blob": "f0c5bf0bd3198d7f6cbde7c810595b1126b912cf",
         "status": "added"
       },
       {
         "path": "test/shamor_zachor/mishnah_tracking_catalog_test.dart",
-        "blob": "8411897b7411719dcc4db1caae4da3cbbcbb9873",
+        "blob": "91caf2c0748966c735db84e1befdae791996642f",
         "status": "added"
       },
       {
         "path": "test/shamor_zachor/screens/mishnah_tracking_screen_test.dart",
-        "blob": "a884e70be21066f0e11e09d6abac667fa0f6730f",
+        "blob": "d5f89d66db299487e59f8be0dea169f5530095ad",
         "status": "added"
       },
       {
         "path": "test/shamor_zachor/shamor_zachor_focus_test.dart",
-        "blob": "4d0a8326da1ec04d106816222b2649b33d92a2df",
+        "blob": "930d3ab6789976d777c325c368ba2f41e4b210c7",
         "status": "modified"
       },
       {
         "path": "test/shamor_zachor/shamor_zachor_widget_test.dart",
-        "blob": "cdf98da0b0c8e93eae5a0fca9919fb6c639e4755",
+        "blob": "03c1f8a810182f39324e7ad15b3c5ec87755ab4e",
         "status": "modified"
       },
       {
         "path": "test/text_book/view/reader_mishnah_progress_test.dart",
-        "blob": "6eb08473a31221135af53b426e00e22c1492feb0",
+        "blob": "da7032ad6bfad7145637215b68d97229185c7f25",
         "status": "added"
       },
       {
         "path": "test/text_book/view/text_book_screen_actions_test.dart",
-        "blob": "8c16d5dd57c7a1bc8a568f7a50e642bb9fed5af5",
+        "blob": "b8b0ceb390115b8d79c65996fb1f14114a969b59",
         "status": "modified"
       }
     ],
     "feature_paths": 23,
-    "support_paths": 28,
+    "support_paths": 29,
     "total_paths_vs_dev": 52,
     "validation": {
       "local_execution_after_disconnect": false,
@@ -492,7 +492,7 @@
           "status": "worker_a clean source review: same Focus.of contract as existing dialog tests; focus proven before Enter; unchanged record/mode and existing cleanup."
         }
       },
-      "ci": "Head e4b published with17-file formatter and two reviewed fixture repairs; all69 feature cases plus two existing busy cases/fullCI pending current-head verification. No local execution.",
+      "ci": "Final candidate a095 published: actual69featurecases, two existing busy cases, formatter and allworkflows pending verification. Historical e4b QA850passed/1skipped/1missingkey failure and formatter39/0.",
       "unavailable_checks": "No merge-tree, combined-tree tests or before/after rendering while executor unavailable. These are explicit limitations, not passing results.",
       "execution_counts_status": "0 new cases verified from completed logs so far; this is not a claim that no independent case has run in still-active shards.",
       "historical18cb": {
@@ -502,6 +502,59 @@
         "run": 46355840790,
         "job": 141641281933,
         "scope": "Actual cases before job cancellation; not proof of final head."
+      },
+      "historicalE4bQA": {
+        "head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
+        "run": 46358300542,
+        "job": 141647569153,
+        "failure": [
+          {
+            "x": "2026-11-30T05:19:51.9320687Z 02:03 +513 ~1 -1: /home/runner/work/otzaria/otzaria/test/settings/l10n/settings_l10n_test.dart: סנכרון בין הקוד לקטלוג [en] לכל מפתח בקוד יש תרגום [E]",
+            "n": 1939
+          }
+        ],
+        "format": [
+          "2026-11-30T05:21:15.3682516Z Formatted 1 file (0 changed) in 0.01 seconds.",
+          "2026-11-30T05:22:34.5175773Z Formatted 39 files (0 changed) in 0.55 seconds."
+        ],
+        "summary": [
+          "2026-11-30T05:21:09.2767856Z 03:20 +850 ~1 -1: Some tests failed.",
+          "2026-11-30T05:21:29.9523727Z 00:00 +4: All tests passed!",
+          "2026-11-30T05:22:29.8741038Z 00:00 +5: All tests passed!"
+        ],
+        "backupCases": [
+          {
+            "name": "רשומת משניות זהה אינה שינוי אך סימון ראשון מצדיק גיבוי",
+            "lines": [
+              "2026-11-30T05:19:39.3609740Z 01:50 +423 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus רשומת משניות זהה אינה שינוי אך סימון ראשון מצדיק גיבוי"
+            ]
+          },
+          {
+            "name": "סף חצי מחושב מכל שמונה המשניות ולא רק מהסימונים שנשמרו",
+            "lines": [
+              "2026-11-30T05:19:39.3745080Z 01:50 +424 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus סף חצי מחושב מכל שמונה המשניות ולא רק מהסימונים שנשמרו"
+            ]
+          },
+          {
+            "name": "המרת יחידת המעקב ושינוי מקור מצדיקים גיבוי גם בלי סימונים",
+            "lines": [
+              "2026-11-30T05:19:39.3817568Z 01:50 +425 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus המרת יחידת המעקב ושינוי מקור מצדיקים גיבוי גם בלי סימונים"
+            ]
+          },
+          {
+            "name": "רשומה בגרסה לא מוכרת מושווית בשלמותה בלי לפרש אינדקסים",
+            "lines": [
+              "2026-11-30T05:19:39.3888425Z 01:50 +426 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus רשומה בגרסה לא מוכרת מושווית בשלמותה בלי לפרש אינדקסים"
+            ]
+          },
+          {
+            "name": "קובץ גיבוי אמיתי משמר מעטפת וארכיון ואינו דורס ספר מקומי",
+            "lines": [
+              "2026-11-30T05:19:39.3954434Z 01:50 +427 ~1: /home/runner/work/otzaria/otzaria/test/settings/services/backup_service_test.dart: analyzeBackupStatus קובץ גיבוי אמיתי משמר מעטפת וארכיון ואינו דורס ספר מקומי"
+            ]
+          }
+        ],
+        "execution": "Actual CI, prior to one-line existing-key repair"
       }
     },
     "overlap": {
@@ -1044,8 +1097,49 @@
           "status": "in_progress",
           "conclusion": null
         }
-      ]
-    }
+      ],
+      "back_label": {
+        "sha": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+        "tree": "a8923151323c514819f3ee7410e6071bca63c7a0",
+        "parent": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
+        "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+        "blob": "27ed39571c1538b69c7e709e361bae6a6eca80a7",
+        "published": true,
+        "source_run": 46357524666,
+        "source_job": 141645031835,
+        "peer": {
+          "reviewer": "worker_b",
+          "result": "clean",
+          "scope": "single key change; existing ARB and generated Back entry; callback and condition unchanged",
+          "execution": "source only"
+        },
+        "published_at": "2026-11-30 05:24:55 UTC"
+      },
+      "l10n_audit": {
+        "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+        "calls": 16,
+        "unique_keys": 13,
+        "added_keys": 11,
+        "pre_existing_keys": [
+          "ביטול",
+          "חזרה אחורה"
+        ],
+        "missing": 0,
+        "unused_added": 0,
+        "unclassified": 0,
+        "arb_generated_match": true,
+        "execution": "V8textaudit/sourceonly",
+        "external6389": {
+          "pr": 6389,
+          "head": "b245dd4ba597eb1332e49461188f2704be6ff2f1",
+          "file": "lib/settings/l10n/settings_en.arb",
+          "checked_keys": 11,
+          "collisions": [],
+          "scope": "Exact JSON key comparison only; no merge-tree or integrated execution"
+        }
+      }
+    },
+    "file_manifest_head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084"
   },
   "peer_review_6014": {
     "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
@@ -1059,6 +1153,12 @@
       "review": "clean",
       "scope": "Five fake-clock7s drains before unmount, unused UiSnack import removed; two reachable scroll targets in real HomePage/ListView",
       "prior_review_correction": "UiSnack.hide belongs to main application, not updater. API mismatch acknowledged; no local execution."
+    },
+    "pump_repair": {
+      "head": "4dddcc03a3cf472f6ee1ff527237ea7cea833b39",
+      "scope": "Two frame pumps after ensureVisible before hit testing",
+      "source_api": "flutter/flutter3.47.2 WidgetController.ensureVisible directly delegates, no pump",
+      "execution": "Remote source review; no local test"
     }
   }
 }
