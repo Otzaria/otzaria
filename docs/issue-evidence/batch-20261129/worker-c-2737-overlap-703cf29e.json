@@ -1,0 +1,979 @@
+{
+  "as_of": "2026-11-30 04:27:19 UTC",
+  "head": "703cf29ef62780e0a0a84e9de1861ab03f2261c2",
+  "map": {
+    "as_of": "2026-11-30 04:21:14 UTC",
+    "base": "353f735094d199585ca7b37e251bcbeb161dc7d9",
+    "head": "d6ea9c58489adf3d360c28c18b0347afe7d85198",
+    "feature_paths": 23,
+    "inventory_count": 127,
+    "rows": [
+      {
+        "path": "lib/settings/l10n/settings_catalogs.g.dart",
+        "matches": [
+          {
+            "pr": 6347,
+            "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4"
+          },
+          {
+            "pr": 6336,
+            "head": "3cc1df7582abd88e8967e6def82391054a48c566"
+          },
+          {
+            "pr": 6330,
+            "head": "3aaabbdb1ab69480eef7d7a7151ce1ea68a34055"
+          },
+          {
+            "pr": 6329,
+            "head": "9c10673f000d76c800504d66a979ae6b3ff75767"
+          },
+          {
+            "pr": 6326,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b"
+          },
+          {
+            "pr": 6325,
+            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397"
+          },
+          {
+            "pr": 6324,
+            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7"
+          },
+          {
+            "pr": 6322,
+            "head": "7376103f798b8f50b87b3099fdeea45d8748c38e"
+          },
+          {
+            "pr": 6320,
+            "head": "810a849b973ed2a805ab008b1e3e09cce59a1784"
+          },
+          {
+            "pr": 6315,
+            "head": "843437a58b46925a6f43fabf7f71077d814eab35"
+          },
+          {
+            "pr": 6313,
+            "head": "eea440abedf3e6fd276926e424c66543347506f5"
+          },
+          {
+            "pr": 6311,
+            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366"
+          },
+          {
+            "pr": 6307,
+            "head": "9b4ba35553d084a763b0d0346fb7fe603e426b07"
+          },
+          {
+            "pr": 6304,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543"
+          },
+          {
+            "pr": 6297,
+            "head": "1a0fc408c2705f51012c1f46968379f1748a81f5"
+          },
+          {
+            "pr": 6294,
+            "head": "2df2c07eca2aa385cf8954b5359ef7b04ba77ff1"
+          },
+          {
+            "pr": 6283,
+            "head": "11880bc36c801f7928a33d202ef2dbff55c735c1"
+          },
+          {
+            "pr": 6276,
+            "head": "c37174aed1bf5134c54d9f64493453db1e6cf4fe"
+          },
+          {
+            "pr": 6257,
+            "head": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf"
+          },
+          {
+            "pr": 6254,
+            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f"
+          },
+          {
+            "pr": 6251,
+            "head": "119da7d4cd620edca9fb77368f558573a4fd22df"
+          },
+          {
+            "pr": 6244,
+            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26"
+          },
+          {
+            "pr": 6225,
+            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9"
+          },
+          {
+            "pr": 6224,
+            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88"
+          },
+          {
+            "pr": 6223,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a"
+          },
+          {
+            "pr": 6220,
+            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b"
+          },
+          {
+            "pr": 6216,
+            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb"
+          },
+          {
+            "pr": 6215,
+            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb"
+          },
+          {
+            "pr": 6212,
+            "head": "110befba42b58814127caf681cb4acea1f7b2f93"
+          },
+          {
+            "pr": 6210,
+            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111"
+          },
+          {
+            "pr": 6208,
+            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4"
+          },
+          {
+            "pr": 6207,
+            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db"
+          },
+          {
+            "pr": 6205,
+            "head": "63e47b5da148eba210c58f10a91e93794de61908"
+          },
+          {
+            "pr": 6204,
+            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638"
+          },
+          {
+            "pr": 5740,
+            "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3"
+          },
+          {
+            "pr": 5646,
+            "head": "193073d48677c89368c7cd3ede63094fd56ccd5a"
+          },
+          {
+            "pr": 5644,
+            "head": "6562ab71cb07ff1a49b3ad828e6ab8c0019b67bd"
+          },
+          {
+            "pr": 4790,
+            "head": "d95a4c740343785dd02af26d7d98a5830b3c64ac"
+          },
+          {
+            "pr": 3036,
+            "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af"
+          },
+          {
+            "pr": 2788,
+            "head": "e69610553b363666bd3f1df94f4bee74586406e2"
+          },
+          {
+            "pr": 6355,
+            "head": "fa362e01d78f0b60f17efac56e6eb7faa5dee327"
+          },
+          {
+            "pr": 6352,
+            "head": "f94233b0dcd8e56b5f59cd6932a6fa05306e8209"
+          },
+          {
+            "pr": 6356,
+            "head": "9be8cd229b2460e3f72e2a6be1d0bc41945f9859"
+          },
+          {
+            "pr": 6358,
+            "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0"
+          },
+          {
+            "pr": 6359,
+            "head": "8740d224bc040b208450a1ce86100a08bf205a21"
+          },
+          {
+            "pr": 6360,
+            "head": "0c5adc0c78002828145879ce3ae11582cf0a8a14"
+          },
+          {
+            "pr": 6368,
+            "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7"
+          },
+          {
+            "pr": 6366,
+            "head": "77d36bf281d044132327c09945aeba8fa89702d3"
+          },
+          {
+            "pr": 6365,
+            "head": "5c4b0f67c7055437291ebe5184b4a0d6cbf51f4f"
+          },
+          {
+            "pr": 6371,
+            "head": "084ea30b7c256c79241eb8b0b500d327e496d78d"
+          },
+          {
+            "pr": 6373,
+            "head": "289592fc91f1a5ab93eca9a072e102ad2d959878"
+          },
+          {
+            "pr": 6375,
+            "head": "b68c5b7009b09bad025fb28f79261bb389648486"
+          },
+          {
+            "pr": 6379,
+            "head": "0b040a772ca1a6a9795f90dda0b85206b386f402"
+          },
+          {
+            "pr": 6384,
+            "head": "4e34c55bf9b33cf0ab3385721570f47d9f4091f2"
+          },
+          {
+            "pr": 6385,
+            "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43"
+          }
+        ]
+      },
+      {
+        "path": "lib/settings/l10n/settings_en.arb",
+        "matches": [
+          {
+            "pr": 6347,
+            "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4"
+          },
+          {
+            "pr": 6336,
+            "head": "3cc1df7582abd88e8967e6def82391054a48c566"
+          },
+          {
+            "pr": 6330,
+            "head": "3aaabbdb1ab69480eef7d7a7151ce1ea68a34055"
+          },
+          {
+            "pr": 6329,
+            "head": "9c10673f000d76c800504d66a979ae6b3ff75767"
+          },
+          {
+            "pr": 6326,
+            "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b"
+          },
+          {
+            "pr": 6325,
+            "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397"
+          },
+          {
+            "pr": 6324,
+            "head": "c838674bd2979fc029f8099df9ec172e19e4ded7"
+          },
+          {
+            "pr": 6322,
+            "head": "7376103f798b8f50b87b3099fdeea45d8748c38e"
+          },
+          {
+            "pr": 6320,
+            "head": "810a849b973ed2a805ab008b1e3e09cce59a1784"
+          },
+          {
+            "pr": 6315,
+            "head": "843437a58b46925a6f43fabf7f71077d814eab35"
+          },
+          {
+            "pr": 6313,
+            "head": "eea440abedf3e6fd276926e424c66543347506f5"
+          },
+          {
+            "pr": 6311,
+            "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366"
+          },
+          {
+            "pr": 6307,
+            "head": "9b4ba35553d084a763b0d0346fb7fe603e426b07"
+          },
+          {
+            "pr": 6304,
+            "head": "d7391e176bb963ffdbaf75310d9d080001af3543"
+          },
+          {
+            "pr": 6297,
+            "head": "1a0fc408c2705f51012c1f46968379f1748a81f5"
+          },
+          {
+            "pr": 6294,
+            "head": "2df2c07eca2aa385cf8954b5359ef7b04ba77ff1"
+          },
+          {
+            "pr": 6283,
+            "head": "11880bc36c801f7928a33d202ef2dbff55c735c1"
+          },
+          {
+            "pr": 6276,
+            "head": "c37174aed1bf5134c54d9f64493453db1e6cf4fe"
+          },
+          {
+            "pr": 6257,
+            "head": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf"
+          },
+          {
+            "pr": 6254,
+            "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f"
+          },
+          {
+            "pr": 6251,
+            "head": "119da7d4cd620edca9fb77368f558573a4fd22df"
+          },
+          {
+            "pr": 6244,
+            "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26"
+          },
+          {
+            "pr": 6225,
+            "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9"
+          },
+          {
+            "pr": 6224,
+            "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88"
+          },
+          {
+            "pr": 6223,
+            "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a"
+          },
+          {
+            "pr": 6220,
+            "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b"
+          },
+          {
+            "pr": 6216,
+            "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb"
+          },
+          {
+            "pr": 6215,
+            "head": "f31fcd39699620da7a265430ae512861d3cb5ffb"
+          },
+          {
+            "pr": 6212,
+            "head": "110befba42b58814127caf681cb4acea1f7b2f93"
+          },
+          {
+            "pr": 6210,
+            "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111"
+          },
+          {
+            "pr": 6208,
+            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4"
+          },
+          {
+            "pr": 6207,
+            "head": "af6ef3922fca55803d7ef10bb809fd02881b15db"
+          },
+          {
+            "pr": 6205,
+            "head": "63e47b5da148eba210c58f10a91e93794de61908"
+          },
+          {
+            "pr": 6204,
+            "head": "f7c3b0027cf1f526fa0775c4a971504f15614638"
+          },
+          {
+            "pr": 5740,
+            "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3"
+          },
+          {
+            "pr": 5646,
+            "head": "193073d48677c89368c7cd3ede63094fd56ccd5a"
+          },
+          {
+            "pr": 5644,
+            "head": "6562ab71cb07ff1a49b3ad828e6ab8c0019b67bd"
+          },
+          {
+            "pr": 4790,
+            "head": "d95a4c740343785dd02af26d7d98a5830b3c64ac"
+          },
+          {
+            "pr": 3036,
+            "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af"
+          },
+          {
+            "pr": 2788,
+            "head": "e69610553b363666bd3f1df94f4bee74586406e2"
+          },
+          {
+            "pr": 6355,
+            "head": "fa362e01d78f0b60f17efac56e6eb7faa5dee327"
+          },
+          {
+            "pr": 6352,
+            "head": "f94233b0dcd8e56b5f59cd6932a6fa05306e8209"
+          },
+          {
+            "pr": 6356,
+            "head": "9be8cd229b2460e3f72e2a6be1d0bc41945f9859"
+          },
+          {
+            "pr": 6358,
+            "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0"
+          },
+          {
+            "pr": 6359,
+            "head": "8740d224bc040b208450a1ce86100a08bf205a21"
+          },
+          {
+            "pr": 6360,
+            "head": "0c5adc0c78002828145879ce3ae11582cf0a8a14"
+          },
+          {
+            "pr": 6368,
+            "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7"
+          },
+          {
+            "pr": 6366,
+            "head": "77d36bf281d044132327c09945aeba8fa89702d3"
+          },
+          {
+            "pr": 6365,
+            "head": "5c4b0f67c7055437291ebe5184b4a0d6cbf51f4f"
+          },
+          {
+            "pr": 6371,
+            "head": "084ea30b7c256c79241eb8b0b500d327e496d78d"
+          },
+          {
+            "pr": 6373,
+            "head": "289592fc91f1a5ab93eca9a072e102ad2d959878"
+          },
+          {
+            "pr": 6375,
+            "head": "b68c5b7009b09bad025fb28f79261bb389648486"
+          },
+          {
+            "pr": 6379,
+            "head": "0b040a772ca1a6a9795f90dda0b85206b386f402"
+          },
+          {
+            "pr": 6384,
+            "head": "4e34c55bf9b33cf0ab3385721570f47d9f4091f2"
+          },
+          {
+            "pr": 6385,
+            "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43"
+          }
+        ]
+      },
+      {
+        "path": "lib/settings/services/backup_service.dart",
+        "matches": [
+          {
+            "pr": 6347,
+            "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4"
+          },
+          {
+            "pr": 6283,
+            "head": "11880bc36c801f7928a33d202ef2dbff55c735c1"
+          },
+          {
+            "pr": 6282,
+            "head": "53d025ce15e793e947739d274bdf22a0e0fe3b18"
+          },
+          {
+            "pr": 6208,
+            "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4"
+          },
+          {
+            "pr": 5740,
+            "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3"
+          },
+          {
+            "pr": 3036,
+            "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af"
+          }
+        ]
+      },
+      {
+        "path": "lib/text_book/view/reader_shamor_zachor_actions.dart",
+        "matches": []
+      },
+      {
+        "path": "lib/tools/shamor_zachor/models/book_model.dart",
+        "matches": []
+      },
+      {
+        "path": "lib/tools/shamor_zachor/models/mishnah_progress_record.dart",
+        "matches": []
+      },
+      {
+        "path": "lib/tools/shamor_zachor/providers/shamor_zachor_data_provider.dart",
+        "matches": []
+      },
+      {
+        "path": "lib/tools/shamor_zachor/providers/shamor_zachor_progress_provider.dart",
+        "matches": []
+      },
+      {
+        "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+        "matches": [
+          {
+            "pr": 5740,
+            "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3"
+          }
+        ]
+      },
+      {
+        "path": "lib/tools/shamor_zachor/services/mishnah_tracking_catalog.dart",
+        "matches": []
+      },
+      {
+        "path": "lib/tools/shamor_zachor/services/progress_service.dart",
+        "matches": []
+      },
+      {
+        "path": "lib/tools/shamor_zachor/services/shamor_zachor_bootstrap_worker.dart",
+        "matches": []
+      },
+      {
+        "path": "lib/tools/shamor_zachor/widgets/book_card_widget.dart",
+        "matches": []
+      },
+      {
+        "path": "test/settings/services/backup_service_test.dart",
+        "matches": [
+          {
+            "pr": 6283,
+            "head": "11880bc36c801f7928a33d202ef2dbff55c735c1"
+          },
+          {
+            "pr": 6282,
+            "head": "53d025ce15e793e947739d274bdf22a0e0fe3b18"
+          },
+          {
+            "pr": 3036,
+            "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af"
+          }
+        ]
+      },
+      {
+        "path": "test/shamor_zachor/category_books_grid_test.dart",
+        "matches": []
+      },
+      {
+        "path": "test/shamor_zachor/helpers/mishnah_tracking_fixture.dart",
+        "matches": []
+      },
+      {
+        "path": "test/shamor_zachor/mishnah_progress_test.dart",
+        "matches": []
+      },
+      {
+        "path": "test/shamor_zachor/mishnah_tracking_catalog_test.dart",
+        "matches": []
+      },
+      {
+        "path": "test/shamor_zachor/screens/mishnah_tracking_screen_test.dart",
+        "matches": []
+      },
+      {
+        "path": "test/shamor_zachor/shamor_zachor_focus_test.dart",
+        "matches": []
+      },
+      {
+        "path": "test/shamor_zachor/shamor_zachor_widget_test.dart",
+        "matches": []
+      },
+      {
+        "path": "test/text_book/view/reader_mishnah_progress_test.dart",
+        "matches": []
+      },
+      {
+        "path": "test/text_book/view/text_book_screen_actions_test.dart",
+        "matches": [
+          {
+            "pr": 6348,
+            "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598"
+          },
+          {
+            "pr": 6289,
+            "head": "cd4d37f8530b19e87ff8c503418e5be3a2c51f48"
+          },
+          {
+            "pr": 6212,
+            "head": "110befba42b58814127caf681cb4acea1f7b2f93"
+          }
+        ]
+      }
+    ],
+    "limit": "File-level intersections; not merge-tree"
+  },
+  "arb_key_comparisons": [
+    {
+      "pr": 6347,
+      "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+      "conflicts": []
+    },
+    {
+      "pr": 6336,
+      "head": "3cc1df7582abd88e8967e6def82391054a48c566",
+      "conflicts": []
+    },
+    {
+      "pr": 6330,
+      "head": "3aaabbdb1ab69480eef7d7a7151ce1ea68a34055",
+      "conflicts": []
+    },
+    {
+      "pr": 6329,
+      "head": "9c10673f000d76c800504d66a979ae6b3ff75767",
+      "conflicts": []
+    },
+    {
+      "pr": 6326,
+      "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+      "conflicts": []
+    },
+    {
+      "pr": 6325,
+      "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+      "conflicts": []
+    },
+    {
+      "pr": 6324,
+      "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
+      "conflicts": []
+    },
+    {
+      "pr": 6322,
+      "head": "7376103f798b8f50b87b3099fdeea45d8748c38e",
+      "conflicts": []
+    },
+    {
+      "pr": 6320,
+      "head": "810a849b973ed2a805ab008b1e3e09cce59a1784",
+      "conflicts": []
+    },
+    {
+      "pr": 6315,
+      "head": "843437a58b46925a6f43fabf7f71077d814eab35",
+      "conflicts": []
+    },
+    {
+      "pr": 6313,
+      "head": "eea440abedf3e6fd276926e424c66543347506f5",
+      "conflicts": []
+    },
+    {
+      "pr": 6311,
+      "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+      "conflicts": []
+    },
+    {
+      "pr": 6307,
+      "head": "9b4ba35553d084a763b0d0346fb7fe603e426b07",
+      "conflicts": []
+    },
+    {
+      "pr": 6304,
+      "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+      "conflicts": []
+    },
+    {
+      "pr": 6297,
+      "head": "1a0fc408c2705f51012c1f46968379f1748a81f5",
+      "conflicts": []
+    },
+    {
+      "pr": 6294,
+      "head": "2df2c07eca2aa385cf8954b5359ef7b04ba77ff1",
+      "conflicts": []
+    },
+    {
+      "pr": 6283,
+      "head": "11880bc36c801f7928a33d202ef2dbff55c735c1",
+      "conflicts": []
+    },
+    {
+      "pr": 6276,
+      "head": "c37174aed1bf5134c54d9f64493453db1e6cf4fe",
+      "conflicts": []
+    },
+    {
+      "pr": 6257,
+      "head": "e0cb0f9b6f910d183a385b5c66c02c96baffb4bf",
+      "conflicts": []
+    },
+    {
+      "pr": 6254,
+      "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
+      "conflicts": []
+    },
+    {
+      "pr": 6251,
+      "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+      "conflicts": []
+    },
+    {
+      "pr": 6244,
+      "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
+      "conflicts": []
+    },
+    {
+      "pr": 6225,
+      "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
+      "conflicts": []
+    },
+    {
+      "pr": 6224,
+      "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
+      "conflicts": []
+    },
+    {
+      "pr": 6223,
+      "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
+      "conflicts": []
+    },
+    {
+      "pr": 6220,
+      "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
+      "conflicts": []
+    },
+    {
+      "pr": 6216,
+      "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
+      "conflicts": []
+    },
+    {
+      "pr": 6215,
+      "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
+      "conflicts": []
+    },
+    {
+      "pr": 6212,
+      "head": "110befba42b58814127caf681cb4acea1f7b2f93",
+      "conflicts": []
+    },
+    {
+      "pr": 6210,
+      "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
+      "conflicts": []
+    },
+    {
+      "pr": 6208,
+      "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
+      "conflicts": []
+    },
+    {
+      "pr": 6207,
+      "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
+      "conflicts": []
+    },
+    {
+      "pr": 6205,
+      "head": "63e47b5da148eba210c58f10a91e93794de61908",
+      "conflicts": []
+    },
+    {
+      "pr": 6204,
+      "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
+      "conflicts": []
+    },
+    {
+      "pr": 5740,
+      "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+      "conflicts": []
+    },
+    {
+      "pr": 5646,
+      "head": "193073d48677c89368c7cd3ede63094fd56ccd5a",
+      "conflicts": []
+    },
+    {
+      "pr": 5644,
+      "head": "6562ab71cb07ff1a49b3ad828e6ab8c0019b67bd",
+      "conflicts": []
+    },
+    {
+      "pr": 4790,
+      "head": "d95a4c740343785dd02af26d7d98a5830b3c64ac",
+      "conflicts": []
+    },
+    {
+      "pr": 3036,
+      "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
+      "conflicts": []
+    },
+    {
+      "pr": 2788,
+      "head": "e69610553b363666bd3f1df94f4bee74586406e2",
+      "conflicts": []
+    },
+    {
+      "pr": 6355,
+      "head": "fa362e01d78f0b60f17efac56e6eb7faa5dee327",
+      "conflicts": []
+    },
+    {
+      "pr": 6352,
+      "head": "f94233b0dcd8e56b5f59cd6932a6fa05306e8209",
+      "conflicts": []
+    },
+    {
+      "pr": 6356,
+      "head": "9be8cd229b2460e3f72e2a6be1d0bc41945f9859",
+      "conflicts": []
+    },
+    {
+      "pr": 6358,
+      "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+      "conflicts": []
+    },
+    {
+      "pr": 6359,
+      "head": "8740d224bc040b208450a1ce86100a08bf205a21",
+      "conflicts": []
+    },
+    {
+      "pr": 6360,
+      "head": "0c5adc0c78002828145879ce3ae11582cf0a8a14",
+      "conflicts": []
+    },
+    {
+      "pr": 6368,
+      "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
+      "conflicts": []
+    },
+    {
+      "pr": 6366,
+      "head": "77d36bf281d044132327c09945aeba8fa89702d3",
+      "conflicts": []
+    },
+    {
+      "pr": 6365,
+      "head": "5c4b0f67c7055437291ebe5184b4a0d6cbf51f4f",
+      "conflicts": []
+    },
+    {
+      "pr": 6371,
+      "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+      "conflicts": []
+    },
+    {
+      "pr": 6373,
+      "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+      "conflicts": []
+    },
+    {
+      "pr": 6375,
+      "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+      "conflicts": []
+    },
+    {
+      "pr": 6379,
+      "head": "0b040a772ca1a6a9795f90dda0b85206b386f402",
+      "conflicts": []
+    },
+    {
+      "pr": 6384,
+      "head": "4e34c55bf9b33cf0ab3385721570f47d9f4091f2",
+      "conflicts": []
+    },
+    {
+      "pr": 6385,
+      "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43",
+      "conflicts": []
+    }
+  ],
+  "new_keys": [
+    "מעבר למעקב לפי משניות",
+    "סימון של פרק יועתק לכל המשניות שבו, בכל עמודות הלימוד והחזרה. סימוני הפרקים והתאריכים המקוריים יישמרו בעותק בתוך הרשומה. לאחר האישור המעקב בספר זה יהיה לפי משניות.",
+    "הפעל מעקב לפי משניות",
+    "לא התקבל אישור לשמירת הסימונים. אפשר לנסות שוב את אותה פעולה או לטעון את הרשומה השמורה.",
+    "מעקב לפי משניות פעיל. פתחו פרק כדי לסמן משנה בודדת; אפשר גם לסמן פרק שלם.",
+    "אפשר לעבור למעקב לפי משניות בספר זה. עד לאישור נשמר המעקב הקיים לפי פרקים.",
+    "נסה שוב את השמירה",
+    "טען את הרשומה השמורה",
+    "מעקב לפי משניות",
+    "הסימונים השמורים אינם זמינים לספר זה",
+    "הרשומה השמורה אינה תואמת למבנה הספר הזמין כעת. היא נשמרה ללא שינוי. אפשר לעדכן את הספרייה או לטעון אותה שוב."
+  ],
+  "non_catalog_source_comparisons": [
+    {
+      "pr": 6347,
+      "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+      "path": "lib/settings/services/backup_service.dart",
+      "method": "Complete GitHub per-file patch source review; no merge-tree or integration execution"
+    },
+    {
+      "pr": 6283,
+      "head": "11880bc36c801f7928a33d202ef2dbff55c735c1",
+      "path": "lib/settings/services/backup_service.dart",
+      "method": "Complete GitHub per-file patch source review; no merge-tree or integration execution"
+    },
+    {
+      "pr": 6283,
+      "head": "11880bc36c801f7928a33d202ef2dbff55c735c1",
+      "path": "test/settings/services/backup_service_test.dart",
+      "method": "Complete GitHub per-file patch source review; no merge-tree or integration execution"
+    },
+    {
+      "pr": 6282,
+      "head": "53d025ce15e793e947739d274bdf22a0e0fe3b18",
+      "path": "lib/settings/services/backup_service.dart",
+      "method": "Complete GitHub per-file patch source review; no merge-tree or integration execution"
+    },
+    {
+      "pr": 6282,
+      "head": "53d025ce15e793e947739d274bdf22a0e0fe3b18",
+      "path": "test/settings/services/backup_service_test.dart",
+      "method": "Complete GitHub per-file patch source review; no merge-tree or integration execution"
+    },
+    {
+      "pr": 6208,
+      "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
+      "path": "lib/settings/services/backup_service.dart",
+      "method": "Complete GitHub per-file patch source review; no merge-tree or integration execution"
+    },
+    {
+      "pr": 5740,
+      "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+      "path": "lib/settings/services/backup_service.dart",
+      "method": "Complete GitHub per-file patch source review; no merge-tree or integration execution"
+    },
+    {
+      "pr": 5740,
+      "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+      "path": "lib/tools/shamor_zachor/screens/book_detail_screen.dart",
+      "method": "Complete GitHub per-file patch source review; no merge-tree or integration execution"
+    },
+    {
+      "pr": 3036,
+      "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
+      "path": "lib/settings/services/backup_service.dart",
+      "method": "Complete GitHub per-file patch source review; no merge-tree or integration execution"
+    },
+    {
+      "pr": 3036,
+      "head": "b07bb4b8bf3ed7c4d0ac8f34b68d5238bccc94af",
+      "path": "test/settings/services/backup_service_test.dart",
+      "method": "Complete GitHub per-file patch source review; no merge-tree or integration execution"
+    },
+    {
+      "pr": 6348,
+      "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+      "path": "test/text_book/view/text_book_screen_actions_test.dart",
+      "method": "Complete GitHub per-file patch source review; no merge-tree or integration execution"
+    },
+    {
+      "pr": 6289,
+      "head": "cd4d37f8530b19e87ff8c503418e5be3a2c51f48",
+      "path": "test/text_book/view/text_book_screen_actions_test.dart",
+      "method": "Complete GitHub per-file patch source review; no merge-tree or integration execution"
+    },
+    {
+      "pr": 6212,
+      "head": "110befba42b58814127caf681cb4acea1f7b2f93",
+      "path": "test/text_book/view/text_book_screen_actions_test.dart",
+      "method": "Complete GitHub per-file patch source review; no merge-tree or integration execution"
+    }
+  ],
+  "limits": {
+    "merge_tree_run": false,
+    "combined_tests_run": false,
+    "local_runtime_available": false
+  }
+}
