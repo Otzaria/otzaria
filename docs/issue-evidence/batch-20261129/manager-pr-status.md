@@ -1,6 +1,6 @@
 # מעקב PRs — Otzaria
 
-עודכן: 30/11/2026, 02:24 (Asia/Hebron).
+עודכן: 30/11/2026, 02:40 (Asia/Hebron).
 
 בדיקת ריצות חוזרת ב־30.11.2026, 01:01 (Asia/Hebron): ב־43 ה־PRs שהיו פתוחים ל־Review לא נמצאה ריצה אחרונה כושלת או ממתינה על הראש שנבדק. ב־Quill אין workflow עצמאי, כמפורט בהמשך. מאז אומת גם library#1821 כ־Ready עם חמש בדיקות CI שהושלמו בהצלחה.
 
@@ -66,12 +66,12 @@
 |---|---|---|---|
 | [Otzaria/otzaria#6334](https://github.com/Otzaria/otzaria/pull/6334) | מגע בקורא: בחירת טקסט מההחזקה הראשונה באצבע (#6288) | `43ea60ff` | [CI הושלם; נדרשים מגע Windows 11, בסיס וחפיפות לפי QA](https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951) |
 | [Otzaria/otzaria#6348](https://github.com/Otzaria/otzaria/pull/6348) | גרירת טקסט: שימור הבחירה החיה בזמן גרירה ולאחריה (#6308) | `4cf46a5f` | [CI הושלם: 39 עברו ו־3 דילוגים צפויים; נותר אימות Windows מול Word](https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038) |
-| [Otzaria/otzaria#6358](https://github.com/Otzaria/otzaria/pull/6358) | הדפסת הקטע המדויק שנבחר בקורא הטקסט (#6328) | `a77573d1` | כל 32 מקרי התכונה עברו; macOS נעצר בהורדת תלות ציבורית, iOS עדיין פעיל |
-| [Otzaria/otzaria#6359](https://github.com/Otzaria/otzaria/pull/6359) | קורא: הצעת קישור חדש דרך הדיווח הקיים (#4250) | `2d44cdb9` | כל 14 מסלולי CI ו־31 מקרי התכונה עברו; תגובת QA חדשה דורשת ראיית UI לפני Review |
+| [Otzaria/otzaria#6358](https://github.com/Otzaria/otzaria/pull/6358) | הדפסת הקטע המדויק שנבחר בקורא הטקסט (#6328) | `a77573d1` | כל 32 מקרי התכונה ו־iOS עברו; ניסיון חוזר יחיד לעבודות macOS שנכשלו בהורדת תלות, אחרי אימות התאוששות |
+| [Otzaria/otzaria#6359](https://github.com/Otzaria/otzaria/pull/6359) | קורא: הצעת קישור חדש דרך הדיווח הקיים (#4250) | `2d44cdb9` | כל 14 מסלולי CI ו־31 מקרי התכונה עברו על 2d44; 19 בדיקות מקומיות הפיקו צילומים, טעינת גופן עברי בתיקון לפני קבלת הראיה החזותית |
 | [Otzaria/otzaria#6361](https://github.com/Otzaria/otzaria/pull/6361) | ספרים: שימור כרטיסיות והערות במעבר לשם שו״ת מהר״ם לובלין | `850d547d` | תוספת אבחון iOS פורסמה אחרי סקירה ו־97 בדיקות Python; 20 מקרי התאימות נשמרו, CI חדש ממתין |
-| [Otzaria/otzaria#6368](https://github.com/Otzaria/otzaria/pull/6368) | תצוגת טקסט: מעבר מפורש להגדרות לכל הספרים (#6033) | `93f15145` | פורמט חיצוני נשמר; 3 כשלי הניווט שוחזרו מקומית, תיקון גבול raiseSelf בבדיקה מתנהל |
+| [Otzaria/otzaria#6368](https://github.com/Otzaria/otzaria/pull/6368) | תצוגת טקסט: מעבר מפורש להגדרות לכל הספרים (#6033) | `82c34e03` | תיקון הבדיקה פורסם אחרי 10/10 מקומיות וסקירה; CI חדש. נדרשת גם החלטת scope לפי תגובת QA |
 
-| [Otzaria/otzaria#6370](https://github.com/Otzaria/otzaria/pull/6370) | תצוגה מקדימה בריחוף על כרטיסייה (#6162, סעיף 2) | `b3c9397c` | נמצא import מיותר ותיקונו עבר analyze; בדיקות Windows חשפו גם אובדן long-press בעמודה המכווצת, בתיקון |
+| [Otzaria/otzaria#6370](https://github.com/Otzaria/otzaria/pull/6370) | תצוגה מקדימה בריחוף על כרטיסייה (#6162, סעיף 2) | `b3c9397c` | 37/38 מקרי התכונה עברו בראש הישן; תיקון נגישות ו־long-press עבר סקירה ו־analyze נקי, ריצה ממוקדת ב־5 קבצים פעילה |
 
 | [Otzaria/otzaria#6371](https://github.com/Otzaria/otzaria/pull/6371) | מצב ארון ספרים אופציונלי (#4449) | `96ca9a75` | analyze מקומי נקי; תיקון פורמט ב־5 קבצים פורסם אחרי סקירה, CI חדש ממתין |
 
@@ -120,6 +120,8 @@
 | [Otzaria/otzaria#6200](https://github.com/Otzaria/otzaria/pull/6200) | מסדים ניידים: שחזור קישורים לאחר החלפת אות הכונן (#6158) |
 
 ## גבולות הראיות
+
+- ב־#6368 יש [דרישת QA להכרעת היקף](https://github.com/Otzaria/otzaria/pull/6368#issuecomment-7264540107), בנוסף ל־CI המלא. ה־PR מציג פעולת UX מפורשת לפתיחת הגדרות כלליות; אין טענה לתיקון באג שמירה שלא שוחזר.
 
 - ב־#6359 ה־CI המלא עבר. [דרישת QA מפורשת](https://github.com/Otzaria/otzaria/pull/6359#issuecomment-7264522218) מחייבת גם ראיות ממשק לפני Review; האפשרות להשלים רינדור ובדיקה חזותית עדיין בבדיקה.
 
