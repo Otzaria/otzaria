@@ -1,12 +1,12 @@
 {
   "issue": "shared CI regression",
   "pr": 6381,
-  "head": "a4b114f6b8ca2c2fb9d1e2ad78eeb1707fb0369b",
+  "head": "cee84307a27aae5114b6bb2ce8ec9edbb8f0a86d",
   "base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
   "branch": "codex/ci-catalog-read-barrier-20261130",
   "path": "test/data_providers/books_cache_catalog_seed_test.dart",
   "oldBlob": "fe0bb57a4ff0777e92466f3210476d3a21023096",
-  "newBlob": "8018b290684ac18587d88f94a8be8082364a4161",
+  "newBlob": "1b1760a7b3faec9235dfc0b064bf52218c92810a",
   "observed": {
     "pr": 6370,
     "head": "e2f4f8871e829a3ab70286c6f4d176fe92589df8",
@@ -44,5 +44,37 @@
     "actualNewMergeTree": false,
     "reason": "runtime unavailable"
   },
-  "next": "Observe actual Analyze and all9 file cases on the final head; preserve Draft until gates and required overlap validation are complete. Do not change Ready feature heads merely to adopt this support."
+  "next": "Observe actual Analyze and all9 file cases on the final head; preserve Draft until gates and required overlap validation are complete. Do not change Ready feature heads merely to adopt this support.",
+  "ciFirstHead": {
+    "sha": "a4b114f6b8ca2c2fb9d1e2ad78eeb1707fb0369b",
+    "failedJobs": [
+      141611083095,
+      141611391343,
+      141611391345,
+      141611481788,
+      141611481812,
+      141611614651
+    ],
+    "sameDiagnostic": "Two use_null_aware_elements infos in finally Future.wait at lines237–238",
+    "sourceConclusion": "Fixture lint; all six failures directly confirmed from logs. Not infrastructure or production behavior."
+  },
+  "correction": {
+    "sha": "cee84307a27aae5114b6bb2ce8ec9edbb8f0a86d",
+    "delta": "Two if-not-null collection elements replaced by ?warmUp and ?catalog",
+    "peerReview": "C independently read exact compare; same futures/order/gate/assertions; no execution",
+    "refUpdated": true,
+    "draft": true
+  },
+  "qa": {
+    "comment": 7267967565,
+    "needs": "Actual Flutter3.47.9 formatter and complete final-head CI",
+    "formattingGap": "flutter_tests.yml formatter covers context_menu package only; reporting_qa.yml formats changed Dart files but does not auto-trigger for this path. workflow_dispatch exists; no dispatch tool or executor available now.",
+    "notClaimed": [
+      "local formatter",
+      "local analyzer",
+      "local tests",
+      "new merge-tree"
+    ]
+  },
+  "manualReruns": 0
 }
