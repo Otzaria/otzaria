@@ -679,6 +679,7 @@ class _BookGridTextColumn extends StatelessWidget {
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.max,
           children: [
             LibraryOverflowTooltipText(
