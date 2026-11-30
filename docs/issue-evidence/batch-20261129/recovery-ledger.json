@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-30 00:37:49 UTC",
+  "as_of_utc": "2026-11-30 00:40:35 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -10748,6 +10748,23 @@
         },
         "failed": "Accessibilityfinder, fixed andpeerreviewed butnewheadnotyetpublished",
         "other_existing_failures": "3noTooltipcontractexpectations andcollapsedWindowscolumnlongpressregression; noadditionalLinuxfailure signature"
+      },
+      "local_validation_latest": {
+        "analyze": {
+          "exit_code": 0,
+          "duration_seconds": 109.8,
+          "result": "No issuesfound",
+          "after": "Completeimport/format/accessibility/longpressfixcandidate"
+        },
+        "tests": {
+          "session": 81767,
+          "files": 5,
+          "concurrency": 1,
+          "started_about": "2026-11-30T00:36:00Z",
+          "status": "Running,no testoutputyet",
+          "claim": "No testpass claimbeforecompletion"
+        },
+        "review": "A reviewedlongpress/accessibilitydelta clean"
       }
     },
     {
@@ -17749,8 +17766,8 @@
   },
   "agent_evidence": {
     "worker_b": {
-      "commit": "bbb5c508a138951368f6f86a135bd8b6a9990c3c",
-      "url": "https://github.com/Otzaria/otzaria/blob/bbb5c508a138951368f6f86a135bd8b6a9990c3c/docs/issue-evidence/batch-20261129/worker-b-checkpoint-2351.json"
+      "commit": "5bf52a00a47abda3830580e6698605818f240dee",
+      "url": "https://github.com/Otzaria/otzaria/blob/5bf52a00a47abda3830580e6698605818f240dee/docs/issue-evidence/batch-20261129/worker-b-checkpoint-0037.json"
     },
     "worker_a": {
       "commit": "0bf9fcac895fe5ce272145a050805584490e49ec",
@@ -27872,5 +27889,38 @@
     },
     "drift": [],
     "method": "Fullpaginated7repo inventory, no managedstate/head drift"
+  },
+  "targeted_4991_coverage": {
+    "as_of": "2026-11-30 00:32:46 UTC",
+    "repo": "Otzaria/SeforimLibrary",
+    "target_suffixes": [
+      "SefariaDirectImporter.kt",
+      "SefariaImportModels.kt"
+    ],
+    "overlaps": [
+      {
+        "pr": 168,
+        "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
+        "scope": "Own5272sourcecorrection",
+        "both_paths": true
+      },
+      {
+        "pr": 100,
+        "head": "7f92744edb9a9cbc6e1740612d1b89654bb7c9ee",
+        "scope": "Externalpublicationmetadata",
+        "both_paths": true
+      }
+    ],
+    "no_target_overlap": [
+      {
+        "pr": 105,
+        "head": "42742045e35984296d9166f8b07a42124dedb051"
+      },
+      {
+        "pr": 169,
+        "head": "1d22c08003d3cb83de221b258c4eb457d7d2ec27"
+      }
+    ],
+    "method": "Complete4openPRfilelists, notmergetree/runtime"
   }
 }
