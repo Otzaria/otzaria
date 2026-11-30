@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/book_common/utils/link_anchor_regions.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/tabs/models/tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
@@ -54,6 +55,10 @@ class SelectedLineLinksView extends StatelessWidget {
         return previous.visibleLinks != current.visibleLinks ||
             !identical(previous.links, current.links) ||
             previous.selectedLinkTypes != current.selectedLinkTypes ||
+            previous.selectedTextSectionIndex !=
+                current.selectedTextSectionIndex ||
+            previous.selectedTextStart != current.selectedTextStart ||
+            previous.selectedTextEnd != current.selectedTextEnd ||
             previous.fontSize != current.fontSize ||
             previous.commentaryDisplayProfile !=
                 current.commentaryDisplayProfile ||
@@ -65,8 +70,15 @@ class SelectedLineLinksView extends StatelessWidget {
         // בפתיחה ה-builder רץ עם המצב האחרון שעבר את buildWhen, שאולי התיישן.
         final latest = context.read<TextBookBloc>().state;
         final state = latest is TextBookLoaded ? latest : built;
+        final links = referenceLinksOf(state);
         return LinksListView(
-          links: referenceLinksOf(state),
+          links: links,
+          preferredLinks: linksAnchoredAt(
+            links,
+            lineIndex: state.selectedTextSectionIndex,
+            start: state.selectedTextStart,
+            end: state.selectedTextEnd,
+          ),
           chipSourceLinks: state.links,
           openBookTitle: state.book.title,
           selectedLinkTypes: state.selectedLinkTypes,

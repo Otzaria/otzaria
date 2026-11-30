@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:otzaria/book_common/utils/link_anchor_regions.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/links.dart';
 import 'package:otzaria/models/link_types.dart';
@@ -436,7 +437,9 @@ class CommentaryService {
     final titleCompare = titleA.compareTo(titleB);
     if (titleCompare != 0) return titleCompare;
 
-    // באותו ספר - שמירת סדר הקטעים
+    // באותו ספר - ציטוט מעוגן (למשל סעיף) לפני הפניה כללית, ואז סדר הקטעים
+    final rangeA = rangeAnchorSpans(a).isNotEmpty;
+    if (rangeA != rangeAnchorSpans(b).isNotEmpty) return rangeA ? -1 : 1;
     return a.index2.compareTo(b.index2);
   }
 
