@@ -282,6 +282,7 @@ class TextBook extends Book {
   TextBook copyWith({
     int? id,
     String? title,
+    int? categoryId,
     String? heCategories,
     String? author,
     String? heEra,
@@ -291,7 +292,9 @@ class TextBook extends Book {
     return TextBook(
       id: id ?? this.id,
       title: title ?? this.title,
-      category: category,
+      category: categoryId != null && categoryId != this.categoryId
+          ? null
+          : category,
       author: author ?? this.author,
       authorNames: author == null ? _authorNames : null,
       heCategories: heCategories ?? this.heCategories,
@@ -309,7 +312,7 @@ class TextBook extends Book {
       filePath: filePath,
       fileType: fileType,
       categoryPath: categoryPath,
-      categoryId: categoryId,
+      categoryId: categoryId ?? this.categoryId,
       extraTitles: extraTitles,
       source: source,
       externalLibraryId: externalLibraryId,

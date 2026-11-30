@@ -162,7 +162,7 @@ class _BookmarkViewState extends State<BookmarkView> {
     double? screenWidth,
   ) {
     final tab = tabFromBookmark(bookmark, screenWidth: screenWidth);
-    if (tab is TextBookTab) tab.highlightLineWhenVisible(bookmark.index);
+    if (tab is TextBookTab) tab.highlightLineWhenVisible(tab.index);
     return tab;
   }
 

@@ -1,4 +1,5 @@
 import 'package:otzaria/models/books.dart';
+import 'package:otzaria/data/repository/peri_megadim_location_registry.dart';
 import 'package:otzaria/bookmarks/utils/search_history_key.dart';
 import 'package:otzaria/bookmarks/utils/reading_history_key.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
@@ -108,6 +109,19 @@ class Bookmark {
   /// מחסניות החזרה/קדימה של הקורא; נשמרות ברשומת היסטוריה בלבד.
   final Map<String, dynamic>? navigationHistory;
 
+  /// Keeps the original cross-part locations for a verified catalog rollback.
+  final Map<String, dynamic>? bookSplitRecovery;
+
+  /// Also resolves an in-memory bookmark created before a live catalog change.
+  Bookmark get forCurrentCatalog {
+    final original = toJson();
+    final updated = PeriMegadimLocationRegistry.current.normalize(
+      original,
+      indexKey: 'index',
+    );
+    return identical(original, updated) ? this : Bookmark.fromJson(updated);
+  }
+
   /// הגדרות השאילתה לשחזור, כולל רשומות שנשמרו לפני שמירת המפה המלאה.
   SearchConfiguration get restoredSearchConfiguration {
     final config = searchConfiguration;
@@ -180,6 +194,7 @@ class Bookmark {
     this.readingAnchor,
     this.historySlot,
     this.navigationHistory,
+    this.bookSplitRecovery,
   }) : searchConfiguration = searchConfiguration == null
            ? null
            : (Map.of(searchConfiguration)
@@ -224,10 +239,15 @@ class Bookmark {
       readingAnchor: readingAnchor,
       historySlot: historySlot ?? this.historySlot,
       navigationHistory: navigationHistory ?? this.navigationHistory,
+      bookSplitRecovery: bookSplitRecovery,
     );
   }
 
   factory Bookmark.fromJson(Map<String, dynamic> json) {
+    json = PeriMegadimLocationRegistry.current.normalize(
+      json,
+      indexKey: 'index',
+    );
     final rawCommentators = json['commentatorsToShow'] as List<dynamic>?;
     return Bookmark(
       ref: json['ref'] as String,
@@ -315,6 +335,9 @@ class Bookmark {
       navigationHistory: json['navigationHistory'] is Map
           ? castMap(json['navigationHistory'])
           : null,
+      bookSplitRecovery: json[periMegadimRecoveryKey] is Map
+          ? castMap(json[periMegadimRecoveryKey])
+          : null,
     );
   }
 
@@ -372,6 +395,7 @@ class Bookmark {
       'createdAt': createdAt?.toIso8601String(),
       'historySlot': ?historySlot,
       'navigationHistory': ?navigationHistory,
+      periMegadimRecoveryKey: ?bookSplitRecovery,
     };
   }
 }

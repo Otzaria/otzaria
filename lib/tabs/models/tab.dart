@@ -76,6 +76,8 @@ abstract class OpenedTab {
     ExternalBookMatches? externalMatches,
     int? linkSelectedLine,
     String? markerReference,
+    Object? navigationHistory,
+    Map<String, dynamic>? bookSplitRecovery,
   }) {
     if (book is PdfBook) {
       return PdfBookTab(
@@ -113,6 +115,8 @@ abstract class OpenedTab {
       dedupeKey: dedupeKey,
       linkSelectedLine: linkSelectedLine,
       markerReference: markerReference,
+      navigationHistory: navigationHistory,
+      bookSplitRecovery: bookSplitRecovery,
     );
   }
 
