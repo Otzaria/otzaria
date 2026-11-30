@@ -1,0 +1,97 @@
+{
+  "issue": "https://github.com/Otzaria/otzaria/issues/4991",
+  "ownership": {
+    "assignee": "yom-chadash",
+    "claimedBy": "worker_a",
+    "claimedAt": "2026-11-30T00:08:28Z"
+  },
+  "generator": {
+    "repository": "Otzaria/SeforimLibrary",
+    "base": "5e1945856c573989fecde0838367214ef699d98e",
+    "branch": "codex/wip-4991-peri-megadim-split",
+    "wipCommit": "0a908f35586aa40f2d0f220bbea16b05f11e90bd",
+    "state": "unwired helper only; not compiled, executed or peer-reviewed; no PR"
+  },
+  "source": {
+    "title": "Peri Megadim on Orach Chayim",
+    "heTitle": "פרי מגדים על אורח חיים",
+    "schema": {
+      "url": "https://storage.googleapis.com/sefaria-export/schemas/Peri_Megadim_on_Orach_Chayim.json",
+      "sha256": "575e6bd9fb494daa4a397c5c4805c02b97395b142bd7c7dd23ca433e002745e3",
+      "bytes": 12510
+    },
+    "text": {
+      "url": "https://storage.googleapis.com/sefaria-export/json/Halakhah/Shulchan%20Arukh/Peri%20Megadim%20on%20Orach%20Chayim/Hebrew/merged.json",
+      "sha256": "81906f1c7fe0c451d9f4f4bb90e55ba9a3de65fd0d1e4694dfe59fabe7f93df3",
+      "bytes": 9976020,
+      "edition": "Warsaw, 1877"
+    },
+    "sections": [
+      {
+        "en": "Author's Introduction",
+        "he": "הקדמת המחבר",
+        "nonemptySegments": 24
+      },
+      {
+        "en": "Letters",
+        "he": "אגרות",
+        "nonemptySegments": 76
+      },
+      {
+        "en": "General Introduction",
+        "he": "פתיחה כוללת",
+        "nonemptySegments": 589
+      },
+      {
+        "en": "Guidance on Addressing Halakhic Queries",
+        "he": "סדר והנהגת הנשאל עם השואל",
+        "nonemptySegments": 143
+      },
+      {
+        "en": "Principles in Shulchan Arukh",
+        "he": "כללים בשולחן ערוך",
+        "nonemptySegments": 42
+      },
+      {
+        "en": "Mishbezot Zahav",
+        "he": "משבצות זהב",
+        "nonemptySegments": 4284
+      },
+      {
+        "en": "Eshel Avraham",
+        "he": "אשל אברהם",
+        "nonemptySegments": 7123
+      }
+    ],
+    "alternateStructures": null,
+    "qualification": "Counts are raw nonempty source segments, not generated line counts; generated headings change the latter. Real full link export has not been downloaded or validated."
+  },
+  "contract": {
+    "retained": "Original book ID, openings and Mishbezot indices; displayed as פרי מגדים משבצות זהב על אורח חיים.",
+    "moved": "Final contiguous Eshel suffix gets a stable new book ID and dense local indices. Existing line/TOC/link identities and text remain unchanged.",
+    "allocation": "Import complete original payload first on every build; apply JDBC ownership changes after persistence and before allocator snapshot.",
+    "metadataKey": "otzaria.book_split.peri_megadim_oc.v1",
+    "metadata": "Versioned schema_meta maps exact original source/bookId/title and original ranges to both destinations.",
+    "guards": [
+      "exact Sefaria book and reviewed seven-node TOC order",
+      "dense original indices",
+      "Eshel is final contiguous suffix",
+      "no unmapped alternate TOC or already-built reference index",
+      "reject a link range crossing the partition before any commit",
+      "transaction rollback on validation failure"
+    ],
+    "pending": [
+      "wire production GenerateSefariaSqlite",
+      "real importer/SQLite fixture for both directions, range coverage, anchors, versions, metadata and repeated builds",
+      "app cold-start and live DB-replacement registry + saved book/index/anchor/history restoration",
+      "coordinated metadata rows and release dependency",
+      "local/CI execution and peer reviews"
+    ]
+  },
+  "overlap": {
+    "capturedAt": "2026-11-30T00:43:34Z",
+    "source": "root inspected all four Seforim PRs #169/#168/#105/#100",
+    "result": "No overlap in GenerateSefariaSqlite.kt or the new SefariaPeriMegadimSplit/Tests filenames",
+    "limit": "File-level only; no merge-tree or runtime claim"
+  }
+}
