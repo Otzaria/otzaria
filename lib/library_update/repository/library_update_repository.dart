@@ -303,7 +303,7 @@ class LibraryUpdateRepository implements LibraryUpdateService {
   }
 
   /// גודל הקובץ, או null כשהוא חסר/ריק — ה-planner מתעלם מגודל לא ידוע.
-  /// אסינכרוני: בדיסק עמוס stat סינכרוני תקע את הממשק לשניות (#6396).
+  /// אסינכרוני: stat סינכרוני כאן תוקע את הממשק לשניות בדיסק עמוס (#6396).
   static Future<int?> _fileSizeOrNull(String path) async {
     try {
       final size = await File(path).length();

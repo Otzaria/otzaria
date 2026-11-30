@@ -240,10 +240,12 @@ class AppWindowListener extends WindowListener {
 
   Future<void> _closeWritableDatabases() async {
     await PersonalNotesDatabase.instance.close();
-    await PluginSystemDatabase.instance.close();
     UserStateDatabase.instance.close();
-    // אחרון: ממתין לכתיבות המטמון ברקע, ו-timeout שלו לא ידלג על השאר.
-    await CacheDatabaseHolder.instance.close();
+    // אחרונים ובמקביל: שניהם ממתינים לעבודה ברקע, ו-timeout לא ידלג על השאר.
+    await Future.wait([
+      PluginSystemDatabase.instance.close(),
+      CacheDatabaseHolder.instance.close(),
+    ]);
   }
 
   Future<void> _armForceExitWatchdog() async {

@@ -1562,14 +1562,16 @@ class PluginSystemDatabase {
       }
     }
     final db = _database;
-    final dbPath = _dbPath;
     _database = null;
     _installedPlugins = null;
-    if (db == null) return;
-    if (dbPath == null) return closeWithCheckpoint(db);
+    if (db == null) {
+      // קריאה שנייה מחכה לסגירה שכבר רצה, כדי שהקובץ ישוחרר כשהיא חוזרת.
+      if (_closingInBackground case final closing?) await closing;
+      return;
+    }
     final closing = _closingInBackground = closeWithCheckpointInBackground(
       db,
-      dbPath,
+      _dbPath!,
     );
     try {
       await closing;
