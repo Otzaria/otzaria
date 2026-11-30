@@ -796,6 +796,98 @@ class DriverFailureDiagnostics(unittest.TestCase):
             self.assertEqual(json.loads(stderr.getvalue()[len(prefix):]), result)
             self.assertNotIn("\n::error::", stderr.getvalue())
 
+    def test_missing_bundle_preserves_xcode_views_of_the_booted_owned_simulator(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            receipt = self.receipt()
+            outputs = [b"[]\n", b'Available destinations for the "Runner" scheme:\n'
+                       b'{ platform:iOS Simulator, id:placeholder, name:Any iOS Simulator Device }\n']
+            calls = []
+
+            def native(arguments, **kwargs):
+                self.assertEqual(kwargs["timeout"], 15)
+                self.assertIs(kwargs["stderr"], subprocess.STDOUT)
+                self.assertFalse(kwargs["check"])
+                calls.append(arguments)
+                os.write(kwargs["stdout"].fileno(), outputs[len(calls) - 1])
+                return subprocess.CompletedProcess(arguments, 0)
+
+            with patch.object(runner, "simctl", return_value=self.devices(receipt)) as simctl, \
+                    patch.object(Path, "glob", return_value=iter([])), \
+                    patch.object(runner.subprocess, "run", side_effect=native), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                runner.preserve_driver_failure(root, receipt)
+            simctl.assert_called_once_with("list", "-j", "devices", timeout=15)
+            self.assertEqual(calls, [
+                ["xcrun", "xcdevice", "list", "--timeout", "5"],
+                ["xcrun", "xcodebuild", "-workspace", "ios/Runner.xcworkspace", "-scheme", "Runner",
+                 "-configuration", "Debug", "-sdk", "iphonesimulator", "-showdestinations",
+                 "-clonedSourcePackagesDirPath", "build/ios/SourcePackages",
+                 "-disableAutomaticPackageResolution", "-skipPackageUpdates"],
+            ])
+            result = json.loads((root / "driver-native-failure.json").read_text())
+            self.assertEqual(result["udid"], UDID)
+            self.assertEqual(result["state"], "Booted")
+            self.assertEqual(result["builtBundleCount"], 0)
+            self.assertNotIn("collectionError", result)
+            self.assertNotIn("bundleIdentifier", result)
+            self.assertEqual([record["path"] for record in result["commands"]],
+                             ["xcode-devices.log", "xcode-destinations.log"])
+            for record, expected in zip(result["commands"], outputs):
+                self.assertEqual((root / record["path"]).read_bytes(), expected)
+                self.assertEqual(record["tail"], expected.decode())
+                self.assertEqual(record["exitCode"], 0)
+
+    def test_missing_bundle_diagnostic_timeout_keeps_driver_failure_and_cleanup(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "evidence"
+            receipt = self.receipt()
+            calls = []
+
+            def unavailable(arguments, **kwargs):
+                calls.append(arguments)
+                os.write(kwargs["stdout"].fileno(), b"partial destination output")
+                if arguments[1] == "xcdevice":
+                    return subprocess.CompletedProcess(arguments, 37)
+                raise subprocess.TimeoutExpired(arguments, 15)
+
+            with patch.object(runner, "command", return_value=COMMIT), \
+                    patch.object(runner, "create_simulator", return_value=receipt), \
+                    patch.object(runner, "boot_simulator"), \
+                    patch.object(runner, "run_driver", return_value=1) as driver, \
+                    patch.object(runner, "simctl", return_value=self.devices(receipt)), \
+                    patch.object(Path, "glob", return_value=iter([])), \
+                    patch.object(runner.subprocess, "run", side_effect=unavailable), \
+                    patch.object(runner, "collect_and_validate") as collect, \
+                    patch.object(runner, "preserve_partial_output") as preserve, \
+                    patch.object(runner, "cleanup_simulator") as cleanup, \
+                    contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaisesRegex(ValueError, r"driver failed.*exit=1.*run.log"):
+                    runner.run(root, COMMIT)
+            driver.assert_called_once()
+            collect.assert_not_called()
+            preserve.assert_called_once()
+            cleanup.assert_called_once_with(receipt)
+            self.assertEqual(len(calls), 2)
+            result = json.loads((root / "driver-native-failure.json").read_text())
+            self.assertEqual(result["commands"][0]["exitCode"], 37)
+            self.assertIs(result["commands"][1]["timedOut"], True)
+            self.assertEqual(result["commands"][1]["tail"], "partial destination output")
+            self.assertFalse((root / "verified-result.json").exists())
+
+    def test_ambiguous_built_bundles_still_prevent_native_collection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            receipt = self.receipt()
+            with patch.object(runner, "simctl", return_value=self.devices(receipt)), \
+                    patch.object(Path, "glob", return_value=iter([root / "A.app", root / "B.app"])), \
+                    patch.object(runner, "failure_diagnostic_command") as commands, \
+                    contextlib.redirect_stderr(io.StringIO()):
+                runner.preserve_driver_failure(root, receipt)
+            commands.assert_not_called()
+            result = json.loads((root / "driver-native-failure.json").read_text())
+            self.assertIn("Expected one built iOS Simulator app", result["collectionError"])
+
     def test_changed_device_identity_prevents_native_collection(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
