@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-30 00:21:45 UTC",
+  "as_of": "2026-11-30 01:01:07 UTC",
   "rows": [
     {
       "number": 6348,
@@ -3756,7 +3756,7 @@
     {
       "number": 6359,
       "title": "קורא: הצעת קישור חדש דרך הדיווח הקיים (#4250)",
-      "head": "2d44cdb94cfb2c8d4a5b71ecfcbe43248bcf5504",
+      "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -3799,7 +3799,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 22:48:17 UTC"
+      "checked_at": "2026-11-30 01:01:07 UTC"
     },
     {
       "number": 6360,
@@ -3942,7 +3942,7 @@
     {
       "number": 6368,
       "title": "תצוגת טקסט: מעבר מפורש להגדרות לכל הספרים (#6033)",
-      "head": "93f151452c85f7fe17606036d6aa6a0e39b885d2",
+      "head": "82c34e0318670e81d582ebc6b452c8a5e7596950",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -3980,7 +3980,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-30 00:21:45 UTC"
+      "checked_at": "2026-11-30 01:01:07 UTC"
     },
     {
       "number": 6369,
@@ -4220,7 +4220,7 @@
     {
       "number": 6370,
       "title": "כרטיסיות: תמונה ממוזערת בריחוף עכבר (#6162, סעיף 2)",
-      "head": "b3c9397c8dd288c3ce2a100dc9a7c149fc08171d",
+      "head": "8e1fe668269131a47ce757f042de58aeb6d5efbf",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -4238,8 +4238,10 @@
         "test/installer/download_assistant_macos_workflow_test.dart",
         "test/installer/installer_scripts_test.dart",
         "test/installer/release_packaging_test.dart",
+        "test/navigation/custom_title_bar_test.dart",
         "test/navigation/main_window_attached_book_reveal_test.dart",
         "test/navigation/reading_tab_strip_thumbnail_test.dart",
+        "test/navigation/reading_tabs_side_panel_test.dart",
         "test/navigation/tab_thumbnail_tooltip_test.dart",
         "test/plugins/bridge/plugin_semantic_bridge_test.dart",
         "test/plugins/storage/plugin_system_database_groups_test.dart",
@@ -4260,12 +4262,12 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-29 23:50 UTC"
+      "checked_at": "2026-11-30 00:50:19 UTC"
     },
     {
       "number": 6371,
       "title": "ספרייה: תצוגת ארון ספרים לבחירה (#4449)",
-      "head": "96ca9a75397892450dccd40a00d3633b84f9a29e",
+      "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "files": [
         "docs/plugin-sdk/spec.json",
@@ -4309,7 +4311,7 @@
         "tool/signing/tests/test_rpm_verification_status.py",
         "tool/signing/tests/test_workflow_wiring.py"
       ],
-      "checked_at": "2026-11-30 00:21:45 UTC"
+      "checked_at": "2026-11-30 01:01:07 UTC"
     }
   ],
   "errors": [],
