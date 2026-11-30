@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-30 01:31:51 UTC",
+  "as_of_utc": "2026-11-30 01:34:41 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -9895,6 +9895,22 @@
         "native_updater_skips": 2,
         "source": "WorkerC completecurrent-headlogs",
         "limit": "Distinctfromhistorical8ebcevidenceandunrelatedsemanticretry"
+      },
+      "ready_gate": {
+        "type": "Explicit project dependency and release sequencing before Ready",
+        "source_url": "https://github.com/Otzaria/otzaria/pull/6361#issuecomment-7264522769",
+        "root_verified_at": "2026-11-30 01:32 UTC",
+        "ci": "All 13 latest workflows passed; actual iOS job141550089955 and macOS job141550089938 passed",
+        "dependency": "otzaria-library#1821 remains open, Ready, unmerged",
+        "release_order": "Compatible application must be available before or together with renamed catalog",
+        "action": "Keep Draft according to explicit comment until dependency is completed; do not merge either PR."
+      },
+      "actual_apple_latest": {
+        "head": "850d547d2854160daeffd18b5d1978355a38610c",
+        "ios": 141550089955,
+        "macos": 141550089938,
+        "conclusion": "success",
+        "source": "Worker C read actual jobs"
       }
     },
     {
@@ -10300,6 +10316,25 @@
         },
         "source": "WorkerCcompleteCIlogs",
         "native_limit": "WindowsFlutterwidgettests; nohardwaretouchorWordmanualclaim"
+      },
+      "external_native_retry": {
+        "head": "8e1fe668269131a47ce757f042de58aeb6d5efbf",
+        "run": 46330918674,
+        "attempt": 2,
+        "created_at": "2026-11-30T01:25:15Z",
+        "actor": "yom-chadash",
+        "triggering_actor": "yom-chadash",
+        "initiated_by_team": false,
+        "attribution_limit": "Same-account actor cannot identify external initiator or their reason.",
+        "first_attempt": {
+          "ios_job": 141560507533,
+          "phase": "Before install/driver",
+          "error": "xcrun simctl list -j runtimes exceeded 120 seconds",
+          "pdf_contracts_passed": 97,
+          "macos_job": 141560507604,
+          "macos_conclusion": "success"
+        },
+        "limit": "Not first-pass Apple; no feature regression proven."
       }
     },
     {
@@ -17957,54 +17992,49 @@
       ]
     },
     "worker_b_next_candidates": {
-      "after": [
-        4250
-      ],
-      "as_of": "2026-11-29 20:05 UTC",
+      "as_of": "2026-11-30 01:32:38 UTC",
+      "after": 4165,
       "candidates": [
         {
-          "issue": 6033,
-          "scope": "Explicit global setting action while preserving per-tab local contract"
+          "issue": 3195,
+          "state": "open",
+          "assignees": []
         },
         {
-          "issue": 4901,
-          "scope": "Verified linker attribution defect; refresh coverage after Linker17 merge and preserve acronym guard/directional source identity"
-        },
+          "issue": 4451,
+          "state": "open",
+          "assignees": []
+        }
+      ],
+      "excluded": [
         {
           "issue": 6046,
-          "scope": "Legacy asset migration only after verified manifest evidence"
+          "reason": "Assigned Y-PLONI externally"
+        },
+        {
+          "issue": 3433,
+          "reason": "Same-account assignment at18:32; team ownership not yet verified"
         }
-      ],
-      "preflight": "All3 open/unassigned/no open PR reference at20:05;6046 still needs exact asset evidence"
+      ]
     },
     "worker_c_next_candidates": {
-      "after": [
-        6308
-      ],
-      "as_of": "2026-11-29 20:41:17 UTC",
+      "as_of": "2026-11-30 01:32:38 UTC",
+      "after": 3577,
       "candidates": [
         {
-          "issue": 5950,
-          "scope": "Maharam Lublin name correction with backward-compatible application alias",
-          "ownership": "Open/unassigned at worker C fresh check"
-        },
-        {
-          "issue": 6029,
-          "scope": "Verified directional provenance for references, preserving rejection of6214 title heuristic",
-          "ownership": "Open/assigned to us; no open numeric PR reference"
-        },
-        {
-          "issue": 6162,
-          "subscope": 2,
-          "scope": "Tab hover preview with image ownership and bounded cache",
-          "ownership": "Open/assigned to us;6251 covers3/7 and6304 covers8"
+          "issue": 2737,
+          "state": "open",
+          "assignees": []
         }
       ],
-      "preflight_limit": "Fresh numeric-reference and ownership checks complement prior research; final semantic/file overlap preflight remains",
-      "fallbacks": [
+      "excluded": [
         {
-          "issue": 3577,
-          "scope": "Explicit optional copy compatibility preference; original source preserved and original Word issue not claimed reproduced"
+          "issue": 4450,
+          "reason": "Assigned Y-PLONI externally"
+        },
+        {
+          "issue": 4928,
+          "reason": "Covered external SeforimLibrary169"
         }
       ]
     },
@@ -18291,7 +18321,7 @@
       "scope": "PriMegadimsplit with preservedbook/line/linkidentity",
       "status": "Generator connected after DB save; coordinated app identity/history migration in progress. No PR yet.",
       "helper_repo": "Otzaria/SeforimLibrary",
-      "helper_commit": "1cc393674ad90ee777969a15ef802621829db586",
+      "helper_commit": "20f9f96593a232f4938b751c6212790419194c1f",
       "branch": "codex/wip-4991-peri-megadim-split",
       "plan_url": "https://github.com/Otzaria/otzaria/blob/codex/evidence-worker-a-recovery-20261129-095232/docs/issue-evidence/batch-20261129/worker-a-4991-plan.json",
       "plan_commit_prefix": "e5664c80",
@@ -18299,13 +18329,13 @@
       "acceptance": "Denseindexes,movedandretainedlegacybookId/index, stablelineIDs, bothlinkdirections andeditions",
       "history_contract": "Versionedcatalog-boundbefore/afterbackup preservesanchors; post-splitnewreadingpositionreverse-mappedusingliveoffset, notoverwrittenbystalesnapshot; untouchedhistorymayrestorefrombefore; retainedbackupwhenunmatched",
       "identity_validation": "Hashes oforiginalandbothpartlineIDsequences;boundedread foronebook, notfullcatalog/textscan",
-      "review": "B/C contract and source review pending",
+      "review": "Worker C production/identity-signature review clean; worker B fixtures/cleanup review clean",
       "generator_files": 3,
       "generator_tests": {
-        "prepared": 9,
-        "executed": false,
-        "limit": "JDK 25 and Gradle 9.8 needed; system JDK 21"
-      }
+        "prepared": 10,
+        "executed": false
+      },
+      "app_status": "Registry, TextBookTab factory, Bookmark and existing RefreshCatalogTitles migration written locally; SQLite/tab regressions and source review pending"
     }
   },
   "ci_audit_method": "Latest workflow_id+event; distinct check-suite+job names. Repository workflows with identical job names are checked independently.",
