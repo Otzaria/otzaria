@@ -1,7 +1,7 @@
 {
   "repo": "Otzaria/Otzaria_Website",
-  "as_of": "2026-11-29 21:43:58 UTC",
-  "full_inventory_as_of": "2026-11-29 21:41:18 UTC",
+  "as_of": "2026-11-30 00:21:45 UTC",
+  "full_inventory_as_of": "2026-11-29 23:50:46 UTC",
   "rows": [
     {
       "number": 335,
@@ -660,6 +660,19 @@
         "src/components/corrections/TextDiff.jsx",
         "src/components/corrections/TextDiff.test.jsx"
       ]
+    },
+    {
+      "number": 336,
+      "title": "משוב חיפוש: שמירת חיווי טווח כותרות בחוזה v1",
+      "head": "06e1046134137b105e0a7ab4e4ee5e6586578899",
+      "baseSha": "8eb2457e7167b712b6c43b4bc8f4f1fb0709359e",
+      "files": [
+        ".github/workflows/search-feedback-order-qa.yml",
+        "docs/SEARCH_FEEDBACK_HEADING_RANGE.md",
+        "src/lib/search-feedback/validation-heading-range.test.mjs",
+        "src/lib/search-feedback/validation.js"
+      ],
+      "checked_at": "2026-11-30 00:21:45 UTC"
     }
   ],
   "errors": []
