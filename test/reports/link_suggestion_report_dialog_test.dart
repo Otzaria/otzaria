@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show SelectedContent;
+import 'package:flutter/rendering.dart'
+    show RenderRepaintBoundary, SelectedContent;
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
@@ -43,6 +46,8 @@ import '../test_helpers/memory_cache_provider.dart';
 import '../test_helpers/stub_personal_notes_bloc.dart';
 import '../test_helpers/stub_settings_bloc.dart';
 import 'reporting_test_pump.dart';
+
+const _visualBoundaryKey = ValueKey('link-suggestion-visual-boundary');
 
 const _sourceTitle = 'ספר מקור להצעת קישור';
 const _sourceLine = '<b>ראה</b> &lt;שם&gt; [א, ב] &amp; ג';
@@ -89,6 +94,7 @@ class _Harness {
     this.language = 'he',
     this.seed = AppSeedColors.defaultLight,
     this.brightness = Brightness.light,
+    this.renderEvidence = false,
   }) : settings = StubSettingsBloc(
          SettingsState.initial().copyWith(
            settingsLanguageCode: language,
@@ -100,6 +106,7 @@ class _Harness {
   final String language;
   final Color seed;
   final Brightness brightness;
+  final bool renderEvidence;
   final StubSettingsBloc settings;
   final notes = StubPersonalNotesBloc();
   final pendingReports = <Future<void>>[];
@@ -115,29 +122,47 @@ class _Harness {
         language,
       ),
     );
-    await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider<SettingsBloc>.value(value: settings),
-          BlocProvider<PersonalNotesBloc>.value(value: notes),
-        ],
-        child: MaterialApp(
-          navigatorKey: navigatorKey,
-          theme: AppThemeData.light(
-            AppThemeData.createColorScheme(seed, brightness),
-            compactMenuMode: false,
-            variant: AppThemeVariant.ofSeed(seed),
-          ),
-          home: Scaffold(
-            body: Builder(
-              builder: (value) {
-                context = value;
-                return content ?? const SizedBox.expand();
-              },
-            ),
+    final baseTheme = AppThemeData.light(
+      AppThemeData.createColorScheme(seed, brightness),
+      compactMenuMode: false,
+      variant: AppThemeVariant.ofSeed(seed),
+    );
+    final app = MultiBlocProvider(
+      providers: [
+        BlocProvider<SettingsBloc>.value(value: settings),
+        BlocProvider<PersonalNotesBloc>.value(value: notes),
+      ],
+      child: MaterialApp(
+        navigatorKey: navigatorKey,
+        debugShowCheckedModeBanner: !renderEvidence,
+        // Match the existing reporting visual QA font environment. The host
+        // widget runner has no platform Hebrew font available for UI fallback.
+        theme: renderEvidence
+            ? baseTheme.copyWith(
+                textTheme: baseTheme.textTheme.apply(
+                  fontFamily: 'Roboto',
+                  fontFamilyFallback: const ['Rubik'],
+                ),
+                primaryTextTheme: baseTheme.primaryTextTheme.apply(
+                  fontFamily: 'Roboto',
+                  fontFamilyFallback: const ['Rubik'],
+                ),
+              )
+            : baseTheme,
+        home: Scaffold(
+          body: Builder(
+            builder: (value) {
+              context = value;
+              return content ?? const SizedBox.expand();
+            },
           ),
         ),
       ),
+    );
+    await tester.pumpWidget(
+      renderEvidence
+          ? RepaintBoundary(key: _visualBoundaryKey, child: app)
+          : app,
     );
   }
 
@@ -149,27 +174,46 @@ class _Harness {
         fontSize: 20,
       ),
     );
-    await waitForReportDialog(
+    await waitForReportDialog(tester, dialog: find.byType(TabbedReportDialog));
+    return tester.widget<TabbedReportDialog>(find.byType(TabbedReportDialog));
+  }
+
+  Future<TabbedReportDialog> openOrdinary() async {
+    pendingReports.add(
+      ErrorReportHelper.showErrorReportDialog(
+        context: context,
+        selectedText: _plainLine,
+        state: null,
+        fontSize: 20,
+        bookTitle: _sourceTitle,
+        savedSelectedIndex: 1,
+        reportContent: _lines,
+        reportBook: _book(),
+      ),
+    );
+    await waitForReportDialog(tester, dialog: find.byType(TabbedReportDialog));
+    return tester.widget<TabbedReportDialog>(find.byType(TabbedReportDialog));
+  }
+
+  Future<void> dismissEmpty() async {
+    Navigator.of(tester.element(find.byType(TabbedReportDialog))).pop();
+    await finishReportDialog(
       tester,
       dialog: find.byType(TabbedReportDialog),
+      reporting: pendingReports.last,
     );
-    return tester.widget<TabbedReportDialog>(find.byType(TabbedReportDialog));
+    await tester.pumpAndSettle();
+    expect(find.byType(TabbedReportDialog), findsNothing);
   }
 
   Future<TabbedReportDialog> resume(ReportDraftRecord record) async {
     pendingReports.add(ErrorReportHelper.resumeDraft(context, record));
-    await waitForReportDialog(
-      tester,
-      dialog: find.byType(TabbedReportDialog),
-    );
+    await waitForReportDialog(tester, dialog: find.byType(TabbedReportDialog));
     return tester.widget<TabbedReportDialog>(find.byType(TabbedReportDialog));
   }
 
   Future<TabbedReportDialog> observeMenuReport() async {
-    await waitForReportDialog(
-      tester,
-      dialog: find.byType(TabbedReportDialog),
-    );
+    await waitForReportDialog(tester, dialog: find.byType(TabbedReportDialog));
     final dialog = tester.widget<TabbedReportDialog>(
       find.byType(TabbedReportDialog),
     );
@@ -242,6 +286,89 @@ class _Harness {
   }
 }
 
+Future<void> _loadVisualFonts() async {
+  final manifest =
+      jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
+  for (final entry in manifest.cast<Map<String, dynamic>>()) {
+    final family = entry['family'] as String;
+    if (family == 'Rubik' ||
+        family == 'FrankRuhlCLM' ||
+        family.contains('FluentSystemIcons') ||
+        family.contains('OtzariaIcons')) {
+      final loader = FontLoader(family);
+      for (final font in (entry['fonts'] as List).cast<Map>()) {
+        loader.addFont(rootBundle.load(font['asset'] as String));
+      }
+      await loader.load();
+    }
+  }
+  final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+  final sdkFonts = flutterRoot == null
+      ? path.normalize(
+          path.join(
+            path.dirname(Platform.resolvedExecutable),
+            '..',
+            '..',
+            'material_fonts',
+          ),
+        )
+      : path.join(flutterRoot, 'bin', 'cache', 'artifacts', 'material_fonts');
+  final roboto = FontLoader('Roboto');
+  for (final name in ['Roboto-Regular.ttf', 'Roboto-Bold.ttf']) {
+    roboto.addFont(
+      File('$sdkFonts/$name').readAsBytes().then(ByteData.sublistView),
+    );
+  }
+  await roboto.load();
+  final material = FontLoader('MaterialIcons')
+    ..addFont(
+      File('$sdkFonts/MaterialIcons-Regular.otf')
+          .readAsBytes()
+          .then(ByteData.sublistView),
+    );
+  await material.load();
+}
+
+Future<void> _captureVisual(WidgetTester tester, String name) async {
+  await tester.pumpAndSettle();
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(_visualBoundaryKey),
+  );
+  await tester.runAsync(() async {
+    final image = await boundary.toImage(pixelRatio: 1);
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      expect(data, isNotNull);
+      final png = data!.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+      // Fixture-only evidence; the existing Reporting QA job uploads this path.
+      final output = Platform.environment['REPORT_QA_OUTPUT_DIR'];
+      if (output == null) return;
+      expect(png.length, lessThanOrEqualTo(384 * 1024));
+      await Directory(output).create(recursive: true);
+      await File(path.join(output, '$name.png')).writeAsBytes(png);
+      await File(path.join(output, '$name.json')).writeAsString(
+        jsonEncode({
+          'renderer': 'Flutter widget test',
+          'commit': Platform.environment['REPORT_QA_COMMIT'],
+          'scene': name,
+          'width': image.width,
+          'height': image.height,
+          'pixelRatio': 1,
+          'nativeManualRun': false,
+          'baseline': 'Existing ordinary report flow on the same commit',
+          'uiFont': 'Roboto with Rubik fallback, as in reporting_visual_qa',
+        }),
+      );
+    } finally {
+      image.dispose();
+    }
+  });
+  expect(tester.takeException(), isNull);
+}
+
 Future<String> _seedLibrary(Directory directory) async {
   final dbPath = path.join(directory.path, 'seforim.db');
   final database = MyDatabase.withPath(dbPath);
@@ -253,10 +380,10 @@ Future<String> _seedLibrary(Directory directory) async {
     );
     // tocText is normalized across books; entries retain their own source lines.
     for (var i = 1; i <= 2; i++) {
-      db.execute(
-        'INSERT INTO tocText (id, text) VALUES (?, ?)',
-        [70 + i, i == 1 ? 'פרק מקור א' : 'פרק מקור ב'],
-      );
+      db.execute('INSERT INTO tocText (id, text) VALUES (?, ?)', [
+        70 + i,
+        i == 1 ? 'פרק מקור א' : 'פרק מקור ב',
+      ]);
     }
     for (final (id, sourceName) in [
       (7, 'אוצריא'),
@@ -356,6 +483,7 @@ void main() {
     String language = 'he',
     Color seed = AppSeedColors.defaultLight,
     Brightness brightness = Brightness.light,
+    bool renderEvidence = false,
   }) {
     testWidgets(name, (tester) async {
       final harness = _Harness(
@@ -363,8 +491,12 @@ void main() {
         language: language,
         seed: seed,
         brightness: brightness,
+        renderEvidence: renderEvidence,
       );
       try {
+        if (renderEvidence) {
+          await tester.runAsync(_loadVisualFonts);
+        }
         await harness.mount();
         await body(tester, harness);
       } finally {
@@ -404,9 +536,7 @@ void main() {
               : 'Suggested link target (required)',
         );
         final buttons = tester
-            .widgetList<ActionButton>(
-              _footerButtons(),
-            )
+            .widgetList<ActionButton>(_footerButtons())
             .toList();
         expect(buttons, hasLength(4));
         expect(buttons[1].onPressed, isNotNull);
@@ -699,6 +829,62 @@ void main() {
         brightness: theme.brightness,
       );
     }
+  }
+  for (final language in ['he', 'en']) {
+    reportTest(
+      'visual evidence compares the ordinary and suggestion flows: $language',
+      (tester, harness) async {
+        tester.view.physicalSize = const Size(1100, 760);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pump();
+
+        final ordinary = await harness.openOrdinary();
+        expect(ordinary.purpose, BookReportPurpose.error);
+        expect(ordinary.bookTitle, _sourceTitle);
+        await _captureVisual(tester, 'link-proposal-$language-existing-report');
+        await harness.dismissEmpty();
+
+        final suggestion = await harness.open(_capture());
+        expect(suggestion.purpose, BookReportPurpose.linkSuggestion);
+        expect(suggestion.bookTitle, _sourceTitle);
+        expect(
+          suggestion.draft!.target['currentRef'],
+          'פרק מקור א — פרק מקור ב',
+        );
+        expect(
+          tester.widget<RtlTextField>(_details()).decoration!.labelText,
+          language == 'he'
+              ? 'יעד הקישור המוצע (חובה)'
+              : 'Suggested link target (required)',
+        );
+        await _captureVisual(
+          tester,
+          'link-proposal-$language-proposed-link',
+        );
+
+        tester.view.physicalSize = const Size(360, 800);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        await tester.pump();
+        await tester.enterText(_details(), 'ספר היעד, סימן ג — הסבר ההצעה');
+        await tester.pumpAndSettle();
+        expect(_footerButtons(), findsNWidgets(4));
+        for (final element in _footerButtons().evaluate()) {
+          final button = find.byWidget(element.widget);
+          expect(button.hitTestable(), findsOneWidget);
+          final bounds = tester.getRect(button);
+          expect(bounds.left, greaterThanOrEqualTo(0));
+          expect(bounds.right, lessThanOrEqualTo(360));
+        }
+        await _captureVisual(
+          tester,
+          'link-proposal-$language-proposed-link-compact',
+        );
+      },
+      language: language,
+      renderEvidence: true,
+    );
   }
 }
 
