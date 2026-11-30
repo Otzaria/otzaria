@@ -1716,6 +1716,8 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'פתח את דף ההורדה': 'Open the download page',
     'פתח את פאנל הגדרות הקריאה: גודל גופן, סוג גופן, ניקוד, ריווח שורות ומצב תצוגה.': 'Open the reading settings panel: font size, font, nikud, line spacing and display mode.',
     'פתח ב-GitHub': 'Open on GitHub',
+    'פתח בחלון חדש': 'Open in new window',
+    'פתח בכרטיסייה חדשה': 'Open in new tab',
     'פתח דיווח #{number}': 'Open issue #{number}',
     'פתח חיפוש טקסט': 'Open text search',
     'פתח טופס דיווח': 'Open Report Form',
