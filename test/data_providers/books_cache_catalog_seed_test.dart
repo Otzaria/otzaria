@@ -205,7 +205,9 @@ void main() {
             () {
               // מנוי הניקוי של sharedOfficialCatalogRows ושני הצרכנים
               // חייבים להצטרף לפני שהקריאה מסתיימת.
-              if (++rowListeners == 3) releaseRead.complete();
+              if (++rowListeners == 3 && !releaseRead.isCompleted) {
+                releaseRead.complete();
+              }
             },
           ),
         );
