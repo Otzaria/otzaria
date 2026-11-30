@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of": "2026-11-30 03:56:17 UTC",
+  "as_of": "2026-11-30 04:03:18 UTC",
   "purpose": "Compact current checkpoint. Full history is in recovery-ledger.json; no missing evidence is implied complete.",
   "root_ledger": {
     "branch": "codex/evidence-recovery-20261129-094923",
@@ -964,9 +964,9 @@
     ]
   },
   "inventory": {
-    "as_of": "2026-11-30 03:30:24 UTC",
+    "as_of": "2026-11-30 04:02:14 UTC",
     "counts": {
-      "Otzaria/otzaria": 123,
+      "Otzaria/otzaria": 124,
       "Otzaria/otzaria-library": 87,
       "Otzaria/Otzaria_Website": 19,
       "Otzaria/SeforimLibrary": 5,
@@ -974,18 +974,8 @@
       "Otzaria/flutter-quill": 1,
       "Otzaria/LinkerToOtzaria": 0
     },
-    "managed_changes": [
-      {
-        "repo": "Otzaria/otzaria",
-        "n": 6378,
-        "oldHead": "b28c59652e9eac812380fce309ac03c95e7da495",
-        "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
-        "oldDraft": true,
-        "draft": true
-      }
-    ],
+    "managed_changes": [],
     "missing": [],
-    "linker_verified_at": "2026-11-30 03:33:11 UTC",
     "errors": []
   },
   "queue": {
@@ -2146,9 +2136,10 @@
     "source_branch": "codex/wip-2737-mishnah-recovery-20261130",
     "exact_catalog_blob_prefix": "49e92ccd",
     "new_implementation_commit_prefix": "9c1a3c0f",
-    "review": "B storage review clean; remaining source inprogress",
-    "latest_wip": "25af88b3d23a22ca0a23c38f3fb48211ea8810ee",
-    "status": "Exact2corefiles restored; new implementation service/provider+2load paths persisted incrementally; UI/regressions inprogress"
+    "review": "B core/loader/provider/UI andpendingdeletefix reviewed; fixing reader state snapshot beforeawait;A19catalogcontrols review",
+    "latest_wip": "ae41c9c035c14b514b68e4f0a7373866090d5c47",
+    "status": "Exact2corefiles restored; new implementation service/provider+2load paths persisted incrementally; UI/regressions inprogress",
+    "current_tests_prepared_unrun": 39
   },
   "additional_ready_6359": {
     "head": "8740d224bc040b208450a1ce86100a08bf205a21",
@@ -2189,7 +2180,14 @@
     "ownership": "Existing team claim remains; no new claim required",
     "duplicate_check": "Fresh openPR search and6311source/body reviewed byB; no equivalentfolder flow",
     "status": "Assigned implementation; source backed remotely incrementally, peer review thenCI",
-    "local_execution_available": false
+    "local_execution_available": false,
+    "head": "33a130f37642299cf086c3b4c9b1d2225eaf7d1a",
+    "branch": "codex/6158-folder-location-recovery",
+    "implementation": "Folder relocation core,before/after journal,UIconnection,8translations persisted",
+    "tests_prepared": 39,
+    "tests_executed": false,
+    "review": "A repository clean after hiddenDBfilterfix; A UI and C journal/fixtures inprogress",
+    "remaining": "UI tests,closepeerreviews,freshownership/overlaps beforeDraft"
   },
   "validation6378": {
     "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
@@ -2216,5 +2214,14 @@
     "step": "Check shared catalog fixture formatting",
     "classification": "Actual format enforcement found required changes; Analyze skipped",
     "resolution": "Worker A applying formatter-emitted diff; current gate already prints diff, no weakening/newgate needed"
+  },
+  "changed_dart_formatter": {
+    "status": "Worker A preparing isolated support change ondev678; notpublished/currently unvalidated",
+    "scope": "Format only changed PR Dartfiles, useeventbaseSHA,NUL-safe gitdiff andexisting vendorexclusions; no permissions/jobs/timeouts changed",
+    "review": "B/C required before publishing",
+    "consumers": [
+      6378,
+      6381
+    ]
   }
 }
