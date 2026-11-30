@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-29 23:52:18 UTC",
+  "recorded_at": "2026-11-30 00:19:14 UTC",
   "status": "6298 Ready after final-head CI; 5272 full-source/ID/link/version regression WIP under review; then functional 5639 option and 4453.",
   "checkout": "/workspace/scratch/dae21e8d5432/worker-a-6027",
   "base": "f8e84f1b50f47a0f28215d63fd014ddf5e413b5c",
@@ -945,6 +945,18 @@
     "currentApple": {
       "run": 46320301575,
       "status": "platform_jobs_queued"
+    },
+    "appleDiagnostics": {
+      "run": 46320301575,
+      "macosJob": 141530999740,
+      "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+      "failure": "pub get before build/tests: public petitparser git clone could not read Username,Device not configured,exit69",
+      "pin": "c5eb8c0349a02142fc7577f784ebdf01a1d1daf8",
+      "verification": "repo public and exact commit accessible through GitHub API; same git URL ls-remote succeeded locally",
+      "workflow": "checkout7.0.1,flutter-action cache:false,no dependency-specific auth override",
+      "iosJob": 141530999743,
+      "iosState": "in_progress at last read",
+      "action": "no source change or rerun"
     }
   },
   "next_investigation": {
@@ -5693,10 +5705,10 @@
   "active_4449": {
     "issue": 4449,
     "branch": "codex/wip-4449-library-bookshelf",
-    "head": "196f91508adc55fcffcce866efc588320e955c82",
+    "head": "96ca9a75397892450dccd40a00d3633b84f9a29e",
     "baseSupport": "f4bdfd8e353acaed169c5227c33b07343750d637",
-    "tree": "0a2e25d9c282dd0d4e0a89ba7e234dd33de9b486",
-    "status": "draft_run_ci_published",
+    "tree": "96e025446745e42c2e660d0f6e57f20e08cf2b06",
+    "status": "draft_ci_running",
     "paths": [
       "lib/library/view/grid_items.dart",
       "lib/library/view/library_browser.dart",
@@ -5744,7 +5756,32 @@
       "mechanicalMergeExecuted": false,
       "coverageSearch": "Fresh org-wide numeric search returned only library#1777 line4449, unrelated to issue4449."
     },
-    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf"
+    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "previousHead": "196f91508adc55fcffcce866efc588320e955c82",
+    "localValidation": {
+      "sdk": "Flutter3.47.9 / Dart3.13.7",
+      "pubGet": "offline --enforce-lockfile passed",
+      "format": "11 feature Dart files,5 changed; exact output committed",
+      "analyze": "flutter analyze --no-pub passed,No issues found,60.8s",
+      "tests": "Not run locally yet; shared native build capacity prioritizesB. No screenshot/manual UI claim.",
+      "directory": "/workspace/scratch/dae21e8d5432/worker-a-live-app",
+      "blobs": {
+        "lib/library/view/grid_items.dart": "a283412ab08f23c49e1197b881d2bfcff002900b",
+        "lib/library/view/library_browser.dart": "e386343e90922bedcd76566f12357d92581b55b6",
+        "test/library/view/library_bookshelf_test.dart": "f27accb6c5d055422e1cd7012615d7ac95c043e5",
+        "test/library/view/library_multi_select_open_test.dart": "6f9c728645a835c73c7de768b35dcfb3b5f6b297",
+        "test/settings/panels/library_settings_panel_test.dart": "35f9e7fc9e65952ed2c99fb969d03035fc383de2"
+      }
+    },
+    "review": "B reviewed all5 local formatter diffs and word-diff: clean, values/callbacks/assertions unchanged",
+    "priorCi": {
+      "qaRun": 46325554841,
+      "qaJob": 141545238574,
+      "reason": "only formatting failed; all5 resulting blob prefixes match local/published formatter",
+      "labelsRun": 46325574810,
+      "labelsJob": 141543452552,
+      "reasonLabels": "bot installation182213465 API rate limit HTTP403 at2026-11-29T23:58:24Z; no blind rerun"
+    }
   },
   "additional_preflight6364": {
     "issue": 6364,
@@ -5776,5 +5813,38 @@
       "finding": "6306 catches SocketException/http.ClientException during release metadata fetch and improves message. It does not modify certificate trust; report stage is unknown, so no solved/duplicate claim."
     },
     "next": "Use the already-requested filtering/provider, root installation state, URL/issuer and Library Download Error block to locate a concrete failing client/stage. No speculative CA fix; issue remains unclaimed."
+  },
+  "preflight_4346": {
+    "issue": "https://github.com/Otzaria/otzaria/issues/4346",
+    "status": "existing_local_provider_full_corpus_coverage_unproven",
+    "providerRepository": "Y-PLONI/HebrewBooksPlugin",
+    "providerHead": "a9e7846312926766775f8a3aea7f7efd31add52d",
+    "verified": "Real external-search provider plus36 request/pagination/snippet tests read statically; localhost8080 search/index service; mixed-host checkbox and PDF opening implemented",
+    "limits": "No installed service/corpus or end-to-end evidence; not a claim to search every online HebrewBooks PDF; no tests executed",
+    "next": "Avoid duplicate provider; verify installed service/index scope for requested all-books scenario"
+  },
+  "preflight_2846": {
+    "issue": "https://github.com/Otzaria/otzaria/issues/2846",
+    "status": "externally_owned_no_duplicate_implementation",
+    "assignee": "yom-chadash",
+    "assignedObservedAt": "2026-11-30T00:06:40Z",
+    "ownership": "root confirmed it did not claim and B/C have no task; treat same-account assignment as external",
+    "coverage": "org-wide open numeric PR search0",
+    "research": "Host accepts.otzplugin; Word plugin7333dc2750f7e320421355e89a3c54f3d2365f55 acceptsdataUrl transfers but rejects foreign grants; generic handlers need scoped host-created grants and actual consumer",
+    "implementation": "none"
+  },
+  "active_4991": {
+    "issue": "https://github.com/Otzaria/otzaria/issues/4991",
+    "status": "claimed_source_and_identity_design",
+    "assignee": "yom-chadash",
+    "claimedAt": "2026-11-30T00:08:28Z",
+    "coverage": "open/unassigned and org-wide open numeric PR search0 before claim",
+    "generatorBase": "5e1945856c573989fecde0838367214ef699d98e",
+    "libraryMetadataBlob": "3bf31ea8a3a9cebc86ae4ef74336f648b7774399",
+    "source": "https://www.sefaria.org/api/v2/raw/index/Peri_Megadim_on_Orach_Chayim",
+    "finding": "5 introductory units plus Mishbezot Zahav and Eshel Avraham; exact structural boundaries confirmed",
+    "identity": "line IDs are allocated per bookId; naive split changes keys and requires migration contract",
+    "next": "Read actual export/import/delta/reader contracts before implementing lossless split",
+    "implementation": "none yet"
   }
 }
