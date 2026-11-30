@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of": "2026-11-30 05:45:30 UTC",
+  "as_of": "2026-11-30 05:59:18 UTC",
   "purpose": "Compact current checkpoint. Full history is in recovery-ledger.json; no missing evidence is implied complete.",
   "root_ledger": {
     "branch": "codex/evidence-recovery-20261129-094923",
@@ -16,9 +16,9 @@
     "closed_without_integration": 4
   },
   "active": {
-    "worker_a": "358 fullCI complete withlocalgate; now narrowpeerreview of existing update-check concurrency fixture for6387",
-    "worker_b": "6388 Ready;6385 completesiOS then remainsDraft fornew explicitphysicalWindows/removabledrive andoverlap gate",
-    "worker_c": "6387/a095 all69featurecases+2busy+QA+formatter+Flutter passed; preparedFindRef blob awaitsAconcurrencydiagnosis beforecombinedhead"
+    "worker_a": "All repairs and narrow updatepriority fixture review complete; awaiting integratedCI",
+    "worker_b": "6388 Ready;6385 allCIpassed andexplicitphysicalgate retained; review complete",
+    "worker_c": "6387/377d fullcurrentCI pending;23feature+31support,69featurecases unchanged"
   },
   "drafts": [
     {
@@ -227,7 +227,7 @@
     {
       "repo": "Otzaria/otzaria",
       "number": 6387,
-      "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+      "head": "377d832bc2c94da0db89c20c023a617117478b65",
       "url": "https://github.com/Otzaria/otzaria/pull/6387",
       "gate": [
         "Current-head first CI and actual69cases; QA verification"
@@ -342,10 +342,10 @@
     }
   },
   "next": [
-    "Complete6385iOS then retainDraft undercomment7269807928",
-    "Finish narrowconcurrency diagnosis, combineprovenfixture fixes in6387 andverifyfullfinalCI",
-    "Preserve sevenexplicit review/validation holds, including6385physicalgate",
-    "Final liveaudit beforehandoff"
+    "Verify6387/377d full currentCI, actual69feature+6update+30FindRef+2busy cases andformatter",
+    "Readfreshcomments/head beforeReady",
+    "Preserve seven explicit reviewholds",
+    "Final currentinventory+ReadyCI audit"
   ],
   "latest_targeted_ci": [
     {
@@ -1160,7 +1160,7 @@
     {
       "repo": "Otzaria/otzaria",
       "number": 6387,
-      "head": "a0959a262f4b956f2b4dc1e49d1c35be21bb3084",
+      "head": "377d832bc2c94da0db89c20c023a617117478b65",
       "url": "https://github.com/Otzaria/otzaria/pull/6387",
       "state": "open",
       "draft": true,
@@ -1664,5 +1664,33 @@
       "tree_matches_head": true,
       "remaining": "Windows installedplugin runtime; do not labelApplepending"
     }
+  },
+  "latest_repair_evidence": {
+    "as_of": "2026-11-30 05:59:18 UTC",
+    "worker_a": {
+      "updater_final": "bfdd58950412daf20ba872164244e18002888eea",
+      "update_priority_fixture": "abca206566e9224259bfb10002d0fdda49405d9a"
+    },
+    "worker_b": {
+      "completed_ci_6385": "1ba27a0b5a7f2955796193e4233c8aeb8ea0d2ca",
+      "ready_6388": "d4855704cbf1b9ed24ac5af31955f287e24290a9"
+    },
+    "worker_c": {
+      "current377d": "f61cdd012f890bbe8bc7591076dd6d531e5435a6",
+      "prior69cases": "91bc6ed84d94211b5fb9eb70f34d954d8478a752"
+    }
+  },
+  "latest_live_refresh": {
+    "as_of": "2026-11-30 05:49:31 UTC",
+    "changes": [],
+    "added": [],
+    "missing": []
+  },
+  "latest_unassigned_count": {
+    "as_of": "2026-11-30 05:49:31 UTC",
+    "total": 97,
+    "incomplete": false,
+    "returned": 97,
+    "added": []
   }
 }
