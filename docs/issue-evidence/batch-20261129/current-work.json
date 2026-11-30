@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of": "2026-11-30 04:06:55 UTC",
+  "as_of": "2026-11-30 04:24:41 UTC",
   "purpose": "Compact current checkpoint. Full history is in recovery-ledger.json; no missing evidence is implied complete.",
   "root_ledger": {
     "branch": "codex/evidence-recovery-20261129-094923",
@@ -8,17 +8,17 @@
     "sha": "6e48f8ba57dab0bc921f4cdf077f89dd64f5066f"
   },
   "counts": {
-    "managed": 79,
+    "managed": 80,
     "open_ready": 53,
-    "open_draft": 7,
+    "open_draft": 8,
     "merged": 12,
     "manual_apply_closed": 3,
     "closed_without_integration": 4
   },
   "active": {
-    "worker_a": "Monitor repaired6378/02b; complete6381lint and permanentformatter coverage;6014readonly existing-coverage preflight;6351source saved butwrite403/runtime unavailable",
-    "worker_b": "Complete remaining6158 attached-folder relocation as separatePR after published6380; preserve6311Ready. Monitor6359 and review2737.",
-    "worker_c": "Recover exact2737model/catalog where available, otherwise clearly labeled freshimplementation from verifiedGitHubbase; no localexecution available"
+    "worker_a": "Monitor final6378/6381CI with formatter proven; implement scoped6014 candidate in updater with explicit local-test limitation",
+    "worker_b": "6385/6158folder published Draft with59unrun cases; monitor firstCI and finish peer review support",
+    "worker_c": "Finalize2737source reviews and live overlaps;67prepared unrun cases; publishDraft when ready"
   },
   "drafts": [
     {
@@ -26,7 +26,7 @@
       "number": 6334,
       "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
       "url": "https://github.com/Otzaria/otzaria/pull/6334",
-      "status": "בדיקת Windows 11 במגע ויישור בסיס וחפיפות, לפי דרישת QA",
+      "status": "Explicit QA/product/dependency hold retained",
       "ci": {
         "as_of": "2026-11-29 20:57:54 UTC",
         "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
@@ -41,7 +41,7 @@
       "number": 6348,
       "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
       "url": "https://github.com/Otzaria/otzaria/pull/6348",
-      "status": "בדיקת גרירה אמיתית מ־Windows ל־Word, לפי דרישת QA",
+      "status": "Explicit QA/product/dependency hold retained",
       "ci": {
         "as_of": "2026-11-29 22:36:55 UTC",
         "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
@@ -83,7 +83,7 @@
       "number": 6358,
       "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
       "url": "https://github.com/Otzaria/otzaria/pull/6358",
-      "status": "הכרעה מפורשת בהיקף המוצר; CI ו־QA הושלמו",
+      "status": "Explicit QA/product/dependency hold retained",
       "ci": {
         "as_of": "2026-11-30 01:31:51 UTC",
         "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
@@ -98,7 +98,7 @@
       "number": 6361,
       "head": "850d547d2854160daeffd18b5d1978355a38610c",
       "url": "https://github.com/Otzaria/otzaria/pull/6361",
-      "status": "השלמת תלות הנתונים ב־library#1821; CI הושלם",
+      "status": "Explicit QA/product/dependency hold retained",
       "ci": {
         "as_of": "2026-11-30 01:31:51 UTC",
         "head": "850d547d2854160daeffd18b5d1978355a38610c",
@@ -113,7 +113,7 @@
       "number": 6368,
       "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
       "url": "https://github.com/Otzaria/otzaria/pull/6368",
-      "status": "הכרעה מפורשת בהיקף המוצר; כל 14 תהליכי CI עברו",
+      "status": "Explicit QA/product/dependency hold retained",
       "ci": {
         "as_of": "2026-11-30 03:27:34 UTC",
         "n": 6368,
@@ -128,37 +128,80 @@
     {
       "repo": "Otzaria/otzaria",
       "number": 6378,
-      "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+      "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
       "url": "https://github.com/Otzaria/otzaria/pull/6378",
-      "status": "49 בדיקות תכונה עברו; השלמת format על הדלתה ובדיקות הפלטפורמות",
+      "status": "Actual formatter passed; full currentCI andcases pending",
       "ci": {
-        "as_of": "2026-11-30 03:52:39 UTC",
+        "as_of": "2026-11-30 04:13:42 UTC",
         "n": 6378,
-        "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+        "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
         "total": 14,
         "counts": {
-          "success": 11,
-          "in_progress": 3
+          "in_progress": 4,
+          "queued": 5,
+          "success": 5
         },
         "remaining": [
           {
-            "id": 46347407994,
+            "id": 46351464351,
             "name": "Installed plugin resource scenario",
             "status": "in_progress",
             "conclusion": null,
             "attempt": 1
           },
           {
-            "id": 46347407877,
+            "id": 46351464349,
+            "name": "Signing Native Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46351464320,
+            "name": "Windows WebView2 Smoke",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46351464252,
+            "name": "Performance probe tools",
+            "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46351464235,
             "name": "Installed plugin resource scenario (Linux WPE)",
             "status": "in_progress",
             "conclusion": null,
             "attempt": 1
           },
           {
-            "id": 46347407840,
-            "name": "Apple native smoke (WebView and installed PDF)",
+            "id": 46351464219,
+            "name": "Installed plugin Android lifecycle and PDF runtime",
             "status": "in_progress",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46351464197,
+            "name": "Signing Guard",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46351464187,
+            "name": "Flutter Tests",
+            "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46351464184,
+            "name": "Apple native smoke (WebView and installed PDF)",
+            "status": "queued",
             "conclusion": null,
             "attempt": 1
           }
@@ -168,85 +211,71 @@
     {
       "repo": "Otzaria/otzaria",
       "number": 6381,
-      "head": "a5767322968214b834f6066596054d13320d43da",
+      "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
       "url": "https://github.com/Otzaria/otzaria/pull/6381",
-      "status": "תיקון לפי פלט formatter וכיסוי format עקבי; CI סופי נדרש",
+      "status": "Actual formatter passed; full currentCI andcases pending",
       "ci": {
-        "as_of": "2026-11-30 03:52:39 UTC",
+        "as_of": "2026-11-30 04:13:42 UTC",
         "n": 6381,
-        "head": "a5767322968214b834f6066596054d13320d43da",
+        "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
         "total": 13,
         "counts": {
-          "success": 4,
-          "queued": 5,
-          "in_progress": 4
+          "success": 7,
+          "in_progress": 2,
+          "queued": 4
         },
         "remaining": [
           {
-            "id": 46349291633,
-            "name": "Signing Real Artifacts Smoke",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46349291593,
-            "name": "Installed plugin resource scenario (Linux WPE)",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46349291584,
-            "name": "Signing Guard",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46349291552,
-            "name": "Signing Native Smoke",
-            "status": "queued",
-            "conclusion": null,
-            "attempt": 1
-          },
-          {
-            "id": 46349291548,
+            "id": 46351459363,
             "name": "Installed plugin Android lifecycle and PDF runtime",
             "status": "in_progress",
             "conclusion": null,
             "attempt": 1
           },
           {
-            "id": 46349291502,
-            "name": "Installed plugin resource scenario",
-            "status": "in_progress",
+            "id": 46351459326,
+            "name": "Flutter Tests",
+            "status": "queued",
             "conclusion": null,
             "attempt": 1
           },
           {
-            "id": 46349291497,
-            "name": "Performance probe tools",
-            "status": "in_progress",
+            "id": 46351459177,
+            "name": "Installed plugin resource scenario (Linux WPE)",
+            "status": "queued",
             "conclusion": null,
             "attempt": 1
           },
           {
-            "id": 46349291489,
+            "id": 46351459121,
             "name": "Apple native smoke (WebView and installed PDF)",
             "status": "queued",
             "conclusion": null,
             "attempt": 1
           },
           {
-            "id": 46349291464,
-            "name": "Flutter Tests",
+            "id": 46351459113,
+            "name": "Installed plugin resource scenario",
             "status": "queued",
+            "conclusion": null,
+            "attempt": 1
+          },
+          {
+            "id": 46351459091,
+            "name": "Performance probe tools",
+            "status": "in_progress",
             "conclusion": null,
             "attempt": 1
           }
         ]
       }
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6385,
+      "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43",
+      "url": "https://github.com/Otzaria/otzaria/pull/6385",
+      "status": "New Draft;59cases awaiting first CI"
     }
   ],
   "ready_ci_audit": {
@@ -860,7 +889,7 @@
   "inventory": {
     "as_of": "2026-11-30 04:02:14 UTC",
     "counts": {
-      "Otzaria/otzaria": 124,
+      "Otzaria/otzaria": 126,
       "Otzaria/otzaria-library": 87,
       "Otzaria/Otzaria_Website": 19,
       "Otzaria/SeforimLibrary": 5,
@@ -870,7 +899,8 @@
     },
     "managed_changes": [],
     "missing": [],
-    "errors": []
+    "errors": [],
+    "app_refreshed_at": "2026-11-30 04:18:50 UTC"
   },
   "queue": {
     "as_of": "2026-11-30 02:34:52 UTC",
@@ -1822,7 +1852,7 @@
       "repo": "Otzaria/otzaria",
       "number": 6378,
       "title": "פרי מגדים: הגירת טאבים וסימניות לפי זהות הפיצול ושמירת נתוני התאוששות (#4991)",
-      "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
+      "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
       "state": "open",
       "draft": true,
       "merged": false,
@@ -1855,12 +1885,23 @@
       "repo": "Otzaria/otzaria",
       "number": 6381,
       "title": "בדיקות: מחסום דטרמיניסטי לקריאת הקטלוג המשותפת",
-      "head": "a5767322968214b834f6066596054d13320d43da",
+      "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
       "state": "open",
       "draft": true,
       "merged": false,
       "url": "https://github.com/Otzaria/otzaria/pull/6381",
       "owner": "worker_a"
+    },
+    {
+      "repo": "Otzaria/otzaria",
+      "number": 6385,
+      "title": "ספריות מצורפות: בחירת מיקום חדש לתיקיית מסדים מקושרים (#6158)",
+      "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43",
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "url": "https://github.com/Otzaria/otzaria/pull/6385",
+      "owner": "worker_b"
     }
   ],
   "recent_ready": [
@@ -2031,9 +2072,11 @@
     "exact_catalog_blob_prefix": "49e92ccd",
     "new_implementation_commit_prefix": "9c1a3c0f",
     "review": "B core/loader/provider/UI andpendingdeletefix reviewed; fixing reader state snapshot beforeawait;A19catalogcontrols review",
-    "latest_wip": "ae41c9c035c14b514b68e4f0a7373866090d5c47",
+    "latest_wip": "d6ea9c58489adf3d360c28c18b0347afe7d85198",
     "status": "Exact2corefiles restored; new implementation service/provider+2load paths persisted incrementally; UI/regressions inprogress",
-    "current_tests_prepared_unrun": 39
+    "current_tests_prepared_unrun": 67,
+    "feature_paths": 23,
+    "overlap_evidence": "docs/issue-evidence/batch-20261129/manager-2737-overlap-d6ea.json"
   },
   "additional_ready_6359": {
     "head": "8740d224bc040b208450a1ce86100a08bf205a21",
@@ -2073,15 +2116,25 @@
     "prior_scope_boundary": "Existing6311 onlyfolderPath==null and explicitly leaves attached-folder flow separate",
     "ownership": "Existing team claim remains; no new claim required",
     "duplicate_check": "Fresh openPR search and6311source/body reviewed byB; no equivalentfolder flow",
-    "status": "Assigned implementation; source backed remotely incrementally, peer review thenCI",
+    "status": "Published Draft withrun-ci;59prepared cases awaiting first execution",
     "local_execution_available": false,
-    "head": "33a130f37642299cf086c3b4c9b1d2225eaf7d1a",
+    "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43",
     "branch": "codex/6158-folder-location-recovery",
     "implementation": "Folder relocation core,before/after journal,UIconnection,8translations persisted",
-    "tests_prepared": 39,
+    "tests_prepared": 59,
     "tests_executed": false,
-    "review": "A repository clean after hiddenDBfilterfix; A UI and C journal/fixtures inprogress",
-    "remaining": "UI tests,closepeerreviews,freshownership/overlaps beforeDraft"
+    "review": "A repository/DTO/UI/20fixtures reviewed;Cjournal/39fixtures reviewed,3fixture closures awaiting final confirmation",
+    "remaining": "UI tests,closepeerreviews,freshownership/overlaps beforeDraft",
+    "feature_files": 11,
+    "total_paths_vs_dev": 46,
+    "test_suites": {
+      "repository": 39,
+      "ui": 20
+    },
+    "base_notes": "6311/ca1 plus8b29;6311 itself unchanged",
+    "overlap": "54 feature file intersections,96includingbase;0collisions in8translation keys; no actualmerge-tree",
+    "pr": 6385,
+    "pr_head": "e4de2acd37d5cca67ac760f6796034876b7b2f43"
   },
   "validation6378": {
     "head": "02b5e9ee4a0ecfe43865f334337cb6651551931a",
@@ -2110,17 +2163,42 @@
     "resolution": "Worker A applying formatter-emitted diff; current gate already prints diff, no weakening/newgate needed"
   },
   "changed_dart_formatter": {
-    "status": "Persisted isolated; C review pending; not yet applied tofeature PRs",
+    "status": "Actual formatter andAnalyze passed on both current Draft heads; full currentCI pending",
     "scope": "Format only changed PR Dartfiles, useeventbaseSHA,NUL-safe gitdiff andexisting vendorexclusions; no permissions/jobs/timeouts changed",
     "review": "B/C required before publishing",
     "consumers": [
       6378,
       6381
     ],
-    "commit": "2ccbbd870a5a5a77a1e7dd8e692412b60d3a935a",
+    "commit": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
     "branch": "codex/ci-format-changed-dart-20261130",
     "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "files": 1
+    "files": 1,
+    "predecessor": "2ccbbd870a5a5a77a1e7dd8e692412b60d3a935a",
+    "review_scope": "Checkout,baseSHA,fetch+diff,NUL paths,literal pathspecs,./ prefix andvendor exclusions; failures cannot become emptylist",
+    "local_execution": false,
+    "evidence_commit": "38a913ed3198bf2a7c6ff4bb91829a129da89b6d",
+    "evidence_path": "docs/issue-evidence/batch-20261129/worker-a-ci-changed-dart-formatting.json",
+    "actual": [
+      {
+        "pr": 6381,
+        "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
+        "job": 141625733870,
+        "formatted_files": 17,
+        "changed": 0,
+        "merge_prefix": "d73ad222"
+      },
+      {
+        "pr": 6378,
+        "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
+        "job": 141625749284,
+        "formatted_files": 26,
+        "changed": 0,
+        "merge_prefix": "122e68bb"
+      }
+    ],
+    "verification": "Exact eventbase678,checkout merge trees identical toPRhead trees,full filename lists match17/26 andinclude required fixture/2registry paths; no emptylist shortcut",
+    "sdk": "Flutter3.47.9/Dart3.13.7"
   },
   "recent_ready_6380": {
     "by": "worker_b",
@@ -2151,5 +2229,21 @@
       "feature_test_execution": "First actual execution of69cases"
     },
     "evidence_commit": "c26d1a2a372bb4139ef6989ee236fbe9bdd608bc"
+  },
+  "candidate6014": {
+    "issue": 6014,
+    "status": "Claimed after live unassigned/duplicate preflight; implementation candidate next",
+    "candidate_repo": "Otzaria/Otzaria_Offline_update",
+    "base_prefix": "057cce8a",
+    "finding": "Existing downloadAll,downloadToMirror,uploadAllReports; determine remaining scope before claim",
+    "research_constraints": "Separate consent for report collection, honor existing download selections; local test requirement currently blocked",
+    "publication": "PR only; no main push despite repository guidance",
+    "claimed_at": "2026-11-30T04:21:24Z",
+    "assignee": "yom-chadash",
+    "preflight": "Open/unassigned;org-wide openPRnumber search0; updater repo0openPR;main057cce8a",
+    "scope": "Explicit sync-all composition over existing selecteddownloads andconsentedoutbox; preserve never/component selections; no automatic reportcollection",
+    "partial_issue": "Phone andunreproducedpersonalbook problem excluded; useRefs notfullclosure claim",
+    "constraints": "Updater AGENTS section3 requires localtests; updaterCIpinsFlutter3.47.2, notmainapp3.47.9; preserve actualreportstop cancellation",
+    "code_or_pr_created": false
   }
 }
