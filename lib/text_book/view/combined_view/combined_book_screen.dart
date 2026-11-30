@@ -1592,12 +1592,7 @@ class _CombinedViewState extends State<CombinedView> {
       return buildParagraphLinksMenuChildren(
         links: withPreferredFirst(
           links,
-          linksAnchoredAt(
-            links,
-            lineIndex: state.selectedTextSectionIndex,
-            start: state.selectedTextStart,
-            end: state.selectedTextEnd,
-          ),
+          linksAnchoredAtSelection(links, state),
         ),
         displayedSourceLink: displayedSourceLink,
         isLoading: _paragraphCommentatorsCache.isLoading(

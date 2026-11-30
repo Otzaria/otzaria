@@ -241,7 +241,8 @@ void main() {
     testWidgets('SelectedLineLinksView מעביר את קישורי הבחירה מה-state', (
       tester,
     ) async {
-      final bloc = EmittingStubTextBookBloc(_state(selectionStart: 60));
+      // העמודה נמדדת בטקסט המוצג, שבו רצף הרווחים בתחילת השורה מכווץ.
+      final bloc = EmittingStubTextBookBloc(_state('מילה', 31));
       addTearDown(bloc.close);
       final settingsBloc = StubSettingsBloc(SettingsState.initial());
       addTearDown(settingsBloc.close);
@@ -265,23 +266,26 @@ void main() {
           tester.widget<LinksListView>(find.byType(LinksListView));
       expect(list().preferredLinks, {_seif2});
 
-      bloc.emitState(_state(selectionStart: 200));
+      bloc.emitState(_state('טקסט', 141));
       await tester.pump();
       expect(list().preferredLinks, {_seif3});
 
-      bloc.emitState(_state());
+      bloc.emitState(_state(null, null));
       await tester.pump();
       expect(list().preferredLinks, isEmpty);
     });
   });
 }
 
-TextBookLoaded _state({int? selectionStart}) {
+/// "מילה" בתו הגלוי 60 (אזור סעיף ב) ו"טקסט" ב-170 (סעיף ג).
+final _line = 'א${' ' * 30}${'ב' * 29}מילה${'ב' * 106}טקסט${'ב' * 80}';
+
+TextBookLoaded _state(String? selected, int? selectionStart) {
   final links = <Link>[_siman, _seif2, _seif3];
   return TextBookLoaded(
     book: TextBook(title: 'טור חושן משפט'),
     showLeftPane: false,
-    content: const ['א', 'ב', 'ג', 'ד'],
+    content: ['א', 'ב', 'ג', _line],
     fontSize: 18,
     showSplitView: true,
     activeCommentators: const [],
@@ -293,7 +297,7 @@ TextBookLoaded _state({int? selectionStart}) {
     tableOfContents: const [],
     visibleIndices: const [_lineIndex],
     searchText: '',
-    selectedTextForNote: selectionStart == null ? null : 'טקסט',
+    selectedTextForNote: selected,
     selectedTextSectionIndex: selectionStart == null ? null : _lineIndex,
     selectedTextStart: selectionStart,
     selectedTextEnd: selectionStart == null ? null : selectionStart + 4,
