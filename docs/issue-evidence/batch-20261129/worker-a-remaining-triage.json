@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-30T04:10:00Z",
+  "recorded_at": "2026-11-30T04:53:00Z",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -292,7 +292,10 @@
     "1692": {
       "status": "partially_completed_refactor_with_existing_contributor_ownership",
       "evidence": "https://github.com/Otzaria/otzaria/issues/1692#issuecomment-7033426001",
-      "finding": "Calendar separation, lockfile guard, shared in-book search settings/engine calls and commentary components already done; remaining wholeWord/carriedInQuery transition duplication may permit focused follow-up. Latest maintainer directly asks original contributor for progress; large file split under DD-30 and active database/provider PRs need coordination. Do not claim umbrella fixed or repeat completed refactors."
+      "finding": "Calendar separation, lockfile guard, shared in-book search settings/engine calls and commentary components already done; remaining wholeWord/carriedInQuery transition duplication may permit focused follow-up. Latest maintainer directly asks original contributor for progress; large file split under DD-30 and active database/provider PRs need coordination. Do not claim umbrella fixed or repeat completed refactors.",
+      "verifiedAt": "2026-11-30T04:53:00Z",
+      "assignees": [],
+      "next": "Bounded current coverage/source check for already proposed wholeWord/carriedInQuery state transitions; preserve original contributor context, no umbrella refactor."
     },
     "2172": {
       "status": "awaiting_measured_reproduction",
@@ -1039,18 +1042,24 @@
       }
     },
     "4941": {
-      "status": "viable_metadata_network_error_explanation",
+      "status": "covered_by_external_ready_pr",
       "issue": "https://github.com/Otzaria/otzaria/issues/4941",
-      "evidence": "https://github.com/Otzaria/otzaria/issues/4941#issuecomment-7244844517",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/pull/6306"
+      ],
       "finding": "Screenshot/research establishes DNS11001 before releases/latest metadata, not corrupt local library. Current raw exception UX can be improved with precise metadata-stage message and retry; no false resume guarantee.",
-      "next": "Candidate UI/BLoC diagnostics improvement with DNS/HTTP/invalidJSON distinctions, preserving technical log and target. Pair scope with5938 only if clear common error presentation; no network-bypass or guessed asset URL."
+      "next": "No duplicate implementation; external body documents metadata-stage DNS/ClientException explanation and preserved diagnostics/retry.",
+      "pr": 6306,
+      "head": "0c30adac9ba5ecf7dcf7322cd61b5ebc972fb0c2",
+      "verifiedAt": "2026-11-30T04:53:00Z",
+      "attribution": "Metadata and PR scope read; external validation not executed by worker_a"
     },
     "4991": {
-      "status": "generator_ready_app_draft_format_gate_ci_pending",
+      "status": "generator_ready_app_all_flutter_and_format_passed_apple_pending",
       "issue": "https://github.com/Otzaria/otzaria/issues/4991",
       "evidence": "https://github.com/Otzaria/otzaria/issues/4991",
       "finding": "5 introductory units plus Mishbezot Zahav and Eshel Avraham; exact structural boundaries confirmed",
-      "next": "Verify formatter and remaining required CI on b153; rollout app migration before split library",
+      "next": "Verify final Apple and fresh metadata/comments before Ready; app migration precedes split library release.",
       "assignee": "yom-chadash",
       "claimedAt": "2026-11-30T00:08:28Z",
       "coverage": "open/unassigned and org-wide open numeric PR search0 before claim",
@@ -1656,7 +1665,7 @@
       "next": "Reproduce specified input/book/view when available; no speculative auto-advance policy."
     },
     "6014": {
-      "status": "unclaimed_updater_source_preflight",
+      "status": "draft_updater358_ci_pending_local_gate_open",
       "issue": "https://github.com/Otzaria/otzaria/issues/6014",
       "evidence": [
         "https://github.com/Otzaria/otzaria/issues/6014#issuecomment-7200915389",
@@ -1670,7 +1679,16 @@
       "candidate": "Existing update/queued report orchestration; no approved all-optional-features or phone-service implementation yet",
       "repository": "Otzaria/Otzaria_Offline_update",
       "base": "057cce8a04295346b59cc0fbe834a1d65eed1fcc",
-      "implementation": "none"
+      "implementation": "none",
+      "pr": 358,
+      "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
+      "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+      "scope": "Refs6014: explicit Home synchronization; phone and unreproduced personal-book bug excluded",
+      "preparedCases": 43,
+      "executedLocally": 0,
+      "review": "B/C complete, final cleanup C clean",
+      "localGate": "AGENTS §3 requires local format/analyze/tests; unavailable and not replaced by CI",
+      "ciRun": 46355753948
     },
     "6020": {
       "issue": 6020,
@@ -1917,9 +1935,14 @@
       "finding": "grid_items.dart uses min-height centered folder text versus max-height start-aligned book column. Comment identifies folder/book difference, maintainer asks what change is intended. Report images inaccessible; do not invent unified alignment."
     },
     "6196": {
-      "status": "awaiting_visual_reproduction",
+      "status": "excluded_external_assignee",
       "evidence": "https://github.com/Otzaria/otzaria/issues/6196#issuecomment-7247928421",
-      "finding": "LinkHoverPreviewContent currently clips measured four-line height and adds ellipsis iff full height exceeds it. Issue asks >=one more line, maintainer asks reasoning; report image inaccessible via web tool. Need actual rendered boundary before choosing threshold, no production change yet."
+      "finding": "LinkHoverPreviewContent currently clips measured four-line height and adds ellipsis iff full height exceeds it. Issue asks >=one more line, maintainer asks reasoning; report image inaccessible via web tool. Need actual rendered boundary before choosing threshold, no production change yet.",
+      "assignees": [
+        "Y-PLONI"
+      ],
+      "verifiedAt": "2026-11-30T04:53:00Z",
+      "next": "No duplicate implementation; public request still lacks accepted overflow threshold."
     },
     "6233": {
       "status": "needs_editorial_structure_rule",
@@ -2599,11 +2622,11 @@
       "codeChange": false
     },
     "6328": {
-      "status": "draft_current_head_ci",
+      "status": "draft_all_ci_green_product_scope_hold",
       "pr": 6358,
       "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
       "url": "https://github.com/Otzaria/otzaria/pull/6358",
-      "outcome": "draft_current_head_ci",
+      "outcome": "draft_all_ci_green_product_scope_hold",
       "featureProof": {
         "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
         "run": 46320301599,
@@ -2630,7 +2653,14 @@
           "Flutter CI result"
         ]
       },
-      "next": "Await Apple platform jobs and CI-result then complete all checks/jobs/head verification."
+      "next": "Await Apple platform jobs and CI-result then complete all checks/jobs/head verification.",
+      "scopeHold": {
+        "comments": [
+          7264507788,
+          7261011081
+        ],
+        "next": "Maintainer scope decision remains explicit; all14CIgreen and local43/43 + actual scoped merge-tree proof already saved."
+      }
     },
     "6339": {
       "status": "queued_live_report_from_root",
@@ -6551,7 +6581,7 @@
     "pr": 6381,
     "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
     "base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
-    "status": "draft_general_formatter_and_ci_pending",
+    "status": "all15_flutter_jobs_success_9_first_pass_platforms_pending",
     "cases": 9,
     "productionChanges": false,
     "review": "C fixture/gate clean, B exact formatter delta clean",
@@ -6559,12 +6589,18 @@
     "manualReruns": 0,
     "execution": "No local execution; final-head CI pending",
     "evidence": "worker-a-catalog-read-barrier.json",
-    "formatSupport": "11d08a56861bf4e3b422f4223354c4b20103bd7b"
+    "formatSupport": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
+    "format": {
+      "selected": 17,
+      "changed": 0,
+      "job": 141625733870
+    },
+    "featureJob": 141625767983
   },
   "next_three": [
-    "Fix observed 6381 lint and monitor 6378 schema CI",
-    "Validate 9 cache and 49 registry cases on final heads, plus required gates",
-    "6351 read-only integration review / execution when runtime returns"
+    "Diagnose actual updater358 CI and preserve AGENTS local-execution gate",
+    "Finish native-platform gates of 6378 and 6381 without rerunning green jobs",
+    "Check fresh1692 focused-state coverage; engine6351 remains write403/runtime blocked"
   ],
   "ci_format_support": {
     "head": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
