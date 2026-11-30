@@ -1,0 +1,96 @@
+{
+  "at": "2026-11-30 03:21:31 UTC",
+  "feature_commit": "4bf0a68d38183b833c0c1bb885d095a0aab75069",
+  "feature_tree": "6c89878c2d62c9ed48be2358a2d8177deacde603",
+  "support_parent": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
+  "local_candidate": "d0c7d1db7af56567770255a324b2d064e0b5486d",
+  "runtime": {
+    "flutter": "3.47.9",
+    "dart": "3.13.7",
+    "rust": "1.99.0",
+    "platform": "Linux",
+    "nativeHooks": "ordinary hooks; OTZARIA_REQUIRE_SEARCH_ENGINE=1; CARGO_BUILD_JOBS=1"
+  },
+  "standalone": {
+    "broadRun": {
+      "passed": 140,
+      "failed": 0,
+      "newFeatureCases": 69,
+      "note": "Before two byType→bySubtype fixture changes; production content identical."
+    },
+    "finalChangedFixtureRun": {
+      "passed": 10,
+      "failed": 0,
+      "note": "Repeated on exact final standalone candidate after restoring the integration tree; all original text/range/HTML/protection assertions retained.",
+      "observedTail": "00:02 +10: All tests passed!"
+    },
+    "newCases": {
+      "options": 19,
+      "sourceService": 15,
+      "bridge": 25,
+      "readerRegistration": 10
+    },
+    "analyze": {
+      "files": 11,
+      "result": "clean",
+      "seconds": 11.7
+    },
+    "formatter": {
+      "files": 11,
+      "result": "clean",
+      "finalChangedFile": "1 file, 0 changes"
+    }
+  },
+  "integration6375": {
+    "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+    "mergeBase": "3c849814693cf9cbfd321ea4adeb95e2148562db",
+    "tree": "3c46c1a5e47ee05c900b68272a6d6c225c526474",
+    "candidate": "d0c7d1db7af56567770255a324b2d064e0b5486d",
+    "passed": 43,
+    "failed": 0,
+    "newControls": 8,
+    "analyze": {
+      "files": 2,
+      "result": "clean",
+      "seconds": 11.2
+    },
+    "observedTail": "00:04 +43: All tests passed!",
+    "proof": "Four live mouse-selection cases in regular/page-shape readers plus four actual RPC handler cases with settings snapshots. SettingsRepository/SettingsBloc load the enabled/disabled preference. Plain/HTML copy converts U+05C7 to U+05B8 only when enabled; captured source, line range, reader content and displayed text stay unchanged.",
+    "review": "worker_c source review clean before execution",
+    "featureInheritance": false
+  },
+  "peerReview": {
+    "production": [
+      "worker_a: service and reader registrations",
+      "worker_c: parser and bridge ownership/permission"
+    ],
+    "fixtures": [
+      "worker_a: parser and bridge",
+      "worker_c: source service and real reader registrations"
+    ],
+    "corrections": "Unannotated source expects null; separate marker-only annotated source requires non-null SourceSelection and empty-copy suppression. Range/text/HTML assertions retained. bySubtype supports DragPreservingSelectableRegion."
+  },
+  "publicationRecovery": {
+    "reason": "Executor became unavailable after all planned local runs.",
+    "method": "Reconstructed all 15 files from the durable exact patch on support parent; each full Git blob SHA and final tree SHA matches the locally recorded manifest.",
+    "patchBlob": "f0b142e6cd33a3ea09bd22b574b5f155d2e15ced",
+    "remoteTreeVerified": true
+  },
+  "scope": "Native clipboard writer is injected in tests; no manual native OS clipboard acceptance claim.",
+  "preflight": {
+    "issueState": "open",
+    "assignees": [
+      "yom-chadash"
+    ],
+    "ownClaimAt": "2026-11-30T01:46:28Z",
+    "otherOpenPrReferences": 0,
+    "dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+    "coverageMap": "f4e70963499cd5a236255d89bd8464ada9075719",
+    "openPrMapRows": 120,
+    "exactMergeTrees": 79,
+    "actualMergeBases": 14,
+    "clean": 74,
+    "conflicted": 5,
+    "metadataErrors": 0
+  }
+}

@@ -1,0 +1,77 @@
+[
+  {
+    "path": "docs/plugin-sdk/API_REFERENCE.md",
+    "sha": "73920b6b10bcd839ab4f5bc71e7df6a7e67a074c",
+    "bytes": 463051
+  },
+  {
+    "path": "docs/plugin-sdk/README.md",
+    "sha": "a306c84eaead47834ae20cd635439e4202662058",
+    "bytes": 111146
+  },
+  {
+    "path": "docs/plugin-sdk/otzaria_plugin.d.ts",
+    "sha": "7b801f3266fa48909abf46fbc88ca5d9e2a1cadf",
+    "bytes": 117428
+  },
+  {
+    "path": "docs/plugin-sdk/spec.json",
+    "sha": "40272c87bbe58d4c02a689c52961eec319b9c827",
+    "bytes": 25236
+  },
+  {
+    "path": "lib/plugins/bridge/plugin_bridge_adapter.dart",
+    "sha": "bc0842ee87aa4b364871312133234bf42567e79f",
+    "bytes": 371762
+  },
+  {
+    "path": "lib/plugins/bridge/plugin_reader_copy_api.dart",
+    "sha": "fca044a416cd2c6504e67191f32dadb4b8812a9d",
+    "bytes": 1699
+  },
+  {
+    "path": "lib/plugins/models/plugin_api_catalog.dart",
+    "sha": "4ab8ec9d10882fbbb9e4056c19882e057facec19",
+    "bytes": 20969
+  },
+  {
+    "path": "lib/text_book/services/reader_selection_copy_service.dart",
+    "sha": "3a08890d1e244a3cbf316721347e973083b09377",
+    "bytes": 5546
+  },
+  {
+    "path": "lib/text_book/view/combined_view/combined_book_screen.dart",
+    "sha": "3a0ba48aa6efcaa08095927f88b76dc472daa9e4",
+    "bytes": 156225
+  },
+  {
+    "path": "lib/text_book/view/page_shape/simple_text_viewer.dart",
+    "sha": "ff206d42180d6ded849320a8638e30eab99f5e5c",
+    "bytes": 154765
+  },
+  {
+    "path": "test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart",
+    "sha": "efa9324cbe82f317c3c5a44732e444bb3d8bcdf4",
+    "bytes": 18095
+  },
+  {
+    "path": "test/plugins/bridge/plugin_reader_copy_options_test.dart",
+    "sha": "2539c7b684fae8b5f721904d151f8de2a9c18460",
+    "bytes": 2715
+  },
+  {
+    "path": "test/plugins/models/plugin_api_catalog_test.dart",
+    "sha": "80193a8707d24acb7388c6b34e8d9242fcdc0c4b",
+    "bytes": 4409
+  },
+  {
+    "path": "test/text_book/reader_selection_copy_service_test.dart",
+    "sha": "4158af408c612977ecb11f74af3e0451785258a3",
+    "bytes": 8698
+  },
+  {
+    "path": "test/text_book/view/selection/reader_selection_copy_registration_test.dart",
+    "sha": "1db7b9adc3980379507f5801398ebc291d52bf17",
+    "bytes": 13570
+  }
+]
