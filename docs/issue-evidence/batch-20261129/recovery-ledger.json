@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-30 04:03:18 UTC",
+  "as_of_utc": "2026-11-30 04:06:55 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "GitHub APIs and CI available; local executor unavailable since2026-11-30~03:16UTC, no repeated probes",
   "managed_prs": [
@@ -11279,7 +11279,7 @@
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "owner": "worker_b",
@@ -11321,24 +11321,15 @@
       },
       "review": "A service/readers and C parser/bridge clean",
       "latest_ci_observation": {
-        "as_of": "2026-11-30 03:52:39 UTC",
-        "n": 6380,
+        "as_of": "2026-11-30 04:05:08 UTC",
         "head": "4bf0a68d38183b833c0c1bb885d095a0aab75069",
         "total": 17,
         "counts": {
-          "skipped": 1,
-          "success": 15,
-          "in_progress": 1
+          "success": 16,
+          "skipped": 1
         },
-        "remaining": [
-          {
-            "id": 46346734521,
-            "name": "Apple native smoke (WebView and installed PDF)",
-            "status": "in_progress",
-            "conclusion": null,
-            "attempt": 2
-          }
-        ]
+        "remaining": [],
+        "source": "Worker B current run audit; root independently verified PR metadata and actual Apple job completion"
       },
       "feature_execution_latest": {
         "head": "4bf0a68d38183b833c0c1bb885d095a0aab75069",
@@ -11364,7 +11355,39 @@
         ],
         "previous_attempt": "Stopped atSetupFlutter before feature test shards; not a failed feature execution",
         "source": "Worker B read actual log lines for all69cases"
-      }
+      },
+      "ready_transition": {
+        "by": "worker_b",
+        "performed_at": "2026-11-30 04:05:08 UTC",
+        "root_verified_at": "2026-11-30 04:05:30 UTC",
+        "head": "4bf0a68d38183b833c0c1bb885d095a0aab75069",
+        "workflows": {
+          "success": 16,
+          "skipped": 1
+        },
+        "checks": {
+          "success": 68,
+          "skipped": 5,
+          "total": 73
+        },
+        "comments": 0,
+        "reviews": 0,
+        "apple": {
+          "macos_job": 141611073367,
+          "ios_job": 141611073397,
+          "macos_completed": "2026-11-30T03:58:53Z",
+          "ios_completed": "2026-11-30T04:01:17Z",
+          "actual_logs": "Worker B verified WebView/PDF/sampler;97iOScontracts+2Runner tests;report passed04:01:03 andcleanup"
+        },
+        "ci_attempt2_attribution": {
+          "job": 141610766991,
+          "cause": "PR labels automation",
+          "feature_test_execution": "First actual execution of69cases"
+        },
+        "evidence_commit": "c26d1a2a372bb4139ef6989ee236fbe9bdd608bc"
+      },
+      "pending": [],
+      "bad": []
     },
     {
       "repo": "Otzaria/otzaria",
@@ -28212,13 +28235,17 @@
       "prior_evidence": "8bc actualWindows384assertions+50cycles;353f100ApplePython contracts. No new combined native runtime claim."
     },
     "changed_dart_formatter": {
-      "status": "Worker A preparing isolated support change ondev678; notpublished/currently unvalidated",
+      "status": "Persisted isolated; C review pending; not yet applied tofeature PRs",
       "scope": "Format only changed PR Dartfiles, useeventbaseSHA,NUL-safe gitdiff andexisting vendorexclusions; no permissions/jobs/timeouts changed",
       "review": "B/C required before publishing",
       "consumers": [
         6378,
         6381
-      ]
+      ],
+      "commit": "2ccbbd870a5a5a77a1e7dd8e692412b60d3a935a",
+      "branch": "codex/ci-format-changed-dart-20261130",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": 1
     }
   },
   "website_pr_file_coverage": {
