@@ -3,17 +3,17 @@
     "issue": 4614,
     "pr": 6326,
     "kind": "pr_ci",
-    "head": "1492417826c1249b144cedc6c0b0cef8639652f7",
-    "status": "Draft; guard completion149 under full CI",
-    "priority": 1
+    "status": "Ready; final state recorded by manager; no new mutation",
+    "priority": 0,
+    "identitySource": "Exact Ready head retained in manager ledger; not inferred from old queue entry"
   },
   {
     "issue": 6318,
     "kind": "wip",
-    "head": "f7bc6d057105a92776be426a6ee9779214ccda0b",
-    "branch": "codex/6318-tab-commentary-font-sizes-wip",
-    "status": "Model and four UI ownership components reviewed C. Ten new panel/persistence tests awaiting C; dedicated text/PDF zoom fixtures awaiting A; actual PageShape consumers and overlap6289 pending. Not executed; no PR.",
-    "priority": 2
+    "status": "Ready; 15 workflows complete and 66 effective checks=61 success+5 expected skip",
+    "priority": 0,
+    "pr": 6341,
+    "identitySource": "Exact Ready head retained in manager ledger; not inferred from old queue entry"
   },
   {
     "issue": 6278,
@@ -45,10 +45,16 @@
     "kind": "follow_up",
     "scope": "Explicit new location for source folders remains after standalone linked-file repair",
     "research": "https://github.com/Otzaria/otzaria/issues/6158#issuecomment-7242334357",
-    "status": "Standalone linked-file relocation Ready; folder relocation remains separate",
-    "priority": 3,
+    "status": "Standalone linked-file relocation6311 remains Ready unchanged; source-folder follow-up now in preparation",
+    "priority": 1,
     "pr": 6311,
-    "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366"
+    "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+    "folderFollowUp": {
+      "base": "045cb4fa33f1845a0df5f6aa33db669cc59d3663",
+      "branch": "codex/6158-folder-location-recovery",
+      "scope": "Explicit new folder location with all-member identity validation, atomic publication and preserved record preferences",
+      "execution": "Not yet executed; executor unavailable since03:16"
+    }
   },
   {
     "issue": 6195,
@@ -114,5 +120,53 @@
     "kind": "new_issue_preflight",
     "status": "live open/unassigned/no research comments; SOURCE links for Magen Avraham before siman8 require data diagnosis; no implementation yet",
     "priority": 5
+  },
+  {
+    "issue": 6345,
+    "status": "covered_by_external_pr",
+    "pr": 6369,
+    "head": "9e0487accb847c905f6a9d7e6b3835f499b13b1a",
+    "priority": 0
+  },
+  {
+    "issue": 4450,
+    "status": "covered_by_external_pr",
+    "pr": 6379,
+    "head": "0b040a772ca1a6a9795f90dda0b85206b386f402",
+    "priority": 0
+  },
+  {
+    "issue": 4451,
+    "status": "product_decision_required_no_claim_no_code",
+    "evidence": "https://github.com/Otzaria/otzaria/issues/4451#issuecomment-6711763140",
+    "priority": 0
+  },
+  {
+    "issue": 3195,
+    "status": "Draft run-ci; all15 source blobs identical to locally validated tree;140+10 standalone and43 integration observed",
+    "pr": 6380,
+    "head": "4bf0a68d38183b833c0c1bb885d095a0aab75069",
+    "priority": 2
+  },
+  {
+    "issue": 4165,
+    "status": "Ready;15 actual workflows success;66 effective checks=61success+5skip",
+    "pr": 6373,
+    "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+    "priority": 0
+  },
+  {
+    "issue": 6033,
+    "status": "Draft; all14 workflows success; explicit product scope hold7264540107 remains",
+    "pr": 6368,
+    "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
+    "priority": 0
+  },
+  {
+    "issue": 4250,
+    "status": "Ready reported by manager03:43 on8740; final Apple execution evidence being collected",
+    "pr": 6359,
+    "head": "8740d224bc040b208450a1ce86100a08bf205a21",
+    "priority": 0
   }
 ]

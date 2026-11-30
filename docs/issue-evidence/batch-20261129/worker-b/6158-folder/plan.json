@@ -1,0 +1,99 @@
+{
+  "issue": 6158,
+  "scope": "Source-folder relocation follow-up; #6311 unchanged",
+  "base": "045cb4fa33f1845a0df5f6aa33db669cc59d3663",
+  "tree": "d8020986a7bbfedae2a1a2a5b79b142520a026a4",
+  "parents": [
+    "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+    "8b29b295752ca0639e5f4d12cd909e4b2349d879"
+  ],
+  "featureBlobsFrom6311": [
+    {
+      "path": "lib/attached_libraries/bloc/attached_libraries_bloc.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f05b382aef4dad3aaa56d5a0e6022bdbbbbd1965"
+    },
+    {
+      "path": "lib/attached_libraries/bloc/attached_libraries_event.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "330e03589502757767bb7c77fbd8bf584b9e2555"
+    },
+    {
+      "path": "lib/attached_libraries/models/attached_library_location_result.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ec5f95f9ab6733279667b27ad0c78c50b39d10a9"
+    },
+    {
+      "path": "lib/attached_libraries/repository/attached_libraries_repository.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a96a32199b3e3ed4cd73d85413920dfb19869572"
+    },
+    {
+      "path": "lib/attached_libraries/repository/attached_library_portability.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "5a943cfc6d64f872634e3b22073c5a86b18162c7"
+    },
+    {
+      "path": "lib/attached_libraries/view/attached_libraries_panel.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "ed7b9d1eb29832f998a154ed0b14bbce420956b8"
+    },
+    {
+      "path": "lib/core/messages/settings_messages.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "f1d025e32e97038c0eb8906fc7e619b46b8c74ac"
+    },
+    {
+      "path": "lib/core/portable_paths.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "b8484d57c9df8c6e7809394e901534c49dc871ee"
+    },
+    {
+      "path": "lib/settings/l10n/settings_catalogs.g.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "bab3001956d0843bc1e3d9b3722391152c70b9f4"
+    },
+    {
+      "path": "lib/settings/l10n/settings_en.arb",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "a8b0cd57efc7a6cf72bc0ec01ea8d1f5da692a4a"
+    },
+    {
+      "path": "test/attached_libraries/attached_library_location_panel_test.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "39b8a56e5c5d8e7fa1bd5f2e5adf67dc5a31d921"
+    },
+    {
+      "path": "test/attached_libraries/attached_library_location_test.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "36033381754ded4095c4ff91b67df524a2f70970"
+    },
+    {
+      "path": "test/attached_libraries/attached_library_portability_test.dart",
+      "mode": "100644",
+      "type": "blob",
+      "sha": "21fedb36dc126b5ee0daf549dd4622e02361fb3b"
+    }
+  ],
+  "support": "All30 support paths retained from8b29",
+  "constraints": [
+    "All member identities must match; old location absent",
+    "Old callbacks carry original folder/member identity",
+    "Durable before/after journal for both settings keys",
+    "Publication only after writes and flush; recovery verifies targets again",
+    "Wrong choice, partial writes, flush failure, concurrent edits and path reuse require regression coverage"
+  ],
+  "execution": "No new local execution while executor unavailable; review and CI required"
+}

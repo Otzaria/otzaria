@@ -1,0 +1,774 @@
+{
+  "asOf": "2026-11-30T03:39:00Z",
+  "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
+  "state": "Draft",
+  "hold": {
+    "comment": 7264540107,
+    "reason": "Explicit product scope decision remains outstanding; CI success is not the decision"
+  },
+  "checkRuns": [
+    {
+      "id": 141594999560,
+      "name": "CI result",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141589071029,
+      "name": "Native updater and download assistant (Linux)",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "id": 141589070801,
+      "name": "Native updater and download assistant (macOS)",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "id": 141589063582,
+      "name": "Actual installed PDF / iOS Simulator / debug",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141589063546,
+      "name": "Native Apple app / macos",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141589033221,
+      "name": "unit tests (ubuntu-latest)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141589033199,
+      "name": "unit tests (macos-latest)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141589033170,
+      "name": "unit tests (windows-latest)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141589033133,
+      "name": "policy, keyring and key expiry",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588979268,
+      "name": "published RPM signed in the release build container",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588979239,
+      "name": "published Windows install tree",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588979231,
+      "name": "published macOS app bundle",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588979197,
+      "name": "published APK verifies against the production keyring",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588970767,
+      "name": "Test (shard 2/5)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588970736,
+      "name": "Test (shard 0/5)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588970684,
+      "name": "Test (shard 4/5)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588970671,
+      "name": "Test (shard 1/5)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588970650,
+      "name": "Test (shard 3/5)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588970566,
+      "name": "Build (Windows)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588970561,
+      "name": "Goldens (Windows)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588970543,
+      "name": "Detect native changes",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588970539,
+      "name": "Build (Linux)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588970530,
+      "name": "Test (Windows)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588970000,
+      "name": "Windows (windows-11-arm)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588969924,
+      "name": "Linux RPM (bookworm arm64 (as the release build))",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588969859,
+      "name": "macOS",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588969850,
+      "name": "Android APK",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588969849,
+      "name": "Linux RPM (bookworm x64 (as the release build))",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588969848,
+      "name": "Linux RPM (ubuntu host)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588969829,
+      "name": "Windows (windows-latest)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588965827,
+      "name": "Actual plugins and PDF / Android emulator / debug",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588965822,
+      "name": "Host negatives and push control contracts",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588965809,
+      "name": "Reporting forms, storage and visual QA (Linux)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588965367,
+      "name": "Fail-closed Apple report contract tests",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588963653,
+      "name": "Actual app / Linux WPE x64 / profile",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588963577,
+      "name": "Actual app / Linux WPE arm64 / profile",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588962840,
+      "name": "Actual app / windows arm64 / profile",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588962774,
+      "name": "Actual app / windows x64 / profile",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588960735,
+      "name": "Sampler contracts (no performance thresholds)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588960734,
+      "name": "Windows app measurements (pdf-multi-window, framework, profile)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588960707,
+      "name": "Windows app measurements (pdf-book-view, framework, profile)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588960680,
+      "name": "Windows app measurements (pdf-reader, framework, profile)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588960668,
+      "name": "Windows app measurements (pdf-multi-window, framework, release)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588960647,
+      "name": "Live WebView2 resource scenario (profile)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588935514,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588935300,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588934958,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588934945,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588934889,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588934849,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588934727,
+      "name": "no private keys in the tree or in the pull request history",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588934680,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588934670,
+      "name": "pubspec.lock changes",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588934658,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588934634,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588934608,
+      "name": "ui_lint baseline growth",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588934493,
+      "name": "gate / run-ci label",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588934403,
+      "name": "hosted package metadata is coherent",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588934230,
+      "name": "Analyze",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588934109,
+      "name": "Golden image changes",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141588930355,
+      "name": "Rerun gated workflows",
+      "status": "completed",
+      "conclusion": "skipped"
+    },
+    {
+      "id": 141588928115,
+      "name": "Drop labels on push",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "appleRun": 46339930938,
+  "appleJobs": [
+    {
+      "id": 141588935300,
+      "name": "gate / run-ci label",
+      "started_at": "2026-11-30T02:17:19Z",
+      "completed_at": "2026-11-30T02:17:22Z",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-30T02:17:19Z",
+          "completed_at": "2026-11-30T02:17:19Z"
+        },
+        {
+          "name": "Run decide() { echo \"run=$1\" >> \"$GITHUB_OUTPUT\"; echo \"run=$1: $2\"; exit 0; }",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-30T02:17:19Z",
+          "completed_at": "2026-11-30T02:17:20Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-30T02:17:21Z",
+          "completed_at": "2026-11-30T02:17:21Z"
+        }
+      ]
+    },
+    {
+      "id": 141588965367,
+      "name": "Fail-closed Apple report contract tests",
+      "started_at": "2026-11-30T02:17:25Z",
+      "completed_at": "2026-11-30T02:17:40Z",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-30T02:17:26Z",
+          "completed_at": "2026-11-30T02:17:27Z"
+        },
+        {
+          "name": "Run actions/checkout@v7.0.1",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-30T02:17:27Z",
+          "completed_at": "2026-11-30T02:17:35Z"
+        },
+        {
+          "name": "Verify accepted and rejected native report shapes",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-30T02:17:35Z",
+          "completed_at": "2026-11-30T02:17:37Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v7.0.1",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-11-30T02:17:37Z",
+          "completed_at": "2026-11-30T02:17:37Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-11-30T02:17:37Z",
+          "completed_at": "2026-11-30T02:17:37Z"
+        }
+      ]
+    },
+    {
+      "id": 141589063546,
+      "name": "Native Apple app / macos",
+      "started_at": "2026-11-30T02:57:12Z",
+      "completed_at": "2026-11-30T03:20:55Z",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-30T02:57:12Z",
+          "completed_at": "2026-11-30T02:57:14Z"
+        },
+        {
+          "name": "Run actions/checkout@v7.0.1",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-30T02:57:14Z",
+          "completed_at": "2026-11-30T02:57:21Z"
+        },
+        {
+          "name": "Run subosito/flutter-action@v2",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-30T02:57:21Z",
+          "completed_at": "2026-11-30T02:58:42Z"
+        },
+        {
+          "name": "Run dtolnay/rust-toolchain@stable",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-11-30T02:58:42Z",
+          "completed_at": "2026-11-30T02:59:09Z"
+        },
+        {
+          "name": "Run actions/setup-python@v7.1.0",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-11-30T02:59:09Z",
+          "completed_at": "2026-11-30T02:59:09Z"
+        },
+        {
+          "name": "Capture exact host and source provenance",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-11-30T02:59:09Z",
+          "completed_at": "2026-11-30T02:59:10Z"
+        },
+        {
+          "name": "Resolve locked dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-11-30T02:59:10Z",
+          "completed_at": "2026-11-30T03:00:22Z"
+        },
+        {
+          "name": "Create only an owned iOS Simulator",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 8,
+          "started_at": "2026-11-30T03:00:22Z",
+          "completed_at": "2026-11-30T03:00:22Z"
+        },
+        {
+          "name": "Run real native WebView scenario (no mocks, no threshold waivers)",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-11-30T03:00:22Z",
+          "completed_at": "2026-11-30T03:08:35Z"
+        },
+        {
+          "name": "Validate complete real device report",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-11-30T03:08:35Z",
+          "completed_at": "2026-11-30T03:08:37Z"
+        },
+        {
+          "name": "Prepare the installed macOS PDF scenario",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-11-30T03:08:37Z",
+          "completed_at": "2026-11-30T03:10:55Z"
+        },
+        {
+          "name": "Run viewing, indexing and printing in the macOS profile app",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-11-30T03:10:55Z",
+          "completed_at": "2026-11-30T03:16:26Z"
+        },
+        {
+          "name": "Verify actual macOS app images, PDF output and teardown",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-11-30T03:16:26Z",
+          "completed_at": "2026-11-30T03:16:27Z"
+        },
+        {
+          "name": "Measure the actual PDF reader with the POSIX profile runner",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-11-30T03:16:27Z",
+          "completed_at": "2026-11-30T03:20:48Z"
+        },
+        {
+          "name": "Preserve POSIX reader measurements and partial failures",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-11-30T03:20:48Z",
+          "completed_at": "2026-11-30T03:20:49Z"
+        },
+        {
+          "name": "Cleanup only the Simulator created by this job",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 16,
+          "started_at": "2026-11-30T03:20:49Z",
+          "completed_at": "2026-11-30T03:20:49Z"
+        },
+        {
+          "name": "Preserve full raw and partial evidence",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-11-30T03:20:49Z",
+          "completed_at": "2026-11-30T03:20:50Z"
+        },
+        {
+          "name": "Post Run actions/setup-python@v7.1.0",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 32,
+          "started_at": "2026-11-30T03:20:50Z",
+          "completed_at": "2026-11-30T03:20:50Z"
+        },
+        {
+          "name": "Post Run subosito/flutter-action@v2",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 33,
+          "started_at": "2026-11-30T03:20:50Z",
+          "completed_at": "2026-11-30T03:20:50Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v7.0.1",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 34,
+          "started_at": "2026-11-30T03:20:50Z",
+          "completed_at": "2026-11-30T03:20:51Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 35,
+          "started_at": "2026-11-30T03:20:51Z",
+          "completed_at": "2026-11-30T03:20:54Z"
+        }
+      ]
+    },
+    {
+      "id": 141589063582,
+      "name": "Actual installed PDF / iOS Simulator / debug",
+      "started_at": "2026-11-30T03:02:11Z",
+      "completed_at": "2026-11-30T03:11:23Z",
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-11-30T03:02:11Z",
+          "completed_at": "2026-11-30T03:02:12Z"
+        },
+        {
+          "name": "Run actions/checkout@v7.0.1",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-11-30T03:02:12Z",
+          "completed_at": "2026-11-30T03:02:17Z"
+        },
+        {
+          "name": "Run subosito/flutter-action@v2",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-11-30T03:02:17Z",
+          "completed_at": "2026-11-30T03:03:10Z"
+        },
+        {
+          "name": "Run dtolnay/rust-toolchain@stable",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-11-30T03:03:10Z",
+          "completed_at": "2026-11-30T03:03:16Z"
+        },
+        {
+          "name": "Resolve locked dependencies and verify PDF contracts",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-11-30T03:03:16Z",
+          "completed_at": "2026-11-30T03:05:47Z"
+        },
+        {
+          "name": "Run actual PDF app and verify Simulator bundle provenance",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-11-30T03:05:47Z",
+          "completed_at": "2026-11-30T03:11:16Z"
+        },
+        {
+          "name": "Cleanup only the PDF Simulator created by this job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-11-30T03:11:16Z",
+          "completed_at": "2026-11-30T03:11:17Z"
+        },
+        {
+          "name": "Preserve PDF reports, native artifacts and partial failures",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-11-30T03:11:17Z",
+          "completed_at": "2026-11-30T03:11:18Z"
+        },
+        {
+          "name": "Post Run subosito/flutter-action@v2",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-11-30T03:11:18Z",
+          "completed_at": "2026-11-30T03:11:18Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v7.0.1",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16,
+          "started_at": "2026-11-30T03:11:18Z",
+          "completed_at": "2026-11-30T03:11:18Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-11-30T03:11:18Z",
+          "completed_at": "2026-11-30T03:11:21Z"
+        }
+      ]
+    }
+  ],
+  "actualExecution": {
+    "macos": {
+      "job": 141589063546,
+      "proof": [
+        "2026-11-30T03:08:35.2598490Z flutter: 00:30 +2: All tests passed!",
+        "2026-11-30T03:08:35.2912400Z All tests passed.",
+        "2026-11-30T03:08:37.5123350Z   \"status\": \"passed\",",
+        "2026-11-30T03:10:54.8852430Z 00:18 +79: All tests passed!",
+        "2026-11-30T03:16:26.4218480Z flutter: 01:28 +2: All tests passed!",
+        "2026-11-30T03:16:26.4964980Z All tests passed.",
+        "2026-11-30T03:16:27.1891490Z   \"status\": \"passed\",",
+        "2026-11-30T03:16:41.5616270Z Ran 50 tests in 13.904s",
+        "2026-11-30T03:19:56.7672660Z   \"status\": \"passed\",",
+        "2026-11-30T03:20:48.1731260Z   \"status\": \"passed\",",
+        "2026-11-30T03:20:48.1850020Z     \"status\": \"passed\","
+      ]
+    },
+    "ios": {
+      "job": 141589063582,
+      "proof": [
+        "2026-11-30T03:05:47.6736090Z 00:08 +97: All tests passed!",
+        "2026-11-30T03:11:12.2461420Z [   +8 ms] flutter: 00:06 +2: All tests passed!",
+        "2026-11-30T03:11:12.2461660Z [  +16 ms] All tests passed.",
+        "2026-11-30T03:11:16.6554850Z   \"status\": \"passed\","
+      ]
+    }
+  },
+  "limits": [
+    "No new local run after executor loss",
+    "No claim of physical iOS device test",
+    "Previous VM Service timeout cause remains unproven; support only improves failure visibility"
+  ]
+}
