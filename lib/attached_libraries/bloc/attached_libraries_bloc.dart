@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
+import 'package:otzaria/attached_libraries/models/attached_library_folder_location_result.dart';
 import 'package:otzaria/attached_libraries/models/attached_library_location_result.dart';
 import 'package:otzaria/attached_libraries/models/attached_library_update_status.dart';
 import 'package:otzaria/attached_libraries/models/official_attached_library.dart';
@@ -33,6 +34,7 @@ class AttachedLibrariesBloc
     on<_AttachedLibrariesChanged>(_onChanged);
     on<ImportAttachedLibraryFile>(_onImport);
     on<SelectAttachedLibraryLocation>(_onSelectLocation);
+    on<SelectAttachedLibraryFolderLocation>(_onSelectFolderLocation);
     on<AddAttachedLibraryFolder>(_onAddFolder);
     on<RemoveAttachedLibraryFolder>(_onRemoveFolder);
     on<RemoveAttachedLibrary>(_onRemove);
@@ -179,6 +181,47 @@ class AttachedLibrariesBloc
       SettingsMessages.attachedLibraryLocationUnavailable,
     AttachedLibraryLocationProblem.identityMismatch =>
       SettingsMessages.attachedLibraryLocationMismatch,
+  };
+
+  Future<void> _onSelectFolderLocation(
+    SelectAttachedLibraryFolderLocation event,
+    Emitter<AttachedLibrariesState> emit,
+  ) => _run(emit, () async {
+    try {
+      final result = await _repository.selectNewFolderLocation(
+        event.selection,
+        event.path,
+      );
+      return _notice(
+        result.isOk
+            ? SettingsMessages.attachedLibraryFolderLocationSaved
+            : folderLocationProblemMessage(result.problem!),
+        isError: !result.isOk,
+      );
+    } catch (error) {
+      debugPrint('[AttachedLibrariesBloc] folder location change failed: $error');
+      return _notice(
+        SettingsMessages.attachedLibraryFolderLocationFailed,
+        isError: true,
+      );
+    }
+  });
+
+  static String folderLocationProblemMessage(
+    AttachedLibraryLocationProblem problem,
+  ) => switch (problem) {
+    AttachedLibraryLocationProblem.unsupported =>
+      SettingsMessages.attachedLibraryFolderLocationUnsupported,
+    AttachedLibraryLocationProblem.selectionChanged =>
+      SettingsMessages.attachedLibraryFolderLocationSelectionChanged,
+    AttachedLibraryLocationProblem.originalAvailable =>
+      SettingsMessages.attachedLibraryFolderOriginalAvailable,
+    AttachedLibraryLocationProblem.targetInUse =>
+      SettingsMessages.attachedLibraryFolderLocationInUse,
+    AttachedLibraryLocationProblem.targetUnavailable =>
+      SettingsMessages.attachedLibraryFolderLocationUnavailable,
+    AttachedLibraryLocationProblem.identityMismatch =>
+      SettingsMessages.attachedLibraryFolderLocationMismatch,
   };
 
   Future<void> _onAddFolder(

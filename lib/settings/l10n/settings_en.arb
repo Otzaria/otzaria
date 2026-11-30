@@ -1921,5 +1921,13 @@
   "נבחרו {count} תוספים": "{count} plugins selected",
   "אין תוספים לבחירה": "No plugins to choose from",
   "בקבוצה: {name}": "In group: {name}",
-  "מוסתר מלוח הכלים": "Hidden from the tools panel"
+  "מוסתר מלוח הכלים": "Hidden from the tools panel",
+  "מיקום תיקיית המסדים עודכן": "Database folder location updated",
+  "אפשר לבחור מיקום חדש רק לתיקייה עם מסדים מקושרים שזהותם ידועה": "A new location can only be selected for a folder of linked databases with known identities",
+  "תיקיית המסדים או תוכנה השתנו. בחר אותה שוב ונסה שנית": "The database folder or its contents changed. Select it again and retry",
+  "תיקיית המסדים עדיין זמינה במיקומה הקודם": "The database folder is still available at its previous location",
+  "התיקייה שנבחרה כבר משמשת מסדים מצורפים אחרים": "The selected folder is already used by other attached databases",
+  "לא ניתן לקרוא את התיקייה שנבחרה או את כל המסדים שבה": "The selected folder or one of its databases could not be read",
+  "התיקייה שנבחרה אינה מכילה את אותם מסדים מקושרים": "The selected folder does not contain the same linked databases",
+  "לא ניתן לעדכן את מיקום תיקיית המסדים. נסה שוב": "The database folder location could not be updated. Try again"
 }

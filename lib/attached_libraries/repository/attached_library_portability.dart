@@ -259,7 +259,9 @@ class AttachedLibraryPortability {
             .list(followLinks: false)
             .where(
               (entry) =>
-                  entry is File && entry.path.toLowerCase().endsWith('.db'),
+                  entry is File &&
+                  !p.basename(entry.path).startsWith('.') &&
+                  p.extension(entry.path).toLowerCase() == '.db',
             )
             .map((entry) => entry.path)
             .toList()
