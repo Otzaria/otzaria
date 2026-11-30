@@ -121,6 +121,7 @@ void main() {
   late _Tour tour;
   late _Network network;
   late ManagedUpdateScope update;
+  Future<void>? pendingDownload;
 
   setUp(() async {
     isolatedTemp = Directory.systemTemp.createTempSync('otzaria-update-test-');
@@ -145,6 +146,7 @@ void main() {
     settings = _Settings();
     tour = _Tour(active: activeTour);
     network = _Network();
+    pendingDownload = null;
   }
 
   Future<void> withNetwork(Future<void> Function() body) =>
@@ -155,11 +157,19 @@ void main() {
 
   Future<void> mount(WidgetTester tester) async {
     addTearDown(() async {
-      await tester.pumpWidget(const SizedBox());
-      network.release();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 30)),
-      );
+      try {
+        await tester.pumpWidget(const SizedBox());
+      } finally {
+        network.release();
+        await tester.runAsync(() async {
+          final pending = pendingDownload;
+          if (pending != null) {
+            await pending;
+          } else {
+            await Future<void>.delayed(const Duration(milliseconds: 30));
+          }
+        });
+      }
     });
     final window = _Window();
     await tester.pumpWidget(
@@ -187,15 +197,26 @@ void main() {
     await tester.pump();
   }
 
+  void startDownload() {
+    // The UI callback stores the async host tear-off without a void wrapper.
+    final start = update.startUpdate as Future<void> Function();
+    final pending = start();
+    // Observe early errors now; both finish and teardown still await this Future.
+    pending.ignore();
+    pendingDownload = pending;
+  }
+
   Future<void> finishDownload(WidgetTester tester) async {
     network.download.complete();
     await tester.runAsync(() async {
-      for (var attempt = 0; attempt < 600; attempt++) {
-        final files = updateWorkingDirectory().listSync().whereType<File>();
-        if (files.any((file) => !file.path.endsWith('.part'))) return;
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
-      fail('המתקין לא הוכן בתיקיית הבדיקה');
+      // A renamed file can be visible before the host publishes readyToInstall.
+      await pendingDownload!.timeout(const Duration(seconds: 3));
+      final files = updateWorkingDirectory().listSync().whereType<File>();
+      expect(
+        files.any((file) => !file.path.endsWith('.part')),
+        isTrue,
+        reason: 'המתקין לא הוכן בתיקיית הבדיקה',
+      );
     });
     await tester.pumpAndSettle();
   }
@@ -230,7 +251,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(update.status, UpdatStatus.availableWithChangelog);
           await tester.runAsync(() async {
-            update.startUpdate();
+            startDownload();
             await network.downloading.future.timeout(
               const Duration(seconds: 10),
             );
@@ -278,12 +299,7 @@ void main() {
           }
           await tester.pump();
           expect(network.downloads, 1);
-          if (!ready) {
-            network.download.complete();
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 30)),
-            );
-          }
+          if (!ready) await finishDownload(tester);
           await tester.pumpWidget(const SizedBox());
         });
       },
@@ -365,7 +381,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(await checked, UpdatStatus.availableWithChangelog);
         await tester.runAsync(() async {
-          update.startUpdate();
+          startDownload();
           await network.downloading.future.timeout(const Duration(seconds: 10));
         });
         await finishDownload(tester);
