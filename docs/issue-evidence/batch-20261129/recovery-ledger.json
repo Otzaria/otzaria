@@ -12081,7 +12081,7 @@
       "number": 6387,
       "title": "שמור וזכור: מעקב אופציונלי לפי משניות ושמירת סימונים קיימים",
       "url": "https://github.com/Otzaria/otzaria/pull/6387",
-      "head": "0b8ff934823732f1db0de361b1ada2aead849282",
+      "head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
       "branch": "codex/wip-2737-mishnah-recovery-20261130",
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
@@ -12095,7 +12095,7 @@
       ],
       "feature_files": 23,
       "support_files": 28,
-      "files": 51,
+      "files": 52,
       "support_base": "353f735094d199585ca7b37e251bcbeb161dc7d9",
       "scope": "Opt-in Mishnah-level study progress with versioned persistence, migration, retry/reload, backup and safe reader updates",
       "new_cases_prepared": 69,
@@ -12173,14 +12173,26 @@
         "status": "success",
         "source": "Worker C actualjob observation"
       },
-      "metadata_checked_at": "2026-11-30 05:09:16 UTC"
+      "metadata_checked_at": "2026-11-30 05:09:16 UTC",
+      "fixture_repair": {
+        "feature_cases_preserved": 69,
+        "separate_busy_cases": 2,
+        "scope": "Two fixtures only; final backup call explicit merge plus isolated busy timeout cleanup",
+        "reviews": [
+          "worker_a",
+          "worker_b",
+          "worker_c"
+        ],
+        "support_commit": "44a7b9f7596c4b38e82c3f72d72820db6c3a295d",
+        "current_execution": "Pending"
+      }
     },
     {
       "repo": "Otzaria/Otzaria_Offline_update",
       "number": 358,
       "title": "סנכרון מפורש מהבית: עדכון הכלי, רכיבים נבחרים ותיבת הדיווחים",
       "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
-      "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+      "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
       "branch": "codex/wip-6014-explicit-synchronization",
       "base": "main",
       "baseSha": "057cce8a04295346b59cc0fbe834a1d65eed1fcc",
@@ -12188,7 +12200,7 @@
       "draft": true,
       "merged": false,
       "mergeable": true,
-      "files": 15,
+      "files": 16,
       "owner": "worker_a",
       "related_issues": [
         6014
@@ -12218,6 +12230,20 @@
       "created_observation": {
         "as_of": "2026-11-30 05:01:05 UTC",
         "labels": []
+      },
+      "current_ci_run": 46357897943,
+      "prepared_cases": {
+        "new_cases": 42,
+        "additional_existing_enum_parameter": 1,
+        "total_scenarios": 43
+      },
+      "ci_repair": {
+        "scope": "Three fixtures only: UiSnack cleanup API, reachable AppShell tiles, join PluginsModuleController loading before teardown",
+        "reviewers": [
+          "worker_b",
+          "worker_c"
+        ],
+        "local_execution": false
       }
     },
     {
@@ -12261,7 +12287,16 @@
           "run-ci"
         ]
       },
-      "metadata_checked_at": "2026-11-30 05:09:16 UTC"
+      "metadata_checked_at": "2026-11-30 05:09:16 UTC",
+      "actual_current_formatter": {
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "job": 141643098281,
+        "at": "2026-11-30T05:05:26Z",
+        "files": 17,
+        "changed": 0,
+        "analyze": "No issues,95.2s",
+        "cases_status": "pending"
+      }
     }
   ],
   "initial_issue_snapshot": [
@@ -19254,7 +19289,7 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-30 05:09:16 UTC",
+    "as_of": "2026-11-30 05:17:40 UTC",
     "managed_total": 83,
     "open_ready": 55,
     "open_draft": 9,
@@ -19264,37 +19299,56 @@
       {
         "repo": "Otzaria/otzaria",
         "number": 6334,
-        "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325"
+        "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+        "url": "https://github.com/Otzaria/otzaria/pull/6334"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6348,
-        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598"
+        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+        "url": "https://github.com/Otzaria/otzaria/pull/6348"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6358,
-        "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0"
-      },
-      {
-        "repo": "Otzaria/otzaria",
-        "number": 6359,
-        "head": "8740d224bc040b208450a1ce86100a08bf205a21"
+        "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+        "url": "https://github.com/Otzaria/otzaria/pull/6358"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6361,
-        "head": "850d547d2854160daeffd18b5d1978355a38610c"
+        "head": "850d547d2854160daeffd18b5d1978355a38610c",
+        "url": "https://github.com/Otzaria/otzaria/pull/6361"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6368,
-        "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7"
+        "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
+        "url": "https://github.com/Otzaria/otzaria/pull/6368"
       },
       {
         "repo": "Otzaria/otzaria",
-        "number": 6378,
-        "head": "b28c59652e9eac812380fce309ac03c95e7da495"
+        "number": 6385,
+        "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+        "url": "https://github.com/Otzaria/otzaria/pull/6385"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6387,
+        "head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
+        "url": "https://github.com/Otzaria/otzaria/pull/6387"
+      },
+      {
+        "repo": "Otzaria/Otzaria_Offline_update",
+        "number": 358,
+        "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6388,
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "url": "https://github.com/Otzaria/otzaria/pull/6388"
       }
     ],
     "no_configured_checks": [
@@ -19313,18 +19367,55 @@
         "repo": "Otzaria/otzaria",
         "number": 6334,
         "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
-        "ci_complete": true
+        "url": "https://github.com/Otzaria/otzaria/pull/6334",
+        "ci_complete": true,
+        "reason": {
+          "type": "explicit_project_QA_before_Ready",
+          "source_url": "https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951",
+          "author": "dudua99",
+          "author_association": "MEMBER",
+          "created_at": "2026-11-29T20:05:00Z",
+          "verified_by_root_at": "2026-11-29 20:49:01 UTC",
+          "requirements": [
+            "Current-head complete CI and clean formatting",
+            "Clean base alignment after6290",
+            "Resolve relevant6309/5740 overlaps",
+            "Windows11 hardware touch verification with protected text"
+          ],
+          "available_evidence": "External contributor reports local combined tests and merge-tree analysis; preserve attribution and exact scope, no own local/hardware claim",
+          "unavailable_evidence": "Windows11 physical touch verification",
+          "decision": "Finish authorized implementation and CI, retain Draft until explicit acceptance requirements met; continue remaining issue campaign. No merge or base-change bypass authorized."
+        },
+        "review_hold_reconfirmed_at": "2026-11-30 05:13:56 UTC"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6348,
         "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
-        "ci_complete": true
+        "url": "https://github.com/Otzaria/otzaria/pull/6348",
+        "ci_complete": true,
+        "reason": {
+          "type": "explicit_project_QA_before_Ready",
+          "source_url": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038",
+          "author": "dudua99",
+          "author_association": "MEMBER",
+          "created_at": "2026-11-29T21:37:14Z",
+          "verified_by_root_at": "2026-11-29 21:45:01 UTC",
+          "requirements": [
+            "Full current-head Flutter3.47.9 CI",
+            "Actual Windows-to-Word native drag verification"
+          ],
+          "unavailable_evidence": "Real Windows/Word interaction not performed in available environment",
+          "decision": "Complete implementation and available CI; keep manual acceptance requirement explicit, continue other work; no own attribution of external local checks"
+        },
+        "review_hold_reconfirmed_at": "2026-11-30 05:13:56 UTC"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6358,
         "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+        "url": "https://github.com/Otzaria/otzaria/pull/6358",
+        "ci_complete": true,
         "reason": {
           "type": "Explicit project scope decision and local/merge-tree evidence",
           "source_url": "https://github.com/Otzaria/otzaria/pull/6358#issuecomment-7264507788",
@@ -19337,12 +19428,14 @@
           "action": "Worker A completes concrete validation, keep Draft pending decision, continue other issues",
           "validation": "All14 workflows,43 local tests and91 actual merge-tree comparisons complete"
         },
-        "ci_complete": true
+        "review_hold_reconfirmed_at": "2026-11-30 05:13:56 UTC"
       },
       {
         "repo": "Otzaria/otzaria",
         "number": 6361,
         "head": "850d547d2854160daeffd18b5d1978355a38610c",
+        "url": "https://github.com/Otzaria/otzaria/pull/6361",
+        "ci_complete": true,
         "reason": {
           "type": "Explicit project dependency and release sequencing before Ready",
           "source_url": "https://github.com/Otzaria/otzaria/pull/6361#issuecomment-7264522769",
@@ -19352,20 +19445,65 @@
           "release_order": "Compatible application must be available before or together with renamed catalog",
           "action": "Keep Draft according to explicit comment until dependency is completed; do not merge either PR."
         },
-        "ci_complete": true
+        "review_hold_reconfirmed_at": "2026-11-30 05:13:56 UTC"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6368,
+        "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
+        "url": "https://github.com/Otzaria/otzaria/pull/6368",
+        "ci_complete": true,
+        "reason": {
+          "type": "explicit_project_scope_and_final_head_CI",
+          "source_url": "https://github.com/Otzaria/otzaria/pull/6368#issuecomment-7264540107",
+          "author": "dudua99",
+          "created_at": "2026-11-29T23:32:41Z",
+          "verified_by_root_at": "2026-11-30 00:29:28 UTC",
+          "requirements": [
+            "Documentedscope/productdecision fornewexplicitglobal-settingsUX",
+            "Fullcurrent-headCI"
+          ],
+          "scope": "Refs6033, optionalproposal fromresearch7242596480, no provenpersistencebugfix",
+          "action": "CompleteCI/reviewableproposal, preserveDraftpendingdocumenteddecision; nooutreach"
+        },
+        "review_hold_reconfirmed_at": "2026-11-30 05:13:56 UTC"
       }
     ],
     "active_ci_repair": [
-      6368,
-      6370
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6387
+      },
+      {
+        "repo": "Otzaria/Otzaria_Offline_update",
+        "number": 358
+      }
     ],
     "new_pr_ci_pending": [
-      6359,
-      6368,
-      6370,
-      6371,
-      6373,
-      6375
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6385,
+        "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+        "url": "https://github.com/Otzaria/otzaria/pull/6385"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6387,
+        "head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
+        "url": "https://github.com/Otzaria/otzaria/pull/6387"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6388,
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "url": "https://github.com/Otzaria/otzaria/pull/6388"
+      },
+      {
+        "repo": "Otzaria/Otzaria_Offline_update",
+        "number": 358,
+        "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358"
+      }
     ],
     "scope_decision_pending": [
       {
@@ -20218,7 +20356,7 @@
       "claimed_at": "2026-11-30T00:08:28Z",
       "preflight": "Fresh open/unassigned,0openPRnumericmatches; source/identityreview underway",
       "scope": "PriMegadimsplit with preservedbook/line/linkidentity",
-      "status": "Published coordinated Drafts app6378 andSeforim170; CI pending",
+      "status": "App6378 andSef170 Ready; no merge. Current app b153 allCI passed; releasecompatibleapp beforecatalog.",
       "helper_repo": "Otzaria/SeforimLibrary",
       "helper_commit": "3ee4e6d8654e2a668589223519f8c786c29b7039",
       "branch": "codex/wip-4991-peri-megadim-split",
@@ -20335,7 +20473,7 @@
       "claimed_at_window": "2026-11-30T01:46:27Z/2026-11-30T01:46:28Z",
       "preflight": "Fresh open/unassigned; all4 comments read; no numeric or semantic open PR coverage. Five overlapping bridge heads checked without host copySelection/Clipboard writing.",
       "scope": "Host reader.copySelection through existing publisher limits, active-window selection and copy profile; coordinate optional qamatz preference with3577. No unnecessary arbitrary-text API.",
-      "status": "Ready; current-head CI verified. Prior implementation fields retained as history.",
+      "status": "6380 Ready on4bf0;69newcases andfullCI passed.",
       "related_overlaps": [
         6337,
         6332,
@@ -20423,7 +20561,7 @@
       "claimed_at": "2026-11-30T02:31:00Z",
       "preflight": "Fresh open/unassigned,4comments read, semantic search and118PR filemap show no implementingPR. Only5740 overlaps screen/widgets.",
       "scope": "Shamor Zachor Mishnah-level progress as explicit option, chapters remain default; preserve progress, backup and version identity through idempotent migration",
-      "status": "Published Draft/run-ci;69source-reviewed cases awaiting first execution",
+      "status": "6387 Draft on e4b after two reviewed fixture repairs;69feature and2busy cases require currentCI.",
       "overlaps": [
         {
           "pr": 5740,
@@ -20476,11 +20614,17 @@
         "review": "A pending",
         "published": false
       },
-      "current_head": "0b8ff934823732f1db0de361b1ada2aead849282"
+      "current_head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
+      "latest_failure_diagnosis": {
+        "historical_head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
+        "backup": "Final call tested local-wins while using default replace; change that call alone to merge, preserve earlier replace roundtrip and assertions",
+        "shared_busy_fixture": "Injected10ms lifecycle timeout leaked into second positive close; base fixture/provider/worker identical. Worker B preparing isolated test-only cleanup.",
+        "feature_cases_unchanged": 69
+      }
     },
     "worker_a_shared_cache_ci": {
       "priority": "After6371Ready, before6351 validation",
-      "status": "Draft6381published after C review;9prepared cases awaiting CI",
+      "status": "6381 Ready on9288;9cachecases,17formatterfiles,allplatformCI passed.",
       "evidence": {
         "job": 141584744074,
         "test": "books_cache_catalog_seed_test.dart:135",
@@ -20514,7 +20658,7 @@
       "prior_scope_boundary": "Existing6311 onlyfolderPath==null and explicitly leaves attached-folder flow separate",
       "ownership": "Existing team claim remains; no new claim required",
       "duplicate_check": "Fresh openPR search and6311source/body reviewed byB; no equivalentfolder flow",
-      "status": "Published Draft withrun-ci;59prepared cases awaiting first execution",
+      "status": "6385 Draft on71b;59cases+Flutter+Analyze+QA passed; finalplatformCI pending.",
       "local_execution_available": false,
       "head": "e4de2acd37d5cca67ac760f6796034876b7b2f43",
       "branch": "codex/6158-folder-location-recovery",
@@ -20567,13 +20711,14 @@
       "code_or_pr_created": true,
       "pr": 358,
       "repo": "Otzaria/Otzaria_Offline_update",
-      "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee"
+      "head": "c6cb09c755be3152a1ae751e2a4acbd3754fa8ee",
+      "current_head": "c4d681f8d30f1440300f1bf2556131d36a039726"
     },
     "worker_b_shared_findref_ci": {
       "pr": 6388,
       "head": "a1969b374550bb3225195a0a1dffb3968e1eaf22",
       "scope": "Singlefixture deadline race repair",
-      "status": "Draft published; addgeneralformatter andverify30existingcases",
+      "status": "6388 Draft on de166;formatter17/0+Analyze passed;30cases/fullCI pending.",
       "current_head": "de166b77b491d6517e77f4af4e6170e1f8073a3a"
     },
     "worker_a_recent_triage": {
@@ -28894,7 +29039,8 @@
       "evidence": [
         "https://github.com/Otzaria/otzaria/pull/5688#issuecomment-7256440426"
       ],
-      "preflight_complete": true
+      "preflight_complete": true,
+      "linked_prs_current": []
     },
     "4394": {
       "number": 4394,
@@ -28908,7 +29054,8 @@
       "evidence": [
         "https://github.com/Otzaria/otzaria/pull/5691#issuecomment-7256439741"
       ],
-      "preflight_complete": true
+      "preflight_complete": true,
+      "linked_prs_current": []
     },
     "6293": {
       "number": 6293,
@@ -28922,7 +29069,8 @@
       "finding": "Book title/author verified; edition identity for book3153 and exact heading example unavailable; screenshot inaccessible. No invented content/style edit.",
       "evidence_commit": "74c7f15448f2c1f3f5ca00a7581a7098ee76cf9f",
       "preflight_complete": true,
-      "access_clarification": "fetch_blob successfully read identity/metadata; identity contains rename events, not book3153 edition mapping. Blocker is missing verified edition and exact heading example; screenshot remains inaccessible."
+      "access_clarification": "fetch_blob successfully read identity/metadata; identity contains rename events, not book3153 edition mapping. Blocker is missing verified edition and exact heading example; screenshot remains inaccessible.",
+      "linked_prs_current": []
     },
     "6303": {
       "number": 6303,
@@ -28933,7 +29081,8 @@
       "status": "blocked_external_library_update_details",
       "discovered_at": "2026-11-29 17:57:46 UTC",
       "finding": "Research comment indicates partial external database update. Need confirmed plugin and new directory in reporter installation; no app defect established.",
-      "preflight_complete": true
+      "preflight_complete": true,
+      "linked_prs_current": []
     },
     "6308": {
       "number": 6308,
@@ -28944,7 +29093,18 @@
       "status": "claimed_implementation",
       "discovered_at": "2026-11-29 17:57:46 UTC",
       "finding": "Research identifies selection clearing on PointerDown and no public range restore API. Distinct from6288 first long-press selection; internal drag is additional scope. Investigate preserving existing selection through gesture decision after6288.",
-      "preflight_complete": true
+      "preflight_complete": true,
+      "linked_prs_current": [
+        {
+          "repo": "Otzaria/otzaria",
+          "number": 6348,
+          "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+          "url": "https://github.com/Otzaria/otzaria/pull/6348",
+          "state": "open",
+          "draft": true,
+          "merged": false
+        }
+      ]
     },
     "6317": {
       "number": 6317,
@@ -28957,7 +29117,8 @@
       "next": "Worker A investigating concrete scope; neither fix nor final blocker declared yet.",
       "finding": "Current secondary-window path already waits for firstFrame and records reveal/failure. Existing report must be read to locate failure stage; no concrete code change supported.",
       "evidence_commit": "74c7f15448f2c1f3f5ca00a7581a7098ee76cf9f",
-      "preflight_complete": true
+      "preflight_complete": true,
+      "linked_prs_current": []
     },
     "6318": {
       "number": 6318,
@@ -28969,7 +29130,18 @@
       "discovered_at": "2026-11-29 17:57:46 UTC",
       "finding": "ReadingSettingsPanel handles TextBookTab only; CommentatorsTab/PdfCommentatorsTab fall back to TextSettingsTab without a book, so commentator slider dispatches global UpdateCommentatorsFontSize. Regular text with save policy off also stays global. Mapping local size vs default; width6195 kept separate.",
       "preflight_complete": true,
-      "runtime_reproduction_claimed": false
+      "runtime_reproduction_claimed": false,
+      "linked_prs_current": [
+        {
+          "repo": "Otzaria/otzaria",
+          "number": 6341,
+          "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+          "url": "https://github.com/Otzaria/otzaria/pull/6341",
+          "state": "open",
+          "draft": false,
+          "merged": false
+        }
+      ]
     },
     "6328": {
       "number": 6328,
@@ -28981,7 +29153,18 @@
       "discovered_at": "2026-11-29 19:54:24 UTC",
       "preflight_complete": true,
       "finding": "Explicit frozen body-text selection to existing PrintingScreen prebuiltBlocks; enforce maxPrintSegments, preserve source/export profile and protection policy. No selection fallback from commentary to main book.",
-      "claimed_at": "2026-11-29 21:39:04 UTC"
+      "claimed_at": "2026-11-29 21:39:04 UTC",
+      "linked_prs_current": [
+        {
+          "repo": "Otzaria/otzaria",
+          "number": 6358,
+          "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+          "url": "https://github.com/Otzaria/otzaria/pull/6358",
+          "state": "open",
+          "draft": true,
+          "merged": false
+        }
+      ]
     },
     "6335": {
       "number": 6335,
@@ -28993,7 +29176,8 @@
       "comments": 0,
       "preflight_complete": true,
       "finding": "No exact location in report; new research comment7262216983 requests edition, digital source and permission.",
-      "evidence_url": "https://github.com/Otzaria/otzaria/issues/6335#issuecomment-7262216983"
+      "evidence_url": "https://github.com/Otzaria/otzaria/issues/6335#issuecomment-7262216983",
+      "linked_prs_current": []
     },
     "6339": {
       "number": 6339,
@@ -29005,7 +29189,8 @@
       "owner": "worker_a",
       "status": "needs_query_and_report_details",
       "preflight_complete": true,
-      "finding": "Windows10 /0.9.98+99803 search-change freeze; exact query, click sequence and developer report unavailable in public body.6339 includes@ filter but same cause not inferred. Screenshot/private reports not read."
+      "finding": "Windows10 /0.9.98+99803 search-change freeze; exact query, click sequence and developer report unavailable in public body.6339 includes@ filter but same cause not inferred. Screenshot/private reports not read.",
+      "linked_prs_current": []
     },
     "6340": {
       "number": 6340,
@@ -29017,7 +29202,8 @@
       "owner": "worker_a",
       "status": "needs_query_and_report_details",
       "preflight_complete": true,
-      "finding": "Windows10 /0.9.98+99803 search-change freeze; exact query, click sequence and developer report unavailable in public body.6339 includes@ filter but same cause not inferred. Screenshot/private reports not read."
+      "finding": "Windows10 /0.9.98+99803 search-change freeze; exact query, click sequence and developer report unavailable in public body.6339 includes@ filter but same cause not inferred. Screenshot/private reports not read.",
+      "linked_prs_current": []
     },
     "6342": {
       "number": 6342,
@@ -29034,7 +29220,8 @@
       "disposition_reviewed_by": "root",
       "evidence": "https://github.com/Otzaria/otzaria/issues/6342#issuecomment-7263239158",
       "comment_id": 7263239158,
-      "scope_limit": "No claim of plugin repair or application fix; no PR opened"
+      "scope_limit": "No claim of plugin repair or application fix; no PR opened",
+      "linked_prs_current": []
     },
     "6343": {
       "number": 6343,
@@ -29051,7 +29238,8 @@
       "disposition_reviewed_by": "root",
       "evidence": "https://github.com/Otzaria/otzaria/issues/6343#issuecomment-7263235890",
       "comment_id": 7263235890,
-      "scope_limit": "No claim of plugin repair or application fix; no PR opened"
+      "scope_limit": "No claim of plugin repair or application fix; no PR opened",
+      "linked_prs_current": []
     },
     "6345": {
       "number": 6345,
@@ -29071,19 +29259,22 @@
       "preflight_complete": true,
       "external_pr": 6369,
       "external_head": "9e0487accb847c905f6a9d7e6b3835f499b13b1a",
-      "external_url": "https://github.com/Otzaria/otzaria/pull/6369"
+      "external_url": "https://github.com/Otzaria/otzaria/pull/6369",
+      "linked_prs_current": []
     },
     "6346": {
       "owner": "worker_c",
       "status": "Preflight complete; needs current-build screenshot of missing line",
       "source_url": "https://github.com/Otzaria/otzaria/issues/6346#issuecomment-7262990078",
-      "evidence": "Research says search/actions in dev via5196/5363 and commentary marker via4782; verify current repro before duplicatefix"
+      "evidence": "Research says search/actions in dev via5196/5363 and commentary marker via4782; verify current repro before duplicatefix",
+      "linked_prs_current": []
     },
     "6349": {
       "owner": "worker_c",
       "status": "Preflight complete; needs actual reporter database and reproduction details",
       "source_url": "https://github.com/Otzaria/otzaria/issues/6349#issuecomment-7263034270",
-      "evidence": "Research correction withdraws prior packaging diagnosis; testedarchive not reporterDB. Need PDF/text,page,all-commentaries screenshot,libraryversion/hash"
+      "evidence": "Research correction withdraws prior packaging diagnosis; testedarchive not reporterDB. Need PDF/text,page,all-commentaries screenshot,libraryversion/hash",
+      "linked_prs_current": []
     },
     "6351": {
       "number": 6351,
@@ -29108,13 +29299,15 @@
         103,
         104
       ],
-      "existing_coverage": "A verified no equivalent multiword alternative support in existing engine PRs;102 word-gap support differs"
+      "existing_coverage": "A verified no equivalent multiword alternative support in existing engine PRs;102 word-gap support differs",
+      "linked_prs_current": []
     },
     "6364": {
       "owner": "worker_a",
       "status": "Preflight complete; missing endpoint/certificate chain/download phase",
       "source_url": "https://github.com/Otzaria/otzaria/issues/6364#issuecomment-7264511202",
-      "evidence": "OnlyCERTIFICATE_VERIFY_FAILED shown; dev678 loads3bundles beforedownload.6306metadataerrorchange doesnotproveCAfix; no speculativecertbypass"
+      "evidence": "OnlyCERTIFICATE_VERIFY_FAILED shown; dev678 loads3bundles beforedownload.6306metadataerrorchange doesnotproveCAfix; no speculativecertbypass",
+      "linked_prs_current": []
     }
   },
   "live_issue_refresh": {
@@ -30127,5 +30320,930 @@
       }
     ],
     "errors": []
+  },
+  "latest_explicit_hold_refresh": {
+    "as_of": "2026-11-30 05:13:56 UTC",
+    "comments_unchanged": [
+      7261791951,
+      7263019038,
+      7264507788,
+      7264522769,
+      7264540107
+    ],
+    "dependency1821": {
+      "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
+      "state": "open",
+      "draft": false,
+      "merged": false
+    }
+  },
+  "current_status_snapshot": {
+    "as_of": "2026-11-30 05:17:40 UTC",
+    "counts": {
+      "managed": 83,
+      "open_ready": 55,
+      "open_draft": 9,
+      "merged": 12,
+      "manual_apply_closed": 3,
+      "closed_without_integration": 4
+    },
+    "current_heads": [
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6225,
+        "head": "3bbb809f1252647f13aec7000a216f9889a9d5c9",
+        "url": "https://github.com/Otzaria/otzaria/pull/6225",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6224,
+        "head": "f087374284e03644e65ae1f9aad3bb7bb0a3df88",
+        "url": "https://github.com/Otzaria/otzaria/pull/6224",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6223,
+        "head": "4c7ba0a60f2f476e401b7c6d4738e43a558d715a",
+        "url": "https://github.com/Otzaria/otzaria/pull/6223",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6222,
+        "head": "066743101a6ba9009ac62f3f8ab890341ac6298a",
+        "url": "https://github.com/Otzaria/otzaria/pull/6222",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6221,
+        "head": "3eeda5daedf06df2d16f8e9a725a95cce37ddaad",
+        "url": "https://github.com/Otzaria/otzaria/pull/6221",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6220,
+        "head": "81166ce401cfc3b09c2e8689f7a2756aa01c939b",
+        "url": "https://github.com/Otzaria/otzaria/pull/6220",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6217,
+        "head": "fc2742e6f0bf87cf6e0f48ad3665fa61c240641e",
+        "url": "https://github.com/Otzaria/otzaria/pull/6217",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6216,
+        "head": "d665b0dabfafe292fcc41fb9f9d283dce34ac7eb",
+        "url": "https://github.com/Otzaria/otzaria/pull/6216",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6215,
+        "head": "f31fcd39699620da7a265430ae512861d3cb5ffb",
+        "url": "https://github.com/Otzaria/otzaria/pull/6215",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6214,
+        "head": "605f38b8c0830856e5570d38befe51080d4e2049",
+        "url": "https://github.com/Otzaria/otzaria/pull/6214",
+        "state": "closed",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6213,
+        "head": "4786f5600a7414044240471323ddc5e46fb99413",
+        "url": "https://github.com/Otzaria/otzaria/pull/6213",
+        "state": "closed",
+        "draft": false,
+        "merged": true
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6212,
+        "head": "110befba42b58814127caf681cb4acea1f7b2f93",
+        "url": "https://github.com/Otzaria/otzaria/pull/6212",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6211,
+        "head": "89aa3a0252c8f9939dfffbfbd6c63fc4702d6968",
+        "url": "https://github.com/Otzaria/otzaria/pull/6211",
+        "state": "closed",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6210,
+        "head": "827ec83ff3d20c74079cfa4c6a251e32d2ccc111",
+        "url": "https://github.com/Otzaria/otzaria/pull/6210",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6209,
+        "head": "524633126ccbfa7d676ddc8bed16d0533829e1f2",
+        "url": "https://github.com/Otzaria/otzaria/pull/6209",
+        "state": "closed",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6208,
+        "head": "2886544164ec4f8f70293cc3163ee822f4e8acf4",
+        "url": "https://github.com/Otzaria/otzaria/pull/6208",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6207,
+        "head": "af6ef3922fca55803d7ef10bb809fd02881b15db",
+        "url": "https://github.com/Otzaria/otzaria/pull/6207",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6206,
+        "head": "1558233123956849c388b673dc31852a1596ef53",
+        "url": "https://github.com/Otzaria/otzaria/pull/6206",
+        "state": "closed",
+        "draft": false,
+        "merged": true
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6205,
+        "head": "63e47b5da148eba210c58f10a91e93794de61908",
+        "url": "https://github.com/Otzaria/otzaria/pull/6205",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6204,
+        "head": "f7c3b0027cf1f526fa0775c4a971504f15614638",
+        "url": "https://github.com/Otzaria/otzaria/pull/6204",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6203,
+        "head": "e0020808aa4d36c18b3cc549ce60b35583cae3d6",
+        "url": "https://github.com/Otzaria/otzaria/pull/6203",
+        "state": "closed",
+        "draft": false,
+        "merged": true
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6202,
+        "head": "cf16a2010eb9e6b0a7e23a3da74ba6c0216ee5bb",
+        "url": "https://github.com/Otzaria/otzaria/pull/6202",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6201,
+        "head": "a977a0cf4a094e98d61b509420f36afe198f11a1",
+        "url": "https://github.com/Otzaria/otzaria/pull/6201",
+        "state": "closed",
+        "draft": false,
+        "merged": true
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6200,
+        "head": "f15d1098cb39c45b4b4c9b47f26ef7b381ebe927",
+        "url": "https://github.com/Otzaria/otzaria/pull/6200",
+        "state": "closed",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6199,
+        "head": "815210c12f7012efe7a1e7e1a9824cf6eaee1bcb",
+        "url": "https://github.com/Otzaria/otzaria/pull/6199",
+        "state": "closed",
+        "draft": false,
+        "merged": true
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "number": 1690,
+        "head": "0e8e6404fa553c1169cf81135e6d54e13daea10f",
+        "url": "https://github.com/Otzaria/otzaria-library/pull/1690",
+        "state": "closed",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/flutter-quill",
+        "number": 1,
+        "head": "de9bf2658dddd5bea63f895d6cab3691323a0c9f",
+        "url": "https://github.com/Otzaria/flutter-quill/pull/1",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6243,
+        "head": "1d1eaf1b3bb7f04c94831ff1f19966ea70f1049f",
+        "url": "https://github.com/Otzaria/otzaria/pull/6243",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6244,
+        "head": "e2285fc230261c6a323dabb89e4f26cf1144ce26",
+        "url": "https://github.com/Otzaria/otzaria/pull/6244",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/SeforimLibrary",
+        "number": 163,
+        "head": "0e80f5397077b77fc541b70d09750c6adccd6fd3",
+        "url": "https://github.com/Otzaria/SeforimLibrary/pull/163",
+        "state": "closed",
+        "draft": false,
+        "merged": true
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6249,
+        "head": "1aacec7a0781c3587f3baaa0bff7d2bc128dc2ba",
+        "url": "https://github.com/Otzaria/otzaria/pull/6249",
+        "state": "closed",
+        "draft": false,
+        "merged": true
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6250,
+        "head": "004d15053b4f13ea9cf83c6474acc3c36175dc25",
+        "url": "https://github.com/Otzaria/otzaria/pull/6250",
+        "state": "closed",
+        "draft": false,
+        "merged": true
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6251,
+        "head": "119da7d4cd620edca9fb77368f558573a4fd22df",
+        "url": "https://github.com/Otzaria/otzaria/pull/6251",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6254,
+        "head": "56a536a0b294d30cccac840907d1dbf1ca3a015f",
+        "url": "https://github.com/Otzaria/otzaria/pull/6254",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/SeforimLibrary",
+        "number": 164,
+        "head": "34bcc730dca99624690125153f401d723cd97530",
+        "url": "https://github.com/Otzaria/SeforimLibrary/pull/164",
+        "state": "closed",
+        "draft": false,
+        "merged": true
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "number": 1704,
+        "head": "76a2821ba266045bcfcbdcc30cf32918e6c6e69a",
+        "url": "https://github.com/Otzaria/otzaria-library/pull/1704",
+        "state": "closed",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/SeforimLibrary",
+        "number": 166,
+        "head": "f69551a4bd9aecffe460a7fc03038d9a9cb433c8",
+        "url": "https://github.com/Otzaria/SeforimLibrary/pull/166",
+        "state": "closed",
+        "draft": false,
+        "merged": true
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6259,
+        "head": "5ba6ba96f36a6bb836e3958d42e453e0a5c5a9e6",
+        "url": "https://github.com/Otzaria/otzaria/pull/6259",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6265,
+        "head": "1d747e90904a918ba559cdf8a30146643616c206",
+        "url": "https://github.com/Otzaria/otzaria/pull/6265",
+        "state": "closed",
+        "draft": false,
+        "merged": true
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6268,
+        "head": "9365b985b4544af9e95fac9279d530256eae57b2",
+        "url": "https://github.com/Otzaria/otzaria/pull/6268",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "number": 1705,
+        "head": "06e87e36e971efc50004a07b2d06df1044647bd2",
+        "url": "https://github.com/Otzaria/otzaria-library/pull/1705",
+        "state": "closed",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/SeforimLibrary",
+        "number": 167,
+        "head": "932fa60da9cb5988602be7d72226b9a070ac050f",
+        "url": "https://github.com/Otzaria/SeforimLibrary/pull/167",
+        "state": "closed",
+        "draft": false,
+        "merged": true
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6273,
+        "head": "2850ac6ce54a3fd0c1f90568b0d8737377e903fe",
+        "url": "https://github.com/Otzaria/otzaria/pull/6273",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6278,
+        "head": "95bbec5c68d88e53e0a26e37c0cbcc4bf9624896",
+        "url": "https://github.com/Otzaria/otzaria/pull/6278",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "number": 1707,
+        "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
+        "url": "https://github.com/Otzaria/otzaria-library/pull/1707",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "number": 1716,
+        "head": "58d569ab9a2897c966829ee7047d499c0a762804",
+        "url": "https://github.com/Otzaria/otzaria-library/pull/1716",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "number": 1722,
+        "head": "4285952891425a561c02e55710205e860bd786a2",
+        "url": "https://github.com/Otzaria/otzaria-library/pull/1722",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6290,
+        "head": "b4bcd9b9213d656f23ea6f695692d489e1d4ce95",
+        "url": "https://github.com/Otzaria/otzaria/pull/6290",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6296,
+        "head": "fd4ad86ef71c62f8c42edf0b64b9e8bf59446079",
+        "url": "https://github.com/Otzaria/otzaria/pull/6296",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6298,
+        "head": "ff8076b4e0581cf8d07a032a2981220c98b61c8a",
+        "url": "https://github.com/Otzaria/otzaria/pull/6298",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/SeforimLibrary",
+        "number": 168,
+        "head": "4b2b3dd392e83780d49c2d22fedcbcf1f93c74ff",
+        "url": "https://github.com/Otzaria/SeforimLibrary/pull/168",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6304,
+        "head": "d7391e176bb963ffdbaf75310d9d080001af3543",
+        "url": "https://github.com/Otzaria/otzaria/pull/6304",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6310,
+        "head": "fc4c505edb5b0d9d90a06a6e13dfb25d7f031e3f",
+        "url": "https://github.com/Otzaria/otzaria/pull/6310",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6311,
+        "head": "ca1ebaee2ec13d34cb2b9f476815924e9eed3366",
+        "url": "https://github.com/Otzaria/otzaria/pull/6311",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6314,
+        "head": "8d351f3f9643948861cc2cf0daaaffd92fd097b7",
+        "url": "https://github.com/Otzaria/otzaria/pull/6314",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6319,
+        "head": "48da2f3fb8002f4a0f5a4eeb99b31ed362f0672f",
+        "url": "https://github.com/Otzaria/otzaria/pull/6319",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6324,
+        "head": "c838674bd2979fc029f8099df9ec172e19e4ded7",
+        "url": "https://github.com/Otzaria/otzaria/pull/6324",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6325,
+        "head": "9e54e8e69e18fa2e92c700a81e14eb9b0da14397",
+        "url": "https://github.com/Otzaria/otzaria/pull/6325",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6326,
+        "head": "a701630ba04d3cfb8a05f9d70ea53f7c7eb4b78b",
+        "url": "https://github.com/Otzaria/otzaria/pull/6326",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/Otzaria_Website",
+        "number": 333,
+        "head": "e46a874353ee0c1974df8520f3d2370ad5619f45",
+        "url": "https://github.com/Otzaria/Otzaria_Website/pull/333",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "number": 1746,
+        "head": "7c859533ce4e402bb597c52ce8a73b29ccee0718",
+        "url": "https://github.com/Otzaria/otzaria-library/pull/1746",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6333,
+        "head": "94d66a451692734bc421b70deb818d060600dbe5",
+        "url": "https://github.com/Otzaria/otzaria/pull/6333",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6334,
+        "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+        "url": "https://github.com/Otzaria/otzaria/pull/6334",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6341,
+        "head": "86ce4557c5984b11f63fe47c2af0e65316799f6c",
+        "url": "https://github.com/Otzaria/otzaria/pull/6341",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6347,
+        "head": "2501d1f9f4b9d41f37472ea6d4d4d60665c935e4",
+        "url": "https://github.com/Otzaria/otzaria/pull/6347",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6348,
+        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+        "url": "https://github.com/Otzaria/otzaria/pull/6348",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6358,
+        "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+        "url": "https://github.com/Otzaria/otzaria/pull/6358",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6359,
+        "head": "8740d224bc040b208450a1ce86100a08bf205a21",
+        "url": "https://github.com/Otzaria/otzaria/pull/6359",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6361,
+        "head": "850d547d2854160daeffd18b5d1978355a38610c",
+        "url": "https://github.com/Otzaria/otzaria/pull/6361",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria-library",
+        "number": 1821,
+        "head": "7dc7108a734d4e8b3216f9a374b8d3e5fce5077a",
+        "url": "https://github.com/Otzaria/otzaria-library/pull/1821",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6368,
+        "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
+        "url": "https://github.com/Otzaria/otzaria/pull/6368",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6370,
+        "head": "e2f4f8871e829a3ab70286c6f4d176fe92589df8",
+        "url": "https://github.com/Otzaria/otzaria/pull/6370",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6371,
+        "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+        "url": "https://github.com/Otzaria/otzaria/pull/6371",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6373,
+        "head": "289592fc91f1a5ab93eca9a072e102ad2d959878",
+        "url": "https://github.com/Otzaria/otzaria/pull/6373",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6375,
+        "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+        "url": "https://github.com/Otzaria/otzaria/pull/6375",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6378,
+        "head": "b1538dad62fb450012edf48e78339e72d8a2942a",
+        "url": "https://github.com/Otzaria/otzaria/pull/6378",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/SeforimLibrary",
+        "number": 170,
+        "head": "3ee4e6d8654e2a668589223519f8c786c29b7039",
+        "url": "https://github.com/Otzaria/SeforimLibrary/pull/170",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6380,
+        "head": "4bf0a68d38183b833c0c1bb885d095a0aab75069",
+        "url": "https://github.com/Otzaria/otzaria/pull/6380",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6381,
+        "head": "9288fe17b9b969c3d23469376f813b7a81c5957e",
+        "url": "https://github.com/Otzaria/otzaria/pull/6381",
+        "state": "open",
+        "draft": false,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6385,
+        "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+        "url": "https://github.com/Otzaria/otzaria/pull/6385",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6387,
+        "head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
+        "url": "https://github.com/Otzaria/otzaria/pull/6387",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/Otzaria_Offline_update",
+        "number": 358,
+        "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6388,
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "url": "https://github.com/Otzaria/otzaria/pull/6388",
+        "state": "open",
+        "draft": true,
+        "merged": false
+      }
+    ],
+    "draft_ci_pending": [
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6385,
+        "head": "71b73a3cd464572ac4311dbd90dba2abbf9b4d57",
+        "url": "https://github.com/Otzaria/otzaria/pull/6385"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6387,
+        "head": "e4b332fe3216a3c30d92e9ebee1adfb815359bd4",
+        "url": "https://github.com/Otzaria/otzaria/pull/6387"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6388,
+        "head": "de166b77b491d6517e77f4af4e6170e1f8073a3a",
+        "url": "https://github.com/Otzaria/otzaria/pull/6388"
+      },
+      {
+        "repo": "Otzaria/Otzaria_Offline_update",
+        "number": 358,
+        "head": "c4d681f8d30f1440300f1bf2556131d36a039726",
+        "url": "https://github.com/Otzaria/Otzaria_Offline_update/pull/358"
+      }
+    ],
+    "explicit_holds": [
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6334,
+        "head": "43ea60ff4f5a70b14ef4679fc4a53ca842cc4325",
+        "url": "https://github.com/Otzaria/otzaria/pull/6334",
+        "ci_complete": true,
+        "reason": {
+          "type": "explicit_project_QA_before_Ready",
+          "source_url": "https://github.com/Otzaria/otzaria/pull/6334#issuecomment-7261791951",
+          "author": "dudua99",
+          "author_association": "MEMBER",
+          "created_at": "2026-11-29T20:05:00Z",
+          "verified_by_root_at": "2026-11-29 20:49:01 UTC",
+          "requirements": [
+            "Current-head complete CI and clean formatting",
+            "Clean base alignment after6290",
+            "Resolve relevant6309/5740 overlaps",
+            "Windows11 hardware touch verification with protected text"
+          ],
+          "available_evidence": "External contributor reports local combined tests and merge-tree analysis; preserve attribution and exact scope, no own local/hardware claim",
+          "unavailable_evidence": "Windows11 physical touch verification",
+          "decision": "Finish authorized implementation and CI, retain Draft until explicit acceptance requirements met; continue remaining issue campaign. No merge or base-change bypass authorized."
+        },
+        "review_hold_reconfirmed_at": "2026-11-30 05:13:56 UTC"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6348,
+        "head": "4cf46a5f9f73d5c338bb067ab303b5201817b598",
+        "url": "https://github.com/Otzaria/otzaria/pull/6348",
+        "ci_complete": true,
+        "reason": {
+          "type": "explicit_project_QA_before_Ready",
+          "source_url": "https://github.com/Otzaria/otzaria/pull/6348#issuecomment-7263019038",
+          "author": "dudua99",
+          "author_association": "MEMBER",
+          "created_at": "2026-11-29T21:37:14Z",
+          "verified_by_root_at": "2026-11-29 21:45:01 UTC",
+          "requirements": [
+            "Full current-head Flutter3.47.9 CI",
+            "Actual Windows-to-Word native drag verification"
+          ],
+          "unavailable_evidence": "Real Windows/Word interaction not performed in available environment",
+          "decision": "Complete implementation and available CI; keep manual acceptance requirement explicit, continue other work; no own attribution of external local checks"
+        },
+        "review_hold_reconfirmed_at": "2026-11-30 05:13:56 UTC"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6358,
+        "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0",
+        "url": "https://github.com/Otzaria/otzaria/pull/6358",
+        "ci_complete": true,
+        "reason": {
+          "type": "Explicit project scope decision and local/merge-tree evidence",
+          "source_url": "https://github.com/Otzaria/otzaria/pull/6358#issuecomment-7264507788",
+          "scope_source": "https://github.com/Otzaria/otzaria/issues/6328#issuecomment-7261011081",
+          "root_verified_at": "2026-11-30 01:31:51 UTC",
+          "ci": "All 14 latest workflows successful on a775",
+          "remaining": [
+            "Documented product scope decision"
+          ],
+          "action": "Worker A completes concrete validation, keep Draft pending decision, continue other issues",
+          "validation": "All14 workflows,43 local tests and91 actual merge-tree comparisons complete"
+        },
+        "review_hold_reconfirmed_at": "2026-11-30 05:13:56 UTC"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6361,
+        "head": "850d547d2854160daeffd18b5d1978355a38610c",
+        "url": "https://github.com/Otzaria/otzaria/pull/6361",
+        "ci_complete": true,
+        "reason": {
+          "type": "Explicit project dependency and release sequencing before Ready",
+          "source_url": "https://github.com/Otzaria/otzaria/pull/6361#issuecomment-7264522769",
+          "root_verified_at": "2026-11-30 01:32 UTC",
+          "ci": "All 13 latest workflows passed; actual iOS job141550089955 and macOS job141550089938 passed",
+          "dependency": "otzaria-library#1821 remains open, Ready, unmerged",
+          "release_order": "Compatible application must be available before or together with renamed catalog",
+          "action": "Keep Draft according to explicit comment until dependency is completed; do not merge either PR."
+        },
+        "review_hold_reconfirmed_at": "2026-11-30 05:13:56 UTC"
+      },
+      {
+        "repo": "Otzaria/otzaria",
+        "number": 6368,
+        "head": "9633fc5fe10e60cc141c3602d0f917d8221e2ed7",
+        "url": "https://github.com/Otzaria/otzaria/pull/6368",
+        "ci_complete": true,
+        "reason": {
+          "type": "explicit_project_scope_and_final_head_CI",
+          "source_url": "https://github.com/Otzaria/otzaria/pull/6368#issuecomment-7264540107",
+          "author": "dudua99",
+          "created_at": "2026-11-29T23:32:41Z",
+          "verified_by_root_at": "2026-11-30 00:29:28 UTC",
+          "requirements": [
+            "Documentedscope/productdecision fornewexplicitglobal-settingsUX",
+            "Fullcurrent-headCI"
+          ],
+          "scope": "Refs6033, optionalproposal fromresearch7242596480, no provenpersistencebugfix",
+          "action": "CompleteCI/reviewableproposal, preserveDraftpendingdocumenteddecision; nooutreach"
+        },
+        "review_hold_reconfirmed_at": "2026-11-30 05:13:56 UTC"
+      }
+    ],
+    "local_execution_gate": {
+      "repo": "Otzaria/Otzaria_Offline_update",
+      "number": 358,
+      "reason": "AGENTS requires local package format/analyze/tests; unavailable executor, CI not claimed as replacement"
+    },
+    "historical_evidence_note": "Older per-work-item observations remain attributed to their original dates and heads; this snapshot defines current status."
+  },
+  "external_6386_overlap": {
+    "head": "1ebf68f3559433a808259266fd18ed48e90198f1",
+    "ours": 6371,
+    "our_head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+    "path": "lib/library/view/grid_items.dart",
+    "review": "worker_a source review: external mainAxisAlignment.center in _BookGridTextColumn; ours preserves that context and uses separate BookSpineContent branch",
+    "actual_merge_tree": false,
+    "combined_execution": false,
+    "ready_pr_unchanged": true
   }
 }
