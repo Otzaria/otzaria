@@ -1,0 +1,112 @@
+diff --git a/lib/navigation/view/vertical_reading_tab_strip.dart b/lib/navigation/view/vertical_reading_tab_strip.dart
+index 0a2f3432f5..a2cee8f898 100644
+--- a/lib/navigation/view/vertical_reading_tab_strip.dart
++++ b/lib/navigation/view/vertical_reading_tab_strip.dart
+@@ -11,6 +11,7 @@ import 'package:otzaria/tabs/bloc/tabs_event.dart';
+ import 'package:otzaria/tabs/bloc/tabs_state.dart';
+ import 'package:otzaria/tabs/models/tab.dart';
+ import 'package:otzaria/theme/app_tokens.dart';
++import 'package:otzaria/widgets/controls/bar_button.dart';
+ import 'package:otzaria/widgets/misc/app_menu_exports.dart';
+ import 'package:otzaria/widgets/misc/middle_click_autoscroll.dart';
+ 
+@@ -273,9 +274,10 @@ class _VerticalTabRow extends StatelessWidget {
+                             message: tooltipMessage,
+                             title: displayTitle,
+                             alwaysShow: true,
+-                            triggerMode:
+-                                TooltipTheme.of(context).triggerMode ??
+-                                TooltipTriggerMode.longPress,
++                            triggerMode: BarButton.isTouch(context)
++                                ? TooltipTriggerMode.manual
++                                : TooltipTheme.of(context).triggerMode ??
++                                      TooltipTriggerMode.longPress,
+                             child: Center(
+                               child: leading ?? buildTabFallbackIcon(context),
+                             ),
+diff --git a/test/navigation/reading_tabs_side_panel_test.dart b/test/navigation/reading_tabs_side_panel_test.dart
+index 5b0c453b6c..0c789c8322 100644
+--- a/test/navigation/reading_tabs_side_panel_test.dart
++++ b/test/navigation/reading_tabs_side_panel_test.dart
+@@ -1025,6 +1025,81 @@ void main() {
+     await tester.pumpAndSettle(const Duration(seconds: 3));
+   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+ 
++  testWidgets(
++    'שילוב #5740: במצב מגע החזקה בעמודה מכווצת פותחת תפריט',
++    (tester) async {
++      await pumpPanel(
++        tester,
++        collapsed: true,
++        theme: ThemeData(materialTapTargetSize: MaterialTapTargetSize.padded),
++      );
++      final gesture = await tester.startGesture(
++        tester.getCenter(find.byTooltip('ספר ב')),
++        kind: PointerDeviceKind.touch,
++      );
++      var pointerDown = true;
++      try {
++        await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
++        await gesture.up();
++        pointerDown = false;
++        await tester.pumpAndSettle();
++
++        expect(find.text('הצמד כרטיסייה'), findsOneWidget);
++        expect(find.text('ספר ב'), findsNothing);
++        expect(tabsBloc.addedEvents.whereType<MoveTab>(), isEmpty);
++        expect(tabsBloc.addedEvents.whereType<SetCurrentTab>(), isEmpty);
++        await tester.tap(find.text('הצמד כרטיסייה'));
++        await tester.pumpAndSettle();
++        expect(
++          tabsBloc.addedEvents.whereType<TogglePinTab>().single.tab,
++          same(tabs[1]),
++        );
++      } finally {
++        if (pointerDown) await gesture.cancel();
++        await tester.pumpWidget(const SizedBox.shrink());
++        await tester.pump(const Duration(seconds: 3));
++      }
++    },
++    variant: TargetPlatformVariant({
++      TargetPlatform.android,
++      TargetPlatform.windows,
++    }),
++  );
++
++  testWidgets(
++    'שילוב #5740: במצב מגע ריחוף בעמודה מכווצת שומר את השם',
++    (tester) async {
++      await pumpPanel(
++        tester,
++        collapsed: true,
++        theme: ThemeData(materialTapTargetSize: MaterialTapTargetSize.padded),
++      );
++      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
++      await mouse.addPointer(location: Offset.zero);
++      try {
++        expect(find.byTooltip('ספר ב'), findsOneWidget);
++        expect(find.text('ספר ב'), findsNothing);
++        await mouse.moveTo(tester.getCenter(find.byTooltip('ספר ב')));
++        await tester.pumpAndSettle();
++        expect(
++          find.text('ספר ב'),
++          findsNWidgets(2),
++          reason: 'הריחוף מרחיב את העמודה ומציג את הכותרת ואת ה־Tooltip',
++        );
++        expect(tabsBloc.addedEvents.whereType<SetCurrentTab>(), isEmpty);
++        expect(tabsBloc.state.currentTabIndex, 0);
++      } finally {
++        await mouse.removePointer();
++        await tester.pump(const Duration(seconds: 1));
++        await tester.pumpWidget(const SizedBox.shrink());
++      }
++    },
++    variant: TargetPlatformVariant({
++      TargetPlatform.android,
++      TargetPlatform.windows,
++    }),
++  );
++
+   testWidgets('כרטיסיה מפוצלת מוצגת עם אייקון הפיצול ושם משולב', (
+     tester,
+   ) async {

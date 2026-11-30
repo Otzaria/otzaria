@@ -1,0 +1,299 @@
+No Visual Studio installation found with the requested Microsoft.VisualStudio.Component.VC.Tools.x86.x64 component.
+
+00:00 +0: loading /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/core/windowing/tab_thumbnail_cache_test.dart
+00:00 +0: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/core/windowing/tab_thumbnail_cache_test.dart: a displayed clone survives cache disposal and owns its handle
+00:00 +1: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/core/windowing/tab_thumbnail_cache_test.dart: the least recently displayed thumbnail is evicted by count
+00:00 +2: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/core/windowing/tab_thumbnail_cache_test.dart: the byte limit evicts an older image even below the count limit
+00:00 +3: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/core/windowing/tab_thumbnail_cache_test.dart: an oversized refresh preserves the last usable thumbnail
+00:00 +4: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/core/windowing/tab_thumbnail_cache_test.dart: missing and failed captures preserve an image and allow retry
+00:00 +5: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/core/windowing/tab_thumbnail_cache_test.dart: concurrent hover requests share one capture
+00:00 +6: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/core/windowing/tab_thumbnail_cache_test.dart: a removed tab releases a late image without retaining its key
+00:00 +7: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/core/windowing/tab_thumbnail_cache_test.dart: removing and readding an object does not publish its old request
+00:00 +8: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/core/windowing/tab_thumbnail_cache_test.dart: disposal while capturing releases the arriving image
+00:00 +9: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/core/windowing/tab_thumbnail_cache_test.dart: equal tab values retain independent images by identity
+00:00 +10: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/core/windowing/tab_thumbnail_cache_test.dart: (tearDownAll)
+00:00 +10: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: (setUpAll)
+00:00 +10: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: hover shows the full title and a separately owned image
+00:01 +11: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: a painted tab has a bounded real thumbnail: horizontal
+00:01 +12: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: a painted tab has a bounded real thumbnail: horizontal
+00:01 +13: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: a painted tab has a bounded real thumbnail: horizontal
+00:01 +14: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: a painted tab has a bounded real thumbnail: horizontal
+00:01 +15: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: a painted tab has a bounded real thumbnail: horizontal
+00:01 +16: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: a painted tab has a bounded real thumbnail: horizontal
+00:01 +17: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: a painted tab has a bounded real thumbnail: horizontal
+00:01 +18: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: a painted tab has a bounded real thumbnail: horizontal
+00:01 +19: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: a painted tab has a bounded real thumbnail: horizontal
+00:01 +20: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: thumbnail fits RTL light width=360.0 scale=1.0
+00:01 +21: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: a painted tab has a bounded real thumbnail: vertical
+00:02 +22: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: a painted tab has a bounded real thumbnail: vertical
+00:02 +23: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: thumbnail fits RTL light width=1440.0 scale=1.0
+00:02 +24: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: a painted tab has a bounded real thumbnail: collapsed vertical
+00:02 +25: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: thumbnail fits RTL light width=1440.0 scale=1.3
+00:02 +26: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: hovering a visited inactive tab keeps its own content and selection
+00:02 +27: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: hovering a visited inactive tab keeps its own content and selection
+00:02 +28: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: hovering a visited inactive tab keeps its own content and selection
+00:02 +29: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: hovering a visited inactive tab keeps its own content and selection
+00:02 +30: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: hovering a visited inactive tab keeps its own content and selection
+00:02 +31: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: thumbnail fits RTL white width=360.0 scale=1.0
+00:02 +32: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: a never opened tab shows its title without creating its page
+00:02 +33: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: thumbnail fits RTL white width=360.0 scale=1.3
+00:02 +34: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: closing the hovered tab releases its displayed clone
+00:02 +35: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: closing the hovered tab releases its displayed clone
+00:02 +36: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: thumbnail fits RTL white width=1440.0 scale=1.3
+00:02 +37: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: ending a drag does not dispose a later hover thumbnail
+00:02 +38: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_thumbnail_test.dart: (tearDownAll)
+00:02 +38: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: (setUpAll)
+00:02 +38: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: header buttons still occupy both edges without plugins
+00:03 +39: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: העמודה מציגה את כל הכרטיסיות בזו אחר זו
+00:03 +40: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: לחיצה על כרטיסיה שולחת SetCurrentTab עם האינדקס שלה
+00:03 +41: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: גרירה קצרה מסדרת כרטיסיות אופקיות ב־PointerDeviceKind.touch (variant: TargetPlatform.windows)
+00:04 +42: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: גרירה קצרה מסדרת כרטיסיות אופקיות ב־PointerDeviceKind.touch (variant: TargetPlatform.windows)
+00:04 +43: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: גרירה קצרה מסדרת כרטיסיות אופקיות ב־PointerDeviceKind.touch (variant: TargetPlatform.windows)
+00:04 +44: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: גרירה קצרה מסדרת כרטיסיות אופקיות ב־PointerDeviceKind.touch (variant: TargetPlatform.windows)
+00:04 +44: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: אותו ספר בכמה כרטיסיות מציג את המיקום בכותרת (issue #5146)
+🔧 PdfBookTab created: book=בבא מציעא, pageNumber=1
+🔧 PdfBookTab created: book=בבא מציעא, pageNumber=1
+🔧 PdfBookTab created: book=בבא בתרא, pageNumber=1
+00:04 +45: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: גרירה קצרה מסדרת כרטיסיות אופקיות ב־PointerDeviceKind.touch (variant: TargetPlatform.windows)
+00:04 +45: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: בכרטיסיה צרה שם הספר מתכווץ והמיקום נשאר שלם (issue #5146)
+🔧 PdfBookTab created: book=שולחן ערוך אורח חיים, pageNumber=1
+🔧 PdfBookTab created: book=שולחן ערוך אורח חיים, pageNumber=1
+🔧 PdfBookTab created: book=שולחן ערוך אורח חיים, pageNumber=1
+🔧 PdfBookTab created: book=שולחן ערוך אורח חיים, pageNumber=1
+00:04 +46: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: גרירה קצרה מסדרת כרטיסיות אופקיות ב־PointerDeviceKind.touch (variant: TargetPlatform.windows)
+00:04 +47: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: גרירה קצרה מסדרת כרטיסיות אופקיות ב־PointerDeviceKind.touch (variant: TargetPlatform.windows)
+00:04 +48: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_drag_preview_test.dart: מוק הגרירה מציג את תוכן הכרטיסיה הנגררת 150% ו־DPI 1.5 שומרים גודל צילום פיזי ותוכן
+00:05 +49: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_drag_preview_test.dart: מוק הגרירה מציג את תוכן הכרטיסיה הנגררת 150% ו־DPI 1.5 שומרים גודל צילום פיזי ותוכן
+00:05 +50: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_drag_preview_test.dart: מוק הגרירה מציג את תוכן הכרטיסיה הנגררת 150% ו־DPI 1.5 שומרים גודל צילום פיזי ותוכן
+00:05 +51: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_drag_preview_test.dart: מוק הגרירה מציג את תוכן הכרטיסיה הנגררת 150% ו־DPI 1.5 שומרים גודל צילום פיזי ותוכן
+00:05 +52: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tab_strip_drag_preview_test.dart: מוק הגרירה מציג את תוכן הכרטיסיה הנגררת 150% ו־DPI 1.5 שומרים גודל צילום פיזי ותוכן
+00:05 +53: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה (issue #2518) (variant: TargetPlatform.windows)
+00:05 +54: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה (issue #2518) (variant: TargetPlatform.windows)
+00:05 +55: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה (issue #2518) (variant: TargetPlatform.windows)
+00:05 +56: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה (issue #2518) (variant: TargetPlatform.windows)
+00:05 +57: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה (issue #2518) (variant: TargetPlatform.windows)
+00:05 +58: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה (issue #2518) (variant: TargetPlatform.windows)
+00:05 +59: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה (issue #2518) (variant: TargetPlatform.windows)
+00:05 +60: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה (issue #2518) (variant: TargetPlatform.windows)
+00:05 +61: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: במצב מכווץ ריחוף מציג X בפינה השמאלית והוא סוגר (issue #1938)
+00:05 +62: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה (issue #2518) (variant: TargetPlatform.android)
+00:05 +63: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה (issue #2518) (variant: TargetPlatform.android)
+00:05 +64: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: פריסה, ציור ולחיצה: UI 1.0 עם DPI 1.0
+00:05 +65: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: פריסה, ציור ולחיצה: UI 1.0 עם DPI 1.0
+00:05 +66: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: פריסה, ציור ולחיצה: UI 1.0 עם DPI 1.0
+00:05 +67: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: פריסה, ציור ולחיצה: UI 1.0 עם DPI 1.0
+00:05 +68: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: פריסה, ציור ולחיצה: UI 1.0 עם DPI 1.0
+00:05 +69: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: פריסה, ציור ולחיצה: UI 1.0 עם DPI 1.0
+00:05 +70: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: פריסה, ציור ולחיצה: UI 1.0 עם DPI 1.0
+00:05 +71: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: פריסה, ציור ולחיצה: UI 1.0 עם DPI 1.0
+00:05 +72: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: פריסה, ציור ולחיצה: UI 1.0 עם DPI 1.0
+00:06 +73: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: התצוגה המקדימה שומרת את השם המלא אחרי הגדלת הטקסט
+00:06 +74: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה — חצי של כרטיסיה מפוצלת (issue #2518) (variant: TargetPlatform.android)
+00:06 +75: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה — חצי של כרטיסיה מפוצלת (issue #2518) (variant: TargetPlatform.android)
+00:06 +76: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה — חצי של כרטיסיה מפוצלת (issue #2518) (variant: TargetPlatform.android)
+00:06 +77: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה — חצי של כרטיסיה מפוצלת (issue #2518) (variant: TargetPlatform.android)
+00:06 +78: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה — חצי של כרטיסיה מפוצלת (issue #2518) (variant: TargetPlatform.android)
+00:06 +78: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: נעצי כרטיסיות מוצמדות בתחילת השורה, מיושרים גם כשהפעילה מציגה X
+🔧 PdfBookTab created: book=ספר PDF, pageNumber=1
+00:06 +79: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: פריסה, ציור ולחיצה: UI 1.25 עם DPI 1.0
+00:06 +80: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: נעצי כרטיסיות מוצמדות בתחילת השורה, מיושרים גם כשהפעילה מציגה X
+00:06 +81: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה — חצי של כרטיסיה מפוצלת (issue #2518) (variant: TargetPlatform.iOS)
+00:06 +82: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה — חצי של כרטיסיה מפוצלת (issue #2518) (variant: TargetPlatform.iOS)
+00:06 +83: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה — חצי של כרטיסיה מפוצלת (issue #2518) (variant: TargetPlatform.iOS)
+00:06 +84: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה — חצי של כרטיסיה מפוצלת (issue #2518) (variant: TargetPlatform.iOS)
+00:06 +85: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה — חצי של כרטיסיה מפוצלת (issue #2518) (variant: TargetPlatform.iOS)
+00:06 +86: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה — חצי של כרטיסיה מפוצלת (issue #2518) (variant: TargetPlatform.iOS)
+00:06 +87: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: לחיצה ימנית על כרטיסיה פותחת את תפריט ההקשר
+00:06 +88: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: לחיצה ימנית על כרטיסיה פותחת את תפריט ההקשר
+00:06 +89: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: לחיצה ימנית על כרטיסיה פותחת את תפריט ההקשר
+00:06 +90: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: לחיצה ימנית על כרטיסיה פותחת את תפריט ההקשר
+00:06 +91: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: שינוי וחזרה ל־100 שומרים שדה, פוקוס ונתיב פתוח
+00:06 +92: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: שינוי וחזרה ל־100 שומרים שדה, פוקוס ונתיב פתוח
+00:06 +93: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: שינוי וחזרה ל־100 שומרים שדה, פוקוס ונתיב פתוח
+00:06 +94: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: שינוי וחזרה ל־100 שומרים שדה, פוקוס ונתיב פתוח
+00:06 +95: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: שינוי וחזרה ל־100 שומרים שדה, פוקוס ונתיב פתוח
+00:06 +96: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: שחרור במקום פותח תפריט של כרטיסייה לא פעילה; תזוזה מסדרת כרטיסיות (variant: TargetPlatform.android)
+00:06 +97: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: במגע לחיצה ארוכה ושחרור במקום פותחים את תפריט ההקשר
+00:06 +98: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: תפריט מעוגן נפתח ונלחץ בחלון360 מוגדל: TextDirection.rtl (variant: TargetPlatform.windows)
+00:07 +99: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: תפריט מעוגן נפתח ונלחץ בחלון360 מוגדל: TextDirection.rtl (variant: TargetPlatform.windows)
+00:07 +100: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: שחרור במקום פותח תפריט של כרטיסייה לא פעילה; תזוזה מסדרת כרטיסיות (variant: TargetPlatform.iOS)
+00:07 +101: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה (issue #2518) (variant: TargetPlatform.windows)
+00:07 +102: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: תפריט מעוגן נפתח ונלחץ בחלון360 מוגדל: TextDirection.ltr (variant: TargetPlatform.windows)
+00:07 +103: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/theme/app_display_scale_test.dart: תפריט מעוגן נפתח ונלחץ בחלון360 מוגדל: TextDirection.ltr (variant: TargetPlatform.windows)
+00:07 +104: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: שחרור במקום פותח תפריט של כרטיסייה לא פעילה; תזוזה מסדרת כרטיסיות (variant: TargetPlatform.fuchsia)
+00:07 +105: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: שחרור במקום פותח תפריט של כרטיסייה לא פעילה; תזוזה מסדרת כרטיסיות (variant: TargetPlatform.fuchsia)
+00:07 +106: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: שחרור במקום פותח תפריט של כרטיסייה לא פעילה; תזוזה מסדרת כרטיסיות (variant: TargetPlatform.fuchsia)
+00:07 +107: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:07 +108: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:07 +109: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:07 +110: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:07 +111: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:07 +112: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:07 +113: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:07 +114: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:07 +115: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:07 +116: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +117: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +118: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +119: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +120: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +121: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +122: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +123: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +124: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +125: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +126: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +127: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +128: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +129: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +130: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +131: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +132: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +133: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +134: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:08 +135: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:09 +136: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:09 +137: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:09 +138: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:09 +139: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:09 +140: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:09 +141: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:09 +142: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:09 +143: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:09 +144: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:09 +145: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:09 +146: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:09 +147: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:10 +148: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:10 +149: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:10 +150: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: כרטיסיית חיפוש וצורת הכרטיסיה הפעילה אייקון החיפוש בכרטיסיה צרה (11 כרטיסיות) יציב בריחוף
+00:10 +151: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:10 +152: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+DEBUG: saved: null, returning: 0
+00:10 +153: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:10 +154: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:10 +155: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+PluginRuntimeDispatcher: Dispatching reader.current_ref_changed
+00:10 +156: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:11 +157: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:11 +158: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:12 +159: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:12 +160: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:12 +161: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: מסך מלא בטלפון בשורת הכותרת 360×640: שורה אחת — הכרטיסיות ו"עוד", ובו כל הפעולות
+00:12 +162: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:12 +163: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:12 +164: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:12 +165: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:12 +166: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:13 +167: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:13 +168: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:13 +169: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:13 +170: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:13 +171: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:13 +172: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:13 +173: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:13 +174: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:13 +174: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: טאב PDF רחב מציג אייקון PDF ליד שם הספר
+🔧 PdfBookTab created: book=ספר PDF, pageNumber=1
+00:14 +175: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +175: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: טאב PDF צר (רוחב < 100) מסתיר את אייקון ה-PDF
+🔧 PdfBookTab created: book=ספר 0, pageNumber=1
+🔧 PdfBookTab created: book=ספר 1, pageNumber=1
+🔧 PdfBookTab created: book=ספר 2, pageNumber=1
+🔧 PdfBookTab created: book=ספר 3, pageNumber=1
+🔧 PdfBookTab created: book=ספר 4, pageNumber=1
+🔧 PdfBookTab created: book=ספר 5, pageNumber=1
+🔧 PdfBookTab created: book=ספר 6, pageNumber=1
+🔧 PdfBookTab created: book=ספר 7, pageNumber=1
+🔧 PdfBookTab created: book=ספר 8, pageNumber=1
+🔧 PdfBookTab created: book=ספר 9, pageNumber=1
+00:14 +176: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +177: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +178: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +179: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +180: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +181: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +182: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: בחירה וגרירת-סידור של טאבים גרירת טאב בוחרת אותו (כמו כרום) ושולחת MoveTab לסידור מחדש
+00:14 +183: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +184: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +185: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +186: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +187: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +188: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +189: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +190: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +191: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:14 +192: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:15 +193: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:15 +194: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:15 +195: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:15 +196: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:15 +197: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:15 +198: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:15 +199: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:15 +200: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:15 +201: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:16 +202: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:16 +203: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:16 +204: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:16 +205: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 1280.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:16 +206: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: הפס שבין הכרטיסיה לתוכן הסרגל אינו מתארך כדי לפנות מקום לציור
+00:16 +207: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:16 +208: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:16 +209: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:16 +210: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:16 +211: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:16 +212: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+PluginRuntimeDispatcher: Dispatching theme.changed
+00:16 +213: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:16 +214: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:16 +215: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:17 +216: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:17 +217: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+PluginRuntimeDispatcher: Dispatching theme.changed
+00:17 +218: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:17 +219: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:17 +220: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:17 +221: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:17 +222: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/custom_title_bar_test.dart: ריחוף על כרטיסיה ה-tooltip מוצג בריחוף על כל שטח הכרטיסיה
+00:17 +223: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+DEBUG: saved: null, returning: 0
+00:17 +224: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:17 +225: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+PluginRuntimeDispatcher: Dispatching reader.current_ref_changed
+00:17 +226: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:17 +227: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:17 +228: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:17 +229: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+PluginRuntimeDispatcher: Dispatching theme.changed
+00:18 +230: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:18 +231: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:18 +232: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:18 +233: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:18 +234: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+PluginRuntimeDispatcher: Dispatching theme.changed
+00:18 +235: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:18 +236: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:19 +237: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+PluginRuntimeDispatcher: Dispatching theme.changed
+PluginRuntimeDispatcher: Dispatching theme.changed
+00:20 +238: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 800.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+PluginRuntimeDispatcher: Dispatching theme.changed
+PluginRuntimeDispatcher: Dispatching theme.changed
+00:21 +239: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.home ברוחב 420.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:22 +240: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 420.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+DEBUG: saved: null, returning: 0
+PluginRuntimeDispatcher: Dispatching reader.current_ref_changed
+00:24 +241: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.search ברוחב 420.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:25 +242: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.settings ברוחב 420.0 בצפיפות null ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+00:26 +243: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 433.5 בצפיפות true ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+DEBUG: saved: null, returning: 0
+PluginRuntimeDispatcher: Dispatching reader.current_ref_changed
+00:28 +244: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 433.5 בצפיפות false ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+DEBUG: saved: null, returning: 0
+PluginRuntimeDispatcher: Dispatching reader.current_ref_changed
+00:29 +245: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: App אמיתי: SmallScreen.reader ברוחב 420.0 בצפיפות false ושינוי קנה מידה חי (variant: TargetPlatform.windows)
+DEBUG: saved: null, returning: 0
+PluginRuntimeDispatcher: Dispatching reader.current_ref_changed
+00:31 +246: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/settings/interface_scale_app_test.dart: (tearDownAll)
+00:31 +246: All tests passed!

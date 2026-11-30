@@ -1,0 +1,117 @@
+{
+  "recorded_at": "2026-11-30T02:24:12.089239+00:00",
+  "candidate": "e2f4f8871e829a3ab70286c6f4d176fe92589df8",
+  "sdk": {
+    "flutter": "3.47.9",
+    "dart": "3.13.7",
+    "framework": "c197ca5199e9ee5661e865596c9c07294dfab51c"
+  },
+  "merged_6360": {
+    "head": "0c5adc0c78002828145879ce3ae11582cf0a8a14",
+    "base": "4779cc9c17e9fba0feda9831e351c040080378ad",
+    "tree": "0a9955b787be8fa234a68eb2ce01544f370facee",
+    "exact_tree_verified": true,
+    "dependency_resolution": "flutter pub get --offline --enforce-lockfile succeeded; merged WebView ref 844371f4b85c6c7e25693d12b4cbf59f704ae700 retained",
+    "tests": {
+      "passed": 246,
+      "failed": 0,
+      "skipped": 0,
+      "elapsed_test_seconds": 31,
+      "files": [
+        "test/core/windowing/tab_thumbnail_cache_test.dart",
+        "test/navigation/tab_thumbnail_tooltip_test.dart",
+        "test/navigation/reading_tab_strip_thumbnail_test.dart",
+        "test/navigation/reading_tabs_side_panel_test.dart",
+        "test/navigation/custom_title_bar_test.dart",
+        "test/navigation/reading_tab_strip_drag_preview_test.dart",
+        "test/theme/app_display_scale_test.dart",
+        "test/settings/interface_scale_app_test.dart"
+      ]
+    },
+    "analysis": {
+      "items": 13,
+      "issues": 0,
+      "elapsed_seconds": 11.2,
+      "initial_invocation": "Rejected before analysis because tab_title_tooltip.dart does not exist; corrected to actual tab_thumbnail_tooltip.dart"
+    }
+  },
+  "focused_5740": {
+    "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+    "full_merge_conflicts": 26,
+    "baseline_conflicts": 25,
+    "feature_added_conflict": "lib/navigation/view/vertical_reading_tab_strip.dart",
+    "overlay_base_tree": "0a9955b787be8fa234a68eb2ce01544f370facee",
+    "overlay_patch": "6370-5740-shared-hunk.patch",
+    "resolution": "Use a single TabTitleTooltip; BarButton touch mode selects manual, desktop preserves TooltipTheme.triggerMode or longPress.",
+    "before": {
+      "corrected_fixture_passed": 2,
+      "corrected_fixture_failed": 2,
+      "failure": "Both Android and Windows touch-mode holds failed to open the context menu.",
+      "initial_fixture_correction": "Two new hover cases initially expected one title. Hover expands the existing side pane, so the correct contract is the pane title plus tooltip. These two new expectations were corrected; the original 213 expectations were unchanged."
+    },
+    "after": {
+      "passed": 85,
+      "failed": 0,
+      "skipped": 0,
+      "elapsed_test_seconds": 6,
+      "included": "60 existing side-panel cases, 4 integration controls (hold and hover x Android/Windows), 21 thumbnail-tooltip cases"
+    },
+    "analysis": {
+      "items": 2,
+      "issues": 0,
+      "elapsed_seconds": 9.2
+    },
+    "peer_review": "worker_b read the exact patch and four tests; clean source review, no duplicate execution.",
+    "publication": "This overlay is integration evidence only. It is not committed to the feature branch, and the other 25 conflicts remain unresolved."
+  },
+  "additional_merge_tree": {
+    "pr": 5672,
+    "head": "d666cfceed41b50caf33b368af7bb8f97c46aab5",
+    "base": "7f2b6c4ec126891c863c21503afce514b03200ab",
+    "result": "clean",
+    "tree": "b8a29e8c55da3011d06cbfd3b97c2e91181f8566",
+    "functional_execution": false
+  },
+  "limits": [
+    "These are actual Linux Flutter widget tests including Windows/Android behavior variants, not native Windows/WebView/PDF validation or touch hardware tests.",
+    "The 5740 overlay verifies only the feature-specific conflicting hunk; it does not establish full integration of the entire 5740 branch.",
+    "Current native CI on e2f4 remains independently required."
+  ],
+  "artifacts": [
+    {
+      "path": "6370-6360-integration-tests.log",
+      "bytes": 59993,
+      "sha256": "78c58ec4873994e3f8e906a5de5d7900dcbc469e6c1884d48cff8fbf85581966"
+    },
+    {
+      "path": "6370-6360-integration-analyze-final.log",
+      "bytes": 97,
+      "sha256": "1dfc2e797da3c128fe518dd85668082db2b499c9379e2c586ca4f51f08c69792"
+    },
+    {
+      "path": "6370-5740-before-tests.log",
+      "bytes": 10231,
+      "sha256": "9496d9a5f0ffe8945de0050980088e03cd0e475edf398028dcc9acbb2189fa7a"
+    },
+    {
+      "path": "6370-5740-before-corrected-tests.log",
+      "bytes": 5311,
+      "sha256": "073f3072ff555baa84cd61623f9763f0644603e64eca3792fe3336a80258fab4"
+    },
+    {
+      "path": "6370-5740-shared-hunk-tests.log",
+      "bytes": 19089,
+      "sha256": "4ff1699b510f280b26574dca482417808417200e06316b73bcd283802ad83a09"
+    },
+    {
+      "path": "6370-5740-shared-hunk-analyze.log",
+      "bytes": 96,
+      "sha256": "1e90f2eaf0f26b512fe056e9495bd9304993289fec4fa10abbaf5162f0f956f9"
+    },
+    {
+      "path": "6370-5740-shared-hunk.patch",
+      "bytes": 4888,
+      "sha256": "3dd00fbe5e4453eb36d0407a11910e15e2239be766c8ff58d59f95306edfa968"
+    }
+  ]
+}

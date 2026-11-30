@@ -1,0 +1,147 @@
+{
+  "head": "b68c5b7009b09bad025fb28f79261bb389648486",
+  "workflow_run": 46337191194,
+  "workflow_attempt": 2,
+  "feature_cases": [
+    {
+      "job_id": 141580551105,
+      "line": "2026-11-30T02:01:24.7342382Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_test.dart: TantivySearchResults תוצאת חיפוש ממירה קמץ רק בעותק כשההעדפה false"
+    },
+    {
+      "job_id": 141580551105,
+      "line": "2026-11-30T02:01:24.7906511Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/search/tantivy_search_results_test.dart: TantivySearchResults תוצאת חיפוש ממירה קמץ רק בעותק כשההעדפה true"
+    },
+    {
+      "job_id": 141580551170,
+      "line": "2026-11-30T01:59:42.3329699Z ✅ /home/runner/work/otzaria/otzaria/test/settings/engine/copy_qamats_qatan_settings_test.dart: an existing installation keeps the original qamats by default"
+    },
+    {
+      "job_id": 141580551170,
+      "line": "2026-11-30T01:59:42.3466858Z ✅ /home/runner/work/otzaria/otzaria/test/settings/engine/copy_qamats_qatan_settings_test.dart: the explicit preference true survives a new repository and Bloc"
+    },
+    {
+      "job_id": 141580551170,
+      "line": "2026-11-30T01:59:42.3655168Z ✅ /home/runner/work/otzaria/otzaria/test/settings/engine/copy_qamats_qatan_settings_test.dart: the explicit preference false survives a new repository and Bloc"
+    },
+    {
+      "job_id": 141580551170,
+      "line": "2026-11-30T01:59:42.3732115Z ✅ /home/runner/work/otzaria/otzaria/test/settings/engine/copy_qamats_qatan_settings_test.dart: copyWith and equality retain the preference independently of display"
+    },
+    {
+      "job_id": 141580551170,
+      "line": "2026-11-30T01:59:42.4063106Z ✅ /home/runner/work/otzaria/otzaria/test/settings/engine/copy_qamats_qatan_settings_test.dart: the event persists before publishing the enabled state"
+    },
+    {
+      "job_id": 141580551170,
+      "line": "2026-11-30T01:59:42.4273929Z ✅ /home/runner/work/otzaria/otzaria/test/settings/engine/copy_qamats_qatan_settings_test.dart: a later toggle cannot overtake a delayed earlier write"
+    },
+    {
+      "job_id": 141580551170,
+      "line": "2026-11-30T01:59:42.4423895Z ✅ /home/runner/work/otzaria/otzaria/test/settings/engine/copy_qamats_qatan_settings_test.dart: an external settings update refreshes the live preference"
+    },
+    {
+      "job_id": 141580551270,
+      "line": "2026-11-30T02:00:40.0209247Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/semantic_search/semantic_results_screen_test.dart: תוצאה סמנטית ממירה קמץ רק בעותק כשההעדפה false"
+    },
+    {
+      "job_id": 141580551270,
+      "line": "2026-11-30T02:00:40.3466165Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/semantic_search/semantic_results_screen_test.dart: תוצאה סמנטית ממירה קמץ רק בעותק כשההעדפה true"
+    },
+    {
+      "job_id": 141580551270,
+      "line": "2026-11-30T02:01:09.2780760Z ✅ /home/runner/work/otzaria/otzaria/test/settings/text_settings_scope_test.dart: תאימות קמץ קטן מוצגת במצב false ושולחת שינוי מפורש"
+    },
+    {
+      "job_id": 141580551270,
+      "line": "2026-11-30T02:01:09.4714226Z ✅ /home/runner/work/otzaria/otzaria/test/settings/text_settings_scope_test.dart: תאימות קמץ קטן מוצגת במצב true ושולחת שינוי מפורש"
+    },
+    {
+      "job_id": 141580551270,
+      "line": "2026-11-30T02:01:56.7336124Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/reader_paragraph_copy_test.dart: buildParagraphCopyText qamats compatibility false applies to the paragraph and its source"
+    },
+    {
+      "job_id": 141580551270,
+      "line": "2026-11-30T02:01:56.7520968Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/utils/reader_paragraph_copy_test.dart: buildParagraphCopyText qamats compatibility true applies to the paragraph and its source"
+    },
+    {
+      "job_id": 141580551270,
+      "line": "2026-11-30T02:02:54.7117634Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/selected_text_copy_test.dart: copy-only qamats qatan compatibility (#3577) the selected word follows the explicit preference false"
+    },
+    {
+      "job_id": 141580551270,
+      "line": "2026-11-30T02:02:54.7153648Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/selected_text_copy_test.dart: copy-only qamats qatan compatibility (#3577) the selected word follows the explicit preference true"
+    },
+    {
+      "job_id": 141580551270,
+      "line": "2026-11-30T02:02:54.7172864Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/selected_text_copy_test.dart: copy-only qamats qatan compatibility (#3577) as displayed preserves the original despite the enabled preference"
+    },
+    {
+      "job_id": 141580551270,
+      "line": "2026-11-30T02:02:54.7187918Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/selected_text_copy_test.dart: copy-only qamats qatan compatibility (#3577) selection inside a word converts only the selected copy"
+    },
+    {
+      "job_id": 141580551270,
+      "line": "2026-11-30T02:02:54.7209372Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/selected_text_copy_test.dart: copy-only qamats qatan compatibility (#3577) copy without vowels stays without vowels when compatibility is on"
+    },
+    {
+      "job_id": 141580551270,
+      "line": "2026-11-30T02:02:54.7275404Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/selected_text_copy_test.dart: copy-only qamats qatan compatibility (#3577) separate source headers also convert when punctuation is hidden: separate_line_before"
+    },
+    {
+      "job_id": 141580551270,
+      "line": "2026-11-30T02:02:54.7290165Z ##[group]✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/selected_text_copy_test.dart: copy-only qamats qatan compatibility (#3577) separate source headers also convert when punctuation is hidden: separate_line_after"
+    },
+    {
+      "job_id": 141580551107,
+      "line": "2026-11-30T02:03:42.6374848Z ✅ /home/runner/work/otzaria/otzaria/test/text_display/copy_as_menu_test.dart: buildCopyAsMenuEntry — העתקה כמו בתצוגה מפעיל את המסלול השומר את המקור, בלי טיוטת ההעתקה"
+    },
+    {
+      "job_id": 141580551107,
+      "line": "2026-11-30T02:05:13.1683244Z ✅ /home/runner/work/otzaria/otzaria/test/utils/copy_qamats_qatan_test.dart: the default preserves qamats qatan and all other marks"
+    },
+    {
+      "job_id": 141580551107,
+      "line": "2026-11-30T02:05:13.1704645Z ✅ /home/runner/work/otzaria/otzaria/test/utils/copy_qamats_qatan_test.dart: the explicit preference changes only U+05C7 in the copy"
+    },
+    {
+      "job_id": 141580551107,
+      "line": "2026-11-30T02:05:13.1713996Z ✅ /home/runner/work/otzaria/otzaria/test/utils/copy_qamats_qatan_test.dart: regular qamats, other vowels and unvocalized text stay unchanged"
+    },
+    {
+      "job_id": 141580551107,
+      "line": "2026-11-30T02:05:13.1728596Z ✅ /home/runner/work/otzaria/otzaria/test/utils/copy_qamats_qatan_test.dart: empty text and empty HTML remain empty"
+    },
+    {
+      "job_id": 141580551107,
+      "line": "2026-11-30T02:05:13.1938488Z ✅ /home/runner/work/otzaria/otzaria/test/utils/copy_qamats_qatan_test.dart: HTML converts visible text without changing attributes or links"
+    },
+    {
+      "job_id": 141580551107,
+      "line": "2026-11-30T02:05:13.2085691Z ✅ /home/runner/work/otzaria/otzaria/test/utils/copy_qamats_qatan_test.dart: an entity in a text node is converted with inline markup intact"
+    },
+    {
+      "job_id": 141580551107,
+      "line": "2026-11-30T02:05:13.2120902Z ✅ /home/runner/work/otzaria/otzaria/test/utils/copy_qamats_qatan_test.dart: qamats separated from the letter by markup is converted"
+    },
+    {
+      "job_id": 141580551107,
+      "line": "2026-11-30T02:05:13.2135956Z ✅ /home/runner/work/otzaria/otzaria/test/utils/copy_qamats_qatan_test.dart: plain multiline HTML payload keeps the same line breaks"
+    },
+    {
+      "job_id": 141580551107,
+      "line": "2026-11-30T02:05:13.2154638Z ✅ /home/runner/work/otzaria/otzaria/test/utils/copy_qamats_qatan_test.dart: removing vowels still removes qamats qatan instead of restoring it"
+    },
+    {
+      "job_id": 141580551107,
+      "line": "2026-11-30T02:05:13.2229939Z ✅ /home/runner/work/otzaria/otzaria/test/utils/copy_qamats_qatan_test.dart: a full copy profile and the compatibility preference compose"
+    },
+    {
+      "job_id": 141580551107,
+      "line": "2026-11-30T02:05:13.2240661Z ✅ /home/runner/work/otzaria/otzaria/test/utils/copy_qamats_qatan_test.dart: display profile application preserves the source qamats"
+    }
+  ],
+  "limits": [
+    "These are Linux shard case results on workflow attempt 2; each feature case appears once as a successful execution in the fetched final job logs.",
+    "Windows job 141580551024 succeeded; this evidence does not attribute these 34 individual cases to the Windows log."
+  ]
+}

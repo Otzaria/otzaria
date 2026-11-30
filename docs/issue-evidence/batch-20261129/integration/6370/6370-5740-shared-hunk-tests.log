@@ -1,0 +1,102 @@
+No Visual Studio installation found with the requested Microsoft.VisualStudio.Component.VC.Tools.x86.x64 component.
+
+00:00 +0: loading /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart
+00:00 +0: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: (setUpAll)
+00:00 +0: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: header buttons still occupy both edges without plugins
+00:00 +1: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: העמודה מציגה את כל הכרטיסיות בזו אחר זו
+00:00 +2: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: לחיצה על כרטיסיה שולחת SetCurrentTab עם האינדקס שלה
+00:00 +3: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: (setUpAll)
+00:01 +3: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: לחיצת עכבר בדסקטופ בוחרת כרטיסיה ולא נבלעת כגרירה
+00:01 +4: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: hover shows the full title and a separately owned image
+00:01 +5: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: hover shows the full title and a separately owned image
+00:01 +6: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: hover shows the full title and a separately owned image
+00:01 +6: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: אותו ספר בכמה כרטיסיות מציג את המיקום בכותרת (issue #5146)
+🔧 PdfBookTab created: book=בבא מציעא, pageNumber=1
+🔧 PdfBookTab created: book=בבא מציעא, pageNumber=1
+🔧 PdfBookTab created: book=בבא בתרא, pageNumber=1
+00:01 +7: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: hover shows the full title and a separately owned image
+00:01 +7: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: בכרטיסיה צרה שם הספר מתכווץ והמיקום נשאר שלם (issue #5146)
+🔧 PdfBookTab created: book=שולחן ערוך אורח חיים, pageNumber=1
+🔧 PdfBookTab created: book=שולחן ערוך אורח חיים, pageNumber=1
+🔧 PdfBookTab created: book=שולחן ערוך אורח חיים, pageNumber=1
+🔧 PdfBookTab created: book=שולחן ערוך אורח חיים, pageNumber=1
+00:01 +8: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: hover shows the full title and a separately owned image
+00:01 +9: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: hover shows the full title and a separately owned image
+00:01 +10: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: קו דק בקצה הפנימי מפריד בין העמודה לתוכן (q11 Q1)
+00:01 +11: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: קו דק בקצה הפנימי מפריד בין העמודה לתוכן (q11 Q1)
+00:01 +12: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: קו דק בקצה הפנימי מפריד בין העמודה לתוכן (q11 Q1)
+00:01 +13: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: קו דק בקצה הפנימי מפריד בין העמודה לתוכן (q11 Q1)
+00:01 +14: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: קו דק בקצה הפנימי מפריד בין העמודה לתוכן (q11 Q1)
+00:01 +15: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: קו דק בקצה הפנימי מפריד בין העמודה לתוכן (q11 Q1)
+00:01 +16: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: קו דק בקצה הפנימי מפריד בין העמודה לתוכן (q11 Q1)
+00:02 +17: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: קו דק בקצה הפנימי מפריד בין העמודה לתוכן (q11 Q1)
+00:02 +18: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: a title tooltip outside a reading strip keeps its text behavior
+00:02 +19: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: ידית שינוי הרוחב גלויה במנוחה, בלי קו שני (סקירת 4.11)
+00:02 +20: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: thumbnail fits RTL light width=360.0 scale=1.0
+00:02 +21: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: thumbnail fits RTL light width=360.0 scale=1.0
+00:02 +22: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: כפתור חיפוש הכרטיסיות זמין בשני מצבי העמודה
+00:02 +23: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: כפתור חיפוש הכרטיסיות זמין בשני מצבי העמודה
+00:02 +24: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: thumbnail fits RTL light width=1440.0 scale=1.0
+00:02 +25: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: קו מפריד בין כפתורי הכותרת לכרטיסיות (issue #1503)
+00:02 +26: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: קו מפריד בין כפתורי הכותרת לכרטיסיות (issue #1503)
+00:02 +27: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: קו מפריד בין כפתורי הכותרת לכרטיסיות (issue #1503)
+00:02 +28: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: thumbnail fits RTL dark width=360.0 scale=1.3
+00:02 +29: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: לחיצת גלגלת סוגרת את הכרטיסיה ורושמת אותה בהיסטוריה
+00:02 +30: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: לחיצת גלגלת סוגרת את הכרטיסיה ורושמת אותה בהיסטוריה
+00:02 +31: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: thumbnail fits RTL dark width=1440.0 scale=1.3
+00:02 +32: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: כפתור ה-X של הכרטיסיה הפעילה סוגר אותה
+00:02 +33: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: thumbnail fits RTL white width=360.0 scale=1.0
+00:02 +34: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: במצב מכווץ ריחוף מציג X בפינה השמאלית והוא סוגר (issue #1938)
+00:02 +35: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: במצב מכווץ ריחוף מציג X בפינה השמאלית והוא סוגר (issue #1938)
+00:02 +36: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: במצב מכווץ ריחוף מציג X בפינה השמאלית והוא סוגר (issue #1938)
+00:02 +37: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/tab_thumbnail_tooltip_test.dart: thumbnail fits RTL white width=1440.0 scale=1.3
+00:02 +38: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: כפתור הכיווץ משדר את ההגדרה
+00:02 +39: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: במצב מכווץ העמודה צרה ואין כותרות
+00:02 +40: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: העמודה נשארת בעץ ברוחב 0 כשהיא מוסתרת
+00:02 +41: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: גרירת הידית שומרת את הרוחב רק בסיום הגרירה
+00:02 +42: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: גרירת הרוחב חסומה בתקרה
+00:02 +43: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: עמודה ללא כרטיסיות פתוחות אינה בונה רשימה
+00:02 +44: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: שתי תזוזות באותו פריים מצטברות זו על זו
+00:03 +45: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: התצוגה המקדימה שומרת את השם המלא אחרי הגדלת הטקסט
+00:03 +46: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: ctrl+לחיצה משדר ToggleTabSelection
+00:03 +47: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: shift+לחיצה משדר SelectTabRange
+00:03 +48: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: נעצי כרטיסיות מוצמדות בתחילת השורה, מיושרים גם כשהפעילה מציגה X
+🔧 PdfBookTab created: book=ספר PDF, pageNumber=1
+00:03 +49: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: לחיצה על הנעץ מבטלת את ההצמדה ולא בוחרת את הכרטיסיה
+00:03 +50: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: לחיצה ימנית על כרטיסיה פותחת את תפריט ההקשר
+00:03 +51: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: "סגור את האחרים" שומר את הכרטיסייה שנלחצה, לא את הפעילה
+00:03 +52: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: במגע הכרטיסיות נגררות בלחיצה ארוכה
+00:03 +53: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: במגע לחיצה ארוכה וגרירה מסדרות מחדש ואינן פותחות תפריט
+00:03 +54: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: במגע לחיצה ארוכה ושחרור במקום פותחים את תפריט ההקשר
+00:03 +55: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: באנדרואיד לחיצה ארוכה על ה-X פותחת את תפריט הכרטיסיה
+00:04 +56: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: לחיצה ארוכה במגע על ה-X פותחת את תפריט הכרטיסיה (issue #2518) (variant: TargetPlatform.windows)
+00:04 +57: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: גרירה קצרה במגע אינה מסדרת מחדש
+00:04 +58: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: השהיית גרירה מעל כרטיסיה אחרת פותחת אותה
+00:04 +59: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: משיכה לרוחב ואז לאורך מסדרת כרטיסיה: collapsed=false, PointerDeviceKind.touch (variant: TargetPlatform.windows)
+00:04 +60: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: החלקה אנכית ואלכסונית גוללות כרטיסיות: collapsed=false, PointerDeviceKind.touch (variant: TargetPlatform.windows)
+00:04 +61: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: משיכה לרוחב ואז לאורך מסדרת כרטיסיה: collapsed=false, PointerDeviceKind.stylus (variant: TargetPlatform.windows)
+00:04 +62: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: החלקה אנכית ואלכסונית גוללות כרטיסיות: collapsed=false, PointerDeviceKind.stylus (variant: TargetPlatform.windows)
+00:04 +63: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: משיכה לרוחב ואז לאורך מסדרת כרטיסיה: collapsed=false, PointerDeviceKind.invertedStylus (variant: TargetPlatform.windows)
+00:04 +64: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: החלקה אנכית ואלכסונית גוללות כרטיסיות: collapsed=false, PointerDeviceKind.invertedStylus (variant: TargetPlatform.windows)
+00:04 +65: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: משיכה לרוחב ואז לאורך מסדרת כרטיסיה: collapsed=true, PointerDeviceKind.touch (variant: TargetPlatform.windows)
+00:04 +66: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: החלקה אנכית ואלכסונית גוללות כרטיסיות: collapsed=true, PointerDeviceKind.touch (variant: TargetPlatform.windows)
+00:04 +67: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: משיכה לרוחב ואז לאורך מסדרת כרטיסיה: collapsed=true, PointerDeviceKind.stylus (variant: TargetPlatform.windows)
+00:04 +68: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: החלקה אנכית ואלכסונית גוללות כרטיסיות: collapsed=true, PointerDeviceKind.stylus (variant: TargetPlatform.windows)
+00:05 +69: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: משיכה לרוחב ואז לאורך מסדרת כרטיסיה: collapsed=true, PointerDeviceKind.invertedStylus (variant: TargetPlatform.windows)
+00:05 +70: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: החלקה אנכית ואלכסונית גוללות כרטיסיות: collapsed=true, PointerDeviceKind.invertedStylus (variant: TargetPlatform.windows)
+00:05 +71: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: בדסקטופ לחיצה ארוכה במגע שומרת את תפריט ההקשר (variant: TargetPlatform.windows)
+00:05 +72: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: בדסקטופ לחיצה ארוכה בעמודה מכווצת שומרת את ה־Tooltip (variant: TargetPlatform.windows)
+00:05 +73: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: שילוב #5740: במצב מגע החזקה בעמודה מכווצת פותחת תפריט (variant: TargetPlatform.android)
+00:05 +74: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: שילוב #5740: במצב מגע החזקה בעמודה מכווצת פותחת תפריט (variant: TargetPlatform.windows)
+00:05 +75: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: שילוב #5740: במצב מגע ריחוף בעמודה מכווצת שומר את השם (variant: TargetPlatform.android)
+00:05 +76: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: שילוב #5740: במצב מגע ריחוף בעמודה מכווצת שומר את השם (variant: TargetPlatform.windows)
+00:05 +77: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: כרטיסיה מפוצלת מוצגת עם אייקון הפיצול ושם משולב
+00:05 +78: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: החלפת החלונית הפעילה אינה בונה מחדש את העמודה, ושינויי הכרטיסיות עצמן מתעדכנים בה
+00:05 +79: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: הכרטיסיה הפעילה נשארת גלויה בעמודה נגללת (issue #5772) בפתיחה העמודה גלולה לכרטיסיה הפעילה
+00:05 +80: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: הכרטיסיה הפעילה נשארת גלויה בעמודה נגללת (issue #5772) כרטיסיה שנוספה בסוף ונבחרה נגללת לתצוגה
+00:06 +81: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: הכרטיסיה הפעילה נשארת גלויה בעמודה נגללת (issue #5772) מעבר לכרטיסיה גלויה אינו מזיז את העמודה
+00:06 +82: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: הכרטיסיה הפעילה נשארת גלויה בעמודה נגללת (issue #5772) גלילה ידנית נשמרת כל עוד הכרטיסיה הפעילה לא התחלפה
+00:06 +83: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: הכרטיסיה הפעילה נשארת גלויה בעמודה נגללת (issue #5772) סגירת הכרטיסיה הפעילה כשהיא מוסתרת מגלה את הבאה באותו אינדקס
+00:06 +84: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: אייקון הכיווץ מתהפך לפי מצב העמודה
+00:06 +85: /workspace/scratch/dae21e8d5432/worker-c/otzaria/test/navigation/reading_tabs_side_panel_test.dart: (tearDownAll)
+00:06 +85: All tests passed!
