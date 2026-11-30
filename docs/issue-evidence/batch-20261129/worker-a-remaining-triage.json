@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2026-11-30T04:53:00Z",
+  "recorded_at": "2026-11-30T04:59:00Z",
   "source": "Live GitHub issue/comment/PR/code reads; pending visual/data work has not been declared fixed.",
   "queue_order": [
     6196,
@@ -290,12 +290,20 @@
       "finding": "Maintainer deferred decision until after v1, no later approval. Export/print scope must define loaded versus all paginated matches, preserve query/filter/order and per-book printing protection. Do not present state.results as complete search export."
     },
     "1692": {
-      "status": "partially_completed_refactor_with_existing_contributor_ownership",
+      "status": "proposed_query_state_refactor_already_present_in_dev",
       "evidence": "https://github.com/Otzaria/otzaria/issues/1692#issuecomment-7033426001",
-      "finding": "Calendar separation, lockfile guard, shared in-book search settings/engine calls and commentary components already done; remaining wholeWord/carriedInQuery transition duplication may permit focused follow-up. Latest maintainer directly asks original contributor for progress; large file split under DD-30 and active database/provider PRs need coordination. Do not claim umbrella fixed or repeat completed refactors.",
+      "finding": "dev678 contains shared InBookSearchQueryState owning whole-word preference and carried-query origin. Both text and PDF panes call open/toggleWholeWord/dropCarriedIfEdited/dropCarried; no duplicate refactor warranted.",
       "verifiedAt": "2026-11-30T04:53:00Z",
       "assignees": [],
-      "next": "Bounded current coverage/source check for already proposed wholeWord/carriedInQuery state transitions; preserve original contributor context, no umbrella refactor."
+      "next": "No implementation for the already shared query state.",
+      "scopeLimit": "Broader DD-30 architecture work is not declared complete; original contributor context remains.",
+      "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "sourcePaths": [
+        "lib/search/in_book_search_settings.dart",
+        "lib/text_book/view/text_book_search_screen.dart",
+        "lib/pdf_book/view/pdf_search_screen.dart"
+      ],
+      "peerReview": "worker_b independently confirmed PDF state usage and intentional bundled-official-Talmud PDF default/simple-search exception; static only"
     },
     "2172": {
       "status": "awaiting_measured_reproduction",
@@ -383,7 +391,9 @@
           2788
         ],
         "visual": "Before/after screenshots or manual UI validation",
-        "satisfied": false
+        "satisfied": true,
+        "attribution": "Externally supplied QA section and Ready event at2026-11-29T23:20:59Z; not executed by worker_a/root.",
+        "limit": "Flutter dialog visual evidence; not native picker validation on every OS."
       },
       "draft": false,
       "evidence": "https://github.com/Otzaria/otzaria/pull/6347",
@@ -1214,6 +1224,14 @@
       "owner": "Y-PLONI",
       "checked_at": "2026-11-29T19:58:00Z"
     },
+    "5826": {
+      "status": "covered_by_existing_ready_pr",
+      "issue": "https://github.com/Otzaria/otzaria/issues/5826",
+      "pr": "https://github.com/Otzaria/otzaria-library/pull/1707",
+      "head": "d69273ba7468e314441f5105ff39ed00a57f3d2c",
+      "finding": "Existing PR applies editor-approved Mishnah short descriptions to170 tractate base records; no duplicate metadata change.",
+      "verification": "Current open-PR search/body read only; this preflight does not claim execution of the PR's CI."
+    },
     "5882": {
       "status": "blocked_ambiguous_missing_taamim",
       "issue": "https://github.com/Otzaria/otzaria/issues/5882",
@@ -1849,7 +1867,17 @@
         "Wikisource retrieved opening matches current short opening",
         "HebrewBooks14105/14135/49160 return403 through web tool; NLI edition record inaccessible"
       ],
-      "required": "Identified primary printed edition and approved exact insertion boundaries; preserve existing text/note/IDs. Do not patch renderer or merge an unverified quotation from another edition."
+      "required": "Identified primary printed edition and approved exact insertion boundaries; preserve existing text/note/IDs. Do not patch renderer or merge an unverified quotation from another edition.",
+      "freshSourceCheck": {
+        "at": "2026-11-30T04:59:00Z",
+        "scope": "Two bounded public search batches for the identified1928–29 edition and missing opening",
+        "result": "Other digital quotations/short openings found; no independently verified page from the exact edition. No approved insertion established.",
+        "sourceUrls": [
+          "https://daf-yomi.com/DafYomi_Page.aspx?id=159&vt=3",
+          "https://www.etzion.org.il/he/halakha/orach-chaim/shabbat/מגיס-0"
+        ],
+        "codeChange": false
+      }
     },
     "6075": {
       "status": "covered_by_existing_ready_pr",
@@ -1890,6 +1918,20 @@
         "head": "8827723e7a1457e230e498fc4a56630c581fa7e1",
         "branch": "codex/wip-6112-targum-nikud-20261129"
       }
+    },
+    "6155": {
+      "status": "maintainer_per_book_policy_objection_no_implementation",
+      "issue": "https://github.com/Otzaria/otzaria/issues/6155",
+      "live_state": "open",
+      "assignees": [],
+      "checked_at": "2026-11-30T04:59:00Z",
+      "evidence": [
+        "https://github.com/Otzaria/otzaria/issues/6155#issuecomment-7248011180",
+        "https://github.com/Otzaria/otzaria/issues/6155#issuecomment-7248026287"
+      ],
+      "finding": "After technical research suggested per-book navigation-pane persistence, maintainer explicitly opposed per-book storage and asked whether to close; later reply gives no approval.6215 only splits defaults by book type and is not claimed as per-book coverage.",
+      "claimed": false,
+      "codeChange": false
     },
     "6157": {
       "status": "existing_pr_for_proven_scope_remaining_needs_reproduction",
@@ -2663,14 +2705,42 @@
       }
     },
     "6339": {
-      "status": "queued_live_report_from_root",
+      "status": "needs_exact_query_and_existing_report_details",
       "issue": "https://github.com/Otzaria/otzaria/issues/6339",
-      "scope": "Read exact query/logs and existing coverage after active3200; no generic search reinvestigation."
+      "scope": "Read exact query/logs and existing coverage after active3200; no generic search reinvestigation.",
+      "checked_at": "2026-11-29 21:38:00 UTC",
+      "live_state": "open",
+      "assignees": [],
+      "comments": 0,
+      "platform": "Windows10 Pro19045 x64; app0.9.98+99803",
+      "finding": "First search succeeded; the second search with @ hangs and also without a scope. No exact query or reproducible sequence is supplied.",
+      "access": "Existing screenshot/report endpoints were unavailable through the available web tool. No screenshot or private report was inspected.",
+      "coverage": {
+        "openPrReferenceSearchCount": 0,
+        "scope": "Open PR titles/bodies with the issue number; no claim of complete semantic coverage."
+      },
+      "next": "Read the existing authorized report and recover exact first/second query, scope, interaction order and timing. Do not assume that these two similar symptoms share a cause.",
+      "codeChange": false,
+      "claimed": false
     },
     "6340": {
-      "status": "queued_live_report_from_root",
+      "status": "needs_exact_query_and_existing_report_details",
       "issue": "https://github.com/Otzaria/otzaria/issues/6340",
-      "scope": "Read exact query/logs and existing coverage after active3200; no generic search reinvestigation."
+      "scope": "Read exact query/logs and existing coverage after active3200; no generic search reinvestigation.",
+      "checked_at": "2026-11-29 21:38:00 UTC",
+      "live_state": "open",
+      "assignees": [],
+      "comments": 0,
+      "platform": "Windows10 Pro19045 x64; app0.9.98+99803",
+      "finding": "Search sometimes takes a long time; editing a subsequent search can hang. No exact query, timing or reproducible sequence is supplied.",
+      "access": "Existing screenshot/report endpoints were unavailable through the available web tool. No screenshot or private report was inspected.",
+      "coverage": {
+        "openPrReferenceSearchCount": 0,
+        "scope": "Open PR titles/bodies with the issue number; no claim of complete semantic coverage."
+      },
+      "next": "Read the existing authorized report and recover exact first/second query, scope, interaction order and timing. Do not assume that these two similar symptoms share a cause.",
+      "codeChange": false,
+      "claimed": false
     },
     "6351": {
       "issue": 6351,
@@ -2816,7 +2886,7 @@
       "review": "B clean static review; exact blob prefixes match CI output"
     },
     "support": "f4bdfd8e353acaed169c5227c33b07343750d637",
-    "status": "draft_waiting_current_head_ci",
+    "status": "draft_all_ci_green_product_scope_hold",
     "published_at": "2026-11-29T22:19:51Z",
     "preparedCases": 32,
     "reviews": {
@@ -2877,7 +2947,14 @@
       "run": 46320301599,
       "status": "queued"
     },
-    "localExecution": false
+    "localExecution": false,
+    "scopeHold": {
+      "comments": [
+        7264507788,
+        7261011081
+      ],
+      "next": "Maintainer scope decision remains explicit; all14CIgreen and local43/43 + actual scoped merge-tree proof already saved."
+    }
   },
   "additional_preflight": {
     "6328": {
@@ -4497,7 +4574,7 @@
   "active_ci_recovery": {
     "pr": 6310,
     "featureHead": "ca3d8d1b500ab0de2e69af9589e71440d635d432",
-    "status": "external_regression_refinement_preserved_ci_running",
+    "status": "completed_ready_on_preserved_external_head",
     "support": {
       "head": "19e00a16531e7121cfbf146af42b7857e974dff3",
       "tree": "d5933e455f776abeba4308c58ac77804c155974b",
@@ -4552,21 +4629,15 @@
       "status": "in_progress",
       "allSigning": "success",
       "localExecution": false
-    }
+    },
+    "currentEvidence": "completed_6020"
   },
   "prepared_next": {
-    "issue": "https://github.com/Otzaria/otzaria/issues/4449",
-    "status": "claimed_preparing_optional_bookshelf_view",
-    "assignee": "yom-chadash",
-    "claimedAt": "2026-11-29T23:17:19Z",
-    "base": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
-    "evidence": [
-      "https://github.com/Otzaria/otzaria/issues/4449",
-      "https://github.com/Otzaria/otzaria/issues/4449#issuecomment-6711769665"
-    ],
-    "scope": "Optional bookshelf/spine presentation using the existing library settings and book-card interaction contracts. Existing grid/list defaults, identity, preview/open, selection and keyboard behavior remain.",
-    "preflight": "Open and unassigned immediately before the claim. No open app PR with the issue number or exact bookshelf phrase; numeric library#1777 is unrelated.",
-    "next": "Read remaining settings/UI callers, map overlaps, implement with existing design tokens, peer review and actual CI."
+    "issue": 4449,
+    "status": "completed_ready",
+    "pr": 6371,
+    "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
+    "currentEvidence": "active_4449"
   },
   "prepared_later": {
     "head": "98138a5722c51bc4637a3718d67c447faee1bea5",
@@ -6526,7 +6597,7 @@
     "evidence": "worker-a-6371-final-qa.json",
     "scope": "Optional bookshelf/spine presentation using the existing library settings and book-card interaction contracts. Existing grid/list defaults, identity, preview/open, selection and keyboard behavior remain.",
     "preflight": "Open and unassigned immediately before the claim. No open app PR with the issue number or exact bookshelf phrase; numeric library#1777 is unrelated.",
-    "next": "Read remaining settings/UI callers, map overlaps, implement with existing design tokens, peer review and actual CI.",
+    "next": "Await maintainer review; no further implementation or green-test rerun required.",
     "pr": 6371,
     "head": "084ea30b7c256c79241eb8b0b500d327e496d78d",
     "readyAt": "2026-11-30 approximately 03:13 UTC",
@@ -6598,9 +6669,9 @@
     "featureJob": 141625767983
   },
   "next_three": [
-    "Diagnose actual updater358 CI and preserve AGENTS local-execution gate",
-    "Finish native-platform gates of 6378 and 6381 without rerunning green jobs",
-    "Check fresh1692 focused-state coverage; engine6351 remains write403/runtime blocked"
+    "Read updater358 actual CI; local AGENTS gate remains open",
+    "Complete final macOS gates for6378 and6381; all other tested platforms green",
+    "No new issue claimed:1692 scope exists,6196 assigned,5826/4941 covered,6155 explicit product objection; engine6351 execution/write boundaries remain"
   ],
   "ci_format_support": {
     "head": "11d08a56861bf4e3b422f4223354c4b20103bd7b",
