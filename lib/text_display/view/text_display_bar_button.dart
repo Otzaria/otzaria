@@ -2,6 +2,8 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/windowing/app_window_keys.dart';
+import 'package:otzaria/navigation/view/main_window_screen.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
@@ -97,6 +99,7 @@ class TextDisplayPopupPanel extends StatefulWidget {
   final List<TextDisplaySection> sections;
   final String footer;
   final VoidCallback? onReset;
+  final VoidCallback? onOpenGlobalSettings;
 
   const TextDisplayPopupPanel({
     super.key,
@@ -104,6 +107,7 @@ class TextDisplayPopupPanel extends StatefulWidget {
     required this.sections,
     required this.footer,
     this.onReset,
+    this.onOpenGlobalSettings,
   });
 
   static const double width = 300;
@@ -323,6 +327,18 @@ class _TextDisplayPopupPanelState extends State<TextDisplayPopupPanel> {
                 ],
               ),
             ),
+            if (widget.onOpenGlobalSettings != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTokens.spaceSM,
+                ),
+                child: ActionButton.ghost(
+                  key: const ValueKey('text-display-global-settings'),
+                  icon: FluentIcons.settings_24_regular,
+                  text: context.settingsText('הגדרות לכל הספרים'),
+                  onPressed: widget.onOpenGlobalSettings,
+                ),
+              ),
           ],
         ),
       ),
@@ -366,16 +382,25 @@ class TextBookDisplayBarButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final textBookBloc = context.read<TextBookBloc>();
     final settingsBloc = context.read<SettingsBloc>();
+    final screenKey = AppWindowKeys.of(context).mainWindowScreen;
     return TextDisplayBarButton(
       removeNikud: state.displayProfile(target: targets.first).removeNikud,
       compact: compact,
       onToggleNikud: () => toggleTextBookNikud(context, state, targets.first),
-      panelBuilder: (_) => MultiBlocProvider(
+      panelBuilder: (panelContext) => MultiBlocProvider(
         providers: [
           BlocProvider.value(value: textBookBloc),
           BlocProvider.value(value: settingsBloc),
         ],
-        child: TextBookDisplayPanel(targets: targets),
+        child: TextBookDisplayPanel(
+          targets: targets,
+          onOpenGlobalSettings: () {
+            Navigator.of(panelContext).pop();
+            screenKey.currentState?.handleInternalDeepLink(
+              'otzaria://open/settings/text',
+            );
+          },
+        ),
       ),
     );
   }
@@ -385,8 +410,13 @@ class TextBookDisplayBarButton extends StatelessWidget {
 /// ישקפו את המצב מיד.
 class TextBookDisplayPanel extends StatelessWidget {
   final List<TextTarget> targets;
+  final VoidCallback? onOpenGlobalSettings;
 
-  const TextBookDisplayPanel({super.key, required this.targets});
+  const TextBookDisplayPanel({
+    super.key,
+    required this.targets,
+    this.onOpenGlobalSettings,
+  });
 
   static String _titleOf(TextTarget target) => switch (target) {
     TextTarget.body => 'גוף הספר',
@@ -435,6 +465,7 @@ class TextBookDisplayPanel extends StatelessWidget {
           footer: settings.enablePerBookSettings
               ? 'השינויים נשמרים לספר זה'
               : 'השינויים חלים על כרטיסייה זו בלבד',
+          onOpenGlobalSettings: onOpenGlobalSettings,
           onReset: state.displayOverrides.isNotEmpty
               ? () => context.read<TextBookBloc>().add(
                   const ClearDisplayOverrides(),

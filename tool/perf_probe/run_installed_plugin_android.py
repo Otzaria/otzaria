@@ -35,6 +35,7 @@ COMPONENT = f"{PACKAGE}/{ACTIVITY}"
 DIRECTORY = "installed-plugin-android"
 TARGET = "integration_test/installed_plugin_resource_probe_test.dart"
 COMMAND_OUTPUT_LIMIT = 8 * 1024 * 1024
+BUILD_STDERR_TAIL_LIMIT = 16 * 1024
 COMPLETION_TIMEOUT = 15
 PACKAGES = ["flutter_inappwebview" + suffix for suffix in
             ("", "_android", "_ios", "_linux", "_macos", "_platform_interface", "_web", "_windows")]
@@ -411,7 +412,27 @@ class Runner:
                     require(len(chunk) <= available, f"Cleanup {key.data} exceeds the {COMMAND_OUTPUT_LIMIT}-byte limit")
             return child.wait(timeout=max(0, end - time.monotonic()))
 
-    def command(self, argv, *, check=True, timeout=60, env=None, capture=True, on_success=None):
+    def emit_build_stderr_tail(self, record):
+        # Keep the full artifact; make a failed APK build diagnosable from job logs.
+        # JSON escapes child output so it cannot introduce workflow commands.
+        try:
+            path = self.output / record["stderr"]
+            with path.open("rb") as stream:
+                size = stream.seek(0, os.SEEK_END)
+                stream.seek(max(0, size - BUILD_STDERR_TAIL_LIMIT))
+                tail = stream.read(BUILD_STDERR_TAIL_LIMIT)
+            diagnostic = {"type": "installedPluginApkBuildStderr",
+                          "command": record["number"], "stderr": record["stderr"],
+                          "truncated": size > BUILD_STDERR_TAIL_LIMIT,
+                          "tail": tail.decode("utf-8", errors="replace")}
+            sys.stderr.write(json.dumps(diagnostic) + "\n")
+            sys.stderr.flush()
+        except BaseException as error:
+            # Diagnostic I/O must not replace the original command failure.
+            record["stderrDiagnosticError"] = f"{type(error).__name__}: {error}"
+
+    def command(self, argv, *, check=True, timeout=60, env=None, capture=True, on_success=None,
+                build_stderr_tail=False):
         require(not self.quiet_active, "Host command attempted inside a quiet window")
         require(not self.cleaning_up or on_success is None, "Cleanup cannot allocate new owned resources")
         for deadline in (self.deadline, self.action_deadline):
@@ -465,6 +486,8 @@ class Runner:
         except BaseException as error:
             command_error = error
             record["error"] = str(error)
+            if build_stderr_tail:
+                self.emit_build_stderr_tail(record)
             raise
         finally:
             record["finishedMonotonic"] = time.monotonic()
@@ -605,7 +628,7 @@ class Runner:
         env.pop("ORG_GRADLE_PROJECT_otzariaStartupProbe", None)
         self.command([self.args.flutter, "build", "apk", "--debug", "--no-pub", "--flavor", "direct", "--target", TARGET,
                       "--target-platform", "android-x64", "--dart-define-from-file", str(defines_file)],
-                     env=env, timeout=3600, capture=False)
+                     env=env, timeout=3600, capture=False, build_stderr_tail=True)
         require(not self.command(["git", "status", "--porcelain", "--untracked-files=no"]).stdout.strip()
                 and lock_before == (ROOT / "pubspec.lock").read_bytes(), "Build changed tracked source or the lockfile")
         apk = ROOT / "build/app/outputs/flutter-apk/app-direct-debug.apk"
