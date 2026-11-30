@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/plugins/services/plugin_biography_compatibility.dart';
 import 'package:otzaria/tools/biographies/widgets/biography_card.dart';
 import 'package:otzaria/tools/biographies/data/biographies_codec.dart';
+import 'package:otzaria/tools/biographies/repository/biographies_repository.dart';
 
 /// בדיקות נתוני אמת: `--tags manual --dart-define=BIO_FILE=<path>`
 void main() {
@@ -39,6 +40,20 @@ void main() {
       isTrue,
     );
   }, skip: path.isEmpty ? 'BIO_FILE not provided' : false);
+
+  for (final example in [('רמבם', 'Q127398'), ('משה רבנו', 'Q9077')]) {
+    test('issue #6432: השאילתה המצולמת ${example.$1} בקובץ הרשמי', () {
+      final bundle = BiographiesCodec.decode(File(path).readAsBytesSync());
+      expect(bundle.entries.any((bio) => bio.id == example.$2), isTrue);
+      expect(
+        BiographiesRepository.filter(
+          bundle.entries,
+          example.$1,
+        ).map((bio) => bio.id),
+        contains(example.$2),
+      );
+    }, skip: path.isEmpty ? 'BIO_FILE not provided' : false);
+  }
 
   testWidgets('הנצי״ב: כל פרטי המשפחה והתלמידים נכנסים במסך טלפון', (
     tester,
