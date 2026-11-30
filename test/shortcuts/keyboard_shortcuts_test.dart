@@ -1260,6 +1260,50 @@ void main() {
       await tester.pump();
     }
 
+    for (final (key, shortcut) in [
+      (LogicalKeyboardKey.tab, 'ctrl+tab'),
+      (LogicalKeyboardKey.digit3, 'ctrl+3'),
+    ]) {
+      testWidgets('קיצור מותאם $shortcut קודם למעבר בין כרטיסיות', (
+        tester,
+      ) async {
+        whenListen(
+          settingsBlocLocal,
+          settingsControllerLocal.stream,
+          initialState: SettingsState.initial().copyWith(
+            shortcuts: {'key-shortcut-open-find-ref': shortcut},
+          ),
+        );
+        var findRefRequests = 0;
+        final tabsBloc = await pumpWithTabs(
+          tester,
+          5,
+          onFindRefRequested: () => findRefRequests++,
+        );
+        tabsBloc.add(const SetCurrentTab(0));
+        await tester.pump();
+
+        await sendCtrl(tester, key);
+
+        expect(findRefRequests, 1);
+        expect(tabsBloc.state.currentTabIndex, 0);
+      });
+    }
+
+    testWidgets('Ctrl+3 עובר לטאב השלישי', (tester) async {
+      final tabsBloc = await pumpWithTabs(tester, 5);
+
+      await sendCtrl(tester, LogicalKeyboardKey.digit3);
+      expect(tabsBloc.state.currentTabIndex, 2);
+    });
+
+    testWidgets('Ctrl+9 עובר תמיד לטאב האחרון', (tester) async {
+      final tabsBloc = await pumpWithTabs(tester, 5);
+
+      await sendCtrl(tester, LogicalKeyboardKey.digit9);
+      expect(tabsBloc.state.currentTabIndex, 4);
+    });
+
     Future<void> releaseHeldKeys(WidgetTester tester) async {
       for (final physical
           in HardwareKeyboard.instance.physicalKeysPressed.toList().reversed) {
@@ -1429,50 +1473,6 @@ void main() {
       } finally {
         await releaseHeldKeys(tester);
       }
-    });
-
-    for (final (key, shortcut) in [
-      (LogicalKeyboardKey.tab, 'ctrl+tab'),
-      (LogicalKeyboardKey.digit3, 'ctrl+3'),
-    ]) {
-      testWidgets('קיצור מותאם $shortcut קודם למעבר בין כרטיסיות', (
-        tester,
-      ) async {
-        whenListen(
-          settingsBlocLocal,
-          settingsControllerLocal.stream,
-          initialState: SettingsState.initial().copyWith(
-            shortcuts: {'key-shortcut-open-find-ref': shortcut},
-          ),
-        );
-        var findRefRequests = 0;
-        final tabsBloc = await pumpWithTabs(
-          tester,
-          5,
-          onFindRefRequested: () => findRefRequests++,
-        );
-        tabsBloc.add(const SetCurrentTab(0));
-        await tester.pump();
-
-        await sendCtrl(tester, key);
-
-        expect(findRefRequests, 1);
-        expect(tabsBloc.state.currentTabIndex, 0);
-      });
-    }
-
-    testWidgets('Ctrl+3 עובר לטאב השלישי', (tester) async {
-      final tabsBloc = await pumpWithTabs(tester, 5);
-
-      await sendCtrl(tester, LogicalKeyboardKey.digit3);
-      expect(tabsBloc.state.currentTabIndex, 2);
-    });
-
-    testWidgets('Ctrl+9 עובר תמיד לטאב האחרון', (tester) async {
-      final tabsBloc = await pumpWithTabs(tester, 5);
-
-      await sendCtrl(tester, LogicalKeyboardKey.digit9);
-      expect(tabsBloc.state.currentTabIndex, 4);
     });
 
     testWidgets('Ctrl+ספרה מעבר למספר הטאבים אינו משנה את הטאב הפעיל', (
