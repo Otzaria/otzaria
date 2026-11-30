@@ -123,7 +123,9 @@ class _HostState extends State<_Host> {
             key: ObjectKey(tab),
             onTap: () => select(index),
             child: Center(
-              child: widget.collapsed ? const Icon(Icons.book) : Text(tab.title),
+              child: widget.collapsed
+                  ? const Icon(Icons.book)
+                  : Text(tab.title),
             ),
           ),
         ),
@@ -165,7 +167,12 @@ class _HostState extends State<_Host> {
                     pages,
                   ],
                 )
-              : Column(children: [SizedBox(height: 40, child: strip), pages]),
+              : Column(
+                  children: [
+                    SizedBox(height: 40, child: strip),
+                    pages,
+                  ],
+                ),
         ),
       ),
     );
@@ -197,7 +204,10 @@ Future<TestGesture> _hover(WidgetTester tester, OpenedTab tab) async {
 }
 
 Future<ui.Image> _shownImage(WidgetTester tester) async {
-  await _nativeFrames(tester, () => find.byType(RawImage).evaluate().isNotEmpty);
+  await _nativeFrames(
+    tester,
+    () => find.byType(RawImage).evaluate().isNotEmpty,
+  );
   return tester.widget<RawImage>(find.byType(RawImage).first).image!;
 }
 
@@ -278,28 +288,31 @@ void main() {
     });
   }
 
-  testWidgets('hovering a visited inactive tab keeps its own content and selection', (
-    tester,
-  ) async {
-    final tabs = [_Tab('א'), _Tab('ב'), _Tab('ג')];
-    final host = await mount(tester, tabs, {});
-    await tester.tap(_tab(tabs[1]));
-    await tester.pumpAndSettle();
-    final mouse = await _hover(tester, tabs[1]);
-    expect(await _centerColor(tester, await _shownImage(tester)), _colors[1]);
-    await mouse.moveTo(const Offset(5, 700));
-    await tester.pumpAndSettle();
-    await tester.tap(_tab(tabs[0]));
-    await tester.pumpAndSettle();
-    await mouse.moveTo(tester.getCenter(_tab(tabs[1])));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+  testWidgets(
+    'hovering a visited inactive tab keeps its own content and selection',
+    (
+      tester,
+    ) async {
+      final tabs = [_Tab('א'), _Tab('ב'), _Tab('ג')];
+      final host = await mount(tester, tabs, {});
+      await tester.tap(_tab(tabs[1]));
+      await tester.pumpAndSettle();
+      final mouse = await _hover(tester, tabs[1]);
+      expect(await _centerColor(tester, await _shownImage(tester)), _colors[1]);
+      await mouse.moveTo(const Offset(5, 700));
+      await tester.pumpAndSettle();
+      await tester.tap(_tab(tabs[0]));
+      await tester.pumpAndSettle();
+      await mouse.moveTo(tester.getCenter(_tab(tabs[1])));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-    expect(await _centerColor(tester, await _shownImage(tester)), _colors[1]);
-    expect(host.currentState!.selected, 0);
-    expect(host.currentState!.activations, 2);
-    expect(tester.takeException(), isNull);
-  });
+      expect(await _centerColor(tester, await _shownImage(tester)), _colors[1]);
+      expect(host.currentState!.selected, 0);
+      expect(host.currentState!.activations, 2);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('a never opened tab shows its title without creating its page', (
     tester,
@@ -320,7 +333,9 @@ void main() {
     expect(host.currentState!.activations, 0);
   });
 
-  testWidgets('closing the hovered tab releases its displayed clone', (tester) async {
+  testWidgets('closing the hovered tab releases its displayed clone', (
+    tester,
+  ) async {
     final tabs = [_Tab('א'), _Tab('ב'), _Tab('ג')];
     final host = await mount(tester, tabs, {});
     await _hover(tester, tabs[0]);
@@ -357,7 +372,10 @@ void main() {
     await tester.pumpAndSettle();
 
     final start = tester.getCenter(_tab(tabs[0]));
-    final drag = await tester.startGesture(start, kind: PointerDeviceKind.mouse);
+    final drag = await tester.startGesture(
+      start,
+      kind: PointerDeviceKind.mouse,
+    );
     try {
       await drag.moveBy(const Offset(-150, 0));
       await tester.pump();

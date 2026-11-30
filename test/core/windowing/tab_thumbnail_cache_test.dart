@@ -50,24 +50,27 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(_trackResources);
 
-  test('a displayed clone survives cache disposal and owns its handle', () async {
-    final tab = Object();
-    final original = await _image();
-    final cache = TabThumbnailCache(capture: (_) async => original);
-    _caches.add(cache);
-    cache.retainOnly([tab]);
-    await cache.refresh(tab);
-    final clone = cache.cloneFor(tab)!;
-    _imageHandles.add(clone);
+  test(
+    'a displayed clone survives cache disposal and owns its handle',
+    () async {
+      final tab = Object();
+      final original = await _image();
+      final cache = TabThumbnailCache(capture: (_) async => original);
+      _caches.add(cache);
+      cache.retainOnly([tab]);
+      await cache.refresh(tab);
+      final clone = cache.cloneFor(tab)!;
+      _imageHandles.add(clone);
 
-    expect(identical(original, clone), isFalse);
-    cache.dispose();
-    expect(original.debugDisposed, isTrue);
-    expect(clone.debugDisposed, isFalse);
-    expect((await clone.toByteData())!.lengthInBytes, 16);
-    expect(cache.length, 0);
-    expect(cache.bytes, 0);
-  });
+      expect(identical(original, clone), isFalse);
+      cache.dispose();
+      expect(original.debugDisposed, isTrue);
+      expect(clone.debugDisposed, isFalse);
+      expect((await clone.toByteData())!.lengthInBytes, 16);
+      expect(cache.length, 0);
+      expect(cache.bytes, 0);
+    },
+  );
 
   test('the least recently displayed thumbnail is evicted by count', () async {
     final tabs = List.generate(3, (_) => Object());
@@ -90,22 +93,25 @@ void main() {
     expect(cache.bytes, 32);
   });
 
-  test('the byte limit evicts an older image even below the count limit', () async {
-    final tabs = [Object(), Object()];
-    final images = [await _image(), await _image()];
-    final cache = TabThumbnailCache(
-      maxBytes: 24,
-      capture: (tab) async => images[tabs.indexOf(tab)],
-    );
-    _caches.add(cache);
-    cache.retainOnly(tabs);
-    await cache.refresh(tabs[0]);
-    await cache.refresh(tabs[1]);
+  test(
+    'the byte limit evicts an older image even below the count limit',
+    () async {
+      final tabs = [Object(), Object()];
+      final images = [await _image(), await _image()];
+      final cache = TabThumbnailCache(
+        maxBytes: 24,
+        capture: (tab) async => images[tabs.indexOf(tab)],
+      );
+      _caches.add(cache);
+      cache.retainOnly(tabs);
+      await cache.refresh(tabs[0]);
+      await cache.refresh(tabs[1]);
 
-    expect(images.first.debugDisposed, isTrue);
-    expect(cache.length, 1);
-    expect(cache.bytes, 16);
-  });
+      expect(images.first.debugDisposed, isTrue);
+      expect(cache.length, 1);
+      expect(cache.bytes, 16);
+    },
+  );
 
   test('an oversized refresh preserves the last usable thumbnail', () async {
     final tab = Object();
@@ -130,37 +136,40 @@ void main() {
     displayed.dispose();
   });
 
-  test('missing and failed captures preserve an image and allow retry', () async {
-    final tab = Object();
-    final original = await _image();
-    final replacement = await _image(width: 3);
-    var captures = 0;
-    final cache = TabThumbnailCache(
-      capture: (_) {
-        switch (captures++) {
-          case 0:
-            return Future.value(original);
-          case 1:
-            return Future<ui.Image?>.value();
-          case 2:
-            throw StateError('capture failed');
-          default:
-            return Future.value(replacement);
-        }
-      },
-    );
-    _caches.add(cache);
-    cache.retainOnly([tab]);
-    await cache.refresh(tab);
-    await cache.refresh(tab);
-    await expectLater(cache.refresh(tab), throwsStateError);
-    expect(original.debugDisposed, isFalse);
-    await cache.refresh(tab);
+  test(
+    'missing and failed captures preserve an image and allow retry',
+    () async {
+      final tab = Object();
+      final original = await _image();
+      final replacement = await _image(width: 3);
+      var captures = 0;
+      final cache = TabThumbnailCache(
+        capture: (_) {
+          switch (captures++) {
+            case 0:
+              return Future.value(original);
+            case 1:
+              return Future<ui.Image?>.value();
+            case 2:
+              throw StateError('capture failed');
+            default:
+              return Future.value(replacement);
+          }
+        },
+      );
+      _caches.add(cache);
+      cache.retainOnly([tab]);
+      await cache.refresh(tab);
+      await cache.refresh(tab);
+      await expectLater(cache.refresh(tab), throwsStateError);
+      expect(original.debugDisposed, isFalse);
+      await cache.refresh(tab);
 
-    expect(captures, 4);
-    expect(original.debugDisposed, isTrue);
-    expect(cache.bytes, 24);
-  });
+      expect(captures, 4);
+      expect(original.debugDisposed, isTrue);
+      expect(cache.bytes, 24);
+    },
+  );
 
   test('concurrent hover requests share one capture', () async {
     final tab = Object();
@@ -183,53 +192,59 @@ void main() {
     expect(cache.length, 1);
   });
 
-  test('a removed tab releases a late image without retaining its key', () async {
-    final tab = Object();
-    final pending = Completer<ui.Image?>();
-    final cache = TabThumbnailCache(capture: (_) => pending.future);
-    _caches.add(cache);
-    cache.retainOnly([tab]);
-    final capture = cache.refresh(tab);
-    cache.retainOnly([]);
-    final lateImage = await _image();
-    pending.complete(lateImage);
-    await capture;
+  test(
+    'a removed tab releases a late image without retaining its key',
+    () async {
+      final tab = Object();
+      final pending = Completer<ui.Image?>();
+      final cache = TabThumbnailCache(capture: (_) => pending.future);
+      _caches.add(cache);
+      cache.retainOnly([tab]);
+      final capture = cache.refresh(tab);
+      cache.retainOnly([]);
+      final lateImage = await _image();
+      pending.complete(lateImage);
+      await capture;
 
-    expect(lateImage.debugDisposed, isTrue);
-    expect(cache.cloneFor(tab), isNull);
-    expect(cache.length, 0);
-    expect(cache.bytes, 0);
-  });
+      expect(lateImage.debugDisposed, isTrue);
+      expect(cache.cloneFor(tab), isNull);
+      expect(cache.length, 0);
+      expect(cache.bytes, 0);
+    },
+  );
 
-  test('removing and readding an object does not publish its old request', () async {
-    final tab = Object();
-    final oldGate = Completer<ui.Image?>();
-    final newGate = Completer<ui.Image?>();
-    var calls = 0;
-    final cache = TabThumbnailCache(
-      capture: (_) => calls++ == 0 ? oldGate.future : newGate.future,
-    );
-    _caches.add(cache);
-    cache.retainOnly([tab]);
-    final oldRequest = cache.refresh(tab);
-    cache.retainOnly([]);
-    cache.retainOnly([tab]);
-    final newRequest = cache.refresh(tab);
-    final stale = await _image();
-    oldGate.complete(stale);
-    await oldRequest;
+  test(
+    'removing and readding an object does not publish its old request',
+    () async {
+      final tab = Object();
+      final oldGate = Completer<ui.Image?>();
+      final newGate = Completer<ui.Image?>();
+      var calls = 0;
+      final cache = TabThumbnailCache(
+        capture: (_) => calls++ == 0 ? oldGate.future : newGate.future,
+      );
+      _caches.add(cache);
+      cache.retainOnly([tab]);
+      final oldRequest = cache.refresh(tab);
+      cache.retainOnly([]);
+      cache.retainOnly([tab]);
+      final newRequest = cache.refresh(tab);
+      final stale = await _image();
+      oldGate.complete(stale);
+      await oldRequest;
 
-    expect(stale.debugDisposed, isTrue);
-    expect(identical(cache.refresh(tab), newRequest), isTrue);
-    final current = await _image(width: 3);
-    newGate.complete(current);
-    await newRequest;
-    expect(calls, 2);
-    final displayed = cache.cloneFor(tab)!;
-    _imageHandles.add(displayed);
-    expect(displayed.width, 3);
-    displayed.dispose();
-  });
+      expect(stale.debugDisposed, isTrue);
+      expect(identical(cache.refresh(tab), newRequest), isTrue);
+      final current = await _image(width: 3);
+      newGate.complete(current);
+      await newRequest;
+      expect(calls, 2);
+      final displayed = cache.cloneFor(tab)!;
+      _imageHandles.add(displayed);
+      expect(displayed.width, 3);
+      displayed.dispose();
+    },
+  );
 
   test('disposal while capturing releases the arriving image', () async {
     final tab = Object();
