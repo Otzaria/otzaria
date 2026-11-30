@@ -490,11 +490,19 @@ Otzaria.on('plugin.boot', (payload) => {
 | `search.getOptions` | `search.fulltext.read` | `{}` | הערכים החוקיים לכל פרמטר של `search.query` |
 | `semantic.getStatus` | `search.semantic.read` | — | `{ phase, modelFamilyId, dim, generation, limits, … }` |
 | `semantic.countTokens` | `search.semantic.read` | `{ texts }` | `{ counts, queryMaxTokens, overheadTokens }` |
+| `semantic.embed` | `search.semantic.read` | `{ texts, as? }` | `{ vectors, as, modelFamilyId, dim, maxTokens, generation, vectorsLibraryVersion }` |
 | `semantic.nearest` | `search.semantic.read` | `{ from, k?, pool?, maxCandidates?, rescore?, minScore?, exclude?, categories?, books?, authors?, eras?, baseBooksOnly? }` | `AsyncIterable` של `progress`, `hits` ו-`done` |
 | `semantic.getCoveredBooks` | `search.semantic.read` | — | `{ books }` |
 
 ב-`search.query`, גודל עמוד מוגבל ל-500 וחלון הדפדוף (`offset + limit`
 לאחר החיתוך) מוגבל ל-10,000 כדי למנוע הקצאת זיכרון לא חסומה במנוע.
+
+`semantic.embed` מקודד 1–64 טקסטים שסיפק התוסף, עד 20,000 יחידות UTF-16
+לכל טקסט, בתפקיד `query` (ברירת מחדל) או `passage`. הוא מחזיר וקטורים
+מנורמלים כ־base64 של float32 little-endian, באותו סדר ובאצווה שלמה בלבד.
+המודל והווקטורים צריכים להיות מותקנים וההסכמה פעילה; הקריאה אינה מתחילה
+הורדה. ראו [החוזה המלא](API_REFERENCE.md#semanticembed) להבדלים בין התפקידים,
+גבולות הקלט, הביטול וההרשאות.
 
 ### reader.*
 

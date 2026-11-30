@@ -5004,6 +5004,7 @@ class PluginBridgeAdapter {
     switch (action) {
       case 'getStatus':
       case 'countTokens':
+      case 'embed':
       case 'nearest':
       case 'getCoveredBooks':
         return _semantic.handle(action, args, eventSink: eventSink);

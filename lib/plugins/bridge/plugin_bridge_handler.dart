@@ -155,6 +155,7 @@ class PluginBridgeHandler {
       // במחשב איטי; PluginSemanticBridge מנהל חסם זמן משלו.
       method == 'semantic.nearest' ||
       method == 'semantic.countTokens' ||
+      method == 'semantic.embed' ||
       method == 'semantic.getCoveredBooks' ||
       method == 'network.fetchStream' ||
       method == 'network.download' ||
