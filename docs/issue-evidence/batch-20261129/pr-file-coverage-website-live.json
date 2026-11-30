@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/Otzaria_Website",
-  "as_of": "2026-11-30 00:21:45 UTC",
+  "as_of": "2026-11-30 01:01:07 UTC",
   "full_inventory_as_of": "2026-11-29 23:50:46 UTC",
   "rows": [
     {
@@ -19,7 +19,7 @@
     {
       "number": 334,
       "title": "אימון מודל לספר (העלאת ספר, modelTraining): שמירת ה-PDF המקורי ורינדור תמונות האימון ממנו ב־300 DPI",
-      "head": "a7b89567289d6fcae8b68bcfe9afb0b008fdc5c0",
+      "head": "098b3e9efabcb6f17fb8316d565e9e34326a3d15",
       "baseSha": "9baea8bbb175799ac5c91cafa3f4e88089e83de8",
       "files": [
         ".env.example",
@@ -32,6 +32,7 @@
         "src/components/admin/training/ModelTrainingPanel.test.jsx",
         "src/lib/bookSourcePdf.js",
         "src/lib/bookSourcePdf.test.mjs",
+        "src/lib/bookSourcePdfStore.int.test.js",
         "src/lib/bookSourcePdfStore.js",
         "src/lib/ocr/modelTraining.int.test.js",
         "src/lib/ocr/modelTraining.js",
@@ -41,7 +42,7 @@
         "src/models/Book.js",
         "src/models/OcrJob.js"
       ],
-      "checked_at": "2026-11-29 19:49:34 UTC"
+      "checked_at": "2026-11-30 01:01:07 UTC"
     },
     {
       "number": 333,
