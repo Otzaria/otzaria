@@ -122,6 +122,12 @@ dependencies:
   # חוזה הדיווחים מול השרת, משותף עם "עדכוני אוצריא" (Dart טהור).
   otzaria_report_contract:
     path: packages/otzaria_report_contract
+  # תצוגת צורת הדף (lib/tzurat_hadaf). עדיין לא מחוברת לשום מסך.
+  # TODO: לעבור ל-^0.1.0 מ-pub.dev אחרי הפרסום הראשון.
+  tzurat_hadaf:
+    git:
+      url: https://github.com/Otzaria/tzurat_hadaf
+      ref: 2c4356d6828d856102bbe44f214c8938379ae478
   seforim_library_updater:
     git:
       url: https://github.com/Otzaria/otzaria_library_updater
@@ -436,6 +442,10 @@ flutter:
     - assets/semantic/meivin-qa491-onnx/
     - assets/semantic/meivin-qa491-windows-onnx/
     - assets/semantic/pardesqa491-windows-onnx/
+    # גופני צורת הדף, נטענים רק כשהתצוגה נפתחת (lib/tzurat_hadaf)
+    - fonts/tzurat_hadaf/OTVilna-Regular.otf
+    - fonts/tzurat_hadaf/OTVilna-Bold.otf
+    - packages/otzaria_mekorot/Mekorot-SemiBold.ttf
 
   fonts:
     # החבילה מספקת את הגופן אך אינה מצהירה עליו, ולכן שני אייקוני ה-light

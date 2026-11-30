@@ -1940,6 +1940,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.0"
+  tzurat_hadaf:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: "2c4356d6828d856102bbe44f214c8938379ae478"
+      resolved-ref: "2c4356d6828d856102bbe44f214c8938379ae478"
+      url: "https://github.com/Otzaria/tzurat_hadaf"
+    source: git
+    version: "0.1.0"
   url_launcher:
     dependency: "direct main"
     description:
