@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "owner": "worker_c",
-  "as_of": "2026-11-30 05:04:32 UTC",
+  "as_of": "2026-11-30 05:08:00 UTC",
   "prior_checkpoint_commit": "11a1883b57dbbc5d726cc03e57c0146e3b219f6c",
   "runtime": {
     "flutter": "3.47.9",
@@ -307,8 +307,8 @@
     "url": "https://github.com/Otzaria/otzaria/issues/2737",
     "state": "Open Draft, unmerged, mergeable; run-ci label applied",
     "branch": "codex/wip-2737-mishnah-recovery-20261130",
-    "head": "18cb9c8c6c07e62e027ed335b9e214bc38298d46",
-    "tree": "cdbe28159a8e20a0cb0e48cd66e84d7d75144702",
+    "head": "0b8ff934823732f1db0de361b1ada2aead849282",
+    "tree": "36b51a20030876e3398a8fb1674528f1653d28cf",
     "base": "353f735094d199585ca7b37e251bcbeb161dc7d9",
     "live_dev": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
     "assignment": {
@@ -492,7 +492,7 @@
           "status": "worker_a clean source review: same Focus.of contract as existing dialog tests; focus proven before Enter; unchanged record/mode and existing cleanup."
         }
       },
-      "ci": "Reviewed6-file source repair published on18cb;new full CI pending.69case expectations unchanged;no local execution.",
+      "ci": "Reviewed six-file source repair passed Analyze on 18cb; formatter-only 17-file head 0b8 published after peer review. New full-head CI and 69-case execution evidence pending; no local execution.",
       "unavailable_checks": "No merge-tree, combined-tree tests or before/after rendering while executor unavailable. These are explicit limitations, not passing results.",
       "execution_counts_status": "0 new cases verified from completed logs so far; this is not a claim that no independent case has run in still-active shards."
     },
@@ -888,8 +888,15 @@
         "exact_final_QA_blobs": 11,
         "QA_plus_unchanged_Analyze_fix_blobs": 6,
         "lexical_verification": "17files identical after whitespace/comments/trailing-comma normalization, string literals preserved; V8 textual check only, not Dart analyzer/formatter/execution",
-        "peer": "worker_a review pending",
-        "published": false
+        "peer": {
+          "reviewer": "worker_a",
+          "result": "clean",
+          "scope": "all 17 complete diffs; formatting and trailing commas only; expressions, strings, SQL, assertions, finally and six Analyze repairs unchanged",
+          "execution": "source review only"
+        },
+        "published": true,
+        "published_at": "2026-11-30 05:08:00 UTC",
+        "new_head_ci": "pending verification"
       },
       "analyze18cb": {
         "job": 141639698606,
