@@ -492,10 +492,12 @@ class _PageShapeSettingsPanelState extends State<PageShapeSettingsPanel> {
     if (scope == _commentatorSaveScope) return;
     final leavingTab = _commentatorSaveScope == CommentatorSaveScope.tab;
 
-    // יציאה מתחום שולחן העבודה מחייבת מחיקת ההגדרה שלו, אחרת היא ממשיכה
-    // לגבור על מה שנשמר עכשיו לספר או לקטגוריה.
-    if (_commentatorSaveScope == CommentatorSaveScope.workspace &&
-        scope != CommentatorSaveScope.tab) {
+    // מעבר לספר או לקטגוריה מחייב מחיקת הגדרת שולחן העבודה, אחרת היא ממשיכה
+    // לגבור על מה שנשמר עכשיו.
+    if ((_commentatorSaveScope == CommentatorSaveScope.workspace ||
+            leavingTab) &&
+        scope != CommentatorSaveScope.tab &&
+        scope != CommentatorSaveScope.workspace) {
       await PageShapeSettingsManager.resetWorkspaceCommentatorConfig(
         widget.currentWorkspaceId,
         widget.bookTitle,
