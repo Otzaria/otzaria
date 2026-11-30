@@ -1,6 +1,6 @@
 {
   "issue": "Otzaria/otzaria#4991",
-  "recordedAt": "2026-11-30T02:10:00Z",
+  "recordedAt": "2026-11-30 02:41:22 UTC",
   "app": {
     "repository": "Otzaria/otzaria",
     "head": "c30830180e520984f4fc92e54d16ba63f19d95b6",
@@ -11,6 +11,20 @@
     "peerReviews": {
       "worker_b": "integration and unchanged-object preservation clean",
       "worker_c": "registry/provider lifecycle/recovery index formats clean"
+    },
+    "followup": {
+      "head": "b28c59652e9eac812380fce309ac03c95e7da495",
+      "delta": "Only two existing Bookmark/history cases gained Bookmark→Tab→rollback and navigation-after-split controls; no production delta.",
+      "result": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0
+      },
+      "analyze": "No issues found; changed test file, 5.1s",
+      "testLog": "File modified during build. Build must be rerun.\nNo Visual Studio installation found with the requested Microsoft.VisualStudio.Component.VC.Tools.x86.x64 component.\n\n00:00 +0: loading /workspace/scratch/dae21e8d5432/worker-a-live-app/test/data/repository/peri_megadim_location_registry_test.dart\n00:00 +0: (setUpAll)\n00:00 +0: bookmark/history 3 keeps label, slot and original anchors across a live split\n00:00 +1: bookmark/history 8 keeps label, slot and original anchors across a live split\n00:00 +2: (tearDownAll)\n00:00 +2: All tests passed!\n",
+      "analyzeLog": "Analyzing peri_megadim_location_registry_test.dart...           \nNo issues found! (ran in 5.1s)\n",
+      "peerReview": "worker_b: static review of new controls clean; execution by worker_a",
+      "setupFailure": "Initial local hook setup could not find rustup. Added the known existing native-tools/bin directory to the invocation PATH; no source/version/authentication change."
     }
   },
   "generator": {
@@ -98,6 +112,127 @@
     "peerReviews": {
       "worker_c": "generator production including SHA-256 identity map clean",
       "worker_b": "fixture/SQL/ID and cleanup review clean"
+    },
+    "forDbFollowup": {
+      "head": "3ee4e6d8654e2a668589223519f8c786c29b7039",
+      "parent": "20f9f96593a232f4938b751c6212790419194c1f",
+      "result": {
+        "passed": 40,
+        "failed": 0,
+        "skipped": 0
+      },
+      "suites": [
+        {
+          "class": "SefariaPeriMegadimSplitTest",
+          "summary": {
+            "name": "SefariaPeriMegadimSplitTest[jvm]",
+            "tests": "15",
+            "skipped": "0",
+            "failures": "0",
+            "errors": "0",
+            "timestamp": "2026-11-30T02:32:22.006Z",
+            "hostname": "59b4a2d39069",
+            "time": "1.606"
+          },
+          "cases": [
+            "legacyForDbRowsApplyBeforeAndAfterTheVerifiedSplit[jvm]",
+            "editionsStayOnTheirOriginalLineIdsIncludingAnEditionMissingEshel[jvm]",
+            "pipelineKeepsLineLinkAndTocIdsWhileBothBooksHaveDenseIndices[jvm]",
+            "failureAfterMovingRowsRollsBackTheWholeDatabaseAndCanBeRetried[jvm]",
+            "bookMetadataDefaultsAndRelationshipsRemainAvailableForBothParts[jvm]",
+            "rangeCrossingTheSplitBoundaryFailsBeforeChangingEitherEndpoint[jvm]",
+            "changedLineIdentityInTheMigrationRecordIsRejected[jvm]",
+            "inheritedMovesKeepStrictMissingPathAndUnrelatedBookFailures[jvm]",
+            "explicitForDbPartRowsOverrideInheritedSourceRowsWithoutMergingValues[jvm]",
+            "unrelatedBooksAreNotSplitByTheirDisplayTitleAlone[jvm]",
+            "changedSchemaReferencesOrDenseIndicesAreRejectedWithoutPartialChanges[jvm]",
+            "forDbInheritanceRejectsChangedSourceOrLineIdentityBeforeWriting[jvm]",
+            "splitIsIdempotentAndFreshRebuildReusesTheSavedAllocatorIds[jvm]",
+            "forDbSourceNameAloneDoesNotGrantSplitInheritance[jvm]",
+            "existingSplitRecordIsValidatedInsteadOfSilentlyAcceptingChangedOwnership[jvm]"
+          ],
+          "sha256": "ad601e67a8bf2cac08b01248430f833367bcdb973a886325f32f11df92631ca3"
+        },
+        {
+          "class": "ForDbTitleGateTest",
+          "summary": {
+            "name": "ForDbTitleGateTest[jvm]",
+            "tests": "11",
+            "skipped": "0",
+            "failures": "0",
+            "errors": "0",
+            "timestamp": "2026-11-30T02:32:21.747Z",
+            "hostname": "59b4a2d39069",
+            "time": "0.255"
+          },
+          "cases": [
+            "validateForDbInputs consumers only warn for a new-title ForDB against the released old-title DB[jvm]",
+            "applyGenerations only warns for new titles against a DB that predates the rename[jvm]",
+            "a row naming a renamed book by its former title fails and names both titles[jvm]",
+            "retitled books are read exactly and trimmed[jvm]",
+            "applyGenerations fails before writing when a row uses the former title[jvm]",
+            "applyMetadata fails before writing when a description uses the former title[jvm]",
+            "applyGenerations links a row that uses the display title[jvm]",
+            "a row naming an Otzaria book without the gershayim its title gained fails[jvm]",
+            "a book rename naming an Otzaria book without its gained gershayim fails[jvm]",
+            "a stale former-title row beside a current-title row passes[jvm]",
+            "an unmatched title that is no book's former title passes[jvm]"
+          ],
+          "sha256": "67e97e627beb8c181c27a66cb9613ebc3cbec5f8cd0fb9738b154f7d57c07a03"
+        },
+        {
+          "class": "BookInfoExtensionsTest",
+          "summary": {
+            "name": "BookInfoExtensionsTest[jvm]",
+            "tests": "10",
+            "skipped": "0",
+            "failures": "0",
+            "errors": "0",
+            "timestamp": "2026-11-30T02:32:20.904Z",
+            "hostname": "59b4a2d39069",
+            "time": "0.836"
+          },
+          "cases": [
+            "apply joins topics without duplicates, replaces pub links and overrides heDesc[jvm]",
+            "empty extension fields leave the book untouched[jvm]",
+            "invalid extension values fail[jvm]",
+            "any other header fails[jvm]",
+            "two builds of the same inputs write identical book-info rows and ids[jvm]",
+            "a 6-column file has empty extension fields[jvm]",
+            "book description edits apply together and empty cells keep existing text[jvm]",
+            "an 11-column file parses every field, including a multi-line description with quotes and commas[jvm]",
+            "lengths count code points like the library CI and the site[jvm]",
+            "rows of one book that disagree keep the first non-empty value, with a warning[jvm]"
+          ],
+          "sha256": "814d3c2a72000fe0c80d454ab21815dee793cfc073d1b666839869bc0c1bcbb7"
+        },
+        {
+          "class": "ValidateForDbInputsTest",
+          "summary": {
+            "name": "ValidateForDbInputsTest[jvm]",
+            "tests": "4",
+            "skipped": "0",
+            "failures": "0",
+            "errors": "0",
+            "timestamp": "2026-11-30T02:32:23.614Z",
+            "hostname": "59b4a2d39069",
+            "time": "0.006"
+          },
+          "cases": [
+            "failed rule rolls back its partial destination leaf before the next rule[jvm]",
+            "collects every failure across sections and leaves the db untouched on rollback[jvm]",
+            "rollback leaves a physical sqlite file byte identical[jvm]",
+            "clean rule set reports no failures[jvm]"
+          ],
+          "sha256": "109eeafa85e6d538a6a071be690341c8602246be70f11e4e4b43d334ce05176f"
+        }
+      ],
+      "log": "To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.8.0/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.\nDaemon will be stopped at the end of the build \n> Task :buildSrc:checkKotlinGradlePluginConfigurationErrors SKIPPED\n> Task :buildSrc:compileKotlin UP-TO-DATE\n> Task :buildSrc:compileJava NO-SOURCE\n> Task :buildSrc:compileGroovy NO-SOURCE\n> Task :buildSrc:pluginDescriptors UP-TO-DATE\n> Task :buildSrc:processResources NO-SOURCE\n> Task :buildSrc:classes UP-TO-DATE\n> Task :buildSrc:jar UP-TO-DATE\n\n> Configure project :cli\nNative cleanup transform registered for Linux amd64\n  Keeping: com/sun/jna/linux-x86-64, linux/amd64, org/sqlite/native/Linux/x86_64\n  Removing 67 platform-specific native folders\n\n> Task :core:kmpPartiallyResolvedDependenciesChecker\n> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED\n> Task :core:compileKotlinJvm UP-TO-DATE\n> Task :core:compileJvmMainJava NO-SOURCE\n> Task :core:jvmProcessResources NO-SOURCE\n> Task :core:processJvmMainResources SKIPPED\n> Task :core:jvmMainClasses UP-TO-DATE\n> Task :core:jvmJar UP-TO-DATE\n> Task :dao:kmpPartiallyResolvedDependenciesChecker\n> Task :dao:checkKotlinGradlePluginConfigurationErrors SKIPPED\n> Task :dao:generateCommonMainSeforimDbInterface UP-TO-DATE\n> Task :dao:compileKotlinJvm UP-TO-DATE\n> Task :dao:compileJvmMainJava NO-SOURCE\n> Task :dao:jvmProcessResources NO-SOURCE\n> Task :dao:processJvmMainResources SKIPPED\n> Task :dao:jvmMainClasses UP-TO-DATE\n> Task :dao:jvmJar UP-TO-DATE\n> Task :generator-common:kmpPartiallyResolvedDependenciesChecker\n> Task :generator-common:checkKotlinGradlePluginConfigurationErrors SKIPPED\n> Task :generator-common:compileKotlinJvm UP-TO-DATE\n> Task :generator-common:compileJvmMainJava NO-SOURCE\n> Task :generator-common:jvmProcessResources UP-TO-DATE\n> Task :generator-common:processJvmMainResources SKIPPED\n> Task :generator-common:jvmMainClasses UP-TO-DATE\n> Task :generator-common:jvmJar UP-TO-DATE\n> Task :sefariasqlite:kmpPartiallyResolvedDependenciesChecker\n> Task :sefariasqlite:checkKotlinGradlePluginConfigurationErrors SKIPPED\n> Task :sefariasqlite:compileKotlinJvm\n> Task :sefariasqlite:compileJvmMainJava NO-SOURCE\n> Task :sefariasqlite:jvmProcessResources UP-TO-DATE\n> Task :sefariasqlite:processJvmMainResources SKIPPED\n> Task :sefariasqlite:jvmMainClasses\n> Task :sefariasqlite:jvmJar\n> Task :sefariasqlite:compileTestKotlinJvm\n> Task :sefariasqlite:compileJvmTestJava NO-SOURCE\n> Task :sefariasqlite:jvmTestProcessResources UP-TO-DATE\n> Task :sefariasqlite:processJvmTestResources SKIPPED\n> Task :sefariasqlite:jvmTestClasses\n> Task :sefariasqlite:jvmTest\n\n[Incubating] Problems report is available at: file:///workspace/scratch/dae21e8d5432/worker-a-generator-4991/build/reports/problems/problems-report.html\n\nDeprecated Gradle features were used in this build, making it incompatible with Gradle 10.\n\nYou can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.\n\nFor more on this, please refer to https://docs.gradle.org/9.8.0/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.\n\nBUILD SUCCESSFUL in 41s\n21 actionable tasks: 8 executed, 13 up-to-date\n",
+      "contract": "Verified split source rows inherit into the two actual parts. Explicit per-part rows win, including empty BookInfo rows before filtering. Old unsplit DB retains exact matching. No CSV/workflow/gate change.",
+      "peerReview": {
+        "fixtures": "worker_b clean, static review only",
+        "production": "worker_c in progress"
+      }
     }
   },
   "runtimes": {
@@ -121,7 +256,6 @@
   "limitations": [
     "No full-corpus generation or released DB mutation.",
     "No PR opened for the split yet.",
-    "ForDB title/category/curated metadata integration remains under implementation.",
-    "Added Bookmark-to-Tab rollback assertions after c308 are not included in these run results."
+    "ForDB production delta is pending peer review; no PR published yet. Neither local fixture suite is a full published-corpus regeneration."
   ]
 }
