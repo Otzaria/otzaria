@@ -1,6 +1,6 @@
 # מעקב PRs ותיקוני CI — Otzaria
 
-עדכון: **2026-11-30 05:09:16 UTC**. המנהל מתאם שלושה סוכנים; המימושים, סקירות הקוד וקריאת הלוגים מחולקים ביניהם.
+עדכון: **2026-11-30 05:26:28 UTC**. המנהל מתאם שלושה סוכנים; המימושים, סקירות הקוד וקריאת הלוגים מחולקים ביניהם.
 
 ## תמונת מצב
 
@@ -25,7 +25,7 @@
 
 **[#6359](https://github.com/Otzaria/otzaria/pull/6359)** — נמצא ב־Review בראש `8740d224bc04` לאחר 14 workflows מוצלחים והשלמת ראיות הממשק. המעבר בוצע חיצונית ואינו מיוחס לצוות.
 
-סריקת 53 הראשים שהיו ב־Review ב־04:37:52 UTC מצאה 52 עם כל ה־workflows האחרונים מוצלחים או בדילוג צפוי. Quill#1 אינו כולל workflows עצמאיים; אימותו דרך היישום מתועד בנפרד. זהות כל 53 הראשים ומצבם אומתו שוב ב־04:39:24. שני הראשים החדשים ל־Review אומתו בנפרד בעדכון הנוכחי. אין כאן טענה שלפיה כל ה־Drafts ירוקים.
+סריקה חוזרת של כל 55 הראשים ב־Review ב־05:24:01 UTC מצאה 54 עם כל ה־workflows האחרונים מוצלחים או בדילוג צפוי, ללא כשל או עבודה ממתינה. Quill#1 אינו כולל workflows עצמאיים; אימותו דרך היישום מתועד בנפרד. כל 64 הראשים הפתוחים ומצביהם התאימו למלאי ב־05:20:35; שני עדכוני הראש המתואמים האחרונים של #6387 ושל updater#358 אומתו עצמאית ב־05:25:21. אין כאן טענה שלפיה כל ה־Drafts ירוקים.
 
 ## Drafts והשלב שנותר
 
@@ -36,16 +36,16 @@
 | [Otzaria/otzaria#6358](https://github.com/Otzaria/otzaria/pull/6358) | CI והראיות עברו; נדרשת החלטת היקף מוצר מפורשת. |
 | [Otzaria/otzaria#6361](https://github.com/Otzaria/otzaria/pull/6361) | CI עבר; תלוי בהשלמת library#1821, שעודנו פתוח ולא ממוזג. |
 | [Otzaria/otzaria#6368](https://github.com/Otzaria/otzaria/pull/6368) | CI עבר; נדרשת החלטת היקף וחוויית הגדרות. |
-| [Otzaria/otzaria#6385](https://github.com/Otzaria/otzaria/pull/6385) | 59/59 מקרי תכונה עברו על71b בניסיון הראשון; Analyze ו־QA/formatter עברו; יתר שערי CI עדיין בבדיקה. |
-| [Otzaria/otzaria#6387](https://github.com/Otzaria/otzaria/pull/6387) | 0b8 כולל תיקוני Analyze והפורמט המדויק מ־CI, בסקירות A/B; 69 מקרים הוכנו, עדיין נדרשת הרצתם על הראש הזה וכל שערי CI. |
-| [Otzaria/Otzaria_Offline_update#358](https://github.com/Otzaria/Otzaria_Offline_update/pull/358) | תיקון כשלים ממשיים ב־Analyze ובדיקות launcher_app; AGENTS דורש גם בדיקות מקומיות, שטרם התאפשרו. |
-| [Otzaria/otzaria#6388](https://github.com/Otzaria/otzaria/pull/6388) | de166 כולל fixture לדדליין FindRef ושער formatter; 30 מקרים קיימים נשמרו, תוצאת הראש הנוכחי עדיין נדרשת. |
+| [Otzaria/otzaria#6385](https://github.com/Otzaria/otzaria/pull/6385) | 59/59 מקרי תכונה עברו על71b בניסיון הראשון; 13/14 workflows עברו, ורק Apple נותר. |
+| [Otzaria/otzaria#6387](https://github.com/Otzaria/otzaria/pull/6387) | a095 כולל תיקוני Analyze, פורמט, שני fixtures ומפתח תרגום קיים, בסקירות עמיתים; נדרשים 69 מקרי תכונה ושני מקרי busy על הראש הסופי וכל שערי CI. |
+| [Otzaria/Otzaria_Offline_update#358](https://github.com/Otzaria/Otzaria_Offline_update/pull/358) | 4ddd כולל תיקוני fixtures מסוקרים; Analyze עבר בראש הקודם, ונדרש CI מלא על הראש החדש. AGENTS דורש גם בדיקות מקומיות, שטרם התאפשרו. |
+| [Otzaria/otzaria#6388](https://github.com/Otzaria/otzaria/pull/6388) | de166: כל30 מקרי FindRef עברו בביצוע הראשון; Flutter מלא ו־formatter17/0 עברו; יתר שערי הפלטפורמה עדיין נדרשים. |
 
 ב־#6385, 39 מקרי repository עברו ב־job141638629094 ו־20 מקרי UI עברו ב־job141638629048. שני כשלי ציפיית נתיב LTR הישנים תוקנו ושמרו על מלוא בדיקת התוכן והכיווניות. 59 המקרים עברו בביצוע הראשון ללא retry של קובצי התכונה.
 
-ב־#6387, התיקון האחרון הוא פלט הפורמט המדויק מ־CI, מעל ששת תיקוני Analyze שנסקרו. 69 המקרים הנוכחיים נכתבו ונבדקו בסקירת מקור; אין לייחס להם את 29 המקרים ההיסטוריים שלא גובו לפני אובדן הסביבה. תוצאות עבר שייכות לראש שבו בוצעו.
+ב־#6387, הראש הנוכחי הוא a0959a262f4b. חמש בדיקות הגיבוי והשחזור עברו בפועל על e4b לאחר תיקון הקריאה האחרונה למצב merge; ה־QA באותו ראש סיים850הצלחות,1skip וכשל יחיד של מפתח תרגום. התיקון האחרון משתמש במפתח הקיים ״חזרה אחורה״. ביקורת16קריאות settingsText מצאה13מפתחות ייחודיים, כולם קיימים ותואמים; אין התנגשות עם PR6389. כל69מקרי התכונה ושני מקרי התמיכה נשמרו, והם נדרשים להרצה על הראש הסופי. 29המקרים ההיסטוריים שלא גובו לפני אובדן הסביבה אינם נכללים בספירה. תוצאות עבר שייכות לראש שבו בוצעו.
 
-ב־#6388, התיקון שולט בסדר אירועי הדדליין בבדיקת FindRef, ומשמר 30 מקרים קיימים. אין שינוי ייצור או timeout. Reporting QA אינו מופעל בהיקף זה; שער הפורמט נמצא ב־Flutter Tests ונדרש לעבור בפועל.
+ב־#6388, התיקון שולט בסדר אירועי הדדליין בבדיקת FindRef, ומשמר30מקרים קיימים. כל30המקרים עברו בפועל בביצוע הראשון ב־job141643186417, כולל מקרה הדדליין, וכל15עבודות Flutter הושלמו. שער הפורמט עיבד17קבצים ללא שינוי. אין שינוי ייצור או timeout. Reporting QA אינו מופעל בהיקף זה; הפורמט נבדק בשער Flutter Tests.
 
 ב־updater#358, הטיפול מוגבל לסנכרון מפורש של הרכיבים שנבחרו ולדוחות שכבר ניתנה הסכמה לשליחתם. אין איסוף דוחות אוטומטי חדש. ה־PR נשאר Draft: מלבד תיקון ה־CI, הוראת AGENTS המקומית מחייבת format, analyze ובדיקות ממוקדות בחבילות שנגעו בהן, ואינה מגדירה CI כתחליף לבדיקות המקומיות.
 
@@ -59,7 +59,7 @@
 
 ## תור הבעיות
 
-סריקת הבעיות הפתוחות ללא אחראי ב־03:51:01 UTC החזירה 103 פריטים בשני עמודים מלאים, ללא פריט חדש שטרם עבר בדיקת כיסוי. לאחר מכן #6014 נתפס כדין לצורך updater#358; המספר 103 הוא צילום מצב בזמן הסריקה, ולא ספירה חיה לאחר התפיסה.
+סריקת הבעיות הפתוחות ללא אחראי ב־05:20:35 UTC החזירה98פריטים בעמוד מלא, incomplete_results=false, ללא פריט חדש שטרם נבדק. לעומת צילום המצב הקודם יצאו מהרשימה #6233,#6192,#6014,#4451,#3327. יציאה מרשימת ״ללא אחראי״ אינה הוכחה לתיקון. #6014 הוא updater#358 של הצוות; #4451 מכוסה ב־PR6389 חיצוני, ו־#6233 ב־library#1824 חיצוני.
 
 בבדיקות המשך, #1620, #2856, #4457, #4450 ו־#4928 נמצאו מכוסים ב־PRs חיצוניים. #1692 כבר ממומש ב־dev הנוכחי. סעיף 9 של #6162 דורש בחירת מוצר שלא התקבלה; #6029 עדיין חסום בהיעדר הבחנה אמינה בין ספר בסיס לציטוט בנתונים. אין יצירת תיקונים כפולים או ניחוש החלטת מוצר כדי להגדיל את מספר ה־PRs.
 
@@ -69,7 +69,7 @@
 |---|---|---|---|
 | [Otzaria/flutter-quill#1](https://github.com/Otzaria/flutter-quill/pull/1) | תיקון קיצורי מקלדת שמשנים עורך לקריאה בלבד (#6108) | Review | `de9bf2658ddd` |
 | [Otzaria/otzaria#6388](https://github.com/Otzaria/otzaria/pull/6388) | CI: לסנכרן את פקיעת זמן קטלוג FindRef בבדיקה | Draft | `de166b77b491` |
-| [Otzaria/otzaria#6387](https://github.com/Otzaria/otzaria/pull/6387) | שמור וזכור: מעקב אופציונלי לפי משניות ושמירת סימונים קיימים | Draft | `0b8ff9348237` |
+| [Otzaria/otzaria#6387](https://github.com/Otzaria/otzaria/pull/6387) | שמור וזכור: מעקב אופציונלי לפי משניות ושמירת סימונים קיימים | Draft | `a0959a262f4b` |
 | [Otzaria/otzaria#6385](https://github.com/Otzaria/otzaria/pull/6385) | ספריות מצורפות: בחירת מיקום חדש לתיקיית מסדים מקושרים (#6158) | Draft | `71b73a3cd464` |
 | [Otzaria/otzaria#6381](https://github.com/Otzaria/otzaria/pull/6381) | בדיקות: מחסום דטרמיניסטי לקריאת הקטלוג המשותפת | Review | `9288fe17b9b9` |
 | [Otzaria/otzaria#6380](https://github.com/Otzaria/otzaria/pull/6380) | תוספים: העתקת הבחירה בקורא לפי מדיניות המארח (#3195) | Review | `4bf0a68d3818` |
@@ -134,7 +134,7 @@
 | [Otzaria/otzaria#6201](https://github.com/Otzaria/otzaria/pull/6201) | הערות אישיות: מניעת שינוי עיצוב מקיצורי מקלדת במצב תצוגה (#6108) | מוזג בידי אחרים | `a977a0cf4a09` |
 | [Otzaria/otzaria#6200](https://github.com/Otzaria/otzaria/pull/6200) | מסדים ניידים: שחזור קישורים לאחר החלפת אות הכונן (#6158) | נסגר ללא שילוב | `f15d1098cb39` |
 | [Otzaria/otzaria#6199](https://github.com/Otzaria/otzaria/pull/6199) | תיקון #6145 — גלילת תוספים במגע גם ב-Windows, סידור בלחיצה ארוכה | מוזג בידי אחרים | `815210c12f70` |
-| [Otzaria/Otzaria_Offline_update#358](https://github.com/Otzaria/Otzaria_Offline_update/pull/358) | סנכרון מפורש מהבית: עדכון הכלי, רכיבים נבחרים ותיבת הדיווחים | Draft | `c6cb09c755be` |
+| [Otzaria/Otzaria_Offline_update#358](https://github.com/Otzaria/Otzaria_Offline_update/pull/358) | סנכרון מפורש מהבית: עדכון הכלי, רכיבים נבחרים ותיבת הדיווחים | Draft | `4dddcc03a3cf` |
 | [Otzaria/Otzaria_Website#333](https://github.com/Otzaria/Otzaria_Website/pull/333) | מידע על ספרים: הכרה בקבוצת הגאונים ושימור תאימות CSV | Review | `e46a874353ee` |
 | [Otzaria/otzaria-library#1821](https://github.com/Otzaria/otzaria-library/pull/1821) | ספר התשובות: שינוי השם לשו״ת מהר״ם לובלין ושימור הזהות | Review | `7dc7108a734d` |
 | [Otzaria/otzaria-library#1746](https://github.com/Otzaria/otzaria-library/pull/1746) | קטלוג: קבוצת גאונים עצמאית והעברת האמונות והדעות | Review | `7c859533ce4e` |
@@ -153,6 +153,6 @@
 
 ## ראיות
 
-ה־ledger המלא: [recovery-ledger.json](recovery-ledger.json). מצב העבודה המקוצר: [current-work.json](current-work.json). מפת קובצי 130 ה־PRs הידועים ביישום: [pr-file-coverage-live.json](pr-file-coverage-live.json). המספר 130 כולל עבודת אחרים ואינו ספירת PRs של הצוות.
+ה־ledger המלא: [recovery-ledger.json](recovery-ledger.json). מצב העבודה המקוצר: [current-work.json](current-work.json). מפת קובצי 131 ה־PRs הידועים ביישום: [pr-file-coverage-live.json](pr-file-coverage-live.json). המספר 131 כולל עבודת אחרים ואינו ספירת PRs של הצוות.
 
 ענפי הראיות של הסוכנים: `codex/evidence-worker-a-recovery-20261129-095232`, `codex/evidence-6011-recovery`, `codex/evidence-worker-c-recovery-20261129`. הרשומות המפורטות מציינות ראש מדויק, job, ניסיונות הרצה, מקור סקירה והגבלות.
