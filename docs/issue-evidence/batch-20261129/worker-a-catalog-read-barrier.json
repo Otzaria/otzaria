@@ -1,7 +1,7 @@
 {
   "issue": "shared CI regression",
   "pr": 6381,
-  "head": "cee84307a27aae5114b6bb2ce8ec9edbb8f0a86d",
+  "head": "a5767322968214b834f6066596054d13320d43da",
   "base": "8b29b295752ca0639e5f4d12cd909e4b2349d879",
   "branch": "codex/ci-catalog-read-barrier-20261130",
   "path": "test/data_providers/books_cache_catalog_seed_test.dart",
@@ -68,7 +68,7 @@
   "qa": {
     "comment": 7267967565,
     "needs": "Actual Flutter3.47.9 formatter and complete final-head CI",
-    "formattingGap": "flutter_tests.yml formatter covers context_menu package only; reporting_qa.yml formats changed Dart files but does not auto-trigger for this path. workflow_dispatch exists; no dispatch tool or executor available now.",
+    "formattingGap": "Permanent targeted formatter gate added on a5767322; awaiting actual successful log on final head. No local runtime/browser; no separate dispatch.",
     "notClaimed": [
       "local formatter",
       "local analyzer",
@@ -76,5 +76,21 @@
       "new merge-tree"
     ]
   },
-  "manualReruns": 0
+  "manualReruns": 0,
+  "formatGate": {
+    "workflow": ".github/workflows/flutter_tests.yml",
+    "blob": "b41d809ebe95fad5f64bd7b66beb3eb2d56d36e3",
+    "scope": "One fixture in Analyze after pinned Flutter3.47.9 setup",
+    "commands": [
+      "dart format test/data_providers/books_cache_catalog_seed_test.dart",
+      "git diff --exit-code -- test/data_providers/books_cache_catalog_seed_test.dart"
+    ],
+    "peerReview": "C clean; exact workflow-only compare",
+    "actualExecution": "Pending final-head CI; not yet claimed",
+    "overlap": {
+      "pr": 5740,
+      "head": "08880e14e2c7bc7937e4bc5b66c2a94369f670c3",
+      "sourceReview": "Its UI-lint hunk changes preceding steps; Analyze insertion point remains. No actual merge-tree available."
+    }
+  }
 }
