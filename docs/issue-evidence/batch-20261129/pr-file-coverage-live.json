@@ -1,6 +1,6 @@
 {
   "repo": "Otzaria/otzaria",
-  "as_of": "2026-11-30 03:31 UTC",
+  "as_of": "2026-11-30 04:02:14 UTC",
   "rows": [
     {
       "number": 6348,
@@ -4774,8 +4774,24 @@
       ],
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "checked_at": "2026-11-30 03:31 UTC"
+    },
+    {
+      "number": 6382,
+      "title": "Update actions/setup-java action to v6.3.0",
+      "head": "684b76d84efe979d7d3030bbb12856a8994695ad",
+      "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
+      "files": [
+        ".github/workflows/android_app_updates.yml",
+        ".github/workflows/android_webview_startup_probe.yml",
+        ".github/workflows/build-and-announce.yml",
+        ".github/workflows/deploy-google-play.yml",
+        ".github/workflows/engine_sqlite_integration.yml",
+        ".github/workflows/installed_plugin_probe_android.yml",
+        ".github/workflows/pdf_mobile_export_android.yml"
+      ],
+      "checked_at": "2026-11-30 04:02:14 UTC"
     }
   ],
   "errors": [],
-  "full_inventory_as_of": "2026-11-30 03:30:24 UTC"
+  "full_inventory_as_of": "2026-11-30 04:02:14 UTC"
 }
