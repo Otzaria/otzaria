@@ -58,6 +58,10 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
   static const int _multiTapTimeout = 300; // זמן מקסימלי בין לחיצות רצופות
   static const double _dragThreshold = 5.0;
 
+  // בחירת עכבר ב-SelectableRegion מתחילה לפי סף המצביע המדויק של Flutter.
+  static double _pointerDragThreshold(PointerDeviceKind kind) =>
+      kind == PointerDeviceKind.mouse ? kPrecisePointerPanSlop : _dragThreshold;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -166,7 +170,7 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
   void _handlePointerMove(PointerMoveEvent event) {
     if (_tapDownPosition != null && _tapDownButtons == kPrimaryMouseButton) {
       final distance = (event.localPosition - _tapDownPosition!).distance;
-      if (distance > _dragThreshold) {
+      if (distance > _pointerDragThreshold(event.kind)) {
         widget.onDragSelectionStart?.call();
         _cancelPendingTap();
       }
@@ -184,7 +188,7 @@ class _EnhancedGestureDetectorState extends State<EnhancedGestureDetector> {
     }
 
     final distance = (event.localPosition - _tapDownPosition!).distance;
-    if (distance > _dragThreshold) {
+    if (distance > _pointerDragThreshold(event.kind)) {
       _cancelPendingTap();
       return;
     }
