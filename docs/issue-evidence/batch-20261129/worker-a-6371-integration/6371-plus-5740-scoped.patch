@@ -1,0 +1,558 @@
+diff --git a/lib/library/view/grid_items.dart b/lib/library/view/grid_items.dart
+index a283412ab0..fda85f2b70 100644
+--- a/lib/library/view/grid_items.dart
++++ b/lib/library/view/grid_items.dart
+@@ -166,7 +166,7 @@ Widget _libraryInfoButton(
+   return Tooltip(
+     message: tooltip,
+     waitDuration: const Duration(milliseconds: 400),
+-    textAlign: TextAlign.right,
++    textAlign: TextAlign.start,
+     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+     margin: const EdgeInsets.all(12),
+     constraints: const BoxConstraints(maxWidth: 320),
+@@ -185,7 +185,7 @@ class LibraryOverflowTooltipText extends StatelessWidget {
+     required this.text,
+     this.style,
+     this.maxLines = 2,
+-    this.textAlign = TextAlign.right,
++    this.textAlign = TextAlign.start,
+   });
+ 
+   @override
+@@ -198,7 +198,7 @@ class LibraryOverflowTooltipText extends StatelessWidget {
+     tooltipTheme: TooltipTheme.of(context).copyWith(
+       preferBelow: false,
+       verticalOffset: 18,
+-      textAlign: TextAlign.right,
++      textAlign: TextAlign.start,
+       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+       margin: const EdgeInsets.all(12),
+       constraints: const BoxConstraints(maxWidth: 260),
+@@ -232,7 +232,7 @@ class LibraryItemTitle extends StatelessWidget {
+     return LibraryOverflowTooltipText(
+       text: text,
+       maxLines: maxLines,
+-      textAlign: TextAlign.right,
++      textAlign: TextAlign.start,
+       style: styleOf(context, isFolder),
+     );
+   }
+@@ -244,6 +244,50 @@ Color _iconBadgeColor(BuildContext context, bool cardSelected) => cardSelected
+     ? AppSurfaces.card(context)
+     : Theme.of(context).colorScheme.secondaryContainer;
+ 
++/// הרווח בין שם הקטגוריה (או נתיב האב) לתיאור הקצר שלה.
++const double _kCategoryDescriptionGap = 4;
++
++/// כמה שורות של תיאור קצר נכנסות בכרטיס קטגוריה (0 עד 2). הגובה של הכרטיס
++/// קבוע, ולכן התיאור מוצג רק בשורות שנשארות אחרי הכותרת (עד שתי שורות) ונתיב
++/// האב; בכרטיס צר שבו שם ארוך תופס את המקום, התיאור לא מוצג והוא נשאר
++/// בריחוף על לחצן המידע.
++int _categoryDescriptionLines(
++  BuildContext context,
++  Category category, {
++  required double maxWidth,
++  required double maxHeight,
++  required bool hasParentPath,
++}) {
++  const maxLines = 2;
++  if (category.shortDescription.trim().isEmpty) return 0;
++  if (!maxHeight.isFinite) return maxLines;
++  final theme = Theme.of(context);
++  final textScaler = MediaQuery.textScalerOf(context);
++  final direction = Directionality.of(context);
++  double heightOf(String text, TextStyle? style, int lines) {
++    final painter = TextPainter(
++      text: TextSpan(text: text, style: style),
++      textDirection: direction,
++      textScaler: textScaler,
++      maxLines: lines,
++    )..layout(maxWidth: maxWidth.isFinite ? maxWidth : double.infinity);
++    final height = painter.height;
++    painter.dispose();
++    return height;
++  }
++
++  final bodySmall = theme.textTheme.bodySmall;
++  final lineHeight = heightOf('א', bodySmall, 1);
++  var used = heightOf(
++    category.title,
++    LibraryItemTitle.styleOf(context, true),
++    2,
++  );
++  if (hasParentPath) used += 3 + lineHeight;
++  final free = maxHeight - used - _kCategoryDescriptionGap;
++  return (free / lineHeight).floor().clamp(0, maxLines);
++}
++
+ class CategoryGridItem extends StatelessWidget {
+   final Category category;
+   final VoidCallback onCategoryClickCallback;
+@@ -303,26 +347,51 @@ class CategoryGridItem extends StatelessWidget {
+           // שומר על סדר אייקונים משמאל וטקסט מימין בתוך ממשק RTL.
+           children: [
+             Expanded(
+-              child: Column(
+-                crossAxisAlignment: CrossAxisAlignment.stretch,
+-                mainAxisSize: MainAxisSize.min,
+-                children: [
+-                  LibraryItemTitle(
+-                    text: category.title,
+-                    isFolder: true,
+-                  ),
+-                  if (parentPath != null && parentPath!.isNotEmpty) ...[
+-                    const SizedBox(height: 3),
+-                    LibraryOverflowTooltipText(
+-                      text: parentPath!,
+-                      maxLines: 1,
+-                      textAlign: TextAlign.right,
+-                      style: theme.textTheme.bodySmall?.copyWith(
+-                        color: cs.secondary,
++              child: LayoutBuilder(
++                builder: (context, constraints) {
++                  final hasParentPath =
++                      parentPath != null && parentPath!.isNotEmpty;
++                  final descriptionLines = _categoryDescriptionLines(
++                    context,
++                    category,
++                    maxWidth: constraints.maxWidth,
++                    maxHeight: constraints.maxHeight,
++                    hasParentPath: hasParentPath,
++                  );
++                  return Column(
++                    crossAxisAlignment: CrossAxisAlignment.stretch,
++                    mainAxisSize: MainAxisSize.min,
++                    children: [
++                      LibraryItemTitle(
++                        text: category.title,
++                        isFolder: true,
+                       ),
+-                    ),
+-                  ],
+-                ],
++                      if (hasParentPath) ...[
++                        const SizedBox(height: 3),
++                        LibraryOverflowTooltipText(
++                          text: parentPath!,
++                          maxLines: 1,
++                          textAlign: TextAlign.start,
++                          style: theme.textTheme.bodySmall?.copyWith(
++                            color: cs.secondary,
++                          ),
++                        ),
++                      ],
++                      if (descriptionLines > 0) ...[
++                        const SizedBox(height: _kCategoryDescriptionGap),
++                        Text(
++                          category.shortDescription.trim(),
++                          maxLines: descriptionLines,
++                          overflow: TextOverflow.ellipsis,
++                          textAlign: TextAlign.start,
++                          style: theme.textTheme.bodySmall?.copyWith(
++                            color: cs.onSurfaceVariant,
++                          ),
++                        ),
++                      ],
++                    ],
++                  );
++                },
+               ),
+             ),
+             const SizedBox(width: 18),
+@@ -646,10 +715,9 @@ class _BookGridTextColumn extends StatelessWidget {
+     final authorStyle = theme.textTheme.bodySmall?.copyWith(
+       color: theme.colorScheme.onSecondaryContainer,
+     );
+-    // זמני: התיאור הקצר הוסר מגוף הכרטיס. להחזרה — בטלו את ההערות כאן ולהלן.
+-    // final descriptionStyle = theme.textTheme.bodySmall?.copyWith(
+-    //   color: theme.colorScheme.onSurfaceVariant,
+-    // );
++    final descriptionStyle = theme.textTheme.bodySmall?.copyWith(
++      color: theme.colorScheme.onSurfaceVariant,
++    );
+     final topicsStyle = theme.textTheme.bodySmall?.copyWith(
+       color: theme.colorScheme.secondary,
+     );
+@@ -666,21 +734,21 @@ class _BookGridTextColumn extends StatelessWidget {
+               style: titleStyle,
+               maxLines: 2,
+               maxWidth: constraints.maxWidth,
+-              textAlign: TextAlign.right,
++              textAlign: TextAlign.start,
+               cache: _libraryOverflowCache,
+             );
+ 
+         final authorMaxLines = titleOverflow ? 1 : 2;
+         final hasAuthor = (book.author ?? '').isNotEmpty;
+-        // final shortDescription = truncateBookCardDescription(
+-        //   book.heShortDesc ?? '',
+-        // );
+-        // final hasShortDescription = shortDescription.isNotEmpty;
+-        // final descriptionMaxLines = constraints.maxHeight < 100
+-        //     ? 1
+-        //     : titleOverflow
+-        //     ? 2
+-        //     : 3;
++        final shortDescription = truncateBookCardDescription(
++          book.heShortDesc ?? '',
++        );
++        final hasShortDescription = shortDescription.isNotEmpty;
++        final descriptionMaxLines = constraints.maxHeight < 100
++            ? 1
++            : titleOverflow
++            ? 2
++            : 3;
+         // בתוצאות חיפוש מוצג נתיב הקטגוריות — הוא שמסביר למשתמש למה הספר
+         // הותאם, ובספרים אישיים שם הספר יושב עליו ולא על הקובץ.
+         final pathText = (book.categoryPath ?? '').trim().isNotEmpty
+@@ -693,7 +761,8 @@ class _BookGridTextColumn extends StatelessWidget {
+             ? 1
+             : constraints.maxHeight < 140 ||
+                   hasAuthor ||
+-                  titleOverflow // || hasShortDescription
++                  titleOverflow ||
++                  hasShortDescription
+             ? 2
+             : 3;
+ 
+@@ -704,7 +773,7 @@ class _BookGridTextColumn extends StatelessWidget {
+             LibraryOverflowTooltipText(
+               text: book.title,
+               maxLines: 2,
+-              textAlign: TextAlign.right,
++              textAlign: TextAlign.start,
+               style: titleStyle,
+             ),
+             if (hasAuthor) ...[
+@@ -712,28 +781,28 @@ class _BookGridTextColumn extends StatelessWidget {
+               LibraryOverflowTooltipText(
+                 text: book.author!,
+                 maxLines: authorMaxLines,
+-                textAlign: TextAlign.right,
++                textAlign: TextAlign.start,
+                 style: authorStyle,
+               ),
+             ],
+-            // if (hasShortDescription) ...[
+-            //   const SizedBox(height: 4),
+-            //   Flexible(
+-            //     child: Text(
+-            //       shortDescription,
+-            //       maxLines: descriptionMaxLines,
+-            //       overflow: TextOverflow.ellipsis,
+-            //       textAlign: TextAlign.right,
+-            //       style: descriptionStyle,
+-            //     ),
+-            //   ),
+-            // ],
++            if (hasShortDescription) ...[
++              const SizedBox(height: 4),
++              Flexible(
++                child: Text(
++                  shortDescription,
++                  maxLines: descriptionMaxLines,
++                  overflow: TextOverflow.ellipsis,
++                  textAlign: TextAlign.start,
++                  style: descriptionStyle,
++                ),
++              ),
++            ],
+             if (hasTopics) ...[
+               const Spacer(),
+               LibraryOverflowTooltipText(
+                 text: pathText,
+                 maxLines: topicsMaxLines,
+-                textAlign: TextAlign.right,
++                textAlign: TextAlign.start,
+                 style: topicsStyle,
+               ),
+             ],
+diff --git a/test/library/view/category_card_short_description_test.dart b/test/library/view/category_card_short_description_test.dart
+new file mode 100644
+index 0000000000..8c64d7a606
+--- /dev/null
++++ b/test/library/view/category_card_short_description_test.dart
+@@ -0,0 +1,115 @@
++// סעיף 63 (q63): כרטיס קטגוריה מציג את התיאור הקצר, כמו כרטיס ספר.
++import 'package:flutter/material.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:otzaria/library/models/library.dart';
++import 'package:otzaria/library/view/grid_items.dart';
++import 'package:otzaria/settings/engine/app_settings_store.dart';
++
++import '../../test_helpers/memory_cache_provider.dart';
++
++Category _category(
++  String title, {
++  String shortDescription = '',
++  String description = '',
++}) => Category(
++  title: title,
++  description: description,
++  shortDescription: shortDescription,
++  order: 0,
++  subCategories: [],
++  books: [],
++  parent: null,
++);
++
++void main() {
++  setUpAll(() async {
++    await Settings.init(cacheProvider: MemoryCacheProvider());
++  });
++
++  Widget card(Category category, {double width = 300, double? height}) {
++    return MaterialApp(
++      home: Material(
++        child: Center(
++          child: SizedBox(
++            width: width,
++            height: height,
++            child: CategoryGridItem(
++              category: category,
++              onCategoryClickCallback: () {},
++            ),
++          ),
++        ),
++      ),
++    );
++  }
++
++  testWidgets('הכרטיס מציג את התיאור הקצר, עד שתי שורות', (tester) async {
++    const shortDescription = 'שולחן ערוך ונושאי כליו';
++    await tester.pumpWidget(
++      card(
++        _category(
++          'הלכה',
++          shortDescription: shortDescription,
++          description: 'תיאור מורחב שנשאר בריחוף',
++        ),
++      ),
++    );
++    await tester.pumpAndSettle();
++
++    expect(find.text(shortDescription), findsOneWidget);
++    expect(tester.widget<Text>(find.text(shortDescription)).maxLines, 2);
++    expect(tester.takeException(), isNull);
++  });
++
++  testWidgets('בלי תיאור קצר אין שורת תיאור, והמורחב נשאר בריחוף', (
++    tester,
++  ) async {
++    const fullDescription = 'תיאור מורחב שנשאר בריחוף';
++    await tester.pumpWidget(
++      card(_category('הלכה', description: fullDescription)),
++    );
++    await tester.pumpAndSettle();
++
++    expect(find.text(fullDescription), findsNothing);
++    expect(
++      tester
++          .widgetList<Tooltip>(find.byType(Tooltip))
++          .map((tooltip) => tooltip.message),
++      contains(fullDescription),
++    );
++  });
++
++  testWidgets('בכרטיס בגובה קבוע התיאור נכנס בשורה אחת בלי גלישה', (
++    tester,
++  ) async {
++    const shortDescription = 'תיאור קצר שנכנס בשורה אחת';
++    await tester.pumpWidget(
++      card(_category('הלכה', shortDescription: shortDescription), height: 72),
++    );
++    await tester.pumpAndSettle();
++
++    expect(find.text(shortDescription), findsOneWidget);
++    expect(tester.widget<Text>(find.text(shortDescription)).maxLines, 1);
++    expect(tester.takeException(), isNull);
++  });
++
++  testWidgets('שם ארוך שתופס את הכרטיס מסתיר את התיאור, בלי גלישה', (
++    tester,
++  ) async {
++    const shortDescription = 'תיאור קצר שאין לו מקום';
++    await tester.pumpWidget(
++      card(
++        _category(
++          'שאלות ותשובות מחכמי ספרד ואשכנז בדורות האחרונים',
++          shortDescription: shortDescription,
++        ),
++        width: 200,
++        height: 80,
++      ),
++    );
++    await tester.pumpAndSettle();
++
++    expect(find.text(shortDescription), findsNothing);
++    expect(tester.takeException(), isNull);
++  });
++}
+diff --git a/test/library/view/grid_items_short_description_test.dart b/test/library/view/grid_items_short_description_test.dart
+new file mode 100644
+index 0000000000..6924b4a876
+--- /dev/null
++++ b/test/library/view/grid_items_short_description_test.dart
+@@ -0,0 +1,84 @@
++import 'package:flutter/material.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:otzaria/library/view/grid_items.dart';
++import 'package:otzaria/models/books.dart';
++import 'package:otzaria/settings/engine/app_settings_store.dart';
++
++import '../../test_helpers/memory_cache_provider.dart';
++
++void main() {
++  setUpAll(() async {
++    await Settings.init(cacheProvider: MemoryCacheProvider());
++  });
++
++  Widget card(Book book, {double width = 260, double height = 160}) {
++    return MaterialApp(
++      home: Material(
++        child: Center(
++          child: SizedBox(
++            width: width,
++            height: height,
++            child: BookGridItem(book: book, onBookClickCallback: () {}),
++          ),
++        ),
++      ),
++    );
++  }
++
++  testWidgets('הכרטיס מציג את התיאור הקצר, עד שלוש שורות', (tester) async {
++    const shortDescription = 'תיאור קצר שמוצג בכרטיס';
++    final book = TextBook(
++      title: 'ספר מידע',
++      heShortDesc: shortDescription,
++      heDesc: 'תיאור ארוך שמוצג בריחוף על כפתור המידע בלבד',
++    );
++
++    await tester.pumpWidget(card(book));
++    await tester.pumpAndSettle();
++
++    expect(find.text(shortDescription), findsOneWidget);
++    expect(tester.widget<Text>(find.text(shortDescription)).maxLines, 3);
++  });
++
++  testWidgets('תיאור ארוך מקוצר ל-120 תווים בכרטיס', (tester) async {
++    final description = List.filled(200, 'א').join();
++    final book = TextBook(title: 'ספר מידע', heShortDesc: description);
++
++    await tester.pumpWidget(card(book));
++    await tester.pumpAndSettle();
++
++    expect(find.text(description), findsNothing);
++    expect(
++      find.text(truncateBookCardDescription(description)),
++      findsOneWidget,
++    );
++  });
++
++  testWidgets('בכרטיס נמוך התיאור הקצר מוגבל לשורה אחת', (tester) async {
++    const shortDescription = 'תיאור קצר שמוצג בכרטיס נמוך';
++    final book = TextBook(title: 'ספר', heShortDesc: shortDescription);
++
++    await tester.pumpWidget(card(book, height: 90));
++    await tester.pumpAndSettle();
++
++    expect(tester.widget<Text>(find.text(shortDescription)).maxLines, 1);
++  });
++
++  testWidgets('בלי תיאור קצר אין שורת תיאור, והתיאור המורחב נשאר בריחוף', (
++    tester,
++  ) async {
++    const fullDescription = 'תיאור ארוך שמוצג בריחוף על כפתור המידע בלבד';
++    final book = TextBook(title: 'ספר מידע', heDesc: fullDescription);
++
++    await tester.pumpWidget(card(book));
++    await tester.pumpAndSettle();
++
++    expect(find.text(fullDescription), findsNothing);
++    expect(
++      tester
++          .widgetList<Tooltip>(find.byType(Tooltip))
++          .map((tooltip) => tooltip.message),
++      contains(fullDescription),
++    );
++  });
++}
+diff --git a/test/library/view/grid_items_test.dart b/test/library/view/grid_items_test.dart
+index e6da388494..45fa3ad6af 100644
+--- a/test/library/view/grid_items_test.dart
++++ b/test/library/view/grid_items_test.dart
+@@ -162,9 +162,9 @@ void main() {
+   });
+ 
+   testWidgets(
+-    'זמני: אינו מציג תיאור קצר בכרטיס, והתיאור המורחב נשאר בריחוף על כפתור המידע',
++    'מציג תיאור קצר בכרטיס, והתיאור המורחב נשאר בריחוף על כפתור המידע',
+     (tester) async {
+-      const shortDescription = 'תיאור קצר שאינו מוצג בכרטיס';
++      const shortDescription = 'תיאור קצר שמוצג בכרטיס';
+       const fullDescription = 'תיאור ארוך שמוצג בריחוף על כפתור המידע בלבד';
+       final book = TextBook(
+         title: 'ספר מידע',
+@@ -175,7 +175,7 @@ void main() {
+       await tester.pumpWidget(buildTestWidget(book: book));
+       await tester.pumpAndSettle();
+ 
+-      expect(find.text(shortDescription), findsNothing);
++      expect(find.text(shortDescription), findsOneWidget);
+       expect(
+         tester
+             .widgetList<Tooltip>(find.byType(Tooltip))
+@@ -416,7 +416,7 @@ void main() {
+       expect(find.text('אודות הקטגוריה'), findsNothing);
+     }
+ 
+-    testWidgets('קצר וארוך: הקצר אינו בכרטיס (זמני), הארוך בריחוף ובדיאלוג', (
++    testWidgets('קצר וארוך: הקצר בכרטיס, הארוך בריחוף ובדיאלוג', (
+       tester,
+     ) async {
+       final item = category(
+@@ -427,7 +427,7 @@ void main() {
+       await tester.pumpWidget(buildCategoryTestWidget(item));
+       await tester.pumpAndSettle();
+ 
+-      expect(find.text('תיאור קצר'), findsNothing);
++      expect(find.text('תיאור קצר'), findsOneWidget);
+       expect(
+         tester
+             .widgetList<Tooltip>(find.byType(Tooltip))
+@@ -442,13 +442,13 @@ void main() {
+       expect(find.text('אודות הקטגוריה'), findsOneWidget);
+       // הכותרת: שם הקטגוריה ומתחתיו התיאור הקצר; התיאור המורחב בכרטיס.
+       expect(find.text('קטגוריית בדיקה'), findsNWidgets(2));
+-      expect(find.text('תיאור קצר'), findsOneWidget);
++      expect(find.text('תיאור קצר'), findsNWidgets(2));
+       expect(find.text('תיאור'), findsOneWidget);
+       expect(find.text('תיאור מורחב'), findsOneWidget);
+       await closeDialog(tester);
+     });
+ 
+-    testWidgets('קצר בלבד: אינו בכרטיס (זמני), משמש בריחוף ובדיאלוג', (
++    testWidgets('קצר בלבד: בכרטיס, ומשמש גם בריחוף ובדיאלוג', (
+       tester,
+     ) async {
+       final item = category(shortDescription: 'תיאור קצר בלבד');
+@@ -456,7 +456,7 @@ void main() {
+       await tester.pumpWidget(buildCategoryTestWidget(item));
+       await tester.pumpAndSettle();
+ 
+-      expect(find.text('תיאור קצר בלבד'), findsNothing);
++      expect(find.text('תיאור קצר בלבד'), findsOneWidget);
+       expect(
+         tester
+             .widgetList<Tooltip>(find.byType(Tooltip))
+@@ -469,7 +469,7 @@ void main() {
+       await tester.pumpAndSettle();
+ 
+       expect(find.text('אודות הקטגוריה'), findsOneWidget);
+-      expect(find.text('תיאור קצר בלבד'), findsOneWidget);
++      expect(find.text('תיאור קצר בלבד'), findsNWidgets(2));
+       expect(find.text('תיאור'), findsNothing);
+       await closeDialog(tester);
+     });
