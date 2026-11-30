@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "owner": "worker_c",
-  "as_of": "2026-11-30T06:33:27Z",
-  "prior_checkpoint_commit": "57fb57a960779bc834bb66ce25c6203a8d5fe984",
+  "as_of": "2026-11-30T06:34:13Z",
+  "prior_checkpoint_commit": "5ff4df13102d8247095322f2668fafe339930e41",
   "runtime": {
     "flutter": "3.47.9",
     "dart": "3.13.7",
@@ -1361,7 +1361,7 @@
     "no_new_code_task": true,
     "unresolved_product_or_data": {
       "6029": "Link direction/base-vs-citation roles unproven; no heuristic implementation.",
-      "61629": "Explicit product choice still required; no preference added."
+      "6162/9": "Explicit product choice still required; no preference added."
     },
     "prior_executor_only_rows": "Reconciled with confirmed own/externalPR coverage; legacy queue labels below are historical, not current blockers.",
     "authority": "Root final inventory06:31:56:95unassignedissues fullypreflighted, no new candidate."
