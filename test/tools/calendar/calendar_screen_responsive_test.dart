@@ -25,6 +25,7 @@ import 'package:otzaria/tools/calendar/services/notification_service.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_main_panel.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_side_panel.dart';
 import 'package:otzaria/tools/calendar/widgets/calendar_times_panel.dart';
+import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/text/otzaria_search_field.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -216,7 +217,7 @@ void main() {
       await tester.tap(find.byTooltip('זמנים'));
       await tester.pumpAndSettle();
 
-      final moreTimes = find.byTooltip('זמנים נוספים');
+      final moreTimes = find.widgetWithText(BarButton, 'זמנים נוספים');
       await tester.tap(moreTimes, warnIfMissed: false);
       await tester.pumpAndSettle();
 

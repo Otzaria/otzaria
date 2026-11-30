@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:otzaria_icons/otzaria_icons.dart';
@@ -17,6 +18,7 @@ import 'package:otzaria/tools/calendar/helpers/zmanim_helpers.dart'
 import 'package:otzaria/tools/calendar/dialogs/calendar_zman_alert_dialog.dart';
 import 'package:otzaria/tools/calendar/dialogs/zmanim_settings_dialog.dart';
 import 'package:otzaria/widgets/feedback/edge_scrollbar_behavior.dart';
+import 'package:otzaria/widgets/layout/adaptive_row.dart';
 import 'package:otzaria/widgets/misc/app_menu_exports.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -434,25 +436,19 @@ class _CalendarTimesPanelState extends State<CalendarTimesPanel> {
           children: [
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              // בחירת העיר נמתחת לכל רוחב השורה, עד מקש הזמנים הנוספים
-              child: Row(
+              child: AdaptiveRow(
+                breakpoint: LayoutConstraints.sidePaneWidth,
+                spacing: AppTokens.spaceSM,
+                wideCrossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  BarButton.icon(
-                    tooltip: 'זמנים נוספים',
-                    icon: OtzariaIcons.clock_add_24_regular,
-                    // 24 ולא 20 כשאר הסרגל: השעון ב-clock_add אינו ממלא את
-                    // הקנבס — הפלוס תופס את הפינה — ולכן הוא נקרא קטן
-                    // משמעותית מאייקון פלואנט באותו גודל נומינלי.
-                    iconSize: AppTokens.iconLG,
-                    compact: true,
+                  BarButton.text(
+                    text: 'זמנים נוספים',
+                    icon: FluentIcons.clock_24_regular,
                     onPressed: () => showZmanimSettingsDialog(context),
                   ),
-                  const SizedBox(width: AppTokens.spaceSM),
-                  Expanded(
-                    child: _CityDropdown(
-                      cityName: widget.state.selectedCity,
-                      cityNames: _cityNames,
-                    ),
+                  _CityDropdown(
+                    cityName: widget.state.selectedCity,
+                    cityNames: _cityNames,
                   ),
                 ],
               ),
