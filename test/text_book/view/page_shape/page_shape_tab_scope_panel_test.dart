@@ -122,6 +122,32 @@ void main() {
     expect(PageShapeSettingsManager.loadConfiguration(_book)?['left'], _rashi);
   });
 
+  testWidgets('מעבר מתחום הלשונית לספר גובר על בחירת שולחן העבודה', (
+    tester,
+  ) async {
+    await PageShapeSettingsManager.saveConfiguration(_book, {
+      'left': _ramban,
+    }, saveToWorkspaceId: 'ws');
+    await pumpPanel(
+      tester,
+      override: PageShapeTabLayout(
+        commentators: const {'left': _rashi},
+        visibility: const {},
+      ),
+    );
+
+    await tester.tap(find.text('ספר זה').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      PageShapeSettingsManager.loadReaderConfiguration(
+        _book,
+        workspaceId: 'ws',
+      ).commentators?['left'],
+      _rashi,
+    );
+  });
+
   testWidgets('איפוס בתחום הלשונית מוחק רק את בחירת הלשונית', (tester) async {
     await PageShapeSettingsManager.saveConfiguration(_book, {'left': _ramban});
     final layout = await pumpPanel(
