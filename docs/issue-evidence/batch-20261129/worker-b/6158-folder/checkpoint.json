@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "issue": 6158,
+  "scope": "Remaining explicit source-folder relocation, separate follow-up to #6311",
+  "branch": "codex/6158-folder-location-recovery",
+  "head": "a7f3b13f180d417338ca76d45e902e83ceb4929e",
+  "tree": "28b1684c63fb9eef2fd36b4bfd8582344dea9303",
+  "base": "045cb4fa33f1845a0df5f6aa33db669cc59d3663",
+  "completed": [
+    "Repository all-member identity and raw settings preservation",
+    "Existing before/after journal and no partial publication",
+    "Folder menu, captured selection, owning picker/window, notices",
+    "39 real SQLite repository fixtures authored",
+    "20 UI fixtures authored"
+  ],
+  "peerReview": {
+    "repository": "A reviewed; hidden DB filter aligned to existing scan contract",
+    "journal": "C reviewing",
+    "ui": "A reviewing"
+  },
+  "execution": "Not run; executor unavailable since approximately03:16 UTC. Formatter/analyze/CI still required.",
+  "remaining": [
+    "Finish peer review",
+    "Fresh ownership/head/coverage and semantic overlap",
+    "Publish Draft/run-ci",
+    "Collect actual CI and repair evidenced failures"
+  ]
+}

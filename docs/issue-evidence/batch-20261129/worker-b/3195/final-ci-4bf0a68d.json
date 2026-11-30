@@ -1,0 +1,777 @@
+{
+  "schema": 1,
+  "pr": 6380,
+  "issue": 3195,
+  "head": "4bf0a68d38183b833c0c1bb885d095a0aab75069",
+  "verifiedAt": "2026-11-30 04:04:09 UTC",
+  "reviewers": {
+    "source": [
+      "worker_a",
+      "worker_c"
+    ],
+    "finalHead": "worker_b"
+  },
+  "comments": 0,
+  "reviews": 0,
+  "mergeable": true,
+  "state": "open",
+  "draftBeforeReady": true,
+  "workflows": {
+    "allReturned": 20,
+    "latestByName": [
+      {
+        "id": 46346770815,
+        "name": "Automerge",
+        "status": "completed",
+        "conclusion": "skipped",
+        "attempt": 1
+      },
+      {
+        "id": 46346770813,
+        "name": "PR labels",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46346770554,
+        "name": "Lockfile Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46346770518,
+        "name": "UI Baseline Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46346770472,
+        "name": "Goldens Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 1
+      },
+      {
+        "id": 46346734634,
+        "name": "Windows WebView2 Smoke",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 2
+      },
+      {
+        "id": 46346734566,
+        "name": "Signing Real Artifacts Smoke",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 2
+      },
+      {
+        "id": 46346734565,
+        "name": "Signing Native Smoke",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 2
+      },
+      {
+        "id": 46346734534,
+        "name": "Installed plugin resource scenario (Linux WPE)",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 2
+      },
+      {
+        "id": 46346734521,
+        "name": "Apple native smoke (WebView and installed PDF)",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 2
+      },
+      {
+        "id": 46346734439,
+        "name": "PDF file export (Windows and macOS)",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 2
+      },
+      {
+        "id": 46346734424,
+        "name": "Installed plugin resource scenario",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 2
+      },
+      {
+        "id": 46346734418,
+        "name": "Performance probe tools",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 2
+      },
+      {
+        "id": 46346734408,
+        "name": "Reporting QA",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 2
+      },
+      {
+        "id": 46346734405,
+        "name": "Installed plugin Android lifecycle and PDF runtime",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 2
+      },
+      {
+        "id": 46346734262,
+        "name": "Flutter Tests",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 2
+      },
+      {
+        "id": 46346734234,
+        "name": "Signing Guard",
+        "status": "completed",
+        "conclusion": "success",
+        "attempt": 2
+      }
+    ],
+    "note": "All latest workflows completed; Automerge expected skipped. No automerge enabled by this team."
+  },
+  "checks": {
+    "count": 73,
+    "conclusions": {
+      "success": 68,
+      "skipped": 5
+    },
+    "runs": [
+      {
+        "id": 141616672221,
+        "name": "CI result",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611132549,
+        "name": "unit tests (windows-latest)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611132515,
+        "name": "unit tests (ubuntu-latest)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611132510,
+        "name": "unit tests (macos-latest)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611132427,
+        "name": "policy, keyring and key expiry",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611100638,
+        "name": "published macOS app bundle",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611100630,
+        "name": "published Windows install tree",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611100619,
+        "name": "published RPM signed in the release build container",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611100599,
+        "name": "published APK verifies against the production keyring",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611077163,
+        "name": "Linux RPM (bookworm x64 (as the release build))",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611077151,
+        "name": "Windows (windows-latest)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611077143,
+        "name": "Windows (windows-11-arm)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611077127,
+        "name": "Linux RPM (bookworm arm64 (as the release build))",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611077092,
+        "name": "Linux RPM (ubuntu host)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611077059,
+        "name": "macOS",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611077031,
+        "name": "Android APK",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611073397,
+        "name": "Actual installed PDF / iOS Simulator / debug",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611073367,
+        "name": "Native Apple app / macos",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611035507,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611027028,
+        "name": "Native PDF files / windows",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611027012,
+        "name": "Native PDF files / macos",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611022115,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611006244,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611005785,
+        "name": "no private keys in the tree or in the pull request history",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141611005444,
+        "name": "Fail-closed Apple report contract tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610997925,
+        "name": "Actual plugins and PDF / Android emulator / debug",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610997897,
+        "name": "Host negatives and push control contracts",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610992498,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610983514,
+        "name": "Actual app / windows x64 / profile",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610983432,
+        "name": "Actual app / windows arm64 / profile",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610979535,
+        "name": "Actual app / Linux WPE x64 / profile",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610979447,
+        "name": "Actual app / Linux WPE arm64 / profile",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610978736,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610963247,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610957400,
+        "name": "Native updater and download assistant (Linux)",
+        "status": "completed",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 141610957118,
+        "name": "Native updater and download assistant (macOS)",
+        "status": "completed",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 141610950908,
+        "name": "Reporting forms, storage and visual QA (Linux)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610947960,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610934539,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610933603,
+        "name": "Windows app measurements (pdf-multi-window, framework, release)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610933571,
+        "name": "Windows app measurements (pdf-multi-window, framework, profile)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610933542,
+        "name": "Windows app measurements (pdf-book-view, framework, profile)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610933535,
+        "name": "Windows app measurements (pdf-reader, framework, profile)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610933490,
+        "name": "Sampler contracts (no performance thresholds)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610933444,
+        "name": "Live WebView2 resource scenario (profile)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610927136,
+        "name": "Live WebView2 lifecycle",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610921399,
+        "name": "Test (shard 0/5)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610921287,
+        "name": "Test (shard 1/5)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610921268,
+        "name": "Test (shard 2/5)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610921251,
+        "name": "Build (Linux)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610921215,
+        "name": "Test (shard 4/5)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610921202,
+        "name": "Test (shard 3/5)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610921190,
+        "name": "Test (Windows)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610921188,
+        "name": "Detect native changes",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610921157,
+        "name": "Build (Windows)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610921134,
+        "name": "Goldens (Windows)",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610918158,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610902789,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610888555,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610874842,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610874547,
+        "name": "Analyze",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610769641,
+        "name": "Automerge #${{ matrix.pr }}",
+        "status": "completed",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 141610768916,
+        "name": "Find PRs to check",
+        "status": "completed",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 141610768453,
+        "name": "Drop labels on push",
+        "status": "completed",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 141610766991,
+        "name": "Rerun gated workflows",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610763903,
+        "name": "pubspec.lock changes",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610763606,
+        "name": "hosted package metadata is coherent",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610763194,
+        "name": "Golden image changes",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610763123,
+        "name": "ui_lint baseline growth",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610647522,
+        "name": "hosted package metadata is coherent",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610647253,
+        "name": "pubspec.lock changes",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610645509,
+        "name": "ui_lint baseline growth",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 141610645280,
+        "name": "Golden image changes",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "flutter": {
+    "run": 46346734262,
+    "attempt": 2,
+    "newCases": 69,
+    "featureJobs": [
+      {
+        "job": 141610921287,
+        "shard": 1,
+        "cases": 40,
+        "files": [
+          {
+            "file": "test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart",
+            "cases": 25
+          },
+          {
+            "file": "test/text_book/reader_selection_copy_service_test.dart",
+            "cases": 15
+          }
+        ],
+        "first": "2026-11-30T03:30:23.4710021Z",
+        "last": "2026-11-30T03:33:05.9444406Z",
+        "passLines": [
+          "2026-11-30T03:30:23.4710021Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: writes native formatted content after permission checks, pageShape=false",
+          "2026-11-30T03:30:23.4935682Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: writes native formatted content after permission checks, pageShape=true",
+          "2026-11-30T03:30:23.4992137Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: plain text request retains the shared formatter and changes only clipboard formats",
+          "2026-11-30T03:30:23.5016620Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: empty selection keeps the existing clipboard untouched",
+          "2026-11-30T03:30:23.5069823Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: invalid caller text never reaches the host activation or clipboard",
+          "2026-11-30T03:30:23.5174545Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: the RPC handler requires the declared reader permission before execution",
+          "2026-11-30T03:30:23.5256940Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: a missing reading tab is unsupported and cannot use a cached selection",
+          "2026-11-30T03:30:23.5292352Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: a disposed reader registration cannot supply source text",
+          "2026-11-30T03:30:23.5364754Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: a different reading mode cannot use a registration from the old surface",
+          "2026-11-30T03:30:23.5371131Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: user activation is required before the clipboard can be changed",
+          "2026-11-30T03:30:23.5374167Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: denied reader permission cannot be bypassed by a live selection",
+          "2026-11-30T03:30:23.5384952Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: publisher overflow is rejected in full rather than copied as a prefix",
+          "2026-11-30T03:30:23.5468865Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: clipboard errors never report a successful copy or expose native detail",
+          "2026-11-30T03:30:23.5510828Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: pending activation cannot copy after selection changes",
+          "2026-11-30T03:30:23.5566785Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: pending activation cannot copy after pane changes",
+          "2026-11-30T03:30:23.5586738Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: pending activation cannot copy after close changes",
+          "2026-11-30T03:30:23.5676656Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: pending activation cannot copy after page changes",
+          "2026-11-30T03:30:23.5701153Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: pending activation cannot copy after registration changes",
+          "2026-11-30T03:30:23.5726933Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: pending activation cannot copy after state changes",
+          "2026-11-30T03:30:23.5728116Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: pending activation cannot copy after permission changes",
+          "2026-11-30T03:30:23.5799941Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: pending activation cannot copy after permission ABA changes",
+          "2026-11-30T03:30:23.5884932Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: overlapping calls do not queue a stale selection for a later clipboard write",
+          "2026-11-30T03:30:23.5969573Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: permission revoked during TOC formatting prevents the final write",
+          "2026-11-30T03:30:23.6038169Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: catalog invalidation while activation is pending cancels the copy",
+          "2026-11-30T03:30:23.6113232Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_bridge_reader_copy_selection_test.dart: a change in the global active window does not redirect a captured request",
+          "2026-11-30T03:33:05.8719201Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/reader_selection_copy_service_test.dart: inherits copy policy and retains source HTML without changing the state",
+          "2026-11-30T03:33:05.8752508Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/reader_selection_copy_service_test.dart: request patch overrides only requested fields and does not save preferences",
+          "2026-11-30T03:33:05.8928699Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/reader_selection_copy_service_test.dart: publisher limit uses 40 source lines even without newline separators",
+          "2026-11-30T03:33:05.9031211Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/reader_selection_copy_service_test.dart: publisher limit uses 41 source lines even without newline separators",
+          "2026-11-30T03:33:05.9088329Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/reader_selection_copy_service_test.dart: unprotected selections are not truncated to the protected limit",
+          "2026-11-30T03:33:05.9121056Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/reader_selection_copy_service_test.dart: unverified source range (null, 0) fails closed",
+          "2026-11-30T03:33:05.9148315Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/reader_selection_copy_service_test.dart: unverified source range (0, null) fails closed",
+          "2026-11-30T03:33:05.9169602Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/reader_selection_copy_service_test.dart: unverified source range (-1, 0) fails closed",
+          "2026-11-30T03:33:05.9184154Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/reader_selection_copy_service_test.dart: unverified source range (1, 0) fails closed",
+          "2026-11-30T03:33:05.9215173Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/reader_selection_copy_service_test.dart: unverified source range (0, 1) fails closed",
+          "2026-11-30T03:33:05.9246335Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/reader_selection_copy_service_test.dart: unloaded lines cannot be treated as an empty verified source",
+          "2026-11-30T03:33:05.9297881Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/reader_selection_copy_service_test.dart: marker-only selection does not produce an empty clipboard write",
+          "2026-11-30T03:33:05.9349137Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/reader_selection_copy_service_test.dart: a selection changed during TOC lookup never becomes prepared content",
+          "2026-11-30T03:33:05.9422956Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/reader_selection_copy_service_test.dart: disposing an old registration does not remove its replacement",
+          "2026-11-30T03:33:05.9444406Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/reader_selection_copy_service_test.dart: surface and tab identities are independent and disposal invalidates capture"
+        ]
+      },
+      {
+        "job": 141610921268,
+        "shard": 2,
+        "cases": 19,
+        "files": [
+          {
+            "file": "test/plugins/bridge/plugin_reader_copy_options_test.dart",
+            "cases": 19
+          }
+        ],
+        "first": "2026-11-30T03:31:51.9540594Z",
+        "last": "2026-11-30T03:31:51.9829436Z",
+        "passLines": [
+          "2026-11-30T03:31:51.9540594Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: missing options inherit the native copy profile and headers",
+          "2026-11-30T03:31:51.9578275Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: explicit options are request-local partial profile values",
+          "2026-11-30T03:31:51.9592757Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: accepts native header choice none",
+          "2026-11-30T03:31:51.9605265Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: accepts native header choice book_name",
+          "2026-11-30T03:31:51.9617461Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: accepts native header choice book_and_path",
+          "2026-11-30T03:31:51.9671497Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: rejects caller text instead of silently changing policy",
+          "2026-11-30T03:31:51.9686555Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: rejects caller range instead of silently changing policy",
+          "2026-11-30T03:31:51.9698153Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: rejects caller book instead of silently changing policy",
+          "2026-11-30T03:31:51.9710262Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: rejects null profile instead of silently changing policy",
+          "2026-11-30T03:31:51.9721930Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: rejects list profile instead of silently changing policy",
+          "2026-11-30T03:31:51.9734345Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: rejects non-string profile key instead of silently changing policy",
+          "2026-11-30T03:31:51.9746502Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: rejects unknown profile field instead of silently changing policy",
+          "2026-11-30T03:31:51.9757757Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: rejects unknown visibility instead of silently changing policy",
+          "2026-11-30T03:31:51.9769272Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: rejects null visibility instead of silently changing policy",
+          "2026-11-30T03:31:51.9783036Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: rejects boolean visibility instead of silently changing policy",
+          "2026-11-30T03:31:51.9796727Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: rejects unknown header instead of silently changing policy",
+          "2026-11-30T03:31:51.9807972Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: rejects null header instead of silently changing policy",
+          "2026-11-30T03:31:51.9818251Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: rejects string boolean instead of silently changing policy",
+          "2026-11-30T03:31:51.9829436Z ✅ /home/runner/work/otzaria/otzaria/test/plugins/bridge/plugin_reader_copy_options_test.dart: rejects null boolean instead of silently changing policy"
+        ]
+      },
+      {
+        "job": 141610921202,
+        "shard": 3,
+        "cases": 10,
+        "files": [
+          {
+            "file": "test/text_book/view/selection/reader_selection_copy_registration_test.dart",
+            "cases": 10
+          }
+        ],
+        "first": "2026-11-30T03:34:13.7835382Z",
+        "last": "2026-11-30T03:34:15.6030881Z",
+        "passLines": [
+          "2026-11-30T03:34:13.7835382Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/reader_selection_copy_registration_test.dart: real mouse selection supplies source and HTML, pageShape=false",
+          "2026-11-30T03:34:14.1555976Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/reader_selection_copy_registration_test.dart: clearing the real selection invalidates its snapshot, pageShape=false",
+          "2026-11-30T03:34:14.3055405Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/reader_selection_copy_registration_test.dart: unmount removes only the live reader registration, pageShape=false",
+          "2026-11-30T03:34:14.7130050Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/reader_selection_copy_registration_test.dart: real whole-source selection keeps the publisher limit, pageShape=false",
+          "2026-11-30T03:34:14.7977927Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/reader_selection_copy_registration_test.dart: preview and commentary surfaces do not register as main text, pageShape=false",
+          "2026-11-30T03:34:14.9120860Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/reader_selection_copy_registration_test.dart: real mouse selection supplies source and HTML, pageShape=true",
+          "2026-11-30T03:34:15.0557644Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/reader_selection_copy_registration_test.dart: clearing the real selection invalidates its snapshot, pageShape=true",
+          "2026-11-30T03:34:15.1906635Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/reader_selection_copy_registration_test.dart: unmount removes only the live reader registration, pageShape=true",
+          "2026-11-30T03:34:15.5430422Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/reader_selection_copy_registration_test.dart: real whole-source selection keeps the publisher limit, pageShape=true",
+          "2026-11-30T03:34:15.6030881Z ✅ /home/runner/work/otzaria/otzaria/test/text_book/view/selection/reader_selection_copy_registration_test.dart: preview and commentary surfaces do not register as main text, pageShape=true"
+        ]
+      }
+    ],
+    "firstActualExecution": true,
+    "automation": {
+      "run": 46346770813,
+      "job": 141610766991,
+      "observed": "PR labels Rerun gated workflows cancelled Flutter attempt 1 during setup and reran it. Attempt 1 had no actual test execution. No blind/team retry to clear a failure."
+    }
+  },
+  "apple": {
+    "run": 46346734521,
+    "jobs": [
+      {
+        "id": 141610978736,
+        "name": "gate / run-ci label",
+        "status": "completed",
+        "conclusion": "success",
+        "startedAt": "2026-11-30T03:24:08Z",
+        "completedAt": "2026-11-30T03:24:11Z"
+      },
+      {
+        "id": 141611005444,
+        "name": "Fail-closed Apple report contract tests",
+        "status": "completed",
+        "conclusion": "success",
+        "startedAt": "2026-11-30T03:24:18Z",
+        "completedAt": "2026-11-30T03:24:23Z"
+      },
+      {
+        "id": 141611073367,
+        "name": "Native Apple app / macos",
+        "status": "completed",
+        "conclusion": "success",
+        "startedAt": "2026-11-30T03:36:22Z",
+        "completedAt": "2026-11-30T03:58:53Z"
+      },
+      {
+        "id": 141611073397,
+        "name": "Actual installed PDF / iOS Simulator / debug",
+        "status": "completed",
+        "conclusion": "success",
+        "startedAt": "2026-11-30T03:40:48Z",
+        "completedAt": "2026-11-30T04:01:17Z"
+      }
+    ],
+    "actualLogEvidence": [
+      {
+        "job": 141611073367,
+        "webview": "2026-11-30T03:47:12Z All tests passed; report passed 03:47:13Z",
+        "pdf": "79 contract cases passed; 2 installed app cases passed 03:53:49Z; report passed 03:53:50Z",
+        "sampler": "50 contracts passed; actual reports passed 03:57:57Z and 03:58:46Z"
+      },
+      {
+        "job": 141611073397,
+        "contracts": "97 passed 2026-11-30T03:45:29Z",
+        "installed": "2 cases passed 2026-11-30T04:00:55Z; report passed 04:01:03Z; owned cleanup completed"
+      }
+    ]
+  },
+  "limits": [
+    "Clipboard tests inject the native write boundary; no manual OS clipboard acceptance claim.",
+    "No new local execution since the executor outage. Earlier local 140/10 and combined 43 are separate evidence.",
+    "Native build logs include handled build-regeneration diagnostics; no zero-warning claim."
+  ]
+}
