@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "owner": "worker_c",
-  "as_of": "2026-11-30T05:47:00Z",
-  "prior_checkpoint_commit": "877e0fb5bef8d321d2846913b65c8a80ade428ea",
+  "as_of": "2026-11-30T05:43:32Z",
+  "prior_checkpoint_commit": "02f27bab011c14268bc232663f34930f218ac753",
   "runtime": {
     "flutter": "3.47.9",
     "dart": "3.13.7",
