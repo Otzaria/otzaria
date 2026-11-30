@@ -147,6 +147,31 @@ void main() {
       ]);
     });
 
+    test('בלי הפניה כללית שמכסה אותם — ציטוטים מעוגנים בסדר הקטעים', () {
+      // כמו מדרש: OTHER בלי עוגן ו-LINKER מעוגן לכל פסוק נשארים צמודים.
+      final other1 = _StaticLink(
+        heRef: 'א',
+        index2: 1,
+        connectionType: 'OTHER',
+      );
+      final other2 = _StaticLink(
+        heRef: 'ב',
+        index2: 2,
+        connectionType: 'OTHER',
+      );
+      final linker1 = _seif('א1', 1, 10, 20);
+      final linker2 = _seif('ב1', 2, 30, 40);
+      expect(
+        CommentaryService.sortLinksByEraSync([
+          linker2,
+          linker1,
+          other2,
+          other1,
+        ]),
+        [linker1, other1, linker2, other2],
+      );
+    });
+
     test('ספר בלי עוגנים — סדר הקטעים לא השתנה', () {
       final a = _StaticLink(heRef: 'א', index2: 7, connectionType: 'RELATED');
       final b = _StaticLink(
