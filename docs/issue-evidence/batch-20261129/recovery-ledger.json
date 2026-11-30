@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "as_of_utc": "2026-11-30 01:54:54 UTC",
+  "as_of_utc": "2026-11-30 01:57:12 UTC",
   "project": "Otzaria issue repair and CI recovery",
   "execution_status": "Active: three workers repairing current-head CI and continuing unassigned issue implementations; no completion claim.",
   "managed_prs": [
@@ -9600,7 +9600,7 @@
       "base": "dev",
       "baseSha": "678ac7f834a16e253b24b07b9bdfdb9c443aaaaf",
       "state": "open",
-      "draft": true,
+      "draft": false,
       "merged": false,
       "mergeable": true,
       "owner": "worker_b",
@@ -9694,7 +9694,8 @@
         "type": "explicit_project_QA_before_Ready",
         "source_url": "https://github.com/Otzaria/otzaria/pull/6359#issuecomment-7264522218",
         "ui_evidence": "Satisfied by realrenders, peerreview, rootvisualinspection andscroll/focuscontrols",
-        "remaining": "Completeactualcurrent-headCI andfreshhead/comments beforeReady"
+        "remaining": [],
+        "status": "Satisfied"
       },
       "local_visual_validation": {
         "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
@@ -9714,6 +9715,24 @@
         "comparison": "Existingreportvsnewproposalon samecommit, nothistoricalbefore/after",
         "platform": "LinuxFlutterwidgetrender, notnativeWindows",
         "log_note": "Handledschema_metaversionfallback fromminimalfixture yieldsunknown; nozero-warningclaim"
+      },
+      "ready_transition": {
+        "by": "worker_b",
+        "root_verified_at": "2026-11-30 01:55:42 UTC",
+        "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf",
+        "checks": {
+          "skipped": 5,
+          "success": 59
+        },
+        "total": 64,
+        "workflows_success": 14,
+        "actual_apple_jobs": {
+          "macos": 141562251913,
+          "ios": 141562251930
+        },
+        "evidence": "Worker B read actual job steps; macOS app/PDF/teardown passed, iOS Dart/bundle provenance passed and97PDF contracts",
+        "comments": "Only7264522218; UI and current-head CI requirements satisfied",
+        "auto_merge": false
       }
     },
     {
@@ -10342,9 +10361,17 @@
         "started_at": "2026-11-30T01:32:43Z",
         "completed_at": "2026-11-30T01:46:39Z",
         "conclusion": "failure",
-        "phase": "Not yet diagnosed; Worker C fetching full log/artifacts",
+        "phase": "Xcode build could not resolve selected iOS Simulator destination before installation",
         "previous_attempt": "simctl list runtimes120s timeout; do not assume same cause",
-        "action": "Keep Draft, no blind rerun; prioritize diagnosis after imminent3577 publication"
+        "action": "Keep Draft, no blind rerun; prioritize diagnosis after imminent3577 publication",
+        "root_log_observation": {
+          "job": 141572476012,
+          "error": "Unable to find a device matching provided destination specifier",
+          "device": "3A9F036C-1743-43EF-BEBC-6247EB247112",
+          "available": "Only generic Simulator placeholder, no matching concrete device",
+          "consequence": "Runner.app not produced, subsequent install attempts fail; no tab feature assertion failure shown",
+          "attribution": "Root read bounded relevant context in full95KB job log; worker C downloading artifact15340211712 for complete run.log"
+        }
       }
     },
     {
@@ -10726,7 +10753,10 @@
       },
       "review": "Production A/B clean; final settings-search assertions reviewed by A",
       "evidence": {
-        "commit": "ff4aba23747a8abd9eeb73480dab76867987e954"
+        "commit": "ff4aba23747a8abd9eeb73480dab76867987e954",
+        "path": "docs/issue-evidence/batch-20261129/ui/3577",
+        "visual_manifest": "visual-qa.json",
+        "merge_tree_path": "docs/issue-evidence/batch-20261129/worker-c-3577-merge-tree.json"
       },
       "created_observation": {
         "as_of": "2026-11-30 01:54:54 UTC",
@@ -17687,10 +17717,10 @@
     }
   },
   "ci_summary": {
-    "as_of": "2026-11-30 01:54:54 UTC",
+    "as_of": "2026-11-30 01:55:42 UTC",
     "managed_total": 75,
-    "open_ready": 46,
-    "open_draft": 10,
+    "open_ready": 47,
+    "open_draft": 9,
     "merged": 12,
     "closed_without_merge": 7,
     "pending": [
@@ -17708,11 +17738,6 @@
         "repo": "Otzaria/otzaria",
         "number": 6358,
         "head": "a77573d12bf544e40f70645cf8b71c21b4253bb0"
-      },
-      {
-        "repo": "Otzaria/otzaria",
-        "number": 6359,
-        "head": "fbe921c6ed8f02967d76c9d67ac5389f64229fcf"
       },
       {
         "repo": "Otzaria/otzaria",
@@ -18652,7 +18677,7 @@
       "claimed_at": "2026-11-30T00:08:28Z",
       "preflight": "Fresh open/unassigned,0openPRnumericmatches; source/identityreview underway",
       "scope": "PriMegadimsplit with preservedbook/line/linkidentity",
-      "status": "Generator connected after DB save; coordinated app identity/history migration in progress. No PR yet.",
+      "status": "App migration50tests passed; generator execution and review in progress",
       "helper_repo": "Otzaria/SeforimLibrary",
       "helper_commit": "20f9f96593a232f4938b751c6212790419194c1f",
       "branch": "codex/wip-4991-peri-megadim-split",
@@ -18666,9 +18691,23 @@
       "generator_files": 3,
       "generator_tests": {
         "prepared": 10,
-        "executed": false
+        "executed": false,
+        "status": "Focused Gradle execution starting; one heavy compiler slot"
       },
-      "app_status": "Registry, TextBookTab factory, Bookmark and existing RefreshCatalogTitles migration written locally; SQLite/tab regressions and source review pending"
+      "app_status": "Registry, TextBookTab factory, Bookmark and existing RefreshCatalogTitles migration written locally; SQLite/tab regressions and source review pending",
+      "app_validation": {
+        "passed": 50,
+        "new_cases_subset": 35,
+        "existing": 15,
+        "analyze_files": 10,
+        "analyze": "No issues"
+      },
+      "jdk": {
+        "vendor": "Adoptium Temurin",
+        "version": "25.0.5.1+2",
+        "sha256": "760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0",
+        "verified": true
+      }
     },
     "worker_b_3195": {
       "issue": 3195,
