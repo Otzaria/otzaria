@@ -8,6 +8,7 @@ import 'package:otzaria/migration/database/repository/seforim_repository.dart';
 import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/pdf_book/utils/pdf_outline_page_lookup.dart';
+import 'package:otzaria/utils/text/ref_key.dart' show isHebrewNumeral;
 import 'package:pdfrx/pdfrx.dart';
 
 Future<String> refFromIndex(
@@ -59,11 +60,10 @@ Future<String?> _lineRefFromDb(
     final dbPath = SqliteDataProvider.instance.dbPath;
     if (book.source.isOfficial && dbPath.isNotEmpty) {
       return await DbReadWorker.batched(workerMethod, {
-            'dbPath': dbPath,
-            'bookId': bookId,
-            'lineIndex': index,
-          })
-          as String?;
+        'dbPath': dbPath,
+        'bookId': bookId,
+        'lineIndex': index,
+      }) as String?;
     }
     return await direct(repository, bookId);
   } catch (_) {
@@ -246,22 +246,38 @@ String _normalizeReferenceForDisplay(String ref) {
       .map((part) => part.trim())
       .where((part) => part.isNotEmpty);
 
+  return _deduplicateHeadings(parts, _looksLikeHeadingSegment).join(', ');
+}
+
+/// מאחדת כותרות סמוכות זהות לתצוגה, בלי לפצל פסיק בתוך כותרת.
+/// ערכי מיקום מספריים זהים נשארים רמות נפרדות.
+List<String> deduplicateDisplayHeadings(Iterable<String> headings) =>
+    _deduplicateHeadings(
+      headings,
+      (part) =>
+          _looksLikeHeadingSegment(part) &&
+          !_decimalLocation.hasMatch(part) &&
+          !isHebrewNumeral(part.replaceAll(_quoteMarks, '')),
+    );
+
+List<String> _deduplicateHeadings(
+  Iterable<String> headings,
+  bool Function(String) isHeading,
+) {
   final dedupedParts = <String>[];
-  for (final part in parts) {
+  for (final part in headings) {
     if (dedupedParts.isNotEmpty &&
         dedupedParts.last == part &&
-        _looksLikeHeadingSegment(part)) {
+        isHeading(part)) {
       continue;
     }
     dedupedParts.add(part);
   }
 
-  return dedupedParts.join(', ');
+  return dedupedParts;
 }
 
-/// רכיב שנראה ככותרת TOC (מילים/טקסט ארוך) ולא כערך מיקום גימטרי קצר.
-/// "פרק א, פרק א" הוא כפל כותרות שיש לאחד; "א, א" הוא פרק א פסוק א — שתי
-/// רמות לגיטימיות שאסור למזג.
+/// כותרות כגון "פרק א" אפשר לאחד; "א, א" עשוי לציין פרק ופסוק נפרדים.
 bool _looksLikeHeadingSegment(String part) =>
     part.contains(' ') || part.length > 3;
 
@@ -355,6 +371,7 @@ List<String> _significantWordList(String s) {
 // נקרא בכל תזוזת עכבר על פס הגלילה; הידור RegExp בכל קריאה חוסם את ה-UI.
 final _nonSpacingMarks = RegExp(r'\p{Mn}', unicode: true);
 final _quoteMarks = RegExp('''['"״׳’”“`]''');
+final _decimalLocation = RegExp(r'^\d+$');
 final _wordSeparators = RegExp(r'[-–־,.]');
 final _whitespaceRun = RegExp(r'\s+');
 final _hebrewOrDigitRun = RegExp(r'[א-ת0-9]+');
