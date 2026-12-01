@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:otzaria/library_update/services/companion_assets_service.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_identity.dart';
+import 'package:otzaria/semantic_search/models/semantic_model_release.dart';
 import 'package:otzaria/semantic_search/models/semantic_paths.dart';
 import 'package:otzaria/semantic_search/models/semantic_update_frequency.dart';
 import 'package:otzaria/semantic_search/repository/semantic_data_ownership.dart';
@@ -22,6 +24,29 @@ void main() {
   tearDown(() => root.deleteSync(recursive: true));
 
   SemanticPaths paths() => SemanticPaths(p.join(root.path, 'otzaria'));
+
+  final release = testModelReleases[SemanticQuantization.int8]!;
+  SemanticModelFile fakeAsset(SemanticModelFile file) => SemanticModelFile(
+    name: file.name,
+    size: 1,
+    sha256: sha256.convert('x'.codeUnits).toString(),
+  );
+  final verifiedModelReleases = {
+    SemanticQuantization.int8: SemanticModelRelease(
+      baseUrl: release.baseUrl,
+      graph: fakeAsset(release.graph),
+      tokenizer: fakeAsset(release.tokenizer),
+      license: fakeAsset(release.license),
+      identity: release.identity,
+    ),
+  };
+
+  void installVerifiedModel() {
+    installModelFiles(root);
+    File(paths().modelFile(SemanticQuantization.int8)).writeAsStringSync('x');
+    File(paths().tokenizerFile).writeAsStringSync('x');
+    File(paths().licenseFile).writeAsStringSync('x');
+  }
 
   /// תיקיית מודל של גרסה קודמת, עם סימון הבעלות או בלעדיו.
   Directory legacyModel({required bool owned}) {
@@ -45,6 +70,7 @@ void main() {
       final repository = buildRepository(
         root: root,
         locator: FakeLocator(releaseV30()),
+        modelReleases: verifiedModelReleases,
       );
 
       await repository.enableAndDownload();
@@ -100,7 +126,7 @@ void main() {
     ]) {
       for (final modelInstalled in [false, true]) {
         test('מנקה בבטחה: $frequency, מותקן=$modelInstalled', () async {
-          if (modelInstalled) installModelFiles(root);
+          if (modelInstalled) installVerifiedModel();
           final legacy = legacyModel(owned: true);
           final backend = FakeBackend()..vectors = installedV30;
           final locator = FakeLocator();
@@ -111,6 +137,7 @@ void main() {
             locator: locator,
             download: downloads.call,
             settings: settings(frequency),
+            modelReleases: verifiedModelReleases,
             libraryVersion: 31,
           );
 
@@ -165,6 +192,87 @@ void main() {
       );
     });
 
+    test('סימוני וקטורים אינם מעידים על בעלות בתיקיית מודל', () async {
+      installVerifiedModel();
+      final legacy = legacyModel(owned: false);
+      for (final marker in ['CURRENT', 'PREVIOUS']) {
+        File(p.join(legacy.path, marker)).writeAsStringSync('vector-data');
+      }
+      final repository = buildRepository(
+        root: root,
+        backend: FakeBackend()..vectors = installedV30,
+        settings: settings(),
+        modelReleases: verifiedModelReleases,
+        libraryVersion: 31,
+      );
+
+      repository.scheduleVectorsUpdate();
+      await repository.pendingJob;
+
+      expect(File(p.join(legacy.path, 'model.onnx')).existsSync(), isTrue);
+    });
+
+    for (final badFile in ['query', 'tokenizer']) {
+      test('תוכן פגום של $badFile משמר את המודל הישן', () async {
+        installVerifiedModel();
+        final path = badFile == 'query'
+            ? paths().modelFile(SemanticQuantization.int8)
+            : paths().tokenizerFile;
+        File(path).writeAsStringSync('y');
+        final legacy = legacyModel(owned: true);
+        final downloads = FakeDownloads();
+        final repository = buildRepository(
+          root: root,
+          backend: FakeBackend()..vectors = installedV30,
+          settings: settings(),
+          download: downloads.call,
+          modelReleases: verifiedModelReleases,
+          libraryVersion: 31,
+        );
+
+        repository.scheduleVectorsUpdate();
+        await repository.pendingJob;
+
+        expect(File(p.join(legacy.path, 'model.onnx')).existsSync(), isTrue);
+        expect(downloads.urls, isEmpty);
+      });
+    }
+
+    test('מודל נוכחי שמקושר לתיקייה ישנה נשמר', () async {
+      installVerifiedModel();
+      final current = paths().modelDirectory;
+      final legacy = paths().legacyModelDirectories.first;
+      await Directory(current).rename(legacy);
+      if (Platform.isWindows) {
+        final result = await Process.run('cmd', [
+          '/c',
+          'mklink',
+          '/J',
+          current,
+          legacy,
+        ]);
+        expect(result.exitCode, 0, reason: '${result.stdout} ${result.stderr}');
+      } else {
+        await Link(current).create(legacy);
+      }
+      final repository = buildRepository(
+        root: root,
+        backend: FakeBackend()..vectors = installedV30,
+        settings: settings(),
+        modelReleases: verifiedModelReleases,
+        libraryVersion: 31,
+      );
+
+      repository.scheduleVectorsUpdate();
+      await repository.pendingJob;
+
+      expect(
+        File(paths().modelFile(SemanticQuantization.int8)).readAsStringSync(),
+        'x',
+      );
+      expect(repository.availability.phase, SemanticAvailabilityPhase.ready);
+    });
+
     test('אין ניקוי אם תיקיית המודל הנוכחי אינה בבעלות האפליקציה', () async {
       installModelFiles(root);
       final marker = File(p.join(paths().modelDirectory, kSemanticOwnerMarker));
@@ -182,6 +290,51 @@ void main() {
 
       expect(legacy.existsSync(), isTrue);
       expect(marker.existsSync(), isFalse);
+    });
+
+    test('שינוי דיוק מותקן בתיקייה זרה משאיר את החיפוש זמין', () async {
+      installVerifiedModel();
+      const selected = SemanticQuantization.fp32;
+      File(paths().modelFile(selected)).writeAsStringSync('x');
+      File(p.join(paths().modelDirectory, kSemanticOwnerMarker)).deleteSync();
+      final legacy = legacyModel(owned: true);
+      final downloads = FakeDownloads();
+      final repository = buildRepository(
+        root: root,
+        backend: FakeBackend()..vectors = installedV30,
+        settings: settings(),
+        download: downloads.call,
+        modelReleases: {
+          ...verifiedModelReleases,
+          selected: verifiedModelReleases[SemanticQuantization.int8]!,
+        },
+        libraryVersion: 31,
+      );
+
+      await repository.setQuantization(selected);
+
+      expect(repository.availability.phase, SemanticAvailabilityPhase.ready);
+      expect(legacy.existsSync(), isTrue);
+      expect(downloads.urls, isEmpty);
+    });
+
+    test('זהות קיימת שאינה תואמת לנכס נשמרת יחד עם המודל הישן', () async {
+      installVerifiedModel();
+      final identity = File(paths().identityFile)..writeAsStringSync('{}');
+      final legacy = legacyModel(owned: true);
+      final repository = buildRepository(
+        root: root,
+        backend: FakeBackend()..vectors = installedV30,
+        settings: settings(),
+        modelReleases: verifiedModelReleases,
+        libraryVersion: 31,
+      );
+
+      repository.scheduleVectorsUpdate();
+      await repository.pendingJob;
+
+      expect(legacy.existsSync(), isTrue);
+      expect(identity.readAsStringSync(), '{}');
     });
 
     test('כשל בהורדת מודל בלבד משמר את המודל הישן', () async {
@@ -284,13 +437,14 @@ void main() {
     });
 
     test('כשל ניקוי אינו פוגע בזמינות וניסיון נוסף מנקה', () async {
-      installModelFiles(root);
+      installVerifiedModel();
       final legacy = legacyModel(owned: true);
       final denied = _CleanupDenied(legacy.path);
       final repository = buildRepository(
         root: root,
         backend: FakeBackend()..vectors = installedV30,
         settings: settings(),
+        modelReleases: verifiedModelReleases,
         libraryVersion: 31,
       );
 
