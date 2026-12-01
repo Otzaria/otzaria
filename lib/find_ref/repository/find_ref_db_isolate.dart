@@ -193,7 +193,11 @@ class FindRefDbIsolate {
   }) async {
     final res = await _request(
       'toc',
-      {'bookId': bookId, 'bookTitle': bookTitle, 'queryTokens': queryTokens},
+      {
+        'bookId': bookId,
+        'bookTitle': bookTitle,
+        'queryTokens': queryTokens,
+      },
       cancellable: true,
       searchScope: searchScope,
       searchEpoch: searchEpoch,
@@ -210,7 +214,11 @@ class FindRefDbIsolate {
   }) async {
     final res = await _request(
       'altToc',
-      {'bookId': bookId, 'bookTitle': bookTitle, 'queryTokens': queryTokens},
+      {
+        'bookId': bookId,
+        'bookTitle': bookTitle,
+        'queryTokens': queryTokens,
+      },
       cancellable: true,
       searchScope: searchScope,
       searchEpoch: searchEpoch,
@@ -327,7 +335,10 @@ class FindRefDbIsolate {
   }) async {
     final res = await _request(
       'lineRefs',
-      {'bookIds': bookIds, 'refKey': refKey},
+      {
+        'bookIds': bookIds,
+        'refKey': refKey,
+      },
       cancellable: true,
       searchScope: searchScope,
       searchEpoch: searchEpoch,
@@ -1194,7 +1205,10 @@ void _workerMain(_Bootstrap bootstrap) {
             : BookAliasRules.empty;
         final data = buildAcronymCacheData(
           rows.map(
-            (row) => (row['bookId'] as int, (row['term'] as String?) ?? ''),
+            (row) => (
+              row['bookId'] as int,
+              (row['term'] as String?) ?? '',
+            ),
           ),
           normalizeForFindRefMatch,
         );

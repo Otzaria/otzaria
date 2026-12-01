@@ -473,7 +473,9 @@ Database? _tryOpen(String path, {required bool immutable}) {
     db = immutable
         ? sqlite3.open(
             Uri.file(path)
-                .replace(queryParameters: {'mode': 'ro', 'immutable': '1'})
+                .replace(
+                  queryParameters: {'mode': 'ro', 'immutable': '1'},
+                )
                 .toString(),
             mode: OpenMode.readOnly,
             uri: true,
