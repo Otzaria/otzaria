@@ -60,6 +60,10 @@ class SettingsState extends Equatable {
   /// ברירת מחדל להצגת הטקסט ברצף (מצב "קריאה רציפה"). חלה בפתיחת ספר על
   /// ספרים שתומכים בכך בלבד (תנ"ך ותלמוד); בשאר הספרים אין לה השפעה.
   final bool defaultContinuousReadingMode;
+
+  /// ספרי המקרא במצב רצף: בלי חלוקת פרקים בגוף הטקסט; פרקים ופסוקים בגליון,
+  /// ופרשות ועליות בגליון שמנגד. false — כנדפס (כותרות פרק ומספרי פסוק בטקסט).
+  final bool mikraTraditionalLayout;
   final bool defaultSidebarOpen;
   final bool defaultCommentaryOpen;
   final double sidebarWidth;
@@ -71,6 +75,10 @@ class SettingsState extends Equatable {
   final double commentaryPaneWidth;
   final String copyWithHeaders;
   final String copyHeaderFormat;
+
+  /// ציון המקור בתורה בהעתקה עם «שם וכותרת»: 'chapter' (פרק, כרגיל),
+  /// 'book_parasha_aliyah' או 'parasha_aliyah'.
+  final String torahCopyCitation;
   final String libraryViewMode;
   final bool libraryShowPreview;
 
@@ -176,6 +184,7 @@ class SettingsState extends Equatable {
     this.indexingResourceMode = IndexingResourceMode.automatic,
     this.indexPdfBooks = true,
     this.defaultContinuousReadingMode = false,
+    this.mikraTraditionalLayout = true,
     required this.defaultSidebarOpen,
     required this.defaultCommentaryOpen,
     required this.sidebarWidth,
@@ -184,6 +193,7 @@ class SettingsState extends Equatable {
     required this.commentaryPaneWidth,
     required this.copyWithHeaders,
     required this.copyHeaderFormat,
+    this.torahCopyCitation = 'chapter',
     required this.libraryViewMode,
     required this.libraryShowPreview,
     this.libraryShowPreviewShortWindow,
@@ -250,6 +260,7 @@ class SettingsState extends Equatable {
       showExternalBooks: false,
       indexUpdateMode: IndexUpdateMode.all,
       defaultContinuousReadingMode: false,
+      mikraTraditionalLayout: true,
       defaultSidebarOpen: false,
       defaultCommentaryOpen: false,
       sidebarWidth: 300,
@@ -258,6 +269,7 @@ class SettingsState extends Equatable {
       commentaryPaneWidth: 400,
       copyWithHeaders: 'none',
       copyHeaderFormat: 'same_line_after_brackets',
+      torahCopyCitation: 'chapter',
       libraryViewMode: 'grid',
       libraryShowPreview: true,
       searchShowPreview: true,
@@ -303,6 +315,7 @@ class SettingsState extends Equatable {
     bool? removeNikudFromTanach,
     bool? defaultRemovePunctuation,
     bool? defaultContinuousReadingMode,
+    bool? mikraTraditionalLayout,
     bool? defaultSidebarOpen,
     bool? defaultCommentaryOpen,
     double? sidebarWidth,
@@ -311,6 +324,7 @@ class SettingsState extends Equatable {
     double? commentaryPaneWidth,
     String? copyWithHeaders,
     String? copyHeaderFormat,
+    String? torahCopyCitation,
     String? libraryViewMode,
     bool? libraryShowPreview,
     bool? libraryShowPreviewShortWindow,
@@ -395,6 +409,8 @@ class SettingsState extends Equatable {
       indexPdfBooks: indexPdfBooks ?? this.indexPdfBooks,
       defaultContinuousReadingMode:
           defaultContinuousReadingMode ?? this.defaultContinuousReadingMode,
+      mikraTraditionalLayout:
+          mikraTraditionalLayout ?? this.mikraTraditionalLayout,
       defaultSidebarOpen: defaultSidebarOpen ?? this.defaultSidebarOpen,
       defaultCommentaryOpen:
           defaultCommentaryOpen ?? this.defaultCommentaryOpen,
@@ -404,6 +420,7 @@ class SettingsState extends Equatable {
       commentaryPaneWidth: commentaryPaneWidth ?? this.commentaryPaneWidth,
       copyWithHeaders: copyWithHeaders ?? this.copyWithHeaders,
       copyHeaderFormat: copyHeaderFormat ?? this.copyHeaderFormat,
+      torahCopyCitation: torahCopyCitation ?? this.torahCopyCitation,
       libraryViewMode: libraryViewMode ?? this.libraryViewMode,
       libraryShowPreview: libraryShowPreview ?? this.libraryShowPreview,
       libraryShowPreviewShortWindow:
@@ -502,6 +519,7 @@ class SettingsState extends Equatable {
     indexingResourceMode,
     indexPdfBooks,
     defaultContinuousReadingMode,
+    mikraTraditionalLayout,
     defaultSidebarOpen,
     defaultCommentaryOpen,
     sidebarWidth,
@@ -510,6 +528,7 @@ class SettingsState extends Equatable {
     commentaryPaneWidth,
     copyWithHeaders,
     copyHeaderFormat,
+    torahCopyCitation,
     libraryViewMode,
     libraryShowPreview,
     libraryShowPreviewShortWindow,

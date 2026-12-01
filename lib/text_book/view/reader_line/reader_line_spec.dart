@@ -13,7 +13,9 @@ import 'package:otzaria/plugins/services/plugin_highlight_reveal_service.dart';
 import 'package:otzaria/search/models/search_configuration.dart';
 import 'package:otzaria/search/utils/literal_search_pattern.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/utils/mikra_structure.dart';
 import 'package:otzaria/text_book/utils/reading_layout.dart';
+import 'package:otzaria/text_book/view/reader_line/reader_line_render.dart';
 import 'package:otzaria/text_book/view/widgets/continuous_reading_paragraph.dart';
 import 'package:otzaria/text_display/text_display_exports.dart';
 import 'package:otzaria/theme/app_fonts.dart';
@@ -115,13 +117,29 @@ String? readerInlineHeading(List<String>? headings) =>
 bool readerLineInParagraph(
   ReadingLayout layout,
   List<String> lines,
-  int line,
-) =>
+  int line, {
+  MikraStructure? mikra,
+}) =>
     layout.continuous &&
     line >= 0 &&
     line < lines.length &&
     layout.lineCountOf(layout.itemForLine(line)) > 1 &&
-    !isReaderBlockLine(lines[line]);
+    (mikra?.isHiddenLine(line) == true || !isReaderBlockLine(lines[line]));
+
+/// רוחבי הגליונות של ספר מקרא: פרק ופסוק (שמאל), פרשה ועלייה (ימין).
+const double kMikraGutterWidth = 48;
+
+/// השנה לבריאת העולם באותיות זהב: קטנה ומודגשת, בגוון הזהב של ערכת התצוגה.
+TextStyle mikraDorotStyle(TextStyle baseStyle, ColorScheme colorScheme) =>
+    baseStyle.copyWith(
+      fontSize: (baseStyle.fontSize ?? 18) * 0.56,
+      fontWeight: FontWeight.w700,
+      height: 1.2,
+      color: colorScheme.brightness == Brightness.dark
+          ? const Color(0xFFD9B45A)
+          : const Color(0xFFA8842C),
+    );
+const double kMikraDivisionWidth = 72;
 
 /// כותרות בלוק נשמרות בהעתקה רגילה; כותרות בתוך פסקה רציפה מטופלות בנפרד.
 List<String> readerSelectionBlockHeadings({
@@ -141,12 +159,14 @@ SelectionParagraphs? readerSelectionParagraphs({
   required int baseIndex,
   Map<int, List<String>> sectionHeadings = const {},
   bool Function(int line)? splitsAfter,
+  MikraStructure? mikra,
 }) {
   if (!layout.continuous) return null;
   // השחזור שואל על כל שורה כמה פעמים, ובדיקת הבלוק (RegExp) יקרה.
   final inParagraph = <int, bool>{};
   bool inParagraphAt(int line) =>
-      inParagraph[line] ??= readerLineInParagraph(layout, lines, line);
+      inParagraph[line] ??=
+          readerLineInParagraph(layout, lines, line, mikra: mikra);
   return (
     joinsNext: (windowLine) {
       final line = baseIndex + windowLine;
@@ -179,7 +199,11 @@ class ReaderLineContext {
     this.isMainText = true,
     this.sectionHeadings = const {},
     this.isRelated,
+    this.mikra,
   });
+
+  /// מבנה ספר המקרא (פרקים וגליון) כשהספר מוצג כמקרא; אחרת null.
+  final MikraStructure? mikra;
 
   final TextBookLoaded state;
   final List<String> lines;
@@ -205,7 +229,11 @@ class ReaderLineSpec {
     required this.settings,
     required this.marks,
     this.sectionHeadings,
+    this.forceInline = false,
   });
+
+  /// כותרת פרק במקרא: אינה בלוק ואינה שוברת פסקה (תוכנה עובר לגליון).
+  final bool forceInline;
 
   final int lineIndex;
 
@@ -218,7 +246,7 @@ class ReaderLineSpec {
   final ReaderLineMarks marks;
 
   /// נבדק רק בפריט של כמה שורות; בשורה בודדת אין לו משמעות.
-  bool get isBlock => isReaderBlockLine(sourceText);
+  bool get isBlock => !forceInline && isReaderBlockLine(sourceText);
   final List<String>? sectionHeadings;
 }
 
@@ -270,9 +298,16 @@ ReaderLineSpec buildReaderLineSpec(int lineIndex, ReaderLineContext ctx) {
     fontWeight: ctx.fontWeight,
     lineHeight: ctx.lineHeight,
   );
+  final mikra = ctx.mikra;
+  final hidden = mikra?.isHiddenLine(lineIndex) ?? false;
   return ReaderLineSpec(
     lineIndex: lineIndex,
-    html: ctx.lineHtml(lineIndex),
+    html: mikra == null
+        ? ctx.lineHtml(lineIndex)
+        : hidden
+        ? ''
+        : mikraDisplayHtml(ctx.lineHtml(lineIndex)),
+    forceInline: hidden,
     sourceText: raw,
     settings: settings,
     marks: readerLineMarks(
@@ -372,6 +407,17 @@ ContinuousReadingParagraphLine readerParagraphLine(
             : null),
     selected: spec.marks.isSelected,
     heading: readerInlineHeading(spec.sectionHeadings),
+    gutter: ctx.mikra?.gutterLabelAt(spec.lineIndex),
+    qere: switch (ctx.mikra?.qereAt(spec.lineIndex)) {
+      final List<MikraQere> q when q.isNotEmpty => q,
+      _ => null,
+    },
+    nekudot: switch (ctx.mikra?.nekudotAt(spec.lineIndex)) {
+      final List<MikraNekuda> n when n.isNotEmpty => n,
+      _ => null,
+    },
+    division: ctx.mikra?.divisionAt(spec.lineIndex),
+    dorot: ctx.mikra?.dorotAt(spec.lineIndex),
   );
 }
 
@@ -401,7 +447,7 @@ class ReaderParagraphRun extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final baseStyle = readerParagraphBaseStyle(lineContext, colorScheme);
     final hasSearch = specs.any((spec) => spec.settings.searchText.isNotEmpty);
-    return ListenableBuilder(
+    final paragraph = ListenableBuilder(
       listenable: Listenable.merge([
         // ערוץ לכל קטע: מאזין לרישום הגלובלי בכל פסקה הופך פירוק לריבועי (#3145).
         if (lineContext.isMainText)
@@ -431,6 +477,33 @@ class ReaderParagraphRun extends StatelessWidget {
         ),
         anchorActiveBackground: colorScheme.primaryContainer,
         headingColor: colorScheme.onSurfaceVariant,
+        gutterStyle: lineContext.mikra == null
+            ? null
+            : baseStyle.copyWith(
+                fontSize: (baseStyle.fontSize ?? 18) * 0.62,
+                height: 1.2,
+                color: colorScheme.onSurface.withValues(alpha: 0.4),
+              ),
+        // הקרי: מנוקד, כהה מציוני הפרק והפסוק.
+        qereStyle: lineContext.mikra == null
+            ? null
+            : baseStyle.copyWith(
+                fontSize: (baseStyle.fontSize ?? 18) * 0.7,
+                height: 1.15,
+                color: colorScheme.onSurface.withValues(alpha: 0.65),
+              ),
+        // פרשה ועלייה: גדולים וכהים יותר ממספורי הדפוסים.
+        divisionStyle: lineContext.mikra == null
+            ? null
+            : baseStyle.copyWith(
+                fontSize: (baseStyle.fontSize ?? 18) * 0.72,
+                height: 1.2,
+                color: colorScheme.onSurface.withValues(alpha: 0.75),
+              ),
+        // השנה לבריאת העולם: באותיות זהב.
+        dorotStyle: lineContext.mikra == null
+            ? null
+            : mikraDorotStyle(baseStyle, colorScheme),
         textAlign: specs.isEmpty || specs.first.settings.justifyText
             ? TextAlign.justify
             : TextAlign.right,
@@ -440,6 +513,20 @@ class ReaderParagraphRun extends StatelessWidget {
         onAnchorExit: onAnchorExit,
       ),
     );
+    // ספר מקרא: מקום בשני הצדדים לגליונות.
+    return lineContext.mikra == null
+        ? paragraph
+        : Padding(
+            // התחלה (ימין): הקרי, ובתורה גם פרשה ועלייה. סוף (שמאל): פרק ופסוק
+            // כבדפוסים, ומעבר להם — השנה לבריאת העולם.
+            padding: EdgeInsetsDirectional.only(
+              start: kMikraQereWidth,
+              end: lineContext.mikra!.hasDorot
+                  ? kMikraDorotFrom + kMikraDorotWidth
+                  : kMikraGutterWidth,
+            ),
+            child: paragraph,
+          );
   }
 }
 
