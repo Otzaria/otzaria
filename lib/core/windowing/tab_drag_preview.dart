@@ -4,13 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-/// גבולות ציור לכרטיסיות, לצילום תוכן הכרטיסיה הנגררת.
-/// כרטיסיה שאינה מותקנת משתמשת ב-[composeTabContentPlaceholder].
+/// גבולות הציור של הכרטיסיות בחלון אחד.
 class TabContentBoundaries {
-  TabContentBoundaries._();
-
-  static final TabContentBoundaries instance = TabContentBoundaries._();
-
   /// זהות מונעת מערך שוויון עתידי לאחד שתי כרטיסיות של אותו ספר.
   final Map<Object, GlobalKey> _keys = Map.identity();
 
@@ -29,6 +24,21 @@ class TabContentBoundaries {
 
   @visibleForTesting
   void debugClear() => _keys.clear();
+}
+
+/// גבול ציור לתוכן כרטיסייה.
+class TabContentBoundary extends RepaintBoundary {
+  const TabContentBoundary({super.key, super.child});
+
+  @override
+  RenderTabContentBoundary createRenderObject(BuildContext context) =>
+      RenderTabContentBoundary();
+}
+
+class RenderTabContentBoundary extends RenderRepaintBoundary {
+  /// שכבה שאינה מחוברת כבר אינה משתתפת בציור החלון.
+  bool get canCapture =>
+      attached && layer?.attached == true && !debugNeedsPaint;
 }
 
 /// רוחב התצוגה המוקטנת בגרירה **בתוך** החלון, ביחידות לוגיות.

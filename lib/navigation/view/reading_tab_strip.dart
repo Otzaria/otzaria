@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/core/windowing/external_tab_drag.dart';
@@ -180,7 +179,6 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
     super.initState();
     _geometry = _TabStripGeometry.fromWidths(widget.widths);
     _thumbnails.retainOnly(widget.tabs);
-    _queueSelectedThumbnail();
     _revealSelected(animate: false);
   }
 
@@ -272,14 +270,14 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
   }
 
   Future<ui.Image?> _captureThumbnail(Object tab) async {
-    final key = TabContentBoundaries.instance.maybeKeyFor(tab);
+    final boundaries = AppWindowKeys.of(context).tabContentBoundaries;
+    final key = boundaries.maybeKeyFor(tab);
     final boundary = key?.currentContext?.findRenderObject();
     if (key == null ||
-        boundary is! RenderRepaintBoundary ||
-        !boundary.attached ||
+        boundary is! RenderTabContentBoundary ||
+        !boundary.canCapture ||
         !boundary.hasSize ||
-        boundary.size.isEmpty ||
-        boundary.debugNeedsPaint) {
+        boundary.size.isEmpty) {
       return null;
     }
     final ratio =
@@ -288,11 +286,13 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
           kMiniPreviewMaxHeight / boundary.size.height,
         ) *
         math.min(MediaQuery.devicePixelRatioOf(context), 2);
-    final image = await captureBoundary(key, ratio);
-    if (image == null) return null;
+    final image = await boundary.toImage(pixelRatio: ratio);
     if (!mounted ||
-        !widget.tabs.any((current) => identical(current, tab)) ||
-        !identical(TabContentBoundaries.instance.maybeKeyFor(tab), key) ||
+        !identical(
+          AppWindowKeys.of(context).tabContentBoundaries,
+          boundaries,
+        ) ||
+        !identical(boundaries.maybeKeyFor(tab), key) ||
         !identical(key.currentContext?.findRenderObject(), boundary)) {
       image.dispose();
       return null;
@@ -305,29 +305,19 @@ class _ReadingTabStripState extends State<ReadingTabStrip> {
     unawaited(_thumbnails.refresh(tab).catchError((Object _) {}));
   }
 
-  void _queueSelectedThumbnail() {
-    final tab = _selectedTab(widget);
-    if (tab == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && identical(tab, _selectedTab(widget))) {
-        _refreshThumbnail(tab);
-      }
-    });
-  }
-
   @override
   void didUpdateWidget(covariant ReadingTabStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _thumbnails.retainOnly(widget.tabs);
+    if (!identical(widget.tabs, oldWidget.tabs)) {
+      _thumbnails.retainOnly(widget.tabs);
+    }
     if (!listEquals(_geometry.widths, widget.widths)) {
       _geometry = _TabStripGeometry.fromWidths(widget.widths);
     }
-    // סגירת הפעילה יכולה להשאיר את האינדקס ולהחליף את הכרטיסיה שבו.
-    if (widget.selectedIndex != oldWidget.selectedIndex ||
-        _selectedTab(widget) != _selectedTab(oldWidget)) {
-      final previous = _selectedTab(oldWidget);
-      if (previous != null) _refreshThumbnail(previous);
-      _queueSelectedThumbnail();
+    final previous = _selectedTab(oldWidget);
+    final selectionChanged = !identical(previous, _selectedTab(widget));
+    if (selectionChanged && previous != null) _refreshThumbnail(previous);
+    if (selectionChanged || widget.selectedIndex != oldWidget.selectedIndex) {
       _revealSelected(animate: true);
     }
   }
@@ -853,7 +843,8 @@ class _DraggableTabState extends State<_DraggableTab> {
   /// מצלם את הכרטיסיה הנגררת, או מצייר מוק אם אין לה גבול ציור זמין.
   /// אזור התוכן אינו מקור צילום: הוא מציג תמיד את הכרטיסיה הפעילה.
   Future<ui.Image?> _captureContent(double ratio) async {
-    final key = TabContentBoundaries.instance.maybeKeyFor(widget.tab);
+    final key = AppWindowKeys.of(context).tabContentBoundaries
+        .maybeKeyFor(widget.tab);
     final captured = key == null ? null : await captureBoundary(key, ratio);
     if (captured != null) return captured;
     if (!mounted) return null;
