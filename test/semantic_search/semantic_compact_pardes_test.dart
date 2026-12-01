@@ -232,7 +232,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(settings.modelChoice, SemanticModelChoice.pardesQa491);
         expect(
-          find.text('ממתין לנתוני פרדס; החיפוש הנוכחי ממשיך להשתמש במייבין.'),
+          find.text('ממתין לנתוני המודל שנבחר; החיפוש ממשיך במודל הקודם.'),
           findsOneWidget,
         );
         expect(backend.installRequests, isEmpty);

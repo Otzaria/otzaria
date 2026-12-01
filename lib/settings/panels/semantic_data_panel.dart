@@ -66,12 +66,11 @@ class _SemanticDataCard extends StatelessWidget {
               icon: FluentIcons.arrow_download_24_regular,
               title: context.settingsText('מצב הנתונים'),
               subtitle:
-                  state.modelChoice != state.activeModelChoice &&
+                  (state.modelChoice != state.activeModelChoice ||
+                          bloc.repository.isCatalogSwitchPending) &&
                       availability.phase == SemanticAvailabilityPhase.ready
                   ? context.settingsText(
-                      state.modelChoice == SemanticModelChoice.pardesQa491
-                          ? 'ממתין לנתוני פרדס; החיפוש הנוכחי ממשיך להשתמש במייבין.'
-                          : 'ממתין לנתוני מייבין; החיפוש הנוכחי ממשיך להשתמש בפרדס.',
+                      'ממתין לנתוני המודל שנבחר; החיפוש ממשיך במודל הקודם.',
                     )
                   : _statusText(context, availability),
               actions: _statusActions(
@@ -89,8 +88,14 @@ class _SemanticDataCard extends StatelessWidget {
                 options: [
                   SegmentOption(
                     value: SemanticModelChoice.meivin,
-                    label: context.settingsText('מייבין'),
-                    subtitle: context.settingsText('קל יותר, ברירת המחדל'),
+                    label:
+                        bloc.repository.preferredCatalogLabel ??
+                        context.settingsText('מייבין'),
+                    subtitle: context.settingsText(
+                      bloc.repository.preferredCatalogLabel == null
+                          ? 'קל יותר, ברירת המחדל'
+                          : 'המודל המומלץ; דורש נתוני חיפוש תואמים',
+                    ),
                   ),
                   SegmentOption(
                     value: SemanticModelChoice.pardesQa491,
@@ -135,7 +140,10 @@ class _SemanticDataCard extends StatelessWidget {
                   args: _nameArgs(context),
                 ),
                 subtitle: context.settingsText(
-                  state.activeModelChoice == SemanticModelChoice.pardesQa491
+                  bloc.repository.hasCatalogModelInstalled
+                      ? 'תנאי הרישיון והייחוס מצורפים לחבילת המודל'
+                      : state.activeModelChoice ==
+                            SemanticModelChoice.pardesQa491
                       ? 'רכיב החיפוש מופץ ברישיון AGPL-3.0'
                       : 'רכיב החיפוש מופץ ברישיון לשימוש אישי בלבד',
                 ),

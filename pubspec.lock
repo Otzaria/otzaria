@@ -1250,8 +1250,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "7820cd2e7fc83c52d86a788118b0b3fab8d1c56f"
-      resolved-ref: "7820cd2e7fc83c52d86a788118b0b3fab8d1c56f"
+      ref: ee0555d14522fdf836cfd0aed52368aea6f6955c
+      resolved-ref: ee0555d14522fdf836cfd0aed52368aea6f6955c
       url: "https://github.com/Otzaria/otzaria_search_engine"
     source: git
     version: "7.5.3"
