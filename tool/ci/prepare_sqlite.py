@@ -53,17 +53,23 @@ def host_target():
     return operating_system, architecture
 
 
-def prepare(root, tag, hashes, operating_system, architecture):
+def asset_names(operating_system, architecture):
     extension = {
-        "windows": "dll", "macos": "dylib", "linux": "so", "ios_sim": "dylib"
+        "windows": "dll", "macos": "dylib", "linux": "so",
+        "ios": "dylib", "ios_sim": "dylib", "android": "so",
     }[operating_system]
     prefix = "" if operating_system == "windows" else "lib"
-    filename = f"{prefix}sqlite3.{architecture}.{operating_system}.{extension}"
+    return (f"{prefix}sqlite3.{architecture}.{operating_system}.{extension}",
+            f"{prefix}sqlite3.{extension}")
+
+
+def prepare(root, tag, hashes, operating_system, architecture):
+    filename, library_name = asset_names(operating_system, architecture)
     expected = hashes[filename]
     directory = (
         root / ".dart_tool/hooks_runner/shared/sqlite3/build" / f"download-{expected[:8]}"
     )
-    target = directory / f"{prefix}sqlite3.{extension}"
+    target = directory / library_name
     if target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() == expected:
         if platform.system() != "Windows":
             target.chmod(0o644)
@@ -79,7 +85,7 @@ def prepare(root, tag, hashes, operating_system, architecture):
              f"https://github.com/simolus3/sqlite3.dart/releases/download/{tag}/{filename}",
              str(temporary)],
             check=True,
-            cwd=root,
+            cwd=ROOT,
         )
         if hashlib.sha256(temporary.read_bytes()).hexdigest() != expected:
             raise ValueError(f"SHA-256 mismatch for {filename}")
@@ -95,6 +101,14 @@ def prepare(root, tag, hashes, operating_system, architecture):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--project-root", type=Path, default=ROOT,
+        help="read the lockfile and warm the hook cache in this project",
+    )
+    parser.add_argument(
+        "--target", action="append", default=[], metavar="OS-ARCH",
+        help="also warm a locked target, e.g. android-x64 (repeatable)",
+    )
+    parser.add_argument(
         "--ios-simulator", action="store_true",
         help="also warm the iOS Simulator binary matching this macOS host",
     )
@@ -105,6 +119,12 @@ def main(argv=None):
     targets = [(operating_system, architecture)]
     if args.ios_simulator:
         targets.append(("ios_sim", architecture))
+    for target in args.target:
+        parts = target.split("-")
+        if len(parts) != 2 or not all(parts):
+            parser.error(f"invalid target {target!r}; expected OS-ARCH")
+        targets.append(tuple(parts))
+    targets = list(dict.fromkeys(targets))
 
     if "PUB_CACHE" in os.environ:
         pub_cache = Path(os.environ["PUB_CACHE"])
@@ -112,9 +132,17 @@ def main(argv=None):
         pub_cache = Path(os.environ["LOCALAPPDATA"]) / "Pub/Cache"
     else:
         pub_cache = Path.home() / ".pub-cache"
-    tag, hashes = package_metadata(ROOT, pub_cache)
+    project_root = args.project_root.resolve()
+    tag, hashes = package_metadata(project_root, pub_cache)
     for target_platform in targets:
-        target = prepare(ROOT, tag, hashes, *target_platform)
+        try:
+            filename, _ = asset_names(*target_platform)
+        except KeyError:
+            parser.error(f"unsupported target platform: {target_platform[0]}")
+        if filename not in hashes:
+            parser.error(f"{filename} is not published by the locked {tag} package")
+    for target_platform in targets:
+        target = prepare(project_root, tag, hashes, *target_platform)
         print(f"SQLite hook cache verified: {target}")
 
 

@@ -70,10 +70,12 @@ runs:
     # The package hook verifies this cache again before bundling the same binary.
     - name: Prepare verified SQLite native asset
       shell: bash
+      env:
+        SQLITE_HELPER: ${{ github.action_path }}/../../../tool/ci/prepare_sqlite.py
       run: |
         if [ "$RUNNER_OS" = Windows ]; then
           export OTZARIA_SQLITE_BASH="$(cygpath -w "$BASH")"
-          python tool/ci/prepare_sqlite.py
+          python "$SQLITE_HELPER"
         else
-          python3 tool/ci/prepare_sqlite.py
+          python3 "$SQLITE_HELPER"
         fi

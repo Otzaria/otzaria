@@ -141,7 +141,7 @@ jobs:
           if [ "$PROBE_PLATFORM" = ios ]; then
             python3 tool/ci/prepare_sqlite.py --ios-simulator
           else
-            python3 tool/ci/prepare_sqlite.py
+            python3 tool/ci/prepare_sqlite.py --target macos-arm64 --target macos-x64
           fi
 
       - name: Create only an owned iOS Simulator

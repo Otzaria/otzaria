@@ -29,6 +29,8 @@ on:
       - 'fonts/NotoSerifHebrew-VariableFont_wdth,wght.ttf'
       - 'pubspec.yaml'
       - 'pubspec.lock'
+      - 'tool/ci/prepare_sqlite.py'
+      - 'tool/release/download_release_asset.sh'
       - '.github/workflows/pdf_file_export.yml'
   workflow_dispatch:
 
@@ -82,6 +84,15 @@ jobs:
         run: git config --global core.longpaths true
       - name: Resolve the locked dependencies
         run: flutter pub get --enforce-lockfile
+      - name: Prepare verified SQLite native asset
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            export OTZARIA_SQLITE_BASH="$(cygpath -w "$BASH")"
+            python tool/ci/prepare_sqlite.py
+          else
+            python3 tool/ci/prepare_sqlite.py
+          fi
       - name: Record the actual Flutter SDK
         run: flutter --version --machine > pdf-file-export-flutter.json
       - name: Record the tested source and tree
