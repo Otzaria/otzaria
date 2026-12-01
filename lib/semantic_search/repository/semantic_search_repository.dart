@@ -31,6 +31,8 @@ import 'package:otzaria/semantic_search/models/semantic_vectors_release.dart';
 import 'package:otzaria/semantic_search/onnx_runtime_locator.dart';
 import 'package:otzaria/semantic_search/repository/semantic_data_ownership.dart';
 import 'package:otzaria/semantic_search/repository/semantic_download_client.dart';
+import 'package:otzaria/semantic_search/repository/semantic_catalog_store.dart';
+import 'package:otzaria/semantic_search/models/semantic_model_catalog.dart';
 import 'package:otzaria/semantic_search/repository/semantic_platform_support.dart';
 import 'package:otzaria/semantic_search/repository/semantic_release_locator.dart';
 import 'package:otzaria/semantic_search/repository/semantic_settings_store.dart';
@@ -93,8 +95,14 @@ class SemanticSearchRepository {
     Future<DiskSpaceInfo> Function(String path)? diskSpace,
     Map<SemanticQuantization, SemanticModelRelease?>? modelReleases,
     Future<String> Function()? indexStamp,
+    SemanticCatalogClient? catalogClient,
     this._busyRetryDelay = const Duration(minutes: 2),
-  }) : _indexStamp = indexStamp ?? _defaultIndexStamp,
+  }) : _catalogClient =
+           catalogClient ??
+           (backend == null && modelReleases == null && identityLoader == null
+               ? SemanticCatalogClient()
+               : null),
+       _indexStamp = indexStamp ?? _defaultIndexStamp,
        _backend = backend ?? createSemanticEngineBackend(),
        _consentFactory = consent ?? (() => SearchFeedbackService.instance),
        _settings = settings ?? const SettingsSemanticSettingsStore(),
@@ -156,14 +164,22 @@ class SemanticSearchRepository {
       : modelChoice;
 
   Map<SemanticQuantization, SemanticModelRelease?> _releasesForModel(
-    SemanticModelChoice choice,
-  ) {
+    SemanticModelChoice choice, {
+    bool requested = false,
+  }) {
     final overridden = _modelReleaseOverrides;
     if (overridden != null &&
         (overridden[SemanticQuantization.int8]?.family ==
                 SemanticVectorsFamily.pardesWindows) ==
             (choice == SemanticModelChoice.pardesQa491)) {
       return overridden;
+    }
+    final profile = requested ? _requestedCatalog : _activeCatalog;
+    if (choice == SemanticModelChoice.meivin && profile != null) {
+      return {
+        SemanticQuantization.int8: profile.release,
+        SemanticQuantization.fp32: null,
+      };
     }
     return choice == SemanticModelChoice.pardesQa491
         ? kPardesModelReleases
@@ -173,10 +189,21 @@ class SemanticSearchRepository {
   Map<SemanticQuantization, SemanticModelRelease?> get _modelReleases =>
       _releasesForModel(activeModelChoice);
   Map<SemanticQuantization, SemanticModelRelease?>
-  get _requestedModelReleases => _releasesForModel(modelChoice);
+  get _requestedModelReleases =>
+      _releasesForModel(modelChoice, requested: true);
 
-  Future<SemanticPaths> _paths({SemanticModelChoice? model}) async =>
-      (await _basePaths()).forModel(model ?? activeModelChoice);
+  Future<SemanticPaths> _paths({SemanticModelChoice? model}) async {
+    await _loadCatalog();
+    final choice = model ?? activeModelChoice;
+    final paths = (await _basePaths()).forModel(choice);
+    final profile = model != null ? _requestedCatalog : _activeCatalog;
+    if (choice != SemanticModelChoice.meivin || profile == null) return paths;
+    return paths.forCatalog(
+      folder: profile.folder,
+      graph: profile.release.graph.name,
+      license: profile.release.license.name,
+    );
+  }
 
   /// הבקשה נשמרת, אך המודל הקיים ממשיך לעבוד עד התקנת וקטורים תואמים.
   Future<void> setModelChoice(SemanticModelChoice value) async {
@@ -194,6 +221,69 @@ class SemanticSearchRepository {
       await _runJob(userInitiated: true);
     } else {
       await refresh();
+    }
+  }
+
+  final SemanticCatalogClient? _catalogClient;
+  SemanticCatalogStore? _catalog;
+  String? _catalogPath;
+  Future<void>? _catalogLoad;
+  SemanticCatalogProfile? get _requestedCatalog =>
+      modelChoice == SemanticModelChoice.meivin ? _catalog?.preferred : null;
+  SemanticCatalogProfile? get _activeCatalog => _vectors?.present == true
+      ? _catalog?.forFamily(_vectors?.modelFamilyId)
+      : _requestedCatalog;
+  String? get preferredCatalogLabel => _catalog?.preferred?.label;
+  bool get hasCatalogModelInstalled => _activeCatalog != null;
+  bool get isCatalogSwitchPending =>
+      _vectors?.present == true &&
+      _requestedCatalog != null &&
+      _vectors?.modelFamilyId != _requestedCatalog!.identity.familyId;
+  bool _catalogCheckScheduled = false;
+
+  Future<void> _loadCatalog() async {
+    if (_catalogClient == null) return;
+    final paths = await _basePaths();
+    final cache = p.join(
+      paths.databaseDirectory,
+      'semantic-model-catalog.json',
+    );
+    if (_catalogPath == cache && _catalogLoad != null) return _catalogLoad;
+    _catalogPath = cache;
+    final store = SemanticCatalogStore(File(cache), _catalogClient);
+    _catalog = store;
+    _catalogLoad = () async {
+      try {
+        await store.load();
+      } on FormatException catch (error, stack) {
+        _log('catalog cache', error, stack);
+      } on FileSystemException catch (error, stack) {
+        _log('catalog cache', error, stack);
+      }
+      if (store.profiles.isEmpty) return;
+      try {
+        _vectors = await _backend.vectorsInfo(paths.vectorsDirectory);
+      } on SemanticFailure catch (_) {
+        /* Existing corruption flow handles it. */
+      }
+    }();
+    return _catalogLoad;
+  }
+
+  Future<void> _refreshCatalog() async {
+    await _loadCatalog();
+    final store = _catalog;
+    if (store == null) return;
+    try {
+      await store.refresh();
+      if (store.preferred != null &&
+          store.current!.replaceLegacySelection &&
+          store.migrationRevision < store.current!.revision) {
+        await _settings.setModelChoice(SemanticModelChoice.meivin);
+        await store.markMigration();
+      }
+    } on Exception catch (error, stack) {
+      _log('catalog refresh', error, stack);
     }
   }
 
@@ -311,6 +401,14 @@ class SemanticSearchRepository {
     final consentGranted = _isConsentGranted();
     SemanticAvailability next;
     try {
+      await _loadCatalog();
+      try {
+        await _catalog?.load();
+      } on FormatException catch (error, stack) {
+        _log('catalog cache', error, stack);
+      } on FileSystemException catch (error, stack) {
+        _log('catalog cache', error, stack);
+      }
       next = await _compute(consentGranted);
     } catch (error, stackTrace) {
       _log('refresh', error, stackTrace);
@@ -321,6 +419,22 @@ class SemanticSearchRepository {
       );
     }
     _emit(next);
+    if (_catalogClient != null &&
+        !_catalogCheckScheduled &&
+        _job == null &&
+        consentGranted &&
+        _settings.dataEnabled &&
+        !_settings.downloadPaused &&
+        !_settings.isOfflineMode &&
+        !_moveInProgress &&
+        isSemanticRoutineUpdateDue(
+          frequency: _settings.updateFrequency,
+          lastUpdate: _settings.lastVectorsUpdate,
+          now: DateTime.now(),
+        )) {
+      _catalogCheckScheduled = true;
+      unawaited(_runJob(userInitiated: false));
+    }
     return next;
   }
 
@@ -448,6 +562,8 @@ class SemanticSearchRepository {
       for (final dir in [
         for (final choice in SemanticModelChoice.values)
           paths.forModel(choice).modelDirectory,
+        for (final profile in _catalog?.profiles ?? <SemanticCatalogProfile>[])
+          p.join(paths.databaseDirectory, profile.folder),
         ...vectorDirectories,
         ...paths.legacyModelDirectories,
       ]) {
@@ -797,6 +913,7 @@ class SemanticSearchRepository {
   // ── זמינות ──────────────────────────────────────────────────────────────
 
   Future<SemanticAvailability> _compute(bool consentGranted) async {
+    var installedDataUsable = false;
     SemanticAvailability of(
       SemanticAvailabilityPhase phase, {
       SemanticHiddenReason? hiddenReason,
@@ -811,6 +928,8 @@ class SemanticSearchRepository {
       unpublishedLibraryVersion: _unpublishedVersion,
       pausedByUser: _settings.downloadPaused,
       stagedDataFound: stagedDataFound,
+      installedDataUsable: installedDataUsable,
+      catalogRevision: _catalog?.current?.revision,
     );
 
     if (!_isPlatformSupported()) {
@@ -828,18 +947,15 @@ class SemanticSearchRepository {
     }
     if (!consentGranted) return of(SemanticAvailabilityPhase.consentRequired);
     final jobPhase = _jobPhase;
+    installedDataUsable =
+        jobPhase != SemanticAvailabilityPhase.installing &&
+        await _isInstalled();
     if (jobPhase != null) return of(jobPhase);
     final failure = _lastFailure;
     if (failure != null) {
       return of(SemanticAvailabilityPhase.failed, failure: failure);
     }
-    final installed = await _isInstalled();
-    // _isInstalled מגלה סט פגום ורושם אותו ככשל.
-    final found = _lastFailure;
-    if (found != null) {
-      return of(SemanticAvailabilityPhase.failed, failure: found);
-    }
-    if (installed) return of(SemanticAvailabilityPhase.ready);
+    if (installedDataUsable) return of(SemanticAvailabilityPhase.ready);
     if (_unpublishedVersion != null) {
       return of(SemanticAvailabilityPhase.vectorsNotPublished);
     }
@@ -915,7 +1031,7 @@ class SemanticSearchRepository {
     if (!availability.consentGranted) {
       throw const SemanticFailure(SemanticFailureKind.consentRequired);
     }
-    if (availability.phase != SemanticAvailabilityPhase.ready) {
+    if (!availability.isUsable) {
       throw SemanticFailure(
         availability.failure?.kind ?? SemanticFailureKind.notReady,
       );
@@ -1364,11 +1480,7 @@ class SemanticSearchRepository {
     if (_moveInProgress) return _skipOrThrow(SemanticFailureKind.libraryMoving);
     if ((await _safeStatus()).state == SemanticBackendState.notInBuild) return;
 
-    final paths = await _paths(model: modelChoice);
-    final modelIdentity = await _loadIdentity(
-      _requestedModelReleases[quantization]?.family ??
-          SemanticVectorsFamily.anchor,
-    );
+    var paths = await _paths(model: modelChoice);
     final version = await _libraryVersion();
     if (version == null) {
       throw const SemanticFailure(SemanticFailureKind.libraryVersionUnknown);
@@ -1398,6 +1510,14 @@ class SemanticSearchRepository {
           lastUpdate: _settings.lastVectorsUpdate,
           now: DateTime.now(),
         );
+    if (!offline && !routineUpdateBlocked) {
+      await _refreshCatalog();
+      paths = await _paths(model: modelChoice);
+    }
+    final modelIdentity = await _loadIdentity(
+      _requestedModelReleases[quantization]?.family ??
+          SemanticVectorsFamily.anchor,
+    );
     SemanticVectorsRelease? release;
     if (routineUpdateBlocked) {
       release = await _staged.stagedRelease(
@@ -1746,7 +1866,10 @@ class SemanticSearchRepository {
     SemanticPaths paths,
     SemanticQuantization quantization,
   ) async {
-    final release = _releasesForModel(paths.modelChoice)[quantization];
+    final profile = _catalog?.forFolder(p.basename(paths.modelDirectory));
+    final release = profile != null
+        ? profile.release
+        : _releasesForModel(paths.modelChoice)[quantization];
     if (release == null) {
       throw SemanticFailure(
         SemanticFailureKind.modelSourceNotConfigured,
@@ -1880,8 +2003,12 @@ class SemanticSearchRepository {
 
   // קישורים בתיקיית מודל נוכחית יכולים להפנות לקבצים בתיקייה הישנה.
   static Future<bool> _hasLinkedModelFiles(SemanticPaths paths) async {
-    for (final choice in SemanticModelChoice.values) {
-      final directory = Directory(paths.forModel(choice).modelDirectory);
+    for (final path in {
+      paths.modelDirectory,
+      for (final choice in SemanticModelChoice.values)
+        paths.forModel(choice).modelDirectory,
+    }) {
+      final directory = Directory(path);
       if (await FileSystemEntity.isLink(directory.path) ||
           (await directory.exists() &&
               await directory
@@ -2072,6 +2199,10 @@ class SemanticSearchRepository {
         consentGranted: true,
         progress: progress,
         unpublishedLibraryVersion: _unpublishedVersion,
+        installedDataUsable:
+            phase == SemanticAvailabilityPhase.downloading &&
+            _availability.isUsable,
+        catalogRevision: _catalog?.current?.revision,
       ),
     );
   }
@@ -2147,7 +2278,7 @@ class SemanticSearchRepository {
   Future<SemanticModelIdentity> _loadIdentity(
     SemanticVectorsFamily family,
   ) async => _identities[family] ??= SemanticModelIdentity.parse(
-    await _identityLoader(family),
+    family.identityJson ?? await _identityLoader(family),
   );
 
   Future<bool> _hasCurrentModel(SemanticVectorsSummary? vectors) async =>
@@ -2196,6 +2327,8 @@ class SemanticSearchRepository {
     if (vectors == null || vectors.identityDigest.isEmpty) {
       return SemanticVectorsFamily.anchor;
     }
+    final catalogProfile = _catalog?.forFamily(vectors.modelFamilyId);
+    if (catalogProfile != null) return catalogProfile.family;
     final selectedFamily = _modelReleases[quantization]?.family;
     if (selectedFamily != null &&
         vectors.modelFamilyId ==
