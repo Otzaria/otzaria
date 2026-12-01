@@ -445,15 +445,24 @@ Future<List<Map<String, Object?>>> scanExternalFolderForTest(
   String dbPath, {
   String? conversionCachePath,
 }) async {
-  await QueryLoader.initialize();
-  final input = (
-    folderPath: folderPath,
-    folderName: folderName,
-    dbPath: dbPath,
-    cachePath: conversionCachePath,
-    queries: QueryLoader.cacheSnapshot,
-  );
-  final result = await Isolate.run(() => _scanExternalFolderWithCache(input));
+  final List<_DiscoveredBook> result;
+  if (conversionCachePath == null) {
+    result = await _scanExternalFolderInIsolate((
+      folderPath,
+      folderName,
+      dbPath,
+    ));
+  } else {
+    await QueryLoader.initialize();
+    final input = (
+      folderPath: folderPath,
+      folderName: folderName,
+      dbPath: dbPath,
+      cachePath: conversionCachePath,
+      queries: QueryLoader.cacheSnapshot,
+    );
+    result = await Isolate.run(() => _scanExternalFolderWithCache(input));
+  }
   return result
       .map((b) => {'path': b.book.filePath, 'existingBookId': b.existingBookId})
       .toList();

@@ -46,7 +46,30 @@ void main() {
   test('fixture bytes are reproducible', () {
     final first = createInstalledPdfFixture();
     expect(first, createInstalledPdfFixture());
+    expect(first, createInstalledPdfFixture(pageCount: 4));
+    expect(() => createInstalledPdfFixture(pageCount: 0), throwsArgumentError);
   });
+
+  test(
+    'extended fixture cycles page dimensions and preserves page tokens',
+    () async {
+      final document = await PdfDocument.openData(
+        createInstalledPdfFixture(pageCount: 6),
+      );
+      addTearDown(document.dispose);
+      expect(document.pages, hasLength(6));
+      for (var i = 0; i < document.pages.length; i++) {
+        final page = document.pages[i];
+        final size = installedPdfPageSizes[i % installedPdfPageSizes.length];
+        expect(page.width, size.width);
+        expect(page.height, size.height);
+        expect(
+          (await page.loadText())!.fullText,
+          contains(installedPdfPageToken(i + 1)),
+        );
+      }
+    },
+  );
 
   testWidgets('target readiness waits for the navigated viewport to paint', (
     tester,

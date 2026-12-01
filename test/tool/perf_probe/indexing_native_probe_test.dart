@@ -31,6 +31,10 @@ void main() {
   test(
     'isolated native indexing measurement',
     () async {
+      final pdfPageCount = int.parse(
+        Platform.environment['OTZARIA_INDEXING_PROBE_PDF_PAGES'] ?? '4',
+      );
+      expect(pdfPageCount, greaterThan(0));
       expect(await tryInitSearchEngine(), true, reason: searchEngineSkipReason);
       final loadedEngine = File(searchEngineLoadedLibraryPath!);
       final loadedEngineDigest = sha256
@@ -97,7 +101,7 @@ void main() {
             ArchiveFile('word/document.xml', xml.length, xml)..lastModTime = 0,
           );
           final bytes = pdf
-              ? createInstalledPdfFixture()
+              ? createInstalledPdfFixture(pageCount: pdfPageCount)
               : kind == 'docx'
               ? ZipEncoder().encode(archive)
               : utf8.encode(texts.join('\n'));
@@ -149,16 +153,18 @@ void main() {
           watch.stop();
           expect(result.isClean, true, reason: '${result.failures}');
           expect(result.indexedBooks, 8);
+          final segmentCount = await engine.getSegmentCount();
+          expect(segmentCount, greaterThan(0));
+          final expected = pdf ? 8 * pdfPageCount : 8000;
           final hits = await engine.searchExact(
             query: pdf ? installedPdfQuery : 'benchmarktoken',
             facets: const [],
-            limit: 10000,
+            limit: expected,
             offset: 0,
             order: ResultsOrder.catalogue,
             matchNikud: false,
             matchTaamim: false,
           );
-          final expected = pdf ? 32 : 8000;
           expect(hits, hasLength(expected));
           final keysToTitles = {
             for (final book in books)
@@ -204,6 +210,7 @@ void main() {
             'elapsedUs': watch.elapsedMicroseconds,
             'documentsMatched': hits.length,
             'books': result.indexedBooks,
+            'segmentCount': segmentCount,
             'textFingerprints': {
               for (final stamp in stamps) stamp.first: stamp.last,
             },
@@ -225,6 +232,7 @@ void main() {
       await File(output!).writeAsString(
         jsonEncode({
           'schemaVersion': 2,
+          'pdfPageCount': pdfPageCount,
           'buildMode': 'flutter-test-debug/native-build-hook',
           'os': Platform.operatingSystem,
           'dartVersion': Platform.version,
