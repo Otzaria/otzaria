@@ -258,6 +258,46 @@ void main() {
     expect(await scan, containsPair('completed', true));
   });
 
+  test('דף חדש יכול לקודד כשהאצווה שבוטלה עדיין מתנקזת', () async {
+    final plugin = bridge();
+    final oldGate = Completer<void>();
+    final newGate = Completer<void>();
+    addTearDown(() {
+      if (!oldGate.isCompleted) oldGate.complete();
+      if (!newGate.isCompleted) newGate.complete();
+    });
+    backend.embedGate = oldGate;
+    final oldResult = expectLater(
+      embed(plugin),
+      _rpcError('error.unavailable'),
+    );
+    await waitFor(() => backend.embedRequests.length == 1);
+
+    plugin.release();
+    plugin.release();
+    await oldResult;
+    backend.embedGate = newGate;
+    final newResult = expectLater(
+      embed(plugin),
+      completion(containsPair('as', 'query')),
+    );
+    await Future.any<void>([
+      waitFor(() => backend.embedRequests.length == 2),
+      newResult,
+    ]);
+
+    oldGate.complete();
+    await pumpEventQueue();
+    await expectLater(
+      nearest(plugin, _streamId(1)),
+      _rpcError('error.preempted'),
+    );
+    newGate.complete();
+    await newResult;
+    expect(backend.embedHandles.last.isCancelled, isFalse);
+    expect((await nearest(plugin, _streamId(2)) as Map)['completed'], isTrue);
+  });
+
   for (final reason in ['page', 'permission', 'consent', 'library']) {
     test('embed אינו מחזיר אצווה אחרי ביטול $reason', () async {
       final plugin = bridge();
@@ -293,7 +333,7 @@ void main() {
     });
   }
 
-  test('embed דוחה תשובה שהושלמה אחרי החלפת session של המודל', () async {
+  test('החלפת מודל מבטלת את האצווה לפני שהמקודד חוזר', () async {
     repository = buildRepository(
       root: root,
       backend: backend,
@@ -304,6 +344,9 @@ void main() {
       },
     );
     backend.embedGate = Completer<void>();
+    addTearDown(() {
+      if (!backend.embedGate!.isCompleted) backend.embedGate!.complete();
+    });
     final pending = expectLater(
       embed(bridge()),
       _rpcError('error.unavailable'),
@@ -313,9 +356,10 @@ void main() {
     await repository.setQuantization(SemanticQuantization.fp32);
     expect(repository.quantization, SemanticQuantization.fp32);
     expect(backend.calls, contains('disable'));
-    backend.embedGate!.complete();
-    await pending;
     expect(backend.embedHandles.single.isCancelled, isTrue);
+    await pending;
+    backend.embedGate!.complete();
+    await pumpEventQueue();
   });
 
   test('embed דוחה session שהוחלף בזמן בדיקת פתיחה חוזרת', () async {
