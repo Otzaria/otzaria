@@ -44,6 +44,32 @@ void main() {
       expect(_strip('n = a / 2 // half'), 'n = a / 2 ');
     });
 
+    test('division after `]` or `++` keeps the following code', () {
+      const minified = 'n=e[t]/2,Otzaria.call("fs.read"),u="a/b"';
+      expect(_strip(minified), minified);
+      const code = "z = f[0] / 2; Otzaria.call('a.b'); u = \"a/b\"";
+      expect(_strip(code), code);
+      const increment = "i++ / 2; Otzaria.call('a.b'); u = 'a/b'";
+      expect(_strip(increment), increment);
+    });
+
+    test('HTML: gershayim in text do not hide a commented script', () {
+      const page =
+          "<p>רמב\"ם</p>\n<!-- <script>Otzaria.call('a.b')</script> -->\n<p>\"</p>";
+      expect(
+        PluginExtendedValidator.stripCommentsForScan(page, html: true),
+        isNot(contains('Otzaria')),
+      );
+    });
+
+    test('repeated failing regex starts are not quadratic', () {
+      final code = '(/[' * 200000;
+      final stopwatch = Stopwatch()..start();
+      _strip(code);
+      stopwatch.stop();
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
     test('a regex does not span lines', () {
       const code = 'x = /a\nb/';
       expect(_strip(code), code);
