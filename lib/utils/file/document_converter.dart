@@ -291,10 +291,11 @@ Future<String> _readPlainTextFile(File file) async {
 Future<String> _readPlainTextFileOnce(File file) async {
   _assertNotBinaryContainer(await _readFileHead(file, 8), file.path);
   final path = file.path;
-  // קריאה סינכרונית ב-isolate עוצרת את ה-GC של ה-UI עד סוף הגישה לדיסק (#6137),
-  // ולכן קוראים כאן ומעבירים ל-isolate רק את הפענוח.
-  final bytes = await file.readAsBytes();
-  final result = await Isolate.run(() => decodeTextBytesSmartDetailed(bytes));
+  // קריאה אסינכרונית ב-worker מאפשרת safepoint בלי להעתיק את הקובץ מה-UI (#6137).
+  final result = await Isolate.run(() async {
+    final bytes = await File(path).readAsBytes();
+    return decodeTextBytesSmartDetailed(bytes);
+  });
   return _textOf(result, path);
 }
 
