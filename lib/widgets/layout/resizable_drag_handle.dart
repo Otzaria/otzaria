@@ -184,7 +184,9 @@ class _ResizableDragHandleState extends State<ResizableDragHandle> {
       child: Focus(
         focusNode: _focusNode,
         canRequestFocus: isEnabled,
-        skipTraversal: !isEnabled,
+        // מחוץ לסדר ה-Tab: ידית גבוהה כל הגובה משבשת את סדר הקריאה של השורות
+        // והקישורים שבתוכן. הפוקוס מגיע אליה רק בקוד או מקורא מסך.
+        skipTraversal: true,
         // רכיב Semantics הפנימי מגדיר את המחוון.
         includeSemantics: false,
         onFocusChange: (value) => setState(() => _isFocused = value),

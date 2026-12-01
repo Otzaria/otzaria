@@ -484,8 +484,19 @@ void main() {
         final state = tester.state<_HarnessState>(find.byType(_Harness));
         expect(state.width, 300);
 
-        // הידית היא הרכיב היחיד שאפשר למקד.
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        // הידית מחוץ לסדר ה-Tab (כדי לא לשבש את סדר הקריאה של התוכן), ולכן
+        // ממקדים אותה ישירות.
+        tester
+            .widget<Focus>(
+              find
+                  .descendant(
+                    of: find.byType(ResizableDragHandle),
+                    matching: find.byType(Focus),
+                  )
+                  .first,
+            )
+            .focusNode!
+            .requestFocus();
         await tester.pump();
 
         // החלונית בימין: הזזת הידית שמאלה מרחיבה אותה.
@@ -537,7 +548,17 @@ void main() {
         await tester.pumpWidget(_Harness(width: 1100, paneWidth: 550));
         await tester.pumpAndSettle();
         final state = tester.state<_HarnessState>(find.byType(_Harness));
-        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        tester
+            .widget<Focus>(
+              find
+                  .descendant(
+                    of: find.byType(ResizableDragHandle),
+                    matching: find.byType(Focus),
+                  )
+                  .first,
+            )
+            .focusNode!
+            .requestFocus();
         await tester.pump();
         for (var i = 0; i < 3; i++) {
           await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
