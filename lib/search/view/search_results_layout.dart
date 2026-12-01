@@ -9,6 +9,7 @@ import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/theme/app_density.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_tokens.dart';
+import 'package:otzaria/theme/layout_tokens.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/navigation/app_top_bar.dart';
 import 'package:otzaria/widgets/navigation/nav_panel_search.dart';
@@ -132,7 +133,12 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
         final collapseMenus =
             constraints.maxWidth - widget.additionalToolbarWidth <
             _kMenusCollapseWidth;
-        if (isNarrow) return _buildForSmallScreens(collapseMenus);
+        if (isNarrow) {
+          return _buildForSmallScreens(
+            collapseMenus,
+            separateActions: constraints.maxWidth < LayoutBreakpoints.compact,
+          );
+        }
         return _buildForWideScreens(collapseMenus);
       },
     );
@@ -143,14 +149,20 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
   BoxDecoration _resultsDecoration(BuildContext context) =>
       BoxDecoration(color: AppSurfaces.panelBackground(context));
 
-  Widget _buildForSmallScreens(bool collapseMenus) {
+  Widget _buildForSmallScreens(
+    bool collapseMenus, {
+    required bool separateActions,
+  }) {
     return Container(
       clipBehavior: Clip.hardEdge,
       decoration: const BoxDecoration(),
       child: Column(
         children: [
           ?widget.header,
-          _buildSearchTopBar(collapseMenus: collapseMenus),
+          _buildSearchTopBar(
+            collapseMenus: collapseMenus,
+            separateActions: separateActions,
+          ),
           ...widget.banners,
           Expanded(
             child: Stack(
@@ -276,8 +288,14 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
   Widget _buildSearchTopBar({
     required bool collapseMenus,
     bool isWideLayout = false,
+    bool separateActions = false,
   }) {
     final hasQuery = widget.hasQuery;
+    final actions = hasQuery
+        ? widget.extraTrailingItems?.call(collapseMenus) ??
+              const <AppTopBarItem>[]
+        : const <AppTopBarItem>[];
+    final spacing = AppTopBar.itemSpacing(AppDensity.of(context).isCompact);
     return AppTopBar(
       minCenterWidth: ReaderNavCenter.minTitleWidth,
       leadingItems: [
@@ -308,9 +326,26 @@ class _SearchResultsLayoutState extends State<SearchResultsLayout> {
                   dividerBefore: true,
                   widget: _buildPreviewToggleButton(),
                 ),
-              ...?widget.extraTrailingItems?.call(collapseMenus),
+              if (!separateActions) ...actions,
             ]
           : const [],
+      // השורה הנפרדת מייתרת את המפריד מן המונים; Wrap מקצה רוחב לפקדים
+      // בלי Flexible, ששייך רק לשורה הראשית.
+      secondaryRow: separateActions && actions.isNotEmpty
+          ? Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppTopBar.horizontalPadding(
+                  AppDensity.of(context).isCompact,
+                ),
+              ),
+              child: Wrap(
+                spacing: spacing,
+                runSpacing: spacing,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [for (final action in actions) action.widget],
+              ),
+            )
+          : null,
     );
   }
 

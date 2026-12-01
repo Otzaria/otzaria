@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:otzaria/indexing/bloc/indexing_bloc.dart';
 import 'package:otzaria/indexing/bloc/indexing_event.dart';
 import 'package:otzaria/indexing/bloc/indexing_state.dart';
@@ -35,6 +36,8 @@ import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/searching_tab.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/theme/app_density.dart';
+import 'package:otzaria/theme/app_seed_colors.dart';
+import 'package:otzaria/theme/app_theme_data.dart';
 import 'package:otzaria/widgets/controls/bar_button.dart';
 import 'package:otzaria/widgets/controls/action_buttons.dart';
 import 'package:otzaria/widgets/misc/app_dropdown_field.dart';
@@ -137,6 +140,7 @@ Future<void> main() async {
     bool externalProvider = true,
     LibraryState libraryState = const LibraryState(),
     bool showFacetPane = false,
+    bool? compactMenuMode,
   }) async {
     final searchBloc = _SearchBloc(state);
     final settingsBloc = _MockSettingsBloc();
@@ -160,7 +164,12 @@ Future<void> main() async {
     whenListen(
       settingsBloc,
       const Stream<SettingsState>.empty(),
-      initialState: SettingsState.initial(),
+      initialState: compactMenuMode == null
+          ? SettingsState.initial()
+          : SettingsState.initial().copyWith(
+              compactMenuMode: compactMenuMode,
+              compactMenuModeIsSet: true,
+            ),
     );
     whenListen(
       tabsBloc,
@@ -202,6 +211,26 @@ Future<void> main() async {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: compactMenuMode == null
+            ? null
+            : AppThemeData.light(
+                AppThemeData.createColorScheme(
+                  AppSeedColors.defaultLight,
+                  Brightness.light,
+                ),
+                compactMenuMode: compactMenuMode,
+              ).copyWith(platform: TargetPlatform.android),
+        builder: compactMenuMode == null
+            ? null
+            : (context, child) => Directionality(
+                textDirection: TextDirection.rtl,
+                child: MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: const TextScaler.linear(1.3),
+                  ),
+                  child: child!,
+                ),
+              ),
         home: MultiBlocProvider(
           providers: [
             BlocProvider<SearchBloc>.value(value: searchBloc),
@@ -447,6 +476,72 @@ Future<void> main() async {
     expect(find.text('תוצאות מהיברובוקס מאוחרות'), findsOneWidget);
     _expectNotesAndQueryFit(tester);
   });
+
+  for (final width in [320.0, 360.0]) {
+    for (final compact in [false, true]) {
+      testWidgets(
+        'סרגל מגע $width קומפקטי=$compact שומר את כל הפעולות RTL1.3',
+        (
+          tester,
+        ) async {
+          final registry = PluginSearchDialogRegistry.instance;
+          addTearDown(() => registry.removeAll('topbar.narrow'));
+          registry.registerPayload('topbar.narrow', {
+            'id': 'continue',
+            'type': 'checkbox',
+            'title': 'המשך',
+            'openPluginOnSubmit': true,
+            'resultsAction': 'המשך בתוסף',
+          });
+          await pumpSearch(tester, width: width, compactMenuMode: compact);
+          await tester.pump(const Duration(milliseconds: 300));
+          _expectNotesAndQueryFit(tester);
+          final notes = find.byKey(
+            const ValueKey('personal-notes-search-toggle'),
+          );
+          final query = find.byType(OtzariaSearchDisplayBar);
+          final controls = [
+            find.byType(OrderOfResults),
+            find.byType(GroupingOfResults),
+            notes,
+            find.byType(ExternalResultsPositionControl),
+            _barButton,
+          ];
+          final bounds = tester.getRect(find.byType(SearchResultsLayout));
+          for (final control in controls) {
+            expect(control.hitTestable(), findsOneWidget);
+            final rect = tester.getRect(control);
+            expect(rect.left, greaterThanOrEqualTo(bounds.left));
+            expect(rect.right, lessThanOrEqualTo(bounds.right));
+            expect(rect.overlaps(tester.getRect(query)), isFalse);
+            for (final other in controls.where((other) => other != control)) {
+              expect(rect.overlaps(tester.getRect(other)), isFalse);
+            }
+          }
+          expect(tester.getSize(notes).height, greaterThanOrEqualTo(48));
+          final settings = tester.element(notes).read<SettingsBloc>();
+          await tester.tap(
+            find.descendant(of: notes, matching: find.byType(IconButton)),
+          );
+          verify(
+            () => settings.add(const UpdateShowPersonalNotesInSearch(false)),
+          ).called(1);
+          expect(find.text('תוצאות מהיברובוקס קודמות'), findsNothing);
+          await tester.tap(find.byType(ExternalResultsPositionControl));
+          await tester.pumpAndSettle();
+          expect(
+            find.text('תוצאות מהיברובוקס קודמות').hitTestable(),
+            findsOneWidget,
+          );
+          await tester.tap(find.text('תוצאות מהיברובוקס קודמות'));
+          await tester.pumpAndSettle();
+          verify(() => settings.add(const UpdateExternalResultsFirst(true)))
+              .called(1);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
 
   testWidgets('הסרגל המכווץ שומר על הפקד החיצוני במצב קומפקטי', (tester) async {
     if (!engineReady) {
