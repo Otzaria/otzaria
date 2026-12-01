@@ -164,12 +164,23 @@ class EmptyLibraryBloc extends Bloc<EmptyLibraryEvent, EmptyLibraryState> {
   /// תיקיית קבצי ההורדה של ההורדה האחרונה (ראה [libraryDownloadDir]).
   String _downloadDir = '';
 
-  Future<String> _downloadDirFor(String libraryPath) => libraryDownloadDir(
-    libraryPath,
-    systemTemp: Directory.systemTemp.path,
-    isAndroid: Platform.isAndroid,
-    volumeOf: (dirPath) async => (await _diskSpaceProvider(dirPath)).volumeId,
-  );
+  Future<String> _downloadDirFor(String libraryPath) async {
+    final temp = Directory.systemTemp.path;
+    final dir = await libraryDownloadDir(
+      libraryPath,
+      systemTemp: temp,
+      isAndroid: Platform.isAndroid,
+      volumeOf: (dirPath) async => (await _diskSpaceProvider(dirPath)).volumeId,
+    );
+    if (Platform.isAndroid || dir == temp) return dir;
+    // במחשב אפשר לבחור ספרייה שתיקיית האב שלה חסומה לכתיבה (למשל שורש שיתוף רשת).
+    try {
+      await Directory(dir).create(recursive: true);
+      return dir;
+    } on FileSystemException {
+      return temp;
+    }
+  }
 
   String _downloadPathOf(_DownloadAsset asset) =>
       path.join(_downloadDir, asset.tempFileName);
