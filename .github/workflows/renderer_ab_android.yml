@@ -68,7 +68,7 @@ jobs:
             label=A-impeller
             [ "$renderer" != skia ] || label=B-skia
             python3 tool/pdf_export_android/run_apk_build.py --log "build/renderer-ab/$label-build.log" -- \
-              flutter build apk --release --flavor direct --target-platform android-arm64 --no-pub \
+              flutter build apk --release --flavor direct --target-platform android-arm64 \
               "--dart-define=OTZARIA_BUILD_COMMIT=$(git rev-parse --short=12 HEAD)"
             cp build/app/outputs/flutter-apk/app-direct-release.apk "build/renderer-ab/otzaria-5565-$label.apk"
           done
