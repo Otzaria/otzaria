@@ -99,6 +99,7 @@ class ClassificationTest(unittest.TestCase):
             "Otzaria-Download-Assistant-linux-arm64.tar.gz": ("linux", "arm64", "download-assistant", "none"),
             "otzaria-update-linux-x64-1_1-to-2_2.zip": ("linux", "x64", "update-package", "none"),
             "otzaria-dart-symbols-windows-x64.debug": ("windows", "x64", "symbols", "none"),
+            "otzaria-dart-symbols-android-arm.debug": ("android", "arm", "symbols", "none"),
         }
         for name, expected in cases.items():
             info = A.classify(name)

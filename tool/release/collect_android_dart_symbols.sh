@@ -15,7 +15,10 @@ case "$package" in
   *) lib_dir=lib ;;
 esac
 
-build_id() { readelf -n "$1" | awk '/Build ID:/ { print $3; exit }'; }
+readelf=readelf
+ndk_readelf="${ANDROID_NDK_ROOT:-${ANDROID_NDK_HOME:-}}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+command -v readelf >/dev/null || [ ! -x "$ndk_readelf" ] || readelf=$ndk_readelf
+build_id() { "$readelf" -n "$1" | awk '/Build ID:/ { print $3; exit }'; }
 
 mkdir -p "$out"
 work=$(mktemp -d)
@@ -25,7 +28,10 @@ collected=0
 for pair in armeabi-v7a:arm arm64-v8a:arm64 x86_64:x64; do
   abi=${pair%%:*}
   arch=${pair#*:}
-  unzip -p "$package" "$lib_dir/$abi/libapp.so" >"$work/libapp.so" 2>/dev/null || continue
+  if ! unzip -p "$package" "$lib_dir/$abi/libapp.so" >"$work/libapp.so" 2>/dev/null; then
+    echo "$abi: no libapp.so in $package"
+    continue
+  fi
   # gen_snapshot leaves app.so unstripped on Android and AGP strips only the packaged copy,
   # so app.so still has the symbol table and DWARF.
   snapshot="$intermediates/$abi/app.so"
