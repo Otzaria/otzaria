@@ -1919,5 +1919,9 @@
   "נבחרו {count} תוספים": "{count} plugins selected",
   "אין תוספים לבחירה": "No plugins to choose from",
   "בקבוצה: {name}": "In group: {name}",
-  "מוסתר מלוח הכלים": "Hidden from the tools panel"
+  "מוסתר מלוח הכלים": "Hidden from the tools panel",
+  "מיקום נתוני החיפוש": "Search data location",
+  "לא ניתן לטעון את המיקום": "Could not load the location",
+  "תיקיית מודל החיפוש": "Search model folder",
+  "תיקיית נתוני החיפוש": "Search data folder"
 }

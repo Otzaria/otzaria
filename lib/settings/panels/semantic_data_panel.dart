@@ -1,19 +1,28 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:otzaria/core/messages/common_messages.dart';
 import 'package:otzaria/core/messages/semantic_search_messages.dart';
+import 'package:otzaria/core/ui_snack.dart';
 import 'package:otzaria/search_feedback/semantic_search_strings.dart';
 import 'package:otzaria/semantic_search/bloc/semantic_search_bloc.dart';
 import 'package:otzaria/semantic_search/models/semantic_availability.dart';
 import 'package:otzaria/semantic_search/models/semantic_failure.dart';
 import 'package:otzaria/semantic_search/models/semantic_model_identity.dart';
+import 'package:otzaria/semantic_search/models/semantic_paths.dart';
 import 'package:otzaria/semantic_search/models/semantic_update_frequency.dart';
 import 'package:otzaria/semantic_search/repository/semantic_search_repository.dart';
 import 'package:otzaria/semantic_search/view/semantic_progress_text.dart';
 import 'package:otzaria/semantic_search/repository/semantic_platform_support.dart';
+import 'package:otzaria/settings/engine/app_settings_store.dart';
+import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/settings/widgets/settings_widgets_exports.dart';
 import 'package:otzaria/theme/theme_exports.dart';
+import 'package:otzaria/utils/file/open_in_file_manager.dart';
 import 'package:otzaria/widgets/misc/app_selection_area.dart';
 import 'package:otzaria/widgets/widgets_exports.dart';
 import 'package:otzaria/widgets/feedback/app_scrollbar.dart';
@@ -21,11 +30,19 @@ import 'package:otzaria/widgets/feedback/app_scrollbar.dart';
 /// כרטיס נתוני החיפוש הסמנטי: מצב ההורדה, בחירת המודל ומחיקת הנתונים.
 /// מוסתר כשהפלטפורמה או המנוע אינם תומכים בחיפוש סמנטי.
 class SemanticDataPanel extends StatelessWidget {
-  const SemanticDataPanel({super.key, this.repository, this.platformSupported});
+  const SemanticDataPanel({
+    super.key,
+    this.repository,
+    this.platformSupported,
+    this.openFolder = openInFileManager,
+  });
 
   /// ברירת המחדל: [SemanticSearchRepository.instance].
   final SemanticSearchRepository? repository;
   final bool? platformSupported;
+
+  /// פתיחת תיקייה במנהל הקבצים של מערכת ההפעלה.
+  final Future<void> Function(String path) openFolder;
 
   @override
   Widget build(BuildContext context) {
@@ -36,13 +53,15 @@ class SemanticDataPanel extends StatelessWidget {
       create: (_) => SemanticSearchBloc(
         repository: repository ?? SemanticSearchRepository.instance,
       )..add(const SemanticSearchStarted()),
-      child: const _SemanticDataCard(),
+      child: _SemanticDataCard(openFolder: openFolder),
     );
   }
 }
 
 class _SemanticDataCard extends StatelessWidget {
-  const _SemanticDataCard();
+  const _SemanticDataCard({required this.openFolder});
+
+  final Future<void> Function(String path) openFolder;
 
   @override
   Widget build(BuildContext context) {
@@ -148,6 +167,11 @@ class _SemanticDataCard extends StatelessWidget {
                 ],
               ),
             _UpdateFrequencyTile(bloc: bloc),
+            _SemanticDataFolders(
+              repository: bloc.repository,
+              activeModelChoice: state.activeModelChoice,
+              openFolder: openFolder,
+            ),
             SettingsActionTile.text(
               icon: FluentIcons.delete_24_regular,
               title: context.settingsText(
@@ -317,6 +341,140 @@ class _SemanticDataCard extends StatelessWidget {
     );
     if (confirmed == true) bloc.add(const SemanticDataRemovalRequested());
   }
+}
+
+class _SemanticDataFolders extends StatefulWidget {
+  const _SemanticDataFolders({
+    required this.repository,
+    required this.activeModelChoice,
+    required this.openFolder,
+  });
+
+  final SemanticSearchRepository repository;
+  final SemanticModelChoice activeModelChoice;
+  final Future<void> Function(String path) openFolder;
+
+  @override
+  State<_SemanticDataFolders> createState() => _SemanticDataFoldersState();
+}
+
+class _SemanticDataFoldersState extends State<_SemanticDataFolders> {
+  late Future<SemanticPaths> _paths;
+  StreamSubscription<String>? _settingsSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _paths = widget.repository.dataPaths();
+    _settingsSubscription = Settings.changes
+        .where(
+          (key) => const {
+            SettingsRepository.keyLibraryPath,
+            SettingsRepository.keyLibraryFolderName,
+          }.contains(key),
+        )
+        .listen((_) => _reloadPaths());
+  }
+
+  void _reloadPaths() {
+    final paths = widget.repository.dataPaths();
+    setState(() {
+      _paths = paths;
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _SemanticDataFolders oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.repository != widget.repository ||
+        oldWidget.activeModelChoice != widget.activeModelChoice) {
+      _paths = widget.repository.dataPaths();
+    }
+  }
+
+  @override
+  void dispose() {
+    _settingsSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _openFolder(String path) async {
+    try {
+      final exists = await Directory(path).exists();
+      if (!mounted) return;
+      if (!exists) {
+        UiSnack.showError(CommonMessages.locationNotFound);
+        return;
+      }
+      await widget.openFolder(path);
+    } catch (error, stackTrace) {
+      debugPrint('[SemanticDataPanel] open folder: $error\n$stackTrace');
+      if (mounted) UiSnack.showError(CommonMessages.cannotOpenLocation);
+    }
+  }
+
+  Widget _folderTile({
+    required String title,
+    required String key,
+    required String? path,
+  }) {
+    final platform = Theme.of(context).platform;
+    return SettingsActionTile.path(
+      key: ValueKey(key),
+      icon: FluentIcons.folder_24_regular,
+      title: title,
+      path: path,
+      placeholder: context.settingsText('טוען...'),
+      actions: [
+        if (platform != TargetPlatform.android &&
+            platform != TargetPlatform.iOS)
+          ActionButton.ghost(
+            key: ValueKey('$key-open'),
+            text: context.settingsText('פתח תיקייה'),
+            onPressed: path == null ? null : () => _openFolder(path),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<SemanticPaths>(
+    future: _paths,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.done &&
+          snapshot.hasError) {
+        return SettingsActionTile.text(
+          icon: FluentIcons.folder_24_regular,
+          title: context.settingsText('מיקום נתוני החיפוש'),
+          subtitle: context.settingsText('לא ניתן לטעון את המיקום'),
+          actions: [
+            ActionButton.ghost(
+              text: context.settingsText('נסה שוב'),
+              onPressed: _reloadPaths,
+            ),
+          ],
+        );
+      }
+      final paths = snapshot.connectionState == ConnectionState.done
+          ? snapshot.data
+          : null;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _folderTile(
+            key: 'semantic-data-model-folder',
+            title: context.settingsText('תיקיית מודל החיפוש'),
+            path: paths?.modelDirectory,
+          ),
+          _folderTile(
+            key: 'semantic-data-vectors-folder',
+            title: context.settingsText('תיקיית נתוני החיפוש'),
+            path: paths?.vectorsDirectory,
+          ),
+        ],
+      );
+    },
+  );
 }
 
 /// מתי הנתונים מתעדכנים. הערך נשמר מיד, ולכן הבחירה מוחזקת כאן ולא במצב ה-bloc.

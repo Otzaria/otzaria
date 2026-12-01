@@ -290,6 +290,9 @@ class SemanticSearchRepository {
     return _modelReleases[chosen] != null ? chosen : SemanticQuantization.int8;
   }
 
+  /// נתיבי המודל הפעיל והווקטורים, מאותו מקור שמשמש את המנוע.
+  Future<SemanticPaths> dataPaths() => _paths();
+
   /// טקסט רישיון המודל שהורד, או `null` כשהמודל לא הורד.
   Future<String?> readModelLicense() async {
     final file = File((await _paths()).licenseFile);
