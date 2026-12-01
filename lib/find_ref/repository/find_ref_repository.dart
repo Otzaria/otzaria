@@ -1367,30 +1367,58 @@ class FindRefRepository {
   }) async {
     final ref = expandQueryAmudMarks(rawRef);
     final expanded = expandQueryLocatorAbbreviations(ref);
+    final namedLaws = namedLawsCitation(ref);
     Future<List<DbReferenceResult>> search(String query) => _findRefsForQuery(
       query,
       includePersonalBooks: includePersonalBooks,
       preferences: preferences,
     );
-    if (expanded == ref) return search(ref);
-
-    // ציטוט קיים (תהילים פ״ט מ״ג, פמ״ג מ״ג) קודם להרחבת המיקום.
     final literalResults = await search(ref);
-    if (literalResults.any(
-      (r) => r.isSourceLine || (r.tocLevel > 0 && !r.isPartialTocMatch),
-    )) {
+    if ((expanded == ref && namedLaws == null) ||
+        literalResults.any(_isSpecificReference)) {
       return literalResults;
     }
-    final expandedResults = await search(expanded);
+
+    final expandedResults = expanded == ref
+        ? literalResults
+        : await search(expanded);
+    if (namedLaws == null || expandedResults.any(_isSpecificReference)) {
+      return expandedResults.isEmpty ? literalResults : expandedResults;
+    }
+
+    final namedResults = await _findRefsForQuery(
+      ref,
+      includePersonalBooks: false,
+      preferences: preferences,
+      namedLaws: namedLaws,
+    );
+    if (namedResults.isNotEmpty) return namedResults;
     return expandedResults.isEmpty ? literalResults : expandedResults;
   }
+
+  /// מזהה ציטוט פרק והלכה גם לצורך מפתח החיפוש, בלי לנתח טקסט של דיבור מתחיל.
+  static NamedLawsCitation? namedLawsCitation(String ref) {
+    final citation = parseNamedLawsCitation(ref);
+    if (citation == null) return null;
+    final tokens = normalizeForFindRefMatch(ref).split(' ');
+    return _detectDibburQuery(tokens) == null ? citation : null;
+  }
+
+  static bool _isSpecificReference(DbReferenceResult result) =>
+      result.isSourceLine || (result.tocLevel > 0 && !result.isPartialTocMatch);
 
   Future<List<DbReferenceResult>> _findRefsForQuery(
     String ref, {
     required bool includePersonalBooks,
     FindRefPreferences? preferences,
+    NamedLawsCitation? namedLaws,
   }) async {
-    final query = _parseQuery(ref);
+    final names = namedLaws == null ? null : _namedLawsNames(namedLaws);
+    final query = _parseQuery(
+      namedLaws == null
+          ? ref
+          : '${names!.name} פרק ${namedLaws.chapter} הלכה ${namedLaws.halakha}',
+    );
     if (query == null) return const [];
     var queryTokens = query.tokens;
 
@@ -1418,7 +1446,7 @@ class FindRefRepository {
 
     // מצב "דור + נושא": "ראשונים סנהדרין" / "סנהדרין ראשונים" → כל הראשונים על
     // סנהדרין. בלי תוצאות — נופלים למסלול הרגיל.
-    final eraQuery = _detectEraQuery(queryTokens);
+    final eraQuery = namedLaws == null ? _detectEraQuery(queryTokens) : null;
     if (eraQuery != null) {
       final eraResults = await _awaitCurrent(
         _findByEra(eraQuery.era, eraQuery.topicTokens, visibility, personal),
@@ -1431,22 +1459,6 @@ class FindRefRepository {
       queryTokens: queryTokens,
       visibility: visibility,
     );
-    var detection = _detectBooks(books, queryTokens);
-    // רוב ספרי השו"ת אינם נושאים "שו"ת" בשמם ("שות בית" תפס את "שות בית דוד"):
-    // הזיהוי בלי הקידומת גובר כשהוא מכסה יותר טוקנים.
-    if (queryTokens.length > 1 && _genrePrefixes.contains(queryTokens.first)) {
-      final stripped = queryTokens.sublist(1);
-      final retryBooks = _BookSearch(
-        injected: searchReferenceBooks,
-        queryTokens: stripped,
-        visibility: visibility,
-      );
-      final retry = _detectBooks(retryBooks, stripped);
-      if (retry.hits.isNotEmpty &&
-          retry.phraseTokenCount > detection.phraseTokenCount) {
-        (queryTokens, books, detection) = (stripped, retryBooks, retry);
-      }
-    }
     Future<List<DbReferenceResult>> resultsFor(
       List<String> tokens,
       _BookSearch books,
@@ -1467,6 +1479,57 @@ class FindRefRepository {
       return tokens.length == 1
           ? _singleWordResults(search)
           : _multiWordResults(search, repository);
+    }
+
+    if (namedLaws case final citation?) {
+      final (:name, :alias, :section) = names!;
+      List<ReferenceBookHit> exactBooks(String form) => [
+        for (final hit in books.search(form, limit: books.bookSearchLimit))
+          if (hit.bookId > 0 &&
+              hit.namesBookExactly &&
+              hit.normalizedTitle.endsWith(' $section'))
+            hit,
+      ];
+      final withMarker = exactBooks(name);
+      final hits = withMarker.isEmpty && alias != null
+          ? exactBooks(alias)
+          : withMarker;
+      if (hits.length != 1) return const [];
+      final hit = hits.single;
+      final detection = (
+        hits: hits,
+        phraseTokenCount: _tokenize(name).length,
+        secondaryPhraseTokenCount: const <ReferenceBookHit, int>{},
+      );
+      final results = await resultsFor(queryTokens, books, detection);
+      return [
+        for (final result in results)
+          if (result.bookId == hit.bookId &&
+              (result.isSourceLine
+                  ? buildLineRefKey(result.reference, [result.title]) ==
+                        '${citation.chapter} ${citation.halakha}'
+                  : !result.isPartialTocMatch &&
+                        _normalizeForMatch(result.reference) ==
+                            '${hit.normalizedTitle} '
+                                'פרק ${citation.chapter} הלכה ${citation.halakha}'))
+            result,
+      ];
+    }
+    var detection = _detectBooks(books, queryTokens);
+    // רוב ספרי השו"ת אינם נושאים "שו"ת" בשמם ("שות בית" תפס את "שות בית דוד"):
+    // הזיהוי בלי הקידומת גובר כשהוא מכסה יותר טוקנים.
+    if (queryTokens.length > 1 && _genrePrefixes.contains(queryTokens.first)) {
+      final stripped = queryTokens.sublist(1);
+      final retryBooks = _BookSearch(
+        injected: searchReferenceBooks,
+        queryTokens: stripped,
+        visibility: visibility,
+      );
+      final retry = _detectBooks(retryBooks, stripped);
+      if (retry.hits.isNotEmpty &&
+          retry.phraseTokenCount > detection.phraseTokenCount) {
+        (queryTokens, books, detection) = (stripped, retryBooks, retry);
+      }
     }
 
     final results = await resultsFor(queryTokens, books, detection);
@@ -1553,6 +1616,20 @@ class FindRefRepository {
           result,
     ];
     return exactResults.isEmpty ? swappedResults : exactResults;
+  }
+
+  ({String name, String? alias, String section}) _namedLawsNames(
+    NamedLawsCitation citation,
+  ) {
+    final subject = _normalizeForMatch(citation.book);
+    final book = bookNameMatchForm(subject) == 'רמבם' ? 'משנה תורה' : subject;
+    final laws = _normalizeForMatch(citation.section);
+    final section = 'הלכות $laws';
+    // הקורא עשוי להעביר כותרת שכבר כוללת את שם ההלכות.
+    if (book.endsWith(' $section')) {
+      return (name: book, alias: null, section: section);
+    }
+    return (name: '$book $section', alias: '$book $laws', section: section);
   }
 
   static const _genrePrefixes = {'שות', 'תשובות'};

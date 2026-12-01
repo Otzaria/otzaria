@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mockito/mockito.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
+import 'package:otzaria/find_ref/repository/find_ref_repository.dart';
+import 'package:otzaria/find_ref/repository/reference_books_cache.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/library/models/library.dart';
 import 'package:otzaria/models/book_source.dart';
@@ -9,6 +12,7 @@ import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/plugins/bridge/plugin_bridge_adapter.dart';
+import 'package:otzaria/plugins/bridge/plugin_reference_resolver.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
@@ -20,6 +24,7 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 
 import '../../test_helpers/memory_cache_provider.dart';
@@ -38,6 +43,8 @@ class _NotesRepository extends Fake implements PersonalNotesRepository {}
 
 class _BookOpenCoordinator extends Fake implements BookOpenCoordinator {}
 
+class _MockBookOpenCoordinator extends Mock implements BookOpenCoordinator {}
+
 class _TabsBloc extends Fake implements TabsBloc {
   _TabsBloc(TextBookTab tab)
     : state = TabsState(tabs: [tab], currentTabIndex: 0);
@@ -51,7 +58,11 @@ class _PluginRegistry extends Fake implements PluginRegistryRepository {
   Future<bool?> getPermission(String pluginId, String permission) async => null;
 }
 
-PluginBridgeAdapter _adapterFor(TextBookTab tab) => PluginBridgeAdapter(
+PluginBridgeAdapter _adapterFor(
+  TextBookTab tab, {
+  BookOpenCoordinator? bookOpenCoordinator,
+  Future<List<PluginReferenceHit>> Function(String)? resolveReference,
+}) => PluginBridgeAdapter(
   InstalledPlugin(
     pluginId: 'test.reader.identity',
     name: 'Test Plugin',
@@ -90,7 +101,8 @@ PluginBridgeAdapter _adapterFor(TextBookTab tab) => PluginBridgeAdapter(
     workspaceBloc: _WorkspaceBloc(),
     searchRepository: _SearchRepository(),
     personalNotesRepository: _NotesRepository(),
-    bookOpenCoordinator: _BookOpenCoordinator(),
+    bookOpenCoordinator: bookOpenCoordinator ?? _BookOpenCoordinator(),
+    resolveReference: resolveReference,
     themePayloadBuilder: () => <String, dynamic>{},
     showConfirmDialog: ({required title, required content}) async => true,
     showWarningDialog: ({
@@ -312,5 +324,102 @@ void main() {
       (completedBeforeCatalog, selection?['text'], section?['currentRef']),
       (true, 'ישן', 'פרק א'),
     );
+  });
+
+  test('ציטוט מקוצר שומר את שם ההלכות בכותרת שהקורא מעביר', () async {
+    final books = {
+      330: TextBook(id: 330, title: 'משנה תורה, הלכות תרומות', categoryId: 1),
+      4222: TextBook(
+        id: 4222,
+        title: 'כסף משנה על משנה תורה, הלכות תרומות',
+        categoryId: 1,
+      ),
+    };
+    final category = Category(
+      title: 'הלכה',
+      description: '',
+      shortDescription: '',
+      order: 0,
+      subCategories: [],
+      books: books.values.toList(),
+      parent: null,
+    );
+    final library = Library(categories: [category]);
+    category.parent = library;
+    DataRepository.instance.library = Future.value(library);
+
+    final repository = FindRefRepository(
+      dataRepository: DataRepository.instance,
+      respectHiddenLibrary: false,
+      isReferenceBooksCacheLoaded: () => true,
+      searchReferenceBooks: (query, {int limit = 50}) => [
+        for (final MapEntry(key: id, value: book) in books.entries)
+          if (query == normalizeForFindRefMatch(book.title))
+            ReferenceBookHit(
+              bookId: id,
+              title: book.title,
+              normalizedTitle: query,
+              filePath: '',
+              fileType: 'txt',
+              matchRank: 0,
+              orderIndex: 0,
+            ),
+      ],
+      getTocEntriesForReference: (_, _, {queryTokens}) async => const [],
+      getAllAltTocFlatEntries: () async => const [],
+      getAltStructureBookIds: () async => const [],
+      getCategoryPath: (_) async => '',
+      getCategoryPathSync: (_) => '',
+      getAllUserBooks: () async => const [],
+      resolveLineRefs: (ids, key) async => {
+        if (key == 'ה יח')
+          for (final MapEntry(key: id, value: book) in books.entries)
+            if (ids.contains(id))
+              id: (
+                lineIndex: id + 100,
+                lineId: id + 1000,
+                heRef: '${book.title}, ה, יח',
+              ),
+      },
+    );
+    addTearDown(repository.dispose);
+    final tab = TextBookTab(book: books[330]!, index: 0);
+    addTearDown(tab.dispose);
+    final mockCoordinator = _MockBookOpenCoordinator();
+    final adapter = _adapterFor(
+      tab,
+      bookOpenCoordinator: mockCoordinator,
+      resolveReference: buildPluginReferenceResolver(repository),
+    );
+    addTearDown(adapter.dispose);
+    for (final MapEntry(key: id, value: book) in books.entries) {
+      expect(
+        await adapter.execute('reader', 'openBookAtRef', {
+          'bookId': book.title,
+          'ref': 'בפ״ה מהל׳ תרומות הי״ח',
+        }),
+        isTrue,
+      );
+      verify(
+        mockCoordinator.openBook(book, id + 100, '', ignoreHistory: true),
+      ).called(1);
+    }
+    const otherSection = 'בפ״ה מהל׳ ביכורים הי״ח';
+    expect(
+      await adapter.execute('reader', 'openBookAtRef', {
+        'bookId': books[330]!.title,
+        'ref': otherSection,
+        'index': 9,
+      }),
+      isTrue,
+    );
+    verify(
+      mockCoordinator.openBook(
+        books[330]!,
+        9,
+        otherSection,
+        ignoreHistory: true,
+      ),
+    ).called(1);
   });
 }
