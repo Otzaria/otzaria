@@ -2,12 +2,13 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from tool.perf_probe.run_indexing_pair import (
-    CASES, compare, measurement_command, prepare_profile_application,
+    CASES, PROFILE_BUILD_HELPER, compare, measurement_command, prepare_profile_application,
     profile_artifact_hashes, profile_build_command, validate, validate_profile_pair,
     verify_profile_artifacts,
 )
@@ -59,11 +60,20 @@ class IndexingPairTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             checkout = Path(temporary)
             executable = checkout / 'build/windows/x64/runner/Profile/otzaria.exe'
+            operations = []
 
             def build(args, cwd, log):
-                self.assertEqual(args, profile_build_command('flutter'))
                 self.assertEqual(cwd, checkout)
                 self.assertFalse((executable.parent / 'portable.marker').exists())
+                if not operations:
+                    self.assertEqual(args, [sys.executable, '-B', PROFILE_BUILD_HELPER,
+                                     '--project-root', str(checkout), '--platform', 'windows',
+                                     '--arch', 'x64', '--mode', 'profile', '--with-sentry'])
+                    operations.append('prepare')
+                    return
+                self.assertEqual(operations, ['prepare'])
+                self.assertEqual(args, profile_build_command('flutter'))
+                operations.append('build')
                 executable.write_bytes(b'launcher')
                 (executable.parent / 'data').mkdir()
                 (executable.parent / 'data/app.so').write_bytes(b'aot')
@@ -71,7 +81,8 @@ class IndexingPairTests(unittest.TestCase):
 
             with patch('tool.perf_probe.run_indexing_pair.command', side_effect=build) as mocked:
                 actual, hashes = prepare_profile_application('flutter', checkout, checkout / 'build.log')
-            mocked.assert_called_once()
+            self.assertEqual(mocked.call_count, 2)
+            self.assertEqual(operations, ['prepare', 'build'])
             self.assertEqual(actual, executable)
             self.assertTrue((executable.parent / 'portable.marker').is_file())
             self.assertEqual(set(hashes), {'otzaria.exe', 'data/app.so', 'flutter_windows.dll'})
@@ -89,6 +100,16 @@ class IndexingPairTests(unittest.TestCase):
             (executable.parent / 'portable.marker').unlink()
             with self.assertRaisesRegex(ValueError, 'portable.marker'):
                 profile_artifact_hashes(executable)
+
+    def test_profile_dependency_failure_does_not_start_build(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            checkout = Path(temporary)
+            with patch('tool.perf_probe.run_indexing_pair.command',
+                       side_effect=RuntimeError('Dependency download failed')) as mocked:
+                with self.assertRaisesRegex(RuntimeError, 'Dependency download failed'):
+                    prepare_profile_application('flutter', checkout, checkout / 'build.log')
+            mocked.assert_called_once()
+            self.assertEqual(mocked.call_args.args[0][2], PROFILE_BUILD_HELPER)
 
     def test_profile_pair_requires_identical_flutter_engine(self):
         baseline = {'otzaria.exe': 'a', 'data/app.so': 'b', 'flutter_windows.dll': 'c'}

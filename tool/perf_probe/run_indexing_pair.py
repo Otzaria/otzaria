@@ -9,6 +9,7 @@ import re
 import shutil
 import statistics
 import subprocess
+import sys
 import tempfile
 
 
@@ -16,6 +17,8 @@ HARNESS = "test/tool/perf_probe/indexing_native_probe_test.dart"
 PROFILE_TARGET = "integration_test/indexing_native_probe_test.dart"
 PROFILE_DRIVER = "test_driver/indexing_native_probe.dart"
 PROFILE_WINDOW_SUPPORT = "integration_test/support/webview_probe_window.dart"
+PROFILE_BUILD_HELPER = "tool/ci/prepare_native_build_dependencies.py"
+PROFILE_BUILD_SUPPORT = [PROFILE_BUILD_HELPER, "tool/release/download_release_asset.sh"]
 SUPPORT = [HARNESS, "integration_test/support/installed_plugin_pdf_fixture.dart",
            "test/support/search_engine_test_init.dart",
            "test/test_helpers/memory_cache_provider.dart"]
@@ -48,6 +51,9 @@ def profile_artifact_hashes(executable):
 def prepare_profile_application(flutter, checkout, log):
     executable = checkout / 'build/windows/x64/runner/Profile/otzaria.exe'
     executable.parent.mkdir(parents=True, exist_ok=True)
+    command([sys.executable, '-B', PROFILE_BUILD_HELPER, '--project-root', str(checkout),
+             '--platform', 'windows', '--arch', 'x64', '--mode', 'profile', '--with-sentry'],
+            checkout, log.with_name(log.stem + '-dependencies' + log.suffix))
     command(profile_build_command(flutter), checkout, log)
     (executable.parent / 'portable.marker').touch()
     return executable, profile_artifact_hashes(executable)
@@ -227,7 +233,8 @@ def main():
                 checkout = scratch / role
                 command(["git", "worktree", "add", "--detach", str(checkout), commit], root)
                 snapshots[role] = checkout
-                support = SUPPORT + ([PROFILE_TARGET, PROFILE_DRIVER, PROFILE_WINDOW_SUPPORT]
+                support = SUPPORT + ([PROFILE_TARGET, PROFILE_DRIVER, PROFILE_WINDOW_SUPPORT,
+                                      *PROFILE_BUILD_SUPPORT]
                                      if args.mode == 'profile' else [])
                 for relative in support:
                     target = checkout / relative
@@ -287,6 +294,9 @@ def main():
                       "profileApplications": {role: {'executable': str(executable),
                                                       'sha256': profile_artifacts[role]}
                                               for role, executable in profile_applications.items()},
+                      "profilePreparationSha256": {relative: hashlib.sha256((root / relative).read_bytes()).hexdigest()
+                                                   for relative in PROFILE_BUILD_SUPPORT}
+                                                  if args.mode == 'profile' else {},
                       "lockSha256": locks[0],
                       "harnessSha256": hashlib.sha256((root / HARNESS).read_bytes()).hexdigest(),
                       "limitations": ["Flutter test debug harness; not release app performance" if args.mode == 'debug'
