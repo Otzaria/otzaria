@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/repository/data_repository.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/library/models/library.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/navigation/bloc/navigation_bloc.dart';
 import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
@@ -14,6 +17,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
 import 'package:otzaria/tabs/models/text_tab.dart';
+import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/tools/calendar/bloc/calendar_cubit.dart';
 import 'package:otzaria/utils/navigation/book_open_coordinator.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
@@ -148,4 +152,165 @@ void main() {
       expect(tab.book.id, isNull);
     });
   }
+
+  test(
+    'getCurrentState מצלם את החלונית הפעילה פעם אחת בזמן טעינת קטלוג',
+    () async {
+      final loading = Completer<Library>();
+      repository.library = loading.future;
+      final tab = TextBookTab(book: TextBook(title: 'בראשית'), index: 604)
+        ..currentTitle.value = 'מיקום ראשון';
+      addTearDown(tab.dispose);
+      final adapter = _adapterFor(tab);
+      addTearDown(adapter.dispose);
+
+      final pending = adapter.execute('reader', 'getCurrentState', {});
+      await pumpEventQueue();
+      tab.lines.reportExternalLine(700);
+      tab.currentTitle.value = 'מיקום אחר';
+      final library = Library(categories: [])
+        ..books = [TextBook(id: 101, title: tab.book.title)];
+      loading.complete(library);
+
+      final result = await pending as Map<String, dynamic>;
+      final entry = (result['openTabs'] as List).single as Map;
+      expect(result['bookUid'], entry['bookUid']);
+      expect(result['currentRef'], 'מיקום ראשון');
+      expect(entry['currentRef'], result['currentRef']);
+      expect(result['currentIndex'], 604);
+      expect(entry['index'], result['currentIndex']);
+    },
+  );
+
+  test('מזהה מהקורא מחזיר את המקטע מהחלונית החיה', () async {
+    final tab = TextBookTab(book: TextBook(title: 'ספר מפה'), index: 0)
+      ..currentTitle.value = 'פרק א';
+    addTearDown(tab.dispose);
+    tab.bloc.emit(
+      TextBookLoaded.initial(
+        book: tab.book,
+        index: 0,
+        showLeftPane: false,
+        splitView: false,
+      ).copyWith(content: const ['בְּרֵאשִׁית ברא'], removeNikud: true),
+    );
+    repository.library = Future.value(
+      Library(categories: [])
+        ..books = [TextBook(id: 101, title: tab.book.title)],
+    );
+    final adapter = _adapterFor(tab);
+    addTearDown(adapter.dispose);
+
+    final location =
+        await adapter.execute('reader', 'getCurrentRef', {}) as Map;
+    expect(location['bookUid'], 'id:101');
+    repository.library = Future.value(
+      Library(categories: [])
+        ..books = [TextBook(id: 101, title: tab.book.title)],
+    );
+    final map = await adapter.execute('reader', 'getSectionTextMap', {
+      'bookId': 'כותרת קודמת',
+      'bookUid': location['bookUid'],
+      'sectionIndex': location['currentIndex'],
+      'layer': 'both',
+    }) as Map;
+
+    expect(map['sourceText'], 'בְּרֵאשִׁית ברא');
+    expect(map['renderedText'], 'בראשית ברא');
+    expect(map['currentRef'], 'פרק א');
+    await expectLater(
+      adapter.execute('reader', 'getSectionTextMap', {
+        'bookId': tab.book.title,
+        'bookUid': 'db:other:101',
+        'sectionIndex': location['currentIndex'],
+      }),
+      throwsA(predicate((error) => '$error'.contains('error.not_found'))),
+    );
+  });
+
+  test('מזהה מהקורא פותר גם ספר מהקטלוג שמחוץ לעץ', () async {
+    const title = 'מהדורה אישית';
+    final tab = TextBookTab(
+      book: TextBook(title: title, source: BookSource.user),
+      index: 0,
+    );
+    addTearDown(tab.dispose);
+    repository.library = Future.value(
+      Library(categories: [])
+        ..books = [TextBook(id: 101, title: title)]
+        ..offTreeBooks = [
+          TextBook(id: 101, title: title, source: BookSource.user),
+        ],
+    );
+    final adapter = _adapterFor(tab);
+    addTearDown(adapter.dispose);
+
+    final location =
+        await adapter.execute('reader', 'getCurrentRef', {}) as Map;
+    final metadata = await adapter.execute('library', 'getBookMetadata', {
+      'bookUid': location['bookUid'],
+    });
+
+    expect(location['bookUid'], 'uid:101');
+    expect(
+      metadata,
+      isA<Map>().having((value) => value['bookUid'], 'bookUid', 'uid:101'),
+    );
+  });
+
+  test('קריאות שצריכות רק הפניה חוזרות לפני השלמת הקטלוג', () async {
+    final loading = Completer<Library>();
+    repository.library = loading.future;
+    final tab = TextBookTab(book: TextBook(title: 'ספר בחירה'), index: 0)
+      ..currentTitle.value = 'פרק א';
+    addTearDown(tab.dispose);
+    final state =
+        TextBookLoaded.initial(
+          book: tab.book,
+          index: 0,
+          showLeftPane: false,
+          splitView: false,
+        ).copyWith(
+          content: const ['ישן וחדש'],
+          selectedTextForNote: 'ישן',
+          selectedTextSectionIndex: 0,
+          selectedTextStart: 0,
+          selectedTextEnd: 3,
+        );
+    tab.bloc.emit(state);
+    final adapter = _adapterFor(tab);
+    addTearDown(adapter.dispose);
+
+    Map? selection;
+    Map? section;
+    final requests = [
+      adapter.execute('reader', 'getSelection', {}).then((value) {
+        selection = value as Map?;
+      }),
+      adapter
+          .execute('reader', 'getSectionTextMap', {
+            'bookId': tab.book.title,
+            'sectionIndex': tab.index,
+          })
+          .then((value) {
+            section = value as Map?;
+          }),
+    ];
+    await pumpEventQueue();
+    final completedBeforeCatalog = selection != null && section != null;
+    tab.bloc.emit(
+      state.copyWith(
+        selectedTextForNote: 'חדש',
+        selectedTextStart: 5,
+        selectedTextEnd: 8,
+      ),
+    );
+    loading.complete(Library(categories: []));
+    await Future.wait(requests);
+
+    expect(
+      (completedBeforeCatalog, selection?['text'], section?['currentRef']),
+      (true, 'ישן', 'פרק א'),
+    );
+  });
 }
