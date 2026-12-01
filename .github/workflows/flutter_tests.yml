@@ -542,6 +542,14 @@ jobs:
       - name: Test clipboard native asset loading (Windows)
         run: flutter test --no-pub --concurrency=1 test/dependencies/super_native_extensions_native_assets_test.dart
 
+      - name: Prepare verified native build dependencies
+        shell: pwsh
+        run: |
+          python -m unittest tool.ci.test_prepare_native_build_dependencies -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tool/ci/prepare_native_build_dependencies.py --platform windows --arch x64
+          exit $LASTEXITCODE
+
       # זה הצעד שבגללו ה-job קיים: MSBuild, רישום התוספים הנייטיביים
       # וה-build hooks. debug ולא release — הוא מפעיל את אותה שרשרת נייטיבית
       # בשבריר מהזמן, ובניית ה-release כבר מכוסה ב-build-and-announce.
@@ -791,6 +799,11 @@ jobs:
 
       - name: Test splash timeline
         run: native/splash/test/run_splash_timeline_test.sh
+
+      - name: Prepare verified native build dependencies
+        run: |
+          python3 -m unittest tool.ci.test_prepare_native_build_dependencies -v
+          python3 tool/ci/prepare_native_build_dependencies.py --platform linux --arch x64
 
       - name: Build Linux (debug)
         run: flutter build linux --debug

@@ -22,6 +22,8 @@ on:
       - 'tool/perf_probe/installed_pdf_*.py'
       - 'tool/perf_probe/test_installed_pdf_desktop.py'
       - 'tool/perf_probe/test_installed_pdf_architecture.py'
+      - 'tool/ci/prepare_native_build_dependencies.py'
+      - 'tool/ci/test_prepare_native_build_dependencies.py'
       - 'tool/perf_probe/*posix*.py'
       - 'tool/perf_probe/validate_perf_probe_smoke.py'
       - 'tool/perf_probe/validate_pdf_multi_window.dart'
@@ -236,6 +238,7 @@ jobs:
         timeout-minutes: 40
         run: |
           set -euo pipefail
+          python3 tool/ci/prepare_native_build_dependencies.py --platform linux --arch '${{ matrix.arch }}' --mode profile
           flutter build linux --profile --no-pub \
             --target=integration_test/installed_plugin_resource_probe_test.dart \
             --dart-define=INSTALLED_PROBE_FLUTTER_VERSION=3.47.9 \
