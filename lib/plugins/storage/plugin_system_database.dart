@@ -181,8 +181,15 @@ class PluginSystemDatabase {
       // ה-marker מתקדם רק אחרי שהנתיבים נשמרו גם ב-WAL של מסד פתוח.
       db.execute('PRAGMA synchronous=FULL');
       withTransaction(db, () {
+        final columns = db.select('PRAGMA table_info(plugin_installation)');
+        if (columns.isEmpty) return;
+        final hasDevRoot = columns.any(
+          (column) => column['name'] == 'dev_root_path',
+        );
+        final devRootColumn = hasDevRoot ? ', dev_root_path' : '';
+        final devRootUpdate = hasDevRoot ? ', dev_root_path = ?' : '';
         final rows = db.select(
-          'SELECT plugin_id, install_path, dev_root_path FROM plugin_installation',
+          'SELECT plugin_id, install_path$devRootColumn FROM plugin_installation',
         );
         for (final row in rows) {
           final installPath = row['install_path'] as String;
@@ -193,9 +200,9 @@ class PluginSystemDatabase {
               : rewritePortablePath(devRootPath, roots, newRoot);
           if (movedInstall == installPath && movedDev == devRootPath) continue;
           db.execute(
-            'UPDATE plugin_installation SET install_path = ?, dev_root_path = ? '
+            'UPDATE plugin_installation SET install_path = ?$devRootUpdate '
             'WHERE plugin_id = ?',
-            [movedInstall, movedDev, row['plugin_id']],
+            [movedInstall, if (hasDevRoot) movedDev, row['plugin_id']],
           );
         }
       }, immediate: true);
