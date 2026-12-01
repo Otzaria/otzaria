@@ -25,7 +25,7 @@ fi
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-curl -fsSL --retry 3 --retry-delay 5 --connect-timeout 30 --max-time 300 -o "$WORK/art.zip" "$URL"
+sh "$HERE/../../release/download_release_asset.sh" "$URL" "$WORK/art.zip"
 ACTUAL="$(shasum -a 256 "$WORK/art.zip" | cut -d' ' -f1)"
 if [ "$ACTUAL" != "$SHA256" ]; then
   echo "::error::SHA-256 mismatch for $URL: pinned $SHA256, downloaded $ACTUAL" >&2
