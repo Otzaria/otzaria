@@ -272,24 +272,37 @@ class FindRefPreferences {
 /// שנלמד ("שער הציון על משנה ברורה" ← "משנה ברורה"). נבנית פעם אחת לכל תמונת מצב.
 class FindRefTitleProximity {
   FindRefTitleProximity._(FindRefPreferences preferences) {
-    for (final entry in preferences.books.values) {
-      if (entry.score * factor < FindRefPreferences.affinityThreshold) continue;
-      final title = normalizeForFindRefMatch(entry.title);
-      final tokens = distinctiveTokens(title);
+    final learned = [
+      for (final entry in preferences.books.values)
+        if (entry.score * factor >= FindRefPreferences.affinityThreshold) entry,
+    ]..sort((a, b) => b.score.compareTo(a.score));
+    for (final entry in learned.take(maxLearned)) {
+      final (:tokens, :head) = _learnedTitle(entry.title);
       // שם של מילה אחת ("ברכות") תואם כל מפרש עליו — זה תפקיד ספרי הבסיס.
       if (tokens.length < 2) continue;
-      // שם החיבור עצמו, שלפני "על"; הבסיס שאחריו לבדו אינו קרבה.
-      final at = title.indexOf(' על ');
-      final head = at < 0 ? tokens : distinctiveTokens(title.substring(0, at));
-      final index = _sizes.length;
-      _sizes.add(tokens.length);
+      final index = _tokens.length;
+      _tokens.add(tokens);
       _scores.add(entry.score);
-      for (final token in tokens) {
-        (_byToken[token] ??= []).add(
-          index << 1 | (head.contains(token) ? 1 : 0),
-        );
+      for (final token in head) {
+        (_byHeadToken[token] ??= []).add(index);
       }
     }
+  }
+
+  /// ניתוח כותרת נלמדת, שמור בין תמונות מצב: כל פתיחה בונה את האינדקס מחדש.
+  static final Map<String, ({Set<String> tokens, Set<String> head})>
+  _learnedTitles = {};
+
+  static ({Set<String> tokens, Set<String> head}) _learnedTitle(String raw) {
+    final cached = _learnedTitles[raw];
+    if (cached != null) return cached;
+    if (_learnedTitles.length >= maxCachedTitles) _learnedTitles.clear();
+    final title = normalizeForFindRefMatch(raw);
+    final tokens = distinctiveTokens(title);
+    // שם החיבור עצמו, שלפני "על"; הבסיס שאחריו לבדו אינו קרבה.
+    final at = title.indexOf(' על ');
+    final head = at < 0 ? tokens : distinctiveTokens(title.substring(0, at));
+    return _learnedTitles[raw] = (tokens: tokens, head: head);
   }
 
   factory FindRefTitleProximity.of(FindRefPreferences preferences) =>
@@ -299,6 +312,10 @@ class FindRefTitleProximity {
 
   /// משקל הזיקה לפי שם ביחס לניקוד הספר שנלמד; גם אחריו חל סף הזיקה.
   static const double factor = 0.5;
+
+  /// תקרה לחישוב בכל שורה. הדעיכה מגבילה את סכום הניקודים, ולכן בפועל רק
+  /// כעשרה ספרים עוברים את הסף; התקרה חלה רק על ערך שמור חריג.
+  static const int maxLearned = 32;
 
   /// החלק המזערי ממילות הספר שנלמד שצריך להופיע בשם.
   static const double minOverlap = 0.75;
@@ -329,13 +346,14 @@ class FindRefTitleProximity {
     'רבי',
   };
 
-  final List<int> _sizes = [];
+  final List<Set<String>> _tokens = [];
   final List<double> _scores = [];
 
-  /// לכל מילה: אינדקס הספר הנלמד << 1, והסיבית התחתונה = מילה משם החיבור.
-  final Map<String, List<int>> _byToken = {};
+  /// לכל מילה משם החיבור: הספרים הנלמדים שבשמם היא מופיעה. ספר שאין לו מילה
+  /// כזו בשורה אינו נבדק כלל, גם כשמילים נפוצות ("שולחן ערוך") משותפות לרבים.
+  final Map<String, List<int>> _byHeadToken = {};
 
-  bool get isEmpty => _sizes.isEmpty;
+  bool get isEmpty => _tokens.isEmpty;
 
   /// המילים המובחנות של כותרת מנורמלת: בלי מילים כלליות, אותיות בודדות ומספרים.
   static Set<String> distinctiveTokens(String normalizedTitle) => {
@@ -346,30 +364,45 @@ class FindRefTitleProximity {
         token,
   };
 
+  /// התוצאה לכל כותרת, כדי שהקלדה אינה מחשבת שוב את אותן שורות.
+  final Map<String, double> _byTitle = {};
+  static const int maxCachedTitles = 2048;
+
   /// הזיקה לפי שם של [normalizedTitle], תמיד מתחת ל-1 — ולכן מתחת לכל זיקה
   /// ישירה או של בסיס (שאינה פחותה מהסף). 0 = אין דמיון מספיק.
   double affinity(String normalizedTitle) {
-    if (_sizes.isEmpty) return 0;
-    final tokens = distinctiveTokens(normalizedTitle);
-    Map<int, int>? shared;
-    final headShared = <int>{};
-    for (final token in tokens) {
-      final hits = _byToken[token];
-      if (hits == null) continue;
-      shared ??= {};
-      for (final hit in hits) {
-        final i = hit >> 1;
-        shared[i] = (shared[i] ?? 0) + 1;
-        if (hit & 1 == 1) headShared.add(i);
-      }
+    if (_tokens.isEmpty) return 0;
+    final cached = _byTitle[normalizedTitle];
+    if (cached != null) return cached;
+    if (_byTitle.length >= maxCachedTitles) {
+      _byTitle.remove(_byTitle.keys.first);
     }
-    if (shared == null) return 0;
+    return _byTitle[normalizedTitle] = _compute(normalizedTitle);
+  }
+
+  /// מילות כותרות השורות, שמורות בין תמונות מצב כדי שהשאילתה הראשונה אחרי
+  /// פתיחה אינה מפרקת שוב את אותן כותרות.
+  static final Map<String, Set<String>> _rowTokens = {};
+
+  double _compute(String normalizedTitle) {
+    var tokens = _rowTokens[normalizedTitle];
+    if (tokens == null) {
+      if (_rowTokens.length >= maxCachedTitles) _rowTokens.clear();
+      tokens = _rowTokens[normalizedTitle] = distinctiveTokens(normalizedTitle);
+    }
+    final checked = <int>{};
     var best = 0.0;
-    for (final MapEntry(key: i, value: count) in shared.entries) {
-      if (count < _sizes[i] * minOverlap || !headShared.contains(i)) continue;
-      // שם זהה במקור אחר הוא ספר אחר, כמו בניקוד הישיר.
-      if (count == _sizes[i] && count == tokens.length) continue;
-      best = math.max(best, _scores[i]);
+    for (final token in tokens) {
+      for (final i in _byHeadToken[token] ?? const <int>[]) {
+        if (!checked.add(i) || _scores[i] <= best) continue;
+        final learned = _tokens[i];
+        final count = learned.where(tokens.contains).length;
+        // שם זהה במקור אחר הוא ספר אחר, כמו בניקוד הישיר.
+        if (count >= learned.length * minOverlap &&
+            !(count == learned.length && count == tokens.length)) {
+          best = _scores[i];
+        }
+      }
     }
     final raw = best * factor;
     if (raw < FindRefPreferences.affinityThreshold) return 0;

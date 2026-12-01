@@ -498,4 +498,41 @@ void main() {
       expect(FindRefPreferenceStore.revision, start + 3);
     });
   });
+
+  group('FindRefTitleProximity', () {
+    const letters = 'אבגדהוזחטיכלמנסעפצקרשת';
+    String title(int i) {
+      final suffix = letters[i % 22] + letters[i ~/ 22];
+      return 'ש$suffix ק$suffix';
+    }
+
+    test('מעל התקרה נבדקים רק הספרים בעלי הניקוד הגבוה', () {
+      final proximity = FindRefTitleProximity.of(
+        FindRefPreferences(
+          books: {
+            for (var i = 0; i < 40; i++)
+              'o|$i': (score: 4.0 + i * 0.1, title: title(i)),
+          },
+        ),
+      );
+
+      expect(proximity.affinity('${title(0)} נוסף'), 0);
+      expect(proximity.affinity('${title(39)} נוסף'), greaterThan(0));
+    });
+
+    test('תוצאה שמורה זהה לחישוב הראשון', () {
+      final preferences = FindRefPreferences(
+        books: {'o|1': (score: 12.0, title: title(1))},
+      );
+      final proximity = FindRefTitleProximity.of(preferences);
+      final first = proximity.affinity('${title(1)} נוסף');
+
+      expect(first, greaterThan(0));
+      expect(proximity.affinity('${title(1)} נוסף'), first);
+      expect(
+        identical(FindRefTitleProximity.of(preferences), proximity),
+        isTrue,
+      );
+    });
+  });
 }

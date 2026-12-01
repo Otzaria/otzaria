@@ -204,7 +204,7 @@ void main() {
         affinities.add(preferences.affinity(key: book, title: r.title));
       }
       if (proximity) {
-        // אותו מסלול כמו FindRefRepository: מטמון לכל תמונת מצב, ולכל כותרת.
+        // אותו מסלול כמו FindRefRepository: מטמון לכל תמונת מצב.
         final p = cold
             ? FindRefPreferences(
                 books: preferences.books,
@@ -212,13 +212,9 @@ void main() {
               )
             : preferences;
         final index = FindRefTitleProximity.of(p);
-        final byTitle = <String, double>{};
         for (var i = 0; i < decorated.length && i < cutoff + 64; i++) {
           if (affinities[i] > 0) continue;
-          affinities[i] = byTitle.putIfAbsent(
-            decorated[i].normTitle,
-            () => index.affinity(decorated[i].normTitle),
-          );
+          affinities[i] = index.affinity(decorated[i].normTitle);
         }
       }
       return personalizeFindRefOrder(
