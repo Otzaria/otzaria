@@ -1309,7 +1309,7 @@ Future<T> _runBookLoadInIsolate<T>(
 
 /// סמני חלוקה וכותרות נושא בגוף הטקסט של ספר, ממופתחים לפי `lineIndex`.
 /// [markers] — עלי `Simanim` (אותיות פסקה במדרש רבה, "א") ו-`Seifim`
-/// (סעיפים בנושאי-כלים, "סעיף ג"; מגרסת ספרייה 24).
+/// (סעיפים בנושאי-כלים ובשו"ע הרב, "סעיף ג"; מגרסת ספרייה 24).
 /// [headings] — רשומות `Topic` ("הלכות ציצית"), שמות פרשה (`Parasha` ברמה 0,
 /// בלי העליות) וימי החודש בתהלים ("יום ד׳ לחודש"), רק כשאינם כבר גלויים
 /// בטקסט.
@@ -1336,7 +1336,7 @@ InlineSectionMarks _loadInlineSectionMarksInIsolate({
     // בלי בסיס מוצהר, "סעיף X" הוא מספור הספר עצמו (שו"ע הרב), שלרוב כבר
     // מודפס בראש השורה. בנושאי-כלים "(א)" הוא ס"ק, ולכן שם אין השוואה.
     final ownNumbering =
-        !capabilities.has('book_base_text') ||
+        !capabilities.hasBookBaseTexts ||
         db.select('SELECT 1 FROM book_base_text WHERE bookId = ? LIMIT 1', [
           bookId,
         ]).isEmpty;
