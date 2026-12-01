@@ -445,13 +445,14 @@ void main() {
     });
   });
 
-  group('חלונית הקישור הפנימי חותכת שורות בלי "…" (issue #3709)', () {
+  group('חלונית הקישור הפנימי נגללת בגובה המקורי (issue #6185)', () {
     for (final (name, lines) in [
       ('חמש שורות בלי כותרת', ['אלף', 'בית', 'גימל', 'דלת', 'סוף']),
       ('כותרת באמצע', _targetLines),
+      ('תוכן ארוך', [...List.filled(40, 'שורת תוכן'), 'סוף']),
     ]) {
       for (final scale in [1.0, 2.0]) {
-        testWidgets('$name (טקסט ×$scale): "…" מוצג ופורש את השורות החתוכות', (
+        testWidgets('$name (טקסט ×$scale): כל התוכן נגיש בלי פרישת החלונית', (
           tester,
         ) async {
           tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -467,37 +468,22 @@ void main() {
 
           expect(tester.takeException(), isNull);
           final lastWord = lines.last.split(' ').last;
-          final clip = tester.getRect(
-            find
-                .descendant(
-                  of: find.byType(LinkHoverPreviewContent),
-                  matching: find.byType(ClipRect),
-                )
-                .first,
-          );
-          expect(lineOf(tester, lastWord).bottom, greaterThan(clip.bottom));
-          expect(find.text('…'), findsOneWidget);
-          expect(
-            tester.getRect(find.text('…')).bottom,
-            moreOrLessEquals(clip.bottom, epsilon: 1),
-          );
+          final bounds = tester.getRect(find.byType(LinkHoverPreviewContent));
+          final viewport = tester.getRect(find.byType(Scrollable).last);
+          expect(lineOf(tester, lastWord).bottom, greaterThan(viewport.bottom));
+          expect(find.text('…'), findsNothing);
           expect(
             copyAll(tester, find.byType(LinkHoverPreviewContent)),
             endsWith(document),
           );
 
-          await tester.tap(find.text('…'));
-          for (var i = 0; i < 5; i++) {
-            await tester.pump(const Duration(milliseconds: 100));
-          }
-          expect(find.text('…'), findsNothing);
-          // התוכן הפרוש נגלל כשהוא גבוה מהחלונית (×2) — גוללים לסופו.
-          final expanded = tester.state<ScrollableState>(
+          final scrollable = tester.state<ScrollableState>(
             find.byType(Scrollable).last,
           );
-          expanded.position.jumpTo(expanded.position.maxScrollExtent);
+          scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
           await tester.pump();
-          final viewport = tester.getRect(find.byType(Scrollable).last);
+          expect(tester.getRect(find.byType(LinkHoverPreviewContent)), bounds);
+          expect(tester.getRect(find.byType(Scrollable).last), viewport);
           expect(
             lineOf(tester, lastWord).bottom,
             lessThanOrEqualTo(viewport.bottom + 0.01),
@@ -522,17 +508,17 @@ void main() {
 
           expect(tester.takeException(), isNull);
           expect(find.text('…'), findsNothing);
-          final clip = tester.getRect(
-            find
-                .descendant(
-                  of: find.byType(LinkHoverPreviewContent),
-                  matching: find.byType(ClipRect),
-                )
-                .first,
+          final viewport = tester.getRect(find.byType(Scrollable).last);
+          expect(
+            tester
+                .state<ScrollableState>(find.byType(Scrollable).last)
+                .position
+                .maxScrollExtent,
+            closeTo(0, 0.01),
           );
           expect(
             lineOf(tester, 'סוף').bottom,
-            lessThanOrEqualTo(clip.bottom + 0.01),
+            lessThanOrEqualTo(viewport.bottom + 0.01),
           );
         });
       }
