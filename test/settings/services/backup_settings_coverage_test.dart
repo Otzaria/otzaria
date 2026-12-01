@@ -54,9 +54,9 @@ void main() {
       includeShamorZachor: false,
       includePlugins: false,
     );
-    final json =
-        jsonDecode(await File(result.path).readAsString())
-            as Map<String, dynamic>;
+    final json = jsonDecode(
+      await File(result.path).readAsString(),
+    ) as Map<String, dynamic>;
     return (json['settings'] as Map).cast<String, dynamic>();
   }
 
