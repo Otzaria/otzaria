@@ -81,6 +81,12 @@ void main() {
         'רבי עקיבא איגר מוק',
       ]);
     });
+
+    test('"X על אורח חיים" — ראשי התיבות של חלק הטור/שו"ע', () {
+      expect(derivedBookAliases('ברכי יוסף על אורח חיים'), ['ברכי יוסף אוח']);
+      expect(derivedBookAliases('בית יעקב על חושן משפט'), ['בית יעקב חומ']);
+      expect(derivedBookAliases('משנה ברורה על שולחן ערוך אורח חיים'), isEmpty);
+    });
   });
 
   group('derivedBookAliasesOfCatalog', () {

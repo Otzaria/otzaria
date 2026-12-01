@@ -302,6 +302,36 @@ void main() {
     });
   });
 
+  group('"ברכי יוסף או"ח" — ברכי יוסף על אורח חיים', () {
+    const books = [
+      (id: 8459, title: 'ברכי יוסף על אורח חיים', acronyms: <String>[]),
+      (id: 8460, title: 'ברכי יוסף על יורה דעה', acronyms: <String>[]),
+    ];
+
+    test('שם הספר לבד', () async {
+      expect(
+        (await titlesFor('ברכי יוסף או"ח', books)).first,
+        books.first.title,
+      );
+    });
+
+    test('עם סימן', () async {
+      seedLibrary(books);
+      final results = await buildFindRefRepo(
+        tocEntries: {
+          8459: [
+            {
+              'reference': 'ברכי יוסף על אורח חיים א',
+              'segment': 10,
+              'level': 1,
+            },
+          ],
+        },
+      ).findRefs('ברכי יוסף או"ח א');
+      expect(results.first.reference, 'ברכי יוסף על אורח חיים א');
+    });
+  });
+
   group('פירוש המשניות לרמב"ם (#6460)', () {
     const books = [
       (
