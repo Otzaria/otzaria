@@ -77,6 +77,7 @@ class SemanticCatalogProfile {
     if (uri == null ||
         uri.scheme != 'https' ||
         uri.host != 'github.com' ||
+        uri.port != 443 ||
         uri.hasQuery ||
         uri.hasFragment ||
         uri.userInfo.isNotEmpty ||

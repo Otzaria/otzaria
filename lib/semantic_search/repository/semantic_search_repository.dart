@@ -1383,6 +1383,7 @@ class SemanticSearchRepository {
   }
 
   Future<void> _runJob({required bool userInitiated}) {
+    _listenToConsent();
     if (userInitiated) _reportJobFailures = true;
     if (_job != null) {
       _updateRequested = true;
@@ -1500,6 +1501,16 @@ class SemanticSearchRepository {
         await _isRoutineUpdate(installed);
     if (!offline && updateDue) {
       await _refreshCatalog();
+      if (_jobCancel.isCancelled) return;
+      if (_moveInProgress) {
+        return _skipOrThrow(SemanticFailureKind.libraryMoving);
+      }
+      if (!_isConsentGranted()) {
+        return _skipOrThrow(SemanticFailureKind.consentRequired);
+      }
+      if (_settings.isOfflineMode) {
+        return _skipOrThrow(SemanticFailureKind.offline);
+      }
       paths = await _paths(model: modelChoice);
     }
     final modelIdentity = await _loadIdentity(

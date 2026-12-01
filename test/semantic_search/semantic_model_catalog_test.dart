@@ -37,9 +37,13 @@ class CatalogClient extends SemanticCatalogClient {
   String value = catalogue();
   int calls = 0;
   bool fail = false;
+  Completer<void>? gate;
   @override
   Future<String> fetch() async {
     calls++;
+    final pending = gate;
+    gate = null;
+    if (pending != null) await pending.future;
     if (fail) throw http.ClientException('offline');
     return value;
   }
@@ -73,6 +77,7 @@ void main() {
     });
   }
   for (final origin in [
+    'https://github.com:8443/Otzaria/otzaria-semantic-search/releases/download/a',
     'http://github.com/Otzaria/otzaria-semantic-search/releases/download/a',
     'https://github.com/foreign/model/releases/download/a',
     'https://github.com/Otzaria/otzaria-semantic-search/releases/download/%2fescape',
@@ -96,11 +101,61 @@ void main() {
       expect(() => SemanticCatalogProfile.parse(p), throwsFormatException);
     }
   });
-  test('graph hash must match the runtime model package identity', () {
+  for (final field in ['sha256', 'size', 'name']) {
+    test('package identity rejects a mismatched graph $field', () {
+      final raw = profile();
+      final graph = raw['graph'] as Map;
+      graph[field] = switch (field) {
+        'sha256' => '00' * 32,
+        'size' => (graph['size'] as int) + 1,
+        _ => 'alternative.onnx',
+      };
+      expect(() => SemanticCatalogProfile.parse(raw), throwsFormatException);
+    });
+  }
+
+  test('package identity rejects a checksum for different weights', () {
     final raw = profile();
-    (raw['graph'] as Map)['sha256'] = '1f' * 32;
+    final identity = jsonDecode(raw['identityJson'] as String) as Map;
+    (identity['query_packages'] as List).first['checksum'] = '00' * 32;
+    final text = jsonEncode(identity);
+    raw['identityJson'] = text;
+    raw['identity'] = {
+      'name': 'model.json',
+      'size': utf8.encode(text).length,
+      'sha256': sha256.convert(utf8.encode(text)).toString(),
+    };
     expect(() => SemanticCatalogProfile.parse(raw), throwsFormatException);
   });
+
+  test(
+    'inconsistent package metadata does not replace a valid cache',
+    () async {
+      final file = File('${root.path}/catalog.json');
+      final client = CatalogClient();
+      final store = SemanticCatalogStore(file, client);
+      await store.refresh();
+      final before = await file.readAsBytes();
+      final changed = jsonDecode(catalogue(revision: 2)) as Map;
+      final next = (changed['profiles'] as List).single as Map;
+      next['id'] = 'next-model';
+      changed['recommended'] = next['id'];
+      final identity = jsonDecode(next['identityJson'] as String) as Map;
+      identity['family_id'] = 'otzaria/Next-model';
+      final text = jsonEncode(identity);
+      next['identityJson'] = text;
+      next['identity'] = {
+        'name': 'model.json',
+        'size': utf8.encode(text).length,
+        'sha256': sha256.convert(utf8.encode(text)).toString(),
+      };
+      (next['graph'] as Map)['sha256'] = '00' * 32;
+      client.value = jsonEncode(changed);
+      await expectLater(store.refresh(), throwsFormatException);
+      expect(await file.readAsBytes(), before);
+      expect(store.current!.revision, 1);
+    },
+  );
 
   test('catalogue profiles cannot claim a bundled model family', () {
     for (final family in [
@@ -176,6 +231,31 @@ void main() {
       expect(restarted.migrationRevision, 1);
     },
   );
+  for (final revision in [1, 2]) {
+    test(
+      'JSON field order does not change profile identity at revision $revision',
+      () async {
+        final file = File('${root.path}/catalog.json');
+        final client = CatalogClient();
+        final store = SemanticCatalogStore(file, client);
+        await store.refresh();
+        final raw =
+            jsonDecode(catalogue(revision: revision)) as Map<String, dynamic>;
+        final entry = (raw['profiles'] as List).single as Map<String, dynamic>;
+        raw['profiles'] = [Map.fromEntries(entry.entries.toList().reversed)];
+        client.value = jsonEncode(
+          Map.fromEntries(raw.entries.toList().reversed),
+        );
+        await store.refresh();
+        expect(store.current!.revision, revision);
+        expect(
+          store.preferred!.release.graph.sha256,
+          profile()['graph']['sha256'],
+        );
+      },
+    );
+  }
+
   test('unchanged cache reuses parsed metadata across loads', () async {
     final file = File('${root.path}/catalog.json');
     final source = CatalogClient();
@@ -252,10 +332,11 @@ void main() {
     FakeLocator locator,
     FakeDownloads downloads, {
     String? databaseDirectory,
+    FakeConsentStore? consent,
   }) => SemanticSearchRepository(
     backend: backend,
     settings: settings,
-    consent: () => FakeConsentStore(),
+    consent: () => consent ?? FakeConsentStore(),
     paths: () async =>
         SemanticPaths(databaseDirectory ?? '${root.path}/otzaria'),
     identityLoader: (family) async => bundledModelJson(family),
@@ -493,6 +574,70 @@ void main() {
         await repo.enableAndDownload();
         expect(source.calls, 1);
         expect(backend.vectors.modelFamilyId, entry.identity.familyId);
+      },
+    );
+  }
+
+  test(
+    'opening an enabled search does not start an update outside the updater',
+    () async {
+      installModelFiles(root);
+      final client = CatalogClient();
+      final locator = FakeLocator();
+      final repo = repository(
+        FakeBackend()..vectors = installedV30,
+        FakeSettingsStore()..dataEnabled = true,
+        client,
+        locator,
+        FakeDownloads(),
+      );
+      await repo.refresh();
+      await repo.pendingJob;
+      expect(client.calls, 0);
+      expect(locator.lookups, isEmpty);
+      await repo.ensureOpen();
+      await repo.pendingJob;
+      expect(client.calls, 0);
+    },
+  );
+
+  for (final mode in ['cancel', 'offline', 'consent', 'move']) {
+    test(
+      'catalogue wait respects policy changes: $mode',
+      () async {
+        installModelFiles(root);
+        final client = CatalogClient()..gate = Completer<void>();
+        final gate = client.gate!;
+        final locator = FakeLocator();
+        final settings = FakeSettingsStore()..dataEnabled = true;
+        final downloads = FakeDownloads();
+        final consent = FakeConsentStore();
+        Future<void>? moving;
+        final repo = repository(
+          FakeBackend()..vectors = installedV30,
+          settings,
+          client,
+          locator,
+          downloads,
+          consent: consent,
+        );
+        final job = repo.enableAndDownload();
+        await waitFor(() => client.calls == 1);
+        expect(client.calls, 1);
+        if (mode == 'cancel') {
+          await repo.cancelDownload();
+        } else if (mode == 'offline') {
+          settings.isOfflineMode = true;
+        } else if (mode == 'consent') {
+          await consent.revoke();
+        } else {
+          moving = repo.releaseForLibraryMove();
+        }
+        gate.complete();
+        await job;
+        await moving;
+        expect(locator.lookups, isEmpty);
+        expect(downloads.urls, isEmpty);
       },
     );
   }
