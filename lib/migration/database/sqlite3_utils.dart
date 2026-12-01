@@ -138,8 +138,9 @@ Database openSecondaryWritableConnection(
   String path,
   String label, {
   int busyTimeoutMs = 5000,
+  OpenMode mode = OpenMode.readWriteCreate,
 }) {
-  final db = sqlite3.open(path);
+  final db = sqlite3.open(path, mode: mode);
   _setBusyTimeout(db, label, busyTimeoutMs);
   _relaxSyncIfWal(db, label);
   return db;
