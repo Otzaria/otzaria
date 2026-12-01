@@ -231,10 +231,10 @@ class _Harness {
             ),
             child: child!,
           ),
-          home: Scaffold(
-            body: RepaintBoundary(
-              key: captureKey,
-              child: Column(
+          home: RepaintBoundary(
+            key: captureKey,
+            child: Scaffold(
+              body: Column(
                 children: [
                   Expanded(
                     child: ValueListenableBuilder<bool>(
@@ -466,169 +466,195 @@ void main() {
       ) async {
         final previousShadows = debugDisableShadows;
         debugDisableShadows = false;
-        addTearDown(() => debugDisableShadows = previousShadows);
-        final captureKey = GlobalKey();
-        final scheme = AppThemeData.createColorScheme(
-          variant.seed,
-          variant.dark ? Brightness.dark : Brightness.light,
-        );
-        final theme = AppThemeData.light(
-          scheme,
-          compactMenuMode: true,
-          variant: AppThemeVariant.ofSeed(variant.seed),
-        );
-        final harness = _Harness(tester);
-        await harness.mount(
-          enabled: true,
-          size: Size(width, 620),
-          captureKey: captureKey,
-          captureTheme: theme.copyWith(
-            platform: TargetPlatform.windows,
-            textTheme: theme.textTheme.apply(fontFamily: goldenUiFontFamily),
-          ),
-          content: const [
-            _first,
-            'אפשר לעבור בתוך השורה באמצעות מקשי החצים ולהמשיך אל הפסקה הבאה. מקום הקריאה נשאר ברור גם כאשר שורת הטקסט נשברת לפי רוחב החלון.',
-            'כאשר מחזיקים את מקש Shift יחד עם חץ, הטקסט נבחר מן העוגן ועד המקום החדש. הבחירה שייכת לקורא הפעיל ומשתמשת בפעולת ההעתקה הקיימת.',
-            'טֶקְסְט עִבְרִי מנוקד שומר על צורת האות ועל סימניה. שינוי גודל הכתב משנה את הפריסה ושומר את מקום הקריאה באותו מקור.',
-            'חזרה לעכבר או למגע קובעת מקום חדש לקריאה. פתיחת תפריט או מעבר לשדה כתיבה משחררים את החצים לרכיב שקיבל את הפוקוס.',
-          ],
-        );
-        await harness.click(_first, 0);
-        for (var step = 0; step < 3; step++) {
-          await harness.key(LogicalKeyboardKey.arrowLeft);
-        }
-        if (phase == 'after') {
-          expect(harness.caret(), isNotNull);
-        } else {
-          expect(find.byKey(_caretKey), findsNothing);
-        }
-        expect(tester.takeException(), isNull);
-        var boundary =
-            captureKey.currentContext!.findRenderObject()!
-                as RenderRepaintBoundary;
-        Future<void> capture(String name) async {
-          await tester.pump();
-          await tester.runAsync(() async {
-            final image = await boundary.toImage();
-            try {
-              final bytes = await image.toByteData(
-                format: ui.ImageByteFormat.png,
-              );
-              final file = File(p.join(destination, name));
-              await file.parent.create(recursive: true);
-              await file.writeAsBytes(bytes!.buffer.asUint8List());
-            } finally {
-              image.dispose();
-            }
-          });
-        }
+        try {
+          final captureKey = GlobalKey();
+          final scheme = AppThemeData.createColorScheme(
+            variant.seed,
+            variant.dark ? Brightness.dark : Brightness.light,
+          );
+          final theme = AppThemeData.light(
+            scheme,
+            compactMenuMode: true,
+            variant: AppThemeVariant.ofSeed(variant.seed),
+          );
+          final harness = _Harness(tester);
+          await harness.mount(
+            enabled: true,
+            size: Size(width, 620),
+            captureKey: captureKey,
+            captureTheme: theme.copyWith(
+              platform: TargetPlatform.windows,
+              textTheme: theme.textTheme.apply(fontFamily: goldenUiFontFamily),
+            ),
+            content: const [
+              _first,
+              'אפשר לעבור בתוך השורה באמצעות מקשי החצים ולהמשיך אל הפסקה הבאה. מקום הקריאה נשאר ברור גם כאשר שורת הטקסט נשברת לפי רוחב החלון.',
+              'כאשר מחזיקים את מקש Shift יחד עם חץ, הטקסט נבחר מן העוגן ועד המקום החדש. הבחירה שייכת לקורא הפעיל ומשתמשת בפעולת ההעתקה הקיימת.',
+              'טֶקְסְט עִבְרִי מנוקד שומר על צורת האות ועל סימניה. שינוי גודל הכתב משנה את הפריסה ושומר את מקום הקריאה באותו מקור.',
+              'חזרה לעכבר או למגע קובעת מקום חדש לקריאה. פתיחת תפריט או מעבר לשדה כתיבה משחררים את החצים לרכיב שקיבל את הפוקוס.',
+            ],
+          );
+          await harness.click(_first, 0);
+          for (var step = 0; step < 3; step++) {
+            await harness.key(LogicalKeyboardKey.arrowLeft);
+          }
+          if (phase == 'after') {
+            expect(harness.caret(), isNotNull);
+          } else {
+            expect(find.byKey(_caretKey), findsNothing);
+          }
+          expect(tester.takeException(), isNull);
+          var boundary =
+              captureKey.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          Future<void> capture(String name) async {
+            await tester.pump();
+            await tester.runAsync(() async {
+              final image = await boundary.toImage();
+              try {
+                final rgba = await image.toByteData(
+                  format: ui.ImageByteFormat.rawRgba,
+                );
+                expect(rgba, isNotNull);
+                final pixels = rgba!;
+                var transparentPixels = 0;
+                for (
+                  var offset = 3;
+                  offset < pixels.lengthInBytes;
+                  offset += 4
+                ) {
+                  if (pixels.getUint8(offset) != 255) {
+                    transparentPixels++;
+                  }
+                }
+                expect(
+                  transparentPixels,
+                  0,
+                  reason: 'Capture includes the existing Scaffold surface.',
+                );
+                final bytes = await image.toByteData(
+                  format: ui.ImageByteFormat.png,
+                );
+                final file = File(p.join(destination, name));
+                await file.parent.create(recursive: true);
+                await file.writeAsBytes(bytes!.buffer.asUint8List());
+              } finally {
+                image.dispose();
+              }
+            });
+          }
 
-        final stem = '${variant.name}-${width.toInt()}';
-        await capture('$phase-$stem.png');
-        String? selection;
-        if (phase == 'after') {
-          await harness.key(LogicalKeyboardKey.home);
-          await harness.key(LogicalKeyboardKey.end, shift: true);
-          selection = harness.selected(_first);
-          expect(selection, isNotNull);
-          expect(selection, isNotEmpty);
-          expect(_first, contains(selection!));
-          expect(harness.caret(), isNotNull);
-          await capture('after-selection-$stem.png');
-        }
-        expect(tester.takeException(), isNull);
-        final readingRtl =
-            Directionality.of(captureKey.currentContext!) == TextDirection.rtl;
-        final settingsKey = GlobalKey();
-        await tester.pumpWidget(
-          BlocProvider<SettingsBloc>.value(
-            value: harness.settings,
-            child: MaterialApp(
-              locale: const Locale('he'),
-              supportedLocales: const [Locale('he')],
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
-              theme: theme.copyWith(
-                platform: TargetPlatform.windows,
-                textTheme: theme.textTheme.apply(
-                  fontFamily: goldenUiFontFamily,
+          final stem = '${variant.name}-${width.toInt()}';
+          await capture('$phase-$stem.png');
+          String? selection;
+          if (phase == 'after') {
+            await harness.key(LogicalKeyboardKey.home);
+            await harness.key(LogicalKeyboardKey.end, shift: true);
+            selection = harness.selected(_first);
+            expect(selection, isNotNull);
+            expect(selection, isNotEmpty);
+            expect(_first, contains(selection!));
+            expect(harness.caret(), isNotNull);
+            await capture('after-selection-$stem.png');
+          }
+          expect(tester.takeException(), isNull);
+          final readingRtl =
+              Directionality.of(captureKey.currentContext!) ==
+              TextDirection.rtl;
+          final settingsKey = GlobalKey();
+          await tester.pumpWidget(
+            BlocProvider<SettingsBloc>.value(
+              value: harness.settings,
+              child: MaterialApp(
+                locale: const Locale('he'),
+                supportedLocales: const [Locale('he')],
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                theme: theme.copyWith(
+                  platform: TargetPlatform.windows,
+                  textTheme: theme.textTheme.apply(
+                    fontFamily: goldenUiFontFamily,
+                  ),
                 ),
-              ),
-              builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  textScaler: TextScaler.linear(1.3),
-                  disableAnimations: true,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: TextScaler.linear(1.3),
+                    disableAnimations: true,
+                  ),
+                  child: child!,
                 ),
-                child: child!,
-              ),
-              home: Scaffold(
-                body: RepaintBoundary(
+                home: RepaintBoundary(
                   key: settingsKey,
-                  child: const TextSettingsTab(scope: TextSettingsScope.book),
+                  child: Scaffold(
+                    body: const TextSettingsTab(scope: TextSettingsScope.book),
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        final modeTitle = find.text('מצב קריאה בתנ"ך ובתלמוד');
-        expect(modeTitle, findsOneWidget);
-        await Scrollable.ensureVisible(
-          tester.element(modeTitle),
-          alignment: 0.05,
-        );
-        await tester.pump();
-        expect(
-          find.text('סמן קריאה'),
-          phase == 'after' ? findsOneWidget : findsNothing,
-        );
-        boundary =
-            settingsKey.currentContext!.findRenderObject()!
-                as RenderRepaintBoundary;
-        await capture('$phase-settings-$stem.png');
-        if (phase == 'after') {
-          final caretTile = find.ancestor(
-            of: find.text('סמן קריאה'),
-            matching: find.byType(SettingsSwitchTile),
           );
-          final switchControl = find.descendant(
-            of: caretTile,
-            matching: find.byType(Switch),
+          await tester.pumpAndSettle();
+          final modeTitle = find.text('מצב קריאה בתנ"ך ובתלמוד');
+          expect(modeTitle, findsOneWidget);
+          await Scrollable.ensureVisible(
+            tester.element(modeTitle),
+            alignment: 0.05,
           );
-          expect(switchControl, findsOneWidget);
-          expect(tester.widget<Switch>(switchControl).value, isTrue);
-          expect(switchControl.hitTestable(), findsOneWidget);
-          await tester.tap(switchControl);
           await tester.pump();
-          await tester.pump();
-          expect(harness.settings.state.readingCaretEnabled, isFalse);
           expect(
-            SettingsRepository().readSettings()['readingCaretEnabled'],
-            isFalse,
+            find.text('סמן קריאה'),
+            phase == 'after' ? findsOneWidget : findsNothing,
           );
+          boundary =
+              settingsKey.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          await capture('$phase-settings-$stem.png');
+          if (phase == 'after') {
+            final caretTile = find.ancestor(
+              of: find.text('סמן קריאה'),
+              matching: find.byType(SettingsSwitchTile),
+            );
+            final switchControl = find.descendant(
+              of: caretTile,
+              matching: find.byType(Switch),
+            );
+            expect(switchControl, findsOneWidget);
+            expect(tester.widget<Switch>(switchControl).value, isTrue);
+            expect(switchControl.hitTestable(), findsOneWidget);
+            await tester.tap(switchControl);
+            await tester.pump();
+            await tester.pump();
+            expect(harness.settings.state.readingCaretEnabled, isFalse);
+            expect(
+              SettingsRepository().readSettings()['readingCaretEnabled'],
+              isFalse,
+            );
+          }
+          expect(tester.takeException(), isNull);
+          final evidence = <String, Object?>{
+            'phase': phase,
+            'theme': variant.name,
+            'width': width,
+            'height': 620,
+            'rtl': readingRtl,
+            'text_scale': 1.3,
+            'reduced_motion_for_stable_caret': true,
+            'profile_root': AppPaths.debugProfileDataRootPath,
+            'database_target': DatabaseConstants.getDatabasePath(),
+            'per_book_settings': await AppPaths.getPerBookSettingsPath(),
+            'selection': selection,
+            'clipboard_hook_calls': harness.copied.length,
+            'reader_font': AppFonts.defaultFont,
+            'reader_font_alias_changed': false,
+            'ui_fixture_font': goldenUiFontFamily,
+            'capture_surface': 'Existing Scaffold included in capture boundary',
+            'all_capture_pixels_opaque': true,
+          };
+          await tester.runAsync(() async {
+            await File(p.join(destination, '$phase-$stem.json'))
+                .writeAsString(jsonEncode(evidence));
+          });
+        } finally {
+          debugDisableShadows = previousShadows;
         }
-        expect(tester.takeException(), isNull);
-        final evidence = <String, Object?>{
-          'phase': phase,
-          'theme': variant.name,
-          'width': width,
-          'height': 620,
-          'rtl': readingRtl,
-          'text_scale': 1.3,
-          'reduced_motion_for_stable_caret': true,
-          'profile_root': AppPaths.debugProfileDataRootPath,
-          'database_target': DatabaseConstants.getDatabasePath(),
-          'per_book_settings': await AppPaths.getPerBookSettingsPath(),
-          'selection': selection,
-          'clipboard_hook_calls': harness.copied.length,
-          'reader_font': AppFonts.defaultFont,
-          'reader_font_alias_changed': false,
-          'ui_fixture_font': goldenUiFontFamily,
-        };
-        await tester.runAsync(() async {
-          await File(p.join(destination, '$phase-$stem.json'))
-              .writeAsString(jsonEncode(evidence));
-        });
       }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
     }
   }

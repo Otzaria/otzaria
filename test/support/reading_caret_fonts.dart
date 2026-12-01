@@ -7,16 +7,20 @@ import 'golden_fonts.dart';
 
 /// The reader explicitly requests these bundled families; loading only the UI
 /// family leaves its glyph geometry in flutter_tester's square fallback font.
-Future<void> loadReadingCaretFonts() async {
-  await loadGoldenFonts();
+Future<void> loadReadingCaretFonts({
+  String readingFamily = AppFonts.defaultFont,
+  bool includeUiAndCommentary = true,
+}) async {
+  if (includeUiAndCommentary) await loadGoldenFonts();
   final families = {
-    AppFonts.defaultFont: [
+    readingFamily: [
       'fonts/FrankRuehlCLM-Medium.ttf',
       'fonts/FrankRuehlCLM-Bold.ttf',
     ],
-    AppFonts.defaultCommentatorsFont: [
-      'fonts/NotoRashiHebrew-VariableFont_wght.ttf',
-    ],
+    if (includeUiAndCommentary)
+      AppFonts.defaultCommentatorsFont: [
+        'fonts/NotoRashiHebrew-VariableFont_wght.ttf',
+      ],
   };
   for (final entry in families.entries) {
     final family = AppFonts.renderFontFamily(entry.key)!;

@@ -102,9 +102,18 @@ import '../../test_helpers/capture_file_saves.dart';
 import '../../support/golden_fonts.dart';
 import '../../support/reading_caret_fonts.dart';
 
+// Keep real caret glyphs private to the new cases. Registering the production
+// family globally changes the geometry of the existing scrolling fixtures.
+const _caretActionsReadingFamily = 'OtzariaSystem:CaretActionsFrankRuhlCLM';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(loadReadingCaretFonts);
+  setUpAll(
+    () => loadReadingCaretFonts(
+      readingFamily: _caretActionsReadingFamily,
+      includeUiAndCommentary: false,
+    ),
+  );
 
   late FocusRepository focusRepository;
   late _FakeShamorZachorDataProvider shamorZachorDataProvider;
@@ -154,7 +163,10 @@ void main() {
     final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
     final tabs = _TestTabsBloc(TabsState(tabs: [tab], currentTabIndex: 0));
     final settings = _TestSettingsBloc(
-      SettingsState.initial().copyWith(readingCaretEnabled: true),
+      SettingsState.initial().copyWith(
+        readingCaretEnabled: true,
+        fontFamily: _caretActionsReadingFamily,
+      ),
     );
     await Settings.setValue(SettingsRepository.keyReadingCaretEnabled, true);
     addTearDown(() async {

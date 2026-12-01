@@ -397,12 +397,18 @@ class _ReadingCaretRegionState extends State<ReadingCaretRegion>
       _pointer = null;
       _revealing = false;
     }
+    final pressed = HardwareKeyboard.instance.logicalKeysPressed;
+    final owned = {..._blockedKeys, ..._shortcutKeys.keys, ..._caretKeys};
     _shortcutKeys.clear();
     _caretKeys.clear();
-    final pressed = HardwareKeyboard.instance.logicalKeysPressed;
     _blockedKeys
-      ..removeWhere((key) => !pressed.contains(key))
-      ..addAll(pressed.where(_movementKeys.contains));
+      ..clear()
+      ..addAll(owned.where(pressed.contains));
+    // Disabled readers leave foreign holds to navigation. Caret/shortcut holds
+    // stay blocked until their logical key fully releases.
+    if (widget.enabled) {
+      _blockedKeys.addAll(pressed.where(_movementKeys.contains));
+    }
   }
 
   void _focusChanged() {
@@ -838,10 +844,15 @@ class _ReadingCaretRegionState extends State<ReadingCaretRegion>
     }
     if (!_movementKeys.contains(key)) return KeyEventResult.ignored;
     if (event is KeyUpEvent) {
-      final blocked = _blockedKeys.remove(key);
-      final shortcut = _shortcutKeys.remove(key);
-      shortcut?.onHeldEvent?.call(event);
-      final caret = _caretKeys.remove(key);
+      final blocked = _blockedKeys.contains(key);
+      final shortcut = _shortcutKeys[key];
+      final caret = _caretKeys.contains(key);
+      if (!keyboard.isLogicalKeyPressed(key)) {
+        _blockedKeys.remove(key);
+        _shortcutKeys.remove(key);
+        _caretKeys.remove(key);
+        shortcut?.onHeldEvent?.call(event);
+      }
       final handled = blocked || shortcut != null || caret;
       return handled && _ownsFocus
           ? KeyEventResult.handled

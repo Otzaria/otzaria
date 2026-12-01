@@ -328,8 +328,9 @@ class _ProgressiveScrollState extends State<ProgressiveScroll>
         widget.onKeyEvent?.call(node, event) ?? KeyEventResult.ignored;
     if (result != KeyEventResult.ignored) {
       if (released ||
-          event.logicalKey == LogicalKeyboardKey.arrowUp ||
-          event.logicalKey == LogicalKeyboardKey.arrowDown) {
+          event is! KeyUpEvent &&
+              (event.logicalKey == LogicalKeyboardKey.arrowUp ||
+                  event.logicalKey == LogicalKeyboardKey.arrowDown)) {
         _stopScrolling();
       }
       return result;

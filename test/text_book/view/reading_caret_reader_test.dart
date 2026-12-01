@@ -706,17 +706,52 @@ void main() {
     await harness.mount();
     await harness.click(_first, 0);
     expect(harness.caret(), isNotNull);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowLeft);
-    await harness.mode(false);
-    expect(find.byKey(_caretKey), findsNothing);
-    final before = harness.reader.events.length;
-    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.arrowLeft);
-    await tester.pump();
+    const arrow = LogicalKeyboardKey.arrowDown;
+    const numpad = PhysicalKeyboardKey.numpad2;
+    await tester.sendKeyDownEvent(arrow, platform: 'windows');
+    await tester.sendKeyDownEvent(
+      arrow,
+      platform: 'windows',
+      physicalKey: numpad,
+    );
+    var before = 0;
+    try {
+      await harness.mode(false);
+      expect(find.byKey(_caretKey), findsNothing);
+      before = harness.reader.events.length;
+      await tester.sendKeyUpEvent(
+        arrow,
+        platform: 'windows',
+        physicalKey: numpad,
+      );
+      expect(HardwareKeyboard.instance.isLogicalKeyPressed(arrow), isTrue);
+      await tester.sendKeyRepeatEvent(arrow, platform: 'windows');
+      await tester.pump();
+      expect(
+        harness.reader.events.skip(before).whereType<UpdateSelectedIndex>(),
+        isEmpty,
+        reason: 'A partial physical release must retain the caret hold owner.',
+      );
+    } finally {
+      if (HardwareKeyboard.instance.physicalKeysPressed.contains(numpad)) {
+        await tester.sendKeyUpEvent(
+          arrow,
+          platform: 'windows',
+          physicalKey: numpad,
+        );
+      }
+      if (HardwareKeyboard.instance.physicalKeysPressed.contains(
+        PhysicalKeyboardKey.arrowDown,
+      )) {
+        await tester.sendKeyUpEvent(arrow, platform: 'windows');
+      }
+    }
+    await harness.key(arrow);
     expect(
       harness.reader.events.skip(before).whereType<UpdateSelectedIndex>(),
-      isEmpty,
+      hasLength(1),
+      reason: 'A fresh press after full release belongs to normal navigation.',
     );
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowLeft);
     await harness.mode(true);
     await harness.key(LogicalKeyboardKey.arrowLeft);
     expect(harness.caret(), isNotNull);
