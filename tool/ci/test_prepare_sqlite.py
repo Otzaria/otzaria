@@ -343,7 +343,7 @@ class SqliteWorkflowTest(unittest.TestCase):
             environment = {**os.environ, "RUNNER_OS": "Linux", "CAPTURE": str(capture),
                            "SQLITE_HELPER": variable[1].replace("${{ github.action_path }}", str(action_path))}
             subprocess.run(["bash", "-e", "-c", script], cwd=root, env=environment, check=True)
-            self.assertEqual(capture.read_text(), str(helper))
+            self.assertEqual(capture.read_text(), str(helper.resolve()))
 
     def test_reporting_warms_the_legacy_project_before_its_first_native_hook(self):
         workflow = (sqlite.ROOT / ".github/workflows/reporting_qa.yml").read_text()
