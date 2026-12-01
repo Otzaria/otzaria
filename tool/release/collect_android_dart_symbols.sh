@@ -30,6 +30,7 @@ for pair in armeabi-v7a:arm arm64-v8a:arm64 x86_64:x64; do
   arch=${pair#*:}
   if ! unzip -p "$package" "$lib_dir/$abi/libapp.so" >"$work/libapp.so" 2>/dev/null; then
     echo "$abi: no libapp.so in $package"
+    status=1
     continue
   fi
   # gen_snapshot leaves app.so unstripped on Android and AGP strips only the packaged copy,
