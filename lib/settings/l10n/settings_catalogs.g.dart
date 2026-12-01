@@ -1047,6 +1047,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'כל הקבצים יועברו מהמיקום הנוכחי למיקום החדש': 'All files will be moved from the current location to the new one',
     'כל התגיות': 'All tags',
     'כל התוצאות יוצגו': 'Every Result Shows',
+    'כל חיפוש חדש בתוך ספר ייפתח מעכשיו במצב "{mode}". ניתן לשנות זאת שוב בכל עת.': 'Every new in-book search will now open in "{mode}" mode. You can change this again at any time.',
     'כל חיפוש חדש ייפתח מעכשיו במצב "{mode}". ניתן לשנות זאת שוב בכל עת.': 'Every new search will now open in "{mode}" mode. You can change this again at any time.',
     'כל מילות החיפוש חייבות להופיע (ברירת המחדל).': 'All search words must appear (the default).',
     'כל מילות החיפוש נמצאות באותה פסקה, בכל סדר ובכל מרחק.': 'All search words are in the same paragraph, in any order and at any distance.',

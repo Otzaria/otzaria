@@ -1226,6 +1226,7 @@
   "קבע מצב זה כברירת מחדל": "Make this mode the default",
   "קביעת מצב ברירת המחדל": "Set the default mode",
   "כל חיפוש חדש ייפתח מעכשיו במצב \"{mode}\". ניתן לשנות זאת שוב בכל עת.": "Every new search will now open in \"{mode}\" mode. You can change this again at any time.",
+  "כל חיפוש חדש בתוך ספר ייפתח מעכשיו במצב \"{mode}\". ניתן לשנות זאת שוב בכל עת.": "Every new in-book search will now open in \"{mode}\" mode. You can change this again at any time.",
   "קבע כברירת מחדל": "Set as default",
   "כולל האפשרויות הנוכחיות": "Including the current options",
   "כולל המרווח וסדר המילים הנוכחיים": "Including the current spacing and word order",

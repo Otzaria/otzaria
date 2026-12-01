@@ -78,8 +78,10 @@ import 'package:otzaria/semantic_search/repository/semantic_search_repository.da
 import 'package:otzaria/semantic_search/view/semantic_mode_panel.dart';
 import 'package:otzaria/tabs/models/semantic_search_tab.dart';
 
-typedef PluginSearchSubmitLauncher =
-    void Function(String pluginId, Map<String, dynamic> payload);
+typedef PluginSearchSubmitLauncher = void Function(
+  String pluginId,
+  Map<String, dynamic> payload,
+);
 
 /// פותח את דף התוסף עם האירוע `search.requested`.
 void launchPluginSearch(
@@ -240,10 +242,14 @@ class _SearchDialogState extends State<SearchDialog> {
   late Map<String, bool> _persistedPluginSelections;
 
   bool _semanticSelected = false;
-  bool _semanticIncludeLexical =
-      SearchDefaults.initialSemanticIncludeLexicalForNewSearch();
-  bool _semanticGroupIdentical =
-      SearchDefaults.initialSemanticGroupIdenticalForNewSearch();
+  late bool _semanticIncludeLexical =
+      SearchDefaults.initialSemanticIncludeLexicalForNewSearch(
+        scope: _defaultsScope,
+      );
+  late bool _semanticGroupIdentical =
+      SearchDefaults.initialSemanticGroupIdenticalForNewSearch(
+        scope: _defaultsScope,
+      );
   bool _semanticSubmitted = false;
 
   String? _pendingCoverageQuery;
@@ -290,6 +296,15 @@ class _SearchDialogState extends State<SearchDialog> {
 
   bool get _isSemanticActive =>
       _semanticSelected && _semanticVisible(_semanticBloc?.state.availability);
+
+  SearchDefaultsScope get _defaultsScope =>
+      widget.bookTitle != null ||
+          widget.onSearch != null ||
+          widget.returnResultOnSubmit ||
+          widget.semanticBook != null ||
+          _editedSemanticTab?.lockedBookFacet != null
+      ? SearchDefaultsScope.inBook
+      : SearchDefaultsScope.library;
 
   bool get _usesStagedSubmit =>
       widget.onSearch != null ||
@@ -339,6 +354,7 @@ class _SearchDialogState extends State<SearchDialog> {
         lastTyping,
         mode: widget.initialSearchMode,
         withResultPreferences: false,
+        defaultsScope: _defaultsScope,
       );
     }
     _query = SearchDialogQuery(
@@ -365,7 +381,7 @@ class _SearchDialogState extends State<SearchDialog> {
       // גוברים על זיכרון הסשן.
       _semanticSelected =
           _editedSemanticTab != null ||
-          (SearchDefaults.initialSemanticForNewSearch() &&
+          (SearchDefaults.initialSemanticForNewSearch(scope: _defaultsScope) &&
               widget.semanticBook == null &&
               widget.initialSearchMode == null &&
               widget.existingTab == null &&
@@ -624,7 +640,9 @@ class _SearchDialogState extends State<SearchDialog> {
       mode?.shortLabel ?? kSemanticSearchModeLabel,
     );
     final message = context.settingsText(
-      'כל חיפוש חדש ייפתח מעכשיו במצב "{mode}". ניתן לשנות זאת שוב בכל עת.',
+      _defaultsScope == SearchDefaultsScope.inBook
+          ? 'כל חיפוש חדש בתוך ספר ייפתח מעכשיו במצב "{mode}". ניתן לשנות זאת שוב בכל עת.'
+          : 'כל חיפוש חדש ייפתח מעכשיו במצב "{mode}". ניתן לשנות זאת שוב בכל עת.',
       args: {'mode': modeLabel},
     );
     var withOptions = mode == SearchMode.exact || mode == SearchMode.advanced;
@@ -666,21 +684,28 @@ class _SearchDialogState extends State<SearchDialog> {
     );
     if (confirmed != true) return;
     if (mode == null) {
-      SearchDefaults.saveSemanticDefault();
+      SearchDefaults.saveSemanticDefault(scope: _defaultsScope);
     } else {
-      SearchDefaults.saveModeDefault(mode);
+      SearchDefaults.saveModeDefault(mode, scope: _defaultsScope);
     }
     if (withOptions) {
       final state = _searchTab.searchBloc.state;
       final options = Map.of(_searchTab.globalSearchOptions);
       if (mode == SearchMode.exact) {
-        SearchDefaults.saveExactDefaults(options);
+        SearchDefaults.saveExactDefaults(options, scope: _defaultsScope);
       } else if (!perWord) {
-        SearchDefaults.saveDefaults(options);
-        SearchDefaults.saveMatchPolicyDefault(state.configuration.matchPolicy);
+        SearchDefaults.saveDefaults(options, scope: _defaultsScope);
+        SearchDefaults.saveMatchPolicyDefault(
+          state.configuration.matchPolicy,
+          scope: _defaultsScope,
+        );
       }
-      SearchDefaults.saveDistanceDefault(state.distance, mode: mode!);
-      SearchDefaults.saveAnyOrderDefault(state.anyOrder);
+      SearchDefaults.saveDistanceDefault(
+        state.distance,
+        mode: mode!,
+        scope: _defaultsScope,
+      );
+      SearchDefaults.saveAnyOrderDefault(state.anyOrder, scope: _defaultsScope);
     }
     UiSnack.show(
       !withOptions
@@ -703,8 +728,8 @@ class _SearchDialogState extends State<SearchDialog> {
     final isExact = mode == SearchMode.exact;
     final disabledOptionIds = _disabledSearchOptionIds(state);
     final defaults = isExact
-        ? SearchDefaults.loadExactDefaults()
-        : SearchDefaults.loadDefaults();
+        ? SearchDefaults.loadExactDefaults(scope: _defaultsScope)
+        : SearchDefaults.loadDefaults(scope: _defaultsScope);
     // "ניקוד"/"טעמים" מוצעות רק במסלולים שתומכים בחיפוש מנוקד — כברירת
     // מחדל הן מגבילות כל חיפוש חדש לטקסטים מנוקדים בלבד.
     final keys = isExact
@@ -720,10 +745,10 @@ class _SearchDialogState extends State<SearchDialog> {
       setState(() {
         final updated = {...defaults, key: checked};
         if (isExact) {
-          SearchDefaults.saveExactDefaults(updated);
+          SearchDefaults.saveExactDefaults(updated, scope: _defaultsScope);
           _searchTab.useGlobalSearchOptions.value = true;
         } else {
-          SearchDefaults.saveDefaults(updated);
+          SearchDefaults.saveDefaults(updated, scope: _defaultsScope);
         }
         // שינוי ברירת מחדל מוחל מיד גם על הסימון בחלונית הפתוחה
         _searchTab.globalSearchOptions[key] = checked;
@@ -740,12 +765,19 @@ class _SearchDialogState extends State<SearchDialog> {
       });
       _searchTab.searchOptionsChanged.value++;
       final bloc = _searchTab.searchBloc;
-      final savedDistance = SearchDefaults.loadDistanceDefault(mode);
-      final savedPolicy = SearchDefaults.loadMatchPolicyDefault();
+      final savedDistance = SearchDefaults.loadDistanceDefault(
+        mode,
+        scope: _defaultsScope,
+      );
+      final savedPolicy = SearchDefaults.loadMatchPolicyDefault(
+        scope: _defaultsScope,
+      );
       // הכל בשקט, וחיפוש אחד בסוף — כמו בבורר הטווח.
       bloc.add(UpdateDistanceWithoutSearch(savedDistance));
       bloc.add(
-        UpdateWordOrderWithoutSearch(SearchDefaults.loadAnyOrderDefault()),
+        UpdateWordOrderWithoutSearch(
+          SearchDefaults.loadAnyOrderDefault(scope: _defaultsScope),
+        ),
       );
       if (!isExact) {
         bloc.add(UpdateProximityScopeWithoutSearch(savedPolicy.proximityScope));
@@ -760,7 +792,12 @@ class _SearchDialogState extends State<SearchDialog> {
     }
 
     void saveAnyOrderDefault(bool keepOrder) {
-      setState(() => SearchDefaults.saveAnyOrderDefault(!keepOrder));
+      setState(
+        () => SearchDefaults.saveAnyOrderDefault(
+          !keepOrder,
+          scope: _defaultsScope,
+        ),
+      );
       // כמו אפשרויות המילה: ברירת מחדל חדשה מוחלת מיד גם על החלונית הפתוחה.
       _searchTab.searchBloc.add(
         _usesStagedSubmit
@@ -771,7 +808,12 @@ class _SearchDialogState extends State<SearchDialog> {
 
     void saveMatchPolicyDefault() {
       final policy = state.configuration.matchPolicy;
-      setState(() => SearchDefaults.saveMatchPolicyDefault(policy));
+      setState(
+        () => SearchDefaults.saveMatchPolicyDefault(
+          policy,
+          scope: _defaultsScope,
+        ),
+      );
       UiSnack.show(
         LibraryMessages.proximitySetAsDefault(
           policy.proximityScope.label,
@@ -815,6 +857,7 @@ class _SearchDialogState extends State<SearchDialog> {
                     SearchDefaults.saveDistanceDefault(
                       state.distance,
                       mode: mode,
+                      scope: _defaultsScope,
                     );
                   });
                   UiSnack.show(
@@ -834,7 +877,9 @@ class _SearchDialogState extends State<SearchDialog> {
               ),
               CheckboxMenuButton(
                 key: const ValueKey('search-dialog-default-word-order'),
-                value: !SearchDefaults.loadAnyOrderDefault(),
+                value: !SearchDefaults.loadAnyOrderDefault(
+                  scope: _defaultsScope,
+                ),
                 closeOnActivate: false,
                 onChanged: (checked) => saveAnyOrderDefault(checked ?? true),
                 child: Text(context.settingsText('שמור על סדר המילים המקורי')),
@@ -1001,6 +1046,7 @@ class _SearchDialogState extends State<SearchDialog> {
       SearchDefaults.rememberSessionDistance(
         config.distance,
         config.searchMode,
+        scope: _defaultsScope,
       );
     }
     _disposeHandedOffExistingTab();
@@ -1009,12 +1055,21 @@ class _SearchDialogState extends State<SearchDialog> {
         // מצב החיפוש והפרמטרים (אפשרויות לפי מצב + מרווח) נשמרים לסשן
         // הנוכחי; בהפעלה הבאה חוזרים לברירת המחדל (חיפוש רגיל).
         _rememberSessionOptionsForMode(config.searchMode);
-        SearchDefaults.rememberSessionMode(config.searchMode);
+        SearchDefaults.rememberSessionMode(
+          config.searchMode,
+          scope: _defaultsScope,
+        );
         if (config.searchMode != SearchMode.fuzzy) {
-          SearchDefaults.rememberSessionAnyOrder(config.anyOrder);
+          SearchDefaults.rememberSessionAnyOrder(
+            config.anyOrder,
+            scope: _defaultsScope,
+          );
         }
         if (config.searchMode == SearchMode.advanced) {
-          SearchDefaults.rememberSessionMatchPolicy(config.matchPolicy);
+          SearchDefaults.rememberSessionMatchPolicy(
+            config.matchPolicy,
+            scope: _defaultsScope,
+          );
         }
       }
       _searchTab.dispose();
@@ -1035,10 +1090,14 @@ class _SearchDialogState extends State<SearchDialog> {
   void _rememberSessionOptionsForMode(SearchMode mode) {
     switch (mode) {
       case SearchMode.advanced:
-        SearchDefaults.rememberSessionOptions(_searchTab.globalSearchOptions);
+        SearchDefaults.rememberSessionOptions(
+          _searchTab.globalSearchOptions,
+          scope: _defaultsScope,
+        );
       case SearchMode.exact:
         SearchDefaults.rememberSessionExactOptions(
           _searchTab.globalSearchOptions,
+          scope: _defaultsScope,
         );
       case SearchMode.fuzzy:
         break;
@@ -1054,12 +1113,19 @@ class _SearchDialogState extends State<SearchDialog> {
     if (oldMode == newMode) return;
     if (_usesDistanceSession) {
       if (oldMode != SearchMode.fuzzy) {
-        SearchDefaults.rememberSessionDistance(oldConfig.distance, oldMode);
+        SearchDefaults.rememberSessionDistance(
+          oldConfig.distance,
+          oldMode,
+          scope: _defaultsScope,
+        );
       }
       if (newMode != SearchMode.fuzzy) {
         _searchTab.searchBloc.add(
           UpdateDistanceWithoutSearch(
-            SearchDefaults.initialDistanceForNewSearch(newMode),
+            SearchDefaults.initialDistanceForNewSearch(
+              newMode,
+              scope: _defaultsScope,
+            ),
           ),
         );
       }
@@ -1072,7 +1138,9 @@ class _SearchDialogState extends State<SearchDialog> {
     setState(() {
       _searchTab.globalSearchOptions
         ..clear()
-        ..addAll(SearchDefaults.initialOptionsForMode(newMode));
+        ..addAll(
+          SearchDefaults.initialOptionsForMode(newMode, scope: _defaultsScope),
+        );
       if (newMode == SearchMode.exact) {
         // במצב הרגיל אין עורך פר-מילה — הסימון תמיד גלובלי.
         _searchTab.useGlobalSearchOptions.value = true;
@@ -1411,7 +1479,9 @@ class _SearchDialogState extends State<SearchDialog> {
   }) {
     _semanticSubmitted = true;
     _existingTabHandedOff = !widget.returnResultOnSubmit;
-    if (lockedBookFacet == null) SearchDefaults.rememberSessionSemantic(true);
+    if (lockedBookFacet == null) {
+      SearchDefaults.rememberSessionSemantic(true, scope: _defaultsScope);
+    }
     final options = SemanticQueryOptions(
       query: query,
       facets: facets,
@@ -1447,7 +1517,7 @@ class _SearchDialogState extends State<SearchDialog> {
 
   Future<void> _declineSemanticConsent() async {
     await _semanticConsentStore.decline();
-    SearchDefaults.rememberSessionSemantic(false);
+    SearchDefaults.rememberSessionSemantic(false, scope: _defaultsScope);
     if (mounted) setState(() => _semanticSelected = false);
   }
 
@@ -1487,7 +1557,10 @@ class _SearchDialogState extends State<SearchDialog> {
         setState(() => _semanticIncludeLexical = value);
         // עריכת כרטיסייה קיימת אינה משנה את ברירת המחדל לחיפוש חדש.
         if (widget.editTab == null) {
-          SearchDefaults.saveSemanticIncludeLexicalDefault(value);
+          SearchDefaults.saveSemanticIncludeLexicalDefault(
+            value,
+            scope: _defaultsScope,
+          );
         }
       },
       groupIdenticalText: _semanticGroupIdentical,
@@ -1495,7 +1568,10 @@ class _SearchDialogState extends State<SearchDialog> {
         _cancelPendingSemanticSubmit();
         setState(() => _semanticGroupIdentical = value);
         if (widget.editTab == null) {
-          SearchDefaults.saveSemanticGroupIdenticalDefault(value);
+          SearchDefaults.saveSemanticGroupIdenticalDefault(
+            value,
+            scope: _defaultsScope,
+          );
         }
       },
       onSubmit: _performSearch,
@@ -1699,7 +1775,10 @@ class _SearchDialogState extends State<SearchDialog> {
     _cancelPendingSemanticSubmit();
     final mode = choice.mode;
     if (widget.semanticBook == null) {
-      SearchDefaults.rememberSessionSemantic(mode == null);
+      SearchDefaults.rememberSessionSemantic(
+        mode == null,
+        scope: _defaultsScope,
+      );
     }
     if (mode == null) {
       if (!_semanticIncludeLexical && widget.semanticBook == null) {
