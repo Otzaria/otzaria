@@ -41,12 +41,21 @@ class LiveTipStorage {
     return [allDisabled ? _disabledMarker : _versionMarker, ...names].join(',');
   }
 
+  /// מזהה כיבוי מפורש או רשימת legacy מלאה שהפורמט הישן לא הבחין בה.
+  static bool isAllDisabled(String? raw) {
+    if (raw == null || raw.isEmpty) return false;
+    final names = raw.split(',').map((name) => name.trim()).toSet();
+    return names.contains(_disabledMarker) ||
+        (!names.contains(_versionMarker) &&
+            names.containsAll(_legacyTips.map((tip) => tip.name)));
+  }
+
   static Set<LiveTipId> decode(String? raw) {
     if (raw == null || raw.isEmpty) {
       return <LiveTipId>{};
     }
+    if (isAllDisabled(raw)) return LiveTipId.values.toSet();
     final names = raw.split(',').map((name) => name.trim()).toSet();
-    if (names.contains(_disabledMarker)) return LiveTipId.values.toSet();
     final result = <LiveTipId>{};
     for (final trimmed in names) {
       if (trimmed.isEmpty) continue;
@@ -56,11 +65,6 @@ class LiveTipStorage {
           break;
         }
       }
-    }
-    // רשימה ישנה מלאה אינה מבחינה בין ביטול כולל לסגירת כל טיפ בנפרד.
-    // שומרים על השקט בשני המקרים; v2 מבחין ביניהם בשמירות חדשות.
-    if (!names.contains(_versionMarker) && result.containsAll(_legacyTips)) {
-      return LiveTipId.values.toSet();
     }
     return result;
   }

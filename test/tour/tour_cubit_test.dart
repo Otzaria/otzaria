@@ -543,6 +543,46 @@ void main() {
     },
   );
 
+  test('חלון עם state ישן אינו מבטל כיבוי טיפים שנשמר מחלון אחר', () async {
+    await Settings.setValue<String>(TourSteps.statusKey, TourSteps.completed);
+    final firstWindow = TourCubit();
+    final secondWindow = TourCubit();
+    addTearDown(firstWindow.close);
+    addTearDown(secondWindow.close);
+
+    await secondWindow.recordInteraction(
+      TourInteraction(type: TourInteractionType.textSelected),
+    );
+    await secondWindow.recordInteraction(
+      TourInteraction(type: TourInteractionType.textSelected),
+    );
+    expect(
+      secondWindow.state.activeLiveTipId,
+      LiveTipId.dictionaryContextMenuHint,
+    );
+
+    firstWindow.dismissAllLiveTips();
+    secondWindow.dismissLiveTip();
+    expect(
+      Settings.getValue<String>(LiveTipStorage.resolvedTipsKey)!.split(','),
+      contains('*'),
+    );
+
+    await secondWindow.recordInteraction(
+      TourInteraction(type: TourInteractionType.printUsed),
+    );
+    expect(
+      Settings.getValue<String>(LiveTipStorage.resolvedTipsKey)!.split(','),
+      contains('*'),
+    );
+    expect(
+      LiveTipStorage.decode(
+        Settings.getValue<String>(LiveTipStorage.resolvedTipsKey),
+      ),
+      containsAll(LiveTipId.values),
+    );
+  });
+
   test('TourCubit מציג טיפ הצג לצד אחרי דילוג חוזר בין שני ספרים', () async {
     await Settings.setValue<String>(TourSteps.statusKey, TourSteps.completed);
     final cubit = TourCubit();
