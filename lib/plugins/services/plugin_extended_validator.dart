@@ -174,7 +174,7 @@ class PluginExtendedValidator {
         continue;
       }
       final scan = _scanCodeForApiUsage(
-        _htmlFileRe.hasMatch(relName) ? _withoutHtmlComments(text) : text,
+        _markupFileRe.hasMatch(relName) ? _withoutHtmlComments(text) : text,
       );
       for (final method in scan.methods) {
         apiUsage.putIfAbsent(method, () => <String>{}).add(relName);
@@ -1649,7 +1649,10 @@ class PluginExtendedValidator {
   static String stripCommentsForScan(String text, {bool html = false}) =>
       _stripCommentsForScan(html ? _withoutHtmlComments(text) : text);
 
-  static final RegExp _htmlFileRe = RegExp(r'\.html?$', caseSensitive: false);
+  static final RegExp _markupFileRe = RegExp(
+    r'\.(?:html?|vue|svelte)$',
+    caseSensitive: false,
+  );
 
   /// בטקסט HTML גרשיים (רמב"ם) אינם מחרוזת JS, ולכן הערות HTML מוסרות לפני
   /// הסריקה, שאחרת הייתה רואה את ההערה כחלק ממחרוזת.
@@ -1677,8 +1680,7 @@ class PluginExtendedValidator {
   static final Set<int> _regexContextChars = r'=(,;:!?~&|+-*/%<>{}['.codeUnits
       .toSet();
 
-  /// מעבר לזה ניסיון regex נכשל, כדי שהתחלות כושלות חוזרות לא יהיו ריבועיות.
-  static const int _maxRegexLiteralLength = 4096;
+  static const int _regexLookaheadLimit = 4096;
   static const Set<String> _regexContextKeywords = {
     'return',
     'throw',
@@ -1701,6 +1703,8 @@ class PluginExtendedValidator {
       out.write(text.substring(copyFrom, start));
       copyFrom = end;
     }
+
+    final longLineRegexEnds = <int, int>{};
 
     // מצב התו המשמעותי האחרון, לזיהוי regex מול חלוקה.
     var regexAllowed = true;
@@ -1758,7 +1762,7 @@ class PluginExtendedValidator {
       if (c == _slash &&
           (regexAllowed ||
               _endsWithRegexKeyword(text, wordStart, lastSignificant))) {
-        final end = _regexLiteralEnd(text, i);
+        final end = _regexLiteralEnd(text, i, longLineRegexEnds);
         if (end > 0) {
           drop(i, end);
           out.write(' ');
@@ -1776,9 +1780,11 @@ class PluginExtendedValidator {
           regexAllowed = false;
         } else {
           wordStart = -1;
-          // `i++ / 2` הוא חלוקה.
+          // `i++ / 2` הוא חלוקה, אבל ב־`i+++ /x/` הפלוס השלישי פותח ביטוי.
           final isIncrement =
               (c == 0x2B || c == 0x2D) &&
+              regexAllowed &&
+              i > 0 &&
               lastSignificant == i - 1 &&
               text.codeUnitAt(i - 1) == c;
           regexAllowed = _regexContextChars.contains(c) && !isIncrement;
@@ -1810,14 +1816,26 @@ class PluginExtendedValidator {
 
   /// המיקום שאחרי ה-flags של regex literal שמתחיל ב-[start], או -1 אם
   /// אין `/` סוגר באותה שורה. ב-character class מותר `/` לא בורח.
-  static int _regexLiteralEnd(String text, int start) {
+  static int _regexLiteralEnd(
+    String text,
+    int start,
+    Map<int, int> longLineEnds,
+  ) {
+    if (longLineEnds.isNotEmpty) {
+      final cached = longLineEnds[start];
+      if (cached != null) return _afterRegexFlags(text, cached);
+    }
     final n = text.length;
     var i = start + 1;
     var inClass = false;
-    final limit = start + _maxRegexLiteralLength;
+    final limit = start + _regexLookaheadLimit;
     while (i < n) {
       final c = text.codeUnitAt(i);
-      if (_isLineBreak(c) || i > limit) return -1;
+      if (_isLineBreak(c)) return -1;
+      if (i > limit) {
+        _cacheLongLineRegexEnds(text, start, i, longLineEnds);
+        return _afterRegexFlags(text, longLineEnds[start]!);
+      }
       if (c == _backslash) {
         if (i + 1 >= n || _isLineBreak(text.codeUnitAt(i + 1))) return -1;
         i += 2;
@@ -1829,15 +1847,49 @@ class PluginExtendedValidator {
         inClass = true; // [
       } else if (c == _slash) {
         if (i == start + 1) return -1;
-        i++;
-        while (i < n && 'dgimsuvy'.contains(text[i])) {
-          i++;
-        }
-        return i;
+        return _afterRegexFlags(text, i + 1);
       }
       i++;
     }
     return -1;
+  }
+
+  static int _afterRegexFlags(String text, int end) {
+    if (end < 0) return -1;
+    while (end < text.length && 'dgimsuvy'.contains(text[end])) {
+      end++;
+    }
+    return end;
+  }
+
+  // מעבר לאחור מחשב את הסוגר מכל לוכסן לפי המצב בתוך ומחוץ למחלקת תווים.
+  // כך ניסיונות נוספים באותה שורה אינם חוזרים על החיפוש הארוך.
+  static void _cacheLongLineRegexEnds(
+    String text,
+    int start,
+    int lineEnd,
+    Map<int, int> ends,
+  ) {
+    ends.clear();
+    while (lineEnd < text.length && !_isLineBreak(text.codeUnitAt(lineEnd))) {
+      lineEnd++;
+    }
+    var patternEnd = -1;
+    var classEnd = -1;
+    var afterEscape = (patternEnd, classEnd);
+    for (var i = lineEnd - 1; i >= start; i--) {
+      final c = text.codeUnitAt(i);
+      if (c == _slash) ends[i] = patternEnd;
+      final next = (patternEnd, classEnd);
+      (patternEnd, classEnd) = switch (c) {
+        _backslash => afterEscape,
+        _slash => (i + 1, classEnd),
+        0x5B => (classEnd, classEnd),
+        0x5D => (patternEnd, patternEnd),
+        _ => next,
+      };
+      afterEscape = next;
+    }
   }
 
   static bool _endsWithRegexKeyword(String text, int wordStart, int wordEnd) {
@@ -1856,9 +1908,14 @@ class PluginExtendedValidator {
       c == 0x0C ||
       _isLineBreak(c) ||
       c == 0xA0 ||
-      c == 0xFEFF ||
+      c == 0x1680 ||
+      (c >= 0x2000 && c <= 0x200A) ||
       c == 0x2028 ||
-      c == 0x2029;
+      c == 0x2029 ||
+      c == 0x202F ||
+      c == 0x205F ||
+      c == 0x3000 ||
+      c == 0xFEFF;
 
   static bool _isWordChar(int c) =>
       (c >= 0x30 && c <= 0x39) ||

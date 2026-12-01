@@ -36,12 +36,19 @@ void main() {
       expect(_strip('return /a/.test(s)'), 'return  .test(s)');
       expect(_strip('x => /a/'), 'x =>  ');
       expect(_strip('returns /a/ b'), 'returns /a/ b');
+      expect(_strip('return\u2003/a/'), 'return\u2003 ');
+      expect(_strip('return\uFEFF/a/'), 'return\uFEFF ');
     });
 
     test('division is not a regex', () {
       const code = 'const x = a / b; const y = (c) / d / e; z = f[0]';
       expect(_strip(code), code);
       expect(_strip('n = a / 2 // half'), 'n = a / 2 ');
+    });
+
+    test('leading unary plus and minus do not read before the source', () {
+      expect(_strip('+function() {}(); // gone'), '+function() {}(); ');
+      expect(_strip('-function() {}(); // gone'), '-function() {}(); ');
     });
 
     test('division after `]` or `++` keeps the following code', () {
@@ -52,6 +59,14 @@ void main() {
       const increment = "i++ / 2; Otzaria.call('a.b'); u = 'a/b'";
       expect(_strip(increment), increment);
     });
+
+    test(
+      'a binary operator after postfix increment or decrement opens a regex',
+      () {
+        expect(_strip('i+++/a/'), 'i+++ ');
+        expect(_strip('i---/a/'), 'i--- ');
+      },
+    );
 
     test('HTML: gershayim in text do not hide a commented script', () {
       const page =
@@ -68,6 +83,16 @@ void main() {
       _strip(code);
       stopwatch.stop();
       expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
+    test('long regex keeps escapes, character classes and flags in sync', () {
+      final prefix = 'x = /[${'a' * 4096}';
+      expect(_strip(prefix + r'\/\][/]+]\/\\/g; f();'), 'x =  ; f();');
+    });
+
+    test('long unterminated regex leaves the next line available', () {
+      final line = 'x = /[${'a' * 4096}';
+      expect(_strip('$line\r\ny = /a/;'), '$line\r\ny =  ;');
     });
 
     test('a regex does not span lines', () {

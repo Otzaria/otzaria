@@ -845,6 +845,34 @@ void main() {
       },
     );
 
+    test('a long regex does not cause a minimum-version error', () {
+      final report = _runOn(
+        tempDir,
+        manifestOverride: _baseManifest(minAppVersion: '0.9.98'),
+        files: {
+          'index.html': '<html lang="he" dir="rtl"></html>',
+          'app.js':
+              "const re = /${'a' * 4096}Otzaria.call('library.getBookProtections')/;",
+        },
+      );
+      expect(report.errors, isEmpty);
+    });
+
+    test('HTML comments in Vue and Svelte do not cause version errors', () {
+      const page =
+          '<p>רמב"ם</p><!-- Otzaria.call(\'library.getBookProtections\') --><p>"</p>';
+      final report = _runOn(
+        tempDir,
+        manifestOverride: _baseManifest(minAppVersion: '0.9.98'),
+        files: {
+          'index.html': '<html lang="he" dir="rtl"></html>',
+          'App.vue': '<template>$page</template>',
+          'App.svelte': page,
+        },
+      );
+      expect(report.errors, isEmpty);
+    });
+
     test('regex with character class containing `/` is handled', () {
       // `/[a-z\/]+/g` — class פנימי עם `/` ברוח. אסור לסיים את ה-regex
       // ב-`/` שבתוך ה-class.
