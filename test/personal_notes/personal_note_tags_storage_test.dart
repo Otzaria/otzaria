@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
+import 'package:otzaria/personal_notes/repository/personal_notes_repository.dart';
 import 'package:otzaria/personal_notes/services/personal_note_draft_service.dart';
 import 'package:otzaria/personal_notes/services/personal_notes_import_export_service.dart';
 import 'package:otzaria/personal_notes/services/personal_notes_service.dart';
@@ -13,9 +15,13 @@ import 'package:otzaria/settings/engine/settings_repository.dart';
 
 import '../test_helpers/memory_cache_provider.dart';
 
-PersonalNote _note(String id, {List<String> tags = const []}) => PersonalNote(
+PersonalNote _note(
+  String id, {
+  String bookId = 'ספר',
+  List<String> tags = const [],
+}) => PersonalNote(
   id: id,
-  bookId: 'ספר',
+  bookId: bookId,
   lineNumber: 2,
   endLineNumber: 3,
   displayTitle: 'מקור ההערה',
@@ -33,6 +39,22 @@ PersonalNote _note(String id, {List<String> tags = const []}) => PersonalNote(
   createdAt: DateTime(2025, 1, 1),
   updatedAt: DateTime(2025, 1, 2),
 );
+
+Future<PersonalNote?> _readNoteInIsolate(String rootPath, String id) =>
+    Isolate.run(() async {
+      AppPaths.debugOverrideDataRootPath(rootPath);
+      await Settings.init(cacheProvider: MemoryCacheProvider());
+      await Settings.setValue(
+        SettingsRepository.keyDatabasesPath,
+        '$rootPath/databases',
+      );
+      final database = PersonalNotesDatabase.instance;
+      try {
+        return await database.getNote(id);
+      } finally {
+        await database.close();
+      }
+    });
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -64,7 +86,10 @@ void main() {
     db.execute('ALTER TABLE personal_notes DROP COLUMN tags');
     await database.close();
 
-    expect(await database.getNote(legacy.id), legacy);
+    final opened = await Future.wait([
+      for (var i = 0; i < 4; i++) _readNoteInIsolate(root.path, legacy.id),
+    ]);
+    expect(opened, everyElement(legacy));
     final migrated = await database.database;
     final column = migrated
         .select('PRAGMA table_info(personal_notes)')
@@ -145,6 +170,53 @@ void main() {
     expect((await database.getNote(original.id))!.tags, isEmpty);
   });
 
+  test('שינוי תגיות בלבד משמר את גוף ההערה ואת עוגן המקור', () async {
+    final service = PersonalNotesService(database: database);
+    final created = await service.createNote(
+      bookId: 'ספר',
+      bookContent: 'לפני מילה אחרי',
+      lineNumber: 1,
+      selectedText: 'מילה',
+      content: 'גוף ההערה',
+      contentPlain: 'גוף ההערה',
+      contentFormat: PersonalNoteContentFormat.plain,
+    );
+    final original = created.copyWith(
+      content: 'גוף ההערה  \n',
+      contentPlain: 'גוף ההערה  \n',
+    );
+    await database.updateNote(original);
+
+    final saved = await service.persistNote(
+      bookId: original.bookId,
+      bookContent: 'שורה חדשה\nלפני מילה אחרי',
+      noteId: original.id,
+      content: original.content,
+      contentPlain: original.contentPlain,
+      contentFormat: original.contentFormat,
+      tags: ['הלכה'],
+    );
+    expect(
+      saved,
+      original.copyWith(tags: ['הלכה'], updatedAt: saved.updatedAt),
+    );
+    expect(await database.getNote(original.id), saved);
+
+    final edited = await service.persistNote(
+      bookId: original.bookId,
+      bookContent: 'שורה חדשה\nלפני מילה אחרי',
+      noteId: original.id,
+      content: 'גוף שונה  ',
+      contentPlain: 'גוף שונה  ',
+      contentFormat: original.contentFormat,
+      tags: ['הלכה', 'אגדה'],
+    );
+    expect(edited.content, 'גוף שונה');
+    expect(edited.lineNumber, 2);
+    expect(edited.anchorText, original.anchorText);
+    expect(edited.tags, ['הלכה', 'אגדה']);
+  });
+
   test('גיבוי וייבוא keepBoth משמרים תגיות במקור ובעותק', () async {
     final note = _note('copy', tags: ['הלכה', 'Topic']);
     await database.insertNote(note);
@@ -164,6 +236,35 @@ void main() {
       stored.singleWhere((value) => value.id != note.id).copyWith(id: note.id),
       note,
     );
+  });
+
+  test('עורכים שנפתחו במקביל שומרים רק תגיות או גוף שנערכו בהם', () async {
+    final original = _note(
+      'same-note',
+      bookId: PersonalNote.generalBookId,
+      tags: ['נושא קודם'],
+    );
+    await database.insertNote(original);
+    final repository = PersonalNotesRepository(database: database);
+    Future<PersonalNote> save(String content, List<String> tags) =>
+        repository.persistNote(
+          bookId: original.bookId,
+          noteId: original.id,
+          originalNote: original,
+          content: content,
+          contentPlain: content,
+          contentFormat: original.contentFormat,
+          tags: tags,
+        );
+
+    await save(original.content, ['נושא חדש']);
+    final editedBody = await save('גוף חדש', original.tags);
+    expect(editedBody.tags, ['נושא חדש']);
+
+    final editedTags = await save(original.content, []);
+    expect(editedTags.content, 'גוף חדש');
+    expect(editedTags.tags, isEmpty);
+    expect(await database.getNote(original.id), editedTags);
   });
 
   for (final strategy in [
@@ -198,6 +299,27 @@ void main() {
       expect((await database.getNote(note.id))!.tags, isEmpty);
     });
   }
+
+  test('ייבוא הערה ישנה לפי מזהה שומר תגיות ששויכו לספר אחר', () async {
+    final original = _note('moved', tags: ['הלכה']);
+    await database.insertNote(original);
+    expect(await database.moveNotesToBook([original], 'שם הספר החדש'), isTrue);
+    final service = PersonalNotesImportExportService(database: database);
+    final file = File('${root.path}/before-book-rename.json');
+    await file.writeAsString(
+      jsonEncode({
+        'version': '2.0',
+        'notes': [original.toJson()..remove('tags')],
+      }),
+    );
+
+    final summary = await service.importFromFile(
+      path: file.path,
+      strategy: NotesImportConflictStrategy.overwrite,
+    );
+    expect(summary.updated, 1);
+    expect(await database.getNote(original.id), original);
+  });
 
   test('טיוטה משמרת תגיות ומבחינה בין גיבוי ישן להסרה מפורשת', () async {
     final draft = PersonalNoteDraft(

@@ -304,15 +304,29 @@ class PersonalNotesService {
       throw StateError(NotesMessages.noteMovedToDifferentBook);
     }
 
+    final nextTags = tags == null ? note.tags : normalizePersonalNoteTags(tags);
+    final tagsChanged = !listEquals(nextTags, note.tags);
+    if (tags != null &&
+        (content ?? note.content) == note.content &&
+        (contentPlain ?? note.contentPlain) == note.contentPlain &&
+        (contentFormat ?? note.contentFormat) == note.contentFormat) {
+      if (!tagsChanged) return note;
+      final updatedNote = note.copyWith(
+        tags: nextTags,
+        updatedAt: DateTime.now(),
+      );
+      await _database.updateNote(updatedNote);
+      return updatedNote;
+    }
+
     final nextContent = content?.trimRight() ?? note.content;
     final nextContentPlain = contentPlain?.trimRight() ?? note.contentPlain;
     final nextContentFormat = contentFormat ?? note.contentFormat;
-    final nextTags = tags == null ? note.tags : normalizePersonalNoteTags(tags);
     final hasChanges =
         nextContent != note.content ||
         nextContentPlain != note.contentPlain ||
         nextContentFormat != note.contentFormat ||
-        !listEquals(nextTags, note.tags);
+        tagsChanged;
     final updatedNote = _reconcileLocation(
       note.copyWith(
         content: nextContent,

@@ -21,8 +21,12 @@ String escapeLike(String text) =>
 
 /// Runs [fn] inside an explicit SQLite transaction.
 /// Commits on success, rolls back on error.
-void withTransaction(Database db, void Function() fn) {
-  db.execute('BEGIN');
+void withTransaction(
+  Database db,
+  void Function() fn, {
+  bool immediate = false,
+}) {
+  db.execute(immediate ? 'BEGIN IMMEDIATE' : 'BEGIN');
   try {
     fn();
     db.execute('COMMIT');

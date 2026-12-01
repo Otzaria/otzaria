@@ -91,9 +91,17 @@ class PersonalNotesDatabase {
   /// Initialize the database
   static Database _initDatabase(String dbPath) {
     final db = openWritableDatabase(dbPath, 'PersonalNotesDatabase');
-    _createSchema(db);
-    _migrateSchema(db);
-    return db;
+    try {
+      // נועלים לפני קריאת הסכמה כדי ששני חיבורים לא יוסיפו אותה עמודה.
+      withTransaction(db, () {
+        _createSchema(db);
+        _migrateSchema(db);
+      }, immediate: true);
+      return db;
+    } catch (_) {
+      db.close();
+      rethrow;
+    }
   }
 
   /// Create the database schema

@@ -1707,6 +1707,7 @@ class _PersonalNotesManagerScreenState
           bookId: note.bookId,
           categoryId: categoryId,
           noteId: note.id,
+          originalNote: note,
           content: result.content,
           contentPlain: result.contentPlain,
           contentFormat: result.contentFormat,

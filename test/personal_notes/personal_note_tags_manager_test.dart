@@ -59,6 +59,7 @@ class _Repository extends PersonalNotesRepository {
     required String contentPlain,
     required PersonalNoteContentFormat contentFormat,
     List<String>? tags,
+    PersonalNote? originalNote,
     int? categoryId,
   }) async {
     final index = notes.indexWhere((note) => note.id == noteId);

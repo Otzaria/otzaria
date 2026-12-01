@@ -852,6 +852,7 @@ class PersonalNotesSidebarState extends State<PersonalNotesSidebar>
     await _notesRepository.persistNote(
       bookId: widget.bookId,
       noteId: note.id,
+      originalNote: note,
       content: result.content,
       contentPlain: result.contentPlain,
       contentFormat: result.contentFormat,
