@@ -425,6 +425,33 @@ void main() {
     });
   });
 
+  test('טוקן שהצירוף הקצר מזהה בלעדיו את הספר נשאר מיקום', () async {
+    // "כסף משנה שבת." מנורמל ל"כסף משנה שבת א" — כינוי שבלע את מספר הפרק.
+    seedLibrary(const [
+      (
+        id: 4274,
+        title: 'כסף משנה על משנה תורה, הלכות שבת',
+        acronyms: ['כסף משנה שבת', 'כסף משנה שבת.'],
+      ),
+    ]);
+    final seen = <List<String>?>[];
+    final results = await buildFindRefRepo(
+      tocQueryTokensSeen: seen,
+      tocEntries: {
+        4274: [
+          {
+            'reference': 'כסף משנה על משנה תורה, הלכות שבת פרק א',
+            'segment': 3,
+            'level': 1,
+          },
+        ],
+      },
+    ).findRefs('כסף משנה שבת א');
+
+    expect(seen.single, ['א']);
+    expect(results.first.reference, 'כסף משנה על משנה תורה, הלכות שבת פרק א');
+  });
+
   test('ספרייה בלי כללי כינויים — בלי כינויים נגזרים', () {
     seededAliasRules = BookAliasRules.empty;
     seedLibrary(const [_rambamBerakhot, _rambamSukka]);
