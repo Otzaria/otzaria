@@ -23,6 +23,8 @@ on:
       - 'packages/super_native_extensions/**'
       - 'tool/verify_super_native_extensions.py'
       - 'tool/tests/test_verify_super_native_extensions.py'
+      - 'tool/reporting_qa_changed_dart_files.sh'
+      - 'tool/tests/test_reporting_qa_changed_dart_files.py'
       - 'test/reports/**'
       - 'pubspec.yaml'
       - 'pubspec.lock'
@@ -59,6 +61,9 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Test changed Dart file selection
+        run: python3 -m unittest discover -s tool/tests -p test_reporting_qa_changed_dart_files.py -v
 
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
@@ -205,18 +210,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build/reporting_qa
-          if [ -n "$REPORT_QA_BASE_SHA" ]; then
-            git fetch --no-tags --depth=1 origin "$REPORT_QA_BASE_SHA"
-            base_ref="$REPORT_QA_BASE_SHA"
-          else
-            git fetch --no-tags --depth=2 origin "$GITHUB_SHA"
-            base_ref="$(git rev-parse HEAD^)"
-          fi
-          # Keep the verified upstream Dart byte-for-byte; only the Windows Rust reader is patched.
-          mapfile -d '' changed < <(git diff --name-only -z --diff-filter=ACMRT "$base_ref" HEAD -- '*.dart' ':!packages/super_native_extensions/**')
+          bash tool/reporting_qa_changed_dart_files.sh > build/reporting_qa/changed-dart-files.nul
+          mapfile -d '' changed < build/reporting_qa/changed-dart-files.nul
           format_status=0
           if [ "${#changed[@]}" -gt 0 ]; then
-            dart format "${changed[@]}" 2>&1 | tee build/reporting_qa/format.log || format_status=$?
+            dart format -- "${changed[@]}" 2>&1 | tee build/reporting_qa/format.log || format_status=$?
           fi
           git diff --binary > build/reporting_qa/format.patch
           git diff --exit-code
