@@ -234,6 +234,21 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: flutter build appbundle --release --flavor play
 
+      # ארטיפקט בלבד: השחרור כבר פורסם, ונכס שנוסף אחריו אינו ב-SHA256SUMS החתום.
+      - name: Collect Dart symbols
+        continue-on-error: true
+        run: >-
+          bash tool/release/collect_android_dart_symbols.sh build/app/intermediates/flutter/playRelease
+          build/app/outputs/bundle/playRelease/app-play-release.aab build/dart-symbols otzaria-dart-symbols-android-play
+
+      - name: Upload Dart symbols
+        continue-on-error: true
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: otzaria-dart-symbols-android-play
+          path: build/dart-symbols/otzaria-dart-symbols-android-play-*.debug
+          if-no-files-found: warn
+
       - name: Recheck Latest before publishing to the store
         env:
           GH_TOKEN: ${{ github.token }}
