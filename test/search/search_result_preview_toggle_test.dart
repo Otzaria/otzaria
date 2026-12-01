@@ -18,6 +18,7 @@ import 'package:otzaria/search/view/tantivy_search_results.dart';
 import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_event.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
+import 'package:otzaria/settings/l10n/settings_l10n_exports.dart';
 import 'package:otzaria/tabs/bloc/tabs_bloc.dart';
 import 'package:otzaria/tabs/bloc/tabs_event.dart';
 import 'package:otzaria/tabs/bloc/tabs_state.dart';
@@ -52,6 +53,7 @@ void main() {
     required bool showPreviewPane,
     bool searchShowPreview = true,
     SearchBloc? providedSearchBloc,
+    SettingsLanguage language = SettingsLanguage.hebrew,
   }) async {
     final searchBloc = providedSearchBloc ?? _StaticSearchBloc(_searchState());
     final settingsBloc = _MockSettingsBloc();
@@ -78,6 +80,10 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        builder: (context, child) => SettingsTextScope(
+          language: language,
+          child: child!,
+        ),
         home: MultiBlocProvider(
           providers: [
             BlocProvider<SearchBloc>.value(value: searchBloc),
@@ -174,36 +180,56 @@ void main() {
     expect(harness.tab.previewTarget.value, isNull);
   });
 
-  for (final isPdf in [false, true]) {
-    testWidgets('X סוגר רק את התוצאה ומאפשר לפתוח אותה שוב (PDF: $isPdf)', (
-      tester,
-    ) async {
-      final harness = await pumpResults(
-        tester,
-        showPreviewPane: true,
-        providedSearchBloc: _StaticSearchBloc(_searchState(isPdf: isPdf)),
+  for (final (language, closeLabel) in const [
+    (SettingsLanguage.hebrew, 'סגור תצוגה מקדימה'),
+    (SettingsLanguage.english, 'Close preview'),
+  ]) {
+    for (final isPdf in [false, true]) {
+      testWidgets(
+        'X סוגר רק את התוצאה ומאפשר לפתוח אותה שוב (${language.code}, PDF: $isPdf)',
+        (
+          tester,
+        ) async {
+          final semantics = tester.ensureSemantics();
+          try {
+            final harness = await pumpResults(
+              tester,
+              showPreviewPane: true,
+              providedSearchBloc: _StaticSearchBloc(_searchState(isPdf: isPdf)),
+              language: language,
+            );
+            final settings =
+                tester
+                        .element(find.byType(TantivySearchResults))
+                        .read<SettingsBloc>()
+                    as _MockSettingsBloc;
+
+            await singleTap(tester, harness.resultFinder);
+            expect(harness.tab.previewTarget.value?.isPdf, isPdf);
+            expect(previewPane(tester).isOpen, isTrue);
+            expect(
+              tester.getSemantics(find.byTooltip(closeLabel)),
+              isSemantics(tooltip: closeLabel),
+            );
+            await tester.tap(find.byTooltip(closeLabel));
+            await tester.pumpAndSettle();
+
+            expect(harness.tab.previewTarget.value, isNull);
+            expect(previewPane(tester).isOpen, isFalse);
+            expect(settings.state.searchShowPreview, isTrue);
+            expect(settings.events, isEmpty);
+            expect(harness.tabsBloc.openedTabs, isEmpty);
+
+            await singleTap(tester, harness.resultFinder);
+            expect(harness.tab.previewTarget.value?.isPdf, isPdf);
+            expect(previewPane(tester).isOpen, isTrue);
+            expect(find.byTooltip(closeLabel), findsOneWidget);
+          } finally {
+            semantics.dispose();
+          }
+        },
       );
-      final settings =
-          tester.element(find.byType(TantivySearchResults)).read<SettingsBloc>()
-              as _MockSettingsBloc;
-
-      await singleTap(tester, harness.resultFinder);
-      expect(harness.tab.previewTarget.value?.isPdf, isPdf);
-      expect(previewPane(tester).isOpen, isTrue);
-      await tester.tap(find.byTooltip('סגור תצוגה מקדימה'));
-      await tester.pumpAndSettle();
-
-      expect(harness.tab.previewTarget.value, isNull);
-      expect(previewPane(tester).isOpen, isFalse);
-      expect(settings.state.searchShowPreview, isTrue);
-      expect(settings.events, isEmpty);
-      expect(harness.tabsBloc.openedTabs, isEmpty);
-
-      await singleTap(tester, harness.resultFinder);
-      expect(harness.tab.previewTarget.value?.isPdf, isPdf);
-      expect(previewPane(tester).isOpen, isTrue);
-      expect(find.byTooltip('סגור תצוגה מקדימה'), findsOneWidget);
-    });
+    }
   }
 
   for (final closeWithButton in [true, false]) {
