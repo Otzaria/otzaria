@@ -939,10 +939,11 @@ bool FlutterWindow::OnCreate() {
                   std::make_unique<flutter::EncodableValue>(event));
             });
         // null מאפשר ניסיון חוזר בחלון; false מכבה רק מערכת שאינה תומכת.
-        result->Success(!snap_layouts::IsSupported()
-                            ? flutter::EncodableValue(false)
-                            : registered ? flutter::EncodableValue(true)
-                                         : flutter::EncodableValue());
+        if (registered || !snap_layouts::IsSupported()) {
+          result->Success(flutter::EncodableValue(registered));
+        } else {
+          result->Success();
+        }
       });
 
   // Channel for closing the native floating-icon splash window (created in
