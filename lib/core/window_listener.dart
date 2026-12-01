@@ -291,11 +291,14 @@ class AppWindowListener extends WindowListener {
       if (info != null) return info.count <= 1;
     } catch (e, st) {
       // append ולא appendInBackground: התהליך עשוי להסתיים מיד אחרי זה.
-      ErrorLogFile.append(
-        title: 'windowCount failed during close',
-        error: e,
-        stackTrace: st,
-      );
+      // כשל בכתיבת הלוג אסור שיעצור את הסגירה לפני חימוש שעון היציאה.
+      try {
+        ErrorLogFile.append(
+          title: 'windowCount failed during close',
+          error: e,
+          stackTrace: st,
+        );
+      } catch (_) {}
     }
     return ViewWindowRegistry.instance.windows.isEmpty;
   }
