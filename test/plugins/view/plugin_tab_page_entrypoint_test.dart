@@ -547,6 +547,32 @@ void main() {
     },
   );
 
+  testWidgets('יצירה מתעכבת מוסיפה הסבר בלי להחליף WebView ומתאוששת', (
+    tester,
+  ) async {
+    final io = _EntryFileSpy('/install/')
+      ..entrypointResults.add(Future.value(true));
+    await _run(tester, io, (platform) async {
+      expect(platform.webViewsCreated, 1);
+      final view = platform.views.single;
+      final state = tester.state(find.byType(InAppWebView));
+      await tester.pump(const Duration(seconds: 19));
+      expect(find.textContaining('הפעלת התוסף מתעכבת'), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining('הפעלת התוסף מתעכבת'), findsOneWidget);
+      expect(find.text('נסה שוב'), findsNothing);
+      expect(tester.state(find.byType(InAppWebView)), same(state));
+      await tester.pump(const Duration(minutes: 2));
+      expect(tester.state(find.byType(InAppWebView)), same(state));
+      view.onWebViewCreated!(
+        InAppWebViewController.fromPlatform(platform: platform.controller),
+      );
+      await tester.pump();
+      expect(find.textContaining('הפעלת התוסף מתעכבת'), findsNothing);
+      expect(tester.state(find.byType(InAppWebView)), same(state));
+    });
+  });
+
   testWidgets('קובץ כניסה חסר נבדק פעם אחת ואסינכרונית (#3380)', (
     tester,
   ) async {
@@ -933,12 +959,10 @@ void main() {
       late Future<void> done;
       await tester.runAsync(() async {
         native.fontStarted = Completer<void>();
-        done =
-            Function.apply(view.onLoadStop!, [
-                  controller,
-                  WebUri('file:///install/path/index.html'),
-                ])
-                as Future<void>;
+        done = Function.apply(view.onLoadStop!, [
+          controller,
+          WebUri('file:///install/path/index.html'),
+        ]) as Future<void>;
         await Future.any([native.fontStarted!.future, done]);
       });
       expect(native.fontLoads, isEmpty);

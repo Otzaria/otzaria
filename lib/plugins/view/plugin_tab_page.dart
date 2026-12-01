@@ -10,10 +10,12 @@ import 'package:otzaria/core/windowing/window_fullscreen_cubit.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
 import 'package:otzaria/plugins/services/plugin_manifest_validator.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:collection';
+
 import 'package:path/path.dart' as p;
 import 'package:otzaria/core/messages/plugin_messages.dart';
 import 'package:otzaria/core/ui_snack.dart';
@@ -129,14 +131,24 @@ Set<Factory<OneSequenceGestureRecognizer>>? pluginTabWebViewGestureRecognizers({
 /// ה-WebView ומעליו מחוון טעינה. רשימת הילדים קבועה, כך שהסתרת המחוון אינה
 /// מחליפה את ההורה של ה-WebView — החלפה כזו הורסת אותו וטוענת מאפס.
 @visibleForTesting
-Widget buildPluginTabBody({required Widget webView, required bool loading}) =>
-    Stack(
-      fit: StackFit.passthrough,
-      children: [
-        webView,
-        Visibility(visible: loading, child: const LoadingIndicator()),
-      ],
-    );
+Widget buildPluginTabBody({
+  required Widget webView,
+  required bool loading,
+  bool creationDelayed = false,
+}) => Stack(
+  fit: StackFit.passthrough,
+  children: [
+    webView,
+    Visibility(
+      visible: loading,
+      child: LoadingIndicator(
+        message: creationDelayed
+            ? 'הפעלת התוסף מתעכבת. אפשר להמשיך להשתמש בשאר התוכנה בזמן ההמתנה.'
+            : null,
+      ),
+    ),
+  ],
+);
 
 class PluginTabPage extends StatefulWidget {
   final InstalledPlugin plugin;
@@ -237,6 +249,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
   // כשל יצירה native לא מפעיל אף callback ב-Dart — נשאר רק מסך ריק.
   // השעון נדרך בבניית ה-WebView ומבוטל ב-onWebViewCreated, כדי לרשום ללוג.
   Timer? _creationWatchdog;
+  bool _creationDelayed = false;
 
   // כשל היצירה מגיע מהפלאגין כאירוע גלובלי (אין callback על ה-widget).
   StreamSubscription<WindowsWebViewCreationFailure>? _creationFailureSub;
@@ -743,9 +756,12 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         identical(_crashGuardOwner, crashGuardOwner);
 
     if (_creationWatchdog == null && webViewController == null) {
+      _creationDelayed = false;
       // יצירה ראשונה של WebView2 יכולה לכלול הפעלה קרה של תהליך הדפדפן.
       final timeout = Duration(seconds: Platform.isWindows ? 60 : 20);
       _creationWatchdog = Timer(timeout, () {
+        if (!currentAttempt()) return;
+        setState(() => _creationDelayed = true);
         logPluginWebViewFailure(
           'Plugin WebView never created (silent blank)',
           'onWebViewCreated did not fire within ${timeout.inSeconds}s',
@@ -790,6 +806,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
       onShowFileChooser: verifyPluginFileChooser,
       onWebViewCreated: (controller) {
         if (!currentAttempt()) return;
+        if (_creationDelayed) setState(() => _creationDelayed = false);
         _creationWatchdog?.cancel();
         unawaited(_creationFailureSub?.cancel());
         _creationFailureSub = null;
@@ -1040,6 +1057,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
         child: buildPluginTabBody(
           webView: webView,
           loading: _awaitingFirstBoot,
+          creationDelayed: _creationDelayed,
         ),
       ),
     );
