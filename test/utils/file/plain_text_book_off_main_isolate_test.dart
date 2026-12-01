@@ -35,9 +35,6 @@ class _PausedFirstReadFile implements File {
   }
 
   @override
-  Future<Uint8List> readAsBytes() => file.readAsBytes();
-
-  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
