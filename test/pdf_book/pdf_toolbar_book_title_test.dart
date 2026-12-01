@@ -173,6 +173,13 @@ void main() {
           matching: find.byType(Text),
         ),
       );
+      final nextArrows = find
+          .descendant(
+            of: find.byType(AppTopBar),
+            matching: find.byTooltip('הבא'),
+          )
+          .evaluate()
+          .length;
       final counters = find
           .descendant(
             of: find.byType(AppTopBar),
@@ -186,9 +193,9 @@ void main() {
       expect(page, 1);
       expect(outlineLoaded, isTrue, reason: 'הכותרת חושבה מתוכן העניינים');
       expect(title.data, c.title);
-      if (!c.combined) {
-        expect(counters, 1, reason: 'מונה העמודים נשאר לצד הכותרת');
-      }
+      expect(counters, 1, reason: 'מונה העמודים נשאר לצד הכותרת');
+      // גם בתצוגה משולבת: כשיש מקום, החיצים בסרגל ולא רק בתפריט (#2444).
+      expect(nextArrows, 1, reason: 'חיצי הניווט גלויים בסרגל');
     });
   }
 }

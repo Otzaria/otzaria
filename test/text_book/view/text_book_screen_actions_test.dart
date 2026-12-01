@@ -1539,6 +1539,61 @@ void main() {
       },
     );
 
+    testWidgets(
+      'במצב משולב, כשיש מקום בסרגל, חיצי הניווט גלויים בו ולא בתפריט (#2444)',
+      (tester) async {
+        final book = TextBook(title: 'ספר בדיקה');
+        final bloc = _TestTextBookBloc(_loadedState(book));
+        final tab = TextBookTab(book: book, index: 0, blocOverride: bloc);
+        final tabsBloc = _TestTabsBloc(
+          TabsState(tabs: [tab], currentTabIndex: 0),
+        );
+        final settingsBloc = _TestSettingsBloc(SettingsState.initial());
+
+        addTearDown(() async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await bloc.close();
+          await tabsBloc.close();
+          await settingsBloc.close();
+          tab.dispose();
+        });
+
+        await _setSurfaceSize(tester, const Size(1600, 900));
+        await _pumpTextBookScreen(
+          tester,
+          tab: tab,
+          textBookBloc: bloc,
+          tabsBloc: tabsBloc,
+          settingsBloc: settingsBloc,
+          focusRepository: focusRepository,
+          shamorZachorDataProvider: shamorZachorDataProvider,
+          shamorZachorProgressProvider: shamorZachorProgressProvider,
+          bookmarkBloc: bookmarkBloc,
+          personalNotesBloc: personalNotesBloc,
+          tourCubit: tourCubit,
+          isInCombinedView: true,
+        );
+
+        for (final tooltip in [
+          'הדף/פרק הקודם',
+          'הקטע הקודם',
+          'הקטע הבא',
+          'הדף/פרק הבא',
+        ]) {
+          expect(find.byTooltip(tooltip), findsOneWidget, reason: tooltip);
+        }
+
+        await tester.tap(find.byIcon(FluentIcons.more_vertical_24_regular));
+        await tester.pumpAndSettle();
+        expect(
+          find.byTooltip('הקטע הבא'),
+          findsOneWidget,
+          reason: 'החיצים לא מוכפלים בראש התפריט כשהם כבר בסרגל',
+        );
+      },
+    );
+
     testWidgets('במצב משולב כפתורי הניווט עוברים ל-overflow', (tester) async {
       final book = TextBook(title: 'ספר בדיקה');
       final bloc = _TestTextBookBloc(_loadedState(book));
