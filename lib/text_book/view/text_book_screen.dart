@@ -1134,20 +1134,18 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
         if (state.showPageShapeView)
           AppTopBarItem(widget: _buildPageShapeSettingsButton(context, state)),
       ],
-      center: widget.isInCombinedView
-          ? _buildTitle(state, textAlign: TextAlign.center)
-          : ReaderNavCenter(
-              placement: _navPlacement,
-              title: _buildTitle(state, textAlign: TextAlign.center),
-              prevMajorTooltip: 'הדף/פרק הקודם',
-              prevMinorTooltip: 'הקטע הקודם',
-              nextMinorTooltip: 'הקטע הבא',
-              nextMajorTooltip: 'הדף/פרק הבא',
-              onPrevMajor: () => _navigateToPreviousToc(state),
-              onPrevMinor: () => _scrollToPreviousLine(state),
-              onNextMinor: () => _scrollToNextLine(state),
-              onNextMajor: () => _navigateToNextToc(state),
-            ),
+      center: ReaderNavCenter(
+        placement: _navPlacement,
+        title: _buildTitle(state, textAlign: TextAlign.center),
+        prevMajorTooltip: 'הדף/פרק הקודם',
+        prevMinorTooltip: 'הקטע הקודם',
+        nextMinorTooltip: 'הקטע הבא',
+        nextMajorTooltip: 'הדף/פרק הבא',
+        onPrevMajor: () => _navigateToPreviousToc(state),
+        onPrevMinor: () => _scrollToPreviousLine(state),
+        onNextMinor: () => _scrollToNextLine(state),
+        onNextMajor: () => _navigateToNextToc(state),
+      ),
       trailingItems: [
         AppTopBarItem(flexible: true, widget: _buildActions(context, state)),
       ],
@@ -1381,11 +1379,9 @@ class _TextBookViewerBlocState extends State<TextBookViewerBloc>
               pluginContext: 'reader-text',
             ),
           ),
-          // בתצוגה משולבת תמיד; אחרת רק כשארבעת החיצים לא נכנסו לסרגל.
+          // רק כשארבעת החיצים לא נכנסו לסרגל (גם בתצוגה משולבת, #2444).
           menuHeaderActions: _buildNavigationActions(),
-          menuHeaderActionsVisible: widget.isInCombinedView
-              ? null
-              : () => !_navPlacement.arrowsInBar,
+          menuHeaderActionsVisible: () => !_navPlacement.arrowsInBar,
         ),
       ),
     );

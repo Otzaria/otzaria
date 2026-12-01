@@ -95,6 +95,10 @@ import 'package:positioned_sliver_list/positioned_list.dart';
 
 import '../../test_helpers/capture_file_saves.dart';
 
+/// רוחב חלונית בתצוגה משולבת שבו אין בסרגל מקום לארבעת חיצי הניווט, ולכן
+/// הם בראש התפריט "עוד" (#2444).
+const double _narrowCombinedWidth = 500;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -1616,7 +1620,7 @@ void main() {
         tab.dispose();
       });
 
-      await _setSurfaceSize(tester, const Size(1200, 900));
+      await _setSurfaceSize(tester, const Size(_narrowCombinedWidth, 900));
       await _pumpTextBookScreen(
         tester,
         tab: tab,
@@ -1632,6 +1636,8 @@ void main() {
         isInCombinedView: true,
       );
 
+      // אין מקום לארבעת החיצים בסרגל הצר, ולכן הם בראש התפריט (#2444).
+      expect(find.byTooltip('הקטע הבא'), findsNothing);
       final overflowButton = find.byIcon(FluentIcons.more_vertical_24_regular);
       expect(overflowButton, findsOneWidget);
       await tester.tap(overflowButton);
@@ -1736,7 +1742,7 @@ void main() {
         tab.dispose();
       });
 
-      await _setSurfaceSize(tester, const Size(1200, 900));
+      await _setSurfaceSize(tester, const Size(_narrowCombinedWidth, 900));
       await _pumpTextBookScreen(
         tester,
         tab: tab,
@@ -1804,9 +1810,6 @@ void main() {
         isInCombinedView: true,
       );
 
-      await tester.tap(find.byIcon(FluentIcons.more_vertical_24_regular));
-      await tester.pumpAndSettle();
-
       bloc.receivedEvents.clear();
       await tester.tap(find.byTooltip('הקטע הבא'));
       await tester.pumpAndSettle();
@@ -1868,8 +1871,6 @@ void main() {
           isInCombinedView: true,
         );
 
-        await tester.tap(find.byIcon(FluentIcons.more_vertical_24_regular));
-        await tester.pumpAndSettle();
         expect(tab.index, 0);
         expect(tab.lines.position.value?.visibleLines, contains(3));
 

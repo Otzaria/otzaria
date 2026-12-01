@@ -5528,11 +5528,9 @@ class _PdfBookScreenState extends State<PdfBookScreen>
             pluginContext: 'reader-pdf',
           ),
         ),
-        // בתצוגה משולבת תמיד; אחרת רק כשארבעת החיצים לא נכנסו לסרגל.
+        // רק כשארבעת החיצים לא נכנסו לסרגל (גם בתצוגה משולבת, #2444).
         menuHeaderActions: _buildNavigationActions(),
-        menuHeaderActionsVisible: widget.isInCombinedView
-            ? null
-            : () => !_navPlacement.arrowsInBar,
+        menuHeaderActionsVisible: () => !_navPlacement.arrowsInBar,
       ),
     );
   }
@@ -5856,7 +5854,7 @@ class _PdfBookScreenState extends State<PdfBookScreen>
   }
 
   /// אזור המרכז של הסרגל העליון — כותרת + כפתורי ניווט (בתצוגה רגילה).
-  /// בתצוגה משולבת: כותרת בלבד, ניווט עובר לתפריט overflow.
+  /// גם בתצוגה משולבת: החיצים בסרגל כשיש להם מקום, אחרת בתפריט (#2444).
   Widget _buildPdfCenter(BuildContext context) {
     final title = ValueListenableBuilder<String>(
       valueListenable: widget.tab.currentTitle,
@@ -5876,10 +5874,6 @@ class _PdfBookScreenState extends State<PdfBookScreen>
         );
       },
     );
-
-    if (widget.isInCombinedView) {
-      return title;
-    }
 
     return ReaderNavCenter(
       placement: _navPlacement,
