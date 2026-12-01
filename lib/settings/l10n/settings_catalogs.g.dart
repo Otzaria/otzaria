@@ -1494,7 +1494,7 @@ const Map<String, Map<String, String>> kSettingsCatalogs = {
     'סכום משמעותי לפיתוח התוכנה': 'In Recognition of a Significant Contribution to the Development of Otzaria.',
     'סמל בשולחן העבודה שפותח את אוצריא מהדיסק, גם כשהמחשב נותן לדיסק אות אחרת': 'A desktop icon that opens Otzaria from the drive, even when the computer gives the drive a different letter',
     'סמן כנשלח': 'Mark as Sent',
-    'סמן קריאה': 'Reading marker',
+    'סמן קריאה ב־PDF': 'PDF reading marker',
     'סמנו בציטוט את המילים שבהן נמצאת הטעות. המיקום וההקשר יצורפו לדיווח.': 'Select the incorrect words in the quotation. Their position and context will be included in the report.',
     'סנכרון אחרון: {time}': 'Last sync: {time}',
     'סנכרן': 'Sync',

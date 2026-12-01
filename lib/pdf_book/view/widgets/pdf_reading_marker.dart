@@ -165,7 +165,7 @@ class _PdfReadingMarkerState extends State<PdfReadingMarker> {
                 focusNode: _focus,
                 onKeyEvent: _onKey,
                 child: Semantics(
-                  label: context.settingsText('סמן קריאה'),
+                  label: context.settingsText('סמן קריאה ב־PDF'),
                   hint: hint,
                   button: true,
                   focusable: true,

@@ -384,6 +384,13 @@ void main() {
     final controller = tab.pdfViewerController;
     await _menuAction(tester, 'הצג סמן קריאה');
     final marker = find.byKey(_markerKey);
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('סמן קריאה ב־PDF'), findsOneWidget);
+    } finally {
+      semantics.dispose();
+    }
     final before = tester.getCenter(marker);
     final focus = find.descendant(of: marker, matching: find.byType(Focus));
     expect(focus, findsWidgets);
