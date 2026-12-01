@@ -29,6 +29,8 @@ on:
       - 'tool/perf_probe/test_installed_plugin_macos.py'
       - 'tool/perf_probe/validate_webview_apple_smoke.py'
       - 'tool/perf_probe/test_webview_apple_smoke_validator.py'
+      - 'tool/ci/prepare_sqlite.py'
+      - 'tool/release/download_release_asset.sh'
       - 'tool/perf_probe/*posix*.py'
       - 'tool/perf_probe/validate_perf_probe_smoke.py'
       - 'tool/perf_probe/validate_pdf_multi_window.dart'
@@ -136,6 +138,11 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get --enforce-lockfile 2>&1 | tee "$RUNNER_TEMP/apple-webview-$PROBE_PLATFORM/pub-get.log"
+          if [ "$PROBE_PLATFORM" = ios ]; then
+            python3 tool/ci/prepare_sqlite.py --ios-simulator
+          else
+            python3 tool/ci/prepare_sqlite.py
+          fi
 
       - name: Create only an owned iOS Simulator
         if: env.PROBE_PLATFORM == 'ios'
@@ -363,6 +370,7 @@ jobs:
         run: |
           set -euo pipefail
           flutter pub get --enforce-lockfile
+          python3 tool/ci/prepare_sqlite.py --ios-simulator
           flutter test --no-pub --concurrency=1 --reporter expanded \
             test/tool/perf_probe/installed_plugin_pdf_ios_test.dart \
             test/tool/perf_probe/installed_plugin_pdf_macos_test.dart \
