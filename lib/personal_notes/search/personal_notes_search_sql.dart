@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
-import 'package:otzaria/migration/database/sqlite3_utils.dart';
 import 'package:otzaria/personal_notes/models/personal_note.dart';
 import 'package:otzaria/personal_notes/models/personal_notes_sort_order.dart';
 import 'package:otzaria/personal_notes/storage/personal_notes_database.dart';
@@ -177,13 +176,16 @@ Future<PersonalNotesSqlPage> _readPage(
   if (rawQuery.isNotEmpty) {
     final textClauses = <String>[];
     if (request.normalizedText.isNotEmpty) {
-      textClauses.add(r"content_search LIKE ? ESCAPE '\'");
-      args.add('%${escapeLike(request.normalizedText)}%');
+      textClauses.add('instr(content_search, ?) > 0');
+      args.add(request.normalizedText);
     }
-    // שם ספר ומספר שורה היו חלק מהחיפוש במנהל גם לפני שדה החיפוש הנגזר.
-    textClauses.add(r"personal_notes_lower(book_id) LIKE ? ESCAPE '\'");
-    textClauses.add(r"CAST(line_number AS TEXT) LIKE ? ESCAPE '\'");
-    args.addAll(List.filled(2, '%${escapeLike(rawQuery)}%'));
+    // החיפוש הליטרלי משמר גם פיסוק או כתיב שנעלמו בנרמול.
+    textClauses.addAll([
+      'instr(personal_notes_lower(book_id), ?) > 0',
+      'instr(CAST(line_number AS TEXT), ?) > 0',
+      'instr(personal_notes_lower(content_plain), ?) > 0',
+    ]);
+    args.addAll(List.filled(3, rawQuery));
     clauses.add('(${textClauses.join(' OR ')})');
   }
   if (request.bookFilter case final books?) {
@@ -230,6 +232,9 @@ Future<PersonalNotesSqlPage> _readPage(
               .values
               .single
           as int;
+  if (request.offset >= total) {
+    return (hits: const <PersonalNotesSearchHit>[], total: total);
+  }
   await checkpoint();
   final rows = db.select(
     '''

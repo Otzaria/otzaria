@@ -58,6 +58,8 @@ class PersonalNotesRepository {
   PersonalNotesSearch createSearch() =>
       PersonalNotesSearch(database: _database);
 
+  int? get localSearchRevision => _database.localSearchRevision;
+
   Future<List<PersonalNote>> loadNotes(String bookId, {int? categoryId}) =>
       _service.loadNotes(
         bookId: bookId,

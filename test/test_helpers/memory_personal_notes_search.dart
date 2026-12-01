@@ -101,6 +101,7 @@ class MemoryPersonalNotesSearch extends PersonalNotesSearch {
       return raw.isEmpty ||
           note.bookId.toLowerCase().contains(raw) ||
           (note.lineNumber?.toString().contains(raw) ?? false) ||
+          note.contentPlain.toLowerCase().contains(raw) ||
           (normalized.isNotEmpty &&
               normalizePersonalNotesSearchText(note.contentPlain)
                   .contains(normalized));
