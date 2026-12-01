@@ -21,23 +21,30 @@ def main():
     source = Path("lib/indexing/utils/indexing_crash_canary.dart")
     test = Path("test/indexing/utils/indexing_crash_canary_test.dart")
     name = re.search(r"test\('([^']+)'", test.read_text(encoding="utf-8")).group(1)
+    cases = [
+        ('recovery', test, name, ('Expected: false', 'Actual: <true>')),
+        ('healthy-batching', Path('test/indexing/repository/library_batch_indexing_test.dart'),
+         'ספר בריא בטיסה אינו מצמצם אצוות של ספרי הספרייה',
+         ('Expected: a value greater than <1>', 'Actual: <1>')),
+    ]
     baseline = subprocess.check_output(["git", "show", f"{args.baseline}:{source.as_posix()}"])
     candidate = source.read_bytes()
     args.output.mkdir(parents=True, exist_ok=True)
     try:
         for label, content in (("baseline", baseline), ("candidate", candidate)):
             source.write_bytes(content)
-            result = subprocess.run(
-                [flutter, "test", "--no-pub", str(test), "--plain-name", name],
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, encoding="utf-8", errors="replace", check=False,
-            )
-            (args.output / f"recovery-{label}.log").write_text(result.stdout, encoding="utf-8")
-            if label == "baseline":
-                if result.returncode != 1 or "Expected: false" not in result.stdout or "Actual: <true>" not in result.stdout:
-                    raise RuntimeError("Baseline did not fail at the intended recovery assertion")
-            elif result.returncode:
-                raise RuntimeError("Candidate failed the recovery regression")
+            for case, target, title, failure in cases:
+                result = subprocess.run(
+                    [flutter, "test", "--no-pub", str(target), "--plain-name", title],
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                    text=True, encoding="utf-8", errors="replace", check=False,
+                )
+                (args.output / f"{case}-{label}.log").write_text(result.stdout, encoding="utf-8")
+                if label == "baseline":
+                    if result.returncode != 1 or not all(text in result.stdout for text in failure):
+                        raise RuntimeError(f"Baseline did not fail at the intended {case} assertion")
+                elif result.returncode:
+                    raise RuntimeError(f"Candidate failed the {case} regression")
     finally:
         source.write_bytes(candidate)
 
