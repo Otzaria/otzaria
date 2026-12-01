@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/data/data_providers/cache_database_holder.dart';
+import 'package:otzaria/data/book_identity.dart';
 import 'package:otzaria/data/data_providers/tantivy_data_provider.dart';
 import 'package:otzaria/indexing/models/index_update_mode.dart';
 import 'package:otzaria/indexing/repository/indexing_repository.dart';
@@ -159,20 +160,59 @@ void main() {
           );
           final expected = pdf ? 32 : 8000;
           expect(hits, hasLength(expected));
-          final fingerprints =
-              (await engine.getBookFingerprints()).values
-                  .map((v) => v.toString())
-                  .toList()
-                ..sort();
-          expect(fingerprints, hasLength(8));
+          final keysToTitles = {
+            for (final book in books)
+              BookIdentity.indexedFilePath(book): book.title,
+          };
+          final fingerprints = await engine.getBookTextFingerprints();
+          expect(fingerprints.keys.toSet(), keysToTitles.keys.toSet());
+          final stamps = <List<String>>[];
+          for (final entry in keysToTitles.entries) {
+            final hash = fingerprints[entry.key]!;
+            expect(hash, greaterThan(BigInt.zero), reason: entry.value);
+            stamps.add([entry.value, hash.toString()]);
+          }
+          stamps.sort((a, b) => a.first.compareTo(b.first));
+          final hitsPerBook = <String, int>{};
+          final canonicalHits = <String>[];
+          for (final hit in hits) {
+            expect(keysToTitles[hit.filePath], hit.title);
+            expect(hit.textStatus, TextStatus.ok);
+            expect(hit.text, isNotEmpty);
+            expect(hit.isPdf, pdf);
+            hitsPerBook.update(
+              hit.title,
+              (count) => count + 1,
+              ifAbsent: () => 1,
+            );
+            canonicalHits.add(
+              jsonEncode([
+                hit.title,
+                hit.reference,
+                hit.text,
+                hit.isPdf,
+                hit.continuesToNextLine,
+              ]),
+            );
+          }
+          expect(hitsPerBook.keys.toSet(), keysToTitles.values.toSet());
+          expect(hitsPerBook.values, everyElement(expected ~/ 8));
+          canonicalHits.sort();
           rows.add({
             'case': kind,
             'economy': economy,
             'elapsedUs': watch.elapsedMicroseconds,
             'documentsMatched': hits.length,
             'books': result.indexedBooks,
-            'fingerprintSha256': sha256
-                .convert(utf8.encode(jsonEncode(fingerprints)))
+            'textFingerprints': {
+              for (final stamp in stamps) stamp.first: stamp.last,
+            },
+            'textFingerprintSha256': sha256
+                .convert(utf8.encode(jsonEncode(stamps)))
+                .toString(),
+            'hitsPerBook': hitsPerBook,
+            'hitContentSha256': sha256
+                .convert(utf8.encode(jsonEncode(canonicalHits)))
                 .toString(),
             'rssBytesAfter': ProcessInfo.currentRss,
             'peakRssBytesProcess': ProcessInfo.maxRss,
@@ -184,7 +224,7 @@ void main() {
       }
       await File(output!).writeAsString(
         jsonEncode({
-          'schemaVersion': 1,
+          'schemaVersion': 2,
           'buildMode': 'flutter-test-debug/native-build-hook',
           'os': Platform.operatingSystem,
           'dartVersion': Platform.version,
