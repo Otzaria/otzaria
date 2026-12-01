@@ -28,6 +28,7 @@ import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/services/plugin_webview_runtime.dart';
 import 'package:otzaria/plugins/view/plugin_tab_page.dart';
 import 'package:otzaria/plugins/view/plugin_webview_host.dart';
+import 'package:otzaria/plugins/view/webview_environment_holder.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/settings/settings_exports.dart';
@@ -192,6 +193,7 @@ class _FakePlatform extends InAppWebViewPlatform {
   final controller = _FakeController();
   int webViewsCreated = 0;
   final views = <PlatformInAppWebViewWidgetCreationParams>[];
+  final mountedViews = <_FakeWebView>{};
 
   @override
   PlatformInAppWebViewController createPlatformInAppWebViewControllerStatic() =>
@@ -203,7 +205,7 @@ class _FakePlatform extends InAppWebViewPlatform {
   ) {
     webViewsCreated++;
     views.add(params);
-    return _FakeWebView(params);
+    return _FakeWebView(params, mountedViews.add);
   }
 }
 
@@ -305,13 +307,19 @@ class _FakeController extends PlatformInAppWebViewController {
 }
 
 class _FakeWebView extends PlatformInAppWebViewWidget {
-  _FakeWebView(super.params) : super.implementation();
+  _FakeWebView(super.params, this._recordBuild) : super.implementation();
+
+  final void Function(_FakeWebView) _recordBuild;
+  int disposals = 0;
 
   @override
-  Widget build(BuildContext context) => const Text('התוסף מוכן');
+  Widget build(BuildContext context) {
+    _recordBuild(this);
+    return const Text('התוסף מוכן');
+  }
 
   @override
-  void dispose() {}
+  void dispose() => disposals++;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -547,29 +555,140 @@ void main() {
     },
   );
 
-  testWidgets('יצירה מתעכבת מוסיפה הסבר בלי להחליף WebView ומתאוששת', (
-    tester,
-  ) async {
-    final io = _EntryFileSpy('/install/')
-      ..entrypointResults.add(Future.value(true));
-    await _run(tester, io, (platform) async {
-      expect(platform.webViewsCreated, 1);
-      final view = platform.views.single;
-      final state = tester.state(find.byType(InAppWebView));
-      await tester.pump(const Duration(seconds: 19));
-      expect(find.textContaining('הפעלת התוסף מתעכבת'), findsNothing);
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.textContaining('הפעלת התוסף מתעכבת'), findsOneWidget);
-      expect(find.text('נסה שוב'), findsNothing);
-      expect(tester.state(find.byType(InAppWebView)), same(state));
-      await tester.pump(const Duration(minutes: 2));
-      expect(tester.state(find.byType(InAppWebView)), same(state));
-      view.onWebViewCreated!(
-        InAppWebViewController.fromPlatform(platform: platform.controller),
-      );
-      await tester.pump();
-      expect(find.textContaining('הפעלת התוסף מתעכבת'), findsNothing);
-      expect(tester.state(find.byType(InAppWebView)), same(state));
+  group('חיווי עיכוב יצירת WebView', () {
+    final timeout = Duration(seconds: Platform.isWindows ? 60 : 20);
+    final delayed = find.textContaining('הפעלת התוסף מתעכבת');
+
+    setUp(() {
+      WebViewEnvironmentHolder.debugOverrideRuntimeAvailable(true);
+      WebViewEnvironmentHolder.debugOverrideUnwritableDataFolder(null);
+      WebViewEnvironmentHolder.debugOverrideInitialize(() async {});
+    });
+    tearDown(() {
+      WebViewEnvironmentHolder.debugOverrideRuntimeAvailable(null);
+      WebViewEnvironmentHolder.debugClearUnwritableDataFolder();
+      WebViewEnvironmentHolder.debugOverrideInitialize(null);
+    });
+
+    testWidgets('יצירה מתעכבת מוסיפה הסבר בלי להחליף WebView ומתאוששת', (
+      tester,
+    ) async {
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.add(Future.value(true));
+      await _run(tester, io, (platform) async {
+        final view = platform.mountedViews.single;
+        final state = tester.state(find.byType(InAppWebView));
+        await tester.pump(timeout - const Duration(seconds: 1));
+        expect(delayed, findsNothing);
+        await tester.pump(const Duration(seconds: 1));
+        expect(delayed, findsOneWidget);
+        expect(find.text('נסה שוב'), findsNothing);
+        expect(tester.state(find.byType(InAppWebView)), same(state));
+        await tester.pump(const Duration(minutes: 2));
+        expect(tester.state(find.byType(InAppWebView)), same(state));
+        view.params.onWebViewCreated!(
+          InAppWebViewController.fromPlatform(platform: platform.controller),
+        );
+        await tester.pump();
+        expect(delayed, findsNothing);
+        expect(tester.state(find.byType(InAppWebView)), same(state));
+        expect(platform.mountedViews, hasLength(1));
+        expect(view.disposals, 0);
+      });
+    });
+
+    testWidgets('סגירה לפני הסף מבטלת את החיווי ואת חיבור ה־controller', (
+      tester,
+    ) async {
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.add(Future.value(true));
+      await _run(tester, io, (platform) async {
+        final view = platform.mountedViews.single;
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(timeout);
+        view.params.onWebViewCreated!(
+          InAppWebViewController.fromPlatform(platform: platform.controller),
+        );
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        expect(view.disposals, 1);
+        expect(platform.mountedViews, hasLength(1));
+        expect(delayed, findsNothing);
+        expect(
+          PluginRuntimeDispatcher.instance.runtimeOf(
+            'test.plugin',
+            instanceId: 'tab-1',
+          ),
+          isNull,
+        );
+      });
+    });
+
+    testWidgets('יצירה שמתעכבת אחרי ריענון משגיאה מציגה את אותו חיווי', (
+      tester,
+    ) async {
+      await _runBoot(tester, (platform) async {
+        final previous = platform.mountedViews.single.params;
+        final native = platform.controller;
+        final controller = InAppWebViewController.fromPlatform(
+          platform: native,
+        );
+        final url = previous.initialUrlRequest!.url!;
+        await tester.pump(timeout);
+        final firstNoticeBounds = tester.getRect(delayed);
+        previous.onWebViewCreated!(controller);
+        final boot = await _startBoot(
+          tester,
+          previous,
+          native,
+          controller,
+          url,
+        );
+        await tester.runAsync(() async {
+          native.fontLoads.single.complete(
+            CallAsyncJavaScriptResult(value: true),
+          );
+          await boot.done;
+        });
+        await tester.pump();
+        expect(find.byType(LoadingIndicator), findsNothing);
+
+        await tester.runAsync(() async {
+          previous.onReceivedError!(
+            controller,
+            WebResourceRequest(url: url, isForMainFrame: true),
+            WebResourceError(
+              type: WebResourceErrorType.UNKNOWN,
+              description: 'failed',
+            ),
+          );
+          await PluginSystemDatabase.instance.database;
+        });
+        await tester.pump();
+        expect(find.byType(InAppWebView), findsNothing);
+        await _reload();
+        await tester.pump();
+
+        expect(platform.mountedViews, hasLength(2));
+        final current = platform.mountedViews.last;
+        final state = tester.state(find.byType(InAppWebView));
+        await tester.pump(timeout - const Duration(seconds: 1));
+        expect(delayed, findsNothing);
+        await tester.pump(const Duration(seconds: 1));
+        expect(delayed, findsOneWidget);
+        expect(tester.getRect(delayed), firstNoticeBounds);
+        previous.onWebViewCreated!(controller);
+        await tester.pump();
+        expect(delayed, findsOneWidget);
+        current.params.onWebViewCreated!(controller);
+        await tester.pump();
+        expect(delayed, findsNothing);
+        expect(tester.state(find.byType(InAppWebView)), same(state));
+        expect(platform.mountedViews, hasLength(2));
+        expect(platform.mountedViews.first.disposals, 1);
+        expect(current.disposals, 0);
+      });
     });
   });
 
