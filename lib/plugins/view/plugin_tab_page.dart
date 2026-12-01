@@ -140,7 +140,7 @@ Widget buildPluginTabBody({
   children: [
     webView,
     Visibility(
-      visible: loading,
+      visible: loading || creationDelayed,
       child: LoadingIndicator(
         message: creationDelayed
             ? 'הפעלת התוסף מתעכבת. אפשר להמשיך להשתמש בשאר התוכנה בזמן ההמתנה.'
@@ -246,8 +246,7 @@ class _PluginTabPageState extends State<PluginTabPage> with PluginWebViewHost {
   String? _loadErrorDetails;
   String? _devErrorMessage;
 
-  // כשל יצירה native לא מפעיל אף callback ב-Dart — נשאר רק מסך ריק.
-  // השעון נדרך בבניית ה-WebView ומבוטל ב-onWebViewCreated, כדי לרשום ללוג.
+  // השעון מציג חיווי ורושם ללוג אם onWebViewCreated מתעכב.
   Timer? _creationWatchdog;
   bool _creationDelayed = false;
 
