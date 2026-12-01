@@ -837,6 +837,7 @@ class CorrectionHtml extends StatelessWidget {
         child: HtmlWidget(
           processed,
           textStyle: style,
+          rebuildTriggers: [colorScheme.onSurfaceVariant],
           factoryBuilder: OtzariaWidgetFactory.new,
           // קישורים בשורה מובילים לספרים; בתוך דיווח הם לקריאה בלבד.
           onTapUrl: (_) => true,

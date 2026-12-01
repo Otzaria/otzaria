@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
+import 'package:otzaria/text_book/view/text_correction_editor.dart';
 import 'package:otzaria/theme/app_surfaces.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_document.dart';
 import 'package:otzaria/widgets/smart_text/inline_html_text.dart';
@@ -84,6 +86,72 @@ void main() {
       expect(css('span', {'subscript-text', 'mediumGrey'}), {
         'font-size': 'smaller',
       });
+    },
+  );
+
+  testWidgets(
+    'source heading correction preview updates theme in the same HtmlWidget',
+    (tester) async {
+      assertSourceHeadingIsolation();
+      const key = ValueKey('source-heading-correction');
+      final themes = ValueNotifier(_theme(_headingColor));
+      final style = TextStyle(
+        color: _bodyColor,
+        fontSize: 22,
+        fontFamily: sourceHeadingSettings.fontFamily,
+      );
+      final preview = CorrectionHtml(
+        key: key,
+        html: sourceHeadingHtml,
+        style: style,
+        direction: TextDirection.rtl,
+      );
+      try {
+        await tester.pumpWidget(
+          ValueListenableBuilder<ThemeData>(
+            valueListenable: themes,
+            builder: (context, theme, _) => MaterialApp(
+              theme: theme,
+              themeAnimationDuration: Duration.zero,
+              home: Scaffold(body: preview),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final scope = find.byKey(key);
+        final htmlWidget = find.byType(HtmlWidget);
+        final state = tester.state(htmlWidget);
+        expect(
+          sourceHeadingStyleAt(tester, sourceHeadingText, scope: scope).color,
+          _headingColor,
+        );
+        themes.value = _theme(_nextHeadingColor);
+        await tester.pumpAndSettle();
+        expect(tester.state(htmlWidget), same(state));
+        expect(tester.widget<HtmlWidget>(htmlWidget).textStyle, same(style));
+        expect(
+          sourceHeadingStyleAt(tester, sourceHeadingText, scope: scope).color,
+          _nextHeadingColor,
+          reason: 'The existing correction preview must resolve the new theme.',
+        );
+        expect(
+          sourceHeadingStyleAt(tester, 'גוף הספר', scope: scope).color,
+          _bodyColor,
+        );
+        expect(
+          sourceHeadingParagraph(
+            tester,
+            sourceHeadingText,
+            scope: scope,
+          ).text.toPlainText(),
+          sourceHeadingPlain,
+        );
+        expect(tester.takeException(), isNull);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        themes.dispose();
+      }
     },
   );
 
