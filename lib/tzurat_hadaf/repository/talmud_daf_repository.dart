@@ -1,0 +1,183 @@
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:flutter/foundation.dart';
+import 'package:tzurat_hadaf/tzurat_hadaf.dart';
+
+/// שם קובץ המסד של צורת הדף.
+const String kTalmudDafDbFileName = 'tzurat_hadaf.db';
+
+/// אין קובץ מסד בנתיב שהתבקש.
+class TalmudDafMissingDataException implements Exception {
+  const TalmudDafMissingDataException(this.path);
+
+  final String path;
+
+  @override
+  String toString() => 'TalmudDafMissingDataException: $path';
+}
+
+/// הקובץ קיים אבל אינו מסד צורת הדף בגרסה שהחבילה קוראת.
+class TalmudDafInvalidDataException implements Exception {
+  const TalmudDafInvalidDataException(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'TalmudDafInvalidDataException: $reason';
+}
+
+/// מקור העמודים שהתצוגה צריכה; [TalmudDafRepository] בפועל, וזיוף בבדיקות.
+abstract interface class TalmudDafPageSource {
+  List<DafTract> get tracts;
+
+  /// עמודי [tract] בסדר; רשימה ריקה למסכת שאינה במסד.
+  List<DafPageRef> pages(String tract);
+
+  /// טוען ומפענח עמוד. קריאת ה-JSON נעשית מחוץ ל-UI isolate.
+  Future<DafPage> load(DafPageRef ref);
+}
+
+typedef _DafIndex = ({
+  List<DafTract> tracts,
+  Map<String, List<DafPageRef>> pages,
+});
+
+/// גישה לקריאה בלבד למסד `tzurat_hadaf.db`.
+///
+/// הפתיחה מאמתת את המסד וקוראת את רשימת העמודים ב-isolate נפרד. אחר כך נפתח
+/// חיבור RO ב-isolate של ה-UI לקריאת עמוד בודד (שאילתה אחת, פחות ממילישנייה);
+/// פירוק ה-JSON רץ מחוץ ל-UI isolate.
+/// חיבור אחד לכל נתיב, משותף לכל התצוגות: [acquire] / [release].
+class TalmudDafRepository implements TalmudDafPageSource {
+  TalmudDafRepository._(this.path, this._db, _DafIndex index)
+    : tracts = index.tracts,
+      _pages = index.pages;
+
+  final String path;
+  final DafDatabase _db;
+  @override
+  final List<DafTract> tracts;
+  final Map<String, List<DafPageRef>> _pages;
+  int _users = 0;
+  bool _closed = false;
+
+  static final Map<String, Future<TalmudDafRepository>> _open = {};
+
+  /// פותח את המסד ב-[path], או מחזיר את החיבור הפתוח אליו. כל קריאה מחייבת
+  /// [release] אחת. זורק [TalmudDafMissingDataException] או
+  /// [TalmudDafInvalidDataException].
+  static Future<TalmudDafRepository> acquire(
+    String path, {
+    DafDecompressor? decompressor,
+  }) async {
+    final key = File(path).absolute.path;
+    final future = _open.putIfAbsent(
+      key,
+      () => open(key, decompressor: decompressor),
+    );
+    final TalmudDafRepository repository;
+    try {
+      repository = await future;
+    } catch (_) {
+      if (identical(_open[key], future)) _open.remove(key);
+      rethrow;
+    }
+    // המשתמש האחרון שחרר בזמן ההמתנה והחיבור נסגר: פותחים מחדש.
+    if (repository._closed) return acquire(path, decompressor: decompressor);
+    repository._users++;
+    return repository;
+  }
+
+  /// פתיחה עצמאית, בלי שיתוף; הקורא סוגר ב-[close].
+  static Future<TalmudDafRepository> open(
+    String path, {
+    DafDecompressor? decompressor,
+  }) async {
+    if (!await File(path).exists()) throw TalmudDafMissingDataException(path);
+    final _DafIndex index;
+    try {
+      index = await Isolate.run(() => _readIndex(path));
+    } on DafFormatException catch (e) {
+      throw TalmudDafInvalidDataException(e.message);
+    } catch (e) {
+      throw TalmudDafInvalidDataException('$e');
+    }
+    final DafDatabase db;
+    try {
+      db = DafDatabase.open(path, decompressor: decompressor);
+    } on DafFormatException catch (e) {
+      throw TalmudDafInvalidDataException(e.message);
+    }
+    return TalmudDafRepository._(path, db, index);
+  }
+
+  static _DafIndex _readIndex(String path) {
+    final db = DafDatabase.open(path);
+    try {
+      final tracts = db.tracts;
+      final pages = <String, List<DafPageRef>>{};
+      for (final ref in db.allPages()) {
+        (pages[ref.tract] ??= []).add(ref);
+      }
+      if (tracts.isEmpty) throw DafFormatException('no tracts');
+      for (final t in tracts) {
+        if ((pages[t.name]?.length ?? 0) != t.pages) {
+          throw DafFormatException('page count mismatch in tract ${t.ord}');
+        }
+      }
+      return (
+        tracts: tracts,
+        pages: {
+          for (final e in pages.entries) e.key: List.unmodifiable(e.value),
+        },
+      );
+    } finally {
+      db.close();
+    }
+  }
+
+  bool get isClosed => _closed;
+
+  /// מספר העמודים בכל המסד.
+  int get pageCount => _pages.values.fold(0, (sum, p) => sum + p.length);
+
+  @override
+  List<DafPageRef> pages(String tract) => _pages[tract] ?? const [];
+
+  @override
+  Future<DafPage> load(DafPageRef ref) async {
+    if (_closed) throw StateError('tzurat hadaf db is closed');
+    final page = await _db.load(ref);
+    if (page.tract != ref.tract || page.page != ref.page) {
+      throw DafFormatException('page data does not match tract and page key');
+    }
+    return page;
+  }
+
+  /// משחרר שימוש של [acquire]; החיבור נסגר עם המשתמש האחרון.
+  Future<void> release() async {
+    if (_users > 0) _users--;
+    if (_users > 0 || _closed) return;
+    final key = File(path).absolute.path;
+    _open.remove(key);
+    close();
+  }
+
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    _db.close();
+  }
+
+  @visibleForTesting
+  static Future<void> debugCloseAll() async {
+    final all = List.of(_open.values);
+    _open.clear();
+    for (final f in all) {
+      try {
+        (await f).close();
+      } catch (_) {}
+    }
+  }
+}
