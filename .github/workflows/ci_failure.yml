@@ -51,10 +51,6 @@ jobs:
     permissions:
       actions: read
       issues: write
-    concurrency:
-      group: flaky-ci-issue
-      cancel-in-progress: false
-      queue: max
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
