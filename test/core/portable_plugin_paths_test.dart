@@ -568,6 +568,81 @@ void main() {
     },
   );
 
+  test(
+    'an empty existing SQLite database does not block the root marker',
+    () async {
+      final oldRoot = p.join(executableRoot.path, 'old', 'otzaria_data');
+      await recordRoot(oldRoot);
+      final path = await AppPaths.resolvePluginsDbPath();
+      final empty = sqlite3.open(path);
+      empty.execute('PRAGMA user_version = 0');
+      empty.close();
+      expect(await File(path).exists(), isTrue);
+
+      await PortablePaths.migrateIfMoved();
+
+      expect(await recordedRoot(), dataRoot);
+      expect(database.openDatabase, isNull);
+      expect(await database.getAllInstalledPlugins(), isEmpty);
+    },
+  );
+
+  test(
+    'moves packaged plugins from the schema before development paths',
+    () async {
+      final oldRoot = p.join(executableRoot.path, 'old', 'otzaria_data');
+      await recordRoot(oldRoot);
+      final path = await AppPaths.resolvePluginsDbPath();
+      final original = plugin('one', p.join(oldRoot, 'plugins', 'one'));
+      final legacy = sqlite3.open(path);
+      try {
+        legacy.execute("""
+        CREATE TABLE plugin_installation (
+          plugin_id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          version TEXT NOT NULL,
+          install_path TEXT NOT NULL,
+          entrypoint_path TEXT NOT NULL,
+          icon_path TEXT,
+          enabled INTEGER NOT NULL,
+          pinned INTEGER NOT NULL DEFAULT 1,
+          manifest_json TEXT NOT NULL,
+          installed_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+        """);
+        legacy.execute('PRAGMA user_version = 1');
+        legacy.execute(
+          'INSERT INTO plugin_installation VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            original.pluginId,
+            original.name,
+            original.version,
+            original.installPath,
+            original.entrypointPath,
+            original.iconPath,
+            1,
+            1,
+            jsonEncode(original.manifest.toJson()),
+            original.installedAt.toIso8601String(),
+            original.updatedAt.toIso8601String(),
+          ],
+        );
+      } finally {
+        legacy.close();
+      }
+
+      await PortablePaths.migrateIfMoved();
+
+      expect(await recordedRoot(), dataRoot);
+      final installed = await database.getInstalledPlugin('one');
+      expect(installed!.installPath, p.join(dataRoot, 'plugins', 'one'));
+      expect(installed.sourceType, 'packaged');
+      expect(installed.devRootPath, isNull);
+      expect(installed.manifest.toJson(), original.manifest.toJson());
+    },
+  );
+
   test('installed mode does not rewrite plugin roots', () async {
     final oldRoot = p.join(executableRoot.parent.path, 'old', 'otzaria_data');
     await recordRoot(oldRoot);
