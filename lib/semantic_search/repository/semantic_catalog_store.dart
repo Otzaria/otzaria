@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/semantic_model_catalog.dart';
@@ -122,8 +123,10 @@ class SemanticCatalogStore {
       if (previous != null &&
           (catalog.revision < previous.revision ||
               (catalog.revision == previous.revision &&
-                  jsonEncode(jsonDecode(raw)) !=
-                      jsonEncode(jsonDecode(previous.rawJson))))) {
+                  !const DeepCollectionEquality().equals(
+                    jsonDecode(raw),
+                    jsonDecode(previous.rawJson),
+                  )))) {
         throw const FormatException('Catalogue revision rollback or reuse');
       }
       final history = Map<String, Map<String, dynamic>>.of(_history);
@@ -181,7 +184,8 @@ class SemanticCatalogStore {
       final entry = raw as Map<String, dynamic>;
       final id = entry['id'] as String;
       final existing = history[id];
-      if (existing != null && jsonEncode(existing) != jsonEncode(entry)) {
+      if (existing != null &&
+          !const DeepCollectionEquality().equals(existing, entry)) {
         throw const FormatException('A catalogue profile ID is immutable');
       }
       history[id] = entry;
