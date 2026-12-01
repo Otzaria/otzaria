@@ -211,7 +211,6 @@ const Set<String> _ordinalUnitWords = {
   'דרך',
   'נר',
   'כרך',
-  'ספר',
   'מדור',
   'שורש',
   'ענף',
@@ -247,26 +246,60 @@ const Map<String, String> _ordinalNumerals = {
   'עשירית': 'י',
 };
 
-String? _ordinalNumeralAfter(String previous, String token) {
+String? _ordinalNumeralAfter(
+  String previous,
+  String token, {
+  bool ordinals = true,
+}) {
   if (_numeralSpellingUnitWords.contains(previous)) {
     return _conventionalNumeralSpellings[token];
   }
+  return ordinals ? _ordinalNumeral(previous, token) : null;
+}
+
+String? _ordinalNumeral(String previous, String token) {
   if (!_ordinalUnitWords.contains(previous)) return null;
   return _ordinalNumerals[token] ??
       (token.startsWith('ה') ? _ordinalNumerals[token.substring(1)] : null);
 }
 
-/// טוקני כותרת מנורמלים להתאמה; אחרי מילת יחידה ומספר סודר נוסף גם המספר:
-/// "חלק ראשון" → [חלק, א, ראשון].
-List<String> findRefHeadingTokens(String text) {
-  final tokens = normalizeForFindRefMatch(text).split(' ')
-    ..removeWhere((t) => t.isEmpty);
-  for (var i = tokens.length - 1; i > 0; i--) {
-    final numeral = _ordinalNumeralAfter(tokens[i - 1], tokens[i]);
-    if (numeral != null) tokens.insert(i, numeral);
+/// האם [token] כתוב ב-[tokens] במפורש, ולא רק נגזר ממספר סודר שאהריו ("פרק ראשון" ל-"א").
+bool findRefHasLiteralToken(List<String> tokens, String token) {
+  for (var i = 0; i < tokens.length; i++) {
+    if (tokens[i] == token &&
+        (i == 0 ||
+            i + 1 == tokens.length ||
+            _ordinalNumeral(tokens[i - 1], tokens[i + 1]) != token)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// טוקני כותרת מנורמלים להתאמה; מספר סודר שפותח את הכותרת או פסוקית בה ("חלק ראשון") מוסיף גם את המספר.
+/// [wholePath] - נתיב מחובר מכמה כותרות, שגבולות הכותרות בו אינם ידועים.
+List<String> findRefHeadingTokens(String text, {bool wholePath = false}) {
+  final tokens = <String>[];
+  for (final clause in wholePath ? [text] : text.split(_headingClauseBreak)) {
+    final clauseTokens = normalizeForFindRefMatch(clause).split(' ')
+      ..removeWhere((t) => t.isEmpty);
+    for (var i = clauseTokens.length - 1; i > 0; i--) {
+      final numeral = _ordinalNumeralAfter(
+        clauseTokens[i - 1],
+        clauseTokens[i],
+        ordinals: wholePath || i == 1,
+      );
+      if (numeral != null) clauseTokens.insert(i, numeral);
+    }
+    tokens.addAll(clauseTokens);
   }
   return tokens;
 }
+
+// פוצל אחרי המפריד ולא עליו, כדי שנירמול של "כא:" לסימן עמוד לא ישתנה.
+final RegExp _headingClauseBreak = RegExp(
+  r'(?<=[,;()\[\]–—]|\s-\s)',
+);
 
 /// בזנב השאילתה, אחרי זיהוי הספר: מספר סודר אחרי מילת יחידה הופך לאות-מספר
 /// ("פרק שלישי" → "פרק ג"); "פרשת שמיני" ו"מעשר שני" נשארים כמות שהם.
