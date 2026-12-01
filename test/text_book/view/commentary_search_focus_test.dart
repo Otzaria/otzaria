@@ -123,6 +123,10 @@ Future<void> main() async {
     }
 
     testWidgets('אפס, אחת ושלוש תוצאות — לפני ניווט ואחריו', (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       textBookBloc.replaceState(_loadedState(linkCount: 3));
       await _pumpWidget(
         tester,
@@ -134,7 +138,27 @@ Future<void> main() async {
       await search(tester, 'מילהשאינהקיימת');
       expect(find.text('אין תוצאות'), findsOneWidget);
 
-      await search(tester, 'פירוש');
+      await tester.enterText(find.byType(TextField), 'פירוש');
+      final list = tester.state<CommentaryListBaseState>(
+        find.byType(CommentaryListBase),
+      );
+      list.navigateSearchNext();
+      await tester.pump();
+      expect(find.text('אין תוצאות'), findsNothing);
+      expect(find.text('נמצאו 3 תוצאות'), findsNothing);
+      expect(list.currentSearchIndexNotifier.value, -1);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.ancestor(
+                of: find.byIcon(FluentIcons.chevron_down_24_regular),
+                matching: find.byType(IconButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await _pumpSearchCounts(tester);
       expect(find.text('נמצאו 3 תוצאות'), findsOneWidget);
       await next(tester);
       expect(find.text('1/3'), findsOneWidget);
@@ -142,7 +166,12 @@ Future<void> main() async {
       expect(find.text('2/3'), findsOneWidget);
 
       textBookBloc.replaceState(_loadedState());
-      await search(tester, 'פירו');
+      await tester.enterText(find.byType(TextField), 'פירו');
+      list.navigateSearchNext();
+      await tester.pump();
+      expect(find.text('2/3'), findsNothing);
+      expect(find.text('נמצאו 1 תוצאות'), findsNothing);
+      await _pumpSearchCounts(tester);
       expect(find.text('נמצאו 1 תוצאות'), findsOneWidget);
       await next(tester);
       expect(find.text('1/1'), findsOneWidget);

@@ -873,7 +873,10 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   /// ניווט אל היקרות לפי אינדקס גלובלי — נקרא מלחיצה על קטע תוצאה בפאנל הצד.
   void navigateToGlobalIndex(int index) {
-    if (index < 0 || index >= _totalSearchResults) return;
+    final search = _searchBloc.state;
+    if (search.query != _searchQuery || index < 0 || index >= search.total) {
+      return;
+    }
     setState(() => _currentSearchIndex = index);
     widget.externalCurrentIndexNotifier?.value = _currentSearchIndex;
     _scrollToSearchResult();
@@ -881,7 +884,11 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   /// ניווט לתוצאת חיפוש קודמת (להפעלה מ-PdfCommentatorsTabScreen)
   void navigateSearchPrev() {
-    if (_currentSearchIndex > 0) {
+    final search = _searchBloc.state;
+    if (search.query != _searchQuery || search.total == 0) {
+      return;
+    }
+    if (_currentSearchIndex > 0 && _currentSearchIndex < search.total) {
       setState(() => _currentSearchIndex--);
       widget.externalCurrentIndexNotifier?.value = _currentSearchIndex;
       _scrollToSearchResult();
@@ -890,7 +897,11 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
 
   /// ניווט לתוצאת חיפוש הבאה (להפעלה מ-PdfCommentatorsTabScreen)
   void navigateSearchNext() {
-    if (_currentSearchIndex < _totalSearchResults - 1) {
+    final search = _searchBloc.state;
+    if (search.query != _searchQuery || search.total == 0) {
+      return;
+    }
+    if (_currentSearchIndex < search.total - 1) {
       setState(() => _currentSearchIndex++);
       widget.externalCurrentIndexNotifier?.value = _currentSearchIndex;
       _scrollToSearchResult();
@@ -1352,6 +1363,11 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
   }
 
   Widget _buildSearchFieldRow() {
+    final search = _searchBloc.state;
+    final queryMatches = search.query == _searchQuery;
+    final total = queryMatches ? search.total : 0;
+    final hasResults = total > 0;
+    final isPending = search.isSearching || !queryMatches;
     return OtzariaSearchField(
       focusNode: _searchFocusNode,
       controller: _searchController,
@@ -1364,15 +1380,23 @@ class PdfCommentaryPanelState extends State<PdfCommentaryPanel>
         // issue #6152: גם 0/1 תוצאות, ומונה לפני ניווט.
         if (_searchQuery.isNotEmpty)
           SearchResultNavigator(
-            current: _currentSearchIndex >= 0 && _totalSearchResults > 0
+            current: hasResults && _currentSearchIndex >= 0
                 ? _currentSearchIndex + 1
                 : null,
-            total: _totalSearchResults,
-            label: _currentSearchIndex >= 0 && _totalSearchResults > 0
+            total: total,
+            label:
+                !queryMatches ||
+                    (isPending && total == 0) ||
+                    (_currentSearchIndex >= 0 && _currentSearchIndex < total)
                 ? null
-                : commentarySearchCountText(_totalSearchResults, -1),
-            onPrevious: _currentSearchIndex > 0 ? navigateSearchPrev : null,
-            onNext: _currentSearchIndex < _totalSearchResults - 1
+                : commentarySearchCountText(total, -1),
+            onPrevious:
+                hasResults &&
+                    _currentSearchIndex > 0 &&
+                    _currentSearchIndex < total
+                ? navigateSearchPrev
+                : null,
+            onNext: hasResults && _currentSearchIndex < total - 1
                 ? navigateSearchNext
                 : null,
           ),
