@@ -1809,7 +1809,7 @@ class TextBookBloc extends Bloc<TextBookEvent, TextBookState> {
           state.book.title,
           heCategories: state.book.heCategories,
           workspaceId: workspaceId,
-          tabLayout: pageShapeLayout?.override,
+          tabLayout: pageShapeLayout?.localLayout,
         );
     final storedConfiguration = readerConfiguration.commentators;
     final columnVisibility = readerConfiguration.visibility;

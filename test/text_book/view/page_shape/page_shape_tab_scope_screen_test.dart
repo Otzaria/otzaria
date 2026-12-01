@@ -1,5 +1,6 @@
 // issue #5642: שתי לשוניות של אותו ספר באותו שולחן עבודה. לשונית בתחום
 // "לשונית זו" שומרת לעצמה בלבד, ושמירה משותפת אינה דורסת את מפרשיה.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -31,8 +32,10 @@ import 'package:otzaria/tabs/models/text_tab.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_event.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/view/commentary_list_base.dart';
 import 'package:otzaria/text_book/view/page_shape/page_shape_screen.dart';
 import 'package:otzaria/text_book/view/page_shape/simple_text_viewer.dart';
+import 'package:otzaria/text_book/view/page_shape/utils/page_shape_commentary_selection.dart';
 
 import '../../../test_helpers/memory_cache_provider.dart';
 import '../../../test_helpers/stub_personal_notes_bloc.dart';
@@ -52,7 +55,9 @@ void main() {
         await root.delete(recursive: true);
       } on FileSystemException catch (_) {}
     });
-    await Settings.init(cacheProvider: MemoryCacheProvider());
+    final cache = _NotifyingCache();
+    addTearDown(cache.close);
+    await Settings.init(cacheProvider: cache);
     LibraryProviderManager.instance.resetForTesting();
   });
 
@@ -157,8 +162,8 @@ void main() {
         .showHiddenColumns();
     await _pumpUntil(tester, () => shown().length == 2);
     expect(shown(), {names[0], names[1]});
-    expect(ownTab.pageShapeLayout.override?.visibility['right'], isTrue);
-    expect(otherTab.pageShapeLayout.override, isNull);
+    expect(ownTab.pageShapeLayout.localLayout?.visibility['right'], isTrue);
+    expect(otherTab.pageShapeLayout.localLayout, isNull);
     expect(
       PageShapeSettingsManager.loadConfiguration(bookTitle)?['left'],
       names[2],
@@ -183,12 +188,29 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(shown(), {names[0], names[1]});
-    expect(ownTab.pageShapeLayout.override?.commentators['left'], names[0]);
+    expect(ownTab.pageShapeLayout.localLayout?.commentators['left'], names[0]);
 
     // יציאה מתחום הלשונית טוענת מיד את ההגדרה המשותפת.
     ownTab.pageShapeLayout.setOverride(null);
     await _pumpUntil(tester, () => shown().length == 1);
     expect(shown(), {names[1]});
+
+    ownTab.pageShapeLayout.setOverride(
+      PageShapeTabLayout(
+        commentators: const {'right': pageShapeMultipleCommentatorsModeValue},
+        visibility: const {
+          'left': false,
+          'bottom': false,
+          'bottomRight': false,
+        },
+      ),
+    );
+    final list = find.byType(CommentaryListBase);
+    await _pumpUntil(tester, () => list.evaluate().isNotEmpty);
+    expect(
+      tester.widget<CommentaryListBase>(list).selectedCommentatorsOverride,
+      isEmpty,
+    );
   });
 }
 
@@ -246,6 +268,21 @@ class _TestTextBookBloc extends Bloc<TextBookEvent, TextBookState>
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _NotifyingCache extends MemoryCacheProvider {
+  final _changes = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get changes => _changes.stream;
+
+  @override
+  Future<void> setObject<T>(String key, T? value) async {
+    await super.setObject(key, value);
+    _changes.add(key);
+  }
+
+  Future<void> close() => _changes.close();
 }
 
 class _TestTabsBloc extends Bloc<TabsEvent, TabsState> implements TabsBloc {

@@ -202,7 +202,8 @@ class _PageShapeScreenState extends State<PageShapeScreen>
 
   void _onTabLayoutChanged() {
     unawaited(_loadConfiguration(onlyIfChanged: true));
-    context.read<TabsBloc?>()?.add(const SaveTabs());
+    final tabs = context.read<TabsBloc?>();
+    if (tabs != null && !tabs.isClosed) tabs.add(const SaveTabs());
   }
 
   @override
@@ -406,7 +407,7 @@ class _PageShapeScreenState extends State<PageShapeScreen>
       state.book.title,
       heCategories: state.book.heCategories,
       workspaceId: workspaceId,
-      tabLayout: _tabLayout?.override,
+      tabLayout: _tabLayout?.localLayout,
     );
     final previous = _lastConfiguration;
     if (onlyIfChanged &&
@@ -490,6 +491,10 @@ class _PageShapeScreenState extends State<PageShapeScreen>
     final hiddenList = hiddenTitles.toList();
     return Map.fromEntries(
       config.entries.map((entry) {
+        if (entry.key == 'right' &&
+            entry.value == pageShapeMultipleCommentatorsModeValue) {
+          return entry;
+        }
         final resolved = resolvePageShapeCommentatorSelection(
           selection: entry.value,
           availableCommentators: availableCommentators,
