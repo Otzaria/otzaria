@@ -10,8 +10,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:otzaria/book_aliases/book_aliases.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/error_log_file.dart';
+import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/data/data_providers/database_library_provider.dart';
 import 'package:otzaria/data/data_providers/db_read_worker.dart';
@@ -293,14 +295,13 @@ void main() {
         dataRootProvider: () async => tmp.path,
         nowTimestamp: () => '2026-07-19T00:00:00Z',
         diskSpaceProvider: (_) async => DiskSpaceInfo.unknown,
-        fullDbExtractor:
-            (
-              a,
-              o, {
-              required maxOutputBytes,
-              isCancelled,
-              onProgress,
-            }) async => fail('כשל רשת — אסור להגיע לחילוץ'),
+        fullDbExtractor: (
+          a,
+          o, {
+          required maxOutputBytes,
+          isCancelled,
+          onProgress,
+        }) async => fail('כשל רשת — אסור להגיע לחילוץ'),
       );
       LibraryUpdatePlan planFor(String updatedAt) =>
           LibraryUpdatePlan.fullDownload(
@@ -529,14 +530,13 @@ void main() {
         dataRootProvider: () async => tmp.path,
         nowTimestamp: () => '2026-07-19T00:00:00Z',
         diskSpaceProvider: (_) async => DiskSpaceInfo.unknown,
-        fullDbExtractor:
-            (
-              a,
-              o, {
-              required maxOutputBytes,
-              isCancelled,
-              onProgress,
-            }) async => fail('ביטול בהורדה — אסור להגיע לחילוץ'),
+        fullDbExtractor: (
+          a,
+          o, {
+          required maxOutputBytes,
+          isCancelled,
+          onProgress,
+        }) async => fail('ביטול בהורדה — אסור להגיע לחילוץ'),
       );
       final plan = LibraryUpdatePlan.fullDownload(
         localVersion: 1,
@@ -795,14 +795,13 @@ void main() {
         dataRootProvider: () async => tmp.path,
         nowTimestamp: () => '2026-07-19T00:00:00Z',
         diskSpaceProvider: (_) async => DiskSpaceInfo.unknown,
-        fullDbExtractor:
-            (
-              a,
-              o, {
-              required maxOutputBytes,
-              isCancelled,
-              onProgress,
-            }) async => throw const FormatException('ארכיון פגום'),
+        fullDbExtractor: (
+          a,
+          o, {
+          required maxOutputBytes,
+          isCancelled,
+          onProgress,
+        }) async => throw const FormatException('ארכיון פגום'),
       );
       final plan = LibraryUpdatePlan.fullDownload(
         localVersion: 1,
@@ -857,14 +856,13 @@ void main() {
         dataRootProvider: () async => tmp.path,
         nowTimestamp: () => '2026-08-19T00:00:00Z',
         diskSpaceProvider: diskSpaceProvider,
-        fullDbExtractor:
-            (
-              a,
-              o, {
-              required maxOutputBytes,
-              isCancelled,
-              onProgress,
-            }) async => fail('אסור להגיע לחילוץ'),
+        fullDbExtractor: (
+          a,
+          o, {
+          required maxOutputBytes,
+          isCancelled,
+          onProgress,
+        }) async => fail('אסור להגיע לחילוץ'),
       );
     }
 
@@ -1259,14 +1257,13 @@ void main() {
           httpClient: MockClient.streaming(
             (request, bodyStream) async => throw Exception('אסור להוריד'),
           ),
-          extractor:
-              (
-                archive,
-                output, {
-                required maxOutputBytes,
-                isCancelled,
-                onProgress,
-              }) async => fail('אסור לחלץ'),
+          extractor: (
+            archive,
+            output, {
+            required maxOutputBytes,
+            isCancelled,
+            onProgress,
+          }) async => fail('אסור לחלץ'),
         ),
       );
 
@@ -1616,6 +1613,53 @@ void main() {
       skip: !Platform.isMacOS,
     );
   }
+
+  test('דלתא שהוחלה מאפסת את כינויי הספרים ואת כללי הכינויים', () async {
+    final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);
+    final expectedPath = p.join(tmp.path, 'expected.db');
+    final patchPath = p.join(tmp.path, 'patch-1-2.db');
+    _writeSchema4SourceDb(dbPath, version: 1, sourceName: 'old');
+    _writeSchema4SourceDb(expectedPath, version: 2, sourceName: 'new');
+    _writeSourcePatch(
+      patchPath,
+      fromVersion: 1,
+      toVersion: 2,
+      sourceName: 'new',
+    );
+    AcronymsCache.instance.setAcronymsForTesting(
+      const {
+        1: ['רמב"ם'],
+      },
+      aliasRules: BookAliasRules.fromRows(const [
+        (id: 1, kind: 'phrase', pattern: 'תוספות', replacement: 'תוס'),
+      ]),
+    );
+    addTearDown(AcronymsCache.instance.clear);
+    final repository = LibraryUpdateRepository(
+      fullDbSizeProbe: (_) async => null,
+      discovery: _unusedDiscovery(),
+      downloader: _LocalPatchDownloader(patchPath),
+      refreshService: _NoopRefreshService(),
+      dbPathProvider: () => dbPath,
+      dataRootProvider: () async => tmp.path,
+    );
+
+    final result = await repository.applyDeltaPlan(
+      _schema4DeltaPlan([
+        _schema4Edge(
+          fromVersion: 1,
+          toVersion: 2,
+          patchName: 'patch-1-2.db',
+          toHash: _logicalHash(expectedPath),
+        ),
+      ]),
+    );
+
+    // דלתא שמשנה רק את book_alias_rule אינה מסמנת ספרים שהשתנו.
+    expect(result.appliedSteps, 1);
+    expect(AcronymsCache.instance.isLoaded, isFalse);
+    expect(AcronymsCache.instance.aliasRules.isEmpty, isTrue);
+  });
 
   test('הורדה מלאה מחליפה קובץ קריאה בלבד בתיקייה ניתנת לכתיבה', () async {
     final dbPath = p.join(tmp.path, DatabaseConstants.databaseFileName);

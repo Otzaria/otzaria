@@ -34,6 +34,7 @@ const Set<String> kKnownSeforimTables = {
   'link_suppressed_side',
   'book_has_links',
   'book_acronym',
+  'book_alias_rule',
   'alt_toc_structure',
   'alt_toc_entry',
   'line_alt_toc',
@@ -209,6 +210,14 @@ class DbCapabilities {
   bool get hasGenerations =>
       hasBooks && has('generation') && has('book_generation');
   bool get hasAcronyms => hasBooks && has('book_acronym');
+
+  /// כללי הכינויים הנגזרים מכותרת; בספרייה ישנה אין, ואז אין כינויים נגזרים.
+  bool get hasAliasRules => const [
+    'id',
+    'kind',
+    'pattern',
+    'replacement',
+  ].every((column) => hasColumn('book_alias_rule', column));
   bool get hasDefaultCommentators => hasBooks && has('default_commentator');
   bool get hasDefaultTargums => hasBooks && has('default_targum');
   bool get hasCategoryClosure => hasCategories && has('category_closure');

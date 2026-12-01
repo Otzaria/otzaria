@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/data/data_providers/sqlite_data_provider.dart';
 import 'package:otzaria/find_ref/repository/find_ref_db_isolate.dart';
 import 'package:otzaria/migration/database/daos/database.dart';
@@ -87,10 +88,7 @@ void main() {
 
       expect(eventLoopTicks, greaterThan(5));
       expect(AcronymsCache.instance.isLoaded, isTrue);
-      expect(
-        AcronymsCache.instance.getAcronymsForBook(1),
-        hasLength(60000),
-      );
+      expect(AcronymsCache.instance.getAcronymsForBook(1), hasLength(60000));
       expect(
         AcronymsCache.instance.getAcronymsForBook(2),
         unorderedEquals(['רמבם', 'משנה תורה']),
@@ -101,4 +99,75 @@ void main() {
     },
     timeout: const Timeout(Duration(minutes: 1)),
   );
+
+  /// מסד ראשי עם ספר אחד ([title]) וכינוי מילולי אחד; [rules] — שורות
+  /// `book_alias_rule`, או `null` לספרייה ישנה בלי הטבלה.
+  Future<void> openLibrary(String title, List<String>? rules) async {
+    final dbPath = path.join(tempDir.path, 'seforim.db');
+    final database = MyDatabase.withPath(dbPath);
+    final db = await database.database;
+    db.execute("INSERT INTO category (id, title, level) VALUES (7, 'שס', 0)");
+    db.execute("INSERT INTO source (id, name) VALUES (1, 'אוצריא')");
+    db.execute(
+      'INSERT INTO book (id, categoryId, sourceId, title, orderIndex, '
+      "filePath, fileType) VALUES (1, 7, 1, ?, 1, '/b/1.txt', 'txt')",
+      [title],
+    );
+    db.execute(
+      "INSERT INTO book_acronym (bookId, term) VALUES (1, 'רמב\"ן בבא מציעא')",
+    );
+    if (rules != null) {
+      db.execute(
+        'CREATE TABLE book_alias_rule (id INTEGER PRIMARY KEY NOT NULL, '
+        "kind TEXT NOT NULL, pattern TEXT NOT NULL, replacement TEXT NOT NULL DEFAULT '')",
+      );
+      for (final row in rules) {
+        db.execute('INSERT INTO book_alias_rule VALUES ($row)');
+      }
+    }
+    database.close();
+    await Settings.setValue<String>(
+      SettingsRepository.keyDbEffectivePath,
+      dbPath,
+    );
+    await SqliteDataProvider.instance.initialize();
+    worker = await FindRefDbIsolate.instance();
+    await AcronymsCache.instance.warmUp();
+  }
+
+  const title = 'חידושי רמב"ן על בבא מציעא';
+
+  test(
+    'הכללים נקראים מ-book_alias_rule עם הכינויים; סוג לא מוכר נשמט',
+    () async {
+      await openLibrary(title, [
+        "1, 'section', 'בבא מציעא', 'במ'",
+        "2, 'novellae_prefix', 'חידושי', ''",
+        "3, 'kind_from_the_future', 'רמבן', 'רמבנ'",
+      ]);
+
+      expect(AcronymsCache.instance.aliasRules.isEmpty, isFalse);
+      final aliases = AcronymsCache.instance.aliasesFor(
+        BookSource.official,
+        1,
+        title,
+      );
+      expect(aliases, ['רמבן בבא מציעא', 'חידושי רמבן במ', 'רמבן במ']);
+      // אותם כללים חלים גם על ספר אישי, שאין לו כינויים מילוליים.
+      expect(AcronymsCache.instance.aliasesFor(BookSource.user, 9, title), [
+        'חידושי רמבן במ',
+        'רמבן במ',
+      ]);
+    },
+  );
+
+  test('ספרייה בלי book_alias_rule — בלי כינויים נגזרים', () async {
+    await openLibrary(title, null);
+
+    expect(AcronymsCache.instance.isLoaded, isTrue);
+    expect(AcronymsCache.instance.aliasRules.isEmpty, isTrue);
+    expect(AcronymsCache.instance.aliasesFor(BookSource.official, 1, title), [
+      'רמבן בבא מציעא',
+    ]);
+  });
 }

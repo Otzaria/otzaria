@@ -353,6 +353,7 @@ class _BookCandidate {
             ? null
             : AcronymsCache.instance.acronymsFor(book.source, book.id!),
         title,
+        AcronymsCache.instance.aliasRules,
       ) ??
       const <String>[];
 }

@@ -6,6 +6,7 @@ import 'dart:math' show Random, max, min;
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_registry.dart';
+import 'package:otzaria/book_aliases/book_aliases.dart';
 import 'package:otzaria/data/cache/acronyms_cache.dart';
 import 'package:otzaria/data/cache/books_cache.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
@@ -109,28 +110,36 @@ class _SecondaryBook {
 /// ספרי מסד משני ומנוע ההתאמה שלהם — אותו מנוע של הקטלוג הרשמי, נבנה פעם
 /// אחת לכל גרסת תוכן של המסד.
 class _SecondaryIndex {
-  _SecondaryIndex(this.books, {Map<int, List<String>>? acronyms})
-    : byId = {for (final book in books) book.record.id: book},
-      folderNames = _FolderNameIndex(books),
-      titles = BookTitleIndex(
-        books: [
-          for (final book in books)
-            BookCacheEntry(
-              id: book.record.id,
-              title: book.record.title,
-              filePath: book.record.filePath,
-              fileType: book.record.fileType,
-              categoryId: 0,
-              orderIndex: book.record.orderIndex,
-            ),
-        ],
-        normalizedTitles: {
-          for (final book in books) book.record.id: book.normalizedTitle,
-        },
-        acronymsOf: acronyms == null ? null : (id) => acronyms[id],
-      );
+  _SecondaryIndex(
+    this.books, {
+    Map<int, List<String>>? acronyms,
+    this.aliasRules = BookAliasRules.empty,
+  }) : byId = {for (final book in books) book.record.id: book},
+       folderNames = _FolderNameIndex(books),
+       titles = BookTitleIndex(
+         books: [
+           for (final book in books)
+             BookCacheEntry(
+               id: book.record.id,
+               title: book.record.title,
+               filePath: book.record.filePath,
+               fileType: book.record.fileType,
+               categoryId: 0,
+               orderIndex: book.record.orderIndex,
+             ),
+         ],
+         normalizedTitles: {
+           for (final book in books) book.record.id: book.normalizedTitle,
+         },
+         acronymsOf: acronyms == null ? null : (id) => acronyms[id],
+         aliasRules: aliasRules,
+       );
 
   final List<_SecondaryBook> books;
+
+  /// כללי המסד הראשי שמהם נבנה; כשהם מתחלפים האינדקס נבנה מחדש. מוצב מחדש אחרי
+  /// בנייה ב-isolate: ההעתקה בחזרה יוצרת מופע אחר, ובדיקת הזהות הייתה נכשלת.
+  BookAliasRules aliasRules;
   final Map<int, _SecondaryBook> byId;
   final _FolderNameIndex folderNames;
   final BookTitleIndex titles;
@@ -139,11 +148,17 @@ class _SecondaryIndex {
     List<_SecondaryBook> books, {
     Map<int, List<String>>? acronyms,
   }) async {
+    final aliasRules = AcronymsCache.instance.aliasRules;
     if (books.length < FindRefRepository.secondaryIndexIsolateThreshold) {
-      return _SecondaryIndex(books, acronyms: acronyms);
+      return _SecondaryIndex(books, acronyms: acronyms, aliasRules: aliasRules);
     }
-    return Isolate.run(() => _SecondaryIndex(books, acronyms: acronyms));
+    return (await Isolate.run(
+      () => _SecondaryIndex(books, acronyms: acronyms, aliasRules: aliasRules),
+    ))..aliasRules = aliasRules;
   }
+
+  bool get hasCurrentAliasRules =>
+      identical(aliasRules, AcronymsCache.instance.aliasRules);
 }
 
 /// מועמדים לפי המילה הראשונה בכל סיומת של שרשרת התיקיות.
@@ -812,7 +827,7 @@ class FindRefRepository {
     final injected = getAllUserBooks;
     if (injected != null) {
       final cached = _userBooksIndex;
-      if (cached != null) return cached;
+      if (cached != null && cached.hasCurrentAliasRules) return cached;
       final epoch = _userBooksEpoch;
       final records = await injected();
       final index = await _SecondaryIndex.build([
@@ -835,7 +850,10 @@ class FindRefRepository {
     final cached = _userBooksIndex;
     if (cached != null) {
       _revalidateUserBooks(path);
-      return cached;
+      if (cached.hasCurrentAliasRules) return cached;
+      final index = await _SecondaryIndex.build(cached.books);
+      if (identical(_userBooksIndex, cached)) _userBooksIndex = index;
+      return index;
     }
     return _awaitCurrent(_refreshUserBooks(path));
   }
@@ -890,7 +908,9 @@ class FindRefRepository {
         final current = _userBooksIndex;
         final books = loaded.books;
         final index = books == null && current != null
-            ? current
+            ? (current.hasCurrentAliasRules
+                  ? current
+                  : await _SecondaryIndex.build(current.books))
             : await _SecondaryIndex.build(books ?? const []);
         if (epoch == _userBooksEpoch && !_disposed) {
           _userBooksIndex = index;
@@ -995,10 +1015,7 @@ class FindRefRepository {
         replaceable: replaceable,
         hiddenBookIds: visibility?.hiddenOfficialTextIds ?? const {},
         bookRanks: await _altBookRanks(),
-        perBookCap: globalAltTocPerBookCap(
-          queryTokens,
-          singleWord: singleWord,
-        ),
+        perBookCap: globalAltTocPerBookCap(queryTokens, singleWord: singleWord),
         substringQuota: singleWord ? _substringTailQuota : 0,
       );
 
@@ -1067,10 +1084,7 @@ class FindRefRepository {
         results.add(
           DbReferenceResult(
             title: entry.bookTitle,
-            reference: qualifyAltTocReference(
-              entry.bookTitle,
-              entry.reference,
-            ),
+            reference: qualifyAltTocReference(entry.bookTitle, entry.reference),
             segment: entry.segment,
             orderIndex: entry.bookOrderIndex,
             tocLevel: entry.level,
@@ -2694,9 +2708,7 @@ class FindRefRepository {
     _FindRefSearch search,
   ) async {
     try {
-      final index = await _awaitCurrent(
-        search.userBooks ?? _loadUserBooks(),
-      );
+      final index = await _awaitCurrent(search.userBooks ?? _loadUserBooks());
       if (index.books.isEmpty) return const [];
       return await _searchSecondaryBooks(
         search,
@@ -3016,7 +3028,9 @@ class FindRefRepository {
     final acronyms = AcronymsCache.instance.attachedAcronymsOf(library.slug);
     final cached = _attachedBooksCache[library.slug];
     final sameLibrary = cached != null && cached.library == library;
-    if (sameLibrary && identical(cached.acronyms, acronyms)) {
+    if (sameLibrary &&
+        identical(cached.acronyms, acronyms) &&
+        cached.index.hasCurrentAliasRules) {
       return cached.index;
     }
     final books = sameLibrary
@@ -3370,9 +3384,8 @@ class FindRefRepository {
           filePath: record.filePath ?? '',
           fileType: record.fileType,
           matchRank: name == phrase ? 0 : 1,
-          isWholeTitlePrefix: bookNameMatchForm(
-            name,
-          ).startsWith('${bookNameMatchForm(phrase)} '),
+          isWholeTitlePrefix: bookNameMatchForm(name)
+              .startsWith('${bookNameMatchForm(phrase)} '),
           orderIndex: record.orderIndex,
           titleTokens: candidate,
         );
@@ -3602,9 +3615,8 @@ class FindRefRepository {
   /// מחזיר את ראש השאילתה (שם הספר וציון פנימי) ואת טקסט הדיבור.
   @visibleForTesting
   static ({List<String> headTokens, String prefix})?
-  detectDibburQueryForTesting(
-    List<String> tokens,
-  ) => _detectDibburQuery(tokens);
+  detectDibburQueryForTesting(List<String> tokens) =>
+      _detectDibburQuery(tokens);
 
   static ({List<String> headTokens, String prefix})? _detectDibburQuery(
     List<String> tokens,
@@ -3669,13 +3681,11 @@ class FindRefRepository {
     for (final row in rows) {
       final display = (row['display'] as String?) ?? '';
       if (display.isEmpty) continue;
-      (resolved[row['bookId'] as int] ??= []).add(
-        (
-          lineIndex: row['lineIndex'] as int,
-          lineId: row['lineId'] as int? ?? 0,
-          display: display,
-        ),
-      );
+      (resolved[row['bookId'] as int] ??= []).add((
+        lineIndex: row['lineIndex'] as int,
+        lineId: row['lineId'] as int? ?? 0,
+        display: display,
+      ));
     }
     return resolved;
   }
@@ -3796,11 +3806,7 @@ class FindRefRepository {
   }) {
     final leaf = _leafCategory(bookId);
     if (leaf == null) return false;
-    return _tokensNameLeafCategory(
-      leaf,
-      remainingTokens,
-      wholeName: wholeName,
-    );
+    return _tokensNameLeafCategory(leaf, remainingTokens, wholeName: wholeName);
   }
 
   String? _leafCategory(int bookId) {
@@ -4003,10 +4009,7 @@ class FindRefRepository {
   }
 
   /// האם הספר כותב בגרשיים את כל [quotedWords] — בשמו או באחד מכינוייו.
-  static bool _spellsQuotedWords(
-    DbReferenceResult r,
-    Set<String> quotedWords,
-  ) {
+  static bool _spellsQuotedWords(DbReferenceResult r, Set<String> quotedWords) {
     final own = quotedWordsOf(r.title, normalizeForFindRefMatch);
     final aliases = r.source.isOfficial && r.bookId > 0
         ? AcronymsCache.instance.quotedWordsForBook(r.bookId)
@@ -4029,9 +4032,10 @@ class FindRefRepository {
     ({bool exactMatch, bool startsWithMatch, List<bool> titleWordMatches})
     literal,
   ) {
-    final titleWords = bookNameMatchForm(
-      normTitle,
-    ).split(' ').where((w) => w.isNotEmpty).toList();
+    final titleWords = bookNameMatchForm(normTitle)
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .toList();
     final queryWords = query.matchTokens;
     var startsWith = queryWords.length <= titleWords.length;
     for (var i = 0; startsWith && i < queryWords.length; i++) {
@@ -4180,10 +4184,7 @@ class FindRefRepository {
                 () => _spellsQuotedWords(r, quotedWords),
               ),
           titleWordMatches: title.match.titleWordMatches,
-          citationMatch: findRefCitationMatch(
-            query.isDafCitation,
-            r.reference,
-          ),
+          citationMatch: findRefCitationMatch(query.isDafCitation, r.reference),
           // ספר שאינו רשמי: ה-bookId שלו במרחב של מסד אחר ועלול להתנגש במזהה
           // רשמי — שליפת נתיב לפיו הייתה מסווגת אותו לפי ספר זר.
           bookRank: r.bookId > 0 && r.source.isOfficial
@@ -4303,10 +4304,10 @@ class FindRefRepository {
       affinities.add(
         book == null
             ? 0
-            : byBookTitle.putIfAbsent(
-                (book, r.title),
-                () => personal.affinityOf(r, book),
-              ),
+            : byBookTitle.putIfAbsent((
+                book,
+                r.title,
+              ), () => personal.affinityOf(r, book)),
       );
     }
     personal.addTitleProximity(decorated, kept, cutoff, query, affinities);
