@@ -2839,9 +2839,7 @@ extension BookAcronymRepository on SeforimRepository {
       // מנורמלת מחדש בכל ערך.
       final ownTokens = tokensByTextId.putIfAbsent(
         e.textId,
-        () => normalizeForFindRefMatch(
-          text,
-        ).split(' ').where((t) => t.isNotEmpty).toList(growable: false),
+        () => findRefHeadingTokens(text),
       );
 
       final entry = _CachedTocEntry(
@@ -3087,9 +3085,7 @@ extension BookAcronymRepository on SeforimRepository {
         if (m != null) return m; // ערך "דף" — התאמה מיקומית מכריעה
       }
       if (!lastAlts.any((a) => e.ownTokens.contains(a))) return false;
-      final pathTokens = normalizeForFindRefMatch(
-        e.reference,
-      ).split(' ').where((t) => t.isNotEmpty).toList(growable: false);
+      final pathTokens = findRefHeadingTokens(e.reference);
       for (final token in tokens) {
         final alts = hebrewTokenAlternatives(token);
         // אות בודדת היא מיקום, לא האות שבשם הספר ("אבני מילואים א - ב").
@@ -3544,8 +3540,8 @@ class _AltTocTokenPool {
       _byTextId[textId] ??= tokensOf(text);
 
   List<String> tokensOf(String text) => [
-    for (final t in normalizeForFindRefMatch(text).split(' '))
-      if (t.isNotEmpty) _strings.putIfAbsent(t, () => t),
+    for (final t in findRefHeadingTokens(text))
+      _strings.putIfAbsent(t, () => t),
   ].toList(growable: false);
 }
 

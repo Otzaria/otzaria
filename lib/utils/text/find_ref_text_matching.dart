@@ -128,7 +128,7 @@ const List<String> responsaUnitWords = ['שאלה', 'תשובה'];
 /// "פרק", "משנה" ו"סימן" אינם כאן: בספרים רבים יש תחתם רמה ממוספרת נוספת.
 const List<Set<String>> _structureWordGroups = [
   {'שער', 'כלל', 'מאמר'},
-  {'סעיף', 'סק'},
+  {'סעיף', 'סק', 'סעי', 'סע'},
   {'הלכה', 'דין', 'אות', 'פסקה'},
 ];
 
@@ -153,9 +153,11 @@ bool matchesOtherStructureWord(String token, List<String> ownTokens) {
 /// מחזיר טוקן + גרסת טרנספוזיציה לאותיות עבריות דו-תווניות.
 /// לדוגמה: "טל" → ["טל", "לט"] (שתי שיטות מניין עבריות ל-39).
 List<String> hebrewTokenAlternatives(String token) {
-  if (token == 'סי') return const ['סי', 'סימן'];
+  final fullName = _structureAbbreviations[token];
+  if (fullName != null) return [token, fullName];
   // "סק" הפוך הוא "קס" (160) — מילת מבנה אינה מספר.
   if (isStructureWord(token)) return [token];
+  final alternatives = [token];
   if (token.length == 2) {
     final c0 = token.codeUnitAt(0);
     final c1 = token.codeUnitAt(1);
@@ -165,11 +167,110 @@ List<String> hebrewTokenAlternatives(String token) {
         c1 >= 0x05D0 &&
         c1 <= 0x05EA &&
         c0 != c1) {
-      return [token, '${token[1]}${token[0]}'];
+      alternatives.add('${token[1]}${token[0]}');
+      // "ז״ך" ל-27: בסדר ההפוך האות הסופית נכתבת בצורתה הסופית.
+      final finalForm = _finalLetterForms[token[0]];
+      if (finalForm != null) alternatives.add('${token[1]}$finalForm');
     }
   }
-  return [token];
+  final conventional = _conventionalNumeralSpellings[token];
+  if (conventional != null) alternatives.add(conventional);
+  return alternatives;
 }
+
+/// קיצור של מילת מבנה ושמה המלא ("סעי'" ← "סעיף").
+const Map<String, String> _structureAbbreviations = {
+  'סי': 'סימן',
+  'סעי': 'סעיף',
+  'סע': 'סעיף',
+};
+
+/// כתיב מקובל של מספר שבו הדפוס נמנע מצירוף האתיות ("טו״ב" ל-17, "יו״ד" ל-10).
+const Map<String, String> _conventionalNumeralSpellings = {
+  'יז': 'טוב',
+  'שמד': 'שדמ',
+  'י': 'יוד',
+};
+
+const Map<String, String> _finalLetterForms = {
+  'כ': 'ך',
+  'מ': 'ם',
+  'נ': 'ן',
+  'פ': 'ף',
+  'צ': 'ץ',
+};
+
+/// מילות יחידה שמספר סודר אחריהן ("חלק ראשון") שקול לאות-מספר ("חלק א").
+const Set<String> _ordinalUnitWords = {
+  'פרק',
+  'שער',
+  'חלק',
+  'מאמר',
+  'כלל',
+  'דרך',
+  'נר',
+  'כרך',
+  'ספר',
+  'מדור',
+  'שורש',
+  'ענף',
+  'קונטרס',
+  'היכל',
+  'בית',
+  'שמעתתא',
+};
+
+const Map<String, String> _ordinalNumerals = {
+  'ראשון': 'א',
+  'ראשונה': 'א',
+  'שני': 'ב',
+  'שניה': 'ב',
+  'שנייה': 'ב',
+  'שלישי': 'ג',
+  'שלישית': 'ג',
+  'רביעי': 'ד',
+  'רביעית': 'ד',
+  'חמישי': 'ה',
+  'חמישית': 'ה',
+  'ששי': 'ו',
+  'שישי': 'ו',
+  'ששית': 'ו',
+  'שישית': 'ו',
+  'שביעי': 'ז',
+  'שביעית': 'ז',
+  'שמיני': 'ח',
+  'שמינית': 'ח',
+  'תשיעי': 'ט',
+  'תשיעית': 'ט',
+  'עשירי': 'י',
+  'עשירית': 'י',
+};
+
+String? _ordinalNumeralAfter(String previous, String token) {
+  if (!_ordinalUnitWords.contains(previous)) return null;
+  return _ordinalNumerals[token] ??
+      (token.startsWith('ה') ? _ordinalNumerals[token.substring(1)] : null);
+}
+
+/// טוקני כותרת מנורמלים להתאמה; אחרי מילת יחידה ומספר סודר נוסף גם המספר:
+/// "חלק ראשון" → [חלק, א, ראשון].
+List<String> findRefHeadingTokens(String text) {
+  final tokens = normalizeForFindRefMatch(text).split(' ')
+    ..removeWhere((t) => t.isEmpty);
+  for (var i = tokens.length - 1; i > 0; i--) {
+    final numeral = _ordinalNumeralAfter(tokens[i - 1], tokens[i]);
+    if (numeral != null) tokens.insert(i, numeral);
+  }
+  return tokens;
+}
+
+/// בזנב השאילתה, אחרי זיהוי הספר: מספר סודר אחרי מילת יחידה הופך לאות-מספר
+/// ("פרק שלישי" → "פרק ג"); "פרשת שמיני" ו"מעשר שני" נשארים כמות שהם.
+List<String> findRefOrdinalsAsNumerals(List<String> tokens) => [
+  for (var i = 0; i < tokens.length; i++)
+    (i > 0 ? _ordinalNumeralAfter(tokens[i - 1], tokens[i]) : null) ??
+        tokens[i],
+];
 
 /// האם [token] הוא ראשי-תיבות של [words] — כל מילה תורמת תחילית רצופה
 /// והצירוף שווה בדיוק לטוקן ("יוד" ← "יורה דעה", "אהע" ← "אבן העזר").
@@ -306,8 +407,9 @@ bool tocTextMatchesRef(String tocText, String ref) {
   return true;
 }
 
-List<String> _refMatchTokens(String s) => normalizeForFindRefMatch(s)
-    .split(' ')
-    .map((t) => t == 'עא' ? 'א' : (t == 'עב' ? 'ב' : t))
-    .where((t) => t.isNotEmpty && t != 'דף' && t != 'עמוד')
-    .toList();
+List<String> _refMatchTokens(String s) =>
+    normalizeForFindRefMatch(s)
+        .split(' ')
+        .map((t) => t == 'עא' ? 'א' : (t == 'עב' ? 'ב' : t))
+        .where((t) => t.isNotEmpty && t != 'דף' && t != 'עמוד')
+        .toList();
