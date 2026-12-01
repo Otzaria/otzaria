@@ -151,6 +151,8 @@
   "חלון חדש": "New window",
   "יציאה מכל החלונות": "Exit all windows",
   "תצוגת PDF": "PDF view",
+  "פתח בתצוגת PDF": "Open in PDF view",
+  "פתח בתצוגת טקסט": "Open in text view",
   "תצוגת ספר ב-PDF": "Sefer view for PDFs",
   "ספרי PDF ייפתחו בתצוגת ספר": "PDF seforim will open in Sefer view",
   "ספרי PDF ייפתחו בתצוגה רגילה": "PDF seforim will open in the regular view",
