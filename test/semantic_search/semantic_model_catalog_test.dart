@@ -430,8 +430,14 @@ void main() {
         locator,
         downloads,
       );
+      await repo.refresh();
+      await repo.pendingJob;
+      expect(client.calls, 0);
+      expect(backend.installRequests, isEmpty);
+
       repo.scheduleVectorsUpdate();
       await repo.pendingJob;
+      expect(client.calls, 1);
       expect(locator.lookups, [30]);
       expect(downloads.urls.any((url) => url.endsWith('/model.onnx')), isTrue);
       expect(backend.installRequests, hasLength(1));

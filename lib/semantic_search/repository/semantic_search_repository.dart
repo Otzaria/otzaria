@@ -238,7 +238,6 @@ class SemanticSearchRepository {
   bool get hasCatalogModelInstalled => _activeCatalog != null;
   bool get isCatalogSwitchPending =>
       _vectors?.present == true && _requestedCatalog?.id != _activeCatalog?.id;
-  bool _catalogCheckScheduled = false;
 
   Future<void> _loadCatalog() async {
     if (_catalogClient == null) return;
@@ -420,22 +419,6 @@ class SemanticSearchRepository {
       );
     }
     _emit(next);
-    if (_catalogClient != null &&
-        !_catalogCheckScheduled &&
-        _job == null &&
-        consentGranted &&
-        _settings.dataEnabled &&
-        !_settings.downloadPaused &&
-        !_settings.isOfflineMode &&
-        !_moveInProgress &&
-        isSemanticRoutineUpdateDue(
-          frequency: _settings.updateFrequency,
-          lastUpdate: _settings.lastVectorsUpdate,
-          now: DateTime.now(),
-        )) {
-      _catalogCheckScheduled = true;
-      unawaited(_runJob(userInitiated: false));
-    }
     return next;
   }
 
