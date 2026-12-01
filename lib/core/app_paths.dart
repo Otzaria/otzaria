@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -6,6 +7,7 @@ import 'package:otzaria/settings/engine/app_settings_store.dart';
 import 'package:otzaria/data/constants/database_constants.dart';
 import 'package:otzaria/settings/settings_exports.dart';
 import 'package:otzaria/core/directory_writability.dart';
+import 'package:otzaria/core/error_log_file.dart';
 
 enum InstallMode { systemWide, perUser }
 
@@ -975,6 +977,8 @@ class AppPaths {
   ///
   /// הנפילה דביקה מעצמה — מרגע ש-`<dataRoot>/databases` נוצרה,
   /// [getDatabasesPath] מעדיף אותה, וכל המסדים נשארים יחד.
+  static final Set<String> _loggedUnwritableDatabases = {};
+
   static Future<String> _writableDatabasesDirectory() async {
     final preferred = await getDatabasesPath();
     if (await isDirectoryWritable(preferred)) return preferred;
@@ -982,7 +986,14 @@ class AppPaths {
     final internal = p.join(await getDataRootPath(), 'databases');
     if (p.equals(internal, preferred)) return preferred;
 
-    debugPrint('[AppPaths] תיקיית המסדים $preferred אינה כתיבה — $internal');
+    // כל פתיחת מסד עוברת כאן; רשומה אחת לתיקייה מספיקה לדיווח.
+    if (_loggedUnwritableDatabases.add(preferred)) {
+      ErrorLogFile.appendInBackground(
+        title: '[AppPaths] תיקיית המסדים אינה כתיבה',
+        error: preferred,
+        details: {'נפילה אל': internal},
+      );
+    }
     await _copyPersonalDatabases(preferred, internal);
     return internal;
   }
