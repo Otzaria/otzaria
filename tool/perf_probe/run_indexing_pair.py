@@ -15,6 +15,7 @@ import tempfile
 HARNESS = "test/tool/perf_probe/indexing_native_probe_test.dart"
 PROFILE_TARGET = "integration_test/indexing_native_probe_test.dart"
 PROFILE_DRIVER = "test_driver/indexing_native_probe.dart"
+PROFILE_WINDOW_SUPPORT = "integration_test/support/webview_probe_window.dart"
 SUPPORT = [HARNESS, "integration_test/support/installed_plugin_pdf_fixture.dart",
            "test/support/search_engine_test_init.dart",
            "test/test_helpers/memory_cache_provider.dart"]
@@ -153,7 +154,8 @@ def main():
                 checkout = scratch / role
                 command(["git", "worktree", "add", "--detach", str(checkout), commit], root)
                 snapshots[role] = checkout
-                support = SUPPORT + ([PROFILE_TARGET, PROFILE_DRIVER] if args.mode == 'profile' else [])
+                support = SUPPORT + ([PROFILE_TARGET, PROFILE_DRIVER, PROFILE_WINDOW_SUPPORT]
+                                     if args.mode == 'profile' else [])
                 for relative in support:
                     target = checkout / relative
                     target.parent.mkdir(parents=True, exist_ok=True)
