@@ -1554,6 +1554,7 @@ void main() {
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
           httpClient: client,
+          downloadSpaceChecker: (_) async => null,
           defaultLibraryPathOverride: tempDir.path,
           extractCompressedDatabase:
               (
@@ -1652,6 +1653,7 @@ void main() {
       final bloc = EmptyLibraryBloc(
         verifyDatabase: verifyFixtureDatabase,
         httpClient: client,
+        downloadSpaceChecker: (_) async => null,
         defaultLibraryPathOverride: tempDir.path,
         extractCompressedDatabase:
             (
@@ -1836,6 +1838,7 @@ void main() {
             EmptyLibraryBloc(
               verifyDatabase: verifyFixtureDatabase,
               httpClient: client,
+              downloadSpaceChecker: (_) async => null,
               defaultLibraryPathOverride: tempDir.path,
               extractCompressedDatabase:
                   (
@@ -2037,6 +2040,7 @@ void main() {
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
           httpClient: client,
+          downloadSpaceChecker: (_) async => null,
           defaultLibraryPathOverride: tempDir.path,
           extractCompressedDatabase:
               (
@@ -2140,6 +2144,7 @@ void main() {
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
           httpClient: client,
+          downloadSpaceChecker: (_) async => null,
           defaultLibraryPathOverride: tempDir.path,
           extractCompressedDatabase:
               (
@@ -2246,6 +2251,7 @@ void main() {
         final bloc = EmptyLibraryBloc(
           verifyDatabase: verifyFixtureDatabase,
           httpClient: client,
+          downloadSpaceChecker: (_) async => null,
           defaultLibraryPathOverride: tempDir.path,
           extractCompressedDatabase:
               (
