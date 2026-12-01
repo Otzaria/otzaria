@@ -221,10 +221,14 @@ void main() {
             catalog = provider.buildLibraryCatalog({}, libraryPath);
           } else {
             catalog = provider.buildLibraryCatalog({}, libraryPath);
-            await catalogReadStarted.future;
+            await Future.any<Object?>([catalogReadStarted.future, catalog]);
+            expect(catalogReadStarted.isCompleted, isTrue);
             warmUp = BooksCache.instance.warmUp();
           }
-          await Future.wait([warmUp, catalog], eagerError: true);
+          await Future.wait([warmUp, catalog], eagerError: true).timeout(
+            const Duration(seconds: 20),
+            onTimeout: () => fail('הקריאה לא הושלמה לאחר $rowListeners מנויים'),
+          );
 
           expect(rowListeners, 3);
           expect(reads.catalogReads(), 1);
