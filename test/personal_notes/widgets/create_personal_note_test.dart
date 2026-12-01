@@ -46,19 +46,23 @@ void main() {
     if (blocCreated) await bloc.close();
   });
 
-  Future<void> saveDraft(String content, {PdfNoteAnchor? anchor}) =>
-      drafts.saveDraft(
-        bookId: _bookId,
-        categoryId: _categoryId,
-        lineNumber: _lineNumber,
-        draft: PersonalNoteDraft(
-          content: content,
-          contentPlain: content,
-          contentFormat: PersonalNoteContentFormat.plain,
-          updatedAt: DateTime.utc(2026, 1, 1),
-          pdfAnchor: anchor,
-        ),
-      );
+  Future<void> saveDraft(
+    String content, {
+    PdfNoteAnchor? anchor,
+    List<String> tags = const [],
+  }) => drafts.saveDraft(
+    bookId: _bookId,
+    categoryId: _categoryId,
+    lineNumber: _lineNumber,
+    draft: PersonalNoteDraft(
+      content: content,
+      contentPlain: content,
+      contentFormat: PersonalNoteContentFormat.plain,
+      tags: tags,
+      updatedAt: DateTime.utc(2026, 1, 1),
+      pdfAnchor: anchor,
+    ),
+  );
 
   Future<void> open(
     WidgetTester tester, {
@@ -182,6 +186,12 @@ void main() {
   ) async {
     await open(tester, anchor: _anchor);
     await type(tester, 'הערת בדיקה');
+    await tester.tap(find.byTooltip('תגיות'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('personal-note-new-tag')),
+      'הלכה',
+    );
     await pressAction(tester, 'שמור');
     final saved = repository.writes.single;
     expect(saved.bookId, _bookId);
@@ -195,6 +205,7 @@ void main() {
     expect(saved.sourceSelectionOffset, 12);
     expect(saved.punctuationHidden, isTrue);
     expect(saved.pdfAnchor, _anchor);
+    expect(saved.tags, ['הלכה']);
     expect(panelOpenCalls, 0);
     expect(bloc.state.bookId, 'ספר אחר');
     expect(find.byType(PersonalNoteEditorDialog), findsNothing);
@@ -204,19 +215,40 @@ void main() {
   testWidgets('פאנל פתוח משחזר טיוטה בתוך החלונית ולא פותח דיאלוג', (
     tester,
   ) async {
-    await saveDraft('תוכן טיוטה', anchor: _anchor);
+    await saveDraft('תוכן טיוטה', anchor: _anchor, tags: ['לימוד']);
     await open(tester, panelOpen: true, anchor: _anchor);
     expect(find.byType(PersonalNoteEditorDialog), findsNothing);
     expect(panelOpenCalls, 1);
     final event = bloc.received.whereType<StartCreatingPersonalNote>().single;
     expect(event.bookId, _bookId);
     expect(event.initialContent, 'תוכן טיוטה');
+    expect(event.initialTags, ['לימוד']);
+    expect(bloc.state.newNoteInitialTags, ['לימוד']);
     expect(event.pdfAnchor, _anchor);
     expect(event.sourceSelectionOffset, 12);
     expect(bloc.state.bookId, _bookId);
     expect(bloc.state.categoryId, _categoryId);
     expect(bloc.state.isCreatingNewNote, isTrue);
     expect(repository.writes, isEmpty);
+  });
+
+  testWidgets('טיוטת תגיות נשמרת דרך יצירת הערה בחלונית', (tester) async {
+    await saveDraft('תוכן טיוטה', tags: ['הלכה']);
+    await open(tester, panelOpen: true, retargetSidebar: true);
+    await tester.tap(find.byTooltip('תגיות'));
+    await tester.pumpAndSettle();
+    expect(find.text('הלכה'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('personal-note-new-tag')),
+      'לימוד',
+    );
+    await tester.ensureVisible(find.widgetWithText(ActionButton, 'שמור').last);
+    await tester.pumpAndSettle();
+    await pressAction(tester, 'שמור');
+    expect(repository.writes.single.tags, ['הלכה', 'לימוד']);
+    expect(repository.writes.single.contentPlain, 'תוכן טיוטה');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Alt+Enter מתוך החלון הצף שומר פעם אחת בלי לשנות את התוכן', (
@@ -546,6 +578,7 @@ class _NotesRepository extends PersonalNotesRepository {
     required String content,
     required String contentPlain,
     required PersonalNoteContentFormat contentFormat,
+    List<String> tags = const [],
     String? selectedText,
     int? selectionColumn,
     String? sourceSelectedText,
@@ -566,6 +599,7 @@ class _NotesRepository extends PersonalNotesRepository {
         content: content,
         contentPlain: contentPlain,
         contentFormat: contentFormat,
+        tags: tags,
         selectedText: selectedText,
         selectionColumn: selectionColumn,
         sourceSelectedText: sourceSelectedText,
@@ -585,6 +619,7 @@ class _NotesRepository extends PersonalNotesRepository {
       content: content,
       contentPlain: contentPlain,
       contentFormat: contentFormat,
+      tags: tags,
       anchorText: selectedText,
       pdfAnchor: pdfAnchor,
       createdAt: now,

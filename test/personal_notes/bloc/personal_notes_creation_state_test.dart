@@ -74,21 +74,30 @@ void main() {
           selectedText: 'מילה',
           selectionColumn: 7,
           punctuationHidden: true,
+          initialTags: ['הלכה'],
         ),
       );
       bloc.add(const CancelCreatingPersonalNote());
     },
     expect: () => [
-      isA<PersonalNotesState>().having(
-        (state) => state.newNotePunctuationHidden,
-        'פיסוק מוסתר בזמן עריכה',
-        isTrue,
-      ),
-      isA<PersonalNotesState>().having(
-        (state) => state.newNotePunctuationHidden,
-        'פיסוק מוצג אחרי ביטול',
-        isFalse,
-      ),
+      isA<PersonalNotesState>()
+          .having((state) => state.newNoteInitialTags, 'תגיות בטיוטה', ['הלכה'])
+          .having(
+            (state) => state.newNotePunctuationHidden,
+            'פיסוק מוסתר בזמן עריכה',
+            isTrue,
+          ),
+      isA<PersonalNotesState>()
+          .having(
+            (state) => state.newNoteInitialTags,
+            'תגיות נוקו בביטול',
+            isEmpty,
+          )
+          .having(
+            (state) => state.newNotePunctuationHidden,
+            'פיסוק מוצג אחרי ביטול',
+            isFalse,
+          ),
     ],
   );
 }
