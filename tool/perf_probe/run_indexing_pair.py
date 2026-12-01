@@ -18,6 +18,7 @@ SUPPORT = [HARNESS, "integration_test/support/installed_plugin_pdf_fixture.dart"
            "test/test_helpers/memory_cache_provider.dart"]
 CASES = {(kind, economy) for kind in ("txt", "docx", "pdf", "pdf-recovery")
          for economy in (False, True)}
+BOOK_TITLES = {f"book{index}" for index in range(8)}
 
 
 def command(args, cwd, log=None, env=None):
@@ -32,7 +33,7 @@ def command(args, cwd, log=None, env=None):
 
 
 def validate(report):
-    if report.get("schemaVersion") != 1:
+    if report.get("schemaVersion") != 2:
         raise ValueError("Unsupported or absent indexing report schema")
     keys = [(row["case"], row["economy"]) for row in report["rows"]]
     if len(keys) != len(CASES) or set(keys) != CASES:
@@ -41,8 +42,22 @@ def validate(report):
         expected = 32 if row["case"].startswith("pdf") else 8000
         if row["documentsMatched"] != expected or row["books"] != 8:
             raise ValueError("Incomplete indexed corpus")
-        if row["elapsedUs"] <= 0 or not re.fullmatch(r"[0-9a-f]{64}", row["fingerprintSha256"]):
-            raise ValueError("Invalid duration or content fingerprint")
+        if row["elapsedUs"] <= 0:
+            raise ValueError("Invalid duration")
+        stamps = row.get("textFingerprints", {})
+        if set(stamps) != BOOK_TITLES or any(
+                not re.fullmatch(r"[1-9][0-9]*", value) or int(value) >= 2**64
+                for value in stamps.values()):
+            raise ValueError("Missing, zero or invalid per-book text fingerprints")
+        digest = hashlib.sha256(json.dumps(sorted(stamps.items()), ensure_ascii=False,
+                                          separators=(",", ":")).encode("utf-8")).hexdigest()
+        if row.get("textFingerprintSha256") != digest:
+            raise ValueError("Per-book text fingerprint digest disagrees")
+        per_book = row.get("hitsPerBook", {})
+        if set(per_book) != BOOK_TITLES or any(value != expected // 8 for value in per_book.values()):
+            raise ValueError("Missing or incomplete per-book matches")
+        if not re.fullmatch(r"[0-9a-f]{64}", row.get("hitContentSha256", "")):
+            raise ValueError("Missing canonical result content digest")
     for key in ("loadedEngineSha256", "pdfiumSha256"):
         if not re.fullmatch(r"[0-9a-f]{64}", report.get(key, "")):
             raise ValueError(f"Loaded native binary identity missing: {key}")
@@ -64,13 +79,15 @@ def compare(samples):
     for kind, economy in sorted(CASES):
         by_role = {}
         fingerprints = set()
+        hit_contents = set()
         for role in ("baseline", "candidate"):
             rows = [row for sample in measured if sample["role"] == role
                     for row in sample["report"]["rows"]
                     if row["case"] == kind and row["economy"] == economy]
             if len(rows) < 5:
                 raise ValueError("At least five measured repetitions per source required")
-            fingerprints.update(row["fingerprintSha256"] for row in rows)
+            fingerprints.update(row["textFingerprintSha256"] for row in rows)
+            hit_contents.update(row["hitContentSha256"] for row in rows)
             median = statistics.median(row["elapsedUs"] for row in rows)
             by_role[role] = {"medianMs": median / 1000,
                              "documentsPerSecond": rows[0]["documentsMatched"] * 1_000_000 / median,
@@ -79,6 +96,8 @@ def compare(samples):
                              "samples": len(rows)}
         if len(fingerprints) != 1:
             raise ValueError(f"Indexed contents changed: {kind}, economy={economy}")
+        if len(hit_contents) != 1:
+            raise ValueError(f"Result contents changed: {kind}, economy={economy}")
         results.append({"case": kind, "economy": economy, **by_role,
                         "durationRatio": by_role["candidate"]["medianMs"] / by_role["baseline"]["medianMs"]})
     return results
