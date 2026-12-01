@@ -85,7 +85,7 @@ void main() {
         return _list(_log);
       },
       act: (tester, run) async {
-        final row = _focusRow(tester, 'ספר שני');
+        _focusRow(tester, 'ספר שני');
         await tester.pump();
         await _shiftF10(tester);
         expectVisible(tester, run, find.text('ערוך תיאור'), name: 'ערוך תיאור');
@@ -93,7 +93,9 @@ void main() {
         // התפריט משתמש בפוקוס וירטואלי: הפוקוס האמיתי נשאר בשורה, כדי לא לאבד
         // את בחירת הטקסט (ההכרעה של dev, תיקון 5948).
 
-        // החץ מעביר לפריט הבא, Enter מפעיל אותו.
+        // החץ הראשון מסמן את הפריט הראשון, השני עובר ל"מחק", Enter מפעיל אותו.
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
