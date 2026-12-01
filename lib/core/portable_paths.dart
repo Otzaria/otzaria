@@ -83,6 +83,7 @@ class PortablePaths {
     try {
       oldRoots.addAll(portability.knownRoots);
       await portability.recordMove(previousRoot, currentRoot);
+      oldRoots.addAll(portability.knownRoots);
     } catch (error, stackTrace) {
       _startupMigrationFailed = true;
       debugPrint(
