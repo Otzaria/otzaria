@@ -104,7 +104,10 @@ void main() {
           );
           await tester.runAsync(() => repository.refresh());
           await tester.pumpAndSettle();
-          expect(find.text(remote ? 'דעת' : 'מייבין'), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('semantic-data-model')),
+            findsNothing,
+          );
           expect(
             find.byKey(const ValueKey('semantic-data-model-choice')),
             findsNothing,
