@@ -33,6 +33,7 @@ import 'package:otzaria/text_book/bloc/text_book_state.dart';
 import 'package:otzaria/theme/theme_exports.dart';
 import 'package:otzaria/workspaces/bloc/workspace_bloc.dart';
 import 'package:otzaria/workspaces/bloc/workspace_state.dart';
+
 import '../helpers/memory_settings_cache.dart';
 
 class _StubTab extends OpenedTab {
@@ -187,27 +188,109 @@ void main() {
     expect(selected.single.index, 1);
   });
 
-  testWidgets('tooltip מוצג רק כשהכותרת נחתכת', (tester) async {
+  testWidgets('ריחוף מציג שם מלא לכותרת קצרה ולכותרת חתוכה', (tester) async {
     await pumpPanel(tester, width: 300);
-    expect(
-      find.byTooltip('ספר א'),
-      findsNothing,
-      reason: 'כותרת קצרה נכנסת במלואה — אין צורך ב-tooltip',
-    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    try {
+      expect(find.byTooltip('ספר א'), findsOneWidget);
+      expect(find.text('ספר א'), findsOneWidget);
+      await mouse.moveTo(tester.getCenter(find.byTooltip('ספר א')));
+      await tester.pumpAndSettle();
+      expect(find.text('ספר א'), findsNWidgets(2));
+      expect(tabsBloc.addedEvents.whereType<SetCurrentTab>(), isEmpty);
+      await mouse.moveTo(const Offset(5, 500));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
 
-    await pumpPanel(tester, width: 120);
-    tabsBloc.emitState(
-      TabsState(
-        tabs: [_StubTab('כותרת ארוכה במיוחד שאינה נכנסת בעמודה צרה')],
-        currentTabIndex: 0,
-      ),
-    );
-    await tester.pumpAndSettle();
+      const longTitle = 'כותרת ארוכה במיוחד שאינה נכנסת בעמודה צרה';
+      await pumpPanel(tester, width: 120, withTabs: [_StubTab(longTitle)]);
+      expect(find.byTooltip(longTitle), findsOneWidget);
+      expect(find.text(longTitle), findsOneWidget);
+      await mouse.moveTo(tester.getCenter(find.byTooltip(longTitle)));
+      await tester.pumpAndSettle();
+      expect(find.text(longTitle), findsNWidgets(2));
+      expect(tabsBloc.addedEvents.whereType<SetCurrentTab>(), isEmpty);
+    } finally {
+      await mouse.removePointer();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    }
+  });
 
-    expect(
-      find.byTooltip('כותרת ארוכה במיוחד שאינה נכנסת בעמודה צרה'),
-      findsOneWidget,
+  testWidgets('ריחוף בתחילת טאב נשמר בהתרחבות העמודה', (tester) async {
+    final tab = PdfBookTab(
+      book: PdfBook(title: 'ספר במעבר', path: '/tmp/hover-fixture.pdf'),
+      pageNumber: 1,
     );
+    addTearDown(tab.dispose);
+    await pumpPanel(tester, collapsed: true, withTabs: [tab]);
+
+    final title = find.text(tab.title);
+    final popupText = find.byWidgetPredicate(
+      (widget) =>
+          widget is Text && widget.data == tab.title && widget.maxLines == null,
+    );
+    final popup = find
+        .ancestor(of: popupText, matching: find.byType(FadeTransition))
+        .first;
+    void expectAnchor(Offset target) {
+      final box = tester.getRect(popup);
+      final expected = positionDependentBox(
+        size: tester.view.physicalSize / tester.view.devicePixelRatio,
+        childSize: box.size,
+        target: target,
+        verticalOffset: AppTokens.spaceLG,
+        preferBelow: true,
+      );
+      expect((box.topLeft - expected).distance, lessThan(0.01));
+    }
+
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    try {
+      expect(title, findsNothing);
+      final collapsedTarget = tester.getRect(find.byTooltip(tab.title));
+      await mouse.moveTo(
+        Offset(collapsedTarget.right - 2, collapsedTarget.center.dy),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(popupText, findsOneWidget);
+      expectAnchor(collapsedTarget.center);
+
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byType(VerticalReadingTabStrip)).width,
+        greaterThan(kCollapsedTabsColumnWidth),
+      );
+      expect(title, findsNWidgets(2));
+      final rowText = find.byWidgetPredicate(
+        (widget) =>
+            widget is Text && widget.data == tab.title && widget.maxLines == 1,
+      );
+      final titleArea = find
+          .ancestor(of: rowText, matching: find.byType(Expanded))
+          .first;
+      expectAnchor(tester.getCenter(titleArea));
+      expect(tabsBloc.addedEvents.whereType<SetCurrentTab>(), isEmpty);
+
+      final close = tester.getCenter(find.byTooltip('סגור כרטיסייה'));
+      await mouse.moveTo(close);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('סגור כרטיסייה'), findsOneWidget);
+      expect(popupText, findsNothing);
+      await mouse.down(close);
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(tabsBloc.addedEvents.whereType<RemoveTab>().single.tab, same(tab));
+      expect(tabsBloc.addedEvents.whereType<SetCurrentTab>(), isEmpty);
+    } finally {
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('tooltip של טאב טקסט שטרם נבנה כולל את המיקום מה-DB', (
@@ -615,13 +698,32 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('הגדלת סקייל הטקסט מחזירה tooltip לכותרת שנחתכה', (tester) async {
-    // מדידת הכותרת מוטמנת; המפתח כולל את הסקייל, אחרת הערך הישן היה נשאר.
+  testWidgets('התצוגה המקדימה שומרת את השם המלא אחרי הגדלת הטקסט', (
+    tester,
+  ) async {
     await pumpPanel(tester, width: 300);
-    expect(find.byTooltip('ספר א'), findsNothing);
-
-    await pumpPanel(tester, width: 300, textScale: 6.0);
     expect(find.byTooltip('ספר א'), findsOneWidget);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    try {
+      await mouse.moveTo(tester.getCenter(find.byTooltip('ספר א')));
+      await tester.pumpAndSettle();
+      expect(find.text('ספר א'), findsNWidgets(2));
+      await mouse.moveTo(const Offset(5, 500));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      await pumpPanel(tester, width: 300, textScale: 6.0);
+      expect(find.byTooltip('ספר א'), findsOneWidget);
+      await mouse.moveTo(tester.getCenter(find.byTooltip('ספר א')));
+      await tester.pumpAndSettle();
+      expect(find.text('ספר א'), findsNWidgets(2));
+      expect(tabsBloc.addedEvents.whereType<SetCurrentTab>(), isEmpty);
+    } finally {
+      await mouse.removePointer();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('ctrl+לחיצה משדר ToggleTabSelection', (tester) async {

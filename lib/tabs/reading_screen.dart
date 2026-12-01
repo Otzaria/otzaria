@@ -420,7 +420,8 @@ class _ReadingScreenState extends State<ReadingScreen>
             _ensurePageController(validIndex);
           }
           // שינוי כרטיסיות באותו אורך אינו מגיע ל-BlocListener.
-          TabContentBoundaries.instance.retainOnly(state.tabs);
+          final boundaries = AppWindowKeys.of(context).tabContentBoundaries;
+          boundaries.retainOnly(state.tabs);
           _pruneTabViewCache(state);
           // Scaffold יחיד לשני המצבים; גם Scaffold-ים פנימיים מקבלים את רקע הקריאה.
           return ReaderSurfaceScope(
@@ -466,10 +467,8 @@ class _ReadingScreenState extends State<ReadingScreen>
                                     enabled: i == validIndex,
                                     // המפתח מאפשר לצלם את הכרטיסיה הנגררת,
                                     // גם כשהיא אינה הפעילה.
-                                    child: RepaintBoundary(
-                                      key: TabContentBoundaries.instance.keyFor(
-                                        state.tabs[i],
-                                      ),
+                                    child: TabContentBoundary(
+                                      key: boundaries.keyFor(state.tabs[i]),
                                       child: TourTargetsScope(
                                         enabled:
                                             i == validIndex &&
