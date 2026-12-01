@@ -18,9 +18,8 @@ class ConfiguredShortcutScope extends InheritedWidget {
     required super.child,
   });
 
-  /// Handles a matching configured command once and returns its ownership.
-  /// A known but unavailable command also claims the key without performing it.
-  /// Fixed navigation keys are outside this scope.
+  /// Dispatches matching configured commands once and returns key ownership.
+  /// Unavailable commands still claim; fixed navigation keys stay outside.
   final ConfiguredShortcutClaim? Function(KeyDownEvent event) onKeyDown;
 
   static ConfiguredShortcutClaim? claim(

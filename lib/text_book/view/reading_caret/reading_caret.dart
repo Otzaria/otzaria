@@ -70,9 +70,8 @@ class ReadingCaretController extends ChangeNotifier {
       region!._selectionChanged();
       return;
     }
-    // Native readers distinguish an empty selection from a cleared selection,
-    // notably while preserving a selection for a secondary click. Keep that
-    // callback and its focus/copy guards exactly as they are.
+    // Preserve native empty-versus-null semantics and existing focus/copy guards;
+    // a secondary click may intentionally retain an empty selection.
     _lastSelection = null;
     _unreportedSelection = null;
     _region?._ownsSelectionEndpoints = false;
@@ -103,9 +102,8 @@ class ReadingCaretController extends ChangeNotifier {
     if (previous == null || region == null) return;
     final content = region._delegate?.getSelectedContent();
     if (content?.plainText == previous.plainText) return;
-    // Public dispatch does not update SelectableRegion's native callback cache.
-    // A subsequent native clear may therefore emit no callback. Fill only that
-    // gap after the transaction, retaining its raw empty-versus-null meaning.
+    // Public dispatch leaves Flutter's callback cache unchanged. Report a silent
+    // native clear after the transaction, preserving empty versus null.
     _unreportedSelection = null;
     _lastSelection = null;
     region._ownsSelectionEndpoints = false;
@@ -369,9 +367,8 @@ class _ReadingCaretRegionState extends State<ReadingCaretRegion>
     final owner = widget.owner;
     final delegate = _delegate;
     final region = _selectionRegion;
-    // A reused SelectionArea can still hold the previous tab's collapsed range.
-    // Clear it outside build before adopting geometry for the new owner. The
-    // token is a separate generation: focus changes must not cancel this reset.
+    // Clear a reused SelectionArea outside build before adopting the new owner.
+    // A separate reset token prevents focus changes from cancelling the clear.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
           !_connected ||
@@ -612,10 +609,8 @@ class _ReadingCaretRegionState extends State<ReadingCaretRegion>
       _adoptSelection();
       return;
     }
-    // A selection ending at offset zero in the next paragraph has no selected
-    // glyph there. Flutter may report the previous paragraph's trailing edge
-    // for that same range. Retain the explicit caret position and affinity;
-    // only native interaction may replace it with the delegate's endpoint.
+    // At offset zero Flutter may report the previous paragraph's trailing edge.
+    // Retain explicit endpoints until native interaction replaces them.
     final paragraphs = _paragraphs();
     _base = _restore(_base, paragraphs) ?? _base;
     _extent = _restore(_extent, paragraphs) ?? _extent;
@@ -647,9 +642,8 @@ class _ReadingCaretRegionState extends State<ReadingCaretRegion>
         extent.position.selectionPoint == null) {
       return;
     }
-    // A font/style layout replaces RenderParagraph's selectable fragments.
-    // Restore the actual range in their completed registration transaction,
-    // using the same source/item identities and the same public delegate.
+    // Layout replaces selectable fragments. Restore the real range only after
+    // registration completes, preserving source/item identities.
     _place(extent, extend: true, replayBase: base);
   }
 
@@ -671,9 +665,8 @@ class _ReadingCaretRegionState extends State<ReadingCaretRegion>
     final owner = widget.owner;
     final generation = _generation;
     final version = ++_selectionSyncVersion;
-    // A scrollable updates its child registry in a post-frame callback. Its
-    // geometry notification can precede completion of the child's range.
-    // Observe the completed transaction, and never republish a native event.
+    // Registry notifications may precede the completed post-frame range.
+    // Observe the finished transaction without republishing native events.
     scheduleMicrotask(() {
       if (!mounted ||
           !_connected ||

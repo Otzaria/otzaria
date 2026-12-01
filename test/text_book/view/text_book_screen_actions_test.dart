@@ -265,9 +265,8 @@ void main() {
         expect(harness.selectedText, 'ש');
         expect((harness.bloc.state as TextBookLoaded).selectedTextForNote, 'ש');
         await harness.key(LogicalKeyboardKey.arrowDown);
-        // Refresh is unavailable for this official book. Its configured arrow
-        // remains claimed. There is no CustomFoldersBloc in this fixture, so
-        // entering the rescan path would also fail its required provider lookup.
+        // An unavailable refresh still owns its configured arrow; entering rescan
+        // would also fail because this fixture has no CustomFoldersBloc.
         expect(tester.takeException(), isNull);
         expect(harness.selectedText, 'ש');
         expect((harness.bloc.state as TextBookLoaded).fontSize, font + 3);
@@ -465,9 +464,8 @@ void main() {
             );
             await _caretUntil(tester, () => harness.caret != null);
             expect(harness.caret!.top, closeTo(before.top, 0.5));
-            // The same native clear is deferred while the real reader has a
-            // primary pointer down. Cancellation releases that transaction
-            // without scheduling an unrelated delayed single-tap action.
+            // Cancellation releases a deferred native clear during a primary
+            // pointer transaction without scheduling a delayed single tap.
             await harness.key(LogicalKeyboardKey.home);
             await harness.key(LogicalKeyboardKey.end, shift: true);
             expect(harness.selectedText, 'שורה א');

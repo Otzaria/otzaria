@@ -1,9 +1,8 @@
 import 'package:characters/characters.dart';
 import 'package:flutter/rendering.dart';
 
-/// A position in the paragraph that actually paints the reader's text.
-/// Keeping the text snapshot prevents a recycled list child from adopting an
-/// old caret. Affinity distinguishes the two visual sides of a wrapped line.
+/// A position in the rendered paragraph, with a text snapshot to reject reuse.
+/// Affinity distinguishes the visual sides of a wrapped line.
 class ReadingCaretPosition {
   ReadingCaretPosition(this.paragraph, this.position, {String? text})
     : text = text ?? paragraph.text.toPlainText(),
@@ -44,10 +43,8 @@ class ReadingCaretPosition {
         : MatrixUtils.transformRect(paragraph.getTransformTo(null), rect);
   }
 
-  /// Selection dispatch uses a hit point, whereas a caret may sit exactly on
-  /// the outside edge of an RTL paragraph. Only use an inset if the real
-  /// paragraph still maps it to the same text offset and visual line. A blind
-  /// clamp can select an adjacent paragraph or the other side of a wrap.
+  /// Inset an edge hit point only if the paragraph maps it to the same offset
+  /// and visual line; a blind clamp may choose another paragraph or wrap side.
   Offset? get selectionPoint {
     final rect = localRect;
     if (rect == null) return null;

@@ -832,9 +832,8 @@ class _CombinedViewState extends State<CombinedView> {
     _selectionLineStart = null;
     _selectionLineEnd = null;
     _selectionStartColumn = null;
-    // Native clears also invalidate the parent reader's selection actions.
-    // Book resets own their lifecycle, and correction selections were already
-    // reported as null. Repeated empty callbacks must not notify again.
+    // Notify native clears once; resets own their lifecycle, and correction
+    // selections have already cleared the parent.
     if (notifyParent &&
         hadText &&
         !_hasLocalCorrections &&
