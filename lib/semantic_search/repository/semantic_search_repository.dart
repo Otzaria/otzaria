@@ -237,9 +237,7 @@ class SemanticSearchRepository {
   String? get preferredCatalogLabel => _catalog?.preferred?.label;
   bool get hasCatalogModelInstalled => _activeCatalog != null;
   bool get isCatalogSwitchPending =>
-      _vectors?.present == true &&
-      _requestedCatalog != null &&
-      _vectors?.modelFamilyId != _requestedCatalog!.identity.familyId;
+      _vectors?.present == true && _requestedCatalog?.id != _activeCatalog?.id;
   bool _catalogCheckScheduled = false;
 
   Future<void> _loadCatalog() async {
@@ -247,7 +245,7 @@ class SemanticSearchRepository {
     final paths = await _basePaths();
     final cache = p.join(
       paths.databaseDirectory,
-      'semantic-model-catalog.json',
+      kSemanticCatalogCacheFileName,
     );
     if (_catalogPath == cache && _catalogLoad != null) return _catalogLoad;
     _catalogPath = cache;
@@ -952,6 +950,7 @@ class SemanticSearchRepository {
     final jobPhase = _jobPhase;
     installedDataUsable =
         jobPhase != SemanticAvailabilityPhase.installing &&
+        !_repairModel &&
         await _isInstalled();
     if (jobPhase != null) return of(jobPhase);
     final failure = _lastFailure;
@@ -1504,16 +1503,19 @@ class SemanticSearchRepository {
         'the bundled ONNX Runtime library is missing',
       );
     }
-    final routineUpdateBlocked =
-        !_explicitUpdate &&
-        installed.libraryVersion != version &&
-        await _isRoutineUpdate(installed) &&
-        !isSemanticRoutineUpdateDue(
+    final updateDue =
+        _explicitUpdate ||
+        isSemanticRoutineUpdateDue(
           frequency: _settings.updateFrequency,
           lastUpdate: _settings.lastVectorsUpdate,
           now: DateTime.now(),
         );
-    if (!offline && !routineUpdateBlocked) {
+    if (!updateDue && isCatalogSwitchPending) return;
+    final routineUpdateBlocked =
+        !updateDue &&
+        installed.libraryVersion != version &&
+        await _isRoutineUpdate(installed);
+    if (!offline && updateDue) {
       await _refreshCatalog();
       paths = await _paths(model: modelChoice);
     }

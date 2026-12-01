@@ -48,6 +48,7 @@ class SemanticCatalogStore {
   final SemanticCatalogClient client;
   SemanticModelCatalog? current;
   int migrationRevision = 0;
+  ({DateTime modified, DateTime changed, int size})? _loadedFile;
   final Map<String, Map<String, dynamic>> _history = {};
   final Map<String, SemanticCatalogProfile> _profiles = {};
 
@@ -68,8 +69,15 @@ class SemanticCatalogStore {
   }
 
   Future<void> load() async {
-    if (!await file.exists()) return;
-    if (await file.length() > 1048576) {
+    final stat = await file.stat();
+    if (stat.type == FileSystemEntityType.notFound) return;
+    final signature = (
+      modified: stat.modified,
+      changed: stat.changed,
+      size: stat.size,
+    );
+    if (signature == _loadedFile) return;
+    if (stat.size > 1048576) {
       throw const FormatException('Catalogue cache too large');
     }
     final json = jsonDecode(await file.readAsString());
@@ -93,10 +101,12 @@ class SemanticCatalogStore {
       history[profile.id] = raw;
     }
     _checkHistory(catalog, history);
+    if (catalog.revision < (current?.revision ?? 0)) return;
     current = catalog;
     migrationRevision = json['migrationRevision'] as int;
     _history.addAll(history);
     _index();
+    _loadedFile = signature;
   }
 
   Future<void> refresh() async {

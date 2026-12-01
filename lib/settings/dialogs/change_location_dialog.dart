@@ -1,7 +1,9 @@
 import 'package:otzaria/core/windowing/app_window_keys.dart';
 import 'package:otzaria/data/book_identity.dart';
+
 import 'dart:async';
 import 'dart:io';
+
 import 'package:otzaria/utils/file/file_picker_dialog_options.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
@@ -490,6 +492,7 @@ Future<void> performLibraryMove({
     }
     // עוצר הורדה/התקנה וחוסם חדשות עד סוף ההעברה; ה-session נפתח בחיפוש הבא.
     await SemanticSearchRepository.instance.releaseForLibraryMove();
+    include.addAll(await semanticCatalogStorageEntries(from));
     if (vectorsNeedsMove) await _ensureMoveTargetAvailable(vectors.to);
 
     final staging = await Directory(

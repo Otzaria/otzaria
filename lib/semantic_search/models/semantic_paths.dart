@@ -2,6 +2,9 @@ import 'package:path/path.dart' as p;
 
 import 'semantic_model_identity.dart';
 
+const kSemanticCatalogCacheFileName = 'semantic-model-catalog.json';
+const kSemanticCatalogFolderPrefix = 'semantic-catalog-';
+
 /// שם תיקיית חבילת המודל, ליד `seforim.db`.
 const String kSemanticModelFolderName = 'meivin-qa491-onnx';
 
