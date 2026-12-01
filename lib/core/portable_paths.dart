@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -25,6 +26,7 @@ import 'package:path/path.dart' as p;
 class PortablePaths {
   static const String _rootRecordFileName = '.otzaria_portable_root';
   static bool _startupMigrationFailed = false;
+  static Future<void>? _pendingPluginMigration;
 
   /// מפתחות settings שמכילים נתיב אבסולוטי בודד.
   static const List<String> _pathSettingsKeys = [
@@ -51,6 +53,7 @@ class PortablePaths {
 
   /// מנסה לרשום שוב מעבר שנכשל באתחול, לפני ניקוי היומן של המסדים.
   static Future<void> retryFailedStartupMigration() async {
+    if (_pendingPluginMigration case final pending?) await pending;
     if (!_startupMigrationFailed) return;
     await migrateIfMoved();
     if (_startupMigrationFailed) {
@@ -61,8 +64,13 @@ class PortablePaths {
   /// משכתב נתיבים שמורים אם שורש הנתונים הנייד זז מאז הריצה הקודמת.
   ///
   /// רץ אחרי טעינת ההגדרות ולפני פתיחת המסדים שקוראים את הנתיבים השמורים.
-  static Future<void> migrateIfMoved() async {
+  /// [pluginPathsGate] מאפשר לסיים את שכתוב התוספים אחרי חשיפת החלון.
+  static Future<void> migrateIfMoved({Future<void>? pluginPathsGate}) async {
     if (!AppPaths.isPortable) return;
+    if (_pendingPluginMigration case final pending?) {
+      if (pluginPathsGate == null) await pending;
+      return;
+    }
 
     final currentRoot = p.normalize(await AppPaths.getDataRootPath());
     final recordFile = File(p.join(currentRoot, _rootRecordFileName));
@@ -94,15 +102,53 @@ class PortablePaths {
       return;
     }
     oldRoots.removeWhere((root) => p.equals(root, currentRoot));
-    if (oldRoots.isNotEmpty && !await _rewriteAll(oldRoots, currentRoot)) {
+    final roots = [...oldRoots, currentRoot]
+      ..sort((a, b) => b.length.compareTo(a.length));
+    if (oldRoots.isNotEmpty &&
+        !await _rewriteAll(oldRoots, roots, currentRoot)) {
       _startupMigrationFailed = true;
       return;
     }
-    _startupMigrationFailed = false;
-    if (previousRoot != null && p.equals(previousRoot, currentRoot)) {
-      return;
+    Future<void> finish() async {
+      if (oldRoots.isNotEmpty) {
+        try {
+          await PluginSystemDatabase.instance.relocatePortablePaths(
+            roots,
+            currentRoot,
+            startAfter: pluginPathsGate,
+          );
+        } catch (error, stackTrace) {
+          _startupMigrationFailed = true;
+          debugPrint(
+            'PortablePaths: failed rewriting plugin paths: $error\n$stackTrace',
+          );
+          return;
+        }
+      }
+      _startupMigrationFailed = false;
+      if (previousRoot == null || !p.equals(previousRoot, currentRoot)) {
+        await _recordCurrentRoot(recordFile, currentRoot);
+      }
     }
 
+    if (oldRoots.isEmpty || pluginPathsGate == null) {
+      await finish();
+      return;
+    }
+    final pending = _pendingPluginMigration = finish();
+    unawaited(
+      pending.whenComplete(() {
+        if (identical(_pendingPluginMigration, pending)) {
+          _pendingPluginMigration = null;
+        }
+      }),
+    );
+  }
+
+  static Future<void> _recordCurrentRoot(
+    File recordFile,
+    String currentRoot,
+  ) async {
     try {
       await recordFile.parent.create(recursive: true);
       await recordFile.writeAsString(currentRoot, flush: true);
@@ -112,14 +158,15 @@ class PortablePaths {
     }
   }
 
-  static Future<bool> _rewriteAll(Set<String> oldRoots, String newRoot) async {
+  static Future<bool> _rewriteAll(
+    Set<String> oldRoots,
+    List<String> roots,
+    String newRoot,
+  ) async {
     debugPrint(
       'PortablePaths: data root moved from $oldRoots to "$newRoot", '
       'rewriting stored paths',
     );
-    final roots = [...oldRoots, newRoot]
-      ..sort((a, b) => b.length.compareTo(a.length));
-
     var saved = true;
     for (final key in [..._pathSettingsKeys, ..._jsonPathSettingsKeys]) {
       final value = Settings.getValue<String>(key);
@@ -177,22 +224,6 @@ class PortablePaths {
           'PortablePaths: failed rewriting $boxName: $error\n$stackTrace',
         );
       }
-    }
-    try {
-      // ההגדרות כבר שוכתבו, ולכן המסד נפתח במיקום הנוכחי. בלי מסד קיים
-      // אין צורך ליצור אותו רק לצורך העברת נתיבים.
-      final pluginDatabasePath = await AppPaths.resolvePluginsDbPath();
-      if (await File(pluginDatabasePath).exists()) {
-        await PluginSystemDatabase.instance.relocatePortablePaths(
-          roots,
-          newRoot,
-        );
-      }
-    } catch (error, stackTrace) {
-      saved = false;
-      debugPrint(
-        'PortablePaths: failed rewriting plugin paths: $error\n$stackTrace',
-      );
     }
     try {
       await Settings.flush();
@@ -304,5 +335,13 @@ class PortablePaths {
     String value,
     List<String> roots,
     String newRoot,
-  ) => rewritePortablePath(value, roots, newRoot);
+  ) {
+    // ה-origin של ספרייה מצורפת שומר את קידומת הסוג לפני הנתיב.
+    const folder = 'folder:';
+    if (value.startsWith(folder)) {
+      return folder +
+          rewritePortablePath(value.substring(folder.length), roots, newRoot);
+    }
+    return rewritePortablePath(value, roots, newRoot);
+  }
 }

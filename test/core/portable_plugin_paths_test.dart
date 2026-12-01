@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -5,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/attached_libraries/repository/attached_library_portability.dart';
 import 'package:otzaria/core/app_paths.dart';
 import 'package:otzaria/core/portable_paths.dart';
+import 'package:otzaria/core/portable_path_rewrite.dart';
 import 'package:otzaria/data/sqlite/sqlite3_api.dart';
 import 'package:otzaria/plugins/models/installed_plugin.dart';
 import 'package:otzaria/plugins/models/plugin_manifest.dart';
@@ -32,9 +34,9 @@ void main() {
     await Directory(dataRoot).create(recursive: true);
   }
 
-  Future<void> recordRoot(String root) => File(
-    p.join(dataRoot, '.otzaria_portable_root'),
-  ).writeAsString(root, flush: true);
+  Future<void> recordRoot(String root) =>
+      File(p.join(dataRoot, '.otzaria_portable_root'))
+          .writeAsString(root, flush: true);
 
   Future<String> recordedRoot() =>
       File(p.join(dataRoot, '.otzaria_portable_root')).readAsString();
@@ -84,9 +86,8 @@ void main() {
     AttachedLibraryPortability.instance = AttachedLibraryPortability();
     executableRoot = await Directory.systemTemp.createTemp('portable_plugins_');
     await File(p.join(executableRoot.path, 'otzaria.exe')).writeAsString('');
-    await File(
-      p.join(executableRoot.path, AppPaths.portableMarkerFileName),
-    ).writeAsString('');
+    await File(p.join(executableRoot.path, AppPaths.portableMarkerFileName))
+        .writeAsString('');
     await selectRoot();
     await Settings.setValue(
       SettingsRepository.keyDatabasesPath,
@@ -104,241 +105,263 @@ void main() {
     await executableRoot.delete(recursive: true);
   });
 
-  for (final release in ['current', '.release-saved']) {
-    test(
-      'recovers a matching $release package after an older version advanced the marker',
-      () async {
-        final oldRoot = Platform.isWindows
-            ? r'Z:\portable\otzaria_data'
-            : p.join(executableRoot.parent.path, 'old', 'otzaria_data');
-        final installed = plugin(
-          'legacy',
-          p.join(oldRoot, 'plugins', 'installed', 'legacy', release),
-        ).copyWith(enabled: release == 'current');
-        final newPath = p.join(
-          dataRoot,
-          'plugins',
-          'installed',
-          'legacy',
-          release,
-        );
-        await Directory(newPath).create(recursive: true);
-        await File(p.join(newPath, 'manifest.json')).writeAsString(
-          jsonEncode(installed.manifest.toJson()),
-        );
-        await File(p.join(newPath, 'index.html'))
-            .writeAsString('preserved package');
-        await database.insertOrUpdatePluginWithPermissions(
-          installed,
-          {'network.access': false},
-        );
-        await database.close();
-        // The old PortablePaths already updated this marker without fixing the DB.
-        await recordRoot(dataRoot);
-
-        await PortablePaths.migrateIfMoved();
-        final restored =
-            (await PluginRegistryRepository().getAllPlugins()).single;
-
-        expect(restored.installPath, newPath);
-        expect(restored.manifest.toJson(), installed.manifest.toJson());
-        expect(restored.enabled, installed.enabled);
-        expect(restored.pinnedToNavRail, installed.pinnedToNavRail);
+  test(
+    'opening a settled portable database needs no plugin write lock',
+    () async {
+      final installed = plugin('one', p.join(dataRoot, 'plugins', 'one'));
+      await database.insertOrUpdatePlugin(installed);
+      final path = await AppPaths.resolvePluginsDbPath();
+      await database.close();
+      final writer = sqlite3.open(path);
+      try {
+        writer.execute('BEGIN IMMEDIATE');
         expect(
-          await database.getPermission('legacy', 'network.access'),
-          isFalse,
+          (await database.getInstalledPlugin('one'))!.installPath,
+          installed.installPath,
         );
-        expect(await recordedRoot(), dataRoot);
-        await database.close();
-        expect(
-          (await database.getInstalledPlugin('legacy'))!.installPath,
-          newPath,
-        );
-      },
-    );
-  }
+      } finally {
+        writer.execute('ROLLBACK');
+        writer.close();
+      }
+    },
+  );
 
-  test('legacy recovery does not infer roots for different packages or external development', () async {
-    final oldRoot = p.join(executableRoot.parent.path, 'old', 'otzaria_data');
-    for (final kind in [
-      'id',
-      'version',
-      'permissions',
-      'entrypoint',
-      'missing',
-      'external',
-      'development',
-      'invalid-json',
-      'oversized',
-    ]) {
-      final root = kind == 'external'
-          ? p.join(executableRoot.parent.path, 'external_data')
-          : oldRoot;
-      final path = p.join(root, 'plugins', 'installed', kind, '.release-saved');
-      final installed = plugin(
-        kind,
-        path,
-        sourceType: kind == 'development' ? 'development' : 'packaged',
-        devRootPath: kind == 'development' ? path : null,
+  test(
+    'keeps an accessible external package with a matching local manifest',
+    () async {
+      final external = p.join(executableRoot.path, 'external', 'otzaria_data');
+      final originalPath = p.join(
+        external,
+        'plugins',
+        'installed',
+        'one',
+        'current',
       );
-      final newPath = p.join(
+      final candidate = p.join(
         dataRoot,
         'plugins',
         'installed',
-        kind,
-        '.release-saved',
+        'one',
+        'current',
       );
-      await Directory(newPath).create(recursive: true);
-      final manifest = installed.manifest.toJson();
-      if (kind == 'id') manifest['id'] = 'another-plugin';
-      if (kind == 'version') manifest['version'] = '2.0.0';
-      if (kind == 'permissions') manifest['permissions'] = ['network.access'];
-      if (kind == 'entrypoint') manifest['entrypoint'] = 'other.html';
-      await File(p.join(newPath, 'manifest.json')).writeAsString(switch (kind) {
-        'invalid-json' => '{not a manifest',
-        'oversized' => ' ' * (1024 * 1024 + 1),
-        _ => jsonEncode(manifest),
-      });
-      if (kind != 'missing') {
-        await File(p.join(newPath, 'index.html')).writeAsString('candidate');
-      }
+      final installed = plugin('one', originalPath);
       await database.insertOrUpdatePlugin(installed);
-    }
-    final before = await rows('plugin_installation');
-    await database.close();
+      await database.close();
+      for (final path in [originalPath, candidate]) {
+        await Directory(path).create(recursive: true);
+        await File(p.join(path, 'manifest.json'))
+            .writeAsString(jsonEncode(installed.manifest.toJson()));
+        await File(p.join(path, 'index.html')).writeAsString(path);
+      }
+      await recordRoot(dataRoot);
+
+      expect(
+        (await database.getInstalledPlugin('one'))!.installPath,
+        originalPath,
+      );
+    },
+  );
+
+  test('recovers when the attached journal still knows the old root', () async {
+    final oldRoot = p.join(executableRoot.path, 'old', 'otzaria_data');
     await recordRoot(dataRoot);
+    await AttachedLibraryPortability.instance.recordMove(oldRoot, dataRoot);
+    final path = p.join(oldRoot, 'plugins', 'installed', 'one', 'current');
+    await database.insertOrUpdatePlugin(plugin('one', path));
+    await database.close();
 
     await PortablePaths.migrateIfMoved();
 
-    expect(await rows('plugin_installation'), before);
+    expect(
+      (await database.getInstalledPlugin('one'))!.installPath,
+      p.join(dataRoot, 'plugins', 'installed', 'one', 'current'),
+    );
   });
 
-  for (final linkedPart in [
-    'package',
-    'manifest',
-    'entrypoint',
-    'internal-entrypoint',
-  ]) {
-    test(
-      'legacy recovery verifies the canonical $linkedPart destination',
-      () async {
-        final oldRoot = p.join(
-          executableRoot.parent.path,
-          'old',
-          'otzaria_data',
-        );
-        final installed = plugin(
-          'linked',
-          p.join(oldRoot, 'plugins', 'installed', 'linked', 'current'),
-        );
-        final candidate = p.join(
-          dataRoot,
-          'plugins',
-          'installed',
-          'linked',
-          'current',
-        );
-        final external = p.join(executableRoot.path, 'outside-package');
-        await Directory(external).create(recursive: true);
-        await Directory(p.dirname(candidate)).create(recursive: true);
-        if (linkedPart == 'package') {
-          await Link(candidate).create(external);
-        } else {
-          await Directory(candidate).create();
-        }
-        final manifest = p.join(candidate, 'manifest.json');
-        final entry = p.join(candidate, 'index.html');
-        if (linkedPart == 'manifest') {
-          final target = p.join(external, 'manifest.json');
-          await File(target)
-              .writeAsString(jsonEncode(installed.manifest.toJson()));
-          await Link(manifest).create(target);
-        } else {
-          await File(manifest)
-              .writeAsString(jsonEncode(installed.manifest.toJson()));
-        }
-        if (linkedPart.endsWith('entrypoint')) {
-          final target = linkedPart == 'internal-entrypoint'
-              ? p.join(candidate, 'page.html')
-              : p.join(external, 'page.html');
-          await File(target).writeAsString('matching package');
-          await Link(entry).create(target);
-        } else {
-          await File(entry).writeAsString('matching package');
-        }
-        await database.insertOrUpdatePlugin(installed);
-        await database.close();
-        await recordRoot(dataRoot);
+  test(
+    'leaves a matching copied release alone when its old root is unknown',
+    () async {
+      final oldRoot = p.join(executableRoot.path, 'old', 'otzaria_data');
+      final original = p.join(
+        oldRoot,
+        'plugins',
+        'installed',
+        'one',
+        '.release-saved',
+      );
+      final installed = plugin('one', original);
+      final candidate = Directory(
+        p.join(dataRoot, 'plugins', 'installed', 'one', '.release-saved'),
+      );
+      await candidate.create(recursive: true);
+      await File(p.join(candidate.path, 'manifest.json')).writeAsString(
+        jsonEncode(installed.manifest.toJson()),
+      );
+      await File(p.join(candidate.path, 'index.html')).writeAsString('copy');
+      await database.insertOrUpdatePlugin(installed);
+      await database.close();
+      await recordRoot(dataRoot);
 
-        await PortablePaths.migrateIfMoved();
+      await PortablePaths.migrateIfMoved();
+
+      expect((await database.getInstalledPlugin('one'))!.installPath, original);
+    },
+  );
+
+  test(
+    'defers the plugin transaction until reveal and keeps its journal',
+    () async {
+      final oldRoot = p.join(executableRoot.path, 'old', 'otzaria_data');
+      await recordRoot(oldRoot);
+      await Settings.setValue(
+        SettingsRepository.keyIndexPath,
+        p.join(oldRoot, 'index'),
+      );
+      final original = p.join(
+        oldRoot,
+        'plugins',
+        'installed',
+        'one',
+        'current',
+      );
+      await database.insertOrUpdatePlugin(plugin('one', original));
+      await database.close();
+      final reveal = Completer<void>();
+      try {
+        await PortablePaths.migrateIfMoved(pluginPathsGate: reveal.future);
+        await PortablePaths.migrateIfMoved(pluginPathsGate: reveal.future);
 
         expect(
-          (await PluginRegistryRepository().getAllPlugins()).single.installPath,
-          linkedPart == 'internal-entrypoint'
-              ? candidate
-              : installed.installPath,
+          Settings.getValue<String>(SettingsRepository.keyIndexPath),
+          p.join(dataRoot, 'index'),
         );
-      },
-      // Windows symbolic links require privileges absent from the test runner.
-      skip: Platform.isWindows,
-    );
-  }
+        expect(database.openDatabase, isNull);
+        expect(await recordedRoot(), oldRoot);
+        final dbPath = await AppPaths.resolvePluginsDbPath();
+        final raw = sqlite3.open(dbPath);
+        try {
+          expect(
+            raw
+                .select('SELECT install_path FROM plugin_installation')
+                .single['install_path'],
+            original,
+          );
+        } finally {
+          raw.close();
+        }
+        final installed = database.getInstalledPlugin('one');
+        final journalGate = PortablePaths.retryFailedStartupMigration();
+        reveal.complete();
+        await journalGate;
+        expect(await recordedRoot(), dataRoot);
+        expect(
+          (await installed)!.installPath,
+          p.join(dataRoot, 'plugins', 'installed', 'one', 'current'),
+        );
+      } finally {
+        if (!reveal.isCompleted) reveal.complete();
+        await PortablePaths.retryFailedStartupMigration();
+      }
+    },
+  );
 
-  test('legacy recovery rolls back all packages when a write fails', () async {
-    final oldRoot = p.join(executableRoot.parent.path, 'old', 'otzaria_data');
-    for (final id in ['a', 'b']) {
-      final value = plugin(
-        id,
-        p.join(oldRoot, 'plugins', 'installed', id, 'current'),
-      );
-      await database.insertOrUpdatePlugin(value);
-      final folder = Directory(
-        p.join(dataRoot, 'plugins', 'installed', id, 'current'),
-      );
-      await folder.create(recursive: true);
-      await File(p.join(folder.path, 'manifest.json'))
-          .writeAsString(jsonEncode(value.manifest.toJson()));
-      await File(p.join(folder.path, 'index.html'))
-          .writeAsString('same release');
-    }
-    final before = await rows('plugin_installation');
-    (await database.database).execute('''
-      CREATE TRIGGER reject_recovery BEFORE UPDATE OF install_path
-      ON plugin_installation WHEN OLD.plugin_id = 'b'
-      BEGIN SELECT RAISE(ABORT, 'simulated recovery write failure'); END
-    ''');
-    final path = await AppPaths.resolvePluginsDbPath();
-    await database.close();
-    await recordRoot(dataRoot);
+  test(
+    'a queued relocation uses the database released by a storage move',
+    () async {
+      final oldRoot = p.join(executableRoot.path, 'old', 'otzaria_data');
+      final oldPath = p.join(oldRoot, 'plugins', 'installed', 'one', 'current');
+      await database.insertOrUpdatePlugin(plugin('one', oldPath));
+      final oldDatabasePath = await AppPaths.resolvePluginsDbPath();
+      final target = await Directory(p.join(dataRoot, 'moved-db')).create();
+      const moveId = 'storage-move';
+      await database.lockForStorageMove(moveId);
+      final relocation = database.relocatePortablePaths([
+        oldRoot,
+        dataRoot,
+      ], dataRoot);
+      try {
+        await File(oldDatabasePath)
+            .copy(p.join(target.path, 'plugins_host.db'));
+        await Settings.setValue(
+          SettingsRepository.keyDatabasesPath,
+          target.path,
+        );
+      } finally {
+        database.releaseStorageMove(moveId);
+        await relocation;
+      }
 
-    await expectLater(
-      PluginRegistryRepository().getAllPlugins(),
-      throwsA(isA<SqliteException>()),
-    );
-
-    final connection = sqlite3.open(path);
-    try {
       expect(
-        connection
-            .select('SELECT * FROM plugin_installation')
-            .map(
-              (row) => Map<String, Object?>.from(row),
-            )
-            .toList(),
-        before,
+        (await database.getInstalledPlugin('one'))!.installPath,
+        p.join(dataRoot, 'plugins', 'installed', 'one', 'current'),
       );
-      connection.execute('DROP TRIGGER reject_recovery');
-    } finally {
-      connection.close();
-    }
-    final restored = await PluginRegistryRepository().getAllPlugins();
-    for (final value in restored) {
-      expect(
-        value.installPath,
-        p.join(dataRoot, 'plugins', 'installed', value.pluginId, 'current'),
+      final oldDatabase = sqlite3.open(
+        oldDatabasePath,
+        mode: OpenMode.readOnly,
       );
-    }
-    expect(restored, hasLength(2));
+      try {
+        expect(
+          oldDatabase
+              .select('SELECT install_path FROM plugin_installation')
+              .single['install_path'],
+          oldPath,
+        );
+      } finally {
+        oldDatabase.close();
+      }
+    },
+  );
+
+  test('matches Windows drive and UNC components with native path rules', () {
+    const previous = r'E:\Portable\otzaria_data';
+    const current = r'F:\Portable\otzaria_data';
+    expect(
+      rewritePortablePath(
+        'e:/portable/OTZARIA_DATA/plugins/entry',
+        [previous, current],
+        current,
+        context: p.windows,
+      ),
+      r'F:\Portable\otzaria_data\plugins\entry',
+    );
+    expect(
+      rewritePortablePath(
+        r'E:\Portable\otzaria_data2\entry',
+        [previous, current],
+        current,
+        context: p.windows,
+      ),
+      r'E:\Portable\otzaria_data2\entry',
+    );
+    expect(
+      rewritePortablePath(
+        r'\Portable\otzaria_data\entry',
+        [previous, current],
+        current,
+        context: p.windows,
+      ),
+      r'\Portable\otzaria_data\entry',
+    );
+    const share = r'\\server\share\otzaria_data';
+    expect(
+      rewritePortablePath(
+        r'\\SERVER\SHARE\otzaria_data\plugins\entry',
+        [share, current],
+        current,
+        context: p.windows,
+      ),
+      r'F:\Portable\otzaria_data\plugins\entry',
+    );
+  });
+
+  test('does not treat a literal backslash as a POSIX separator', () {
+    const old = '/portable/data';
+    const current = '/moved/data';
+    const external = r'/portable/data\plugin';
+    expect(
+      rewritePortablePath(external, [current, old], current, context: p.posix),
+      external,
+    );
   });
 
   test(
@@ -391,13 +414,10 @@ void main() {
         'current',
       );
       expect(installed.resolvedRootPath, newInstall);
-      expect(
-        await rows('plugin_installation'),
-        [
-          Map<String, Object?>.from(installations.single)
-            ..['install_path'] = newInstall,
-        ],
-      );
+      expect(await rows('plugin_installation'), [
+        Map<String, Object?>.from(installations.single)
+          ..['install_path'] = newInstall,
+      ]);
       for (final entry in preserved.entries) {
         expect(await rows(entry.key), entry.value, reason: entry.key);
       }
@@ -430,6 +450,7 @@ void main() {
     final internal = p.join(oldRoot, 'development', 'internal');
     final external = p.join(executableRoot.parent.path, 'external-plugin');
     final prefixSibling = '${oldRoot}_sibling';
+    final parentTraversal = '$oldRoot${p.separator}..${p.separator}external';
     const localhost = 'http://localhost:3000';
     for (final value in [
       plugin(
@@ -445,6 +466,12 @@ void main() {
         devRootPath: external,
       ),
       plugin('sibling', prefixSibling),
+      plugin(
+        'parent-traversal',
+        parentTraversal,
+        sourceType: 'development',
+        devRootPath: parentTraversal,
+      ),
       plugin('localhost', localhost, sourceType: 'localhost_dev'),
       plugin('relative', 'relative/plugin'),
     ]) {
@@ -464,6 +491,7 @@ void main() {
     expect(plugins['internal']!.devRootPath, moved);
     expect(plugins['external']!.resolvedRootPath, external);
     expect(plugins['sibling']!.installPath, prefixSibling);
+    expect(plugins['parent-traversal']!.resolvedRootPath, parentTraversal);
     expect(plugins['localhost']!.installPath, localhost);
     expect(plugins['relative']!.installPath, 'relative/plugin');
   });
@@ -560,9 +588,8 @@ void main() {
         .writeAsString(jsonEncode(value.manifest.toJson()));
     await File(p.join(candidate.path, 'index.html')).writeAsString('candidate');
     await database.close();
-    await File(
-      p.join(executableRoot.path, AppPaths.portableMarkerFileName),
-    ).delete();
+    await File(p.join(executableRoot.path, AppPaths.portableMarkerFileName))
+        .delete();
     AppPaths.debugOverrideResolvedExecutable(
       p.join(executableRoot.path, 'otzaria.exe'),
     );
