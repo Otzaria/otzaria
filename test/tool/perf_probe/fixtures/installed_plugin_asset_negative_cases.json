@@ -1,0 +1,285 @@
+[
+  {
+    "name": "pending module",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "status"
+    ],
+    "value": "pending"
+  },
+  {
+    "name": "module error",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "error"
+    ],
+    "value": "import failed"
+  },
+  {
+    "name": "file document URL",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "documentUrl"
+    ],
+    "value": "file:///private/index.html"
+  },
+  {
+    "name": "wrong imported module",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "importedModuleUrl"
+    ],
+    "value": "otzaria-plugin://org.otzaria.installed-resource-probe/assets/missing.mjs"
+  },
+  {
+    "name": "missing import execution",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "importedMarker"
+    ],
+    "value": null
+  },
+  {
+    "name": "foreign owner payload",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "payload",
+      "owner"
+    ],
+    "value": "org.otzaria.installed-resource-probe.service"
+  },
+  {
+    "name": "changed payload value",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "payload",
+      "value"
+    ],
+    "value": "wrong"
+  },
+  {
+    "name": "unavailable empty response",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "responses",
+      "empty",
+      "status"
+    ],
+    "value": 404
+  },
+  {
+    "name": "nonempty response",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "emptyLength"
+    ],
+    "value": 1
+  },
+  {
+    "name": "altered binary",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "binaryBytes"
+    ],
+    "value": [
+      103,
+      108,
+      84,
+      70
+    ]
+  },
+  {
+    "name": "missing CSP header",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "responses",
+      "document",
+      "csp"
+    ],
+    "value": null
+  },
+  {
+    "name": "file access in CSP",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "responses",
+      "module",
+      "csp"
+    ],
+    "value": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe file:; base-uri 'self'"
+  },
+  {
+    "name": "foreign owner in CSP",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "responses",
+      "payload",
+      "csp"
+    ],
+    "value": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe otzaria-plugin://org.otzaria.installed-resource-probe.service; base-uri 'self'"
+  },
+  {
+    "name": "wrong module MIME",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "responses",
+      "module",
+      "mime"
+    ],
+    "value": "text/plain"
+  },
+  {
+    "name": "foreign fetch accepted",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "foreign",
+      "rejected"
+    ],
+    "value": false
+  },
+  {
+    "name": "absent CSP event",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "cspViolation"
+    ],
+    "value": null
+  },
+  {
+    "name": "report-only CSP",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "cspViolation",
+      "disposition"
+    ],
+    "value": "report"
+  },
+  {
+    "name": "foreign base installed",
+    "path": [
+      "observations",
+      0,
+      "assets",
+      "baseUriAfterAttempt"
+    ],
+    "value": "otzaria-plugin://org.otzaria.installed-resource-probe.service/assets/payload.json"
+  },
+  {
+    "name": "file access enabled",
+    "path": [
+      "observations",
+      0,
+      "settings",
+      "allowFileAccessFromFileURLs"
+    ],
+    "value": true
+  },
+  {
+    "name": "universal access enabled",
+    "path": [
+      "observations",
+      0,
+      "settings",
+      "allowUniversalAccessFromFileURLs"
+    ],
+    "value": true
+  },
+  {
+    "name": "network permission enabled",
+    "path": [
+      "observations",
+      0,
+      "networkEnabled"
+    ],
+    "value": true
+  },
+  {
+    "name": "first owner already closed",
+    "path": [
+      "observations",
+      1,
+      "firstOwnerStillLive"
+    ],
+    "value": false
+  },
+  {
+    "name": "same native owner",
+    "path": [
+      "observations",
+      1,
+      "nativeViewId"
+    ],
+    "value": "100"
+  },
+  {
+    "name": "same document across owners",
+    "path": [
+      "observations",
+      1,
+      "documentToken"
+    ],
+    "value": "firstOpen-document"
+  },
+  {
+    "name": "different restored instance",
+    "path": [
+      "observations",
+      2,
+      "instanceId"
+    ],
+    "value": "wrong-instance"
+  },
+  {
+    "name": "old restored document",
+    "path": [
+      "observations",
+      2,
+      "documentToken"
+    ],
+    "value": "firstOpen-document"
+  },
+  {
+    "name": "background file origin",
+    "path": [
+      "observations",
+      3,
+      "assets",
+      "moduleUrl"
+    ],
+    "value": "file:///private/assets/probe.mjs"
+  }
+]

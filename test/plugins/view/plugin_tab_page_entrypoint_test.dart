@@ -476,6 +476,35 @@ void main() {
   setUp(() => Settings.init(cacheProvider: MemorySettingsCache()));
 
   testWidgets(
+    'foreground registers the platform asset origin with file access disabled',
+    (tester) async {
+      final io = _EntryFileSpy('/install/')
+        ..entrypointResults.add(Future.value(true));
+      await _run(tester, io, (platform) async {
+        final view = platform.views.single;
+        final usesScheme = Platform.isLinux || Platform.isMacOS;
+        expect(
+          view.initialUrlRequest!.url!.scheme,
+          usesScheme ? 'otzaria-plugin' : 'file',
+        );
+        if (usesScheme) {
+          expect(view.initialUrlRequest!.url!.host, 'test.plugin');
+        }
+        expect(
+          view.initialSettings!.resourceCustomSchemes,
+          usesScheme ? ['otzaria-plugin'] : isEmpty,
+        );
+        expect(
+          view.onLoadResourceWithCustomScheme,
+          usesScheme ? isNotNull : isNull,
+        );
+        expect(view.initialSettings!.allowFileAccessFromFileURLs, isFalse);
+        expect(view.initialSettings!.allowUniversalAccessFromFileURLs, isFalse);
+      });
+    },
+  );
+
+  testWidgets(
     'foreground applies log-only changes across creation and stops listening on disposal',
     (tester) async {
       final diagnostics = DeveloperDiagnostics.instance..resetForTesting();
@@ -933,12 +962,10 @@ void main() {
       late Future<void> done;
       await tester.runAsync(() async {
         native.fontStarted = Completer<void>();
-        done =
-            Function.apply(view.onLoadStop!, [
-                  controller,
-                  WebUri('file:///install/path/index.html'),
-                ])
-                as Future<void>;
+        done = Function.apply(view.onLoadStop!, [
+          controller,
+          WebUri('file:///install/path/index.html'),
+        ]) as Future<void>;
         await Future.any([native.fontStarted!.future, done]);
       });
       expect(native.fontLoads, isEmpty);

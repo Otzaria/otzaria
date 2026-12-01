@@ -11,17 +11,28 @@ on:
       - 'integration_test/support/webview_probe_window.dart'
       - 'test_driver/installed_plugin_resource_probe.dart'
       - 'test/tool/perf_probe/installed_plugin_probe_test.dart'
+      - 'test/tool/perf_probe/installed_plugin_asset_contract_test.dart'
+      - 'test/tool/perf_probe/fixtures/installed_plugin_asset*.json'
+      - 'test/plugins/services/plugin_asset*_test.dart'
+      - 'test/plugins/services/plugin_content_security_policy_test.dart'
+      - 'test/plugins/services/plugin_network_policy_test.dart'
+      - 'test/plugins/view/plugin_tab_webview_settings_test.dart'
+      - 'test/plugins/view/plugin_tab_page_entrypoint_test.dart'
+      - 'test/plugins/view/plugin_background_host_test.dart'
       - 'test/tool/perf_probe/installed_plugin_pdf*_test.dart'
       - 'test/tool/perf_probe/fixtures/installed_pdf_*.json'
       - 'test/tool/perf_probe/perf_fixture*_test.dart'
       - 'test/core/window_listener*_test.dart'
       - 'tool/perf_probe/*installed_plugin*'
       - 'tool/perf_probe/src/installed_plugin_contract.dart'
+      - 'tool/perf_probe/src/installed_plugin_asset_contract.dart'
       - 'tool/perf_probe/src/installed_pdf_runtime_contract.dart'
       - 'tool/perf_probe/src/installed_pdf_desktop_contract.dart'
       - 'tool/perf_probe/installed_pdf_*.py'
       - 'tool/perf_probe/test_installed_pdf_desktop.py'
       - 'tool/perf_probe/test_installed_pdf_architecture.py'
+      - 'tool/ci/prepare_native_build_dependencies.py'
+      - 'tool/ci/test_prepare_native_build_dependencies.py'
       - 'tool/perf_probe/*posix*.py'
       - 'tool/perf_probe/validate_perf_probe_smoke.py'
       - 'tool/perf_probe/validate_pdf_multi_window.dart'
@@ -214,14 +225,26 @@ jobs:
           set -euo pipefail
           python3 -m unittest discover -s tool/perf_probe -p 'test_installed_plugin_linux.py' -v \
             2>&1 | tee "$INSTALLED_PROBE_ROOT/session-tests.log"
+          python3 -m unittest discover -s tool/perf_probe -p 'test_installed_plugin_asset_contract.py' -v \
+            2>&1 | tee "$INSTALLED_PROBE_ROOT/asset-contracts.log"
           python3 -m unittest tool.perf_probe.test_installed_pdf_desktop tool.perf_probe.test_installed_pdf_architecture -v
           python3 -m unittest tool.perf_probe.test_perf_probe_posix -v \
             2>&1 | tee "$INSTALLED_PROBE_ROOT/posix-contracts.log"
           node --test tool/perf_probe/test_installed_plugin_fixture.mjs \
             tool/perf_probe/test_installed_plugin_store.mjs \
             2>&1 | tee "$INSTALLED_PROBE_ROOT/fixture-tests.log"
+          node --experimental-vm-modules --test tool/perf_probe/test_installed_plugin_assets.mjs \
+            2>&1 | tee "$INSTALLED_PROBE_ROOT/asset-module-tests.log"
           flutter test --no-pub --concurrency=1 --reporter expanded \
             test/tool/perf_probe/installed_plugin_probe_test.dart \
+            test/tool/perf_probe/installed_plugin_asset_contract_test.dart \
+            test/plugins/services/plugin_asset_scheme_test.dart \
+            test/plugins/services/plugin_asset_origin_test.dart \
+            test/plugins/services/plugin_content_security_policy_test.dart \
+            test/plugins/services/plugin_network_policy_test.dart \
+            test/plugins/view/plugin_tab_webview_settings_test.dart \
+            test/plugins/view/plugin_tab_page_entrypoint_test.dart \
+            test/plugins/view/plugin_background_host_test.dart \
             test/tool/perf_probe/installed_plugin_pdf_runtime_test.dart test/tool/perf_probe/installed_plugin_pdf_desktop_test.dart test/tool/perf_probe/installed_plugin_memory_pressure_test.dart \
             test/tool/perf_probe/installed_plugin_pdf_fixture_test.dart \
             test/tool/perf_probe/perf_fixture_test.dart \
@@ -236,6 +259,7 @@ jobs:
         timeout-minutes: 40
         run: |
           set -euo pipefail
+          python3 tool/ci/prepare_native_build_dependencies.py --platform linux --arch '${{ matrix.arch }}' --mode profile
           flutter build linux --profile --no-pub \
             --target=integration_test/installed_plugin_resource_probe_test.dart \
             --dart-define=INSTALLED_PROBE_FLUTTER_VERSION=3.47.9 \

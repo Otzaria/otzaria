@@ -11,6 +11,7 @@ import 'package:otzaria/plugins/repository/plugin_registry_repository.dart';
 import 'package:otzaria/settings/engine/settings_repository.dart';
 import 'package:path/path.dart' as p;
 
+import 'installed_plugin_asset_fixture.dart';
 import 'perf_fixture.dart';
 
 const installedProbeId = 'org.otzaria.installed-resource-probe';
@@ -216,6 +217,11 @@ class InstalledPluginFixture {
   late Map<String, String> sourceHashes;
   late String identity;
   final installedIds = <String>[];
+  final assetHashes = <String, Map<String, String>>{};
+
+  String get _controlledHtml => Platform.isLinux
+      ? withInstalledPluginAssets(installedPluginProbeHtml)
+      : installedPluginProbeHtml;
 
   Future<void> prepare() async {
     if (!p.isAbsolute(root.path) ||
@@ -243,6 +249,19 @@ class InstalledPluginFixture {
     } finally {
       await settings.close();
     }
+    if (Platform.isLinux) {
+      for (final id in [
+        installedProbeId,
+        for (final suffix in ['no-snapshot', 'unsaved', 'busy', 'service'])
+          '$installedProbeId.$suffix',
+        installedBackgroundId,
+      ]) {
+        assetHashes[id] = {
+          for (final entry in installedPluginAssetFiles(id).entries)
+            entry.key: sha256.convert(entry.value).toString(),
+        };
+      }
+    }
     identity = sha256
         .convert(
           utf8.encode(
@@ -250,8 +269,9 @@ class InstalledPluginFixture {
               'schema': 1,
               'appFixture': appFixture.id,
               'controlledHtml': sha256
-                  .convert(utf8.encode(installedPluginProbeHtml))
+                  .convert(utf8.encode(_controlledHtml))
                   .toString(),
+              if (Platform.isLinux) 'controlledAssetFiles': assetHashes,
               'storeSource': sourceHashes,
             }),
           ),
@@ -268,8 +288,15 @@ class InstalledPluginFixture {
   Future<void> installControlled(String id, {bool background = false}) async {
     final directory = await Directory(p.join(root.path, id)).create();
     await File(p.join(directory.path, 'index.html')).writeAsString(
-      installedPluginProbeHtml,
+      _controlledHtml,
     );
+    if (Platform.isLinux) {
+      for (final entry in installedPluginAssetFiles(id).entries) {
+        final file = File(p.join(directory.path, entry.key));
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes(entry.value, flush: true);
+      }
+    }
     final permissions = background
         ? ['app.run_on_startup', 'app.startup_contributions']
         : ['reader.context_menu'];

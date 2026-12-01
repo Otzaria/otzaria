@@ -7,9 +7,9 @@ import 'package:otzaria/plugins/services/plugin_content_security_policy.dart';
 import 'package:otzaria/plugins/services/plugin_file_server.dart';
 import 'package:otzaria/plugins/services/plugin_remote_file_cache.dart';
 
-/// ה-frame-ancestors שמצופה לתוסף p1 בפלטפורמה הנוכחית: במק רק הסכימה הייעודית,
-/// ובשאר גם דפי file://.
-final _p1Ancestors = Platform.isMacOS
+/// ה-frame-ancestors שמצופה לתוסף p1: במק ובלינוקס רק הסכימה הייעודית,
+/// ובשאר הפלטפורמות גם דפי file://.
+final _p1Ancestors = (Platform.isMacOS || Platform.isLinux)
     ? 'frame-ancestors otzaria-plugin://p1'
     : 'frame-ancestors otzaria-plugin://p1 file:';
 
@@ -378,7 +378,7 @@ void main() {
     },
   );
 
-  test('frame-ancestors: סכימה ייעודית במק, ובשאר גם file:', () {
+  test('frame-ancestors: סכימה מבודדת או תמיכה גם ב-file לפי הבקשה', () {
     expect(
       pluginFrameAncestorsDirective('p1', assetSchemeOnly: true),
       'frame-ancestors otzaria-plugin://p1',

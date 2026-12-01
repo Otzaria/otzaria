@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'installed_pdf_runtime_contract.dart';
+import 'installed_plugin_asset_contract.dart';
 
 /// ערך null מה־WebView אינו תצפית מוכנות של מסמך התוסף.
 Map<String, Object?> decodeInstalledPluginSnapshot(Object? value) {
@@ -164,6 +165,9 @@ List<String> installedReportErrors(Map<String, Object?> report) {
     errors.add('Dispatcher policy override was not restored');
   }
   final platform = report['platform'];
+  if (platform == 'linux') {
+    errors.addAll(installedAssetOriginErrors(report['assetOrigin']));
+  }
   if (installedPluginPdfRuntimePlatforms.contains(platform)) {
     errors.addAll(
       installedPdfRuntimeErrors(

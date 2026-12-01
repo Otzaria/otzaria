@@ -33,6 +33,7 @@ import 'package:otzaria/plugins/services/plugin_runtime_dispatcher.dart';
 import 'package:otzaria/plugins/services/plugin_webview_runtime.dart';
 import 'package:otzaria/plugins/plugin_constants.dart';
 import 'package:otzaria/plugins/services/plugin_headless_shell.dart';
+import 'package:otzaria/plugins/services/plugin_asset_scheme.dart';
 import 'package:otzaria/bookmarks/bloc/bookmark_bloc.dart';
 import 'package:otzaria/history/bloc/history_bloc.dart';
 import 'package:otzaria/library/bloc/library_bloc.dart';
@@ -949,8 +950,7 @@ void main() {
                 expect(
                   records.where((r) => r['type'] == 'webview_backend'),
                   hasLength(1),
-                  reason:
-                      'A disposed Offstage host cannot replay its old observation.',
+                  reason: 'A disposed Offstage host cannot replay its old observation.',
                 );
               });
             }, io);
@@ -1013,12 +1013,10 @@ void main() {
             await tester.runAsync(() async {
               final started = Completer<void>();
               native.nextBootStarted = started;
-              final done =
-                  Function.apply(params.onLoadStop!, [
-                        controller,
-                        WebUri('file:///install/path/index.html'),
-                      ])
-                      as Future<void>;
+              final done = Function.apply(params.onLoadStop!, [
+                controller,
+                WebUri('file:///install/path/index.html'),
+              ]) as Future<void>;
               loads.add(done);
               await started.future.timeout(const Duration(seconds: 5));
             });
@@ -1282,6 +1280,37 @@ void main() {
             );
             final webview = tester.widget<InAppWebView>(
               find.byType(InAppWebView, skipOffstage: false),
+            );
+            final usesScheme =
+                Platform.isLinux ||
+                Platform.isMacOS ||
+                (headless && Platform.isWindows);
+            final params = webview.platform.params;
+            expect(
+              params.initialUrlRequest!.url!.scheme,
+              usesScheme ? 'otzaria-plugin' : 'file',
+            );
+            if (usesScheme) {
+              expect(
+                params.initialUrlRequest!.url!.host,
+                pluginAssetHost(plugin.pluginId),
+              );
+            }
+            expect(
+              params.initialSettings!.resourceCustomSchemes,
+              usesScheme ? ['otzaria-plugin'] : isEmpty,
+            );
+            expect(
+              params.onLoadResourceWithCustomScheme,
+              usesScheme ? isNotNull : isNull,
+            );
+            expect(
+              params.initialSettings!.allowFileAccessFromFileURLs,
+              isFalse,
+            );
+            expect(
+              params.initialSettings!.allowUniversalAccessFromFileURLs,
+              isFalse,
             );
             expect(
               webview.platform.params.initialUrlRequest!.url!.path,

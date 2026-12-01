@@ -1,0 +1,383 @@
+{
+  "scope": "Synthetic validator fixture; not evidence of a WebView run.",
+  "schemaVersion": 1,
+  "observations": [
+    {
+      "stage": "firstOpen",
+      "pluginId": "org.otzaria.installed-resource-probe",
+      "instanceId": "first-instance",
+      "documentToken": "firstOpen-document",
+      "nativeViewId": "100",
+      "networkEnabled": false,
+      "settings": {
+        "allowFileAccessFromFileURLs": false,
+        "allowUniversalAccessFromFileURLs": false
+      },
+      "assets": {
+        "status": "complete",
+        "documentUrl": "otzaria-plugin://org.otzaria.installed-resource-probe/index.html",
+        "moduleUrl": "otzaria-plugin://org.otzaria.installed-resource-probe/assets/probe.mjs",
+        "importedModuleUrl": "otzaria-plugin://org.otzaria.installed-resource-probe/assets/helper.mjs",
+        "importedMarker": "relative-module-v1",
+        "responses": {
+          "document": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe/index.html",
+            "status": 200,
+            "mime": "text/html",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe; base-uri 'self'"
+          },
+          "payload": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe/assets/payload.json",
+            "status": 200,
+            "mime": "application/json",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe; base-uri 'self'"
+          },
+          "module": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe/assets/probe.mjs",
+            "status": 200,
+            "mime": "text/javascript",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe; base-uri 'self'"
+          },
+          "binary": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe/assets/sample.glb",
+            "status": 200,
+            "mime": "application/octet-stream",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe; base-uri 'self'"
+          },
+          "empty": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe/assets/empty.bin",
+            "status": 200,
+            "mime": "application/octet-stream",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe; base-uri 'self'"
+          }
+        },
+        "payload": {
+          "owner": "org.otzaria.installed-resource-probe",
+          "value": "owned-resource-v1"
+        },
+        "binaryBytes": [
+          103,
+          108,
+          84,
+          70,
+          2,
+          0,
+          0,
+          0,
+          24,
+          0,
+          0,
+          0,
+          4,
+          0,
+          0,
+          0,
+          74,
+          83,
+          79,
+          78,
+          123,
+          125,
+          32,
+          32
+        ],
+        "emptyLength": 0,
+        "foreignUrl": "otzaria-plugin://org.otzaria.installed-resource-probe.service/assets/payload.json",
+        "foreign": {
+          "rejected": true,
+          "error": "TypeError: resource rejected"
+        },
+        "cspViolation": {
+          "blockedUri": "otzaria-plugin://org.otzaria.installed-resource-probe.service",
+          "directive": "base-uri",
+          "disposition": "enforce",
+          "documentUri": "otzaria-plugin://org.otzaria.installed-resource-probe/index.html"
+        },
+        "baseUriAfterAttempt": "otzaria-plugin://org.otzaria.installed-resource-probe/index.html"
+      }
+    },
+    {
+      "stage": "secondOwner",
+      "pluginId": "org.otzaria.installed-resource-probe.service",
+      "instanceId": "secondOwner-instance",
+      "documentToken": "secondOwner-document",
+      "nativeViewId": "101",
+      "networkEnabled": false,
+      "settings": {
+        "allowFileAccessFromFileURLs": false,
+        "allowUniversalAccessFromFileURLs": false
+      },
+      "assets": {
+        "status": "complete",
+        "documentUrl": "otzaria-plugin://org.otzaria.installed-resource-probe.service/index.html",
+        "moduleUrl": "otzaria-plugin://org.otzaria.installed-resource-probe.service/assets/probe.mjs",
+        "importedModuleUrl": "otzaria-plugin://org.otzaria.installed-resource-probe.service/assets/helper.mjs",
+        "importedMarker": "relative-module-v1",
+        "responses": {
+          "document": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe.service/index.html",
+            "status": 200,
+            "mime": "text/html",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe.service; base-uri 'self'"
+          },
+          "payload": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe.service/assets/payload.json",
+            "status": 200,
+            "mime": "application/json",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe.service; base-uri 'self'"
+          },
+          "module": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe.service/assets/probe.mjs",
+            "status": 200,
+            "mime": "text/javascript",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe.service; base-uri 'self'"
+          },
+          "binary": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe.service/assets/sample.glb",
+            "status": 200,
+            "mime": "application/octet-stream",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe.service; base-uri 'self'"
+          },
+          "empty": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe.service/assets/empty.bin",
+            "status": 200,
+            "mime": "application/octet-stream",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe.service; base-uri 'self'"
+          }
+        },
+        "payload": {
+          "owner": "org.otzaria.installed-resource-probe.service",
+          "value": "owned-resource-v1"
+        },
+        "binaryBytes": [
+          103,
+          108,
+          84,
+          70,
+          2,
+          0,
+          0,
+          0,
+          24,
+          0,
+          0,
+          0,
+          4,
+          0,
+          0,
+          0,
+          74,
+          83,
+          79,
+          78,
+          123,
+          125,
+          32,
+          32
+        ],
+        "emptyLength": 0,
+        "foreignUrl": "otzaria-plugin://org.otzaria.installed-resource-probe/assets/payload.json",
+        "foreign": {
+          "rejected": true,
+          "error": "TypeError: resource rejected"
+        },
+        "cspViolation": {
+          "blockedUri": "otzaria-plugin://org.otzaria.installed-resource-probe",
+          "directive": "base-uri",
+          "disposition": "enforce",
+          "documentUri": "otzaria-plugin://org.otzaria.installed-resource-probe.service/index.html"
+        },
+        "baseUriAfterAttempt": "otzaria-plugin://org.otzaria.installed-resource-probe.service/index.html"
+      },
+      "firstOwnerStillLive": true
+    },
+    {
+      "stage": "restored",
+      "pluginId": "org.otzaria.installed-resource-probe",
+      "instanceId": "first-instance",
+      "documentToken": "restored-document",
+      "nativeViewId": "102",
+      "networkEnabled": false,
+      "settings": {
+        "allowFileAccessFromFileURLs": false,
+        "allowUniversalAccessFromFileURLs": false
+      },
+      "assets": {
+        "status": "complete",
+        "documentUrl": "otzaria-plugin://org.otzaria.installed-resource-probe/index.html",
+        "moduleUrl": "otzaria-plugin://org.otzaria.installed-resource-probe/assets/probe.mjs",
+        "importedModuleUrl": "otzaria-plugin://org.otzaria.installed-resource-probe/assets/helper.mjs",
+        "importedMarker": "relative-module-v1",
+        "responses": {
+          "document": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe/index.html",
+            "status": 200,
+            "mime": "text/html",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe; base-uri 'self'"
+          },
+          "payload": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe/assets/payload.json",
+            "status": 200,
+            "mime": "application/json",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe; base-uri 'self'"
+          },
+          "module": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe/assets/probe.mjs",
+            "status": 200,
+            "mime": "text/javascript",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe; base-uri 'self'"
+          },
+          "binary": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe/assets/sample.glb",
+            "status": 200,
+            "mime": "application/octet-stream",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe; base-uri 'self'"
+          },
+          "empty": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe/assets/empty.bin",
+            "status": 200,
+            "mime": "application/octet-stream",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe; base-uri 'self'"
+          }
+        },
+        "payload": {
+          "owner": "org.otzaria.installed-resource-probe",
+          "value": "owned-resource-v1"
+        },
+        "binaryBytes": [
+          103,
+          108,
+          84,
+          70,
+          2,
+          0,
+          0,
+          0,
+          24,
+          0,
+          0,
+          0,
+          4,
+          0,
+          0,
+          0,
+          74,
+          83,
+          79,
+          78,
+          123,
+          125,
+          32,
+          32
+        ],
+        "emptyLength": 0,
+        "foreignUrl": "otzaria-plugin://org.otzaria.installed-resource-probe.service/assets/payload.json",
+        "foreign": {
+          "rejected": true,
+          "error": "TypeError: resource rejected"
+        },
+        "cspViolation": {
+          "blockedUri": "otzaria-plugin://org.otzaria.installed-resource-probe.service",
+          "directive": "base-uri",
+          "disposition": "enforce",
+          "documentUri": "otzaria-plugin://org.otzaria.installed-resource-probe/index.html"
+        },
+        "baseUriAfterAttempt": "otzaria-plugin://org.otzaria.installed-resource-probe/index.html"
+      }
+    },
+    {
+      "stage": "background",
+      "pluginId": "org.otzaria.installed-resource-probe.background",
+      "instanceId": "background-instance",
+      "documentToken": "background-document",
+      "nativeViewId": "103",
+      "networkEnabled": false,
+      "settings": {
+        "allowFileAccessFromFileURLs": false,
+        "allowUniversalAccessFromFileURLs": false
+      },
+      "assets": {
+        "status": "complete",
+        "documentUrl": "otzaria-plugin://org.otzaria.installed-resource-probe.background/index.html",
+        "moduleUrl": "otzaria-plugin://org.otzaria.installed-resource-probe.background/assets/probe.mjs",
+        "importedModuleUrl": "otzaria-plugin://org.otzaria.installed-resource-probe.background/assets/helper.mjs",
+        "importedMarker": "relative-module-v1",
+        "responses": {
+          "document": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe.background/index.html",
+            "status": 200,
+            "mime": "text/html",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe.background; base-uri 'self'"
+          },
+          "payload": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe.background/assets/payload.json",
+            "status": 200,
+            "mime": "application/json",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe.background; base-uri 'self'"
+          },
+          "module": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe.background/assets/probe.mjs",
+            "status": 200,
+            "mime": "text/javascript",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe.background; base-uri 'self'"
+          },
+          "binary": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe.background/assets/sample.glb",
+            "status": 200,
+            "mime": "application/octet-stream",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe.background; base-uri 'self'"
+          },
+          "empty": {
+            "url": "otzaria-plugin://org.otzaria.installed-resource-probe.background/assets/empty.bin",
+            "status": 200,
+            "mime": "application/octet-stream",
+            "csp": "default-src 'self' otzaria-plugin://org.otzaria.installed-resource-probe.background; base-uri 'self'"
+          }
+        },
+        "payload": {
+          "owner": "org.otzaria.installed-resource-probe.background",
+          "value": "owned-resource-v1"
+        },
+        "binaryBytes": [
+          103,
+          108,
+          84,
+          70,
+          2,
+          0,
+          0,
+          0,
+          24,
+          0,
+          0,
+          0,
+          4,
+          0,
+          0,
+          0,
+          74,
+          83,
+          79,
+          78,
+          123,
+          125,
+          32,
+          32
+        ],
+        "emptyLength": 0,
+        "foreignUrl": "otzaria-plugin://org.otzaria.installed-resource-probe/assets/payload.json",
+        "foreign": {
+          "rejected": true,
+          "error": "TypeError: resource rejected"
+        },
+        "cspViolation": {
+          "blockedUri": "otzaria-plugin://org.otzaria.installed-resource-probe",
+          "directive": "base-uri",
+          "disposition": "enforce",
+          "documentUri": "otzaria-plugin://org.otzaria.installed-resource-probe.background/index.html"
+        },
+        "baseUriAfterAttempt": "otzaria-plugin://org.otzaria.installed-resource-probe.background/index.html"
+      }
+    }
+  ]
+}

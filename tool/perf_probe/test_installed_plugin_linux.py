@@ -29,6 +29,11 @@ def pdf_runtime_report():
                 "repeatedLifecycle": json.loads((fixtures / "installed_pdf_repeated.json").read_text())}}
 
 
+def asset_origin_report():
+    fixtures = Path(__file__).resolve().parents[2] / "test/tool/perf_probe/fixtures"
+    return json.loads((fixtures / "installed_plugin_assets.json").read_text())
+
+
 class LinuxSessionTest(unittest.TestCase):
     def assert_process_stopped(self, pid):
         deadline = time.monotonic() + 2
@@ -185,6 +190,7 @@ class LinuxSessionTest(unittest.TestCase):
             path.parent.mkdir()
             report = {"status": "passed", "platform": "linux", "buildMode": "profile",
                       "errors": [], "contractErrors": [], "policyRestored": True,
+                      "assetOrigin": asset_origin_report(),
                       "pdfRuntime": pdf_runtime_report(),
                       "runId": "unit-test-fixture", "phases": [
                           {"name": "minimize", "status": "passed"},
@@ -218,6 +224,7 @@ class LinuxSessionTest(unittest.TestCase):
             path.parent.mkdir()
             report = {"status": "passed", "platform": "linux", "buildMode": "profile",
                       "errors": [], "contractErrors": [], "policyRestored": True,
+                      "assetOrigin": asset_origin_report(),
                       "pdfRuntime": pdf_runtime_report(),
                       "runId": "current-run", "phases": [
                           {"name": "minimize", "status": "passed"},
@@ -254,6 +261,7 @@ class LinuxSessionTest(unittest.TestCase):
             path.parent.mkdir()
             report = {"status": "passed", "platform": "linux", "buildMode": "profile",
                       "errors": [], "contractErrors": [], "policyRestored": True,
+                      "assetOrigin": asset_origin_report(),
                       "runId": "pdf-current-run", "phases": [
                           {"name": "minimize", "status": "passed"},
                           {"name": "hide", "status": "passed"}]}

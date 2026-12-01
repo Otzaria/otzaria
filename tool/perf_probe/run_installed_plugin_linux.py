@@ -105,6 +105,7 @@ def require_fresh_reports(root):
 
 
 def require_linux_result(root):
+    from installed_plugin_asset_contract import asset_origin_errors
     reports = sorted(root.glob("run-*/report.json"))
     if len(reports) != 1:
         raise RuntimeError("Expected one fresh driver report for the Linux scenario")
@@ -125,6 +126,9 @@ def require_linux_result(root):
         phases[name] = phase["status"]
     if any(phases.get(name) != "passed" for name in ("minimize", "hide")):
         raise RuntimeError("Linux minimize and hide must pass with native acknowledgements")
+    asset_errors = asset_origin_errors(report.get("assetOrigin"))
+    if asset_errors:
+        raise RuntimeError("Plugin assets: " + "; ".join(asset_errors))
     pdf = report.get("pdfRuntime")
     if not isinstance(pdf, dict) or any(pdf.get(key) != value for key, value in (
         ("status", "passed"), ("platform", "linux"), ("bundlePathsVerified", True),

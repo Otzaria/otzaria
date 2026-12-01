@@ -12,9 +12,10 @@ const String pluginAssetScheme = 'otzaria-plugin';
 
 /// האם התוסף מוגש דרך [pluginAssetScheme] בפלטפורמה הנוכחית.
 ///
-/// רק במק: WKWebView חוסם `new Worker()` מ-origin של `file://`, וההיתר הגורף
-/// `allowFileAccessFromFileURLs` היה נותן ל-JS של התוסף לקרוא כל קובץ בדיסק.
-bool get pluginAssetSchemeEnabled => !kIsWeb && Platform.isMacOS;
+/// מקור נפרד לכל תוסף מאפשר מודולים ו־fetch מקומי ב־WebKit בלי להרחיב
+/// הרשאות של file://. הניתוב ב־Linux וב־macOS מוגבל לתיקיית התוסף.
+bool get pluginAssetSchemeEnabled =>
+    !kIsWeb && (Platform.isMacOS || Platform.isLinux);
 
 /// האם תוסף מוגש דרך [pluginAssetScheme]. תוסף ללא ממשק מוגש כך גם בווינדוס:
 /// רק מ-origin אמיתי אפשר לטעון מודולים (Chromium חוסם אותם מ-`file://`).
