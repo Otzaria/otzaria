@@ -981,10 +981,18 @@ void main() {
       expect(
         extract,
         contains(
-          'IndexBackedUp := (not WithIndex) or (not DirExists(TargetIndex)) or',
+          'IndexBackedUp := WithIndex and DirExists(TargetIndex);',
         ),
       );
-      expect(extract, contains('if WithIndex and DirExists(TargetIndex) then'));
+      expect(
+        extract,
+        matches(
+          RegExp(
+            r'if IndexBackedUp then\s+RestoreLibraryBackup\(IndexBackup, TargetIndex\)',
+          ),
+        ),
+      );
+      expect(extract, isNot(contains('DelTree(TargetIndex,')));
       expect(
         extract,
         isNot(contains('Abort')),
@@ -5381,7 +5389,9 @@ void main() {
       // הדגל מורם מיד אחרי שהספרייה הקודמת הוזזה לגיבוי.
       for (final signature in ['procedure ExtractEmbeddedLibraryArchives(']) {
         final body = _routine(script, signature);
-        final backup = body.indexOf('if not BooksBackedUp then');
+        final backup = body.indexOf(
+          'or not RenameFile(SelectedBooksPath, BooksBackup) then',
+        );
         final flag = body.indexOf('LibrarySwapStarted := True;');
         expect(backup, greaterThan(0), reason: signature);
         expect(flag, greaterThan(backup), reason: signature);

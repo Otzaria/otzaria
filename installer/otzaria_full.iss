@@ -1365,6 +1365,7 @@ begin
 end;
 
 #include "preserve_semantic_model.iss"
+#include "library_staging_cleanup.iss"
 
 // מחליף את הספרייה רק אחרי חילוץ מלא ושימור המודל; כשל קודם משאיר את המקור שלם.
 procedure ExtractEmbeddedLibraryArchives();
@@ -1373,82 +1374,93 @@ var
   BooksBackedUp: Boolean;
 begin
   LibraryRoot := ExtractFileDir(SelectedBooksPath);
-  StagingBooks := LibraryRoot + '\.otzaria-books-staging';
-  BooksBackup := LibraryRoot + '\.otzaria-books-backup';
-
-  ForceDirectories(LibraryRoot);
-  DelTree(StagingBooks, True, True, True);
-  ForceDirectories(StagingBooks);
-
-  WizardForm.StatusLabel.Caption := CustomMessage('StatusSeforim');
-  WizardForm.StatusLabel.Update;
-  ExtractBundledDatabase('seforim.db.zst', 'seforim.db', StagingBooks);
-
-  WizardForm.StatusLabel.Caption := CustomMessage('StatusCatalog');
-  WizardForm.StatusLabel.Update;
-  ExtractBundledDatabase('otzar-HB_catalog.db.zst', 'otzar-HB_catalog.db',
-    StagingBooks);
-
-  WizardForm.StatusLabel.Caption := CustomMessage('StatusTalmud');
-  WizardForm.StatusLabel.Update;
-  ExtractBundledTarArchive('talmud_bavli_latest.tar.zst', 'תלמוד בבלי',
-    StagingBooks);
-
-  WizardForm.StatusLabel.Caption := CustomMessage('StatusLexical');
-  WizardForm.StatusLabel.Update;
-  ExtractBundledDatabase('lexical.db.zst', 'lexical.db', StagingBooks);
-  // בלי קובץ הגרסה בדיקת העדכון הראשונה מורידה את המילון (~57MB) מחדש;
-  // ה-sha256 של הקובץ הוא ה-digest של נכס ה-release שהאפליקציה משווה מולו.
-  if FileExists(StagingBooks + '\lexical.db') then
+  if LibraryRoot = '' then
   begin
-    try
-      SaveStringToFile(StagingBooks + '\lexical.db.version',
-        Lowercase(GetSHA256OfFile(StagingBooks + '\lexical.db')), False);
-    except
-      Log('Lexical version marker was not written: ' + GetExceptionMessage);
+    InstReportFailure(CustomMessage('BooksSwapFailed'), SelectedBooksPath, False);
+    Abort;
+  end;
+  try
+    StagingBooks := CreateLibraryStaging(LibraryRoot + '\.otzaria-books-staging',
+      SelectedBooksPath, '');
+    if StagingBooks = '' then
+    begin
+      InstReportFailure(CustomMessage('BooksSwapFailed'), LibraryRoot, False);
+      Abort;
     end;
-  end;
 
-  // אימות אחרון לפני ההחלפה: ספרייה בלי seforim.db אסור שתחליף ספרייה
-  // קיימת ותוצג כהתקנה מוצלחת (issue #862).
-  if not FileExists(StagingBooks + '\seforim.db') then
-  begin
-    Log('Staging library is missing seforim.db - aborting swap');
-    InstReportFailure(CustomMessage('SeforimMissing'), '', False);
-    Abort;
-  end;
+    WizardForm.StatusLabel.Caption := CustomMessage('StatusSeforim');
+    WizardForm.StatusLabel.Update;
+    ExtractBundledDatabase('seforim.db.zst', 'seforim.db', StagingBooks);
 
-  if not CopySemanticModelDirectory(
-    SelectedBooksPath + '\' + SemanticModelFolderName,
-    StagingBooks + '\' + SemanticModelFolderName) then
-  begin
-    DelTree(StagingBooks, True, True, True);
-    InstReportFailure(CustomMessage('BooksSwapFailed'),
-      SelectedBooksPath + '\' + SemanticModelFolderName, False);
-    Abort;
-  end;
+    WizardForm.StatusLabel.Caption := CustomMessage('StatusCatalog');
+    WizardForm.StatusLabel.Update;
+    ExtractBundledDatabase('otzar-HB_catalog.db.zst', 'otzar-HB_catalog.db',
+      StagingBooks);
 
-  WizardForm.StatusLabel.Caption := CustomMessage('StatusSwap');
-  WizardForm.StatusLabel.Update;
-  DelTree(BooksBackup, True, True, True);
-  BooksBackedUp := (not DirExists(SelectedBooksPath)) or
-    RenameFile(SelectedBooksPath, BooksBackup);
-  if not BooksBackedUp then
-  begin
-    DelTree(StagingBooks, True, True, True);
-    InstReportFailure(CustomMessage('BooksSwapFailed'), '', False);
-    Abort;
+    WizardForm.StatusLabel.Caption := CustomMessage('StatusTalmud');
+    WizardForm.StatusLabel.Update;
+    ExtractBundledTarArchive('talmud_bavli_latest.tar.zst', 'תלמוד בבלי',
+      StagingBooks);
+
+    WizardForm.StatusLabel.Caption := CustomMessage('StatusLexical');
+    WizardForm.StatusLabel.Update;
+    ExtractBundledDatabase('lexical.db.zst', 'lexical.db', StagingBooks);
+    // בלי קובץ הגרסה בדיקת העדכון הראשונה מורידה את המילון (~57MB) מחדש;
+    // ה-sha256 של הקובץ הוא ה-digest של נכס ה-release שהאפליקציה משווה מולו.
+    if FileExists(StagingBooks + '\lexical.db') then
+    begin
+      try
+        SaveStringToFile(StagingBooks + '\lexical.db.version',
+          Lowercase(GetSHA256OfFile(StagingBooks + '\lexical.db')), False);
+      except
+        Log('Lexical version marker was not written: ' + GetExceptionMessage);
+      end;
+    end;
+
+    // אימות אחרון לפני ההחלפה: ספרייה בלי seforim.db אסור שתחליף ספרייה
+    // קיימת ותוצג כהתקנה מוצלחת (issue #862).
+    if not FileExists(StagingBooks + '\seforim.db') then
+    begin
+      Log('Staging library is missing seforim.db - aborting swap');
+      InstReportFailure(CustomMessage('SeforimMissing'), '', False);
+      Abort;
+    end;
+
+    if not CopySemanticModelDirectory(
+      SelectedBooksPath + '\' + SemanticModelFolderName,
+      StagingBooks + '\' + SemanticModelFolderName) then
+    begin
+      InstReportFailure(CustomMessage('BooksSwapFailed'),
+        SelectedBooksPath + '\' + SemanticModelFolderName, False);
+      Abort;
+    end;
+
+    WizardForm.StatusLabel.Caption := CustomMessage('StatusSwap');
+    WizardForm.StatusLabel.Update;
+    BooksBackedUp := DirExists(SelectedBooksPath);
+    if BooksBackedUp then
+    begin
+      BooksBackup := AvailableLibraryPath(LibraryRoot + '\.otzaria-books-backup',
+        SelectedBooksPath, '');
+      if (BooksBackup = '') or not RenameFile(SelectedBooksPath, BooksBackup) then
+      begin
+        InstReportFailure(CustomMessage('BooksSwapFailed'), SelectedBooksPath, False);
+        Abort;
+      end;
+    end;
+    LibrarySwapStarted := True;
+    if not RenameFile(StagingBooks, SelectedBooksPath) then
+    begin
+      if BooksBackedUp then
+        RestoreLibraryBackup(BooksBackup, SelectedBooksPath);
+      InstReportFailure(CustomMessage('BooksMoveFailed'), '', False);
+      Abort;
+    end;
+    StagingBooks := '';
+    CleanupLibraryStaging(BooksBackup);
+  finally
+    CleanupLibraryStaging(StagingBooks);
   end;
-  LibrarySwapStarted := True;
-  if not RenameFile(StagingBooks, SelectedBooksPath) then
-  begin
-    if DirExists(BooksBackup) then
-      RenameFile(BooksBackup, SelectedBooksPath);
-    DelTree(StagingBooks, True, True, True);
-    InstReportFailure(CustomMessage('BooksMoveFailed'), '', False);
-    Abort;
-  end;
-  DelTree(BooksBackup, True, True, True);
 end;
 
 // ─── ניהול PATH ─────────────────────────────────────────────────────────────
