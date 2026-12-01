@@ -34,6 +34,7 @@ import 'package:otzaria/history/bloc/history_event.dart';
 import 'package:otzaria/core/focus_repository.dart';
 import 'package:otzaria/core/external_uri_router.dart';
 import 'package:otzaria/find_ref/repository/library_book_index.dart';
+import 'package:otzaria/find_ref/view/widgets/find_ref_result_subtitle.dart';
 import 'package:otzaria/library/hidden/hidden_library_selection.dart';
 import 'package:otzaria/library/hidden/hidden_library_store.dart';
 import 'package:otzaria/models/books.dart';
@@ -1568,15 +1569,9 @@ class _FindRefDialogState extends State<FindRefDialog> {
               color: colorScheme.onSurface,
             ),
           ),
-          subtitle: ref.bookPath.isEmpty
-              ? null
-              : LibraryOverflowTooltipText(
-                  text: ref.bookPath,
-                  maxLines: 1,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
+          subtitle: FindRefResultSubtitle.hasContent(ref)
+              ? FindRefResultSubtitle(result: ref)
+              : null,
           // רשימת המפרשים נטענת אחרי הרינדור, ולכן הופעת הכפתור הייתה מצמצמת
           // את רוחב הכותרת ומזיזה את הטקסט. השורה שומרת את מקומו מהפריים
           // הראשון לפי `eligible`, שידוע סינכרונית.

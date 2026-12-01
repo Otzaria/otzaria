@@ -2838,6 +2838,9 @@ extension BookAcronymRepository on SeforimRepository {
 
     var searchScope = rootEntries;
     var currentMatches = <_CachedTocEntry>[];
+    // מילת מבנה לבדה ("סעיף") תואמת כל ילד; כשהמספר שאחריה לא נמצא, ההתאמה
+    // החלקית היא מה שלפניה ("סימן נג"), לא "סעיף א".
+    List<_CachedTocEntry>? beforeStructureWord;
 
     for (var i = 0; i < tokens.length; i++) {
       final token = tokens[i];
@@ -2896,9 +2899,13 @@ extension BookAcronymRepository on SeforimRepository {
             )) {
           continue;
         }
-        return (matches: currentMatches, complete: false);
+        return (
+          matches: beforeStructureWord ?? currentMatches,
+          complete: false,
+        );
       }
 
+      beforeStructureWord = isStructureWord(token) ? currentMatches : null;
       // שומר רק את הרמה הרדודה ביותר בין ההתאמות.
       var minLevel = found.first.level;
       for (final e in found) {

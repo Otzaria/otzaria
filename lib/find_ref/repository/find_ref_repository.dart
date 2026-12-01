@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:math' show Random, min;
+import 'dart:math' show Random, max, min;
 
 import 'package:flutter/foundation.dart';
 import 'package:otzaria/attached_libraries/models/attached_library.dart';
@@ -1974,11 +1974,22 @@ class FindRefRepository {
     final tocResponses = plans.requests.isEmpty
         ? const <TocBatchResult>[]
         : await _awaitCurrent(_fetchTocBatch(repository, plans.requests));
+    final titleSections = <int, String>{
+      for (var i = 0; i < bookHits.length; i++)
+        if (plans.plans[i].requestIndex case final index?)
+          bookHits[i].bookId: ?_titleWordSection(
+            bookHits[i],
+            tocResponses[index].toc,
+            remainingByHit[bookHits[i]]!,
+          ),
+    };
     final exactLines = await _awaitCurrent(
       _resolveExactLines(
         bookHits,
         remainingByHit,
+        titleSections: titleSections,
         namedSectionBookIds: {
+          ...titleSections.keys,
           for (var i = 0; i < bookHits.length; i++)
             if (plans.plans[i].requestIndex case final index?)
               if (_tocNamesSection(bookHits[i], tocResponses[index].toc))
@@ -3440,6 +3451,36 @@ class FindRefRepository {
     return section;
   }
 
+  /// מילת כותרת שהיא גם שם החלק ("שב שמעתתא" ← "שמעתתא א"): כשהתאמת TOC
+  /// קוראת את המספר המוביל כמספר החלק, מחזירה את המילה.
+  String? _titleWordSection(
+    ReferenceBookHit hit,
+    List<Map<String, dynamic>> toc,
+    List<String> remaining,
+  ) {
+    if (remaining.length < 2) return null;
+    final title = hit.titleTokens;
+    for (final entry in toc) {
+      final words = _tokenize(_normalizeForMatch(entry['reference'] as String));
+      // מופע המילה בתוך שם הספר שבראש הנתיב אינו שם חלק.
+      final start =
+          words.length >= title.length &&
+              listEquals(words.sublist(0, title.length), title)
+          ? title.length
+          : 0;
+      for (var i = start; i + 1 < words.length; i++) {
+        final word = words[i];
+        if (words[i + 1] == remaining.first &&
+            word.length > 1 &&
+            title.contains(word) &&
+            !isStructureWord(word)) {
+          return word;
+        }
+      }
+    }
+    return null;
+  }
+
   /// האם זנב הכינוי ("טור יוד") הוא חלק שנמצא בתוכן העניינים, ולא סתם המשך
   /// השם ("חזקוני על התורה").
   bool _tocNamesSection(ReferenceBookHit hit, List<Map<String, dynamic>> toc) {
@@ -3554,6 +3595,7 @@ class FindRefRepository {
     Map<ReferenceBookHit, List<String>> remainingByHit, {
     int tokensAfterRange = 0,
     Set<int> namedSectionBookIds = const {},
+    Map<int, String> titleSections = const {},
   }) async {
     final resolve = resolveLineRefs;
     if (resolve == null) return const {};
@@ -3577,10 +3619,10 @@ class FindRefRepository {
         (bookIdsByPlainKey[plainKey] ??= []).add(hit.bookId);
       }
       // החלק שבזנב ראש-התיבות ("טור חושן משפט") הוא חלק מה-heRef של השורה.
-      final section = _spelledOutSection(
-        hit.bookId,
-        _acronymSectionTokens(hit),
-      );
+      final section = switch (titleSections[hit.bookId]) {
+        final word? => [word],
+        null => _spelledOutSection(hit.bookId, _acronymSectionTokens(hit)),
+      };
       if (section.isEmpty) continue;
       final sectionKey = buildRefKey([...section, ...remaining].join(' '));
       if (sectionKey != null) {
@@ -3735,11 +3777,29 @@ class FindRefRepository {
     // (סימן בן 4 אותיות כמו "תרלד") לעולם אינו חלק מה-phrase המוביל הזה.
     final prefixEligible = queryTokens.take(prefixMatchTokensCount).toSet();
 
+    // אות בודדת בכותרת ("חלק א", "א - ב") נבלעת רק מרצף מילות-הכותרת שבראש
+    // השאילתה — אחרת היא בולעת את אות המיקום ("סימן לא סעיף ב").
+    final titleSet = titleTokens.toSet();
+    var titleRun = max(stripped.length, prefixMatchTokensCount);
+    while (titleRun < queryTokens.length &&
+        titleSet.contains(queryTokens[titleRun])) {
+      titleRun++;
+    }
+    var titleRunLeft = titleRun - stripped.length;
+
     for (var ti = 0; ti < titleTokens.length; ti++) {
       final token = titleTokens[ti];
       // מילת כותרת שהכינוי כבר בלע ("חזוא טהרות") אינה בולעת שוב את הזנב.
       if (stripped.remove(token)) continue;
       var idx = remaining.indexOf(token);
+      if (token.length == 1) {
+        if (idx >= titleRunLeft) continue;
+        if (idx != -1) {
+          remaining.removeAt(idx);
+          titleRunLeft--;
+        }
+        continue;
+      }
       // אות-חיבור בכותרת שהמשתמש לא הקליד — ראו
       // [titleTokenWithoutConjunction].
       if (idx == -1) {
@@ -3777,6 +3837,7 @@ class FindRefRepository {
         );
       }
       if (idx != -1) {
+        if (idx < titleRunLeft) titleRunLeft--;
         remaining.removeAt(idx);
       }
     }
