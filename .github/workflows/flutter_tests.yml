@@ -793,7 +793,7 @@ jobs:
         run: native/splash/test/run_splash_timeline_test.sh
 
       - name: Build Linux (debug)
-        run: flutter build linux --debug
+        run: flutter build linux --debug --verbose
 
       # ראו את הצעד המקביל ב-build_windows. ה-runner של GTK צריך תצוגה.
       - name: Engine SQLite integration test (Linux)
