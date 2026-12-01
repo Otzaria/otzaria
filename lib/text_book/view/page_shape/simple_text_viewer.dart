@@ -103,6 +103,7 @@ import 'package:otzaria/text_book/utils/note_inline_render.dart';
 import 'package:otzaria/text_book/utils/inline_notes_utils.dart'
     as inline_notes;
 import 'package:otzaria/book_common/utils/link_anchor_markers.dart';
+import 'package:otzaria/book_common/utils/link_anchor_regions.dart';
 import 'package:otzaria/text_book/utils/link_preview_utils.dart';
 import 'package:otzaria/text_book/utils/numbered_note_markers.dart';
 import 'package:otzaria/text_book/utils/reading_segments.dart';
@@ -2150,9 +2151,24 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         index,
       ),
     );
+    final source = SourceSelection.resolve(
+      _sourceSelection,
+      capturedText,
+      _selectionStartColumn,
+    );
+    final linkSelection =
+        _selectionLineStart == index && _selectionLineEnd == index
+        ? linkAnchorSelection(index, source.text, source.column)
+        : null;
     List<AppContextMenuEntry> buildLinksItems() =>
         buildParagraphLinksMenuChildren(
-          links: currentLineLinks(),
+          links: widget.isMainText
+              ? prioritizeParagraphSectionLinks(
+                  currentLineLinks(),
+                  state,
+                  linkSelection,
+                )
+              : currentLineLinks(),
           displayedSourceLink: displayedSourceLink,
           isLoading: _paragraphCommentatorsCache.isLoading(state.book, index),
           removeNikud: state.commentaryRemoveNikud,
@@ -2177,11 +2193,6 @@ class _SimpleTextViewerState extends State<SimpleTextViewer> {
         _paragraphCommentatorsCache.isLoading(state.book, index);
 
     final entries = <AppContextMenuEntry>[];
-    final source = SourceSelection.resolve(
-      _sourceSelection,
-      capturedText,
-      _selectionStartColumn,
-    );
     final sourceText = source.text;
 
     // נקבע עכשיו, כמו בהעתקה: עד הלחיצה הבחירה כבר עשויה להתאפס. שורות מקור

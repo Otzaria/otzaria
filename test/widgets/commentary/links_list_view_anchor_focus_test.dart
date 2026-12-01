@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:otzaria/book_common/utils/link_anchor_regions.dart';
+import 'package:otzaria/models/book_source.dart';
 import 'package:otzaria/models/books.dart';
 import 'package:otzaria/models/link_types.dart';
 import 'package:otzaria/models/links.dart';
@@ -12,8 +13,11 @@ import 'package:otzaria/settings/engine/settings_bloc.dart';
 import 'package:otzaria/settings/engine/settings_state.dart';
 import 'package:otzaria/text_book/bloc/text_book_bloc.dart';
 import 'package:otzaria/text_book/bloc/text_book_state.dart';
+import 'package:otzaria/text_book/models/book_notes.dart';
 import 'package:otzaria/text_book/view/selected_line_links_view.dart';
 import 'package:otzaria/text_display/models/text_display_profile.dart';
+import 'package:otzaria/utils/text/text_manipulation.dart'
+    show stripHtmlIfNeeded;
 
 import '../../test_helpers/stub_settings_bloc.dart';
 import '../../test_helpers/stub_text_book_bloc.dart';
@@ -31,7 +35,9 @@ class _StaticLink extends Link {
     super.anchorSpans,
     super.anchorStart,
     super.anchorEnd,
-  }) : super(index1: _lineIndex + 1);
+    super.targetSource,
+    int lineIndex = _lineIndex,
+  }) : super(index1: lineIndex + 1);
 
   @override
   Future<String> get content => Future.value('תוכן $heRef');
@@ -66,84 +72,129 @@ void main() {
   );
   tearDown(CommentaryService.clearEraCache);
 
-  group('linksAnchoredAt', () {
-    final links = [_siman, _seif2, _seif3];
+  group('זיהוי סמני סעיפים', () {
+    final raw =
+        'פתיחה ${_marker('סעיף ב')} רישא ציטוט והמשך '
+        '${_marker('סעיף ג')} אמצע ${_marker('סעיפים ד, ה')} סיום '
+        '${_marker('סעיף ו')} בלי יעד';
+    final visible = stripHtmlIfNeeded(raw);
+    final links = [
+      _seif(
+        'ע, ב',
+        101,
+        visible.indexOf('סעיף ב'),
+        visible.indexOf('סעיף ב') + 6,
+      ),
+      _seif(
+        'ע, ג',
+        102,
+        visible.indexOf('סעיף ג'),
+        visible.indexOf('סעיף ג') + 6,
+      ),
+      _seif('ע, ד', 103, visible.indexOf('ד, ה'), visible.indexOf('ד, ה') + 1),
+      _seif(
+        'ע, ה',
+        104,
+        visible.indexOf('ד, ה') + 3,
+        visible.indexOf('ד, ה') + 4,
+      ),
+    ];
+    final [second, third, fourth, fifth] = links;
 
-    Set<Link> at(int start, [int? end]) =>
-        linksAnchoredAt(links, lineIndex: _lineIndex, start: start, end: end);
-
-    test('בחירה בגוף סעיף מוצאת את סמן הסעיף שלפניה', () {
-      expect(at(60, 80), {_seif2});
-      expect(at(200, 230), {_seif3});
-      expect(at(163), {_seif3});
+    test('בחירה בגוף סעיף, בחירה שחוצה סמן, וטקסט לפני הסמן', () {
+      expect(_at(links, raw, 'רישא'), {second});
+      expect(_at(links, raw, 'המשך [סעיף ג] אמצע'), {second, third});
+      expect(_at(links, raw, 'פתיחה'), isEmpty);
     });
 
-    test('בחירה שחוצה סמן מחזירה את שני הסעיפים', () {
-      expect(at(150, 170), {_seif2, _seif3});
+    test('שני המספרים בסמן משותף חולקים אזור', () {
+      expect(_at(links, raw, 'סיום'), {fourth, fifth});
     });
 
-    test('לפני הסמן הראשון, שורה אחרת או בלי בחירה — כלום', () {
-      expect(at(0, 30), isEmpty);
-      expect(
-        linksAnchoredAt(links, lineIndex: _lineIndex + 1, start: 60),
-        isEmpty,
-      );
-      expect(linksAnchoredAt(links, lineIndex: null, start: null), isEmpty);
+    test('ציטוט רגיל וסעיף ללא יעד שומרים על גבולות הסעיפים', () {
+      final citationStart = visible.indexOf('ציטוט');
+      final citation = _seif('סט, א', 99, citationStart, citationStart + 5);
+      expect(_at([citation, ...links], raw, 'והמשך'), {second});
+      expect(_at([citation, ...links], raw, 'בלי יעד'), isEmpty);
     });
 
-    test('סמן משולב ("סעיפים ד, ה") — שני היעדים חולקים אזור', () {
-      final d = _seif('$_sa ע, ד', 103, 300, 301);
-      final h = _seif('$_sa ע, ה', 104, 303, 304);
-      expect(
-        linksAnchoredAt(
-          [_seif3, d, h],
-          lineIndex: _lineIndex,
-          start: 400,
-        ),
-        {d, h},
-      );
+    test('סמני v41 אינם מקדימים קישור שגוי מסימן אחר', () {
+      const legacy = ' <b>[סעיף א]</b> המדליק בליל ראשון';
+      final wrongLink = _seif('תרעב, א', 5394, 2, 8);
+      expect(_at([wrongLink], legacy, 'המדליק'), isEmpty);
     });
 
-    test('עוגן של ספר יעד אחר אינו סוגר את אזור הסעיף', () {
-      final other = _StaticLink(
-        heRef: 'משנה ברורה',
-        path2: 'משנה ברורה',
-        index2: 5,
-        connectionType: LinkTypes.linker,
-        anchorStart: 80,
-        anchorEnd: 90,
-      );
-      expect(
-        linksAnchoredAt(
-          [_seif2, _seif3, other],
-          lineIndex: _lineIndex,
-          start: 100,
-        ),
-        {_seif2, other},
-      );
-    });
-
-    test('סמן-נקודה של מפרש אינו עוגן-טווח', () {
+    test('סמן-נקודה אינו מזוהה כקישור סעיף', () {
       final point = _StaticLink(
         heRef: 'בית יוסף',
-        path2: 'בית יוסף',
         index2: 9,
-        connectionType: LinkTypes.commentary,
-        anchorStart: 50,
+        connectionType: LinkTypes.linker,
+        anchorStart: second.anchorStart,
       );
-      expect(
-        linksAnchoredAt([point], lineIndex: _lineIndex, start: 60),
-        isEmpty,
+      expect(_at([point], raw, 'רישא'), isEmpty);
+    });
+
+    test('הערה שחולצה מגוף השורה אינה מזיזה את קישור הסעיף', () {
+      final raw = 'פתיחה ${_marker('סעיף ב')} גוף';
+      final notes = BookNotesBuilder()
+        ..add(_lineIndex, 0, null, 'הערה', charPos: 6);
+      final link = _seif('ע, ב', 101, 11, 17);
+      expect(_at([link], raw, 'גוף', notes: notes.build()), {link});
+    });
+
+    test('אופסטי UTF-16 ושבירת שורה מתאימים לכל מוסכמת ספירה', () {
+      final raw =
+          '${_marker('סעיף ב')} 😀 קודם<br><br>${_marker('סעיף ג')} אחר כך';
+      final a = _seif('ע, ב', 101, 1, 7);
+      final b = _seif(
+        'ע, ג',
+        102,
+        '[סעיף ב] 😀 קודם'.length + 1,
+        '[סעיף ב] 😀 קודם'.length + 7,
       );
+      expect(_at([a, b], raw, 'קודם'), {a});
+      expect(_at([a, b], raw, 'סעיף ג'), {b});
     });
   });
 
-  group('sortLinksByEraSync', () {
+  group('סדר קישורים', () {
     test('בלי בחירה: כל סעיף בנפרד, ואחריהם הפניית הסימן', () {
-      expect(CommentaryService.sortLinksByEraSync([_siman, _seif3, _seif2]), [
+      final sorted = CommentaryService.sortLinksByEraSync([
+        _siman,
+        _seif3,
+        _seif2,
+      ]);
+      expect(withSectionLinksFirst(sorted, {_seif2, _seif3}), [
         _seif2,
         _seif3,
         _siman,
+      ]);
+    });
+
+    test('הפניית סימן אינה נדחית בגלל ספר מצורף בעל שם זהה', () {
+      final attachedRange = _StaticLink(
+        heRef: _siman.heRef,
+        index2: _siman.index2,
+        index2End: _siman.index2End,
+        connectionType: _siman.connectionType,
+        targetSource: BookSource.attached('same-title'),
+      );
+      expect(withSectionLinksFirst([attachedRange, _seif3], {_seif3}), [
+        attachedRange,
+        _seif3,
+      ]);
+    });
+
+    test('הפניית סימן אינה נדחית בגלל עוגן בשורת מקור מחוץ לטווח', () {
+      final outside = _StaticLink(
+        heRef: _seif3.heRef,
+        index2: _seif3.index2,
+        connectionType: _seif3.connectionType,
+        lineIndex: _lineIndex + 1,
+      );
+      expect(withSectionLinksFirst([_siman, outside], {outside}), [
+        _siman,
+        outside,
       ]);
     });
 
@@ -202,8 +253,12 @@ void main() {
         RegExp(r'ע, [א-ת]').firstMatch('${tile.key}')!.group(0)!,
     ];
 
-    Future<void> pumpList(WidgetTester tester, Set<Link> preferred) async {
-      final links = [_siman, _seif3, _seif2];
+    Future<void> pumpList(
+      WidgetTester tester,
+      Set<Link> preferred, {
+      List<Link>? source,
+    }) async {
+      final links = source ?? [_siman, _seif3, _seif2];
       await tester.pumpWidget(
         MaterialApp(
           home: BlocProvider<SettingsBloc>.value(
@@ -218,6 +273,7 @@ void main() {
                 onSelectedLinkTypesChanged: (_) {},
                 openBookCallback: (_) {},
                 fontSize: 16,
+                sectionLinks: {_seif2, _seif3},
                 preferredLinks: preferred,
               ),
             ),
@@ -233,6 +289,41 @@ void main() {
       expect(shownRefs(tester), ['ע, ג', 'ע, ב', 'ע, א']);
     });
 
+    testWidgets('קישור כפול משורה אחרת אינו מוחק את קדימות הבחירה', (
+      tester,
+    ) async {
+      final earlier = _StaticLink(
+        heRef: _seif3.heRef,
+        index2: _seif3.index2,
+        connectionType: _seif3.connectionType,
+        lineIndex: _lineIndex - 1,
+      );
+      await pumpList(
+        tester,
+        {_seif3},
+        source: [_siman, earlier, _seif2, _seif3],
+      );
+      expect(shownRefs(tester), ['ע, ג', 'ע, ב', 'ע, א']);
+    });
+
+    testWidgets('טווח סימן משוכפל שומר על שורת המקור עם הסעיף', (
+      tester,
+    ) async {
+      final earlierRange = _StaticLink(
+        heRef: _siman.heRef,
+        index2: _siman.index2,
+        index2End: _siman.index2End,
+        connectionType: _siman.connectionType,
+        lineIndex: _lineIndex - 1,
+      );
+      await pumpList(
+        tester,
+        {},
+        source: [earlierRange, _seif3, _siman, _seif2],
+      );
+      expect(shownRefs(tester), ['ע, ב', 'ע, ג', 'ע, א']);
+    });
+
     testWidgets('בלי בחירה — הסעיפים ואחריהם הסימן', (tester) async {
       await pumpList(tester, const {});
       expect(shownRefs(tester), ['ע, ב', 'ע, ג', 'ע, א']);
@@ -242,7 +333,10 @@ void main() {
       tester,
     ) async {
       // העמודה נמדדת בטקסט המוצג, שבו רצף הרווחים בתחילת השורה מכווץ.
-      final bloc = EmittingStubTextBookBloc(_state('מילה', 31));
+      final loaded = _state('מילה', 31);
+      final bloc = EmittingStubTextBookBloc(
+        loaded.copyWith(content: ['א', 'ב', 'ג', ''], contentVersion: 1),
+      );
       addTearDown(bloc.close);
       final settingsBloc = StubSettingsBloc(SettingsState.initial());
       addTearDown(settingsBloc.close);
@@ -264,6 +358,9 @@ void main() {
       );
       LinksListView list() =>
           tester.widget<LinksListView>(find.byType(LinksListView));
+      expect(list().preferredLinks, isEmpty);
+      bloc.emitState(loaded.copyWith(contentVersion: 2));
+      await tester.pump();
       expect(list().preferredLinks, {_seif2});
 
       bloc.emitState(_state('טקסט', 141));
@@ -278,7 +375,24 @@ void main() {
 }
 
 /// "מילה" בתו הגלוי 60 (אזור סעיף ב) ו"טקסט" ב-170 (סעיף ג).
-final _line = 'א${' ' * 30}${'ב' * 29}מילה${'ב' * 106}טקסט${'ב' * 80}';
+final _line = 'א${' ' * 30}${'ב' * 29}מילה${'ב' * 106}טקסט${'ב' * 80}'
+    .replaceRange(159, 167, _marker('סעיף ג'))
+    .replaceRange(39, 47, _marker('סעיף ב'));
+
+String _marker(String text) => '<b data-otzaria-tur-seif="true">[$text]</b>';
+
+Set<Link> _at(List<Link> links, String raw, String text, {BookNotes? notes}) {
+  final column = stripHtmlIfNeeded(raw).indexOf(text);
+  final state = _state(text, column).copyWith(
+    content: ['א', 'ב', 'ג', raw],
+    bookNotes: notes,
+  );
+  return sectionLinkPriorities(
+    links,
+    state,
+    selection: (line: _lineIndex, text: text, column: column),
+  ).preferred;
+}
 
 TextBookLoaded _state(String? selected, int? selectionStart) {
   final links = <Link>[_siman, _seif2, _seif3];

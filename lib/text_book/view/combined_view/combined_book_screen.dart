@@ -883,7 +883,7 @@ class _CombinedViewState extends State<CombinedView> {
     if (!_isSelectionPointerDown) return;
     _isSelectionPointerDown = false;
     _selectionLineCache.clear();
-    if (_pendingSelectionClear) _clearSelectionState();
+    if (_pendingSelectionClear) _clearSelectionState(notify: true);
     if (takeFocus && !_hasLocalCorrections) _focusNode.requestFocus();
     _flushDeferredSelectionAreaRefresh();
   }
@@ -900,8 +900,9 @@ class _CombinedViewState extends State<CombinedView> {
     _selectionAreaKey.currentState?.selectableRegion.clearSelection();
   }
 
-  void _clearSelectionState() {
+  void _clearSelectionState({bool notify = false}) {
     _copySelectionRevision++;
+    final hadSelection = _savedSelectedText.value != null;
     _pendingSelectionClear = false;
     widget.selectionSyncController?.clear(_selectionOwner);
     _selectionManager.exitSelectionMode();
@@ -909,6 +910,9 @@ class _CombinedViewState extends State<CombinedView> {
     _selectionLineStart = null;
     _selectionLineEnd = null;
     _selectionStartColumn = null;
+    if (notify && hadSelection) {
+      widget.onSelectedTextChanged?.call(null, null, null);
+    }
   }
 
   void _onSelectionModeChanged() {
@@ -1583,16 +1587,27 @@ class _CombinedViewState extends State<CombinedView> {
       );
     }
 
+    final source = SourceSelection.resolve(
+      _sourceSelection,
+      selectedText,
+      _selectionStartColumn,
+    );
+    final linkSelection =
+        _selectionLineStart == paragraphIndex &&
+            _selectionLineEnd == paragraphIndex
+        ? linkAnchorSelection(paragraphIndex, source.text, source.column)
+        : null;
+
     List<AppContextMenuEntry> buildLinkChildren() {
       final showOpenLinksPaneEntry = shouldShowOpenLinksPaneEntry(
         hasLinks: true,
         isLinksTabActive: widget.isLinksTabActive?.call() ?? false,
       );
-      final links = currentParagraphLinks();
       return buildParagraphLinksMenuChildren(
-        links: withPreferredFirst(
-          links,
-          linksAnchoredAtSelection(links, state),
+        links: prioritizeParagraphSectionLinks(
+          currentParagraphLinks(),
+          state,
+          linkSelection,
         ),
         displayedSourceLink: displayedSourceLink,
         isLoading: _paragraphCommentatorsCache.isLoading(
@@ -1611,11 +1626,6 @@ class _CombinedViewState extends State<CombinedView> {
       );
     }
 
-    final source = SourceSelection.resolve(
-      _sourceSelection,
-      selectedText,
-      _selectionStartColumn,
-    );
     final sourceText = source.text;
     final menuSelection = ReaderMenuSelection(
       sourceText,
@@ -2238,7 +2248,7 @@ class _CombinedViewState extends State<CombinedView> {
                   _pendingSelectionClear = true;
                   return;
                 }
-                _clearSelectionState();
+                _clearSelectionState(notify: true);
                 return;
               }
               _pendingSelectionClear = false;
