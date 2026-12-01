@@ -28,7 +28,10 @@ void main() {
 
     test('למעלה בתחילת הספר — החלק הקודם', () {
       final edge = SplitBookEdgeTracker(threshold: 100);
-      expect(edge.push(-120, atStart: true, atEnd: false), SplitBookStep.previous);
+      expect(
+        edge.push(-120, atStart: true, atEnd: false),
+        SplitBookStep.previous,
+      );
     });
 
     test('לא בקצה, או כיוון הפוך — מאפס', () {
