@@ -45,12 +45,62 @@ void main() {
     test('בדיקה זולה לפני נרמול — גם בכותרת מנוקדת', () {
       expect(mayHaveDerivedBookAliases('רַמְבַּ"ם עַל מִשְׁנָה סוכה'), isTrue);
       expect(mayHaveDerivedBookAliases('רמב"ם על משנה סוכה'), isTrue);
-      expect(mayHaveDerivedBookAliases('רשב"א על בבא קמא'), isFalse);
+      expect(mayHaveDerivedBookAliases('רשב"א על בבא קמא'), isTrue);
+      expect(mayHaveDerivedBookAliases('רשב"א על ברכות'), isFalse);
     });
 
     test('ספר שאינו בסט — בלי כינויים נגזרים', () {
-      expect(derivedBookAliases('רשבא על בבא קמא'), isEmpty);
+      expect(derivedBookAliases('רשבא על ברכות'), isEmpty);
       expect(derivedBookAliases('רמבם על משנה'), isEmpty);
+      expect(derivedBookAliases('בבא מציעא'), isEmpty);
+      expect(derivedBookAliases('ברטנורא על משנה בבא קמא'), isEmpty);
+      expect(derivedBookAliases('תלמוד ירושלמי בבא קמא'), isEmpty);
+    });
+
+    test('"משנה תורה, הלכות X" — "יד החזקה" ו"רמב"ם"', () {
+      expect(
+        derivedBookAliases(normalizeForFindRefMatch('משנה תורה, הלכות שבת')),
+        ['יד החזקה הלכות שבת', 'רמבם הלכות שבת'],
+      );
+    });
+
+    test('"X על <מסכת>" — ראשי התיבות של המסכת, ובלי "חידושי" (#6412)', () {
+      expect(
+        derivedBookAliases(
+          normalizeForFindRefMatch('חידושי רמב"ן על בבא מציעא'),
+        ),
+        ['חידושי רמבן במ', 'רמבן במ'],
+      );
+      expect(derivedBookAliases('ריטבא על ראש השנה'), ['ריטבא רה']);
+      expect(derivedBookAliases('חדושי הרן על עבודה זרה'), [
+        'חדושי הרן עז',
+        'הרן עז',
+      ]);
+      expect(derivedBookAliases('חידושי רבי עקיבא איגר על מסכת מועד קטן'), [
+        'חידושי רבי עקיבא איגר מוק',
+        'רבי עקיבא איגר מוק',
+      ]);
+    });
+  });
+
+  group('derivedBookAliasesOfCatalog', () {
+    test('כינוי נגזר ששווה לכינוי מילולי או לכותרת של ספר אחר — נשמט', () {
+      final derived = derivedBookAliasesOfCatalog({
+        1: 'חידושי רמבן על בבא מציעא',
+        2: 'מראית העין על בבא מציעא',
+        3: 'ריטבא רה',
+        4: 'ריטבא על ראש השנה',
+      }, (id) => id == 2 ? const ['רמבן במ'] : null);
+      expect(derived[1], ['חידושי רמבן במ']);
+      expect(derived[2], ['מראית העין במ']);
+      expect(derived.containsKey(4), isFalse);
+    });
+
+    test('כינוי מילולי של הספר עצמו אינו התנגשות', () {
+      final derived = derivedBookAliasesOfCatalog({
+        1: 'רשבא על בבא קמא',
+      }, (_) => const ['רשבא על בק']);
+      expect(derived[1], ['רשבא בק']);
     });
   });
 
@@ -61,7 +111,7 @@ void main() {
         identical(bookAliasesOf(literal, 'רשבא על בבא קמא'), literal),
         true,
       );
-      expect(bookAliasesOf(null, 'רשבא על בבא קמא'), isNull);
+      expect(bookAliasesOf(null, 'רשבא על ברכות'), isNull);
     });
 
     test('המילוליים קודם, והנגזר שכבר מילולי אינו נוסף שוב', () {

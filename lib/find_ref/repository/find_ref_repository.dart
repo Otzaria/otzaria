@@ -1826,7 +1826,9 @@ class FindRefRepository {
     // "זוהר בראשית דף לו": הצירוף הוא ראש-תיבות של מהדורה אחת ("הזוהר המתורגם -
     // בראשית") ולכן הלולאה נעצרת עליו, אבל בציטוט דף הטוקן השני יכול להיות
     // פרשה בתוך ספר שכותרתו הטוקן הראשון לבדו. מצרפים גם את הפירוש הקצר.
+    // שם שבלע את כל השאילתה ("שיטה מקובצת ב"מ") אינו משאיר דף לצטט.
     if (bookQueryTokenCount > 1 &&
+        bookQueryTokenCount < queryTokens.length &&
         _isSectionThenDafCitation(queryTokens.sublist(1))) {
       final seen = {
         for (final hit in [...bookHits, ...secondaryHits])
@@ -4456,7 +4458,7 @@ class _BookSearch {
     this.index,
     this.source = BookSource.official,
     this.extraHits,
-  }) : maxPhraseTokens = queryTokens.length >= 3 ? 3 : queryTokens.length,
+  }) : maxPhraseTokens = queryTokens.length >= 4 ? 4 : queryTokens.length,
        // גבוה בכוונה: ה-hits מסוננים אחרי החיפוש לפי שאר הטוקנים, וחיתוך מוקדם
        // זרק ספרים רלוונטיים. מילה אחת: 200, אחרת "מא" לא מחזיר את יומא (#839).
        bookSearchLimit = queryTokens.length >= 2 ? 1000 : 200;
@@ -4474,7 +4476,8 @@ class _BookSearch {
   )?
   extraHits;
 
-  /// הצירוף הארוך ביותר (עד 3 טוקנים) שנבדק כשם ספר — כך "שוע אוח" מזוהה.
+  /// הצירוף הארוך ביותר (עד 4 טוקנים) שנבדק כשם ספר — כך "שוע אוח" מזוהה,
+  /// וגם כינוי בן ארבע מילים ("חידושי רמב"ן על ב"מ").
   final int maxPhraseTokens;
   final int bookSearchLimit;
 
