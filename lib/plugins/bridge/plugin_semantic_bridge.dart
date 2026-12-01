@@ -52,7 +52,7 @@ class PluginSemanticBridge {
   final _calls = <SemanticBackgroundCall>{};
   ({String id, SemanticBackgroundCall call})? _nearest;
   bool _countingTokens = false;
-  bool _embedding = false;
+  SemanticBackgroundCall? _embedding;
 
   Future<dynamic> handle(
     String action,
@@ -96,12 +96,12 @@ class PluginSemanticBridge {
       case 'embed':
         final input = PluginSemanticApi.parseEmbed(args);
         return _run((repository, call) async {
-          if (_embedding || _nearest != null) {
+          if (_embedding != null || _nearest != null) {
             throw Exception(
               'error.preempted: semantic encoding or search is still active',
             );
           }
-          _embedding = true;
+          _embedding = call;
           try {
             final batch = await repository.embed(
               input.texts,
@@ -114,7 +114,7 @@ class PluginSemanticBridge {
               asPassage: input.asPassage,
             );
           } finally {
-            _embedding = false;
+            if (identical(_embedding, call)) _embedding = null;
           }
         });
       case 'getCoveredBooks':
@@ -152,6 +152,7 @@ class PluginSemanticBridge {
       call.cancel();
     }
     _nearest = null;
+    _embedding = null;
     _pendingCancellations.clear();
   }
 
@@ -195,7 +196,7 @@ class PluginSemanticBridge {
     if (_pendingCancellations.remove(id)) {
       return {'completed': false, 'cancelled': true};
     }
-    if (_embedding) {
+    if (_embedding != null) {
       throw Exception('error.preempted: semantic encoding is still active');
     }
     final call = SemanticBackgroundCall();

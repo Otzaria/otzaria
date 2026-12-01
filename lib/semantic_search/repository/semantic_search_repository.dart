@@ -1000,6 +1000,9 @@ class SemanticSearchRepository {
     // הסגירה שבתוך פתיחה אינה משנה את הסט; סגירה מבחוץ (מחיקה, העברה) כן.
     if (invalidateOpening) {
       _lifecycleEpoch++;
+      for (final call in List.of(_backgroundCalls)) {
+        call.cancel();
+      }
       _invalidateCoveredBooks();
     }
     final wasOpen = _openQuantization != null;
