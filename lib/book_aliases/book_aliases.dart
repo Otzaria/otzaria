@@ -52,6 +52,12 @@ typedef BookAliasRuleRow = ({
   String replacement,
 });
 
+typedef _CatalogAliases = ({
+  List<String> derived,
+  List<String>? literal,
+  List<String>? merged,
+});
+
 class _PhraseRule {
   const _PhraseRule(this.words, this.replacement, {required this.afterAl});
 
@@ -68,14 +74,15 @@ class BookAliasRules {
     this._collective,
     this._sections,
     this._novellaePrefixes,
-    this._phrases,
-  ) : _collectiveLetters = [
-        for (final (prefix, _) in _collective) _firstLetters(prefix),
-      ],
-      _phraseLetters = {
-        for (final rules in _phrases.values)
-          for (final rule in rules) _letters(rule.words.join()),
-      }.toList(growable: false);
+    this._phrases, [
+    this._catalogAliases = const {},
+  ]) : _collectiveLetters = [
+         for (final (prefix, _) in _collective) _firstLetters(prefix),
+       ],
+       _phraseLetters = {
+         for (final rules in _phrases.values)
+           for (final rule in rules) _letters(rule.words.join()),
+       }.toList(growable: false);
 
   factory BookAliasRules.fromRows(Iterable<BookAliasRuleRow> rows) {
     final sorted = rows.toList()..sort((a, b) => a.id.compareTo(b.id));
@@ -109,7 +116,8 @@ class BookAliasRules {
       _novellaePrefixes = const [],
       _phrases = const {},
       _collectiveLetters = const [],
-      _phraseLetters = const [];
+      _phraseLetters = const [],
+      _catalogAliases = const {};
 
   static const BookAliasRules empty = BookAliasRules._none();
 
@@ -153,6 +161,45 @@ class BookAliasRules {
   final Map<String, List<_PhraseRule>> _phrases;
   final List<String> _collectiveLetters;
   final List<String> _phraseLetters;
+  final Map<String, _CatalogAliases> _catalogAliases;
+
+  /// גזירה ואיחוד הכינויים של הספרייה פעם אחת ב-worker.
+  BookAliasRules withCatalogBooks(Iterable<(String, List<String>?)> books) {
+    if (isEmpty) return this;
+    final aliases = <String, _CatalogAliases>{};
+    for (final (rawTitle, literal) in books) {
+      final title = normalizeForFindRefMatch(rawTitle);
+      aliases.putIfAbsent(title, () {
+        final terms = derivedBookAliases(title, this);
+        final derived = terms.isEmpty
+            ? const <String>[]
+            : List<String>.unmodifiable(terms);
+        final merged = bookAliasesOf(literal, title, this, derived: derived);
+        return (
+          derived: derived,
+          literal: literal,
+          merged:
+              merged == null ||
+                  identical(merged, literal) ||
+                  identical(merged, derived)
+              ? merged
+              : List<String>.unmodifiable(merged),
+        );
+      });
+    }
+    return BookAliasRules._(
+      _collective,
+      _sections,
+      _novellaePrefixes,
+      _phrases,
+      aliases,
+    );
+  }
+
+  /// כללי גזירה בלבד, ללא הקטלוג הראשי, לבנייה של אינדקס במסד משני.
+  BookAliasRules get withoutCatalogTitles => _catalogAliases.isEmpty
+      ? this
+      : BookAliasRules._(_collective, _sections, _novellaePrefixes, _phrases);
 
   bool get isEmpty =>
       _collective.isEmpty && _sections.isEmpty && _phrases.isEmpty;
@@ -248,6 +295,8 @@ class BookAliasRules {
 /// הכינויים המבניים ואחריהם הצירופים של הכותרת ושל כל אחד מהם.
 List<String> derivedBookAliases(String normalizedTitle, BookAliasRules rules) {
   if (rules.isEmpty || normalizedTitle.isEmpty) return const [];
+  final cached = rules._catalogAliases[normalizedTitle];
+  if (cached != null) return cached.derived;
   final structural = rules._structural(normalizedTitle);
   final seen = {normalizedTitle};
   final result = [
@@ -371,7 +420,14 @@ List<String>? bookAliasesOf(
   BookAliasRules rules, {
   List<String>? derived,
 }) {
-  derived ??= derivedBookAliases(normalizedTitle, rules);
+  if (derived == null) {
+    final cached = rules._catalogAliases[normalizedTitle];
+    // ספר אחר עם אותה כותרת עשוי להחזיק כינויים מילוליים משלו.
+    if (cached != null && identical(cached.literal, literal)) {
+      return cached.merged;
+    }
+    derived = cached?.derived ?? derivedBookAliases(normalizedTitle, rules);
+  }
   if (derived.isEmpty) return literal;
   if (literal == null || literal.isEmpty) return derived;
   final own = literal.map(bookNameSpellingForm).toSet();
@@ -382,16 +438,19 @@ List<String>? bookAliasesOf(
   return extra.isEmpty ? literal : [...literal, ...extra];
 }
 
-/// [bookAliasesOf] לפי הכותרת הגולמית [rawTitle]; היא מנורמלת רק כשהיא עשויה
-/// לקבל כינוי נגזר ([mayHaveDerivedBookAliases]).
+/// [bookAliasesOf] לפי הכותרת הגולמית [rawTitle].
 List<String> bookAliasesForTitle(
   List<String>? literal,
   String rawTitle,
   BookAliasRules rules,
-) => mayHaveDerivedBookAliases(rawTitle, rules)
-    ? bookAliasesOf(literal, normalizeForFindRefMatch(rawTitle), rules) ??
-          const []
-    : literal ?? const [];
+) {
+  if (rules._catalogAliases.isEmpty &&
+      !mayHaveDerivedBookAliases(rawTitle, rules)) {
+    return literal ?? const [];
+  }
+  return bookAliasesOf(literal, normalizeForFindRefMatch(rawTitle), rules) ??
+      const [];
+}
 
 // ── קריאת הכינויים המילוליים ──────────────────────────────────────────────────
 
