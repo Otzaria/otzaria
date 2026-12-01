@@ -40,10 +40,15 @@ void withTransaction(
 /// סוגר חיבור כתיבה אחרי מיזוג ה-WAL לקובץ הראשי. בלי המיזוג, חיבור פתוח
 /// של חלון מוסתר הופך את הסגירה ללא-אחרונה, והשינויים נשארים בקובץ ה-WAL.
 void closeWithCheckpoint(Database db) {
+  checkpointWalBestEffort(db);
+  db.close();
+}
+
+/// מנסה למזג את ה-WAL לקובץ הראשי גם כשחיבורים אחרים נשארים פתוחים.
+void checkpointWalBestEffort(Database db) {
   try {
     db.execute('PRAGMA wal_checkpoint(TRUNCATE)');
   } catch (_) {}
-  db.close();
 }
 
 const _sqliteDbConfigNoCheckpointOnClose = 1006;
